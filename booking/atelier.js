@@ -917,9 +917,16 @@ async function home(env, url, now) {
   const ms = await db(env, 'month/summary', { month: today.slice(0, 7) });
   const pct = ms.goal ? Math.min(100, Math.round((ms.ca / ms.goal) * 100)) : 0;
   const moneyCard = `<section class="card ca"><div class="ca__head"><h2>${ico('euro')} Chiffre de ${esc(month)}</h2><a class="btn small" href="/atelier/journee">${ico('sun')} Ma journée</a></div>
-<div class="ca__big"><b data-n="${ms.ca}" data-eur>${eur(ms.ca)}</b><span>réservés sur ${ms.n} RDV${ms.cancelled ? ` · ${ms.cancelled} annulé${ms.cancelled > 1 ? 's' : ''}` : ''}</span></div>
+<div class="ca__big"><b data-n="${ms.ca}" data-eur>${eur(ms.ca)}</b><span>de prestations sur ${ms.n === 1 ? 'le rendez-vous' : `les ${ms.n} rendez-vous`} de ${esc(month)}${ms.cancelled ? ` (${ms.cancelled} annulé${ms.cancelled > 1 ? 's' : ''} non compté${ms.cancelled > 1 ? 's' : ''})` : ''}</span></div>
 ${ms.goal ? `<div class="goal"><div class="goal__bar"><i style="width:${pct}%"></i></div><span>${pct} % de l’objectif de ${eur(ms.goal)}</span></div>` : ''}
-<div class="kpis">${[['Encaissé', eur(ms.paid)], ['Reste à encaisser', eur(ms.left)], ['Panier moyen', eur(ms.basket)], ['Devis validés', `${ms.won} sur ${ms.asked}`]].map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>
+<div class="kpis">${[
+    ['Déjà encaissé', eur(ms.paid), 'acomptes et soldes reçus'],
+    ['Reste à encaisser', eur(ms.left), 'à régler à l’atelier'],
+    ['Panier moyen', eur(ms.basket), 'par rendez-vous'],
+    ['Devis validés', `${ms.won} sur ${ms.asked}`, `demandes reçues en ${month}`],
+  ]
+    .map(([k, v, hint]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b><small class="kpi__hint">${esc(hint)}</small></div>`)
+    .join('')}</div>
 <details class="goalset"><summary>${ms.goal ? 'Changer l’objectif du mois' : 'Fixer un objectif mensuel'}</summary><form method="post" action="/atelier/objectif" class="remise remise--btn"><input name="objectif" inputmode="numeric" value="${ms.goal || ''}" placeholder="ex. 8000" aria-label="Objectif du mois en euros"><button class="small">Enregistrer</button></form></details></section>`;
   const b = band.banner;
   const bandNow = !b ? 'Aucun bandeau prévu.' : now < b.starts ? `Prochain bandeau : du ${dateOf(b.starts)} au ${dateOf(b.expires)}.` : `Affiché jusqu’au ${dateOf(b.expires)}.`;

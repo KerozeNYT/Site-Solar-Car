@@ -348,7 +348,7 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .ca__head{display:flex;align-items:center;justify-content:space-between;gap:12px}.ca__head h2{margin:0}
 .ca__big{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:14px 0 6px}.ca__big b{font-size:clamp(34px,7vw,46px);letter-spacing:-.03em;color:var(--gold-2);line-height:1}.ca__big span{color:var(--dim)}
 .goal{margin:8px 0 4px}.goal__bar{height:10px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden}.goal__bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,rgba(var(--gold-rgb),.65),var(--gold-2));box-shadow:0 0 18px rgba(var(--gold-rgb),.45)}.goal span{display:block;margin-top:6px;font-size:13px;color:var(--dim)}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}.kpis>div{padding:12px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--line)}.kpis small{display:block;color:var(--dim);font-size:12px}.kpis b{font-size:18px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}.kpis>div{padding:12px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--line)}.kpis small{display:block;color:var(--dim);font-size:12px}.kpis b{font-size:18px}.kpis .kpi__hint{margin-top:2px;font-size:11px;opacity:.8}
 .goalset{margin-top:12px}.goalset summary{cursor:pointer;color:var(--dim);font-size:13px}.goalset form{margin-top:8px;max-width:360px}
 /* « Ma journée » */
 .dayhead{display:flex;align-items:center;gap:12px;margin:0 0 18px}.dayhead h1{margin:0}.dayhead>a:first-child,.dayhead>a:nth-child(3){font-size:22px;width:44px;height:44px;padding:0;justify-content:center}
