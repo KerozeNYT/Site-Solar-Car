@@ -349,6 +349,16 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .ca__big{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:14px 0 6px}.ca__big b{font-size:clamp(34px,7vw,46px);letter-spacing:-.03em;color:var(--gold-2);line-height:1}.ca__big span{color:var(--dim)}
 .goal{margin:8px 0 4px}.goal__bar{height:10px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden}.goal__bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,rgba(var(--gold-rgb),.65),var(--gold-2));box-shadow:0 0 18px rgba(var(--gold-rgb),.45)}.goal span{display:block;margin-top:6px;font-size:13px;color:var(--dim)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}.kpis>div{padding:12px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--line)}.kpis small{display:block;color:var(--dim);font-size:12px}.kpis b{font-size:18px}.kpis .kpi__hint{margin-top:2px;font-size:11px;opacity:.8}
+.cars__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.cars__head h2{margin-bottom:10px}.cars__head .dim{font-size:12.5px}
+.cars__list{list-style:none;margin:0;padding:0}.cars__list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.cars__ico{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:rgba(var(--gold-rgb),.1);flex:none}.cars__ico .ico{width:18px;height:18px;color:var(--gold-2)}
+.cars__name{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--text);overflow-wrap:anywhere}.cars__name small{display:block;margin-top:2px;color:var(--dim);font-size:12px;font-weight:400}
+.cars__plate{display:inline-block;margin:3px 0 0;padding:1px 7px;border-radius:6px;border:1px solid var(--line-2);font:600 12px/1.5 'Geist Mono',ui-monospace,monospace;letter-spacing:.04em;color:var(--text-2);white-space:nowrap}
+.cars__btns{display:flex;gap:6px;flex:none}.cars__btns form{margin:0}
+.cars__old{margin:16px 0 0;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.cars__list li.is-old .cars__ico,.cars__list li.is-old .cars__name{opacity:.45;filter:grayscale(1)}.cars__list li.is-old .cars__name>span{text-decoration:line-through;text-decoration-thickness:1px}
+.addcar{margin-top:14px}.addcar summary{list-style:none;cursor:pointer}.addcar summary::-webkit-details-marker{display:none}.addcar[open] summary{margin-bottom:12px}
+.addcar__link{margin:-4px 0 14px;font-size:13.5px}.addcar__link a{display:inline-flex;align-items:center;gap:5px;color:var(--gold-2);text-decoration:none;font-weight:600}.addcar__link .ico{width:16px;height:16px}
 .ca__src{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 0;font-size:12.5px;color:var(--dim)}.ca__src span{margin-right:4px}.ca__src i{font-style:normal;padding:4px 10px;border-radius:999px;border:1px solid var(--line-2);color:var(--text-2)}.ca__src i b{color:var(--gold-2);margin-left:2px}
 .canalpick{margin:0 0 16px}.canalpick .seg{margin:0 0 8px}.canalpick .seg--net{margin:0}.canal-autre{display:none;margin:10px 0 0}.canalpick:has(input[value=autre]:checked) .canal-autre{display:block}
 @media (max-width:640px){.canalpick .seg--net{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg--net span{padding:10px 4px;text-align:center}.seg--net small{display:none}.seg--net b{font-size:12.5px}.seg--net b .ico{display:block;margin:0 auto 4px;width:20px;height:20px}}
@@ -1110,6 +1120,16 @@ export const JS = String.raw`(function () {
       });
     })();
   }
+  // the client card: « + Ajouter un autre véhicule » opens the form of its cars, ready to type
+  d.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-addcar]');
+    var box = d.getElementById('ajout-vehicule');
+    if (!a || !box) return;
+    e.preventDefault();
+    box.open = true;
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(function () { var i = box.querySelector('input'); if (i) i.focus({ preventScroll: true }); }, 350);
+  });
   // « Nouveau RDV »: an existing client picked, the form filled (and the price redrawn); a pro
   // opens the form filled with its card and its code
   (function () {

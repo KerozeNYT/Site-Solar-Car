@@ -757,3 +757,42 @@ test('taken on a social network: Instagram, Facebook, TikTok or another; its wor
   // corrected afterwards: Facebook in the list
   assert.match(await (await go(`/atelier/rdv/lien/${link.id}`)).text(), /<option value="facebook">via Facebook<\/option>/);
 });
+
+test('the client card: a car sold taken off stays greyed with its day, put back, or erased for good; a « + » to add one', async () => {
+  const id = sql("SELECT id FROM clients WHERE email = 'lucas@example.com'")[0].id;
+  const cars = () => ({ ...sql('SELECT vehicles, plate, vehicles_old FROM clients WHERE id = ?', id)[0] });
+  assert.equal(cars().vehicles, 'Audi A3 Sportback (2021) — GG-222-HH · Tesla Model Y');
+  let card = await (await go(`/atelier/clients/${id}`)).text();
+  assert.match(card, /Ajouter un autre véhicule/);
+  assert.match(card, /<details class="addcar" id="ajout-vehicule"><summary/);
+  // the Audi sold: no longer theirs, kept greyed; its plate no longer the client's
+  const off = await go(`/atelier/clients/${id}/vehicule`, { method: 'POST', form: { retirer: '0' } });
+  assert.match(where(off).searchParams.get('ok'), /reste affiché en grisé/);
+  let c = cars();
+  assert.equal(c.vehicles, 'Tesla Model Y');
+  assert.equal(c.plate, '');
+  assert.equal(JSON.parse(c.vehicles_old)[0].v, 'Audi A3 Sportback (2021) — GG-222-HH');
+  card = await (await go(`/atelier/clients/${id}`)).text();
+  assert.match(card, /Anciens véhicules/);
+  assert.match(card, /class="is-old"><span class="cars__ico">.*?<span>Audi A3 Sportback \(2021\)<\/span> <b class="cars__plate">GG-222-HH<\/b><small>plus à lui · retiré le /);
+  assert.match(card, /name="remettre" value="0"/);
+  // not in the cars offered by « Nouveau RDV »
+  assert.deepEqual((await (await go('/atelier/rdv/clients?q=lucas')).json()).clients[0].cars.map((x) => x.label), ['Tesla Model Y']);
+  // put back
+  await go(`/atelier/clients/${id}/vehicule`, { method: 'POST', form: { remettre: '0' } });
+  c = cars();
+  assert.equal(c.vehicles, 'Tesla Model Y · Audi A3 Sportback (2021) — GG-222-HH');
+  assert.equal(c.plate, 'GG-222-HH');
+  // the card's car is the Tesla: the Audi's plate not shown under it (it would go with it on saving)
+  assert.match(await (await go(`/atelier/clients/${id}`)).text(), /name="plate" value=""/);
+  assert.deepEqual(JSON.parse(c.vehicles_old), []);
+  // taken off again, then erased for good (a mistake); a bad index changes nothing
+  await go(`/atelier/clients/${id}/vehicule`, { method: 'POST', form: { retirer: '1' } });
+  await go(`/atelier/clients/${id}/vehicule`, { method: 'POST', form: { effacer: '7' } });
+  assert.equal(JSON.parse(cars().vehicles_old).length, 1);
+  await go(`/atelier/clients/${id}/vehicule`, { method: 'POST', form: { effacer: '0' } });
+  c = cars();
+  assert.equal(c.vehicles, 'Tesla Model Y');
+  assert.deepEqual(JSON.parse(c.vehicles_old), []);
+  assert.doesNotMatch(await (await go(`/atelier/clients/${id}`)).text(), /Anciens véhicules/);
+});

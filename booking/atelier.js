@@ -489,9 +489,12 @@ export async function atelier(req, env, url, now) {
   if (cv && req.method === 'POST') {
     const f = await req.formData();
     const g = (k) => String(f.get(k) ?? '').trim();
-    const add = f.has('retirer') ? null : [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') + (g('plaque') ? ` — ${g('plaque').toUpperCase()}` : '');
-    const r = await db(env, 'client/vehicle', { id: Number(cv[1]), add, remove: f.has('retirer') ? Number(g('retirer')) : null, plate: g('plaque') });
-    return back(`/atelier/clients/${cv[1]}`, r.ok ? { ok: f.has('retirer') ? 'Véhicule retiré.' : 'Véhicule ajouté.' } : { err: r.error });
+    // one of: retirer (sold, kept greyed), remettre, effacer (for good), or a car to add
+    const act = ['retirer', 'remettre', 'effacer'].find((k) => f.has(k));
+    const add = act ? null : [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') + (g('plaque') ? ` — ${g('plaque').toUpperCase()}` : '');
+    const r = await db(env, 'client/vehicle', { id: Number(cv[1]), add, remove: act === 'retirer' ? g('retirer') : null, restore: act === 'remettre' ? g('remettre') : null, purge: act === 'effacer' ? g('effacer') : null, plate: g('plaque') });
+    const said = { retirer: 'Véhicule retiré : il reste affiché en grisé sur la fiche.', remettre: 'Véhicule remis dans ses véhicules.', effacer: 'Ancien véhicule effacé.' };
+    return back(`/atelier/clients/${cv[1]}`, r.ok ? { ok: said[act] || 'Véhicule ajouté.' } : { err: r.error });
   }
   if (path === '/atelier/clients/nouveau' && req.method === 'GET') return clientCard(env, url, null);
   if (path === '/atelier/clients' && req.method === 'POST') return clientSave(req, env, now);
@@ -1371,11 +1374,15 @@ async function clientCard(env, url, id) {
 <div class="row">${field('firstName', 'Prénom', v.first, 'autocomplete="off"')}${field('lastName', 'Nom', v.last, 'autocomplete="off"')}</div>
 <div class="row">${field('phone', 'Téléphone', v.phone, 'type="tel" autocomplete="off"')}${field('email', 'E-mail', v.email, 'type="email" autocomplete="off"')}</div>
 ${(() => {
-  const [first = ''] = String(v.vehicles || '').split(' · ');
-  const [car, plate] = first.split(' — ');
+  const list = String(v.vehicles || '').split(' · ').map((t) => t.trim()).filter(Boolean);
+  const [first = ''] = list;
+  const [car, own] = first.split(' — ');
+  // the client's plate (an older card) under its first car, unless it is another car's plate
+  const elsewhere = list.slice(1).some((t) => (t.split(' — ')[1] || '').trim().toUpperCase() === String(v.plate || '').toUpperCase());
+  const plate = own || (elsewhere ? '' : v.plate);
   const x = splitCar(car);
   return `<div class="row">${field('marque', 'Marque', x.make, 'placeholder="ex. Peugeot" autocomplete="off"')}${field('modele', 'Modèle', x.model, 'placeholder="ex. 308 SW" autocomplete="off"')}</div>
-<div class="row">${field('annee', 'Année', x.year, 'inputmode="numeric" maxlength="4" placeholder="facultatif" autocomplete="off"')}${field('plate', 'Immatriculation', (plate || v.plate || '').trim(), 'style="text-transform:uppercase" placeholder="facultatif" autocomplete="off"')}</div>`;
+<div class="row">${field('annee', 'Année', x.year, 'inputmode="numeric" maxlength="4" placeholder="facultatif" autocomplete="off"')}${field('plate', 'Immatriculation', (plate || '').trim(), 'style="text-transform:uppercase" placeholder="facultatif" autocomplete="off"')}</div>${c ? `<p class="addcar__link"><a href="#ajout-vehicule" data-addcar>${ico('plus')} Ajouter un autre véhicule</a></p>` : ''}`;
 })()}
 <div class="row">${field('source', 'Nous a connus', v.source, 'placeholder="Instagram, bouche-à-oreille…"')}<div><label for="f-type">Type</label><select id="f-type" name="type">${[['', 'Non précisé'], ['particulier', 'Particulier'], ['pro', 'Professionnel']].map(([k, l]) => `<option value="${k}"${(v.ctype || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
 <div><label for="f-notes">Notes</label><textarea id="f-notes" name="notes" placeholder="Teinte posée, remarques, préférences…">${esc(v.notes)}</textarea></div>
@@ -1390,15 +1397,7 @@ ${(() => {
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
 <div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}</div>
 <div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div></dl></section>
-<section class="card"><h2>${ico('car')} Tous ses véhicules</h2>${
-    String(c.vehicles || '').trim()
-      ? `<ul class="recap">${String(c.vehicles)
-          .split(' · ')
-          .filter(Boolean)
-          .map((x, i) => `<li><span>${esc(x)}</span><form method="post" action="/atelier/clients/${c.id}/vehicule" class="inline"><button class="ghost small" name="retirer" value="${i}" aria-label="Retirer ${esc(x)}">${ico('trash')}</button></form></li>`)
-          .join('')}</ul>`
-      : '<p class="dim">Aucun véhicule noté.</p>'
-  }<form method="post" action="/atelier/clients/${c.id}/vehicule" style="margin-top:12px"><div class="row"><div><label for="v-marque">Marque</label><input id="v-marque" name="marque" required autocomplete="off"></div><div><label for="v-modele">Modèle</label><input id="v-modele" name="modele" autocomplete="off"></div></div><div class="row"><div><label for="v-annee">Année</label><input id="v-annee" name="annee" inputmode="numeric" maxlength="4"></div><div><label for="v-plaque">Immatriculation</label><input id="v-plaque" name="plaque" style="text-transform:uppercase" autocomplete="off"></div></div><button class="small">${ico('plus')} Ajouter le véhicule</button></form></section></div>
+${carsCard(c)}<form method="post" action="/atelier/clients/${c.id}/vehicule"><div class="row"><div><label for="v-marque">Marque</label><input id="v-marque" name="marque" required autocomplete="off"></div><div><label for="v-modele">Modèle</label><input id="v-modele" name="modele" autocomplete="off"></div></div><div class="row"><div><label for="v-annee">Année</label><input id="v-annee" name="annee" inputmode="numeric" maxlength="4"></div><div><label for="v-plaque">Immatriculation</label><input id="v-plaque" name="plaque" style="text-transform:uppercase" autocomplete="off"></div></div><button class="small">${ico('plus')} Ajouter ce véhicule</button></form></details></section></div>
 ${form}
 <div class="grid"><section class="card"><h2>Rendez-vous</h2>${bookings}</section><section class="card"><h2>Demandes de devis</h2>${requests}</section></div>
 <section class="card" id="parrainage"><h2>Parrainage</h2>${codes}</section>
@@ -1941,6 +1940,26 @@ const jsonOf = (t, d) => {
     return d;
   }
 };
+/** the client's cars on its card: theirs (a « + » to add one, « Retirer » when sold) and, greyed,
+ *  the ones no longer theirs (put back, or erased for good); ends open on the « add » form */
+function carsCard(c) {
+  const cars = String(c.vehicles || '').split(' · ').map((x) => x.trim()).filter(Boolean);
+  let old = [];
+  try {
+    old = JSON.parse(c.vehicles_old || '[]');
+  } catch {}
+  if (!Array.isArray(old)) old = [];
+  const act = (k, i, label, aria, cls = 'ghost small') => `<form method="post" action="/atelier/clients/${c.id}/vehicule" class="inline"><button class="${cls}" name="${k}" value="${i}" aria-label="${esc(aria)}" title="${esc(aria)}">${label}</button></form>`;
+  const row = (v, small, btns, cls = '') => {
+    const [car, plate] = v.split(' — ');
+    return `<li${cls ? ` class="${cls}"` : ''}><span class="cars__ico">${ico('car')}</span><span class="cars__name"><span>${esc(car)}</span>${plate ? ` <b class="cars__plate">${esc(plate.trim())}</b>` : ''}${small ? `<small>${esc(small)}</small>` : ''}</span><span class="cars__btns">${btns}</span></li>`;
+  };
+  return `<section class="card cars" id="vehicules"><div class="cars__head"><h2>${ico('car')} Tous ses véhicules</h2><span class="dim">${cars.length || 'aucun'} actuel${cars.length > 1 ? 's' : ''}</span></div>
+${cars.length ? `<ul class="cars__list">${cars.map((v, i) => row(v, i === 0 && cars.length > 1 ? 'véhicule principal' : '', act('retirer', i, 'Retirer', `Retirer ${v} (vendu, plus à lui) : il reste affiché en grisé`))).join('')}</ul>` : '<p class="dim">Aucun véhicule noté.</p>'}
+${old.length ? `<p class="cars__old">Anciens véhicules</p><ul class="cars__list">${old.map((o, i) => row(o.v, `plus à lui · retiré le ${dateOf(o.at)}`, act('remettre', i, 'Remettre', `Remettre ${o.v} dans ses véhicules`) + act('effacer', i, ico('trash'), `Effacer ${o.v} définitivement`), 'is-old')).join('')}</ul>` : ''}
+<details class="addcar" id="ajout-vehicule"${cars.length ? '' : ' open'}><summary class="btn ghost small">${ico('plus')} Ajouter un véhicule</summary>`;
+}
+
 /** « Peugeot 308 SW (2021) » → { make: 'Peugeot', model: '308 SW', year: '2021' } */
 const splitCar = (t) => {
   const m = String(t || '').trim().match(/^(.*?)(?:\s*\(((?:19|20)\d{2})\))?$/);

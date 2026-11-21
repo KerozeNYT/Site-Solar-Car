@@ -345,7 +345,10 @@ export class Atelier {
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
-    if (!new Set(this.all("SELECT name FROM pragma_table_info('clients')").map((c) => c.name)).has('ctype')) x("ALTER TABLE clients ADD COLUMN ctype TEXT NOT NULL DEFAULT ''");
+    const ccols = new Set(this.all("SELECT name FROM pragma_table_info('clients')").map((c) => c.name));
+    if (!ccols.has('ctype')) x("ALTER TABLE clients ADD COLUMN ctype TEXT NOT NULL DEFAULT ''");
+    // the cars no longer theirs (sold…), kept on the card, greyed (22 November 2026): [{ v, at }]
+    if (!ccols.has('vehicles_old')) x("ALTER TABLE clients ADD COLUMN vehicles_old TEXT NOT NULL DEFAULT '[]'");
     // the photos of an appointment: before (the check-in) and after
     x('CREATE TABLE IF NOT EXISTS rdv_files (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL DEFAULT \'avant\', name TEXT NOT NULL DEFAULT \'\', type TEXT NOT NULL DEFAULT \'\', size INTEGER NOT NULL DEFAULT 0, data BLOB, at INTEGER NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS rdv_files_session ON rdv_files (session)');
@@ -1478,18 +1481,42 @@ export class Atelier {
       }
       case 'client/get':
         return { client: this.clientCard(Number(b.id)) };
+      // a car added; taken off (sold, no longer theirs: kept greyed with the day), put back, or
+      // erased for good (a car typed by mistake)
       case 'client/vehicle': {
-        const c = this.one('SELECT id, vehicles, plate FROM clients WHERE id = ?', Number(b.id) || 0);
+        const c = this.one('SELECT id, vehicles, plate, vehicles_old FROM clients WHERE id = ?', Number(b.id) || 0);
         if (!c) return { ok: false, error: 'Client introuvable.' };
         const list = String(c.vehicles || '').split(' · ').map((x) => x.trim()).filter(Boolean);
+        let old = [];
+        try {
+          old = JSON.parse(c.vehicles_old || '[]');
+        } catch {}
+        if (!Array.isArray(old)) old = [];
+        const at = (n, arr) => (n != null && n !== '' && Number.isInteger(Number(n)) && Number(n) >= 0 && Number(n) < arr.length ? Number(n) : -1);
+        const plateOf = (v) => String(v || '').split(' — ')[1]?.trim().toUpperCase() || '';
+        let plate = String(c.plate || '');
         if (b.add) {
           const v = clip(b.add, 90);
           if (!v) return { ok: false, error: 'Indiquez le véhicule.' };
           if (!list.includes(v)) list.push(v);
+          old = old.filter((o) => o.v !== v);
+          if (!plate) plate = clip(b.plate, 15).toUpperCase();
         }
-        if (b.remove != null) list.splice(Number(b.remove), 1);
-        const vehicles = list.join(' · ').slice(0, 600);
-        this.run('UPDATE clients SET vehicles = ?, plate = CASE WHEN plate = \'\' AND ? <> \'\' THEN ? ELSE plate END WHERE id = ?', vehicles, clip(b.plate, 15).toUpperCase(), clip(b.plate, 15).toUpperCase(), c.id);
+        const rm = at(b.remove, list);
+        if (rm >= 0) {
+          const [v] = list.splice(rm, 1);
+          old = [{ v, at: now }, ...old.filter((o) => o.v !== v)].slice(0, 20);
+          if (plate && plateOf(v) === plate) plate = plateOf(list[0]);
+        }
+        const back = at(b.restore, old);
+        if (back >= 0) {
+          const [o] = old.splice(back, 1);
+          if (!list.includes(o.v)) list.push(o.v);
+          if (!plate) plate = plateOf(o.v);
+        }
+        const gone = at(b.purge, old);
+        if (gone >= 0) old.splice(gone, 1);
+        this.run('UPDATE clients SET vehicles = ?, vehicles_old = ?, plate = ? WHERE id = ?', list.join(' · ').slice(0, 600), JSON.stringify(old), plate.slice(0, 15), c.id);
         return { ok: true };
       }
       case 'client/save': {
