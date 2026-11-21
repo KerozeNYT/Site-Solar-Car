@@ -1489,7 +1489,13 @@ export class Atelier {
         return { ok: true };
       }
       case 'client/save': {
-        const c = b.client || {};
+        const c = { ...(b.client || {}) };
+        // the car of the card (b.client.firstVehicle): the first of the client's cars, the others kept
+        if (c.firstVehicle !== undefined && c.vehicles === undefined) {
+          const list = String((b.id && this.one('SELECT vehicles FROM clients WHERE id = ?', Number(b.id))?.vehicles) || '').split(' · ').map((x) => x.trim()).filter(Boolean);
+          if (c.firstVehicle) list[0] = clip(c.firstVehicle, 90);
+          c.vehicles = list.join(' · ');
+        }
         if (!clip(c.firstName, 60) && !clip(c.lastName, 60)) return { ok: false, error: 'Indiquez au moins le prénom ou le nom.' };
         if (b.id) {
           if (['', 'particulier', 'pro'].includes(c.type ?? '')) this.run('UPDATE clients SET ctype = ? WHERE id = ?', c.type || '', Number(b.id));

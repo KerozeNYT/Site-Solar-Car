@@ -711,3 +711,21 @@ test('« Nouveau RDV »: an existing client found by name, phone or plate, with 
   assert.ok((await (await go('/atelier/rdv/clients?q=auto%20plus')).json()).pros.some((p) => p.name === 'Auto Plus'));
   assert.deepEqual(await (await go('/atelier/rdv/clients?q=a')).json(), { clients: [], pros: [] });
 });
+
+test('the client card: its car as make, model, year and plate, new or existing; its other cars kept', async () => {
+  const blank = await (await go('/atelier/clients/nouveau')).text();
+  assert.match(blank, /name="marque"/);
+  assert.match(blank, /name="modele"/);
+  assert.doesNotMatch(blank, /name="vehicles"/);
+  const made = await go('/atelier/clients', { method: 'POST', form: { firstName: 'Lucas', lastName: 'Bernard', email: 'lucas@example.com', phone: '06 12 12 12 12', marque: 'Audi', modele: 'A3 Sportback', annee: '2020', plate: 'gg-222-hh', source: '', notes: '', type: 'particulier' } });
+  const id = Number(where(made).pathname.split('/').pop());
+  assert.deepEqual({ ...sql('SELECT vehicles, plate FROM clients WHERE id = ?', id)[0] }, { vehicles: 'Audi A3 Sportback (2020) — GG-222-HH', plate: 'GG-222-HH' });
+  // a second car, then the first one changed on the card: the second stays
+  await go(`/atelier/clients/${id}/vehicule`, { method: 'POST', form: { marque: 'Tesla', modele: 'Model Y' } });
+  await go('/atelier/clients', { method: 'POST', form: { id: String(id), firstName: 'Lucas', lastName: 'Bernard', email: 'lucas@example.com', phone: '06 12 12 12 12', marque: 'Audi', modele: 'A3 Sportback', annee: '2021', plate: 'gg-222-hh', source: '', notes: '', type: 'particulier' } });
+  assert.equal(sql('SELECT vehicles FROM clients WHERE id = ?', id)[0].vehicles, 'Audi A3 Sportback (2021) — GG-222-HH · Tesla Model Y');
+  const card = await (await go(`/atelier/clients/${id}`)).text();
+  assert.match(card, /name="marque" value="Audi"/);
+  assert.match(card, /name="modele" value="A3 Sportback"/);
+  assert.match(card, /name="annee" value="2021"/);
+});

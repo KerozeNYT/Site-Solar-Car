@@ -1352,7 +1352,13 @@ async function clientCard(env, url, id) {
   const form = `<form class="card" method="post" action="/atelier/clients">${c ? `<input type="hidden" name="id" value="${c.id}">` : ''}
 <div class="row">${field('firstName', 'Prénom', v.first, 'autocomplete="off"')}${field('lastName', 'Nom', v.last, 'autocomplete="off"')}</div>
 <div class="row">${field('phone', 'Téléphone', v.phone, 'type="tel" autocomplete="off"')}${field('email', 'E-mail', v.email, 'type="email" autocomplete="off"')}</div>
-<div class="row">${field('vehicles', 'Véhicule(s)', v.vehicles, 'placeholder="ex. Peugeot 308 SW · BMW E36"')}${field('plate', 'Immatriculation', v.plate)}</div>
+${(() => {
+  const [first = ''] = String(v.vehicles || '').split(' · ');
+  const [car, plate] = first.split(' — ');
+  const x = splitCar(car);
+  return `<div class="row">${field('marque', 'Marque', x.make, 'placeholder="ex. Peugeot" autocomplete="off"')}${field('modele', 'Modèle', x.model, 'placeholder="ex. 308 SW" autocomplete="off"')}</div>
+<div class="row">${field('annee', 'Année', x.year, 'inputmode="numeric" maxlength="4" placeholder="facultatif" autocomplete="off"')}${field('plate', 'Immatriculation', (plate || v.plate || '').trim(), 'style="text-transform:uppercase" placeholder="facultatif" autocomplete="off"')}</div>`;
+})()}
 <div class="row">${field('source', 'Nous a connus', v.source, 'placeholder="Instagram, bouche-à-oreille…"')}<div><label for="f-type">Type</label><select id="f-type" name="type">${[['', 'Non précisé'], ['particulier', 'Particulier'], ['pro', 'Professionnel']].map(([k, l]) => `<option value="${k}"${(v.ctype || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
 <div><label for="f-notes">Notes</label><textarea id="f-notes" name="notes" placeholder="Teinte posée, remarques, préférences…">${esc(v.notes)}</textarea></div>
 <div class="btns"><button>Enregistrer</button><a class="btn ghost" href="/atelier/clients">Annuler</a></div></form>`;
@@ -1366,7 +1372,7 @@ async function clientCard(env, url, id) {
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
 <div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}</div>
 <div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div></dl></section>
-<section class="card"><h2>${ico('car')} Véhicules</h2>${
+<section class="card"><h2>${ico('car')} Tous ses véhicules</h2>${
     String(c.vehicles || '').trim()
       ? `<ul class="recap">${String(c.vehicles)
           .split(' · ')
@@ -1388,7 +1394,10 @@ async function clientSave(req, env) {
   const f = await req.formData();
   const g = (k) => String(f.get(k) || '');
   const id = Number(g('id')) || 0;
-  const r = await db(env, 'client/save', { id, client: { firstName: g('firstName'), lastName: g('lastName'), email: g('email'), phone: g('phone'), vehicles: g('vehicles'), plate: g('plate'), source: g('source'), notes: g('notes'), type: g('type') } });
+  // the car of the card (make, model, year, plate): its first car; the others stay (« Véhicules »)
+  const car = [[g('marque').trim(), g('modele').trim()].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee').trim()) ? `(${g('annee').trim()})` : ''].filter(Boolean).join(' ');
+  const first = car ? `${car}${g('plate').trim() ? ` — ${g('plate').trim().toUpperCase()}` : ''}` : '';
+  const r = await db(env, 'client/save', { id, client: { firstName: g('firstName'), lastName: g('lastName'), email: g('email'), phone: g('phone'), ...(f.has('vehicles') ? { vehicles: g('vehicles') } : { firstVehicle: first }), plate: g('plate'), source: g('source'), notes: g('notes'), type: g('type') } });
   if (!r.ok) return back(id ? `/atelier/clients/${id}` : '/atelier/clients/nouveau', { err: r.error });
   return back(`/atelier/clients/${r.id}`, { ok: 'Fiche enregistrée.' });
 }
