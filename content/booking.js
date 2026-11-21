@@ -272,13 +272,35 @@ export function discountLines(discount, { code = '', codeKind = '', remise = 0 }
   return out;
 }
 
-/** how an appointment was taken: on the site, or by the workshop after a call, an e-mail or a
- *  visit to the counter (« Nouveau rendez-vous » of its space) — said in the e-mails and the calendar */
-export const CANALS = { telephone: 'par téléphone', mail: 'par e-mail', atelier: 'à l’atelier', pro: 'par un partenaire pro' };
-/** « Réservé en ligne », « Pris par téléphone », « Pris par e-mail », « Pris à l’atelier » */
+/** how an appointment was taken: on the site, or by the workshop after a call, an e-mail, a
+ *  visit to the counter or a message on a social network (« Nouveau rendez-vous » of its space)
+ *  — said in the e-mails and the calendar, and counted in the month's figures */
+export const CANALS = {
+  telephone: 'par téléphone',
+  mail: 'par e-mail',
+  atelier: 'à l’atelier',
+  instagram: 'via Instagram',
+  facebook: 'via Facebook',
+  tiktok: 'via TikTok',
+  autre: 'par un autre moyen',
+  pro: 'par un partenaire pro',
+};
+/** where the clients come from, in the month's figures ('' : booked on the site) */
+export const CANAL_NAMES = { '': 'Site internet', telephone: 'Téléphone', mail: 'E-mail', atelier: 'Atelier', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', autre: 'Autre', pro: 'Partenaire pro' };
+/** a social network: written as « Nous a connus » on the client's card (when still empty) */
+export const canalSource = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
+/** « Réservé en ligne », « Pris par téléphone », « Pris par e-mail », « Pris à l’atelier », « Pris via Instagram »… */
 export const takenText = (canal) => (CANALS[canal] ? `Pris ${CANALS[canal]}` : 'Réservé en ligne');
 /** the first words of the e-mail to the client, after the way the appointment was taken */
-export const canalLead = { telephone: 'Suite à notre appel téléphonique', mail: 'Suite à notre échange par e-mail', atelier: 'Suite à votre venue à l’atelier' };
+export const canalLead = {
+  telephone: 'Suite à notre appel téléphonique',
+  mail: 'Suite à notre échange par e-mail',
+  atelier: 'Suite à votre venue à l’atelier',
+  instagram: 'Suite à notre échange sur Instagram',
+  facebook: 'Suite à notre échange sur Facebook',
+  tiktok: 'Suite à notre échange sur TikTok',
+  autre: 'Suite à notre échange',
+};
 /** a deposit paid by card at the workshop (its card terminal): the amount typed, else the 30 % */
 export const tpeAmount = (typed, q) => {
   const n = Number(String(typed ?? '').replace(/\s/g, '').replace(',', '.'));

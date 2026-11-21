@@ -21,7 +21,7 @@
  * of this server (booking/atelier-look.js) draws the garage and keeps the pages live, and the
  * pages work without it.
  */
-import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, canalLead, tpeAmount } from '../content/booking.js';
+import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount } from '../content/booking.js';
 import { tint, tintOnQuote } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview } from './worker.js';
@@ -133,6 +133,10 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  insta: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="17.1" cy="6.9" r=".5"/>',
+  fb: '<path d="M14.5 21v-7.2h2.6l.4-3h-3V8.9c0-.9.3-1.5 1.5-1.5h1.6V4.7a20 20 0 0 0-2.4-.1c-2.4 0-4 1.4-4 4.1v2.1H8.5v3h2.7V21"/>',
+  tiktok: '<path d="M13.5 3.5v11.2a3.3 3.3 0 1 1-3.3-3.3"/><path d="M13.5 3.5c.4 2.5 2.1 4.2 4.8 4.5"/>',
+  dots: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
   card: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
@@ -927,6 +931,7 @@ ${ms.goal ? `<div class="goal"><div class="goal__bar"><i style="width:${pct}%"><
   ]
     .map(([k, v, hint]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b><small class="kpi__hint">${esc(hint)}</small></div>`)
     .join('')}</div>
+${ms.sources?.length ? `<p class="ca__src"><span>D’où viennent les RDV</span>${ms.sources.map((x) => `<i>${esc(CANAL_NAMES[x.canal] || 'Autre')} <b>${x.n}</b></i>`).join('')}</p>` : ''}
 <details class="goalset"><summary>${ms.goal ? 'Changer l’objectif du mois' : 'Fixer un objectif mensuel'}</summary><form method="post" action="/atelier/objectif" class="remise remise--btn"><input name="objectif" inputmode="numeric" value="${ms.goal || ''}" placeholder="ex. 8000" aria-label="Objectif du mois en euros"><button class="small">Enregistrer</button></form></details></section>`;
   const b = band.banner;
   const bandNow = !b ? 'Aucun bandeau prévu.' : now < b.starts ? `Prochain bandeau : du ${dateOf(b.starts)} au ${dateOf(b.expires)}.` : `Affiché jusqu’au ${dateOf(b.expires)}.`;
@@ -1119,7 +1124,8 @@ function bookingOf(f) {
     extra.push({ kind: p?.kind || 'other', label, price: typed !== '' ? typed : (p?.price ?? null), minutes: Number(mins[i]) || p?.minutes || 60 });
   }
   return {
-    customer: { firstName: g('prenom'), lastName: g('nom'), email: g('email'), phone: g('tel'), vehicle, plate: g('plaque') },
+    // a social network (or the « autre » typed): its « Nous a connus », when the card has none yet
+    customer: { firstName: g('prenom'), lastName: g('nom'), email: g('email'), phone: g('tel'), vehicle, plate: g('plaque'), source: canalSource[g('canal')] || (g('canal') === 'autre' ? g('canal_autre') : '') },
     config,
     extra,
     date: g('date'),
@@ -1229,12 +1235,17 @@ async function bookingForm(env, url, now, values = null, error = '') {
   const price = b ? await bookingPrice(env, b, now) : null;
   const today = paris(now).date;
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
-<h1>Nouveau <em>rendez-vous</em></h1><p class="lead">Un client au téléphone, par e-mail ou à l’atelier : sa fiche, ses prestations, le créneau. Il reçoit tout de suite un e-mail avec le récapitulatif et le lien de paiement de l’acompte ; dès qu’il a payé, le RDV est confirmé dans l’agenda et vous recevez l’e-mail « Nouveau RDV ».</p>
+<h1>Nouveau <em>rendez-vous</em></h1><p class="lead">Un client au téléphone, par e-mail, à l’atelier ou sur les réseaux : sa fiche, ses prestations, le créneau. Il reçoit tout de suite un e-mail avec le récapitulatif et le lien de paiement de l’acompte ; dès qu’il a payé, le RDV est confirmé dans l’agenda et vous recevez l’e-mail « Nouveau RDV ».</p>
 ${devis ? `<p class="msg msg--link">${ico('send')} Pour le <a href="/atelier/devis/${esc(devis)}">devis n°${esc(devis)}</a> : il passera en « ${esc(QUOTE_STATUS.lien)} », puis en « ${esc(QUOTE_STATUS.valide)} » quand le client aura payé.</p>` : ''}${error ? `<p class="msg msg--err" role="alert">${esc(error)}</p>` : ''}
 <form method="post" action="/atelier/rdv/nouveau" id="rdv" class="rdvgrid" novalidate data-presets="${esc(JSON.stringify(Object.fromEntries(atelierExtras.map((x) => [x.id, { label: x.label, price: x.price, minutes: x.minutes }]))))}" data-prices="${esc(JSON.stringify(Object.fromEntries(bookableVehicles.map((x) => [x.id, Object.fromEntries(tintFormulas.map((t) => [t.id, t.price(x.cat)]))]))))}" data-minutes="${price?.minutes || 0}">
 ${devis ? `<input type="hidden" name="devis" value="${esc(devis)}">` : ''}<div>
 <p class="seg__q">Rendez-vous pris…</p>
-<div class="seg seg--3" role="radiogroup" aria-label="Rendez-vous pris">${[['telephone', 'Téléphone', 'le client a appelé', 'phone'], ['mail', 'E-mail', 'le client a écrit', 'mail'], ['atelier', 'Atelier', 'le client est passé', 'home']].map(([id, label, hint, icon]) => `<label><input type="radio" name="canal" value="${id}" required${f.get('canal') === id ? ' checked' : ''}><span><b>${ico(icon)} ${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<div class="canalpick" role="radiogroup" aria-label="Rendez-vous pris">${[
+    ['seg--3', [['telephone', 'Téléphone', 'le client a appelé', 'phone'], ['mail', 'E-mail', 'le client a écrit', 'mail'], ['atelier', 'Atelier', 'le client est passé', 'home']]],
+    ['seg--4 seg--net', [['instagram', 'Instagram', 'message, story', 'insta'], ['facebook', 'Facebook', 'Messenger', 'fb'], ['tiktok', 'TikTok', 'message, vidéo', 'tiktok'], ['autre', 'Autre', 'à préciser', 'dots']]],
+  ]
+    .map(([cls, list]) => `<div class="seg ${cls}">${list.map(([id, label, hint, icon]) => `<label><input type="radio" name="canal" value="${id}" required${f.get('canal') === id ? ' checked' : ''}><span><b>${ico(icon)} ${label}</b><small>${hint}</small></span></label>`).join('')}</div>`)
+    .join('')}<div class="canal-autre">${field('canal_autre', 'Lequel ? (facultatif)', 'placeholder="Snapchat, bouche-à-oreille…" autocomplete="off" maxlength="60"')}</div></div>
 <section class="card"><h2>${ico('user')} Client</h2>
 <div class="clientpick" data-clientpick-box><label for="r-find">Client existant</label><div class="pickbox"><input id="r-find" data-clientpick placeholder="Nom, téléphone, e-mail ou plaque…" autocomplete="off" enterkeyhint="search">${ico('search')}</div><div class="pickres" data-pickres></div><p class="hint" style="margin:6px 0 14px">Tapez deux lettres : touchez le client, sa fiche se remplit (et ses véhicules). Sinon, remplissez un nouveau client ci-dessous. <a href="/atelier/clients">Fichier clients</a></p></div>
 <div class="row">${field('prenom', 'Prénom', 'autocomplete="off" required')}${field('nom', 'Nom', 'autocomplete="off"')}</div>

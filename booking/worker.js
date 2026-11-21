@@ -472,7 +472,7 @@ export async function atelierBooking(env, b, now) {
   // the workshop's word for the client (lines kept): at the head of the e-mail
   const note = String(b.note ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1500);
   // taken after a call, an e-mail or a visit to the counter: said each time (the e-mails follow it)
-  if (!Object.hasOwn(CANALS, b.canal)) return { error: 'Cochez comment le rendez-vous a été pris : téléphone, e-mail ou atelier.' };
+  if (!Object.hasOwn(CANALS, b.canal)) return { error: 'Cochez comment le rendez-vous a été pris : téléphone, e-mail, atelier ou réseau social.' };
   const canal = b.canal;
   if (!c.firstName && !c.lastName) return { error: 'Indiquez le nom du client.' };
   // a payment link (deposit or whole), a deposit already paid by card at the workshop, or nothing

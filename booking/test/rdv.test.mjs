@@ -729,3 +729,31 @@ test('the client card: its car as make, model, year and plate, new or existing; 
   assert.match(card, /name="modele" value="A3 Sportback"/);
   assert.match(card, /name="annee" value="2021"/);
 });
+
+test('taken on a social network: Instagram, Facebook, TikTok or another; its words in the e-mails, the client card, the month figures', async () => {
+  mails.length = 0;
+  const page = await (await go('/atelier/rdv/nouveau')).text();
+  for (const id of ['instagram', 'facebook', 'tiktok', 'autre']) assert.match(page, new RegExp(`name="canal" value="${id}"`));
+  assert.match(page, /name="canal_autre"/);
+  // the word for the client follows the network
+  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'instagram' }) })).json()).draft, /^Bonjour Kevin,\n\nSuite à notre échange sur Instagram, je vous réserve comme convenu le /);
+  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'autre' }) })).json()).draft, /^Bonjour Kevin,\n\nSuite à notre échange, je vous réserve comme convenu le /);
+  const dd = addDays(day, 6);
+  const made = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ mode: 'none', canal: 'instagram', note: '', date: dd, heure: '08:00', force: '1', prenom: 'Chloé', nom: 'Petit', email: 'chloe@example.com', tel: '06 81 81 81 81', x_preset: '' }) });
+  assert.equal(made.status, 303);
+  const link = sql("SELECT * FROM links WHERE canal = 'instagram'")[0];
+  assert.ok(link);
+  assert.match(cal[CAR].find((e) => e.id === link.event).description, /Pris via Instagram le /);
+  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris via Instagram/);
+  assert.match(mails.find((x) => x.to[0] === 'chloe@example.com').html, /suite à notre échange sur Instagram/);
+  assert.equal(sql("SELECT source FROM clients WHERE email = 'chloe@example.com'")[0].source, 'Instagram');
+  // « autre »: the network typed goes to the card
+  await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ mode: 'none', canal: 'autre', canal_autre: 'Snapchat', note: '', date: dd, heure: '13:00', force: '1', prenom: 'Noah', nom: 'Roux', email: 'noah@example.com', tel: '06 82 82 82 82', x_preset: '' }) });
+  assert.equal(sql("SELECT source FROM clients WHERE email = 'noah@example.com'")[0].source, 'Snapchat');
+  // the month's figures: where the appointments come from
+  const ms = await (await import('../store.js')).db(env, 'month/summary', { month: dd.slice(0, 7) });
+  assert.equal(ms.sources.find((x) => x.canal === 'instagram').n, 1);
+  assert.equal(ms.sources.find((x) => x.canal === 'autre').n, 1);
+  // corrected afterwards: Facebook in the list
+  assert.match(await (await go(`/atelier/rdv/lien/${link.id}`)).text(), /<option value="facebook">via Facebook<\/option>/);
+});

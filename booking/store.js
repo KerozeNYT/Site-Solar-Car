@@ -22,7 +22,7 @@
  * Each call is one request to the object, run on its own: a code checked and used, a client found
  * or added, can never be done twice at the same time.
  */
-import { bookingRules as R, referralCode, howHeardText } from '../content/booking.js';
+import { bookingRules as R, referralCode, howHeardText, CANALS } from '../content/booking.js';
 import { promoSeeds, bannerSeeds } from '../content/promos.js';
 import { business as B, services as SERVICES } from '../content/site.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
@@ -31,7 +31,7 @@ import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject } from './ma
 import { parseMail, freshText, htmlToText, bytesOf } from './mime.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
-const TAKEN = { telephone: 'par téléphone', mail: 'par e-mail', atelier: 'à l’atelier', pro: 'par un partenaire pro' };
+const TAKEN = CANALS;
 
 // no 0/O, 1/I: easy to read out and to type
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1398,15 +1398,19 @@ export class Atelier {
       // the month: what is booked, what is paid, the quotes, the goal
       case 'month/summary': {
         const m = clip(b.month, 7);
-        const rows = this.all('SELECT total, paid, payments, created, cancelled FROM bookings WHERE substr(date, 1, 7) = ? AND live = 1', m);
+        // with the way each was taken (its link from « Nouveau RDV »; none: booked on the site)
+        const rows = this.all("SELECT bk.total, bk.paid, bk.cancelled, COALESCE(l.canal, '') AS canal FROM bookings bk LEFT JOIN links l ON l.session = bk.session WHERE substr(bk.date, 1, 7) = ? AND bk.live = 1", m);
         const kept = rows.filter((r) => !r.cancelled);
+        const by = {};
+        for (const r of kept) by[r.canal] = (by[r.canal] || 0) + 1;
+        const sources = Object.entries(by).map(([canal, n]) => ({ canal, n })).sort((a, z) => z.n - a.n);
         const ca = Math.round(kept.reduce((a, r) => a + (Number(r.total) || 0), 0) * 100) / 100;
         const paid = Math.round(kept.reduce((a, r) => a + (Number(r.paid) || 0), 0) * 100) / 100;
         const start = zonedToUtc(`${m}-01`, '00:00', R.timeZone);
         const end = zonedToUtc(addDays(`${m}-01`, 32).slice(0, 7) + '-01', '00:00', R.timeZone);
         const asked = this.one('SELECT COUNT(*) AS n FROM requests WHERE at >= ? AND at < ?', start, end).n;
         const won = this.one("SELECT COUNT(*) AS n FROM requests WHERE at >= ? AND at < ? AND status = 'valide'", start, end).n;
-        return { month: m, n: kept.length, cancelled: rows.length - kept.length, ca, paid, left: Math.max(0, Math.round((ca - paid) * 100) / 100), basket: kept.length ? Math.round((ca / kept.length) * 100) / 100 : 0, asked, won, goal: Number(this.setting('monthGoal', 0)) || 0 };
+        return { month: m, n: kept.length, cancelled: rows.length - kept.length, ca, paid, left: Math.max(0, Math.round((ca - paid) * 100) / 100), basket: kept.length ? Math.round((ca / kept.length) * 100) / 100 : 0, asked, won, sources, goal: Number(this.setting('monthGoal', 0)) || 0 };
       }
       case 'month/goal':
         this.set('monthGoal', Math.max(0, Math.min(1000000, Math.round(Number(String(b.goal ?? '').replace(/\s/g, '').replace(',', '.')) || 0))));
