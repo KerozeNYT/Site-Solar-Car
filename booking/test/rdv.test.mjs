@@ -1029,3 +1029,24 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.deepEqual({ ...sql('SELECT client_id, unread, services FROM requests WHERE id = ?', rid)[0] }, { client_id: client, unread: 0, services: 'Devis rédigé à l’atelier' });
   assert.match(await (await go(`/atelier/devis/${rid}/rediger`)).text(), /Comme convenu, voici votre devis/);
 });
+
+test('« Nouveau devis » in the quotes tab and the « + » menu: a client found or new, then the editor', async () => {
+  const list = await (await go('/atelier/devis')).text();
+  assert.match(list, /href="\/atelier\/devis\/nouveau">[\s\S]*?Nouveau devis<\/a>/);
+  assert.match(list, /role="menuitem"[^>]*>[\s\S]*?Nouveau devis/);
+  const pageHtml = await (await go('/atelier/devis/nouveau')).text();
+  assert.match(pageHtml, /data-clientpick data-pro-href="\/atelier\/devis\/nouveau\?pro="/);
+  // no name: asked
+  assert.match(where(await go('/atelier/devis/nouveau', { method: 'POST', form: { prenom: '', nom: '', email: '' } })).searchParams.get('err'), /nom du client/);
+  // a new client: its request (« written here », not new), its car and plate in the editor
+  const made = await go('/atelier/devis/nouveau', { method: 'POST', form: { prenom: 'Yanis', nom: 'Robert', email: 'yanis@example.com', tel: '06 55 44 33 22', marque: 'BMW', modele: 'Série 1', annee: '2020', plaque: 'ef-456-gh', presta: 'Vitres teintées' } });
+  const rid = Number(where(made).pathname.match(/devis\/(\d+)\/rediger/)[1]);
+  assert.deepEqual({ ...sql('SELECT services, unread, vehicle FROM requests WHERE id = ?', rid)[0] }, { services: 'Vitres teintées', unread: 0, vehicle: 'BMW Série 1 (2020)' });
+  const ed = await (await go(`/atelier/devis/${rid}/rediger`)).text();
+  assert.match(ed, /name="plaque" value="EF-456-GH"/);
+  assert.match(ed, /Comme convenu, voici votre devis/);
+  assert.equal(sql("SELECT COUNT(*) AS n FROM clients WHERE email = 'yanis@example.com'")[0].n, 1);
+  // a pro picked: its contact filled
+  const pro = sql("SELECT id FROM pros WHERE name = 'Auto Plus'")[0];
+  assert.match(await (await go(`/atelier/devis/nouveau?pro=${pro.id}`)).text(), /name="nom" value="Roy \(Auto Plus\)"/);
+});

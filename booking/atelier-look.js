@@ -355,6 +355,7 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .credit__list li.is-use b{color:var(--text-2)}.credit__list li.is-done{opacity:.5}.credit__do summary{list-style:none;cursor:pointer}.credit__do summary::-webkit-details-marker{display:none}.credit .btns{align-items:flex-start}
 .dlines{display:grid;gap:8px}.dline{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1.2fr) 64px 92px 84px;gap:6px;align-items:center}.dline select,.dline input{margin:0}.dline__tot{text-align:right;font-variant-numeric:tabular-nums;color:var(--gold-2);font-size:14px}
 .dsum{display:flex;align-items:baseline;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin:16px 0 14px;padding:12px 14px;border-radius:14px;background:rgba(var(--gold-rgb),.08);border:1px solid rgba(var(--gold-rgb),.3)}.dsum b{font-size:26px;color:var(--gold-2);font-variant-numeric:tabular-nums}.dsum small{color:var(--dim);width:100%;text-align:right}
+.pagehead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}.pagehead h1{margin-bottom:8px}
 .devcta{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.devcta h2{margin-bottom:4px}
 @media (max-width:760px){.dline{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--line);border-radius:14px}.dline select,.dline [name=l_label],.dline [name=l_detail]{grid-column:1/3}.dline__tot{grid-column:1/3;text-align:right}}
 .impcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.impcol{display:flex;flex-direction:column;gap:3px;margin:0;padding:10px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.22)}.impcol b{color:var(--text);font-size:14px;overflow-wrap:anywhere}.impcol small{color:var(--dim);font-size:12px;min-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.impcol select{margin-top:4px}
@@ -1229,7 +1230,7 @@ export const JS = String.raw`(function () {
             out.appendChild(a);
           });
           j.pros.forEach(function (p) {
-            var a = d.createElement('a'); a.className = 'hit'; a.href = '/atelier/rdv/nouveau?pro=' + p.id;
+            var a = d.createElement('a'); a.className = 'hit'; a.href = (q.getAttribute('data-pro-href') || '/atelier/rdv/nouveau?pro=') + p.id;
             var b = d.createElement('b'); b.textContent = p.name + ' (pro)'; a.appendChild(b);
             var sm = d.createElement('small'); sm.textContent = [p.contact, p.code ? 'code ' + p.code : ''].filter(Boolean).join(' · '); a.appendChild(sm);
             out.appendChild(a);

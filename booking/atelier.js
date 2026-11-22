@@ -171,6 +171,7 @@ const UNDER_PLUS = new Set(['/atelier/clients', '/atelier/pros', '/atelier/codes
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
+  ['/atelier/devis/nouveau', 'doc', 'Nouveau devis', 'Rédigé ici, en PDF, envoyé au client'],
   ['/atelier/depot', 'car', 'Dépôt de véhicule', 'Noté dans l’agenda sans bloquer de créneau'],
   ['/atelier/clients/nouveau', 'user', 'Nouveau client', 'Venu par téléphone ou à l’atelier'],
   ['/atelier/pros/nouveau', 'briefcase', 'Nouveau pro', 'Garage, concession : SIRET, logo, dossier de partenariat'],
@@ -353,6 +354,9 @@ export async function atelier(req, env, url, now) {
   if (dm && req.method === 'GET' && !dm[2]) await db(env, 'quote/seen', { id: Number(dm[1]) });
   if (req.method === 'GET') url.badge = (await db(env, 'quotes/badge')).n;
   if (path === '/atelier/devis' && req.method === 'GET') return quotesPage(env, url, now);
+  // a quote written from scratch: the client (found in the file, or new), then the editor
+  if (path === '/atelier/devis/nouveau' && req.method === 'GET') return newDevisPage(env, url, now);
+  if (path === '/atelier/devis/nouveau' && req.method === 'POST') return newDevisPost(req, env, now);
   if (dm && req.method === 'GET' && !dm[2]) return quotePage(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'repondre') return quoteReplyPost(req, env, Number(dm[1]), now);
   // the quote written here (its lines, its prices), as PDF, sent to the client
@@ -524,7 +528,9 @@ export async function atelier(req, env, url, now) {
   if (m && req.method === 'POST' && m[2] === 'devis') {
     const { client: c } = await db(env, 'client/get', { id: Number(m[1]) });
     if (!c) return back('/atelier/clients', { err: 'Client introuvable.' });
-    const r = await db(env, 'request/add', { now, clientId: c.id, atelier: true, services: 'Devis rédigé à l’atelier', customer: { firstName: c.first, lastName: c.last, email: c.email, phone: c.phone, vehicle: String(c.vehicles || '').split(' · ')[0].split(' — ')[0] } });
+    const [car, plate] = String(c.vehicles || '').split(' · ')[0].split(' — ');
+    const r = await db(env, 'request/add', { now, clientId: c.id, atelier: true, services: 'Devis rédigé à l’atelier', customer: { firstName: c.first, lastName: c.last, email: c.email, phone: c.phone, vehicle: car || '' } });
+    await db(env, 'quote/devis-save', { id: r.requestId, devis: { atelier: true, vehicle: car || '', plate: (plate || c.plate || '').trim() } });
     return redirect(`/atelier/devis/${r.requestId}/rediger`);
   }
   // a prospect said to be a client (or back)
@@ -619,7 +625,7 @@ ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}$
     .map(([k, l, c]) => `<form method="post" action="/atelier/devis/${q.id}/statut"><input type="hidden" name="statut" value="${k}"><input type="hidden" name="retour" value="liste"><button style="--c:${c}">${esc(l)}</button></form>`)
     .join('')}</div>${card(q)}</div>`;
   const d = r.delays || { remind: 7, close: 14 };
-  const body = `<h1>Demandes de <em>devis</em></h1>
+  const body = `<div class="pagehead"><h1>Demandes de <em>devis</em></h1><a class="btn small" href="/atelier/devis/nouveau">${ico('plus')} Nouveau devis</a></div>
 <p class="lead">Chaque demande du site ouvre une discussion. Répondez ici ou depuis Gmail : le statut suit tout seul. Devis envoyé à votre réponse, réponse reçue quand le client écrit, lien de paiement envoyé depuis « Nouveau RDV », validé quand il paie, accepte ou réserve en ligne${d.remind ? `, à relancer après ${d.remind} jours sans nouvelles` : ''}${d.close ? `, sans suite après ${d.close} jours (il revient si le client répond)` : ''}.</p>
 <nav class="chips" aria-label="Filtrer par statut">${chip('', 'Toutes', total)}${Object.entries(QUOTE_STATUS)
     .map(([k, v]) => chip(k, v, r.counts[k] || 0))
@@ -773,15 +779,54 @@ async function devisFile(r, d, now) {
       discount: off ? { label: d.remiseType === 'percent' ? `Remise ${String(pct).replace('.', ',')} %` : 'Remise', amount: off } : null,
       minutes,
       note: d.note,
-      request: r.services !== 'Devis rédigé à l’atelier',
+      request: !d.atelier && r.services !== 'Devis rédigé à l’atelier',
     },
     { logo: assets.logo ? new Uint8Array(assets.logo) : null }
   );
 }
 
+/** « Nouveau devis »: who it is for — a client of the file (or a pro), else a new one */
+async function newDevisPage(env, url, now) {
+  const f = url.searchParams;
+  let v = { prenom: f.get('prenom') || '', nom: f.get('nom') || '', tel: f.get('tel') || '', email: f.get('email') || '', marque: f.get('marque') || '', modele: f.get('modele') || '', annee: f.get('annee') || '', plaque: f.get('plaque') || '', presta: f.get('presta') || '' };
+  if (f.get('pro')) {
+    const p = (await db(env, 'pro/get', { id: Number(f.get('pro')) })).pro;
+    if (p) {
+      const [first, ...rest] = String(p.contact || '').split(' ');
+      v = { ...v, prenom: first || '', nom: [rest.join(' '), `(${p.name})`].filter(Boolean).join(' '), tel: p.phone || '', email: p.email || '' };
+    }
+  }
+  const field = (n, label, attrs = '') => `<div><label for="r-${n}">${label}</label><input id="r-${n}" name="${n}" value="${esc(v[n])}" ${attrs}></div>`;
+  const body = `<a class="crumb" href="/atelier/devis">${ico('back')} Devis</a>
+<h1>Nouveau <em>devis</em></h1>
+<p class="lead">Pour qui ? Un client de votre fichier (tapez son nom), ou un nouveau. Ensuite : les prestations, les prix, le PDF, l’envoi.</p>
+<form class="card" method="post" action="/atelier/devis/nouveau" style="max-width:760px">
+<div class="clientpick"><label for="r-find">Client existant</label><div class="pickbox"><input id="r-find" data-clientpick data-pro-href="/atelier/devis/nouveau?pro=" placeholder="Nom, téléphone, e-mail ou plaque…" autocomplete="off" enterkeyhint="search">${ico('search')}</div><div class="pickres" data-pickres></div><p class="hint" style="margin:6px 0 14px">Tapez deux lettres et touchez le client : sa fiche se remplit. Sinon, remplissez un nouveau client.</p></div>
+<div class="row">${field('prenom', 'Prénom', 'autocomplete="off"')}${field('nom', 'Nom', 'autocomplete="off"')}</div>
+<div class="row">${field('email', 'E-mail (pour lui envoyer le devis)', 'type="email" inputmode="email" autocomplete="off"')}${field('tel', 'Téléphone', 'type="tel" inputmode="tel" autocomplete="off"')}</div>
+<div class="row">${field('marque', 'Marque', 'placeholder="ex. Peugeot" autocomplete="off"')}${field('modele', 'Modèle', 'placeholder="ex. 3008" autocomplete="off"')}</div>
+<div class="row">${field('annee', 'Année (facultatif)', 'inputmode="numeric" maxlength="4"')}${field('plaque', 'Immatriculation (facultatif)', 'autocomplete="off" style="text-transform:uppercase"')}</div>
+${field('presta', 'Pour quoi ? (facultatif, pour la liste des devis)', 'placeholder="ex. Vitres teintées + feux"')}
+<button>${ico('doc')} Continuer : rédiger le devis</button></form>`;
+  return page('Nouveau devis', '/atelier/devis', body, url, { now });
+}
+
+async function newDevisPost(req, env, now) {
+  const f = await req.formData();
+  const g = (k) => String(f.get(k) ?? '').trim();
+  if (!g('prenom') && !g('nom') && !g('email')) return redirect(`/atelier/devis/nouveau?${new URLSearchParams({ ...Object.fromEntries([...f.entries()].map(([k, x]) => [k, String(x)])), err: 'Indiquez au moins le nom du client.' })}`);
+  if (g('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(g('email'))) return redirect(`/atelier/devis/nouveau?${new URLSearchParams({ ...Object.fromEntries([...f.entries()].map(([k, x]) => [k, String(x)])), err: 'Adresse e-mail à vérifier.' })}`);
+  const car = [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ');
+  const r = await db(env, 'request/add', { now, atelier: true, services: g('presta') || 'Devis rédigé à l’atelier', customer: { firstName: g('prenom'), lastName: g('nom'), email: g('email'), phone: g('tel'), vehicle: car, plate: g('plaque') } });
+  await db(env, 'quote/devis-save', { id: r.requestId, devis: { atelier: true, vehicle: car, plate: g('plaque').toUpperCase() } });
+  return redirect(`/atelier/devis/${r.requestId}/rediger`);
+}
+
 async function devisEditor(env, url, id, now) {
   const { quote: r } = await db(env, 'quote/get', { id });
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
+  const saved = jsonOf(r.devis, null) || {};
+  const here = saved.atelier || r.services === 'Devis rédigé à l’atelier';
   const d = {
     vehicle: r.vehicle || '',
     plate: '',
@@ -791,9 +836,9 @@ async function devisEditor(env, url, id, now) {
     remise: '',
     minutes: '',
     note: '',
-    message: `Bonjour ${r.first || ''},\n\n${r.services === 'Devis rédigé à l’atelier' ? 'Comme convenu' : 'Suite à votre demande'}, voici votre devis en pièce jointe. Il est valable un mois.\n\nIl vous convient ? Cliquez sur « J’accepte ce devis » : je vous recontacte pour fixer le rendez-vous.`,
+    message: `Bonjour ${r.first || ''},\n\n${here ? 'Comme convenu' : 'Suite à votre demande'}, voici votre devis en pièce jointe. Il est valable un mois.\n\nIl vous convient ? Cliquez sur « J’accepte ce devis » : je vous recontacte pour fixer le rendez-vous.`,
     accept: true,
-    ...(jsonOf(r.devis, null) || {}),
+    ...saved,
   };
   const who = name(r);
   const cat = catalog();
