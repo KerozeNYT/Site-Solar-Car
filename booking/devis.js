@@ -123,8 +123,11 @@ export async function devisPdf(d, opts = {}) {
     [String(B.legalForm || '').replace(/ — /g, ', '), font, 8.5, DIM],
   ].filter(Boolean);
   const c = d.client || {};
+  // a company: its name, then who it is for, its SIRET
   const them = [
-    [c.name || 'Client', bold, 10.5, INK],
+    ...(c.company
+      ? [[c.company, bold, 10.5, INK], c.name && c.name !== c.company ? [`À l’attention de ${c.name}`, font, 9, INK] : null, c.siret ? [`SIRET ${c.siret}`, font, 8.5, DIM] : null]
+      : [[c.name || 'Client', bold, 10.5, INK]]),
     ...wrap(c.address || '', 9, colW - 28).filter(Boolean).map((l) => [l, font, 9, INK]),
     c.phone ? [c.phone, font, 9, INK] : null,
     c.email ? [c.email, font, 9, INK] : null,

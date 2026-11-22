@@ -1389,6 +1389,8 @@ export class Atelier {
         this.run('INSERT INTO requests (client_id, at, services, vehicle, wish, message, source) VALUES (?, ?, ?, ?, ?, ?, ?)', id, now, clip(b.services, 300), clip(b.customer?.vehicle, 80), clip(b.wish, 120), String(b.message || '').trim().slice(0, 2000), clip(b.customer?.source, 180));
         const requestId = this.one('SELECT last_insert_rowid() AS id').id;
         if (b.atelier) this.run('UPDATE requests SET unread = 0 WHERE id = ?', requestId);
+        // a company's quote: the card says « Professionnel » (unless the workshop said otherwise)
+        if (b.ctype === 'pro') this.run("UPDATE clients SET ctype = 'pro' WHERE id = ? AND ctype = ''", id);
         return { ok: true, clientId: id, requestId };
       }
       // the quote being written for a request (its lines, its discount, its message)
@@ -1408,6 +1410,7 @@ export class Atelier {
         const st = Object.hasOwn(QUOTE_STATUS, b.status) ? b.status : '';
         const rows = this.all(
           `SELECT r.id, r.at, r.status, r.status_at, r.amount, r.services, r.vehicle, r.unread, r.last_at, r.client_id, c.first, c.last, c.phone, c.email,
+            CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.company') END AS company,
             (SELECT text FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_text,
             (SELECT dir FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_dir,
             MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet

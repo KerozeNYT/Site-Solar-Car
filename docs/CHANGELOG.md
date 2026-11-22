@@ -20,7 +20,9 @@
   comme **client** (pas prospect), depuis sa date de première visite si le fichier la donne ; la
   première liste importée est passée en clients. Sur la fiche d'un prospect : « Passer en client ».
 - **Rédiger un devis dans l'app** : « Nouveau devis » en haut de l'onglet Devis et dans le menu « + »
-  (client du fichier trouvé par son nom, un pro, ou un nouveau client), depuis une demande de devis
+  (client du fichier trouvé par son nom, un pro, ou un nouveau client ; « Un particulier » ou « Un
+  professionnel » : société, SIRET et adresse à part, le PDF au nom de la société « à l'attention
+  de » son contact, la fiche client passée en « Professionnel »), depuis une demande de devis
   (« Rédiger le devis ») ou une fiche client (« Nouveau devis », à côté de « Nouveau RDV ») : prestations du catalogue (prix publics remplis tout seuls) ou
   écrites à la main, quantités, remise en % ou en €, durée, remarque ; total en direct ; « Voir le
   PDF » (booking/devis.js, numéro D-AAAAMM-NNNN, mentions légales) ; « Envoyer » : le même e-mail

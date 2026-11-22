@@ -1046,7 +1046,27 @@ test('« Nouveau devis » in the quotes tab and the « + » menu: a client found
   assert.match(ed, /name="plaque" value="EF-456-GH"/);
   assert.match(ed, /Comme convenu, voici votre devis/);
   assert.equal(sql("SELECT COUNT(*) AS n FROM clients WHERE email = 'yanis@example.com'")[0].n, 1);
-  // a pro picked: its contact filled
+  // a pro picked: « Professionnel », its company and its contact each in their own field
   const pro = sql("SELECT id FROM pros WHERE name = 'Auto Plus'")[0];
-  assert.match(await (await go(`/atelier/devis/nouveau?pro=${pro.id}`)).text(), /name="nom" value="Roy \(Auto Plus\)"/);
+  const proPage = await (await go(`/atelier/devis/nouveau?pro=${pro.id}`)).text();
+  assert.match(proPage, /name="type" value="pro" checked/);
+  assert.match(proPage, /name="societe" value="Auto Plus"/);
+  assert.match(proPage, /name="prenom" value="Paul"/);
+  assert.match(proPage, /name="nom" value="Roy"/);
+  // a company's quote: its name kept apart (on the PDF « à l'attention de » its contact), the card « Professionnel »
+  assert.match(where(await go('/atelier/devis/nouveau', { method: 'POST', form: { type: 'pro', societe: '', prenom: 'Luc' } })).searchParams.get('err'), /nom de la société/);
+  const made2 = await go('/atelier/devis/nouveau', { method: 'POST', form: { type: 'pro', societe: 'Transports Morin', siret: '123 456 789 00012', adresse: '2 rue des Lilas, 37000 Tours', prenom: 'Luc', nom: 'Morin', email: 'luc@morin.fr', tel: '06 11 22 33 99', marque: 'Renault', modele: 'Master', annee: '', plaque: '' } });
+  const rid2 = Number(where(made2).pathname.match(/devis\/(\d+)\/rediger/)[1]);
+  const dv = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', rid2)[0].devis);
+  assert.deepEqual([dv.kind, dv.company, dv.siret, dv.address], ['pro', 'Transports Morin', '123 456 789 00012', '2 rue des Lilas, 37000 Tours']);
+  assert.deepEqual({ ...sql("SELECT first, last, ctype FROM clients WHERE email = 'luc@morin.fr'")[0] }, { first: 'Luc', last: 'Morin', ctype: 'pro' });
+  const ed2 = await (await go(`/atelier/devis/${rid2}/rediger`)).text();
+  assert.match(ed2, /Pour Transports Morin \(Luc Morin\)/);
+  assert.match(ed2, /name="type" value="pro" checked/);
+  assert.match(await (await go('/atelier/devis')).text(), /Transports Morin · Luc Morin/);
+  // saved again from the editor: still a company; its PDF made
+  const lines = [['l_preset', ''], ['l_label', 'Vitres teintées utilitaire'], ['l_detail', ''], ['l_qty', '2'], ['l_unit', '300']];
+  const keep = await go(`/atelier/devis/${rid2}/rediger`, { method: 'POST', form: [...lines, ['type', 'pro'], ['societe', 'Transports Morin'], ['siret', '123 456 789 00012'], ['adresse', '2 rue des Lilas, 37000 Tours'], ['adresse_part', ''], ['vehicule', 'Renault Master'], ['remise_type', 'percent'], ['remise', ''], ['message', 'Bonjour Luc,'], ['action', 'pdf']] });
+  assert.equal(keep.headers.get('content-type'), 'application/pdf');
+  assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', rid2)[0].devis).company, 'Transports Morin');
 });
