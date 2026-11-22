@@ -123,10 +123,10 @@ export function rowToClient(cells, header, map) {
   const plate = plateText(one('plaque'));
   const kind = one('type');
   const type = company || /pro|soci|entreprise|garage|sarl|sas\b/i.test(kind) ? 'pro' : /part/i.test(kind) ? 'particulier' : '';
-  if (company && last !== company) notes.push(`Société : ${company}`);
+  // (the company in its own field of the card)
   map.forEach((m, i) => {
     const v = String(cells[i] ?? '').trim();
     if (m === 'notes' && v) notes.push(/^(notes?|remarques?|commentaires?|observations?)$/i.test(String(header[i] || '').trim()) ? v : `${String(header[i] || 'Note').trim()} : ${v}`);
   });
-  return { first: first.slice(0, 60), last: last.slice(0, 60), email, phone: phones[0] || '', vehicle, plate, type, source: one('source').slice(0, 180), created: parseDay(one('date')), notes: notes.join('\n').slice(0, 2000) };
+  return { company: company.slice(0, 120), first: first.slice(0, 60), last: last.slice(0, 60), email, phone: phones[0] || '', vehicle, plate, type, source: one('source').slice(0, 180), created: parseDay(one('date')), notes: notes.join('\n').slice(0, 2000) };
 }

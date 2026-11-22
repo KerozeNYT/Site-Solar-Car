@@ -17,6 +17,8 @@ export const BRAND = {
   'logo.webp': [logo, 'image/webp'],
   // for the e-mails (every mail app reads PNG)
   'logo.png': [logoPng, 'image/png'],
+  // the logo for a white page (the quote's preview)
+  'logo-sombre.png': [logoDark, 'image/png'],
   'icone-512.png': [icon512, 'image/png'],
   'icone-180.png': [icon180, 'image/png'],
 };

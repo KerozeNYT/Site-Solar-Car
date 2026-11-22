@@ -410,7 +410,7 @@ async function proBook(req, env, url, s, now) {
       const r = await atelierBooking(
         env,
         {
-          customer: { firstName: first || pro.name, lastName: [rest.join(' '), `(${pro.name})`].filter(Boolean).join(' '), email: pro.email, phone: pro.phone, vehicle: cars[i].model || p.cat.label, plate: cars[i].plate },
+          customer: { firstName: first || pro.name, lastName: rest.join(' '), company: pro.name, email: pro.email, phone: pro.phone, vehicle: cars[i].model || p.cat.label, plate: cars[i].plate },
           config: p.config,
           extra: p.extra,
           date,

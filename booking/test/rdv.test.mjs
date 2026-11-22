@@ -1004,9 +1004,24 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   const pdf = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('pdf') });
   assert.equal(pdf.headers.get('content-type'), 'application/pdf');
   assert.equal(Buffer.from(await pdf.arrayBuffer()).slice(0, 5).toString(), '%PDF-');
-  // sent: the client's e-mail with the PDF and the « accept » button; the request « Devis envoyé », its amount
+  // first seen as the client will see it (nothing sent): the e-mail, the paper, « Envoyer » / « Modifier »
   mails.length = 0;
-  const sent = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('envoyer') });
+  const seen = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('apercu') });
+  assert.equal(where(seen).pathname, `/atelier/devis/${q.id}/apercu`);
+  const preview = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
+  assert.match(preview, /Rien n’est encore parti/);
+  assert.match(preview, /À sarah@example\.com/);
+  assert.match(preview, /Bonjour Sarah,<br><br>Voici votre devis\./);
+  assert.match(preview, /J’accepte ce devis/);
+  assert.match(preview, /<b>Vitres teintées — Complet<\/b>/);
+  assert.match(preview, /TOTAL NET<\/span><b>360\s€<\/b>/);
+  assert.match(preview, /name="action" value="confirmer"/);
+  assert.match(preview, /href="\/atelier\/devis\/\d+\/rediger">Modifier<\/a>/);
+  assert.equal(mails.length, 0);
+  const gotPdf = await go(`/atelier/devis/${q.id}/pdf`);
+  assert.equal(gotPdf.headers.get('content-type'), 'application/pdf');
+  // sent from the preview: the client's e-mail with the PDF and the « accept » button; the request « Devis envoyé », its amount
+  const sent = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'confirmer']] });
   assert.match(where(sent).searchParams.get('ok'), new RegExp(`Devis ${draft.number} envoyé à Sarah \\(360\\s€\\)`));
   const m = mails.find((x) => x.to[0] === 'sarah@example.com');
   assert.ok(m);
@@ -1069,4 +1084,31 @@ test('« Nouveau devis » in the quotes tab and the « + » menu: a client found
   const keep = await go(`/atelier/devis/${rid2}/rediger`, { method: 'POST', form: [...lines, ['type', 'pro'], ['societe', 'Transports Morin'], ['siret', '123 456 789 00012'], ['adresse', '2 rue des Lilas, 37000 Tours'], ['adresse_part', ''], ['vehicule', 'Renault Master'], ['remise_type', 'percent'], ['remise', ''], ['message', 'Bonjour Luc,'], ['action', 'pdf']] });
   assert.equal(keep.headers.get('content-type'), 'application/pdf');
   assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', rid2)[0].devis).company, 'Transports Morin');
+});
+
+test('« Nouveau RDV » for a professional: its company in its own field (no brackets in the name), on the card, in the calendar, on « Ma journée »', async () => {
+  const pro = sql("SELECT id FROM pros WHERE name = 'Auto Plus'")[0];
+  const prefilled = await (await go(`/atelier/rdv/nouveau?pro=${pro.id}`)).text();
+  assert.match(prefilled, /Le rendez-vous est pour…/);
+  assert.match(prefilled, /name="type" value="pro" checked/);
+  assert.match(prefilled, /name="societe" value="Auto Plus"/);
+  assert.match(prefilled, /name="nom" value="Roy"/);
+  assert.doesNotMatch(prefilled, /Roy \(Auto Plus\)/);
+  const dd = addDays(day, 9);
+  const made = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ type: 'pro', societe: 'Transports Morin', prenom: 'Luc', nom: 'Morin', email: 'luc.rdv@morin.fr', tel: '06 11 22 33 77', mode: 'none', canal: 'telephone', note: '', date: dd, heure: '08:00', force: '1', x_preset: '' }) });
+  assert.equal(made.status, 303);
+  const c = { ...sql("SELECT first, last, company, ctype, id FROM clients WHERE email = 'luc.rdv@morin.fr'")[0] };
+  assert.deepEqual([c.first, c.last, c.company, c.ctype], ['Luc', 'Morin', 'Transports Morin', 'pro']);
+  const link = sql("SELECT l.event FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'luc.rdv@morin.fr'")[0];
+  const ev = cal[CAR].find((e) => e.id === link.event);
+  assert.match(ev.summary, /— Luc Morin · Transports Morin$/);
+  assert.match(ev.description, /Société : Transports Morin/);
+  assert.match(await (await go(`/atelier/journee?date=${dd}`)).text(), /Luc Morin<\/a> <small class="dayrdv__co">Transports Morin<\/small>/);
+  // the card: its company, changed by hand; found by it
+  assert.match(await (await go(`/atelier/clients/${c.id}`)).text(), /name="company" value="Transports Morin"/);
+  assert.ok((await (await go('/atelier/rdv/clients?q=morin')).json()).clients.some((x) => x.company === 'Transports Morin' && x.ctype === 'pro'));
+  // a private client: no company
+  const part = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ type: 'part', societe: 'ignorée', prenom: 'Anna', nom: 'Petit', email: 'anna.p@example.com', tel: '06 11 22 33 78', mode: 'none', canal: 'telephone', note: '', date: dd, heure: '13:00', force: '1', x_preset: '' }) });
+  assert.equal(part.status, 303);
+  assert.equal(sql("SELECT company FROM clients WHERE email = 'anna.p@example.com'")[0].company, '');
 });

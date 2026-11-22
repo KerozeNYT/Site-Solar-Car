@@ -164,7 +164,7 @@ function customerOf(c = {}) {
 /** the customer for Stripe's metadata (500 characters at most): the message is shortened first,
  *  then the other fields, so that the JSON is always whole */
 function customerJson(c) {
-  const o = { firstName: c.firstName, lastName: c.lastName, email: c.email, phone: c.phone, vehicle: c.vehicle, plate: c.plate, source: c.source, message: c.message.slice(0, 200) };
+  const o = { firstName: c.firstName, lastName: c.lastName, ...(c.company ? { company: c.company } : {}), email: c.email, phone: c.phone, vehicle: c.vehicle, plate: c.plate, source: c.source, message: c.message.slice(0, 200) };
   let j = JSON.stringify(o);
   while (j.length > 500 && o.message) {
     o.message = o.message.slice(0, Math.max(0, o.message.length - (j.length - 500) - 1));
@@ -182,6 +182,7 @@ function customerJson(c) {
 function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, remise = 0, canal = '', gift = null }) {
   const lines = [
     `Client : ${c.firstName} ${c.lastName}`,
+    c.company ? `Société : ${c.company}` : null,
     `Téléphone : ${c.phone}`,
     `E-mail : ${c.email}`,
     `Véhicule : ${c.vehicle}${c.plate ? ` (${c.plate})` : ''}`,
@@ -208,7 +209,7 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
   ];
   return lines.filter((l) => l !== null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
-const titleOf = (q, c) => `${q.items.map((i) => i.label.replace(' — ', ' ')).join(' + ')} — ${c.firstName} ${c.lastName}`;
+const titleOf = (q, c) => `${q.items.map((i) => i.label.replace(' — ', ' ')).join(' + ')} — ${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''}`;
 
 /** a paid session: its held slot becomes the appointment (blue: client appointment) */
 async function confirm(env, session) {
@@ -468,7 +469,7 @@ export async function atelierBooking(env, b, now) {
   let q = withExtra(base, b.extra);
   if (q.error) return { error: q.error === 'Prestation à choisir' ? 'Choisissez au moins une prestation.' : q.error };
   const s = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-  const c = { firstName: s(b.customer?.firstName, 60), lastName: s(b.customer?.lastName, 60), email: s(b.customer?.email, 120).toLowerCase(), phone: s(b.customer?.phone, 30), vehicle: s(b.customer?.vehicle, 80), plate: s(b.customer?.plate, 15).toUpperCase(), message: '', source: s(b.customer?.source, 180) };
+  const c = { firstName: s(b.customer?.firstName, 60), lastName: s(b.customer?.lastName, 60), email: s(b.customer?.email, 120).toLowerCase(), phone: s(b.customer?.phone, 30), vehicle: s(b.customer?.vehicle, 80), plate: s(b.customer?.plate, 15).toUpperCase(), message: '', source: s(b.customer?.source, 180), company: s(b.customer?.company, 120) };
   // the workshop's word for the client (lines kept): at the head of the e-mail
   const note = String(b.note ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1500);
   // taken after a call, an e-mail or a visit to the counter: said each time (the e-mails follow it)

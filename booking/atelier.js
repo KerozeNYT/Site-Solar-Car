@@ -31,7 +31,7 @@ import { business as B } from '../content/site.js';
 import { report, totalsOf } from './stats.js';
 import { db, referralFor, redeemReferral, checkCode, dayStart, atelierFetch, QUOTE_STATUS, hasPlan } from './store.js';
 import { FIELDS as IMPORT_FIELDS } from './client-import.js';
-import { devisPdf } from './devis.js';
+import { devisPdf, plusMonths } from './devis.js';
 import { gmailReady, gmailState, gmailSync, consentUrl, callback as gmailCallback, disconnect as gmailDisconnect } from './gmail.js';
 import { bookedEvents, listEvents, insertEvent } from './google.js';
 import { getSession } from './stripe.js';
@@ -267,7 +267,7 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/manifest.webmanifest')
     return new Response(JSON.stringify({ name: `Atelier ${B.name}`, short_name: 'Atelier', start_url: '/atelier', scope: '/atelier', display: 'standalone', background_color: '#050608', theme_color: '#050608', icons: [{ src: '/atelier/icone-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/atelier/icone-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/atelier/icone-180.png?v=2', sizes: '180x180', type: 'image/png', purpose: 'any' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
   // the logo and the app icon (booking/brand.js)
-  const asset = path.match(/^\/atelier\/(logo\.webp|logo\.png|icone-512\.png|icone-180\.png)$/);
+  const asset = path.match(/^\/atelier\/(logo\.webp|logo\.png|logo-sombre\.png|icone-512\.png|icone-180\.png)$/);
   if (asset) {
     const { BRAND } = await import('./brand.js');
     const [data, type] = BRAND[asset[1]];
@@ -350,7 +350,7 @@ export async function atelier(req, env, url, now) {
   }
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
-  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger))?$/);
+  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|apercu|pdf))?$/);
   if (dm && req.method === 'GET' && !dm[2]) await db(env, 'quote/seen', { id: Number(dm[1]) });
   if (req.method === 'GET') url.badge = (await db(env, 'quotes/badge')).n;
   if (path === '/atelier/devis' && req.method === 'GET') return quotesPage(env, url, now);
@@ -362,6 +362,15 @@ export async function atelier(req, env, url, now) {
   // the quote written here (its lines, its prices), as PDF, sent to the client
   if (dm && req.method === 'GET' && dm[2] === 'rediger') return devisEditor(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'rediger') return devisPost(req, env, Number(dm[1]), now);
+  // before it leaves: the quote as the client will see it (the e-mail, the paper)
+  if (dm && req.method === 'GET' && dm[2] === 'apercu') return devisPreview(env, url, Number(dm[1]), now);
+  if (dm && req.method === 'GET' && dm[2] === 'pdf') {
+    const { quote: r } = await db(env, 'quote/get', { id: Number(dm[1]) });
+    const d = r && jsonOf(r.devis, null);
+    if (!d?.lines?.length) return back(`/atelier/devis/${dm[1]}/rediger`, { err: 'Ajoutez au moins une prestation.' });
+    const pdf = await devisFile(r, d, now);
+    return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Devis ${d.number} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
+  }
   if (dm && req.method === 'POST' && dm[2] === 'supprimer') {
     const f = await req.formData();
     if (!f.get('confirme')) return back(`/atelier/devis/${dm[1]}`, { err: 'Cochez la case pour confirmer la suppression.' });
@@ -395,7 +404,7 @@ export async function atelier(req, env, url, now) {
           return { label: x, ...splitCar(car), plate: (plate || '').trim() };
         });
     const out = {
-      clients: r.clients.map((c) => ({ id: c.id, first: c.first, last: c.last, phone: c.phone, email: c.email, plate: c.plate, cars: cars(c) })),
+      clients: r.clients.map((c) => ({ id: c.id, company: c.company || '', ctype: c.ctype || '', first: c.first, last: c.last, phone: c.phone, email: c.email, plate: c.plate, cars: cars(c) })),
       pros: r.pros.map((p) => ({ id: p.id, name: p.name, contact: p.contact, code: hasPlan(p, 'revente') ? p.code : '' })),
     };
     return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -787,12 +796,50 @@ async function devisFile(r, d, now) {
 }
 
 /** Particulier / Professionnel: a company's name, its SIRET, its address (shown for a pro) */
-const kindBox = (type, field) => `<div class="kindbox"><p class="seg__q">Le devis est pour…</p><div class="seg seg--2" role="radiogroup" aria-label="Type de client">${[
+const kindBox = (type, field, full = true) => `<div class="kindbox"><p class="seg__q">Le devis est pour…</p><div class="seg seg--2" role="radiogroup" aria-label="Type de client">${[
   ['part', 'Un particulier', 'à son nom', 'user'],
   ['pro', 'Un professionnel', 'à sa société (SIRET)', 'briefcase'],
 ]
   .map(([k, label, hint, icon]) => `<label><input type="radio" name="type" value="${k}"${(type === 'pro') === (k === 'pro') ? ' checked' : ''}><span><b>${ico(icon)} ${label}</b><small>${hint}</small></span></label>`)
-  .join('')}</div><div class="kindbox__pro"><div class="row">${field('societe', 'Société (raison sociale)', 'autocomplete="off" placeholder="ex. Garage du Centre"')}${field('siret', 'SIRET (facultatif)', 'inputmode="numeric" autocomplete="off"')}</div>${field('adresse', 'Adresse de la société (facultatif)', 'autocomplete="off" placeholder="Rue, code postal, ville"')}<p class="hint" style="margin:-4px 0 14px">Le contact ci-dessous : la personne à qui le devis est adressé.</p></div></div>`;
+  .join('')}</div><div class="kindbox__pro">${
+  full
+    ? `<div class="row">${field('societe', 'Société (raison sociale)', 'autocomplete="off" placeholder="ex. Garage du Centre"')}${field('siret', 'SIRET (facultatif)', 'inputmode="numeric" autocomplete="off"')}</div>${field('adresse', 'Adresse de la société (facultatif)', 'autocomplete="off" placeholder="Rue, code postal, ville"')}<p class="hint" style="margin:-4px 0 14px">Le contact ci-dessous : la personne à qui le devis est adressé.</p>`
+    : `${field('societe', 'Société', 'autocomplete="off" placeholder="ex. Garage du Centre"')}<p class="hint" style="margin:-4px 0 14px">Le contact ci-dessous : la personne qui amène le véhicule.</p>`
+}</div></div>`;
+
+/** the quote as the client will see it: the e-mail, then the paper (the PDF's content, in HTML:
+ *  it shows on any phone), with « Envoyer » and « Modifier » */
+async function devisPreview(env, url, id, now) {
+  const { quote: r } = await db(env, 'quote/get', { id });
+  if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1>', url);
+  const d = jsonOf(r.devis, null);
+  if (!d?.lines?.length) return back(`/atelier/devis/${id}/rediger`, { err: 'Ajoutez au moins une prestation.' });
+  const s = devisSums(d);
+  const who = [r.first, r.last].filter(Boolean).join(' ') || r.email || 'Client';
+  const pro = d.kind === 'pro' && d.company;
+  const until = plusMonths(now, B.quoteValidMonths || 1);
+  const deposit = Math.round(s.total * R.depositRate * 100) / 100;
+  const minutes = Number(d.minutes) || d.lines.reduce((a, l) => a + (l.minutes || 0) * Math.round(l.qty), 0);
+  const nl = (t) => esc(t).replace(/\n/g, '<br>');
+  const paper = `<article class="paper" aria-label="Le devis">
+<header class="paper__head"><img src="/atelier/logo-sombre.png" alt="${esc(B.name)}" width="140"><div><b>DEVIS</b><span>N° ${esc(d.number || devisNumber(r, now))}</span><small>Établi le ${esc(dateOf(now))} · valable jusqu’au ${esc(dateOf(until))}</small></div></header>
+<div class="paper__who"><div><small>ÉMETTEUR</small><b>${esc(B.name)}</b><span>${esc(B.legalName)}</span><span>${esc(`${B.address.street}, ${B.address.postalCode} ${B.address.city}`)}</span><span>${esc(B.phone)} · ${esc(B.email)}</span><span class="dim">SIRET ${esc(B.siret)}</span></div>
+<div><small>CLIENT</small>${pro ? `<b>${esc(d.company)}</b><span>À l’attention de ${esc(who)}</span>${d.siret ? `<span class="dim">SIRET ${esc(d.siret)}</span>` : ''}` : `<b>${esc(who)}</b>`}${d.address ? `<span>${esc(d.address)}</span>` : ''}${r.phone ? `<span>${esc(r.phone)}</span>` : ''}${r.email ? `<span>${esc(r.email)}</span>` : ''}${d.vehicle ? `<span><b>Véhicule : ${esc(d.vehicle)}${d.plate ? ` · ${esc(d.plate)}` : ''}</b></span>` : ''}</div></div>
+<table class="paper__lines"><thead><tr><th>Désignation</th><th>Qté</th><th>Prix unitaire</th><th>Total</th></tr></thead><tbody>${d.lines.map((l) => `<tr><td><b>${esc(l.label)}</b>${l.detail ? `<small>${esc(l.detail)}</small>` : ''}</td><td>${esc(String(l.qty).replace('.', ','))}</td><td>${eur(l.unit)}</td><td><b>${eur(Math.round(l.qty * l.unit * 100) / 100)}</b></td></tr>`).join('')}</tbody></table>
+<div class="paper__sum">${s.off ? `<p><span>Sous-total</span><span>${eur(s.gross)}</span></p><p><span>${d.remiseType === 'percent' ? `Remise ${esc(String(d.remise).replace('.', ','))} %` : 'Remise'}</span><span>− ${eur(s.off)}</span></p>` : ''}<p class="paper__total"><span>TOTAL NET</span><b>${eur(s.total)}</b></p><small>TVA non applicable, art. 293 B du CGI</small></div>
+<ul class="paper__cond">${minutes ? `<li>Durée estimée : ${esc(formatDuration(minutes))}.</li>` : ''}<li>Acompte à la réservation : ${Math.round(R.depositRate * 100)} %, soit ${eur(deposit)}. Le solde, ${eur(Math.round((s.total - deposit) * 100) / 100)}, se règle à l’atelier.</li><li>Devis gratuit, valable ${B.quoteValidMonths || 1} mois. Prix nets en euros.</li>${d.note ? `<li>${nl(d.note)}</li>` : ''}<li>… et les conditions du PDF (exécution, réglementation des teintes, annulation, assurance).</li></ul>
+<div class="paper__ok"><small>BON POUR ACCORD</small><span>Date, signature du client, précédées de la mention « Bon pour accord »</span></div></article>`;
+  const mail = r.email
+    ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${nl(d.message || '')}<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p>${d.accept !== false ? '<p><span class="mailprev__btn">J’accepte ce devis</span></p>' : ''}</div></section>`
+    : `<p class="msg msg--warn">Ce client n’a pas d’adresse e-mail : imprimez le PDF, ou ajoutez son e-mail sur sa fiche.</p>`;
+  const body = `<a class="crumb" href="/atelier/devis/${id}/rediger">${ico('back')} Modifier le devis</a>
+<h1>Aperçu du <em>devis</em></h1>
+<p class="lead">${r.email ? `Voici exactement ce que ${esc(r.first || 'votre client')} va recevoir. Rien n’est encore parti.` : 'Le devis tel qu’il sera imprimé.'}</p>
+${mail}${paper}
+<form class="card devsend" method="post" action="/atelier/devis/${id}/rediger"><input type="hidden" name="action" value="confirmer">
+<div class="btns">${r.email ? `<button>${ico('send')} Envoyer à ${esc(r.first || 'le client')} (${eur(s.total)})</button>` : ''}<a class="btn ghost" href="/atelier/devis/${id}/rediger">Modifier</a><a class="btn ghost" href="/atelier/devis/${id}/pdf" target="_blank" rel="noopener">${ico('download')} PDF</a></div></form>`;
+  return page('Aperçu du devis', '/atelier/devis', body, url, { now });
+}
 
 /** « Nouveau devis »: who it is for — a client of the file (or a pro), else a new one */
 async function newDevisPage(env, url, now) {
@@ -832,7 +879,7 @@ async function newDevisPost(req, env, now) {
   if (g('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(g('email'))) return redirect(`/atelier/devis/nouveau?${new URLSearchParams({ ...Object.fromEntries([...f.entries()].map(([k, x]) => [k, String(x)])), err: 'Adresse e-mail à vérifier.' })}`);
   const car = [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ');
   // (a company with no one named: its name on the card)
-  const r = await db(env, 'request/add', { now, atelier: true, ctype: pro ? 'pro' : '', services: g('presta') || 'Devis rédigé à l’atelier', customer: { firstName: g('prenom'), lastName: g('nom') || (pro && !g('prenom') ? g('societe') : ''), email: g('email'), phone: g('tel'), vehicle: car, plate: g('plaque') } });
+  const r = await db(env, 'request/add', { now, atelier: true, ctype: pro ? 'pro' : '', services: g('presta') || 'Devis rédigé à l’atelier', customer: { firstName: g('prenom'), lastName: g('nom') || (pro && !g('prenom') ? g('societe') : ''), company: pro ? g('societe') : '', email: g('email'), phone: g('tel'), vehicle: car, plate: g('plaque') } });
   await db(env, 'quote/devis-save', { id: r.requestId, devis: { atelier: true, vehicle: car, plate: g('plaque').toUpperCase(), kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', address: g('adresse').slice(0, 200) } });
   return redirect(`/atelier/devis/${r.requestId}/rediger`);
 }
@@ -883,8 +930,8 @@ ${kindBox(d.kind, (n, label, attrs = '') => `<div><label for="r-${n}">${label}</
 <section class="card"><h2>${ico('send')} Le message au client</h2>
 <label for="d-msg">Message (le devis PDF est joint)</label><textarea id="d-msg" name="message" style="min-height:150px">${esc(d.message)}</textarea>
 <div class="checks"><label><input type="checkbox" name="accepter" value="1"${d.accept !== false ? ' checked' : ''}> Ajouter le bouton « J’accepte ce devis »</label></div>
-<div class="btns"><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} Voir le PDF</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button>${r.email ? `<button name="action" value="envoyer">${ico('send')} Envoyer à ${esc(r.first || 'le client')}</button>` : ''}</div>
-<p class="hint">${r.email ? `Part de ${esc(B.email)}, avec le même e-mail que vos réponses aux devis ; une copie arrive dans votre Gmail. La demande passe en « Devis envoyé ».` : 'Ce client n’a pas d’e-mail : « Voir le PDF » pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
+<div class="btns"><button name="action" value="apercu">${ico('search')} ${r.email ? 'Voir le devis avant l’envoi' : 'Voir le devis'}</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} PDF</button></div>
+<p class="hint">${r.email ? `Rien ne part sans votre accord : vous voyez d’abord le devis et l’e-mail tels que ${esc(r.first || 'le client')} les recevra, puis « Envoyer » (ou « Modifier »).` : 'Ce client n’a pas d’e-mail : voyez le devis, puis le PDF pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
   return page(`Devis ${who}`, '/atelier/devis', body, url, { now });
 }
 
@@ -893,11 +940,12 @@ async function devisPost(req, env, id, now) {
   const { quote: r } = await db(env, 'quote/get', { id });
   if (!r) return back('/atelier/devis', { err: 'Demande introuvable.' });
   const before = jsonOf(r.devis, null) || {};
-  const d = { ...before, ...devisRead(f) };
-  d.number = before.number || devisNumber(r, now);
   const action = String(f.get('action') || 'garder');
+  // « Envoyer » from the preview: the quote as saved, as seen
+  const d = action === 'confirmer' ? { ...before } : { ...before, ...devisRead(f) };
+  d.number = before.number || devisNumber(r, now);
   const back2 = (q) => back(`/atelier/devis/${id}/rediger`, q);
-  if (action !== 'garder' && !d.lines.length) {
+  if (action !== 'garder' && !d.lines?.length) {
     await db(env, 'quote/devis-save', { id, devis: d });
     return back2({ err: 'Ajoutez au moins une prestation.' });
   }
@@ -907,7 +955,11 @@ async function devisPost(req, env, id, now) {
     const pdf = await devisFile(r, d, now);
     return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Devis ${d.number} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
   }
-  if (action === 'envoyer') {
+  if (action === 'apercu') {
+    await db(env, 'quote/devis-save', { id, devis: d });
+    return redirect(`/atelier/devis/${id}/apercu`);
+  }
+  if (action === 'envoyer' || action === 'confirmer') {
     if (!r.email) return back2({ err: 'Ce client n’a pas d’adresse e-mail.' });
     if (!d.message) return back2({ err: 'Écrivez le message au client.' });
     const pdf = await devisFile(r, d, now);
@@ -1249,6 +1301,7 @@ async function bookingPage(env, url, session, now) {
   const who = name(b);
   // a client sent by a partner (its code); the partners with credit to spend on this one
   const sent = b.code_kind === 'apport' ? await db(env, 'pro/by-ref', { code: b.code, session: b.session }) : null;
+  const whoCo = b.company ? `${who} · ${b.company}` : who;
   const credits = due > 0 ? (await db(env, 'pros/credits', { now })).pros || [] : [];
   const when = `${cap(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${hour(b.time)}`;
   const opt = (list, empty) => `<option value="">${esc(empty)}</option>${list.map((x) => `<option value="${esc(x.id)}">${esc(x.label || 'Autre (à écrire)')}</option>`).join('')}`;
@@ -1261,7 +1314,7 @@ async function bookingPage(env, url, session, now) {
     )
     .join('');
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
-<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(b))}</span><div><h1>${esc(who)}</h1><span class="dim">${esc([b.vehicle, when].filter(Boolean).join(' · '))}</span></div>${mem?.active ? `${PREMIUM_TAG} ${lvl(mem.tier.id)}` : ''}${b.live ? '' : '<span class="right tag tag--off">test</span>'}</div>
+<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(b))}</span><div><h1>${esc(whoCo)}</h1><span class="dim">${esc([b.vehicle, when].filter(Boolean).join(' · '))}</span></div>${mem?.active ? `${PREMIUM_TAG} ${lvl(mem.tier.id)}` : ''}${b.live ? '' : '<span class="right tag tag--off">test</span>'}</div>
 ${mem ? giftsDue(mem, `/atelier/rdv/r/${encodeURIComponent(b.session)}`) : ''}
 ${coming ? `<div class="giftdue" style="--c:${esc(tierById(coming.id).color)}"><div><b>${ico('gift')} Cadeau à prévoir pour ce RDV · ${lvl(coming.id)}</b><small>${esc(coming.gift)} · sa ${ordinal(coming.visits)} prestation en tant que membre : le niveau s’ouvre le jour du RDV.</small></div></div>` : ''}
 ${b.member && b.counted < 0 ? '<p class="dim">Ce RDV n’a pas compté pour les niveaux Premium (retiré de l’agenda avant son jour, ou sous le montant minimum).</p>' : ''}
@@ -1401,7 +1454,7 @@ function bookingOf(f) {
   }
   return {
     // a social network (or the « autre » typed): its « Nous a connus », when the card has none yet
-    customer: { firstName: g('prenom'), lastName: g('nom'), email: g('email'), phone: g('tel'), vehicle, plate: g('plaque'), source: canalSource[g('canal')] || (g('canal') === 'autre' ? g('canal_autre') : '') },
+    customer: { firstName: g('prenom'), lastName: g('nom'), company: g('type') === 'pro' ? g('societe') : '', email: g('email'), phone: g('tel'), vehicle, plate: g('plaque'), source: canalSource[g('canal')] || (g('canal') === 'autre' ? g('canal_autre') : '') },
     config,
     extra,
     date: g('date'),
@@ -1487,7 +1540,7 @@ async function bookingForm(env, url, now, values = null, error = '') {
       // its own code at −10 % (formula Revente); none for a partner with the formula Apporteur only
       const code = !hasPlan(p, 'revente') ? '' : p.code || (await db(env, 'pro/code', { id: p.id })).code || '';
       const [first, ...rest] = String(p.contact || '').split(' ');
-      for (const [k, x] of [['prenom', first || ''], ['nom', [rest.join(' '), `(${p.name})`].filter(Boolean).join(' ')], ['tel', p.phone], ['email', p.email], ['code', code]]) f.set(k, x || '');
+      for (const [k, x] of [['type', 'pro'], ['societe', p.name], ['prenom', first || ''], ['nom', rest.join(' ')], ['tel', p.phone], ['email', p.email], ['code', code]]) f.set(k, x || '');
     }
   }
   if (!values && url.searchParams.get('client')) {
@@ -1525,6 +1578,7 @@ ${devis ? `<input type="hidden" name="devis" value="${esc(devis)}">` : ''}<div>
     .join('')}<div class="canal-autre">${field('canal_autre', 'Lequel ? (facultatif)', 'placeholder="Snapchat, bouche-à-oreille…" autocomplete="off" maxlength="60"')}</div></div>
 <section class="card"><h2>${ico('user')} Client</h2>
 <div class="clientpick" data-clientpick-box><label for="r-find">Client existant</label><div class="pickbox"><input id="r-find" data-clientpick placeholder="Nom, téléphone, e-mail ou plaque…" autocomplete="off" enterkeyhint="search">${ico('search')}</div><div class="pickres" data-pickres></div><p class="hint" style="margin:6px 0 14px">Tapez deux lettres : touchez le client, sa fiche se remplit (et ses véhicules). Sinon, remplissez un nouveau client ci-dessous. <a href="/atelier/clients">Fichier clients</a></p></div>
+${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le devis est pour…', 'Le rendez-vous est pour…').replace('à sa société (SIRET)', 'facturé à sa société')}
 <div class="row">${field('prenom', 'Prénom', 'autocomplete="off" required')}${field('nom', 'Nom', 'autocomplete="off"')}</div>
 <div class="row">${field('tel', 'Téléphone', 'type="tel" inputmode="tel" autocomplete="off"')}${field('email', 'E-mail (pour le lien de paiement)', 'type="email" inputmode="email" autocomplete="off"')}</div>
 <div class="row">${field('marque', 'Marque', 'placeholder="ex. Peugeot" autocomplete="off"')}${field('modele', 'Modèle', 'placeholder="ex. 3008" autocomplete="off"', f.get('vehicule') || '')}</div>
@@ -1582,7 +1636,7 @@ async function linkPage(env, url, id, now) {
 <form class="card" method="post" action="/atelier/rdv/lien/${l.id}/annuler"><details><summary class="danger-link">${ico('trash')} Annuler ce lien</summary><p class="hint">Le lien ne marche plus et le créneau est libéré dans l’agenda.</p><div class="checks"><label><input type="checkbox" name="confirme" value="1" required> Je confirme</label></div><button class="danger small">Annuler le lien</button></details></form>`
       : '';
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
-<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(l))}</span><div><h1>${esc(who)}</h1><span class="dim">${esc([l.vehicle, takenLow(l.canal)].filter(Boolean).join(' · '))}</span></div><span class="right">${linkTag(l.status, l.mode)}</span></div>
+<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(l))}</span><div><h1>${esc(l.company ? `${who} · ${l.company}` : who)}</h1><span class="dim">${esc([l.vehicle, takenLow(l.canal)].filter(Boolean).join(' · '))}</span></div><span class="right">${linkTag(l.status, l.mode)}</span></div>
 <div class="grid"><section class="card"><h2>${ico('cal')} ${esc(when)}</h2><ul class="recap">${items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>
 <div class="recap__tot"><span>Total · ${esc(formatDuration(l.minutes))}</span><b>${eur(l.total)}</b></div>${l.mode !== 'none' ? `<div class="recap__due"><span>${l.mode === 'full' ? 'Totalité en ligne' : l.mode === 'tpe' ? 'Acompte réglé au TPE' : 'Acompte en ligne'}</span><b>${eur(l.due)}</b></div>` : ''}
 <div class="btns" style="margin-top:16px">${l.phone ? `<a class="btn small" href="tel:${esc(tel(l.phone))}">${ico('phone')} ${esc(l.phone)}</a>` : ''}<a class="btn ghost small" href="/atelier/clients/${l.client_id}">Fiche client</a>${l.request ? `<a class="btn ghost small" href="/atelier/devis/${l.request}">Devis n°${l.request}</a>` : ''}</div>
@@ -1658,6 +1712,7 @@ ${(() => {
   return `<div class="row">${field('marque', 'Marque', x.make, 'placeholder="ex. Peugeot" autocomplete="off"')}${field('modele', 'Modèle', x.model, 'placeholder="ex. 308 SW" autocomplete="off"')}</div>
 <div class="row">${field('annee', 'Année', x.year, 'inputmode="numeric" maxlength="4" placeholder="facultatif" autocomplete="off"')}${field('plate', 'Immatriculation', (plate || '').trim(), 'style="text-transform:uppercase" placeholder="facultatif" autocomplete="off"')}</div>${c ? `<p class="addcar__link"><a href="#ajout-vehicule" data-addcar>${ico('plus')} Ajouter un autre véhicule</a></p>` : ''}`;
 })()}
+${field('company', 'Société (client professionnel)', v.company, 'placeholder="facultatif" autocomplete="off"')}
 <div class="row">${field('source', 'Nous a connus', v.source, 'placeholder="Instagram, bouche-à-oreille…"')}<div><label for="f-type">Type</label><select id="f-type" name="type">${[['', 'Non précisé'], ['particulier', 'Particulier'], ['pro', 'Professionnel']].map(([k, l]) => `<option value="${k}"${(v.ctype || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
 <div><label for="f-notes">Notes</label><textarea id="f-notes" name="notes" placeholder="Teinte posée, remarques, préférences…">${esc(v.notes)}</textarea></div>
 <div class="btns"><button>Enregistrer</button><a class="btn ghost" href="/atelier/clients">Annuler</a></div></form>`;
@@ -1667,7 +1722,7 @@ ${(() => {
   const codes = c.codes.length
     ? `<ul class="list">${c.codes.map((k) => `<li><span class="code">${esc(k.code)}</span><span>${k.used ? `<span class="tag tag--gold">utilisé le ${esc(dateOf(k.used))}</span>` : k.expires < Date.now() ? '<span class="tag tag--off">expiré</span>' : `<span class="tag tag--ok">valable jusqu’au ${esc(dateOf(k.expires))}</span>`}</span></li>`).join('')}</ul>`
     : `<form method="post" action="/atelier/clients/${c.id}/code"><p class="dim">Pas encore de code de parrainage.</p><button class="small">Créer son code (${R.referral.amount} € à offrir)</button></form>`;
-  const body = `<h1>${esc(name(c))} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
+  const body = `<h1>${esc(name(c))}${c.company ? ` <span class="dim">· ${esc(c.company)}</span>` : ''} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
 <div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a><form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="small">${ico('doc')} Nouveau devis</button></form>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
     !c.confirmed
@@ -1694,7 +1749,7 @@ async function clientSave(req, env) {
   // the car of the card (make, model, year, plate): its first car; the others stay (« Véhicules »)
   const car = [[g('marque').trim(), g('modele').trim()].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee').trim()) ? `(${g('annee').trim()})` : ''].filter(Boolean).join(' ');
   const first = car ? `${car}${g('plate').trim() ? ` — ${g('plate').trim().toUpperCase()}` : ''}` : '';
-  const r = await db(env, 'client/save', { id, client: { firstName: g('firstName'), lastName: g('lastName'), email: g('email'), phone: g('phone'), ...(f.has('vehicles') ? { vehicles: g('vehicles') } : { firstVehicle: first }), plate: g('plate'), source: g('source'), notes: g('notes'), type: g('type') } });
+  const r = await db(env, 'client/save', { id, client: { ...(f.has('company') ? { company: g('company') } : {}), firstName: g('firstName'), lastName: g('lastName'), email: g('email'), phone: g('phone'), ...(f.has('vehicles') ? { vehicles: g('vehicles') } : { firstVehicle: first }), plate: g('plate'), source: g('source'), notes: g('notes'), type: g('type') } });
   if (!r.ok) return back(id ? `/atelier/clients/${id}` : '/atelier/clients/nouveau', { err: r.error });
   return back(`/atelier/clients/${r.id}`, { ok: 'Fiche enregistrée.' });
 }
@@ -2391,7 +2446,7 @@ async function dayPage(env, url, now) {
     const cert = jsonOf(b.cert, null);
     const href = bookingHref(b.session);
     return `<article class="dayrdv stage--${esc(b.stage || 'attendu')}">${time}<div class="dayrdv__main">
-<h3><a href="${href}">${esc(name(b))}</a> <span class="tag ${b.stage === 'rendu' ? 'tag--off' : b.stage === 'pret' ? 'tag--ok' : b.stage ? 'tag--warn' : ''}">${esc(STAGE_LABEL[b.stage] || 'Attendu')}</span></h3>
+<h3><a href="${href}">${esc(name(b))}</a>${b.company ? ` <small class="dayrdv__co">${esc(b.company)}</small>` : ''} <span class="tag ${b.stage === 'rendu' ? 'tag--off' : b.stage === 'pret' ? 'tag--ok' : b.stage ? 'tag--warn' : ''}">${esc(STAGE_LABEL[b.stage] || 'Attendu')}</span></h3>
 <p><b>${esc(b.vehicle || 'Véhicule')}</b>${b.phone ? ` · <a href="tel:${esc(tel(b.phone))}">${esc(b.phone)}</a>` : ''}</p>
 <p class="dim">${esc(itemsOf(b).map((i) => i.label).join(' + '))}</p>
 <p class="dayrdv__money">Total ${eur(b.total)} · réglé ${eur(b.paid)} · ${due ? `<b>reste ${eur(due)}</b>` : '<b class="ok">tout est réglé</b>'}</p>

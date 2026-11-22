@@ -158,14 +158,14 @@ export async function sendBookingMails(env, b) {
       await send(env, {
         to: env.NOTIFY_TO.split(',').map((x) => x.trim()),
         reply_to: c.email,
-        subject: `Nouveau RDV — ${c.firstName} ${c.lastName} — ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)}`,
+        subject: `Nouveau RDV — ${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''} — ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)}`,
         html: shell(
           // « réservé en ligne » (the site, a gift card, a Premium member), « pris par e-mail · acompte
           // payé en ligne », « pris à l’atelier · acompte réglé au TPE » (the space)
           CANALS[b.canal] ? `Nouveau rendez-vous pris ${CANALS[b.canal]}${b.mode === 'none' ? '' : b.mode === 'tpe' ? ' · acompte réglé au TPE' : ` · ${b.mode === 'full' ? 'payé' : 'acompte payé'} en ligne`}` : `Nouveau rendez-vous réservé en ligne${b.gift?.amount ? ' · carte cadeau' : ''}${b.member ? ' · membre Premium' : ''}`,
           `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">${rows([
             ['Quand', whenHtml(date, time, end)],
-            ['Client', esc(`${c.firstName} ${c.lastName}`)],
+            ['Client', esc(`${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''}`)],
             ['Téléphone', `<a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}" style="color:#111">${esc(c.phone)}</a>`],
             ['E-mail', `<a href="mailto:${esc(c.email)}" style="color:#111">${esc(c.email)}</a>`],
             ['Véhicule', esc(`${c.vehicle}${c.plate ? ` (${c.plate})` : ''}`)],

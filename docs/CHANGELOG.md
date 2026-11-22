@@ -29,6 +29,15 @@
   que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis
   envoyé » avec son montant. Le brouillon se garde. La ligne « Médiateur : à compléter » n'apparaît
   plus sur les PDF (rappel dans l'app tant qu'il n'est pas choisi).
+- **Aperçu du devis avant l'envoi** : « Voir le devis avant l'envoi » montre l'e-mail et le devis
+  (en page, lisible sur téléphone) tels que le client les recevra ; « Envoyer » ou « Modifier ».
+- **Société d'un client pro** : champ « Société » sur la fiche client ; « Nouveau RDV » et « Nouveau
+  devis » : « Un particulier » / « Un professionnel » ; le nom du contact sans « (Société) » ; la
+  société dans l'agenda Google, « Ma journée », la fiche RDV, l'e-mail « Nouveau RDV » ; les
+  réservations depuis l'espace pro aussi.
+- **Téléphone** : plus d'espace en bas des pages (rien caché sous la barre du bas) ; les choix à
+  cocher ne font plus déborder la page (Nouveau RDV, devis) ; en-tête de « Ma journée » qui passe
+  à la ligne.
 - **Client pro sans formule** : sur la fiche d'un pro, aucune formule cochée = client pro uniquement
   (une société qui fait son propre véhicule) : prix public, pas de code, pas d'espace partenaire ni
   de dossier ; « Nouveau RDV » prérempli avec sa société.
