@@ -19,8 +19,9 @@
   fichier sont fusionnés ; le même fichier réimporté n'ajoute rien. Tout ce qui est importé compte
   comme **client** (pas prospect), depuis sa date de première visite si le fichier la donne ; la
   première liste importée est passée en clients. Sur la fiche d'un prospect : « Passer en client ».
-- **Rédiger un devis dans l'app** : depuis une demande de devis (« Rédiger le devis ») ou une fiche
-  client (« Rédiger un devis ») : prestations du catalogue (prix publics remplis tout seuls) ou
+- **Rédiger un devis dans l'app** : « Nouveau devis » en haut de l'onglet Devis et dans le menu « + »
+  (client du fichier trouvé par son nom, un pro, ou un nouveau client), depuis une demande de devis
+  (« Rédiger le devis ») ou une fiche client (« Rédiger un devis ») : prestations du catalogue (prix publics remplis tout seuls) ou
   écrites à la main, quantités, remise en % ou en €, durée, remarque ; total en direct ; « Voir le
   PDF » (booking/devis.js, numéro D-AAAAMM-NNNN, mentions légales) ; « Envoyer » : le même e-mail
   que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis
