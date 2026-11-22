@@ -21,7 +21,7 @@
   première liste importée est passée en clients. Sur la fiche d'un prospect : « Passer en client ».
 - **Rédiger un devis dans l'app** : « Nouveau devis » en haut de l'onglet Devis et dans le menu « + »
   (client du fichier trouvé par son nom, un pro, ou un nouveau client), depuis une demande de devis
-  (« Rédiger le devis ») ou une fiche client (« Rédiger un devis ») : prestations du catalogue (prix publics remplis tout seuls) ou
+  (« Rédiger le devis ») ou une fiche client (« Nouveau devis », à côté de « Nouveau RDV ») : prestations du catalogue (prix publics remplis tout seuls) ou
   écrites à la main, quantités, remise en % ou en €, durée, remarque ; total en direct ; « Voir le
   PDF » (booking/devis.js, numéro D-AAAAMM-NNNN, mentions légales) ; « Envoyer » : le même e-mail
   que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis

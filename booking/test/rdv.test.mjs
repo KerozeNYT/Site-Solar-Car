@@ -1023,7 +1023,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.match(where(empty).searchParams.get('err'), /au moins une prestation/);
   // from a client card: a request opened for it (not « new »), then the editor
   const client = sql("SELECT id FROM clients WHERE email = 'sarah@example.com'")[0].id;
-  assert.match(await (await go(`/atelier/clients/${client}`)).text(), /Rédiger un devis/);
+  assert.match(await (await go(`/atelier/clients/${client}`)).text(), /Nouveau RDV<\/a><form method="post" action="\/atelier\/clients\/\d+\/devis" class="inline"><button class="small">[\s\S]*?Nouveau devis<\/button>/);
   const opened = await go(`/atelier/clients/${client}/devis`, { method: 'POST', form: {} });
   const rid = Number(where(opened).pathname.match(/devis\/(\d+)\/rediger/)[1]);
   assert.deepEqual({ ...sql('SELECT client_id, unread, services FROM requests WHERE id = ?', rid)[0] }, { client_id: client, unread: 0, services: 'Devis rédigé à l’atelier' });
