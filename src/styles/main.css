@@ -8044,3 +8044,270 @@ html[data-saison='noel'] .site-footer {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+/* ------------------------------------------------------------------ immersion (the 3D studio under the pages) */
+/* « L'atelier vous suit » (content/immersion.js, src/js/immersion/index.js), under the garage
+   ambience's layers. From page to page the browser cross-fades the two pages (asked by the
+   <head> when the immersion is on): the page before leaves its last picture (--immersion-vue),
+   shown at once, and the scene fades in over it at the same place. */
+html[data-immersion] .ambient::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--immersion-vue, none) center / 100% 100% no-repeat;
+}
+.immersion__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.9s ease, filter 0.6s ease;
+}
+html.immersion-live .immersion__canvas {
+  opacity: 1;
+}
+/* behind the copy the room is out of focus and dimmed, like a background in a photograph (sharp
+   again in « Explorer en 3D »); the picture kept from the page before gets the same treatment */
+html[data-immersion]:not(.immersion-explore) .immersion__canvas,
+html[data-immersion]:not(.immersion-explore) .ambient::before {
+  filter: brightness(0.42);
+}
+@media (min-width: 761px) {
+  html[data-immersion]:not(.immersion-explore) .immersion__canvas,
+  html[data-immersion]:not(.immersion-explore) .ambient::before {
+    filter: blur(2.5px) brightness(0.5);
+    transform: scale(1.012);
+  }
+}
+/* a veil over the scene: the copy (on the left on wide screens) always reads */
+html[data-immersion] .ambient::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  background:
+    linear-gradient(90deg, rgba(5, 6, 8, 0.62) 0%, rgba(5, 6, 8, 0.44) 42%, rgba(5, 6, 8, 0.18) 76%, rgba(5, 6, 8, 0.26) 100%),
+    linear-gradient(180deg, rgba(5, 6, 8, 0.5) 0%, rgba(5, 6, 8, 0) 24%, rgba(5, 6, 8, 0) 70%, rgba(5, 6, 8, 0.55) 100%);
+}
+html.immersion-vue .ambient::after,
+html.immersion-live .ambient::after {
+  opacity: 1;
+}
+/* the drawn tubes and the crest give way to the real room */
+html.immersion-vue .ambient .ambient__room,
+html.immersion-live .ambient .ambient__room,
+html.immersion-vue .ambient .crest-wrap,
+html.immersion-live .ambient .crest-wrap {
+  opacity: 0 !important;
+  animation: none !important;
+}
+@media (max-width: 999px) {
+  html[data-immersion] .ambient::after {
+    background: linear-gradient(180deg, rgba(5, 6, 8, 0.6) 0%, rgba(5, 6, 8, 0.38) 30%, rgba(5, 6, 8, 0.38) 66%, rgba(5, 6, 8, 0.66) 100%);
+  }
+}
+
+/* the dock: the car of the visit, another paint, another car, the scene alone */
+.immersion-dock {
+  position: fixed;
+  z-index: 45;
+  left: 16px;
+  bottom: 16px;
+  max-width: min(330px, calc(100vw - 32px));
+  font-size: 0.86rem;
+  animation: immersion-dock-in 0.7s 0.5s var(--ease, ease) both;
+}
+@keyframes immersion-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.immersion-dock__main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 8px;
+  transition: border-color 0.25s ease, background 0.25s ease, padding 0.45s ease, gap 0.45s ease;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 9, 12, 0.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.8);
+}
+.immersion-dock__main:hover,
+.immersion-dock__main[aria-expanded='true'] {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(8, 9, 12, 0.88);
+}
+.immersion-dock__dot {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 42%), var(--paint, #333);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 0 3px rgba(255, 255, 255, 0.05);
+}
+.immersion-dock__txt {
+  display: grid;
+  line-height: 1.25;
+  max-width: 260px;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 0.45s ease, opacity 0.3s ease, margin 0.45s ease;
+}
+/* after a moment the dock keeps to its dot; it opens again under the pointer, the keyboard or
+   with its panel */
+.immersion-dock.is-mini .immersion-dock__main:not(:hover):not(:focus-visible):not([aria-expanded='true']) {
+  padding-right: 8px;
+  gap: 0;
+}
+.immersion-dock.is-mini .immersion-dock__main:not(:hover):not(:focus-visible):not([aria-expanded='true']) .immersion-dock__txt {
+  max-width: 0;
+  opacity: 0;
+}
+.immersion-dock__txt small {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.immersion-dock__txt b {
+  font-weight: 600;
+}
+.immersion-dock__panel {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: min(330px, calc(100vw - 32px));
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(8, 9, 12, 0.92);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.9);
+}
+.immersion-dock__lead {
+  margin: 0 0 12px;
+  color: var(--on-dark-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.immersion-dock__paints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.immersion-dock__paints button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 42%), var(--c);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.immersion-dock__paints button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+.immersion-dock__btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.immersion-dock__btns button,
+.immersion-back {
+  padding: 10px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.immersion-dock__btns button[data-im-explore] {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  color: var(--accent);
+}
+.immersion-dock__btns button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.immersion-dock__off {
+  display: block;
+  margin: 12px auto 0;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--on-dark-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  /* above the bar of quick actions */
+  .immersion-dock {
+    left: 10px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  .immersion-dock__main {
+    padding: 6px 13px 6px 7px;
+  }
+  .immersion-dock__dot {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* « Explorer en 3D »: the page fades, the scene alone, the car turns under the finger */
+html[data-immersion] main,
+html[data-immersion] .site-footer,
+html[data-immersion] .action-bar {
+  transition: opacity 0.5s ease;
+}
+html.immersion-explore main,
+html.immersion-explore .site-footer,
+html.immersion-explore .action-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+html.immersion-explore .ambient::after {
+  opacity: 0.22;
+}
+.immersion-pad {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  cursor: grab;
+  touch-action: none;
+}
+.immersion-pad:active {
+  cursor: grabbing;
+}
+.immersion-back {
+  position: fixed;
+  z-index: 46;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 12px 22px;
+  background: rgba(8, 9, 12, 0.8);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+html.immersion-explore .immersion-dock {
+  bottom: calc(84px + env(safe-area-inset-bottom));
+}

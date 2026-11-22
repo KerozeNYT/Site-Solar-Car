@@ -6,6 +6,7 @@ import { coveringPage as CP, FINISHES, EFFECTS } from '../../content/covering.js
 import { filmTravel } from '../../content/film.js';
 import { films as coveringFilms, ranges as filmRanges } from '../../content/films/index.js';
 import { siteThemes } from '../../content/themes.js';
+import { immersion } from '../../content/immersion.js';
 import { giftCard, premium, offerEuros } from '../../content/offers.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
@@ -183,6 +184,12 @@ const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).re
 // The seasonal look (content/themes.js): data-saison on <html>, set before the first paint from the
 // day in Paris, or ?apercu-theme=<id> (kept for the visit; « aucun » goes back to the dates).
 const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z]+)/.exec(location.search);try{if(q){if(q[1]==='aucun')sessionStorage.removeItem('sc37-theme');else sessionStorage.setItem('sc37-theme',q[1])}id=sessionStorage.getItem('sc37-theme')}catch(e){}if(!id){var t=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());for(var i=0;i<T.length;i++)if(t>=T[i][1]&&t<=T[i][2])id=T[i][0]}for(var j=0;j<T.length;j++)if(T[j][0]===id){d.documentElement.setAttribute('data-saison',id);var m=d.querySelector('meta[name="theme-color"]');if(m)m.content=T[j][3]}})(document,${JSON.stringify(siteThemes.map((t) => [t.id, t.starts, t.ends, t.color]))})</script>`;
+// « L'atelier vous suit » (content/immersion.js, src/js/immersion/index.js): data-immersion on
+// <html> when the 3D studio runs under the pages (for everyone, or in preview after ?immersion=1,
+// kept on the device until ?immersion=0), and the last picture of the page before as the backdrop
+// (class immersion-vue, --immersion-vue), before anything is drawn; the browser then cross-fades
+// the pages (a style added here: nothing changes for a visitor without the immersion).
+const immersionScript = `<script>(function(d,M){var h=d.documentElement,on=false,q=/[?&]immersion=([01])/.exec(location.search);try{if(q&&M)localStorage.setItem('sc37-immersion',q[1]==='1'?'on':'off');var v=localStorage.getItem('sc37-immersion');on=M===true?v!=='off':M==='apercu'&&v==='on';if(on&&matchMedia('(prefers-reduced-motion: reduce)').matches)on=false;if(on){h.setAttribute('data-immersion','1');var s=sessionStorage.getItem('sc37-vue');if(s){h.classList.add('immersion-vue');h.style.setProperty('--immersion-vue','url('+s+')')}var t=d.createElement('style');t.textContent='@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.36s}';d.head.appendChild(t)}}catch(e){}})(document,${JSON.stringify(immersion.enabled || false)})</script>`;
 function head(ctx, { title, description, path, image = '/stills/og.jpg', preload = '', noindex = false, extra = '', manifest = '/site.webmanifest', touchIcon = '/apple-touch-icon.png' }) {
   const b = ctx.business;
   return `<!doctype html>
@@ -214,6 +221,7 @@ ${preload}
 <link rel="stylesheet" href="${ctx.assets.css}">
 <script>(function(d){var c=d.documentElement.classList,n=navigator.connection;c.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(n&&(n.saveData||/2g|3g/.test(n.effectiveType||'')))&&!/[?&]static\\b/.test(location.search))c.add('tour-live')})(document)</script>
 ${themeScript}
+${immersionScript}
 <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/design/*"}}]},"eagerness":"moderate"}]}</script>
 ${extra}
 </head>`;

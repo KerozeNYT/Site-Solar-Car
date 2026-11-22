@@ -1,5 +1,28 @@
 # Journal des changements
 
+## Immersion 3D « L'atelier vous suit » : aperçu, pas en ligne (22 novembre 2026)
+
+- **En aperçu seulement** (`content/immersion.js`, `enabled: 'apercu'`) : rien ne change pour les
+  visiteurs. L'aperçu s'ouvre avec `?immersion=1` sur n'importe quelle page (gardé sur l'appareil
+  jusqu'à `?immersion=0`). Pour la mettre en service : `enabled: true`.
+- L'atelier 3D de la visite (`src/js/tour`) tourne en fond de **toutes les pages**
+  (`src/js/immersion/index.js`), adouci et assombri derrière le texte. La caméra tourne autour de
+  la voiture avec le défilement ; chaque type de page a son parcours et montre sa prestation sur la
+  voiture (vitres qui foncent, feux fumés, polissage, covering, ciel étoilé, phares).
+- **Chaque visite est différente** : voiture (5 modèles) et peinture (8) tirées au sort, jamais les
+  mêmes que la visite d'avant ; lumière de l'atelier selon l'heure à Vouvray. Sur téléphone, tirage
+  parmi les modèles légers.
+- **De page en page** : la dernière image et la place de la caméra sont gardées le temps de la
+  visite ; la page suivante l'affiche tout de suite, puis la scène reprend au même endroit et la
+  caméra rejoint son nouveau parcours (fondu entre les pages sur Chrome, Edge, Safari récents).
+- **Pastille** en bas à gauche : la voiture du jour, changer de peinture, « Autre voiture »,
+  « Explorer en 3D » (la page s'efface, on tourne autour de la voiture au doigt ou à la souris),
+  « Couper la 3D ».
+- Sobre : chargée une fois la page affichée et le navigateur au repos (jamais en économiseur de
+  données, connexion lente ou animations réduites) ; rien n'est dessiné quand rien ne bouge ; au
+  repos derrière le film d'accueil et pendant qu'un simulateur 3D est à l'écran ; netteté et
+  reflets réduits tout seuls sur un appareil lent.
+
 ## Pros : deux formules, Revente et Apporteur ; véhicules vendus ; RDV venus des réseaux (22 novembre 2026)
 
 - **Formule Revente** (inchangée) : le code pro PRO-… donne −10 % (−15 % dès le 11e véhicule du mois)

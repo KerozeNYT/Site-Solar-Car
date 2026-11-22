@@ -18,6 +18,51 @@ startSnow();
     new IntersectionObserver(([en]) => ambient.classList.toggle('is-paused', en.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(stage);
 }
 
+// ---------------------------------------------------------------- immersion (the 3D studio under the pages)
+// « L'atelier vous suit » (content/immersion.js): asked for by the <head> (data-immersion). The
+// scene is loaded once the page has loaded and the browser is idle (several megabytes of models),
+// on the home page only when the film is nearly over; never for a data saver or a slow connection.
+if (html.dataset.immersion) {
+  const host = document.querySelector('[data-ambient]');
+  const conn = navigator.connection;
+  const lite = conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType || '');
+  const off = () => {
+    html.removeAttribute('data-immersion');
+    html.classList.remove('immersion-vue', 'immersion-live');
+  };
+  let started = false;
+  const go = () => {
+    if (started) return;
+    started = true;
+    if (!webgl2()) return off();
+    import('./immersion/index.js')
+      .then((m) => m.startImmersion(host, { reduceMotion }))
+      .catch((err) => {
+        console.warn('[immersion] left out', err);
+        off();
+      });
+  };
+  if (!host || lite) off();
+  else {
+    const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 2000 }) : setTimeout(go, 400));
+    const film = document.querySelector('[data-film], [data-tour]');
+    const begin = () => {
+      if (!film) return idle();
+      // the film has the screen (and the phone's decoder): the scene waits for its last screen
+      const near = () => film.getBoundingClientRect().bottom < innerHeight * 1.6;
+      if (near()) return idle();
+      const onScroll = () => {
+        if (!near()) return;
+        removeEventListener('scroll', onScroll);
+        idle();
+      };
+      addEventListener('scroll', onScroll, { passive: true });
+    };
+    if (document.readyState === 'complete') begin();
+    else addEventListener('load', begin, { once: true });
+  }
+}
+
 // ---------------------------------------------------------------- navigation
 const toggle = document.querySelector('[data-nav-toggle]');
 if (toggle) {
