@@ -1793,6 +1793,7 @@ ${field('address', 'Adresse')}
   ]
     .map(([k, label, hint]) => `<label><input type="checkbox" name="plan" value="${k}"${hasPlan(p, k) ? ' checked' : ''}> <span><b>${label}</b> — ${esc(hint)}</span></label>`)
     .join('')}</div>
+<p class="hint plans__none">Aucune case cochée : <b>client pro uniquement</b>. Une société qui fait son propre véhicule et le passe sur sa société : prix public comme un particulier, sans code ni remise, sans espace partenaire.</p>
 ${p.has_logo ? `<div class="checks"><label><input type="checkbox" name="sans_logo" value="1"> Retirer le logo</label></div>` : ''}
 <label for="p-notes">Notes</label><textarea id="p-notes" name="notes" style="min-height:80px">${v('notes')}</textarea>
 <button>${ico('check')} Enregistrer</button></form>`;
@@ -1810,7 +1811,12 @@ ${link ? `<input readonly value="${esc(link)}" aria-label="Lien d’accès" data
 <div class="btns"><form method="post" action="/atelier/pros/${id}/invitation" class="inline"><button class="${link ? 'ghost ' : ''}small">${ico('send')} ${p.active || link ? 'Nouveau lien d’accès' : 'Créer son accès'}</button></form><a class="btn ghost small" href="/atelier/pros/${id}/convention">Voir la convention</a><a class="btn ghost small" href="/atelier/rdv/nouveau?pro=${id}">${ico('cal')} Nouveau RDV</a></div>
 ${p.sign_pro_at && !p.sign_me_at ? `<form method="post" action="/atelier/pros/${id}/signer" style="margin-top:16px"><label>Votre contre-signature</label><canvas class="pad" aria-label="Cadre de signature"></canvas><input type="hidden" name="image"><div class="btns"><button class="small">${ico('check')} Contre-signer la convention</button><button type="button" class="ghost small" data-clear>Effacer</button></div></form>` : ''}</section>${creditCard(p, cr, id, now)}`;
   }
-  const dossier = id
+  const plain = id && p.plans === 'none';
+  if (plain)
+    space = `<section class="card"><h2>${ico('briefcase')} Client pro</h2><p class="dim" style="margin:-6px 0 14px">Sans formule partenaire : il paie le prix public, comme un particulier, et ses rendez-vous sont facturés à sa société (raison sociale, SIRET et adresse de cette fiche). Pas de code, pas de remise, pas d’espace partenaire.</p><div class="btns"><a class="btn small" href="/atelier/rdv/nouveau?pro=${id}">${ico('cal')} Nouveau RDV</a>${p.phone ? `<a class="btn ghost small" href="tel:${esc(tel(p.phone))}">${ico('phone')} ${esc(p.phone)}</a>` : ''}${p.email ? `<a class="btn ghost small" href="mailto:${esc(p.email)}">${ico('mail')} E-mail</a>` : ''}</div><p class="hint" style="margin:12px 0 0">Il devient partenaire plus tard ? Cochez une formule ci-contre.</p></section>`;
+  const dossier = plain
+    ? `${space}<form class="card" method="post" action="/atelier/pros/${id}/supprimer"><details><summary class="danger-link">${ico('trash')} Supprimer cette fiche</summary><div class="checks"><label><input type="checkbox" name="confirme" value="1" required> Je confirme</label></div><button class="danger small">Supprimer</button></details></form>`
+    : id
     ? `${space}<form class="card" method="get" action="/atelier/pros/${id}/dossier.pdf" target="_blank"><h2>${ico('download')} Dossier de partenariat</h2>
 <p class="dim" style="margin:-6px 0 14px">Un PDF à remettre : vos deux logos, le mot d’accueil, les conditions (remise, volume, déplacement), puis une page par prestation avec prix public, prix pro et prix volume.</p>
 <div class="checks">${Object.entries(SHEETS).map(([k, label]) => `<label><input type="checkbox" name="s" value="${k}" checked> ${esc(label)}</label>`).join('')}<label><input type="checkbox" disabled> Detailing (tarifs à venir)</label></div>
@@ -1825,7 +1831,7 @@ ${head}${found}<div class="grid">${id ? `<div>${dossier}</div><div>${form}</div>
 }
 
 /** the formulas of a partner, in a few words (the list of the pros) */
-const planText = (p, discount) => (hasPlan(p, 'revente') && hasPlan(p, 'apport') ? `Revente −${String(discount).replace('.', ',')} % · Apporteur` : hasPlan(p, 'apport') ? 'Apporteur' : `Revente −${String(discount).replace('.', ',')} %`);
+const planText = (p, discount) => (p.plans === 'none' ? 'Client pro · prix public' : hasPlan(p, 'revente') && hasPlan(p, 'apport') ? `Revente −${String(discount).replace('.', ',')} % · Apporteur` : hasPlan(p, 'apport') ? 'Apporteur' : `Revente −${String(discount).replace('.', ',')} %`);
 
 /** a partner's credit (formula Apporteur): what is left, what ends soon, its moves; spent at the
  *  workshop (outside an appointment: on one, « Régler avec le crédit d'un partenaire »), or given
@@ -1863,9 +1869,9 @@ async function proSavePost(req, env, id, now) {
     logo = { logo: b64(new Uint8Array(await file.arrayBuffer())), logoType: file.type };
   }
   // the formulas ticked (the card's boxes; none sent: unchanged)
+  // (both unticked: a company client only, at the public price)
   const ticked = f.getAll('plan').map(String);
-  if (f.get('formules') && !ticked.length) return back(id ? `/atelier/pros/${id}` : '/atelier/pros/nouveau', { err: 'Gardez au moins une formule : Revente ou Apporteur.' });
-  const plans = !ticked.length ? '' : ticked.includes('revente') && ticked.includes('apport') ? 'both' : ticked.includes('apport') ? 'apport' : 'revente';
+  const plans = !ticked.length ? (f.get('formules') ? 'none' : '') : ticked.includes('revente') && ticked.includes('apport') ? 'both' : ticked.includes('apport') ? 'apport' : 'revente';
   const r = await db(env, 'pro/save', { now, id, plans, name: g('name'), siret: g('siret'), legal: g('legal'), address: g('address'), activity: g('activity'), contact: g('contact'), phone: g('phone'), email: g('email'), notes: g('notes'), discount: g('discount') || '10', dropLogo: !!f.get('sans_logo'), ...(logo || {}) });
   if (!r.ok) {
     if (r.id && !id) return back(`/atelier/pros/${r.id}`, { err: r.error });

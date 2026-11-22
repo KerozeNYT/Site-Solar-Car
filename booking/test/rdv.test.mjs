@@ -883,7 +883,17 @@ test('the formula Apporteur: the client code (−5 %), the partner credited once
 
   // the formulas: Apporteur only, its own −10 % code refused; none ticked, refused
   const save = (extra) => go(`/atelier/pros/${p.id}`, { method: 'POST', form: { name: 'Auto Plus', email: 'atelier@autoplus.fr', contact: 'Paul Roy', phone: '02 47 11 22 33', discount: '10', formules: '1', ...extra } });
-  assert.match(where(await save({})).searchParams.get('err'), /Gardez au moins une formule/);
+  // none ticked: a company client only, at the public price (no code, no partner space)
+  await save({});
+  assert.equal(sql('SELECT plans FROM pros WHERE id = ?', p.id)[0].plans, 'none');
+  assert.equal((await checkCode(env, 'PRO-PLUS')).ok, false);
+  assert.equal((await checkCode(env, 'AUTOPLUS')).ok, false);
+  const plainCard = await (await go(`/atelier/pros/${p.id}`)).text();
+  assert.match(plainCard, /<h2>[^<]*<svg[\s\S]*?<\/svg> Client pro<\/h2>/);
+  assert.doesNotMatch(plainCard, /Dossier de partenariat|Créer son accès|Crédit apporteur/);
+  assert.match(await (await go('/atelier/pros')).text(), /Client pro · prix public/);
+  const plainRdv = await (await go(`/atelier/rdv/nouveau?pro=${p.id}`)).text();
+  assert.match(plainRdv, /name="code" value=""/);
   await save({ plan: 'apport' });
   assert.equal(sql('SELECT plans FROM pros WHERE id = ?', p.id)[0].plans, 'apport');
   assert.equal((await checkCode(env, 'PRO-PLUS')).ok, false);

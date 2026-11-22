@@ -19,6 +19,9 @@
   fichier sont fusionnés ; le même fichier réimporté n'ajoute rien. Tout ce qui est importé compte
   comme **client** (pas prospect), depuis sa date de première visite si le fichier la donne ; la
   première liste importée est passée en clients. Sur la fiche d'un prospect : « Passer en client ».
+- **Client pro sans formule** : sur la fiche d'un pro, aucune formule cochée = client pro uniquement
+  (une société qui fait son propre véhicule) : prix public, pas de code, pas d'espace partenaire ni
+  de dossier ; « Nouveau RDV » prérempli avec sa société.
 - **Fiche client** : « + Ajouter un véhicule » ; un véhicule retiré (vendu) reste affiché en grisé
   avec sa date, à remettre ou à effacer.
 - **Nouveau RDV** : pris via Instagram, Facebook, TikTok ou Autre (à préciser) ; « D'où viennent les

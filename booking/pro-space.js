@@ -183,7 +183,9 @@ const top = (pro) => `<div class="top"><img class="us" src="/atelier/logo.webp" 
 export const card3d = (pro, terms) => `<div class="stage"><div class="card3d" role="img" aria-label="Carte partenaire ${esc(pro.name)}, code ${esc(hasPlan(pro, 'revente') ? pro.code : pro.ref_code)}">
 <div class="face"><img class="logo" src="/atelier/logo.webp" alt=""><div><div class="kick">Partenaire professionnel</div><div class="name">${esc(pro.name)}</div></div><div class="row"><span class="chip"></span><small>${pro.sign_pro_at ? `Membre depuis ${esc(monthFr(new Date(pro.sign_pro_at).toISOString().slice(0, 7)))}` : 'Carte en attente de signature'}</small></div></div>
 <div class="face back"><div class="stripe"></div>${
-  hasPlan(pro, 'revente')
+  !hasPlan(pro, 'revente') && !hasPlan(pro, 'apport')
+    ? `<div style="margin-top:58px"><div class="kick">Client professionnel</div><div class="code">${esc(pro.name)}</div></div><div class="terms">`
+    : hasPlan(pro, 'revente')
     ? `<div style="margin-top:58px"><div class="kick">Votre code pro</div><div class="code">${esc(pro.code || '—')}</div></div><div class="terms">-${esc(pro.discount || terms.discount)} % sur tout · -${esc(terms.volumeDiscount)} % dès le ${esc(terms.volumeFrom)}e véhicule du mois<br>`
     : `<div style="margin-top:58px"><div class="kick">Code à donner à vos clients</div><div class="code">${esc(pro.ref_code || '—')}</div></div><div class="terms">-${esc(terms.refClient)} % pour eux · ${esc(terms.refCredit)} % crédités sur votre compte<br>`
 }${esc(B.phone)} · ${esc(String(B.siteUrl).replace(/^https?:\/\//, ''))}</div></div>

@@ -71,8 +71,9 @@ export function cardCode(prefix) {
 /** « j***@gmail.com » */
 export const maskEmail = (e) => String(e || '').replace(/^(.)[^@]*(@.*)$/, '$1***$2');
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-/** a professional's formulas: 'both' (the default), 'revente' (its own −10 % code) or 'apport'
- *  (the code it gives its clients: −5 % for them, 5 % credited to it) */
+/** a professional's formulas: 'both' (the default), 'revente' (its own −10 % code), 'apport'
+ *  (the code it gives its clients: −5 % for them, 5 % credited to it) or 'none' (a company that
+ *  brings its own car and is invoiced: the public price, no code, no partner space) */
 export const hasPlan = (pro, k) => (pro?.plans || 'both') === 'both' || pro?.plans === k;
 const addMonths = (ms, n) => {
   const d = new Date(ms);
@@ -1985,7 +1986,7 @@ export class Atelier {
         const pct = Math.max(0, Math.min(50, Number(String(b.discount ?? 10).replace(',', '.')) || 0));
         const twin = siret ? this.one('SELECT id FROM pros WHERE siret = ? AND id <> ?', siret, Number(b.id) || 0) : null;
         if (twin) return { ok: false, error: 'Ce SIRET a déjà sa fiche.', id: twin.id };
-        const plans = ['both', 'revente', 'apport'].includes(b.plans) ? b.plans : this.one('SELECT plans FROM pros WHERE id = ?', Number(b.id) || 0)?.plans || 'both';
+        const plans = ['both', 'revente', 'apport', 'none'].includes(b.plans) ? b.plans : this.one('SELECT plans FROM pros WHERE id = ?', Number(b.id) || 0)?.plans || 'both';
         const v = [name, siret, clip(b.legal, 120), clip(b.address, 200), clip(b.activity, 160), clip(b.contact, 120), clip(b.phone, 30), clip(String(b.email || '').toLowerCase(), 120), String(b.notes || '').slice(0, 2000), pct, plans];
         let id = Number(b.id) || 0;
         if (id && this.one('SELECT id FROM pros WHERE id = ?', id)) this.run('UPDATE pros SET name = ?, siret = ?, legal = ?, address = ?, activity = ?, contact = ?, phone = ?, email = ?, notes = ?, discount = ?, plans = ?, updated = ? WHERE id = ?', ...v, now, id);
