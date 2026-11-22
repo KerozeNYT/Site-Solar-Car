@@ -1,5 +1,22 @@
 # Journal des changements
 
+## Pros : deux formules, Revente et Apporteur ; véhicules vendus ; RDV venus des réseaux (22 novembre 2026)
+
+- **Formule Revente** (inchangée) : le code pro PRO-… donne −10 % (−15 % dès le 11e véhicule du mois)
+  sur les véhicules que le pro amène et refacture.
+- **Formule Apporteur** : chaque pro a aussi un code client (ex. AUTOPLUS) à donner à ses clients :
+  −5 % pour eux, et 5 % du prix avant remise crédités sur le compte du pro quand le RDV est soldé (ou
+  « Rendu ») ; rien si le RDV est annulé. Crédit valable 12 mois, jamais versé en argent : il se
+  déduit de prestations (sur un RDV à l'atelier, en réservant depuis l'espace pro, ou en générant un
+  code promo du montant voulu, en une fois, pour soi ou un proche ; refusé au-delà du crédit ; un code
+  pas encore utilisé s'annule et le crédit revient). Les deux formules sont cochées par défaut sur la
+  fiche du pro ; les taux et la durée se règlent dans « Conditions des pros ». Convention et dossier
+  PDF mis à jour (article daté pour les pros qui avaient déjà signé).
+- **Fiche client** : « + Ajouter un véhicule » ; un véhicule retiré (vendu) reste affiché en grisé
+  avec sa date, à remettre ou à effacer.
+- **Nouveau RDV** : pris via Instagram, Facebook, TikTok ou Autre (à préciser) ; « D'où viennent les
+  RDV » sur la carte du chiffre du mois, avec une légende sous chaque chiffre.
+
 ## Espace atelier : la journée, les papiers, l'écran du bureau, l'agenda, les pros (21 novembre 2026)
 
 - **Ma journée** (/atelier/journee) : les voitures du jour, Arrivé / En cours / Prêt (e-mail « votre

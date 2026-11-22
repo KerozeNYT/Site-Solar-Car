@@ -69,6 +69,14 @@ export function cardCode(prefix) {
 /** « j***@gmail.com » */
 export const maskEmail = (e) => String(e || '').replace(/^(.)[^@]*(@.*)$/, '$1***$2');
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+/** a professional's formulas: 'both' (the default), 'revente' (its own −10 % code) or 'apport'
+ *  (the code it gives its clients: −5 % for them, 5 % credited to it) */
+export const hasPlan = (pro, k) => (pro?.plans || 'both') === 'both' || pro?.plans === k;
+const addMonths = (ms, n) => {
+  const d = new Date(ms);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.getTime();
+};
 const jsonList = (s) => {
   try {
     const v = JSON.parse(s || '[]');
@@ -305,8 +313,16 @@ export class Atelier {
       ['sign_pro_at', 'INTEGER NOT NULL DEFAULT 0'],
       ['sign_me', "TEXT NOT NULL DEFAULT ''"],
       ['sign_me_at', 'INTEGER NOT NULL DEFAULT 0'],
+      // the two formulas (22 November 2026): the clients' code, and which formulas it has
+      ['ref_code', "TEXT NOT NULL DEFAULT ''"],
+      ['plans', "TEXT NOT NULL DEFAULT 'both'"],
     ])
       if (!proCols.has(col)) x(`ALTER TABLE pros ADD COLUMN ${col} ${def}`);
+    // a partner's credit: 'gain' (a client it sent, paid: rest = what is left of it, until
+    // expires) and 'use' (spent on its own services at the workshop)
+    x(`CREATE TABLE IF NOT EXISTS pro_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, pro_id INTEGER NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, rest REAL NOT NULL DEFAULT 0, session TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, expires INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')`);
+    x('CREATE INDEX IF NOT EXISTS pro_credits_pro ON pro_credits (pro_id)');
+    x('CREATE INDEX IF NOT EXISTS pro_credits_session ON pro_credits (session)');
     x(`CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`);
     // ---- the gift cards and SOLAR CAR Premium (content/offers.js, docs/CARTES.md)
     x(`CREATE TABLE IF NOT EXISTS gifts (code TEXT PRIMARY KEY, token TEXT NOT NULL, amount REAL NOT NULL, balance REAL NOT NULL, look TEXT NOT NULL DEFAULT 'or', to_name TEXT NOT NULL DEFAULT '', to_email TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', delivery TEXT NOT NULL DEFAULT 'moi', send_on TEXT NOT NULL DEFAULT '', sent INTEGER NOT NULL DEFAULT 0, buyer_first TEXT NOT NULL DEFAULT '', buyer_last TEXT NOT NULL DEFAULT '', buyer_email TEXT NOT NULL DEFAULT '', buyer_phone TEXT NOT NULL DEFAULT '', client_id INTEGER NOT NULL DEFAULT 0, session TEXT NOT NULL DEFAULT '', paid REAL NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'site', note TEXT NOT NULL DEFAULT '', live INTEGER NOT NULL DEFAULT 1, uses TEXT NOT NULL DEFAULT '[]', created INTEGER NOT NULL, expires INTEGER NOT NULL)`);
@@ -419,7 +435,7 @@ export class Atelier {
   }
   /** the terms of the professionals (booking/pro-sheet.js PRO_TERMS, changed in the space) */
   proTerms() {
-    return { discount: 10, volumeDiscount: 15, volumeFrom: 11, travelFrom: 2, kmRate: '', ...(this.setting('proTerms', null) || {}) };
+    return { discount: 10, volumeDiscount: 15, volumeFrom: 11, travelFrom: 2, kmRate: '', refClient: 5, refCredit: 5, refMonths: 12, ...(this.setting('proTerms', null) || {}) };
   }
   /** a professional's month: its confirmed appointments (with its code), its discount now */
   proMonth(pro, now) {
@@ -432,8 +448,101 @@ export class Atelier {
   }
   proStatus(pro, now) {
     if (!pro.sign_pro_at) return { ok: false, error: 'Ce code pro sera actif dès la signature de la convention de partenariat.' };
+    if (!hasPlan(pro, 'revente')) return { ok: false, error: 'Ce code pro n’est pas actif.' };
     const m = this.proMonth(pro, now);
     return { ok: true, kind: 'promo', pro: pro.id, code: pro.code, label: `Code pro ${pro.code}`, percent: m.percent, amount: 0, services: [], expires: now + 365 * DAY };
+  }
+  /** the code a partner gives its clients: −refClient % for them; refCredit % for it, once paid */
+  refStatus(pro, now) {
+    if (!pro.sign_pro_at) return { ok: false, error: 'Ce code partenaire sera actif dès la signature de la convention de partenariat.' };
+    if (!hasPlan(pro, 'apport')) return { ok: false, error: 'Ce code partenaire n’est pas actif.' };
+    const T = this.proTerms();
+    return { ok: true, kind: 'apport', pro: pro.id, partner: pro.name, code: pro.ref_code, label: `Code partenaire ${pro.ref_code}`, percent: Number(T.refClient) || 0, amount: 0, services: [], expires: now + 365 * DAY };
+  }
+  /** the codes of a professional, made once from its name, never changed after: its own
+   *  (PRO-GARAGE…) and the one for its clients (GARAGE…) */
+  proCodes(id) {
+    const pro = this.one('SELECT id, name, code, ref_code FROM pros WHERE id = ?', Number(id) || 0);
+    if (!pro) return null;
+    const taken = (c) => this.one('SELECT code FROM promos WHERE code = ?', c) || this.one('SELECT code FROM codes WHERE code = ?', c) || this.one('SELECT id FROM pros WHERE code = ? OR ref_code = ?', c, c);
+    const free = (stem) => {
+      let c = stem;
+      for (let i = 2; taken(c); i++) c = `${stem}${i}`;
+      return c;
+    };
+    const word = referralCode(pro.name).replace(/-/g, '').replace(/^(GARAGE|SARL|SAS|SASU|EURL|STE|SOCIETE|ETS|AUTOS?)(?=.{3})/, '').slice(0, 8);
+    if (!pro.code) {
+      pro.code = free(`PRO-${word || 'PARTENAIRE'}`);
+      this.run('UPDATE pros SET code = ? WHERE id = ?', pro.code, pro.id);
+    }
+    if (!pro.ref_code) {
+      // for the clients, a name they recognise: « Auto Plus » → AUTOPLUS (PRO-PLUS for itself)
+      const full = referralCode(pro.name).replace(/-/g, '').slice(0, 10);
+      const ref = word.length >= 5 ? word : full.length >= 4 ? full : `${full || 'PARTENAIRE'}37`;
+      pro.ref_code = free(ref);
+      this.run('UPDATE pros SET ref_code = ? WHERE id = ?', pro.ref_code, pro.id);
+    }
+    return pro;
+  }
+  /** a partner's credit: what is left (the gains not spent nor expired), what ends within 30 days */
+  proCredit(id, now) {
+    const rows = this.all('SELECT * FROM pro_credits WHERE pro_id = ? ORDER BY at DESC, id DESC', Number(id) || 0);
+    const live = rows.filter((r) => r.kind === 'gain' && r.rest > 0.004 && r.expires > now);
+    return {
+      balance: round2(live.reduce((a, r) => a + r.rest, 0)),
+      soon: round2(live.filter((r) => r.expires < now + 30 * DAY).reduce((a, r) => a + r.rest, 0)),
+      earned: round2(rows.filter((r) => r.kind === 'gain').reduce((a, r) => a + r.amount, 0)),
+      used: round2(rows.filter((r) => r.kind === 'use').reduce((a, r) => a + r.amount, 0)),
+      rows: rows.slice(0, 80).map((r) => ({ ...r })),
+      // the codes made from it: used, to use (cancellable), expired
+      codes: this.all("SELECT c.code, c.amount, c.label, c.at, p.expires, p.uses, p.active FROM pro_credits c JOIN promos p ON p.code = c.code WHERE c.pro_id = ? AND c.kind = 'use' AND c.code <> '' ORDER BY c.at DESC LIMIT 30", Number(id) || 0).map((r) => ({ ...r })),
+    };
+  }
+  /** a client sent by a partner (its code), paid in full or handed back: the partner's credit,
+   *  once — refCredit % of the price before discount, for refMonths months */
+  creditFor(session, now) {
+    const bk = this.one('SELECT b.*, c.first, c.last FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(session, 120));
+    if (!bk || bk.code_kind !== 'apport' || !bk.code || bk.cancelled || !bk.live) return null;
+    if (!(bk.paid >= bk.total - 0.01 || bk.stage === 'rendu')) return null;
+    const pro = this.one('SELECT id FROM pros WHERE ref_code = ?', bk.code);
+    if (!pro || this.one("SELECT id FROM pro_credits WHERE kind = 'gain' AND session = ?", bk.session)) return null;
+    const T = this.proTerms();
+    const amount = round2((((Number(bk.total) || 0) + (Number(bk.discount) || 0)) * (Number(T.refCredit) || 0)) / 100);
+    if (!(amount > 0)) return null;
+    const label = [[bk.first, bk.last ? `${String(bk.last).trim()[0]}.` : ''].filter(Boolean).join(' '), bk.vehicle].filter(Boolean).join(' · ');
+    this.run('INSERT INTO pro_credits (pro_id, kind, amount, rest, session, label, at, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', pro.id, 'gain', amount, amount, bk.session, clip(label, 120), now, addMonths(now, Number(T.refMonths) || 12));
+    return { pro: pro.id, amount };
+  }
+  /** spends a partner's credit, the oldest first: [{ id, take, expires }] (to give it back) */
+  spendCredit(proId, amount, now) {
+    const took = [];
+    let left = round2(amount);
+    for (const g of this.all("SELECT id, rest, expires FROM pro_credits WHERE pro_id = ? AND kind = 'gain' AND rest > 0 AND expires > ? ORDER BY expires, id", proId, now)) {
+      if (left <= 0.004) break;
+      const take = round2(Math.min(g.rest, left));
+      this.run('UPDATE pro_credits SET rest = ? WHERE id = ?', round2(g.rest - take), g.id);
+      took.push({ id: g.id, take, expires: g.expires });
+      left = round2(left - take);
+    }
+    return took;
+  }
+  /** a payment on an appointment (once per ref); a client sent by a partner, now paid: its credit */
+  addPayment(session, amount, ref, how, now) {
+    const row = this.one('SELECT * FROM bookings WHERE session = ?', clip(session, 120));
+    if (!row) return { ok: false, error: 'Rendez-vous introuvable.' };
+    const payments = (() => {
+      try {
+        return JSON.parse(row.payments || '[]');
+      } catch {
+        return [];
+      }
+    })();
+    if (payments.some((p) => p.ref === ref)) return { ok: true, again: true, booking: row };
+    const sum = round2(amount);
+    payments.push({ ref: clip(ref, 120), amount: sum, at: now, ...(how ? { how: clip(how, 12) } : {}) });
+    this.run('UPDATE bookings SET paid = ?, payments = ? WHERE session = ?', round2(row.paid + sum), JSON.stringify(payments), row.session);
+    this.creditFor(row.session, now);
+    return { ok: true, booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', row.session) };
   }
   promoStatus(p, now) {
     if (!p) return null;
@@ -1025,6 +1134,7 @@ export class Atelier {
     if (!r.ok) return `Code ${code} non valable le jour de la demande : ${r.error}`;
     if (r.kind === 'cadeau') return `Carte cadeau ${r.code} : ${r.balance.toFixed(2).replace('.', ',').replace(',00', '')} € disponibles le jour de la demande (à déduire du règlement)`;
     if (r.kind === 'premium') return `Carte Premium ${r.code} (${r.owner}) valable le jour de la demande : −${r.percent} % sur le devis`;
+    if (r.kind === 'apport') return `Code partenaire ${r.code} (client envoyé par ${r.partner}) valable le jour de la demande : −${r.percent} % sur le devis`;
     return r.kind === 'promo'
       ? `Code promo ${r.code}${r.members ? ' (réservé aux membres Premium)' : ''} valable le jour de la demande : ${r.percent ? `−${r.percent} %` : `−${r.amount} €`}`
       : `Code de parrainage ${r.code} (${r.owner}) valable le jour de la demande : −${r.amount} €`;
@@ -1045,8 +1155,8 @@ export class Atelier {
       }
       case 'code/check': {
         const code = referralCode(b.code);
-        const pro = code ? this.one('SELECT * FROM pros WHERE code = ?', code) : null;
-        if (pro) return this.proStatus(pro, now);
+        const pro = code ? this.one('SELECT * FROM pros WHERE code = ? OR ref_code = ?', code, code) : null;
+        if (pro) return pro.ref_code === code ? this.refStatus(pro, now) : this.proStatus(pro, now);
         if (isGiftCode(code)) return this.giftStatus(this.one('SELECT * FROM gifts WHERE code = ?', code), now) || { ok: false, error: 'Cette carte cadeau n’existe pas : vérifiez le code.' };
         if (isPremiumCode(code)) return this.memberStatus(this.one('SELECT * FROM members WHERE number = ?', code), now) || { ok: false, error: 'Ce numéro de carte Premium n’existe pas : vérifiez-le.' };
         return this.promoStatus(this.one('SELECT * FROM promos WHERE code = ?', code), now) || this.referralStatus(this.one('SELECT * FROM codes WHERE code = ?', code), now) || { ok: false, error: 'Ce code n’existe pas : vérifiez-le.' };
@@ -1069,6 +1179,7 @@ export class Atelier {
         const code = referralCode(b.code);
         if (!/^[A-Z0-9][A-Z0-9-]{2,19}$/.test(code)) return { ok: false, error: 'Le code doit faire de 3 à 20 lettres ou chiffres (ex. NOEL, PRINTEMPS27).' };
         if (this.one('SELECT code FROM codes WHERE code = ?', code)) return { ok: false, error: 'Ce code existe déjà comme code de parrainage.' };
+        if (this.one('SELECT id FROM pros WHERE code = ? OR ref_code = ?', code, code)) return { ok: false, error: 'Ce code est déjà celui d’un partenaire pro.' };
         if (code.startsWith(`${GIFT_PREFIX}-`) || code.startsWith(`${PREMIUM_PREFIX}-`)) return { ok: false, error: `Les codes qui commencent par ${GIFT_PREFIX}- ou ${PREMIUM_PREFIX}- sont réservés aux cartes.` };
         const percent = Math.max(0, Math.min(90, Number(b.percent) || 0));
         const amount = Math.max(0, Math.min(1000, Number(b.amount) || 0));
@@ -1133,6 +1244,7 @@ export class Atelier {
           clip(b.session, 120), id, clip(b.event, 120), clip(b.date, 10), clip(b.time, 5), Number(b.minutes) || 0, JSON.stringify(b.items || []).slice(0, 2000), Number(b.total) || 0, Number(b.discount) || 0, referralCode(b.code), clip(b.codeKind, 20), clip(b.mode, 10), Number(b.paid) || 0, clip(b.customer?.vehicle, 80), b.live === false ? 0 : 1, Number(b.created) || now, b.gift ? referralCode(b.gift) : '', round2(b.giftAmount), member?.number || ''
         );
         if (b.mode === 'tpe' && Number(b.paid) > 0) this.run('UPDATE bookings SET payments = ? WHERE session = ?', JSON.stringify([{ ref: 'tpe', amount: Math.round(Number(b.paid) * 100) / 100, at: now, how: 'tpe' }]), clip(b.session, 120));
+        this.creditFor(b.session, now);
         // (a member's appointment counts for the levels on its day: member/count, the morning job)
         // a link sent by the workshop, now paid: the quote it answered is « Validé »
         const link = this.one("SELECT * FROM links WHERE session = ? AND session <> ''", clip(b.session, 120));
@@ -1312,26 +1424,13 @@ export class Atelier {
         return { ok: true, removed, booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', row.session) };
       }
       // a deposit paid for the services added (Stripe, booking/worker.js): added once to what is paid
-      case 'booking/payment': {
-        const row = this.one('SELECT * FROM bookings WHERE session = ?', clip(b.session, 120));
-        if (!row) return { ok: false, error: 'Rendez-vous introuvable.' };
-        const payments = (() => {
-          try {
-            return JSON.parse(row.payments || '[]');
-          } catch {
-            return [];
-          }
-        })();
-        if (payments.some((p) => p.ref === b.ref)) return { ok: true, again: true, booking: row };
-        const amount = Math.round((Number(b.amount) || 0) * 100) / 100;
-        payments.push({ ref: clip(b.ref, 120), amount, at: now, ...(b.how ? { how: clip(b.how, 12) } : {}) });
-        this.run('UPDATE bookings SET paid = ?, payments = ? WHERE session = ?', Math.round((row.paid + amount) * 100) / 100, JSON.stringify(payments), row.session);
-        return { ok: true, booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', row.session) };
-      }
+      case 'booking/payment':
+        return this.addPayment(b.session, Number(b.amount) || 0, String(b.ref ?? ''), b.how, now);
       // ------------------------------------------------ the day of an appointment (« Ma journée »)
       case 'booking/stage': {
         if (!['', 'arrive', 'encours', 'pret', 'rendu'].includes(b.stage)) return { ok: false, error: 'Étape inconnue.' };
         this.run('UPDATE bookings SET stage = ?, stage_at = ? WHERE session = ?', b.stage, now, clip(b.session, 120));
+        if (b.stage === 'rendu') this.creditFor(b.session, now);
         return { ok: true, booking: this.bookingRow(b.session) };
       }
       case 'booking/move':
@@ -1340,6 +1439,9 @@ export class Atelier {
         return { ok: true, booking: this.bookingRow(b.session) };
       case 'booking/cancel':
         this.run('UPDATE bookings SET cancelled = ?, cancel_note = ? WHERE session = ?', now, clip(b.note, 300), clip(b.session, 120));
+        // a partner's credit for it, not spent: taken back
+        this.run("DELETE FROM pro_credits WHERE kind = 'gain' AND session = ? AND session <> '' AND rest >= amount", clip(b.session, 120));
+        this.run("UPDATE pro_credits SET rest = 0 WHERE kind = 'gain' AND session = ? AND session <> ''", clip(b.session, 120));
         this.run("UPDATE links SET status = 'annule' WHERE session = ? AND session <> ''", clip(b.session, 120));
         return { ok: true, booking: this.bookingRow(b.session) };
       // the check-in (b.data) or the certificate (b.cert), kept as given (JSON)
@@ -1390,7 +1492,7 @@ export class Atelier {
             pays = JSON.parse(row.payments || '[]');
           } catch {}
           for (const p of pays)
-            if (p.at >= from && p.at < to) {
+            if (p.at >= from && p.at < to && p.how !== 'credit') {
               const how = p.how || (String(p.ref).startsWith('cs_') ? 'stripe' : 'autre');
               out[how] = Math.round(((out[how] || 0) + Number(p.amount || 0)) * 100) / 100;
               lines.push({ session: row.session, who: [row.first, row.last].filter(Boolean).join(' '), how, amount: Number(p.amount || 0), at: p.at });
@@ -1433,7 +1535,7 @@ export class Atelier {
           clients: this.all(`SELECT id, first, last, email, phone, vehicles, plate FROM clients WHERE lower(first || ' ' || last || ' ' || last || ' ' || first || ' ' || email || ' ' || vehicles) LIKE ? OR ${plate('plate')} LIKE ? OR ${phone('phone')} LIKE ? ORDER BY last_seen DESC LIMIT 8`, q, f, d),
           bookings: this.all(`SELECT b.session, b.date, b.time, b.vehicle, b.total, b.cancelled, c.first, c.last FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE lower(c.first || ' ' || c.last || ' ' || c.last || ' ' || c.first || ' ' || b.vehicle || ' ' || c.email) LIKE ? OR ${plate('c.plate')} LIKE ? OR ${phone('c.phone')} LIKE ? ORDER BY b.date DESC LIMIT 8`, q, f, d),
           quotes: this.all(`SELECT r.id, r.at, r.status, r.vehicle, r.services, c.first, c.last FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE lower(c.first || ' ' || c.last || ' ' || c.last || ' ' || c.first || ' ' || r.vehicle || ' ' || r.services || ' ' || c.email) LIKE ? OR ${phone('c.phone')} LIKE ? OR CAST(r.id AS TEXT) = ? ORDER BY r.at DESC LIMIT 8`, q, d, raw.replace(/^n°\s*/i, '')),
-          pros: this.all(`SELECT id, name, contact, code, siret FROM pros WHERE lower(name || ' ' || contact || ' ' || email) LIKE ? OR upper(code) LIKE ? OR siret LIKE ? ORDER BY name LIMIT 6`, q, f, d),
+          pros: this.all(`SELECT id, name, contact, code, siret, plans FROM pros WHERE lower(name || ' ' || contact || ' ' || email) LIKE ? OR upper(code) LIKE ? OR siret LIKE ? ORDER BY name LIMIT 6`, q, f, d),
         };
       }
       case 'bookings/list': {
@@ -1614,9 +1716,83 @@ export class Atelier {
       }
       // ------------------------------------------------ the professionals (partners)
       case 'pros/list':
-        return { pros: this.all('SELECT id, name, siret, address, activity, contact, phone, email, discount, created, updated, (logo IS NOT NULL) AS has_logo FROM pros ORDER BY name COLLATE NOCASE') };
+        return { pros: this.all("SELECT id, name, siret, address, activity, contact, phone, email, discount, plans, code, ref_code, created, updated, (logo IS NOT NULL) AS has_logo, (SELECT COALESCE(SUM(rest), 0) FROM pro_credits c WHERE c.pro_id = pros.id AND c.kind = 'gain' AND c.rest > 0 AND c.expires > ?) AS credit FROM pros ORDER BY name COLLATE NOCASE", now) };
       case 'pro/get':
-        return { pro: this.one("SELECT id, name, siret, legal, address, activity, contact, phone, email, notes, discount, logo_type, created, updated, (logo IS NOT NULL) AS has_logo, code, invite, invite_exp, seen, (pass <> '') AS active, sign_pro, sign_pro_name, sign_pro_at, sign_me, sign_me_at FROM pros WHERE id = ?", Number(b.id) || 0) };
+        return { pro: this.one("SELECT id, name, siret, legal, address, activity, contact, phone, email, notes, discount, logo_type, created, updated, (logo IS NOT NULL) AS has_logo, code, ref_code, plans, invite, invite_exp, seen, (pass <> '') AS active, sign_pro, sign_pro_name, sign_pro_at, sign_me, sign_me_at FROM pros WHERE id = ?", Number(b.id) || 0) };
+      // a partner's credit (its clients sent), spent on its own services, or given by hand
+      case 'pro/credit':
+        return { ok: true, ...this.proCredit(b.id, now) };
+      // an appointment of a client sent by a partner: the partner, and its credit for it
+      case 'pro/by-ref': {
+        const pro = this.one('SELECT id, name, ref_code FROM pros WHERE ref_code = ? AND ref_code <> \'\'', referralCode(b.code));
+        if (!pro) return { ok: false };
+        const gain = b.session ? this.one("SELECT amount, at FROM pro_credits WHERE kind = 'gain' AND session = ?", clip(b.session, 120)) : null;
+        return { ok: true, pro: { ...pro }, gain: gain ? { ...gain } : null, rate: Number(this.proTerms().refCredit) || 0 };
+      }
+      case 'pros/credits':
+        return { pros: this.all("SELECT p.id, p.name, ROUND(SUM(c.rest), 2) AS credit FROM pros p JOIN pro_credits c ON c.pro_id = p.id AND c.kind = 'gain' AND c.rest > 0 AND c.expires > ? GROUP BY p.id HAVING SUM(c.rest) > 0.004 ORDER BY p.name COLLATE NOCASE", now) };
+      case 'pro/credit/use': {
+        const pro = this.one('SELECT id, name FROM pros WHERE id = ?', Number(b.id) || 0);
+        if (!pro) return { ok: false, error: 'Fiche introuvable.' };
+        let want = round2(Number(String(b.amount ?? '').replace(/\s/g, '').replace(',', '.')) || 0);
+        if (!(want > 0)) return { ok: false, error: 'Indiquez le montant à utiliser.' };
+        const { balance } = this.proCredit(pro.id, now);
+        const bk = b.session ? this.one('SELECT * FROM bookings WHERE session = ?', clip(b.session, 120)) : null;
+        if (b.session && !bk) return { ok: false, error: 'Rendez-vous introuvable.' };
+        // on an appointment: no more than what is left to pay, no more than the credit
+        if (bk) want = round2(Math.min(want, bk.total - bk.paid, balance));
+        if (bk && !(want > 0)) return { ok: false, error: balance > 0 ? 'Ce rendez-vous est déjà réglé.' : 'Plus de crédit disponible.' };
+        if (want > balance + 0.004) return { ok: false, error: `Crédit disponible : ${String(balance.toFixed(2)).replace('.', ',')} €.` };
+        const took = this.spendCredit(pro.id, want, now);
+        const label = clip(b.label, 120) || (bk ? `RDV du ${String(bk.date).split('-').reverse().join('/')}${bk.vehicle ? ` · ${bk.vehicle}` : ''}` : 'Utilisé à l’atelier');
+        this.run("INSERT INTO pro_credits (pro_id, kind, amount, rest, session, label, at, expires, detail) VALUES (?, 'use', ?, 0, ?, ?, ?, 0, ?)", pro.id, want, bk ? bk.session : '', label, now, JSON.stringify(took));
+        const useId = this.one('SELECT last_insert_rowid() AS id').id;
+        const paid = bk ? this.addPayment(bk.session, want, `credit:${useId}`, 'credit', now) : null;
+        return { ok: true, used: want, balance: this.proCredit(pro.id, now).balance, booking: paid?.booking || null };
+      }
+      // the partner turns its credit into a promo code of the amount it chooses (for itself, a
+      // relative, anyone): one use, valid as long as the credit it comes from; refused beyond the
+      // credit; cancelled while unused, the credit comes back
+      case 'pro/credit/code': {
+        const pro = this.one('SELECT id, name, ref_code, code FROM pros WHERE id = ?', Number(b.id) || 0);
+        if (!pro) return { ok: false, error: 'Fiche introuvable.' };
+        const amount = round2(Number(String(b.amount ?? '').replace(/\s/g, '').replace(',', '.').replace(/€/g, '')) || 0);
+        const { balance } = this.proCredit(pro.id, now);
+        if (!(amount >= 1)) return { ok: false, error: 'Indiquez le montant du code (1 € au moins).' };
+        if (amount > balance + 0.004) return { ok: false, error: balance > 0 ? `Pas assez de crédit : ${String(balance.toFixed(2)).replace('.', ',').replace(',00', '')} € disponibles.` : 'Pas de crédit disponible pour l’instant.' };
+        const stem = (pro.ref_code || pro.code || 'PRO').replace(/^PRO-/, '').replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'PRO';
+        const pick = () => `${stem}-${Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('')}`;
+        let code = pick();
+        while (this.one('SELECT code FROM promos WHERE code = ?', code) || this.one('SELECT code FROM codes WHERE code = ?', code)) code = pick();
+        const took = this.spendCredit(pro.id, amount, now);
+        const expires = Math.max(...took.map((t) => t.expires));
+        const label = `Crédit partenaire ${pro.name}${b.for ? ` · pour ${clip(b.for, 60)}` : ''}`;
+        this.run('INSERT INTO promos (label, percent, amount, services, max_uses, starts, expires, members, code, active, created) VALUES (?, 0, ?, \'\', 1, ?, ?, 0, ?, 1, ?)', clip(label, 120), amount, now, expires, code, now);
+        this.run("INSERT INTO pro_credits (pro_id, kind, amount, rest, session, label, at, expires, code, detail) VALUES (?, 'use', ?, 0, '', ?, ?, ?, ?, ?)", pro.id, amount, clip(`Code ${code}${b.for ? ` pour ${clip(b.for, 60)}` : ''}`, 120), now, expires, code, JSON.stringify(took));
+        return { ok: true, code, amount, expires, balance: this.proCredit(pro.id, now).balance };
+      }
+      case 'pro/credit/code-cancel': {
+        const use = this.one("SELECT * FROM pro_credits WHERE pro_id = ? AND kind = 'use' AND code = ? AND code <> ''", Number(b.id) || 0, referralCode(b.code));
+        const promo = use ? this.one('SELECT * FROM promos WHERE code = ?', use.code) : null;
+        if (!use || !promo) return { ok: false, error: 'Code introuvable.' };
+        if (promo.uses > 0) return { ok: false, error: 'Ce code a déjà servi : il ne peut plus être annulé.' };
+        let took = [];
+        try {
+          took = JSON.parse(use.detail || '[]');
+        } catch {}
+        for (const t of took) this.run('UPDATE pro_credits SET rest = ROUND(rest + ?, 2) WHERE id = ?', Number(t.take) || 0, Number(t.id) || 0);
+        this.run('DELETE FROM promos WHERE code = ?', promo.code);
+        this.run('DELETE FROM pro_credits WHERE id = ?', use.id);
+        return { ok: true, amount: use.amount, balance: this.proCredit(use.pro_id, now).balance };
+      }
+      case 'pro/credit/add': {
+        const pro = this.one('SELECT id FROM pros WHERE id = ?', Number(b.id) || 0);
+        if (!pro) return { ok: false, error: 'Fiche introuvable.' };
+        const amount = round2(Number(String(b.amount ?? '').replace(/\s/g, '').replace(',', '.')) || 0);
+        if (!(amount > 0) || amount > 5000) return { ok: false, error: 'Indiquez le montant à créditer.' };
+        this.run("INSERT INTO pro_credits (pro_id, kind, amount, rest, session, label, at, expires) VALUES (?, 'gain', ?, ?, '', ?, ?, ?)", pro.id, amount, amount, clip(b.label, 120) || 'Ajouté par l’atelier', now, addMonths(now, Number(this.proTerms().refMonths) || 12));
+        return { ok: true, balance: this.proCredit(pro.id, now).balance };
+      }
       // with b.logo (base64, PNG or JPEG, 1.5 MB at most) or b.dropLogo
       case 'pro/save': {
         const name = clip(b.name, 120);
@@ -1626,11 +1802,12 @@ export class Atelier {
         const pct = Math.max(0, Math.min(50, Number(String(b.discount ?? 10).replace(',', '.')) || 0));
         const twin = siret ? this.one('SELECT id FROM pros WHERE siret = ? AND id <> ?', siret, Number(b.id) || 0) : null;
         if (twin) return { ok: false, error: 'Ce SIRET a déjà sa fiche.', id: twin.id };
-        const v = [name, siret, clip(b.legal, 120), clip(b.address, 200), clip(b.activity, 160), clip(b.contact, 120), clip(b.phone, 30), clip(String(b.email || '').toLowerCase(), 120), String(b.notes || '').slice(0, 2000), pct];
+        const plans = ['both', 'revente', 'apport'].includes(b.plans) ? b.plans : this.one('SELECT plans FROM pros WHERE id = ?', Number(b.id) || 0)?.plans || 'both';
+        const v = [name, siret, clip(b.legal, 120), clip(b.address, 200), clip(b.activity, 160), clip(b.contact, 120), clip(b.phone, 30), clip(String(b.email || '').toLowerCase(), 120), String(b.notes || '').slice(0, 2000), pct, plans];
         let id = Number(b.id) || 0;
-        if (id && this.one('SELECT id FROM pros WHERE id = ?', id)) this.run('UPDATE pros SET name = ?, siret = ?, legal = ?, address = ?, activity = ?, contact = ?, phone = ?, email = ?, notes = ?, discount = ?, updated = ? WHERE id = ?', ...v, now, id);
+        if (id && this.one('SELECT id FROM pros WHERE id = ?', id)) this.run('UPDATE pros SET name = ?, siret = ?, legal = ?, address = ?, activity = ?, contact = ?, phone = ?, email = ?, notes = ?, discount = ?, plans = ?, updated = ? WHERE id = ?', ...v, now, id);
         else {
-          this.run('INSERT INTO pros (name, siret, legal, address, activity, contact, phone, email, notes, discount, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...v, now, now);
+          this.run('INSERT INTO pros (name, siret, legal, address, activity, contact, phone, email, notes, discount, plans, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...v, now, now);
           id = this.one('SELECT last_insert_rowid() AS id').id;
         }
         if (b.dropLogo) this.run("UPDATE pros SET logo = NULL, logo_type = '' WHERE id = ?", id);
@@ -1654,14 +1831,9 @@ export class Atelier {
       // the professional terms (discount, volume, travel), the same for every partner
       // the code of a professional: made once from its name (PRO-GARAGE…), never changed after
       case 'pro/code': {
-        const pro = this.one('SELECT id, name, code FROM pros WHERE id = ?', Number(b.id) || 0);
+        const pro = this.proCodes(b.id);
         if (!pro) return { ok: false, error: 'Fiche introuvable.' };
-        if (pro.code) return { ok: true, code: pro.code };
-        const stem = `PRO-${referralCode(pro.name).replace(/-/g, '').replace(/^(GARAGE|SARL|SAS|SASU|EURL|STE|SOCIETE|ETS|AUTOS?)(?=.{3})/, '').slice(0, 8) || 'PARTENAIRE'}`;
-        let code = stem;
-        for (let i = 2; this.one('SELECT code FROM promos WHERE code = ?', code) || this.one('SELECT code FROM codes WHERE code = ?', code) || this.one('SELECT id FROM pros WHERE code = ?', code); i++) code = `${stem}${i}`;
-        this.run('UPDATE pros SET code = ? WHERE id = ?', code, pro.id);
-        return { ok: true, code };
+        return { ok: true, code: pro.code, refCode: pro.ref_code };
       }
       case 'pro/month': {
         const pro = this.one('SELECT * FROM pros WHERE id = ?', Number(b.id) || 0);
@@ -1698,10 +1870,11 @@ export class Atelier {
       }
       // its space: the card, the month, the agreement (no password, no logo bytes)
       case 'pro/space': {
-        const pro = this.one('SELECT id, name, siret, legal, address, activity, contact, phone, email, discount, code, pass, invite, invite_exp, seen, sign_pro, sign_pro_name, sign_pro_at, sign_me, sign_me_at, created, updated, (logo IS NOT NULL) AS has_logo FROM pros WHERE id = ?', Number(b.id) || 0);
-        if (!pro) return { ok: false };
+        // (its two codes made if still missing: a partner from before the two formulas)
+        if (!this.proCodes(b.id)) return { ok: false };
+        const pro = this.one('SELECT id, name, siret, legal, address, activity, contact, phone, email, discount, code, ref_code, plans, pass, invite, invite_exp, seen, sign_pro, sign_pro_name, sign_pro_at, sign_me, sign_me_at, created, updated, (logo IS NOT NULL) AS has_logo FROM pros WHERE id = ?', Number(b.id) || 0);
         const { pass, invite, ...rest } = pro;
-        return { ok: true, pro: { ...rest, stamp: pass.slice(-12), active: !!pass, invited: !!invite && pro.invite_exp > now }, month: this.proMonth(pro, now), terms: this.proTerms() };
+        return { ok: true, pro: { ...rest, stamp: pass.slice(-12), active: !!pass, invited: !!invite && pro.invite_exp > now }, month: this.proMonth(pro, now), terms: this.proTerms(), credit: this.proCredit(pro.id, now) };
       }
       // the agreement signed: by the professional (in its space), then by the workshop
       case 'pro/sign': {

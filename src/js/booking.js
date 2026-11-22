@@ -106,7 +106,7 @@ export function startBooking(root) {
       }
     $('[data-duration]').textContent = q.error ? '—' : formatDuration(q.minutes);
     $('[data-discount-row]').hidden = !q.discount;
-    $('[data-discount-label]').textContent = referral?.kind === 'promo' ? `Code ${referral.code}` : referral?.kind === 'premium' ? 'Carte Premium' : 'Parrainage';
+    $('[data-discount-label]').textContent = referral?.kind === 'promo' || referral?.kind === 'apport' ? `Code ${referral.code}` : referral?.kind === 'premium' ? 'Carte Premium' : 'Parrainage';
     // a code that covers none of the chosen services
     if (referral && !q.error && !q.discount) {
       codeStatus.textContent = `Le code ${referral.code} ne s’applique pas à ces prestations.`;
@@ -311,7 +311,9 @@ export function startBooking(root) {
   const codeText = (j) =>
     j.kind === 'premium'
       ? `Carte Premium${j.owner ? ` de ${j.owner}` : ''} : −${j.percent} % sur toute la réservation. Réservez avec l’e-mail de la carte.`
-      : j.kind === 'promo'
+      : j.kind === 'apport'
+        ? `Code partenaire ${j.code}${j.partner ? ` (${j.partner})` : ''} : −${j.percent} % sur votre réservation.`
+        : j.kind === 'promo'
         ? `Code ${j.code} : ${j.percent ? `−${j.percent} %` : `${formatEuros(j.amount)} de remise`}, valable jusqu’au ${until(j.expires)}${j.members ? ' · réservé aux membres Premium : réservez avec l’e-mail de votre carte' : ''}.`
         : `Code de ${j.owner} : ${formatEuros(j.amount)} de remise, déduits du total.`;
   // a promo code: its deadline and the time left under the field (to the second on the last day);

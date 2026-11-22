@@ -379,7 +379,7 @@ async function checkout(req, env, now) {
             unit_amount: Math.round(due * 100),
             product_data: {
               name: `${mode === 'full' ? 'Règlement' : 'Acompte 30 %'} — ${what}`,
-              description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (${codeKind === 'promo' ? `code ${code}` : codeKind === 'premium' ? `carte Premium −${P.percent} %` : 'parrainage'} −${euros(q.discount)} déduit)` : ''}${gift ? `, carte cadeau ${euros(gift.amount)} déduite` : ''}${q.total - due - (gift?.amount || 0) > 0.001 ? `, reste ${euros(q.total - due - (gift?.amount || 0))} à régler à l’atelier` : ''}.`,
+              description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (${codeKind === 'promo' || codeKind === 'apport' ? `code ${code}` : codeKind === 'premium' ? `carte Premium −${P.percent} %` : 'parrainage'} −${euros(q.discount)} déduit)` : ''}${gift ? `, carte cadeau ${euros(gift.amount)} déduite` : ''}${q.total - due - (gift?.amount || 0) > 0.001 ? `, reste ${euros(q.total - due - (gift?.amount || 0))} à régler à l’atelier` : ''}.`,
             },
           },
         },
@@ -965,7 +965,7 @@ async function codeCheck(req, env, url, now) {
   if (!env.ATELIER) return json({ ok: false, error: 'Les codes ne sont pas encore acceptés en ligne.' }, 200, h);
   const r = await checkCode(env, url.searchParams.get('code') || '', now);
   if (!r.ok) return json({ ok: false, error: r.error }, 200, h);
-  return json({ ok: true, kind: r.kind, code: r.code, label: r.label, owner: r.owner, amount: r.amount, percent: r.percent, services: r.services, expires: r.expires, balance: r.balance, members: !!r.members }, 200, h);
+  return json({ ok: true, kind: r.kind, code: r.code, label: r.label, owner: r.owner, partner: r.partner, amount: r.amount, percent: r.percent, services: r.services, expires: r.expires, balance: r.balance, members: !!r.members }, 200, h);
 }
 
 /** GET /api/promo: the promotion band of the site (cached a few minutes by the browser);
@@ -1051,7 +1051,8 @@ async function quoteMail(message, env) {
 /** a code counted once the booking is made: a promotion one use more, a referral code used up (a
  *  Premium card: nothing to count) */
 async function useCode(env, code, kind, { by, ref, where }) {
-  if (kind === 'premium') return;
+  // (a Premium card, a partner's code for its clients: nothing to count)
+  if (kind === 'premium' || kind === 'apport') return;
   const r = await (kind === 'promo' ? db(env, 'promo/use', { code }) : redeemReferral(env, code, { by, ref, where })).catch((err) => ({ ok: false, error: err.message }));
   if (!r.ok) console.error('[code]', code, r.error);
 }

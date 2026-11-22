@@ -29,7 +29,7 @@ import { depositPdf, certificatePdf, WINDOWS, WINDSHIELD, CHECKS, shadeText } fr
 import { giftCard as G, premium as P, offerEuros } from '../content/offers.js';
 import { business as B } from '../content/site.js';
 import { report, totalsOf } from './stats.js';
-import { db, referralFor, redeemReferral, checkCode, dayStart, atelierFetch, QUOTE_STATUS } from './store.js';
+import { db, referralFor, redeemReferral, checkCode, dayStart, atelierFetch, QUOTE_STATUS, hasPlan } from './store.js';
 import { gmailReady, gmailState, gmailSync, consentUrl, callback as gmailCallback, disconnect as gmailDisconnect } from './gmail.js';
 import { bookedEvents, listEvents, insertEvent } from './google.js';
 import { getSession } from './stripe.js';
@@ -387,7 +387,7 @@ export async function atelier(req, env, url, now) {
         });
     const out = {
       clients: r.clients.map((c) => ({ id: c.id, first: c.first, last: c.last, phone: c.phone, email: c.email, plate: c.plate, cars: cars(c) })),
-      pros: r.pros.map((p) => ({ id: p.id, name: p.name, contact: p.contact, code: p.code })),
+      pros: r.pros.map((p) => ({ id: p.id, name: p.name, contact: p.contact, code: hasPlan(p, 'revente') ? p.code : '' })),
     };
     return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   }
@@ -434,7 +434,7 @@ export async function atelier(req, env, url, now) {
     await db(env, 'rdv/file/delete', { id: Number(rf[2]), session: rf[1] });
     return back(bookingHref(rf[1]), { ok: 'Photo supprimée.' });
   }
-  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau))?$/);
+  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau|credit))?$/);
   if (rm && req.method === 'GET' && !rm[2]) return bookingPage(env, url, rm[1], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
   const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal)?$/);
@@ -453,7 +453,20 @@ export async function atelier(req, env, url, now) {
   // the professionals (partners): their card, their logo, their partnership file
   if (path === '/atelier/pros' && req.method === 'GET') return prosPage(env, url, now);
   if (path === '/atelier/pros' && req.method === 'POST') return proTermsPost(req, env, now);
-  const pm = path.match(/^\/atelier\/pros\/(nouveau|\d+)(?:\/(logo|dossier\.pdf|supprimer|invitation|signer|convention))?$/);
+  const pm = path.match(/^\/atelier\/pros\/(nouveau|\d+)(?:\/(logo|dossier\.pdf|supprimer|invitation|signer|convention|credit))?$/);
+  // a partner's credit: spent at the workshop (outside an appointment), or given by hand
+  if (pm && req.method === 'POST' && pm[2] === 'credit') {
+    const f = await req.formData();
+    const g = (k) => String(f.get(k) ?? '').trim();
+    const act = g('action');
+    if (act === 'code' || g('annuler')) {
+      const r = g('annuler') ? await db(env, 'pro/credit/code-cancel', { id: Number(pm[1]), code: g('annuler'), now }) : await db(env, 'pro/credit/code', { id: Number(pm[1]), amount: g('montant'), for: g('note'), now });
+      return back(`/atelier/pros/${pm[1]}`, r.ok ? { ok: g('annuler') ? `Code annulé : ${eur(r.amount)} reviennent sur son crédit (solde ${eur(r.balance)}).` : `Code ${r.code} créé : ${eur(r.amount)} de remise en une fois, jusqu’au ${dateOf(r.expires)}. Solde ${eur(r.balance)}.` } : { err: r.error });
+    }
+    const add = act === 'ajouter';
+    const r = await db(env, add ? 'pro/credit/add' : 'pro/credit/use', { id: Number(pm[1]), amount: g('montant'), label: g('note'), now });
+    return back(`/atelier/pros/${pm[1]}`, r.ok ? { ok: `${add ? 'Crédit ajouté' : `${eur(r.used)} utilisés`} : solde ${eur(r.balance)}.` } : { err: r.error });
+  }
   // its space: the invitation link (the partner chooses its password), the workshop's signature
   if (pm && req.method === 'POST' && pm[2] === 'invitation') {
     await db(env, 'pro/code', { id: Number(pm[1]) });
@@ -990,6 +1003,9 @@ async function bookingPage(env, url, session, now) {
   const items = itemsOf(b);
   const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
   const who = name(b);
+  // a client sent by a partner (its code); the partners with credit to spend on this one
+  const sent = b.code_kind === 'apport' ? await db(env, 'pro/by-ref', { code: b.code, session: b.session }) : null;
+  const credits = due > 0 ? (await db(env, 'pros/credits', { now })).pros || [] : [];
   const when = `${cap(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${hour(b.time)}`;
   const opt = (list, empty) => `<option value="">${esc(empty)}</option>${list.map((x) => `<option value="${esc(x.id)}">${esc(x.label || 'Autre (à écrire)')}</option>`).join('')}`;
   const lines = items
@@ -1013,6 +1029,8 @@ ${b.discount ? `<div class="recap__due"><span>Remises</span><b>−${eur(b.discou
 <div class="recap__due"><span>Déjà réglé${b.mode === 'none' ? '' : b.mode === 'tpe' ? ' (acompte au TPE)' : ' en ligne'}${b.gift ? ` <small>dont carte cadeau <span class="code">${esc(b.gift)}</span> ${eur(b.gift_amount)}</small>` : ''}</span><b>${eur(b.paid)}</b></div>
 <div class="recap__tot recap__left"><span>Reste à régler à l’atelier</span><b>${eur(due)}</b></div>
 ${due > 0 ? `<form method="post" action="${bookingHref(b.session)}/cadeau" class="row" style="margin-top:14px;align-items:end"><div><label for="g-code">Régler avec une carte cadeau</label><input id="g-code" name="code" required autocomplete="off" placeholder="CADEAU-XXXX-XXXX" style="text-transform:uppercase"></div><div><label for="g-montant">Montant (€)</label><input id="g-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('gift')} Déduire</button></div></form>` : ''}
+${credits.length ? `<form method="post" action="${bookingHref(b.session)}/credit" class="row" style="margin-top:14px;align-items:end"><div><label for="k-pro">Régler avec le crédit d’un partenaire</label><select id="k-pro" name="pro" required><option value="">— Partenaire —</option>${credits.map((p) => `<option value="${p.id}">${esc(p.name)} · ${eur(p.credit)}</option>`).join('')}</select></div><div><label for="k-montant">Montant (€)</label><input id="k-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('briefcase')} Déduire</button></div></form>` : ''}
+${sent?.ok ? `<p class="msg msg--link" style="margin-top:14px">${ico('briefcase')} Client envoyé par <a href="/atelier/pros/${sent.pro.id}">${esc(sent.pro.name)}</a> (code ${esc(sent.pro.ref_code)}) : ${sent.gain ? `${eur(sent.gain.amount)} crédités au partenaire le ${esc(dateOf(sent.gain.at))}.` : b.cancelled ? 'RDV annulé, rien de crédité.' : `${esc(String(sent.rate).replace('.', ','))} % du prix avant remise seront crédités au partenaire quand le RDV sera soldé (ou « Rendu »).`}</p>` : ''}
 <div class="btns" style="margin-top:16px">${b.phone ? `<a class="btn small" href="tel:${esc(tel(b.phone))}">${ico('phone')} ${esc(b.phone)}</a>` : ''}${b.client_id ? `<a class="btn ghost small" href="/atelier/clients/${b.client_id}">Fiche client</a>` : ''}</div></section>
 <form class="card" method="post" action="${bookingHref(b.session)}/ajout" id="ajout" data-presets="${esc(JSON.stringify(Object.fromEntries(atelierExtras.map((x) => [x.id, { label: x.label, price: x.price, minutes: x.minutes }]))))}"><h2>${ico('plus')} Ajouter une prestation</h2>
 <p class="dim" style="margin:-6px 0 14px">Une prestation demandée en plus : elle s’ajoute au total, et le reste à régler à l’atelier suit.</p>
@@ -1039,6 +1057,17 @@ async function bookingChangePost(req, env, session, action, now) {
     const net = Math.round(price * (1 - Math.max(0, Math.min(100, pct)) / 100) * 100) / 100;
     change = { add: { label: g('label'), detail: pct > 0 ? `${eur(price)} − ${String(pct).replace('.', ',')} %` : '', price: net, minutes: Number(g('minutes')) || 0 }, lengthen: !!f.get('allonger') };
   } else if (action === 'retirer') change = { remove: Number(g('ligne')) };
+  // a partner's credit (its clients sent) spent on this appointment
+  if (action === 'credit') {
+    const { booking: bk } = await db(env, 'booking/get', { session });
+    if (!bk) return back('/atelier/rdv', { err: 'Rendez-vous introuvable.' });
+    const left = Math.max(0, Math.round((bk.total - bk.paid) * 100) / 100);
+    const typed = Number(g('montant').replace(/\s/g, '').replace(',', '.')) || left;
+    const r = await db(env, 'pro/credit/use', { id: Number(g('pro')), amount: Math.min(typed, left), session, now });
+    if (!r.ok) return back(bookingHref(session), { err: r.error });
+    if (r.booking) await refreshEvent(env, r.booking);
+    return back(bookingHref(session), { ok: `${eur(r.used)} réglés avec le crédit du partenaire : il lui reste ${eur(r.balance)}.` });
+  }
   // a gift card given at the workshop: taken off what is left to pay
   if (action === 'cadeau') {
     const { booking: bk } = await db(env, 'booking/get', { session });
@@ -1160,7 +1189,7 @@ async function bookingPrice(env, b, now) {
   if (b.code || auto?.active) {
     const r = await checkCode(env, b.code || auto.number, now).catch(() => ({ ok: false, error: 'Code à vérifier' }));
     off = r.ok && r.kind !== 'cadeau' ? discountFor(q, r) : 0;
-    codeNote = r.ok ? (r.kind === 'cadeau' ? 'Carte cadeau : elle se déduit sur la page du RDV, une fois créé' : r.kind === 'premium' ? `Membre Premium${auto ? ` (${r.code})` : ''} : −${eur(off)}` : off ? `Code ${r.code} : −${eur(off)}` : `Le code ${r.code} ne s’applique pas à ces prestations`) : r.error;
+    codeNote = r.ok ? (r.kind === 'cadeau' ? 'Carte cadeau : elle se déduit sur la page du RDV, une fois créé' : r.kind === 'premium' ? `Membre Premium${auto ? ` (${r.code})` : ''} : −${eur(off)}` : r.kind === 'apport' && off ? `Client envoyé par ${r.partner} (code ${r.code}) : −${eur(off)}` : off ? `Code ${r.code} : −${eur(off)}` : `Le code ${r.code} ne s’applique pas à ces prestations`) : r.error;
   }
   // the workshop's own discount, on what the code leaves (worker.js, atelierBooking: the same sums)
   const remise = manualDiscount(q.total - off, b.remise?.type, b.remise?.value);
@@ -1211,7 +1240,8 @@ async function bookingForm(env, url, now, values = null, error = '') {
   if (!values && url.searchParams.get('pro')) {
     const p = (await db(env, 'pro/get', { id: Number(url.searchParams.get('pro')) })).pro;
     if (p) {
-      const code = p.code || (await db(env, 'pro/code', { id: p.id })).code || '';
+      // its own code at −10 % (formula Revente); none for a partner with the formula Apporteur only
+      const code = !hasPlan(p, 'revente') ? '' : p.code || (await db(env, 'pro/code', { id: p.id })).code || '';
       const [first, ...rest] = String(p.contact || '').split(' ');
       for (const [k, x] of [['prenom', first || ''], ['nom', [rest.join(' '), `(${p.name})`].filter(Boolean).join(' ')], ['tel', p.phone], ['email', p.email], ['code', code]]) f.set(k, x || '');
     }
@@ -1591,7 +1621,7 @@ const proTerms = async (env) => ({ ...PRO_TERMS, ...((await db(env, 'pros/terms'
 
 async function prosPage(env, url, now) {
   const [{ pros }, T] = await Promise.all([db(env, 'pros/list'), proTerms(env)]);
-  const card = (p) => `<a class="pro" href="/atelier/pros/${p.id}"><span class="pro__logo">${p.has_logo ? `<img src="/atelier/pros/${p.id}/logo?v=${p.updated}" alt="">` : `<b>${esc(initials({ first: p.name, last: '' }))}</b>`}</span><span><b>${esc(p.name)}</b><small>${esc([p.address.split(' ').slice(-1)[0], p.contact].filter(Boolean).join(' · '))}</small><small>Remise ${esc(String(p.discount).replace('.', ','))} %</small></span></a>`;
+  const card = (p) => `<a class="pro" href="/atelier/pros/${p.id}"><span class="pro__logo">${p.has_logo ? `<img src="/atelier/pros/${p.id}/logo?v=${p.updated}" alt="">` : `<b>${esc(initials({ first: p.name, last: '' }))}</b>`}</span><span><b>${esc(p.name)}</b><small>${esc([p.address.split(' ').slice(-1)[0], p.contact].filter(Boolean).join(' · '))}</small><small>${esc(planText(p, p.discount))}${p.credit > 0 ? ` · crédit ${eur(p.credit)}` : ''}</small></span></a>`;
   const n = (k, label, attrs = '') => `<div><label for="t-${k}">${label}</label><input id="t-${k}" name="${k}" value="${esc(T[k] ?? '')}" ${attrs}></div>`;
   const body = `<h1>Les <em>pros</em></h1><p class="lead">Garages, concessions, loueurs : leur fiche (SIRET, logo, contact) et leur dossier de partenariat en PDF, prêt à remettre.</p>
 <div class="btns" style="margin:0 0 18px"><a class="btn" href="/atelier/pros/nouveau">${ico('plus')} Nouveau pro</a></div>
@@ -1600,6 +1630,8 @@ ${pros.length ? `<div class="prolist">${pros.map(card).join('')}</div>` : '<sect
 <p class="dim" style="margin:-6px 0 14px">Les mêmes pour tous les partenaires, reprises dans chaque dossier.</p>
 <div class="row3">${n('discount', 'Remise pro (%)', 'inputmode="decimal"')}${n('volumeDiscount', 'Remise volume (%)', 'inputmode="decimal"')}${n('volumeFrom', 'Volume dès le …e véhicule du mois', 'inputmode="numeric"')}</div>
 <div class="row3">${n('travelFrom', 'Déplacement offert dès … véhicules', 'inputmode="numeric"')}${n('kmRate', 'Frais km pour 1 véhicule (€/km)', 'inputmode="decimal" placeholder="ex. 0,60"')}<div></div></div>
+<p class="seg__q" style="margin-top:6px">Formule Apporteur (clients envoyés avec le code client du pro)</p>
+<div class="row3">${n('refClient', 'Remise du client (%)', 'inputmode="decimal"')}${n('refCredit', 'Crédit du pro (% du prix avant remise)', 'inputmode="decimal"')}${n('refMonths', 'Crédit valable (mois)', 'inputmode="numeric"')}</div>
 ${n('film', 'Film des vitres teintées (marque, gamme)', 'placeholder="ex. nanocéramique …"')}
 <label for="t-filmSpecs">Fiche technique du film (une ligne par point : rejet UV, rejet de chaleur, garantie…)</label><textarea id="t-filmSpecs" name="filmSpecs" style="min-height:96px" placeholder="Rejet des UV : 99 %&#10;Garantie : …">${esc(T.filmSpecs || '')}</textarea>
 <button class="small">Enregistrer</button></form>`;
@@ -1609,6 +1641,8 @@ ${n('film', 'Film des vitres teintées (marque, gamme)', 'placeholder="ex. nanoc
 async function proTermsPost(req, env, now) {
   const f = await req.formData();
   const num = (k, d, max) => {
+    // (left empty, or not on the form: the default)
+    if (String(f.get(k) ?? '').trim() === '') return d;
     const v = Number(String(f.get(k) ?? '').replace(',', '.'));
     return v >= 0 && v <= max ? v : d;
   };
@@ -1618,6 +1652,9 @@ async function proTermsPost(req, env, now) {
     volumeFrom: Math.round(num('volumeFrom', PRO_TERMS.volumeFrom, 100)) || PRO_TERMS.volumeFrom,
     travelFrom: Math.round(num('travelFrom', PRO_TERMS.travelFrom, 50)) || PRO_TERMS.travelFrom,
     kmRate: String(f.get('kmRate') ?? '').trim().slice(0, 12),
+    refClient: num('refClient', PRO_TERMS.refClient, 50),
+    refCredit: num('refCredit', PRO_TERMS.refCredit, 50),
+    refMonths: Math.round(num('refMonths', PRO_TERMS.refMonths, 60)) || PRO_TERMS.refMonths,
     film: String(f.get('film') ?? '').trim().slice(0, 120),
     filmSpecs: String(f.get('filmSpecs') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1500),
   };
@@ -1627,6 +1664,7 @@ async function proTermsPost(req, env, now) {
 
 async function proCard(env, url, id, now) {
   let p = id ? (await db(env, 'pro/get', { id })).pro : { discount: 10 };
+  const T = await proTerms(env);
   if (id && !p) return page('Pro', '/atelier/pros', '<h1>Fiche introuvable</h1><p><a href="/atelier/pros">Retour aux pros</a></p>', url);
   const qs = url.searchParams;
   let found = '';
@@ -1664,21 +1702,29 @@ ${field('name', 'Société', 'required')}
 ${field('address', 'Adresse')}
 <div class="row3">${field('contact', 'Contact (prénom nom)')}${field('phone', 'Téléphone', 'type="tel" inputmode="tel"')}${field('email', 'E-mail', 'type="email" inputmode="email"')}</div>
 <div class="row"><div><label for="p-logo">Logo de la société (PNG ou JPG)</label><input id="p-logo" name="logo" type="file" accept="image/png,image/jpeg"></div>${field('discount', 'Remise pro (%)', 'inputmode="decimal"')}</div>
+<p class="seg__q" style="margin-top:4px">Formules du partenaire</p>
+<input type="hidden" name="formules" value="1"><div class="checks plans">${[
+    ['revente', 'Revente', `il amène ses véhicules (ou ceux de ses clients) et refacture : −${String(p.discount ?? 10).replace('.', ',')} % avec son code pro, sa marge`],
+    ['apport', 'Apporteur', `il envoie ses clients avec son code client : −${String(T.refClient).replace('.', ',')} % pour eux, ${String(T.refCredit).replace('.', ',')} % crédités sur son compte (${T.refMonths} mois)`],
+  ]
+    .map(([k, label, hint]) => `<label><input type="checkbox" name="plan" value="${k}"${hasPlan(p, k) ? ' checked' : ''}> <span><b>${label}</b> — ${esc(hint)}</span></label>`)
+    .join('')}</div>
 ${p.has_logo ? `<div class="checks"><label><input type="checkbox" name="sans_logo" value="1"> Retirer le logo</label></div>` : ''}
 <label for="p-notes">Notes</label><textarea id="p-notes" name="notes" style="min-height:80px">${v('notes')}</textarea>
 <button>${ico('check')} Enregistrer</button></form>`;
   let space = '';
   if (id) {
-    if (!p.code) p.code = (await db(env, 'pro/code', { id })).code || '';
+    if (!p.code || !p.ref_code) Object.assign(p, ((x) => ({ code: x.code || p.code || '', ref_code: x.refCode || p.ref_code || '' }))(await db(env, 'pro/code', { id })));
     const m = await db(env, 'pro/month', { id, now });
+    const cr = await db(env, 'pro/credit', { id, now });
     const link = p.invite && p.invite_exp > now ? `${url.origin}/pro/invitation/${p.invite}` : '';
     const intl = String(p.phone || '').replace(/\D/g, '').replace(/^0/, '33');
     const say = `Bonjour${p.contact ? ` ${String(p.contact).split(' ')[0]}` : ''}, voici votre accès à l’espace partenaire ${B.name} (convention, carte et code pro, rendez-vous du mois) : ${link}`;
     space = `<section class="card"><h2>${ico('user')} Espace pro</h2>
-<dl class="facts"><div><dt>Code pro</dt><dd><b>${esc(p.code)}</b> · ${p.sign_pro_at ? 'actif' : 'actif dès la signature'}</dd></div><div><dt>Ce mois-ci</dt><dd>${m.n || 0} RDV confirmé${(m.n || 0) > 1 ? 's' : ''} · remise ${esc(m.percent ?? p.discount)} %</dd></div><div><dt>Accès</dt><dd>${p.active ? `Espace créé${p.seen ? ` · vu le ${esc(dateOf(p.seen))}` : ''}` : link ? 'Invitation envoyée, en attente' : 'Pas encore invité'}</dd></div><div><dt>Convention</dt><dd>${p.sign_pro_at ? `Signée par ${esc(p.sign_pro_name)} le ${esc(dateOf(p.sign_pro_at))}` : 'Pas encore signée'}${p.sign_me_at ? ' · contre-signée' : ''}</dd></div></dl>
+<dl class="facts">${hasPlan(p, 'revente') ? `<div><dt>Code pro (Revente)</dt><dd><b>${esc(p.code)}</b> · ${p.sign_pro_at ? 'actif' : 'actif dès la signature'}</dd></div>` : ''}${hasPlan(p, 'apport') ? `<div><dt>Code client (Apporteur)</dt><dd><b>${esc(p.ref_code)}</b> · ${p.sign_pro_at ? 'actif' : 'actif dès la signature'}</dd></div><div><dt>Crédit</dt><dd><b>${eur(cr.balance)}</b> disponible${cr.soon ? ` · ${eur(cr.soon)} expire${cr.soon > 1 ? 'nt' : ''} sous 30 jours` : ''}</dd></div>` : ''}<div><dt>Ce mois-ci</dt><dd>${m.n || 0} RDV confirmé${(m.n || 0) > 1 ? 's' : ''} · remise ${esc(m.percent ?? p.discount)} %</dd></div><div><dt>Accès</dt><dd>${p.active ? `Espace créé${p.seen ? ` · vu le ${esc(dateOf(p.seen))}` : ''}` : link ? 'Invitation envoyée, en attente' : 'Pas encore invité'}</dd></div><div><dt>Convention</dt><dd>${p.sign_pro_at ? `Signée par ${esc(p.sign_pro_name)} le ${esc(dateOf(p.sign_pro_at))}` : 'Pas encore signée'}${p.sign_me_at ? ' · contre-signée' : ''}</dd></div></dl>
 ${link ? `<input readonly value="${esc(link)}" aria-label="Lien d’accès" data-select style="margin-top:12px"><div class="btns"><button type="button" class="small" data-copy="${esc(link)}">Copier le lien</button>${p.phone ? `<a class="btn ghost small" href="sms:${esc(String(p.phone).replace(/[^\d+]/g, ''))}?&body=${encodeURIComponent(say)}">${ico('chat')} SMS</a><a class="btn ghost small" href="https://wa.me/${esc(intl)}?text=${encodeURIComponent(say)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${p.email ? `<a class="btn ghost small" href="mailto:${esc(p.email)}?subject=${encodeURIComponent(`Votre espace partenaire ${B.name}`)}&body=${encodeURIComponent(say)}">${ico('mail')} E-mail</a>` : ''}<a class="btn ghost small" href="${esc(link)}" target="_blank" rel="noopener">Ouvrir ici</a></div><p class="hint">Valable jusqu’au ${esc(dateOf(p.invite_exp))}. Avec lui, en direct : ouvrez-le sur son téléphone, il choisit son mot de passe (vous ne le voyez pas), signe la convention, et son espace s’installe sur l’écran d’accueil.</p>` : ''}
 <div class="btns"><form method="post" action="/atelier/pros/${id}/invitation" class="inline"><button class="${link ? 'ghost ' : ''}small">${ico('send')} ${p.active || link ? 'Nouveau lien d’accès' : 'Créer son accès'}</button></form><a class="btn ghost small" href="/atelier/pros/${id}/convention">Voir la convention</a><a class="btn ghost small" href="/atelier/rdv/nouveau?pro=${id}">${ico('cal')} Nouveau RDV</a></div>
-${p.sign_pro_at && !p.sign_me_at ? `<form method="post" action="/atelier/pros/${id}/signer" style="margin-top:16px"><label>Votre contre-signature</label><canvas class="pad" aria-label="Cadre de signature"></canvas><input type="hidden" name="image"><div class="btns"><button class="small">${ico('check')} Contre-signer la convention</button><button type="button" class="ghost small" data-clear>Effacer</button></div></form>` : ''}</section>`;
+${p.sign_pro_at && !p.sign_me_at ? `<form method="post" action="/atelier/pros/${id}/signer" style="margin-top:16px"><label>Votre contre-signature</label><canvas class="pad" aria-label="Cadre de signature"></canvas><input type="hidden" name="image"><div class="btns"><button class="small">${ico('check')} Contre-signer la convention</button><button type="button" class="ghost small" data-clear>Effacer</button></div></form>` : ''}</section>${creditCard(p, cr, id, now)}`;
   }
   const dossier = id
     ? `${space}<form class="card" method="get" action="/atelier/pros/${id}/dossier.pdf" target="_blank"><h2>${ico('download')} Dossier de partenariat</h2>
@@ -1692,6 +1738,27 @@ ${p.sign_pro_at && !p.sign_me_at ? `<form method="post" action="/atelier/pros/${
   const body = `<a class="crumb" href="/atelier/pros">${ico('back')} Pros</a>
 ${head}${found}<div class="grid">${id ? `<div>${dossier}</div><div>${form}</div>` : `<div>${form}</div><div></div>`}</div>`;
   return page(id ? p.name : 'Nouveau pro', '/atelier/pros', body, url, { now });
+}
+
+/** the formulas of a partner, in a few words (the list of the pros) */
+const planText = (p, discount) => (hasPlan(p, 'revente') && hasPlan(p, 'apport') ? `Revente −${String(discount).replace('.', ',')} % · Apporteur` : hasPlan(p, 'apport') ? 'Apporteur' : `Revente −${String(discount).replace('.', ',')} %`);
+
+/** a partner's credit (formula Apporteur): what is left, what ends soon, its moves; spent at the
+ *  workshop (outside an appointment: on one, « Régler avec le crédit d'un partenaire »), or given
+ *  by hand (a client sent who forgot the code) */
+function creditCard(p, cr, id, now) {
+  if (!hasPlan(p, 'apport') && !cr.rows.length) return '';
+  const row = (r) => {
+    const tail = r.kind === 'use' ? '' : r.expires <= now ? ' · expiré' : r.rest < r.amount - 0.004 ? ` · reste ${eur(r.rest)} jusqu’au ${dateOf(r.expires)}` : ` · valable jusqu’au ${dateOf(r.expires)}`;
+    return `<li class="credit__row${r.kind === 'use' ? ' is-use' : r.expires <= now || r.rest < 0.005 ? ' is-done' : ''}"><span>${esc(r.label || (r.kind === 'use' ? 'Utilisé' : 'Crédit'))}<small>${esc(dateOf(r.at))}${esc(tail)}</small></span><b>${r.kind === 'use' ? '−' : '+'}${eur(r.amount)}</b></li>`;
+  };
+  const form = (action, label, btn, note) => `<details class="credit__do"><summary class="btn ghost small">${label}</summary><form method="post" action="/atelier/pros/${id}/credit" class="row" style="align-items:end;margin-top:10px"><input type="hidden" name="action" value="${action}"><div><label for="c-${action}">Montant (€)</label><input id="c-${action}" name="montant" inputmode="decimal" required></div><div><label for="c-${action}-n">Note</label><input id="c-${action}-n" name="note" placeholder="${esc(note)}" maxlength="120"></div><div><button class="small">${btn}</button></div></form></details>`;
+  return `<section class="card credit" id="credit"><h2>${ico('euro')} Crédit apporteur</h2>
+<div class="credit__big"><b>${eur(cr.balance)}</b><span>disponible chez ${esc(B.name)}${cr.soon ? ` · <em>${eur(cr.soon)} expire${cr.soon > 1 ? 'nt' : ''} sous 30 jours</em>` : ''}</span></div>
+<p class="dim" style="margin:0 0 12px">Ses clients envoyés avec le code <b>${esc(p.ref_code || '')}</b> : crédité quand le RDV est soldé (ou « Rendu »). Jamais versé en argent : il se déduit seulement de prestations (ici, sur un RDV, ou en code promo). Total gagné ${eur(cr.earned)} · utilisé ${eur(cr.used)}.</p>
+${cr.codes?.length ? `<p class="seg__q" style="margin:14px 0 4px">Codes promo générés avec son crédit</p><ul class="recap credit__list">${cr.codes.map((c) => `<li class="credit__row${c.uses || c.expires <= now ? ' is-done' : ''}"><span><span class="code">${esc(c.code)}</span> ${esc(c.label.replace(/^Code \S+ ?/, ''))}<small>${c.uses ? 'utilisé' : c.expires <= now ? 'expiré' : `à utiliser jusqu’au ${esc(dateOf(c.expires))}`}</small></span><b>${eur(c.amount)}</b>${!c.uses && c.expires > now ? `<form method="post" action="/atelier/pros/${id}/credit" class="inline"><button class="ghost small" name="annuler" value="${esc(c.code)}">Annuler</button></form>` : ''}</li>`).join('')}</ul>` : ''}
+${cr.rows.length ? `<p class="seg__q" style="margin:14px 0 4px">Mouvements</p><ul class="recap credit__list">${cr.rows.slice(0, 12).map(row).join('')}</ul>` : '<p class="empty">Aucun client envoyé pour l’instant.</p>'}
+<div class="btns">${cr.balance >= 1 ? form('code', 'Générer un code promo', 'Générer', 'pour qui ? (facultatif)') : ''}${cr.balance > 0 ? form('utiliser', 'Utiliser du crédit', 'Déduire', 'ex. lavage offert') : ''}${form('ajouter', `${ico('plus')} Créditer à la main`, 'Créditer', 'ex. client venu sans le code')}</div></section>`;
 }
 
 /** bytes to base64, in slices (a logo of 1.5 MB) */
@@ -1711,7 +1778,11 @@ async function proSavePost(req, env, id, now) {
     if (file.size > 1.5 * 1024 * 1024) return back(id ? `/atelier/pros/${id}` : '/atelier/pros/nouveau', { err: 'Logo trop lourd : 1,5 Mo au plus.' });
     logo = { logo: b64(new Uint8Array(await file.arrayBuffer())), logoType: file.type };
   }
-  const r = await db(env, 'pro/save', { now, id, name: g('name'), siret: g('siret'), legal: g('legal'), address: g('address'), activity: g('activity'), contact: g('contact'), phone: g('phone'), email: g('email'), notes: g('notes'), discount: g('discount') || '10', dropLogo: !!f.get('sans_logo'), ...(logo || {}) });
+  // the formulas ticked (the card's boxes; none sent: unchanged)
+  const ticked = f.getAll('plan').map(String);
+  if (f.get('formules') && !ticked.length) return back(id ? `/atelier/pros/${id}` : '/atelier/pros/nouveau', { err: 'Gardez au moins une formule : Revente ou Apporteur.' });
+  const plans = !ticked.length ? '' : ticked.includes('revente') && ticked.includes('apport') ? 'both' : ticked.includes('apport') ? 'apport' : 'revente';
+  const r = await db(env, 'pro/save', { now, id, plans, name: g('name'), siret: g('siret'), legal: g('legal'), address: g('address'), activity: g('activity'), contact: g('contact'), phone: g('phone'), email: g('email'), notes: g('notes'), discount: g('discount') || '10', dropLogo: !!f.get('sans_logo'), ...(logo || {}) });
   if (!r.ok) {
     if (r.id && !id) return back(`/atelier/pros/${r.id}`, { err: r.error });
     const q = new URLSearchParams({ err: r.error });
@@ -1932,7 +2003,7 @@ const STAGES = [
   ['rendu', 'Rendu', 'home'],
 ];
 const STAGE_LABEL = Object.fromEntries(STAGES.map(([k, l]) => [k, l]));
-const HOW = { tpe: 'Carte (TPE)', especes: 'Espèces', virement: 'Virement', cheque: 'Chèque', stripe: 'En ligne (Stripe)', autre: 'Autre' };
+const HOW = { tpe: 'Carte (TPE)', especes: 'Espèces', virement: 'Virement', cheque: 'Chèque', stripe: 'En ligne (Stripe)', credit: 'Crédit partenaire', autre: 'Autre' };
 const jsonOf = (t, d) => {
   try {
     return t ? JSON.parse(t) : d;

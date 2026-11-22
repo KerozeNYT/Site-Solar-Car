@@ -796,3 +796,105 @@ test('the client card: a car sold taken off stays greyed with its day, put back,
   assert.deepEqual(JSON.parse(c.vehicles_old), []);
   assert.doesNotMatch(await (await go(`/atelier/clients/${id}`)).text(), /Anciens véhicules/);
 });
+
+test('the formula Apporteur: the client code (−5 %), the partner credited once paid (5 % before discount, 12 months), a promo code made from its credit, never more', async () => {
+  const { db, checkCode } = await import('../store.js');
+  const p = sql("SELECT * FROM pros WHERE name = 'Auto Plus'")[0];
+  assert.deepEqual([p.code, p.ref_code, p.plans], ['PRO-PLUS', 'AUTOPLUS', 'both']);
+  const r = await checkCode(env, 'autoplus');
+  assert.deepEqual([r.ok, r.kind, r.percent, r.partner], [true, 'apport', 5, 'Auto Plus']);
+  // the site's check says whose code it is
+  const site = await (await worker.fetch(new Request(`${SELF}/api/code?code=AUTOPLUS`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json();
+  assert.deepEqual([site.kind, site.partner, site.percent], ['apport', 'Auto Plus', 5]);
+  // its client, at the workshop, with the code: −5 %
+  const dd = addDays(day, 8);
+  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ code: 'AUTOPLUS' }) })).json()).html, /Client envoyé par Auto Plus \(code AUTOPLUS\)/);
+  const book = (prenom, email, extra = {}) => go('/atelier/rdv/nouveau', { method: 'POST', form: form({ mode: 'none', canal: 'telephone', code: 'AUTOPLUS', note: '', date: dd, heure: '08:00', force: '1', prenom, nom: 'Girard', email, tel: '06 91 91 91 91', x_preset: '', ...extra }) });
+  assert.equal((await book('Emma', 'emma@example.com')).status, 303);
+  const bk = sql("SELECT b.* FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = 'emma@example.com'")[0];
+  assert.deepEqual([bk.code, bk.code_kind], ['AUTOPLUS', 'apport']);
+  const gross = bk.total + bk.discount;
+  assert.equal(bk.discount, Math.round(gross * 5) / 100);
+  // not paid yet: nothing credited; its page says who sent it
+  assert.equal(sql('SELECT COUNT(*) AS n FROM pro_credits WHERE session = ?', bk.session)[0].n, 0);
+  assert.match(await (await go(`/atelier/rdv/r/${bk.session}`)).text(), /Client envoyé par <a href="\/atelier\/pros\/\d+">Auto Plus<\/a> \(code AUTOPLUS\) : 5 % du prix avant remise/);
+  // paid in full: 5 % of the price before discount, once, for 12 months; « Rendu » adds nothing
+  await go(`/atelier/rdv/r/${bk.session}/encaisser`, { method: 'POST', form: { montant: String(bk.total).replace('.', ','), moyen: 'tpe' } });
+  const gain = sql("SELECT * FROM pro_credits WHERE session = ? AND kind = 'gain'", bk.session)[0];
+  assert.equal(gain.amount, Math.round(gross * 5) / 100);
+  assert.ok(gain.expires - gain.at > 364 * 86400000 && gain.expires - gain.at < 367 * 86400000);
+  await go(`/atelier/rdv/r/${bk.session}/etape`, { method: 'POST', form: { etape: 'rendu' } });
+  assert.equal(sql('SELECT COUNT(*) AS n FROM pro_credits WHERE session = ?', bk.session)[0].n, 1);
+  // a sent client cancelled after paying: its credit taken back
+  await book('Hugo', 'hugo.g@example.com', { heure: '13:00', tel: '06 92 92 92 92' });
+  const bk2 = sql("SELECT b.* FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = 'hugo.g@example.com'")[0];
+  await db(env, 'booking/payment', { session: bk2.session, amount: bk2.total, ref: 'tpe:x', how: 'tpe' });
+  assert.equal(sql("SELECT COUNT(*) AS n FROM pro_credits WHERE session = ? AND kind = 'gain'", bk2.session)[0].n, 1);
+  await db(env, 'booking/cancel', { session: bk2.session, note: 'test' });
+  assert.equal(sql("SELECT COUNT(*) AS n FROM pro_credits WHERE session = ? AND kind = 'gain'", bk2.session)[0].n, 0);
+  const bal = gain.amount;
+  assert.equal((await db(env, 'pro/credit', { id: p.id })).balance, bal);
+
+  // its space: the two formulas, the link for its clients, the credit (never money)
+  const proGo = (path, { method = 'GET', form: f, jar = '' } = {}) => worker.fetch(new Request(`${SELF}${path}`, { method, body: f ? new URLSearchParams(f) : undefined, redirect: 'manual', headers: { origin: SELF, cookie: jar } }), env);
+  const jar = (await proGo('/pro/connexion', { method: 'POST', form: { email: 'atelier@autoplus.fr', password: 'motdepasse2' } })).headers.get('set-cookie').split(';')[0];
+  const space = await (await proGo('/pro', { jar })).text();
+  assert.match(space, /Code pro <span class="code">PRO-PLUS<\/span>/);
+  assert.match(space, /Code client <span class="code">AUTOPLUS<\/span>/);
+  assert.match(space, /reservation\/\?code=AUTOPLUS/);
+  assert.match(space, /ni versé en argent/);
+  assert.match(space, /Générer le code/);
+  // a promo code beyond the credit: refused; within it, made, the credit down
+  const fr = (n) => String(n).replace('.', ',');
+  assert.match(where(await proGo('/pro/credit', { method: 'POST', form: { montant: fr(bal + 10) }, jar })).searchParams.get('err'), /Pas assez de crédit/);
+  const made = where(await proGo('/pro/credit', { method: 'POST', form: { montant: '5', pour: 'ma sœur' }, jar }));
+  const code = made.searchParams.get('code');
+  assert.match(code, /^AUTOPLUS-[A-Z0-9]{4}$/);
+  assert.equal((await db(env, 'pro/credit', { id: p.id })).balance, Math.round((bal - 5) * 100) / 100);
+  const c = await checkCode(env, code);
+  assert.deepEqual([c.ok, c.kind, c.amount], [true, 'promo', 5]);
+  // cancelled while unused: the credit back, the code gone
+  assert.match(where(await proGo('/pro/credit', { method: 'POST', form: { annuler: code }, jar })).searchParams.get('ok'), /reviennent sur votre crédit/);
+  assert.equal((await db(env, 'pro/credit', { id: p.id })).balance, bal);
+  assert.equal((await checkCode(env, code)).ok, false);
+  // all of it in one code; then nothing left to make another
+  const all = where(await proGo('/pro/credit', { method: 'POST', form: { montant: fr(bal), pour: 'moi' }, jar })).searchParams.get('code');
+  assert.equal((await db(env, 'pro/credit', { id: p.id })).balance, 0);
+  assert.match(where(await proGo('/pro/credit', { method: 'POST', form: { montant: '1' }, jar })).searchParams.get('err'), /Pas de crédit disponible/);
+  // anyone books with it: its amount off, once
+  assert.equal((await book('Lina', 'lina@example.com', { code: all, heure: '15:00', tel: '06 93 93 93 93' })).status, 303);
+  assert.equal(sql("SELECT b.discount FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = 'lina@example.com'")[0].discount, bal);
+  assert.equal((await checkCode(env, all)).ok, false);
+  assert.match(where(await proGo('/pro/credit', { method: 'POST', form: { annuler: all }, jar })).searchParams.get('err'), /déjà servi/);
+  assert.match(await (await proGo('/pro', { jar })).text(), new RegExp(`${all}</span> · [^<]+<br><small>pour moi · utilisé`));
+
+  // the workshop: credit given by hand, spent on an appointment (not in the till: no money)
+  assert.match(where(await go(`/atelier/pros/${p.id}/credit`, { method: 'POST', form: { action: 'ajouter', montant: '20', note: 'client venu sans le code' } })).searchParams.get('ok'), /Crédit ajouté : solde 20/);
+  const card = await (await go(`/atelier/pros/${p.id}`)).text();
+  assert.match(card, /Crédit apporteur/);
+  assert.match(card, /Code client \(Apporteur\)<\/dt><dd><b>AUTOPLUS<\/b>/);
+  const target = sql("SELECT session, total, paid FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = 'lina@example.com'")[0];
+  assert.match(await (await go(`/atelier/rdv/r/${target.session}`)).text(), /Régler avec le crédit d’un partenaire/);
+  const paid = await go(`/atelier/rdv/r/${target.session}/credit`, { method: 'POST', form: { pro: String(p.id), montant: '20' } });
+  assert.match(where(paid).searchParams.get('ok'), /20\s€ réglés avec le crédit du partenaire : il lui reste 0\s€/);
+  assert.equal(sql('SELECT paid FROM bookings WHERE session = ?', target.session)[0].paid, Math.round((target.paid + 20) * 100) / 100);
+  const till = await db(env, 'day/cash', { from: 0, to: Date.now() + 86400000 });
+  assert.ok(!till.lines.some((l) => l.how === 'credit'));
+
+  // the formulas: Apporteur only, its own −10 % code refused; none ticked, refused
+  const save = (extra) => go(`/atelier/pros/${p.id}`, { method: 'POST', form: { name: 'Auto Plus', email: 'atelier@autoplus.fr', contact: 'Paul Roy', phone: '02 47 11 22 33', discount: '10', formules: '1', ...extra } });
+  assert.match(where(await save({})).searchParams.get('err'), /Gardez au moins une formule/);
+  await save({ plan: 'apport' });
+  assert.equal(sql('SELECT plans FROM pros WHERE id = ?', p.id)[0].plans, 'apport');
+  assert.equal((await checkCode(env, 'PRO-PLUS')).ok, false);
+  assert.equal((await checkCode(env, 'AUTOPLUS')).ok, true);
+  const conv = await (await proGo('/pro/convention', { jar })).text();
+  assert.match(conv, /2\. Clients envoyés \(formule Apporteur\)/);
+  assert.doesNotMatch(conv, /formule Revente/);
+  // Revente only: the clients' code refused
+  await save({ plan: 'revente' });
+  assert.equal((await checkCode(env, 'AUTOPLUS')).ok, false);
+  // both again (two boxes ticked)
+  await go(`/atelier/pros/${p.id}`, { method: 'POST', form: [['name', 'Auto Plus'], ['email', 'atelier@autoplus.fr'], ['contact', 'Paul Roy'], ['phone', '02 47 11 22 33'], ['discount', '10'], ['formules', '1'], ['plan', 'revente'], ['plan', 'apport']] });
+  assert.equal(sql('SELECT plans FROM pros WHERE id = ?', p.id)[0].plans, 'both');
+});

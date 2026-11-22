@@ -14,11 +14,11 @@ import { business as B } from '../content/site.js';
 import { bookingRules as R } from '../content/booking.js';
 import { vatNote } from '../content/pricing.js';
 import { glazing } from '../content/regulation.js';
-import { db, atelierFetch } from './store.js';
+import { db, atelierFetch, hasPlan } from './store.js';
 import { proSheetPdf } from './pro-sheet.js';
 import { quote, withExtra, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, formatDuration } from '../content/booking.js';
 import { utcToZoned } from './schedule.js';
-import { atelierBooking, atelierSlots } from './worker.js';
+import { atelierBooking, atelierSlots, refreshEvent } from './worker.js';
 import { send, card as mailCard, shell as mailShell } from './mail.js';
 import { notify } from './push.js';
 
@@ -71,21 +71,40 @@ export const inviteToken = () => b64(crypto.getRandomValues(new Uint8Array(30)))
 
 // ---------------------------------------------------------------- the agreement
 /** the partnership agreement: [title, text] — the same text for both parties, their space and the workshop's */
+/** the formula Apporteur came on 22 November 2026: said under its article for a partner who
+ *  signed before */
+const APPORT_SINCE = Date.UTC(2026, 10, 23);
+/** the partner's credit, in the words of the agreement (and of its space): never money */
+export const creditRule = (T, you = false) =>
+  you
+    ? `Votre crédit s’additionne sur votre compte partenaire. Il n’est ni remboursable, ni versé en argent (ni virement, ni espèces) : il se déduit uniquement du prix de prestations réalisées par notre atelier, quand vous le souhaitez, dans les ${Number(T.refMonths) || 12} mois qui suivent chaque ajout.`
+    : `Ce crédit s’additionne sur le compte partenaire. Il n’est ni remboursable, ni versé en argent (ni virement, ni espèces, ni avoir à encaisser) : il se déduit uniquement du prix de prestations réalisées par l’atelier, quand le partenaire le souhaite, dans les ${Number(T.refMonths) || 12} mois qui suivent chaque ajout.`;
+
 export function agreement(pro, terms, code) {
   const T = terms;
   const D = Number(pro.discount) || Number(T.discount);
+  const rev = hasPlan(pro, 'revente');
+  const app = hasPlan(pro, 'apport');
+  const pct = (n) => String(n).replace('.', ',');
+  const parts = [
+    ['Objet', rev ? 'L’atelier réalise, pour les véhicules que le partenaire lui confie (les siens ou ceux de ses clients), la pose de films de vitres teintées, la teinte des feux et la rénovation des phares, aux conditions ci-dessous. Le partenariat n’est pas exclusif.' : 'L’atelier réalise, pour les clients que le partenaire lui adresse, la pose de films de vitres teintées, la teinte des feux et la rénovation des phares, aux conditions ci-dessous. Le partenariat n’est pas exclusif.'],
+    rev && [app ? 'Tarifs des véhicules confiés (formule Revente)' : 'Tarifs', `Les prix publics de l’atelier, remis au partenaire dans son dossier de partenariat, diminués de ${D} %. À partir du ${T.volumeFrom}e véhicule confirmé dans le même mois civil, chaque véhicule suivant bénéficie de ${T.volumeDiscount} %. Le compteur repart à zéro le 1er de chaque mois. ${code ? `Le code pro ${code} applique ces remises automatiquement.` : 'Le code pro du partenaire applique ces remises automatiquement.'} Le partenaire refacture librement ses clients.`],
+    app && [
+      'Clients envoyés (formule Apporteur)',
+      `Le partenaire peut${rev ? ' aussi' : ''} adresser ses clients directement à l’atelier, avec son code client ${pro.ref_code || '(indiqué dans son espace)'}, en ligne ou par téléphone. Le client bénéficie de ${pct(T.refClient)} % de remise sur ses prestations ; l’atelier lui facture directement. Le partenaire reçoit sur son compte partenaire un crédit de ${pct(T.refCredit)} % du prix avant remise, ajouté une fois la prestation entièrement réglée ; un rendez-vous annulé ne donne aucun crédit. ${creditRule(T)}${rev ? ' Il se cumule avec la remise pro. Ces clients ne comptent pas dans le palier mensuel.' : ''} À la fin de la convention, le crédit restant reste utilisable jusqu’à sa date limite.${pro.sign_pro_at && pro.sign_pro_at < APPORT_SINCE ? ' (Article ajouté le 22 novembre 2026, à l’avantage du partenaire.)' : ''}`,
+    ],
+    ['Rendez-vous', `Pour un véhicule, ${rev ? 'le partenaire réserve' : 'le partenaire ou son client réserve'} en ligne sur ${site({}).replace(/^https?:\/\//, '')} avec ${rev ? 'son code pro' : 'le code client'}, ou appelle l’atelier. À partir de deux véhicules, il appelle l’atelier au ${B.phone} : le créneau est fixé ensemble, selon les disponibilités de l’atelier, avec une souplesse réservée aux partenaires.`],
+  ].filter(Boolean);
   return [
     ['Les parties', `${B.name} — ${B.legalName}, ${String(B.legalForm || '').replace(/^E/, 'e').replace(' — ', ', ')}, SIRET ${B.siret}, ${B.address.street}, ${B.address.postalCode} ${B.address.city} (« l’atelier »), et ${pro.name}${pro.legal ? `, ${pro.legal}` : ''}${pro.siret ? `, SIRET ${pro.siret}` : ''}${pro.address ? `, ${pro.address}` : ''} (« le partenaire »).`],
-    ['1. Objet', 'L’atelier réalise, pour les véhicules que le partenaire lui confie (les siens ou ceux de ses clients), la pose de films de vitres teintées, la teinte des feux et la rénovation des phares, aux conditions ci-dessous. Le partenariat n’est pas exclusif.'],
-    ['2. Tarifs', `Les prix publics de l’atelier, remis au partenaire dans son dossier de partenariat, diminués de ${D} %. À partir du ${T.volumeFrom}e véhicule confirmé dans le même mois civil, chaque véhicule suivant bénéficie de ${T.volumeDiscount} %. Le compteur repart à zéro le 1er de chaque mois. ${code ? `Le code pro ${code} applique ces remises automatiquement.` : 'Le code pro du partenaire applique ces remises automatiquement.'}`],
-    ['3. Rendez-vous', `Pour un véhicule, le partenaire réserve en ligne sur ${site({}).replace(/^https?:\/\//, '')} avec son code pro, ou appelle l’atelier. À partir de deux véhicules, il appelle l’atelier au ${B.phone} : le créneau est fixé ensemble, selon les disponibilités de l’atelier, avec une souplesse réservée aux partenaires.`],
-    ['4. Déplacement', `À partir de ${T.travelFrom} véhicules le même jour, l’atelier peut intervenir dans les locaux du partenaire, sans frais de déplacement. Pour un seul véhicule, le déplacement reste possible avec des frais kilométriques${String(T.kmRate || '').trim() ? ` de ${String(T.kmRate).replace('.', ',')} € par km` : ' indiqués à la prise de rendez-vous'}, ou le véhicule est déposé à l’atelier.`],
-    ['5. Facturation', `Une facture est établie pour chaque intervention, la remise appliquée. ${vatNote}. Règlement à la remise du véhicule, sauf accord écrit contraire.`],
-    ['6. Réglementation', `Le pare-brise et les vitres latérales avant doivent laisser passer au moins ${glazing.frontMin} % de la lumière, vitre et film ensemble (${glazing.article}). L’atelier refuse toute pose non conforme ; le partenaire en informe ses clients.`],
-    ['7. Assurance', `L’atelier est assuré en responsabilité civile professionnelle${B.insurance ? ` (${B.insurance.name})` : ''}. À la remise de chaque véhicule, le partenaire signale les défauts déjà présents sur les vitres et les optiques.`],
-    ['8. Durée', 'La convention prend effet à sa signature par les deux parties, avec une période d’essai d’un mois pendant laquelle chacun peut y mettre fin sans préavis ni motif, par simple e-mail. Ensuite, elle se poursuit sans limite de durée ; chacun peut y mettre fin à tout moment par e-mail, avec un préavis d’un mois. Un changement de tarifs est annoncé au partenaire au moins un mois à l’avance.'],
-    ['9. Signature', 'Les parties conviennent que leur signature électronique, tracée à l’écran, avec la date et l’heure enregistrées, les engage comme une signature manuscrite (articles 1366 et 1367 du Code civil). Chacune peut consulter la convention signée dans son espace.'],
-  ];
+    ...parts,
+    ['Déplacement', `À partir de ${T.travelFrom} véhicules le même jour, l’atelier peut intervenir dans les locaux du partenaire, sans frais de déplacement. Pour un seul véhicule, le déplacement reste possible avec des frais kilométriques${String(T.kmRate || '').trim() ? ` de ${String(T.kmRate).replace('.', ',')} € par km` : ' indiqués à la prise de rendez-vous'}, ou le véhicule est déposé à l’atelier.`],
+    ['Facturation', `Une facture est établie pour chaque intervention, la remise appliquée. ${vatNote}. Règlement à la remise du véhicule, sauf accord écrit contraire.`],
+    ['Réglementation', `Le pare-brise et les vitres latérales avant doivent laisser passer au moins ${glazing.frontMin} % de la lumière, vitre et film ensemble (${glazing.article}). L’atelier refuse toute pose non conforme ; le partenaire en informe ses clients.`],
+    ['Assurance', `L’atelier est assuré en responsabilité civile professionnelle${B.insurance ? ` (${B.insurance.name})` : ''}. À la remise de chaque véhicule, le partenaire signale les défauts déjà présents sur les vitres et les optiques.`],
+    ['Durée', 'La convention prend effet à sa signature par les deux parties, avec une période d’essai d’un mois pendant laquelle chacun peut y mettre fin sans préavis ni motif, par simple e-mail. Ensuite, elle se poursuit sans limite de durée ; chacun peut y mettre fin à tout moment par e-mail, avec un préavis d’un mois. Un changement de tarifs est annoncé au partenaire au moins un mois à l’avance.'],
+    ['Signature', 'Les parties conviennent que leur signature électronique, tracée à l’écran, avec la date et l’heure enregistrées, les engage comme une signature manuscrite (articles 1366 et 1367 du Code civil). Chacune peut consulter la convention signée dans son espace.'],
+  ].map(([t, p], i) => [i ? `${i}. ${t}` : t, p]);
 }
 export const agreementHtml = (pro, terms) =>
   `<article class="conv">${agreement(pro, terms, pro.code)
@@ -120,6 +139,9 @@ background:linear-gradient(115deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 3
 .hint3d{text-align:center;color:var(--dim);font-size:12px;margin:-14px 0 22px}
 /* the month */
 .steps{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:5px;margin:14px 0 8px}.steps i{height:12px;border-radius:6px;background:rgba(255,255,255,.08)}.steps i.on{background:linear-gradient(90deg,var(--gold),var(--gold-2))}.steps i.v{outline:1px dashed rgba(227,194,122,.6);outline-offset:2px}
+.small{padding:8px 14px;font-size:13px}.mkcode{margin:16px 0 0;padding:16px;border-radius:16px;border:1px solid rgba(227,194,122,.3);background:rgba(227,194,122,.05)}.mkcode h3,.box h3{margin:0 0 4px;font-size:15px}.codes .code{font-family:ui-monospace,Menlo,monospace;color:var(--gold-2);font-weight:700;letter-spacing:.04em}.codes li.is-new{background:rgba(143,220,170,.08);border-radius:12px;padding-left:10px;padding-right:10px}.codes form{margin:0}
+.usecredit{display:flex;gap:10px;align-items:center;margin:16px 0 0;padding:12px 14px;border-radius:14px;border:1px solid rgba(227,194,122,.35);background:rgba(227,194,122,.07);cursor:pointer}.usecredit b{color:var(--gold-2)}
+.plan__k{margin:0 0 2px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.plan h2 .code{font-family:ui-monospace,Menlo,monospace;color:var(--gold-2);letter-spacing:.04em}.rdv b.minus{color:var(--dim)}
 .big{font-size:40px;font-weight:800;line-height:1;color:var(--gold-2)}.rdv{list-style:none;margin:10px 0 0;padding:0}.rdv li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
 /* the agreement and the signature */
 .conv h3{font-size:14px;margin:16px 0 4px;color:var(--gold-2)}.conv p{margin:0;color:#d9d3c5;font-size:14px}
@@ -158,10 +180,53 @@ const msg = (url) => (url.searchParams.get('err') ? `<p class="msg msg--err" rol
 const top = (pro) => `<div class="top"><img class="us" src="/atelier/logo.webp" alt="${esc(B.name)}">${pro ? `<span class="x">×</span>${pro.has_logo ? `<span class="them"><img src="/pro/logo?v=${pro.updated}" alt="${esc(pro.name)}"></span>` : `<b>${esc(pro.name)}</b>`}` : ''}</div>`;
 
 /** the carbon card: its name on the front, its code on the back */
-export const card3d = (pro, terms) => `<div class="stage"><div class="card3d" role="img" aria-label="Carte partenaire ${esc(pro.name)}, code ${esc(pro.code)}">
+export const card3d = (pro, terms) => `<div class="stage"><div class="card3d" role="img" aria-label="Carte partenaire ${esc(pro.name)}, code ${esc(hasPlan(pro, 'revente') ? pro.code : pro.ref_code)}">
 <div class="face"><img class="logo" src="/atelier/logo.webp" alt=""><div><div class="kick">Partenaire professionnel</div><div class="name">${esc(pro.name)}</div></div><div class="row"><span class="chip"></span><small>${pro.sign_pro_at ? `Membre depuis ${esc(monthFr(new Date(pro.sign_pro_at).toISOString().slice(0, 7)))}` : 'Carte en attente de signature'}</small></div></div>
-<div class="face back"><div class="stripe"></div><div style="margin-top:58px"><div class="kick">Votre code pro</div><div class="code">${esc(pro.code || '—')}</div></div><div class="terms">-${esc(pro.discount || terms.discount)} % sur tout · -${esc(terms.volumeDiscount)} % dès le ${esc(terms.volumeFrom)}e véhicule du mois<br>${esc(B.phone)} · ${esc(String(B.siteUrl).replace(/^https?:\/\//, ''))}</div></div>
+<div class="face back"><div class="stripe"></div>${
+  hasPlan(pro, 'revente')
+    ? `<div style="margin-top:58px"><div class="kick">Votre code pro</div><div class="code">${esc(pro.code || '—')}</div></div><div class="terms">-${esc(pro.discount || terms.discount)} % sur tout · -${esc(terms.volumeDiscount)} % dès le ${esc(terms.volumeFrom)}e véhicule du mois<br>`
+    : `<div style="margin-top:58px"><div class="kick">Code à donner à vos clients</div><div class="code">${esc(pro.ref_code || '—')}</div></div><div class="terms">-${esc(terms.refClient)} % pour eux · ${esc(terms.refCredit)} % crédités sur votre compte<br>`
+}${esc(B.phone)} · ${esc(String(B.siteUrl).replace(/^https?:\/\//, ''))}</div></div>
 </div></div><p class="hint3d">Faites-la tourner du doigt · touchez-la pour voir le verso</p>`;
+
+/** the two formulas: its own cars, invoiced by it (−10 %); its clients sent (−5 % for them, 5 %
+ *  credited to it), with the link to send them */
+function plansBox(pro, T, env) {
+  const out = [];
+  const pct = (n) => String(n).replace('.', ',');
+  if (hasPlan(pro, 'revente'))
+    out.push(`<section class="box plan"><p class="plan__k">Formule Revente · vos véhicules</p><h2>Code pro <span class="code">${esc(pro.code)}</span></h2><p style="margin:0">-${esc(pct(pro.discount || T.discount))} % sur les véhicules que vous nous confiez (-${esc(pct(T.volumeDiscount))} % dès le ${esc(T.volumeFrom)}e du mois). Vous facturez votre client : la remise est votre marge.</p></section>`);
+  if (hasPlan(pro, 'apport')) {
+    const link = `${site(env)}/reservation/?code=${encodeURIComponent(pro.ref_code)}`;
+    const say = `Bonjour, de la part de ${pro.name} : -${pct(T.refClient)} % chez ${B.name} (vitres teintées, feux, phares) avec le code ${pro.ref_code}. Réservez ici : ${link}`;
+    out.push(`<section class="box plan"><p class="plan__k">Formule Apporteur · vos clients</p><h2>Code client <span class="code">${esc(pro.ref_code)}</span></h2><p style="margin:0">Donnez ce code à vos clients : <b>-${esc(pct(T.refClient))} %</b> pour eux, et <b>${esc(pct(T.refCredit))} % du prix</b> crédités sur votre compte quand leur prestation est réglée.</p>
+<input readonly value="${esc(link)}" aria-label="Lien de réservation pour vos clients" style="margin-top:12px"><div class="btns"><a class="btn" href="sms:?&body=${encodeURIComponent(say)}">Envoyer par SMS</a><a class="btn ghost" href="https://wa.me/?text=${encodeURIComponent(say)}" target="_blank" rel="noopener">WhatsApp</a><a class="btn ghost" href="mailto:?subject=${encodeURIComponent(`-${pct(T.refClient)} % chez ${B.name}`)}&body=${encodeURIComponent(say)}">E-mail</a></div></section>`);
+  }
+  return out.join('');
+}
+
+/** its credit: what is left, what ends soon, its moves; never money, only services; turned into
+ *  a promo code of the amount it wants (for itself, a relative…) */
+function creditBox(cr, T, now, apport, url) {
+  if (!cr || (!apport && !cr.rows.length)) return '';
+  const fresh = url?.searchParams.get('code') || '';
+  const codeRow = (c) => {
+    const state = c.uses > 0 ? 'utilisé' : c.expires <= now ? 'expiré' : `à utiliser jusqu’au ${dateFr(c.expires)}`;
+    return `<li class="${c.code === fresh ? 'is-new' : ''}"><span><span class="code">${esc(c.code)}</span> · ${eur(c.amount)}<br><small>${esc(c.label.replace(/^Code \S+ ?/, '') || 'créé le ' + dateFr(c.at))} · ${esc(state)}</small></span>${!c.uses && c.expires > now ? `<form method="post" action="/pro/credit"><button class="ghost small" name="annuler" value="${esc(c.code)}">Annuler</button></form>` : ''}</li>`;
+  };
+  const maker = cr.balance >= 1
+    ? `<form class="mkcode" method="post" action="/pro/credit"><h3>Générer un code promo</h3><p class="dim" style="margin:0 0 10px;font-size:13.5px">Pour vous, un proche, qui vous voulez : choisissez le montant, il est retiré de votre crédit. Le code s’utilise en une fois, à la réservation en ligne ou à l’atelier.</p><div class="row2"><div><label for="mk-m">Montant (€)</label><input id="mk-m" name="montant" inputmode="decimal" required placeholder="max ${esc(cr.balance.toFixed(2).replace('.', ',').replace(',00', ''))}"></div><div><label for="mk-p">Pour qui ? (facultatif)</label><input id="mk-p" name="pour" maxlength="60" placeholder="ex. ma sœur"></div></div><div class="btns"><button>Générer le code</button></div></form>`
+    : '';
+  const rows = cr.rows.slice(0, 10).map((r) => {
+    const tail = r.kind === 'use' ? '' : r.expires <= now ? ' · expiré' : ` · jusqu’au ${dateFr(r.expires)}`;
+    return `<li><span>${esc(r.label || (r.kind === 'use' ? 'Utilisé' : 'Client envoyé'))}<br><small>${esc(dateFr(r.at))}${esc(tail)}</small></span><b${r.kind === 'use' ? ' class="minus"' : ''}>${r.kind === 'use' ? '−' : '+'}${eur(r.amount)}</b></li>`;
+  });
+  return `<section class="box" id="credit"><h2>Votre crédit ${esc(B.name)}</h2>
+<div style="display:flex;align-items:flex-end;gap:14px"><span class="big">${eur(cr.balance)}</span><span class="dim">disponible${cr.soon ? `<br><b style="color:#ffcf8a">${eur(cr.soon)} expire${cr.soon > 1 ? 'nt' : ''} sous 30 jours</b>` : ''}</span></div>
+<p class="dim" style="margin:12px 0 0;font-size:13.5px">${esc(creditRule(T, true))} Générez un code promo ci-dessous, cochez « Utiliser mon crédit » en réservant, ou dites-le à l’atelier.</p>
+${maker}${cr.codes?.length ? `<h3 style="margin:18px 0 0">Vos codes</h3><ul class="rdv codes">${cr.codes.map(codeRow).join('')}</ul>` : ''}
+${rows.length ? `<h3 style="margin:18px 0 0">Mouvements</h3><ul class="rdv">${rows.join('')}</ul>` : '<p class="dim" style="margin:10px 0 0">Pas encore de client envoyé : partagez votre code client.</p>'}</section>`;
+}
 
 /** the month: n confirmed appointments, the step to −15 % */
 function monthBox(m) {
@@ -245,6 +310,17 @@ export async function proSpace(req, env, url, now) {
     return new Response(bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Tarifs pros ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
   }
   if (path === '/pro/reserver') return pro.sign_pro_at ? proBook(req, env, url, s, now) : redirect('/pro');
+  // its credit turned into a promo code (for itself, a relative…), or such a code cancelled
+  if (path === '/pro/credit' && req.method === 'POST' && pro.sign_pro_at) {
+    const f = await req.formData();
+    const g = (k) => String(f.get(k) ?? '').trim();
+    if (g('annuler')) {
+      const r = await db(env, 'pro/credit/code-cancel', { id: pro.id, code: g('annuler'), now });
+      return redirect(`/pro?${new URLSearchParams(r.ok ? { ok: `Code annulé : ${eur(r.amount)} reviennent sur votre crédit.` } : { err: r.error })}#credit`);
+    }
+    const r = await db(env, 'pro/credit/code', { id: pro.id, amount: g('montant'), for: g('pour'), now });
+    return redirect(`/pro?${new URLSearchParams(r.ok ? { ok: `Code ${r.code} créé : ${eur(r.amount)} de remise, en une fois, jusqu’au ${dateFr(r.expires)}. Il reste ${eur(r.balance)} sur votre crédit.`, code: r.code } : { err: r.error })}#credit`);
+  }
   if (path !== '/pro') return redirect('/pro');
 
   // its space: before the signature, the agreement to sign; after, everything
@@ -253,10 +329,10 @@ export async function proSpace(req, env, url, now) {
   const tel = B.phone.replace(/[^\d+]/g, '');
   const body = signed
     ? `${top(pro)}${msg(url)}<p class="dim" style="margin:0">Espace partenaire</p><h1>${esc(pro.contact ? `Bonjour ${String(pro.contact).split(' ')[0]}` : pro.name)}</h1>
-${card3d(pro, terms)}${monthBox(month)}
-<section class="box"><h2>Prendre rendez-vous</h2><p style="margin:0 0 6px">Réservez <b>un ou plusieurs véhicules</b> (jusqu’à 5 à la suite) sur nos créneaux libres : à l’atelier ou chez vous${terms.travelFrom ? ` (sans frais de déplacement dès ${terms.travelFrom} véhicules)` : ''}. Votre remise s’applique toute seule.</p><p style="margin:0" class="dim">Un besoin particulier, une journée entière ? Appelez-nous, nous calons ça ensemble.</p>
-<div class="btns"><a class="btn" href="/pro/reserver">Réserver des véhicules</a><a class="btn ghost" href="${esc(book)}">Réservation en ligne</a><a class="btn ghost" href="tel:${esc(tel)}">Appeler ${esc(B.phone)}</a></div></section>
-<section class="box"><h2>Nos tarifs ensemble</h2><p class="dim" style="margin:0">Prix public, prix pro (-${esc(pro.discount || terms.discount)} %) et prix dès le ${esc(terms.volumeFrom)}e véhicule du mois (-${esc(terms.volumeDiscount)} %), avec les teintes et les fiches techniques.</p><div class="btns"><a class="btn ghost" href="/pro/tarifs.pdf">Ouvrir le PDF des tarifs</a></div></section>
+${card3d(pro, terms)}${hasPlan(pro, 'revente') ? monthBox(month) : ''}${plansBox(pro, terms, env)}${creditBox(s.credit, terms, now, hasPlan(pro, 'apport'), url)}
+<section class="box"><h2>Prendre rendez-vous</h2><p style="margin:0 0 6px">Réservez <b>un ou plusieurs véhicules</b> (jusqu’à 5 à la suite) sur nos créneaux libres : à l’atelier ou chez vous${terms.travelFrom ? ` (sans frais de déplacement dès ${terms.travelFrom} véhicules)` : ''}.${hasPlan(pro, 'revente') ? ' Votre remise s’applique toute seule.' : ''}${s.credit?.balance > 0 ? ` Votre crédit (${eur(s.credit.balance)}) peut s’y déduire.` : ''}</p><p style="margin:0" class="dim">Un besoin particulier, une journée entière ? Appelez-nous, nous calons ça ensemble.</p>
+<div class="btns"><a class="btn" href="/pro/reserver">Réserver des véhicules</a>${hasPlan(pro, 'revente') ? `<a class="btn ghost" href="${esc(book)}">Réservation en ligne</a>` : ''}<a class="btn ghost" href="tel:${esc(tel)}">Appeler ${esc(B.phone)}</a></div></section>
+<section class="box"><h2>Nos tarifs ensemble</h2><p class="dim" style="margin:0">${hasPlan(pro, 'revente') ? `Prix public, prix pro (-${esc(pro.discount || terms.discount)} %) et prix dès le ${esc(terms.volumeFrom)}e véhicule du mois (-${esc(terms.volumeDiscount)} %)` : 'Nos prix publics'}, avec les teintes et les fiches techniques.</p><div class="btns"><a class="btn ghost" href="/pro/tarifs.pdf">Ouvrir le PDF des tarifs</a></div></section>
 <section class="box"><h2>Notre convention</h2><p class="dim" style="margin:0">Signée le ${esc(dateFr(pro.sign_pro_at))}${pro.sign_me_at ? `, contre-signée par ${esc(B.name)} le ${esc(dateFr(pro.sign_me_at))}` : ` ; contre-signature de ${esc(B.name)} en cours`}.</p><div class="btns"><a class="btn ghost" href="/pro/convention">Lire la convention</a></div></section>
 <p class="dim" style="font-size:13px">Sur iPhone : Partager → « Sur l’écran d’accueil » pour garder votre espace comme une application. <a href="/pro/deconnexion">Se déconnecter</a></p>`
     : `${top(pro)}${msg(url)}<h1>Bienvenue, ${esc(pro.name)}</h1><p class="lead">Dernière étape : lisez et signez la convention de partenariat. Elle débloque votre espace et active votre code pro.</p>
@@ -295,8 +371,11 @@ async function proBook(req, env, url, s, now) {
   const { pro, month, terms } = s;
   const f = req.method === 'POST' ? await req.formData() : new URLSearchParams();
   const action = String(f.get('action') || '');
-  const D = Number(pro.discount) || Number(terms.discount);
-  const V = Number(terms.volumeDiscount);
+  // its own cars at −10 % (−15 %) with the formula Revente; at the public price without it
+  const rev = hasPlan(pro, 'revente');
+  const D = rev ? Number(pro.discount) || Number(terms.discount) : 0;
+  const V = rev ? Number(terms.volumeDiscount) : 0;
+  const credit = Number(s.credit?.balance) || 0;
   const pctAt = (i) => (month.n + i >= Number(terms.volumeFrom) - 1 ? V : D);
   const cars = carsOf(f);
   const priced = cars.map(pricedCar);
@@ -308,7 +387,7 @@ async function proBook(req, env, url, s, now) {
       .map((p, i) => {
         const pct = pctAt(i);
         const net = Math.round(p.q.total * (1 - pct / 100) * 100) / 100;
-        return `<li><span><b>Véhicule ${i + 1}</b> · ${esc(cars[i].model || p.cat.label)}${cars[i].plate ? ` · ${esc(cars[i].plate)}` : ''}<br><small>${esc(p.q.items.map((x) => x.label).join(' + '))} · ${esc(formatDuration(p.q.minutes))}</small></span><span><s>${eur(p.q.total)}</s><b>${eur(net)}</b><br><small>-${pct} %</small></span></li>`;
+        return `<li><span><b>Véhicule ${i + 1}</b> · ${esc(cars[i].model || p.cat.label)}${cars[i].plate ? ` · ${esc(cars[i].plate)}` : ''}<br><small>${esc(p.q.items.map((x) => x.label).join(' + '))} · ${esc(formatDuration(p.q.minutes))}</small></span><span>${pct ? `<s>${eur(p.q.total)}</s>` : ''}<b>${eur(net)}</b>${pct ? `<br><small>-${pct} %</small>` : ''}</span></li>`;
       })
       .join('')}</ul>`;
   const back = (q) => redirect(`/pro/reserver?${new URLSearchParams(q)}`);
@@ -337,7 +416,7 @@ async function proBook(req, env, url, s, now) {
           force: true,
           mode: 'none',
           canal: 'pro',
-          code: pro.code,
+          code: rev ? pro.code : '',
           note: `Réservé par ${pro.name} depuis son espace pro · ${where}`,
           quiet: true,
         },
@@ -351,6 +430,16 @@ async function proBook(req, env, url, s, now) {
       t = utcToZoned(r.end, R.timeZone).time;
     }
     if (!made.length) return back({ err: 'La réservation n’a pas pu être enregistrée : appelez-nous.' });
+    // its credit, asked: taken off the cars one after the other, as far as it goes
+    let usedCredit = 0;
+    if (f.get('credit') && credit > 0)
+      for (const m of made) {
+        const u = await db(env, 'pro/credit/use', { id: pro.id, amount: m.total, session: m.session, now }).catch(() => ({ ok: false }));
+        if (!u.ok) break;
+        usedCredit = Math.round((usedCredit + u.used) * 100) / 100;
+        if (u.booking) await refreshEvent(env, u.booking).catch(() => {});
+        if (!(u.balance > 0)) break;
+      }
     const when = `${dayFr(date)} à ${time.replace(':', ' h ')}`;
     const lines = made.map((m, i) => `${m.time.replace(':', ' h ')} · ${m.car.model || 'véhicule ' + (i + 1)}${m.car.plate ? ` (${m.car.plate})` : ''} · ${m.label}`);
     await notify(env, { title: `Réservation pro : ${pro.name}`, body: `${made.length} véhicule${made.length > 1 ? 's' : ''} le ${when} · ${where}`, url: `/atelier/journee?date=${date}`, tag: `pro-${pro.id}-${date}` }, now).catch(() => {});
@@ -368,7 +457,7 @@ async function proBook(req, env, url, s, now) {
         subject: `Vos rendez-vous du ${when} chez ${B.name}`,
         html: mailCard({ badge: ['Réservation confirmée', 'ok'], kicker: 'Vos rendez-vous', big: esc(dayFr(date)), sub: esc(time.replace(':', ' h ')) }, `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#111">Bonjour ${esc(first || pro.name)},<br>vos ${made.length} véhicule${made.length > 1 ? 's sont' : ' est'} réservé${made.length > 1 ? 's' : ''}, ${esc(where)} :</p><ul style="margin:0 0 14px;padding-left:18px;font-size:14px;line-height:1.7;color:#111">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p style="margin:0;font-size:13px;color:#77736b">Votre remise pro s’applique sur la facture. Un changement ? Appelez-nous au ${esc(B.phone)}.</p>`),
       }).catch((err) => console.error('[mail] pro confirm', err.message));
-    return redirect(`/pro?${new URLSearchParams({ ok: `C’est réservé : ${made.length} véhicule${made.length > 1 ? 's' : ''} le ${when}.${made.length < cars.length ? ' Un véhicule n’a pas pu être ajouté : appelez-nous.' : ''}` })}`);
+    return redirect(`/pro?${new URLSearchParams({ ok: `C’est réservé : ${made.length} véhicule${made.length > 1 ? 's' : ''} le ${when}.${usedCredit ? ` ${eur(usedCredit)} de votre crédit déduits.` : ''}${made.length < cars.length ? ' Un véhicule n’a pas pu être ajouté : appelez-nous.' : ''}` })}`);
   }
 
   // 2. the free slots for them all
@@ -382,7 +471,7 @@ async function proBook(req, env, url, s, now) {
 <section class="box"><h2>Vos véhicules</h2>${sumHtml()}</section>
 <form class="box" method="post" action="/pro/reserver">${hidden(f)}<input type="hidden" name="action" value="reserver"><h2>Créneaux libres</h2>${
       days.length
-        ? `<div class="days">${days.map((d) => `<div><h3>${esc(dayFr(d.date))}</h3><div class="times">${d.times.map((t) => `<label><input type="radio" name="creneau" value="${d.date}|${t}" required><span>${t.replace(':', ' h ')}</span></label>`).join('')}</div></div>`).join('')}</div><div class="btns"><button>Réserver</button><a class="btn ghost" href="/pro/reserver">Modifier</a></div>`
+        ? `<div class="days">${days.map((d) => `<div><h3>${esc(dayFr(d.date))}</h3><div class="times">${d.times.map((t) => `<label><input type="radio" name="creneau" value="${d.date}|${t}" required><span>${t.replace(':', ' h ')}</span></label>`).join('')}</div></div>`).join('')}</div>${credit > 0 ? `<label class="usecredit"><input type="checkbox" name="credit" value="1"> <span>Utiliser mon crédit <b>${eur(credit)}</b> sur ces véhicules</span></label>` : ''}<div class="btns"><button>Réserver</button><a class="btn ghost" href="/pro/reserver">Modifier</a></div>`
         : `<p>Pas de créneau assez long dans les 30 prochains jours pour ces ${cars.length} véhicules : appelez-nous au <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}">${esc(B.phone)}</a>, nous trouvons une solution.</p>`
     }</form>`;
     return page('Réserver', body);
@@ -393,7 +482,7 @@ async function proBook(req, env, url, s, now) {
   const carForm = (i) => `<div class="row2"><div><label for="cat${i}">Catégorie</label><select id="cat${i}" name="cat${i}">${opt(bookableVehicles.map((v) => [v.id, `${v.label} — ${(v.models || [v.example]).slice(0, 2).join(', ')}`]), 'citadine')}</select></div><div><label for="modele${i}">Modèle (facultatif)</label><input id="modele${i}" name="modele${i}" placeholder="ex. Peugeot 3008" autocomplete="off"></div></div>
 <div class="row2"><div><label for="vt${i}">Vitres teintées</label><select id="vt${i}" name="vt${i}">${opt([['', 'Non'], ...tintFormulas.filter((x) => ['rear', 'full'].includes(x.id)).map((x) => [x.id, x.label])], '')}</select></div><div><label for="feux${i}">Feux teintés</label><select id="feux${i}" name="feux${i}">${opt([['', 'Non'], ...lightsBooking.pairs.map((x) => [x.id, x.label])], '')}</select></div></div>
 <div class="row2"><div><label for="phares${i}">Rénovation de phares</label><select id="phares${i}" name="phares${i}">${opt([['', 'Non'], ...PHARES.map((x) => [x.id, x.label])], '')}</select></div><div><label for="plaque${i}">Immatriculation (facultatif)</label><input id="plaque${i}" name="plaque${i}" autocomplete="off" style="text-transform:uppercase"></div></div>`;
-  const body = `${top(pro)}${msg(url)}<p class="dim" style="margin:0">Réserver</p><h1>Vos véhicules</h1><p class="lead">Jusqu’à ${MAXCARS} véhicules à la suite. Ce mois-ci : ${month.n} véhicule${month.n > 1 ? 's' : ''} confirmé${month.n > 1 ? 's' : ''}, remise -${pctAt(0)} %.</p>
+  const body = `${top(pro)}${msg(url)}<p class="dim" style="margin:0">Réserver</p><h1>Vos véhicules</h1><p class="lead">Jusqu’à ${MAXCARS} véhicules à la suite. ${rev ? `Ce mois-ci : ${month.n} véhicule${month.n > 1 ? 's' : ''} confirmé${month.n > 1 ? 's' : ''}, remise -${pctAt(0)} %.` : 'Au prix public.'}${credit > 0 ? ` Votre crédit (${eur(credit)}) pourra s’y déduire.` : ''}</p>
 <form method="post" action="/pro/reserver"><input type="hidden" name="action" value="creneaux">
 <section class="box"><h2>Où ?</h2><div class="radios"><label><input type="radio" name="lieu" value="atelier" checked> À l’atelier de ${esc(B.address.city)}</label><label><input type="radio" name="lieu" value="chez"> Chez vous${pro.address ? ` (${esc(pro.address)})` : ''}${terms.travelFrom ? ` — sans frais dès ${esc(terms.travelFrom)} véhicules` : ''}</label></div></section>
 <div class="cars"><div class="car"><b style="color:var(--gold-2)">Véhicule 1</b>${carForm(0)}</div>${Array.from({ length: MAXCARS - 1 }, (_, k) => `<details><summary>+ Véhicule ${k + 2}</summary>${carForm(k + 1)}</details>`).join('')}</div>

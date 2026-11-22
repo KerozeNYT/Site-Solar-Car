@@ -25,7 +25,7 @@ const RULE = hex('#e6e1d8');
 const WHITE = hex('#ffffff');
 
 /** the terms by default (the workshop's, 20 November 2026): changed in the space (Pros → Conditions) */
-export const PRO_TERMS = { discount: 10, volumeDiscount: 15, volumeFrom: 11, travelFrom: 2, kmRate: '', film: '', filmSpecs: '' };
+export const PRO_TERMS = { discount: 10, volumeDiscount: 15, volumeFrom: 11, travelFrom: 2, kmRate: '', refClient: 5, refCredit: 5, refMonths: 12, film: '', filmSpecs: '' };
 export const SHEETS = { vitres: 'Vitres teintées', feux: 'Feux teintés', phares: 'Rénovation de phares' };
 const SHADES = [
   [5, 'Très sombre', 'effet limousine'],
@@ -255,16 +255,24 @@ export async function proSheetPdf(pro, opts = {}) {
 
   // ---------------------------------------------------------------- the terms
   sheet('Nos conditions de partenariat', 'Simples, écrites noir sur blanc, les mêmes pour chaque véhicule que vous nous confiez.');
+  // the formulas of this partner: Revente (its own −10 % code), Apporteur (its clients' code)
+  const rev = (pro.plans || 'both') !== 'apport';
+  const app = (pro.plans || 'both') !== 'revente';
+  const pc = (n) => String(n).replace('.', ',');
   const terms = [
-    [`Remise professionnelle : -${D} %`, `Sur le prix public de toutes les prestations de ce dossier, dès le premier véhicule. Le prix de chaque véhicule est confirmé à la prise de rendez-vous.`],
-    [`Volume : -${V} % dès le ${T.volumeFrom}e véhicule du mois`, `Au-delà de ${T.volumeFrom - 1} véhicules confiés et confirmés dans le même mois (du 1er au dernier jour), chaque véhicule suivant passe à -${V} %. Le compteur repart à zéro le 1er de chaque mois.`],
+    rev && [`Remise professionnelle : -${D} %`, `Sur le prix public de toutes les prestations de ce dossier, dès le premier véhicule que vous nous confiez : vous facturez votre client, la remise est votre marge. Le prix de chaque véhicule est confirmé à la prise de rendez-vous.`],
+    rev && [`Volume : -${V} % dès le ${T.volumeFrom}e véhicule du mois`, `Au-delà de ${T.volumeFrom - 1} véhicules confiés et confirmés dans le même mois (du 1er au dernier jour), chaque véhicule suivant passe à -${V} %. Le compteur repart à zéro le 1er de chaque mois.`],
+    app && [
+      `Vos clients en direct : -${pc(T.refClient)} % pour eux, ${pc(T.refCredit)} % pour vous`,
+      `Envoyez-nous vos clients avec votre code client${pro.ref_code ? ` ${pro.ref_code}` : ''} : ils ont -${pc(T.refClient)} % et nous les facturons directement. Vous recevez ${pc(T.refCredit)} % du prix sur votre compte partenaire, une fois la prestation réglée. Ce crédit se cumule, ne se rembourse pas et n’est jamais versé en argent : il se déduit de prestations chez nous (pour vous, un proche, qui vous voulez, en générant un code promo depuis votre espace), pendant ${Number(T.refMonths) || 12} mois.`,
+    ],
     [
       'Déplacement dans vos locaux',
       `À partir de ${T.travelFrom} véhicules le même jour, nous intervenons chez vous, sans frais de déplacement. Pour un seul véhicule, le déplacement reste possible, avec des frais kilométriques${String(T.kmRate || '').trim() ? ` (${String(T.kmRate).replace('.', ',')} € par km, aller-retour depuis l’atelier)` : ' indiqués à la prise de rendez-vous'} ; ou déposez le véhicule à l’atelier de ${B.address.city}.`,
     ],
     ['Rendez-vous', `Par téléphone au ${B.phone} ou par e-mail à ${B.email} : nous fixons ensemble le jour et l’heure. Comptez environ 2 h pour des vitres teintées, 1 h par paire de feux, 1 h 30 pour une rénovation de phares.`],
     ['Facturation', `Une facture pour chaque intervention, avec la remise appliquée. ${vatNote}.`],
-  ];
+  ].filter(Boolean);
   for (const [t, body] of terms) {
     page.drawCircle({ x: M + 5, y: y + 3.5, size: 3.2, color: GOLD });
     text(t, M + 18, y, { size: 11.5, f: bold });
