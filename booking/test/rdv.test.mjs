@@ -898,3 +898,67 @@ test('the formula Apporteur: the client code (−5 %), the partner credited once
   await go(`/atelier/pros/${p.id}`, { method: 'POST', form: [['name', 'Auto Plus'], ['email', 'atelier@autoplus.fr'], ['contact', 'Paul Roy'], ['phone', '02 47 11 22 33'], ['discount', '10'], ['formules', '1'], ['plan', 'revente'], ['plan', 'apport']] });
   assert.equal(sql('SELECT plans FROM pros WHERE id = ?', p.id)[0].plans, 'both');
 });
+
+test('a client file imported (Excel): its columns recognised, the known clients completed and never doubled, nothing overwritten', async () => {
+  const { readFileSync } = await import('node:fs');
+  const xlsx = readFileSync(new URL('./fixtures/clients.xlsx', import.meta.url));
+  // Kevin Durand is already in the app (kevin@example.com): its card must not be doubled
+  const before = sql("SELECT COUNT(*) AS n FROM clients WHERE email = 'kevin@example.com'")[0].n;
+  assert.equal(before, 1);
+  const kevin = { ...sql("SELECT * FROM clients WHERE email = 'kevin@example.com'")[0] };
+  const total0 = sql('SELECT COUNT(*) AS n FROM clients')[0].n;
+  assert.match(await (await go('/atelier/clients')).text(), /Importer un fichier \(Excel\)/);
+  assert.match(await (await go('/atelier/clients/import')).text(), /Pas de doublon/);
+  // sent: the preview
+  const fd = new FormData();
+  fd.set('fichier', new File([xlsx], 'clients.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const sent = await worker.fetch(new Request(`${SELF}/atelier/clients/import`, { method: 'POST', body: fd, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  const t = where(sent).searchParams.get('t');
+  assert.ok(t);
+  const preview = await (await go(`/atelier/clients/import?t=${t}`)).text();
+  // the columns: NOM → Nom, Portable → Téléphone, Adresse mail → E-mail, Voiture → Véhicule, Immat → Immatriculation, Ville → notes
+  for (const [i, f] of [[0, 'nom'], [1, 'prenom'], [2, 'tel'], [3, 'email'], [4, 'vehicule'], [5, 'plaque'], [6, 'notes'], [7, 'date'], [8, 'notes']]) assert.match(preview, new RegExp(`name="m${i}"[^>]*>(?:(?!</select>).)*<option value="${f}" selected>`, 's'));
+  assert.match(preview, /<div class="fig"><b>4<\/b><span>nouveaux clients<\/span>/);
+  assert.match(preview, /<div class="fig"><b>1<\/b><span>déjà dans l’app \(1 complété\)<\/span>/);
+  assert.match(preview, /<div class="fig"><b>1<\/b><span>doublon dans le fichier, fusionné<\/span>/);
+  assert.match(preview, /<div class="fig"><b>1<\/b><span>ligne ignorée<\/span>/);
+  assert.match(preview, /fusionné avec la ligne 3/);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM clients')[0].n, total0);
+  // a column changed: the preview follows (the e-mail ignored: Kevin found by his phone all the same)
+  assert.match(await (await go(`/atelier/clients/import?t=${t}&m3=`)).text(), /<div class="fig"><b>1<\/b><span>déjà dans l’app/);
+  // imported
+  const done = await go('/atelier/clients/import', { method: 'POST', form: { t, action: 'importer', m0: 'nom', m1: 'prenom', m2: 'tel', m3: 'email', m4: 'vehicule', m5: 'plaque', m6: 'notes', m7: 'date', m8: 'notes' } });
+  assert.match(where(done).searchParams.get('ok'), /Import terminé : 4 clients ajoutés, 1 fiche complétée, 1 doublon fusionné, 1 ligne ignorée\. Aucun doublon créé\./);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM clients')[0].n, total0 + 4);
+  // Chloé: her phone given its 0 back, her plate written, her first visit as « client since »
+  const chloe = { ...sql("SELECT * FROM clients WHERE email = 'chloe.lefevre@example.com'")[0] };
+  assert.deepEqual([chloe.first, chloe.last, chloe.phone, chloe.vehicles, chloe.plate, chloe.origin], ['Chloé', 'Lefèvre', '06 12 34 98 76', 'Peugeot 208 — AB-123-CD', 'AB-123-CD', 'import fichier']);
+  assert.equal(new Date(chloe.created).toISOString().slice(0, 10), '2023-05-14');
+  assert.match(chloe.notes, /^Ville : Tours\nTeinte 20 %$/);
+  // Jean Martin twice in the file (same phone): one card, with the e-mail of the second line
+  const jean = sql("SELECT * FROM clients WHERE last = 'Martin' AND first = 'Jean'");
+  assert.equal(jean.length, 1);
+  assert.deepEqual([jean[0].phone, jean[0].email, jean[0].vehicles], ['06 22 33 44 55', 'jean.martin@example.com', 'Renault Clio']);
+  // a company: its name, a pro
+  const pont = sql("SELECT * FROM clients WHERE email = 'contact@garagedupont.fr'")[0];
+  assert.deepEqual([pont.last, pont.ctype], ['GARAGE DU PONT', '']);
+  // Kevin: still one card, nothing overwritten (its name, its phone), the new note added
+  const k = { ...sql("SELECT * FROM clients WHERE email = 'kevin@example.com'")[0] };
+  assert.equal(sql("SELECT COUNT(*) AS n FROM clients WHERE email = 'kevin@example.com'")[0].n, 1);
+  assert.deepEqual([k.first, k.last, k.phone], [kevin.first, kevin.last, kevin.phone]);
+  assert.match(k.notes, /« déjà client » & co/);
+  // the same file again: nothing to add, nothing doubled
+  const again = await worker.fetch(new Request(`${SELF}/atelier/clients/import`, { method: 'POST', body: fd, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  const t2 = where(again).searchParams.get('t');
+  const second = await (await go(`/atelier/clients/import?t=${t2}`)).text();
+  assert.match(second, /<div class="fig"><b>0<\/b><span>nouveaux clients<\/span>/);
+  assert.match(second, /Rien à importer/);
+  // an old .xls, a broken file: said so
+  const bad = new FormData();
+  bad.set('fichier', new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1, 2, 3])], 'vieux.xls'));
+  const r = await worker.fetch(new Request(`${SELF}/atelier/clients/import`, { method: 'POST', body: bad, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.match(where(r).searchParams.get('err'), /Excel ancien \(\.xls\)/);
+  // a CSV (our own export, « ; »): read too
+  const { readCsv } = await import('../xlsx.js');
+  assert.deepEqual(readCsv('﻿Prénom;Nom;Notes\r\nLéa;"Dupont; fils";"dit ""bonjour"""\r\n'), [['Prénom', 'Nom', 'Notes'], ['Léa', 'Dupont; fils', 'dit "bonjour"']]);
+});

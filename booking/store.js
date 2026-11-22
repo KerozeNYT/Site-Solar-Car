@@ -29,6 +29,8 @@ import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
 import { giftCard as G, premium as P, tierOf, nextTier, isGiftCode, isPremiumCode, GIFT_PREFIX, PREMIUM_PREFIX } from '../content/offers.js';
 import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject } from './mail.js';
 import { parseMail, freshText, htmlToText, bytesOf } from './mime.js';
+import { readTable } from './xlsx.js';
+import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './client-import.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
 const TAKEN = CANALS;
@@ -322,6 +324,8 @@ export class Atelier {
     // expires) and 'use' (spent on its own services at the workshop)
     x(`CREATE TABLE IF NOT EXISTS pro_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, pro_id INTEGER NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, rest REAL NOT NULL DEFAULT 0, session TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, expires INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS pro_credits_pro ON pro_credits (pro_id)');
+    // a client file being imported (one at a time): its lines, until imported or replaced
+    x('CREATE TABLE IF NOT EXISTS import_rows (i INTEGER PRIMARY KEY, line INTEGER NOT NULL, cells TEXT NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS pro_credits_session ON pro_credits (session)');
     x(`CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`);
     // ---- the gift cards and SOLAR CAR Premium (content/offers.js, docs/CARTES.md)
@@ -483,6 +487,104 @@ export class Atelier {
       this.run('UPDATE pros SET ref_code = ? WHERE id = ?', pro.ref_code, pro.id);
     }
     return pro;
+  }
+  /** the file being imported, as the workshop maps its columns: what each line becomes — a new
+   *  client, a known one completed (or already complete), a line of the file merged with an earlier
+   *  one, or skipped. Nothing written: the preview, then the import (import/run) */
+  importPlan(token, asked) {
+    const d = this.setting('importDraft', null);
+    if (!d || !token || d.token !== token) return null;
+    const map = d.header.map((_, i) => (Array.isArray(asked) && asked[i] != null && fieldOk(asked[i]) ? asked[i] : d.map[i] || ''));
+    const rows = this.all('SELECT line, cells FROM import_rows ORDER BY i').map((r) => ({ line: r.line, cells: JSON.parse(r.cells) }));
+    const recs = new Map();
+    const byEmail = new Map();
+    const byPhone = new Map();
+    const byPlate = new Map();
+    const byName = new Map();
+    const index = (key, r) => {
+      if (r.email) byEmail.set(String(r.email).toLowerCase(), key);
+      if (phoneKey(r.phone)) byPhone.set(phoneKey(r.phone), key);
+      for (const p of [r.plate, ...String(r.vehicles || '').split(' · ').map((v) => v.split(' — ')[1])]) if (plateKey(p).length >= 5) byPlate.set(plateKey(p), key);
+      const nk = norm(`${r.first} ${r.last}`);
+      if (nk.length >= 4) byName.set(nk, [...new Set([...(byName.get(nk) || []), key])]);
+    };
+    for (const c of this.all('SELECT id, first, last, email, phone, vehicles, plate, source, notes, ctype, created FROM clients')) {
+      recs.set(`c${c.id}`, { ...c });
+      index(`c${c.id}`, c);
+    }
+    // a line's client added to a record: only what it lacks (nothing overwritten)
+    const merge = (r, c) => {
+      let changed = false;
+      const fill = (k, v) => {
+        if (v && !r[k]) {
+          r[k] = v;
+          changed = true;
+        }
+      };
+      fill('first', c.first);
+      fill('last', c.last);
+      fill('email', c.email);
+      fill('phone', c.phone);
+      fill('source', c.source);
+      fill('ctype', c.type);
+      fill('plate', c.plate);
+      const bare = (v) => norm(String(v).replace(/\s*\((19|20)\d{2}\)\s*$/, ''));
+      const list = String(r.vehicles || '').split(' · ').map((v) => v.trim()).filter(Boolean);
+      if (c.vehicle && !list.some((v) => (c.plate && plateKey(v.split(' — ')[1]) === plateKey(c.plate)) || bare(v.split(' — ')[0]) === bare(c.vehicle))) {
+        list.push(c.plate ? `${c.vehicle} — ${c.plate}` : c.vehicle);
+        r.vehicles = list.join(' · ').slice(0, 600);
+        changed = true;
+      }
+      const lines = String(c.notes || '').split('\n').filter((l) => l && !String(r.notes || '').includes(l));
+      if (lines.length) {
+        r.notes = [r.notes, ...lines].filter(Boolean).join('\n').slice(0, 2000);
+        changed = true;
+      }
+      if (c.created && (!r.created || c.created < r.created)) {
+        r.created = c.created;
+        changed = true;
+      }
+      return changed;
+    };
+    const actions = [];
+    for (const { line, cells } of rows) {
+      const c = rowToClient(cells, d.header, map);
+      if (!c.first && !c.last && !c.email && !c.phone) {
+        actions.push({ line, kind: 'skip', c });
+        continue;
+      }
+      const pk = phoneKey(c.phone);
+      const nk = norm(`${c.first} ${c.last}`);
+      let key = (c.email && byEmail.get(c.email)) || (pk && byPhone.get(pk)) || '';
+      // the same plate: the same client if the same family name, or no e-mail nor phone to tell
+      // (a car sold keeps its plate)
+      if (!key && plateKey(c.plate).length >= 5) {
+        const k = byPlate.get(plateKey(c.plate));
+        const r = k && recs.get(k);
+        if (r && ((!c.email && !pk) || (norm(c.last) && norm(r.last) === norm(c.last)))) key = k;
+      }
+      // the same name: the same client when one of the two has no e-mail nor phone
+      if (!key && nk.length >= 4)
+        key =
+          (byName.get(nk) || []).find((k) => {
+            const r = recs.get(k);
+            return (!c.email && !pk) || (!r.email && !phoneKey(r.phone));
+          }) || '';
+      if (key) {
+        const r = recs.get(key);
+        const changed = merge(r, c);
+        if (changed && key[0] === 'c') r._touched = true;
+        index(key, r);
+        actions.push({ line, kind: key[0] === 'c' ? (changed ? 'update' : 'same') : 'dup', key, c, who: `${r.first || ''} ${r.last || ''}`.trim() || r.email || r.phone, id: r.id || 0, first: r._line || 0 });
+      } else {
+        const r = { id: 0, first: '', last: '', email: '', phone: '', vehicles: '', plate: '', source: '', notes: '', ctype: '', created: 0, _line: line };
+        merge(r, c);
+        recs.set(`n${line}`, r);
+        index(`n${line}`, r);
+        actions.push({ line, kind: 'new', key: `n${line}`, c });
+      }
+    }
+    return { d, map, recs, actions };
   }
   /** a partner's credit: what is left (the gains not spent nor expired), what ends within 30 days */
   proCredit(id, now) {
@@ -733,6 +835,15 @@ export class Atelier {
     }
     const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     if (path === 'quote/accept') return Response.json(await this.quoteAccept(b, Number(b.now) || Date.now()));
+    // a client file: unzipped and read here (the platform's inflate is asynchronous)
+    if (path === 'clients/import/parse') {
+      try {
+        b.rows = await readTable(clip(b.name, 120), Uint8Array.from(atob(String(b.data || '')), (ch) => ch.charCodeAt(0)));
+      } catch (err) {
+        b.readError = err.message || 'illisible';
+      }
+      delete b.data;
+    }
     const now = Number(b.now) || Date.now();
     this.seed(now);
     const out = this.route(path, b, now);
@@ -1720,6 +1831,56 @@ export class Atelier {
       case 'pro/get':
         return { pro: this.one("SELECT id, name, siret, legal, address, activity, contact, phone, email, notes, discount, logo_type, created, updated, (logo IS NOT NULL) AS has_logo, code, ref_code, plans, invite, invite_exp, seen, (pass <> '') AS active, sign_pro, sign_pro_name, sign_pro_at, sign_me, sign_me_at FROM pros WHERE id = ?", Number(b.id) || 0) };
       // a partner's credit (its clients sent), spent on its own services, or given by hand
+      // ------------------------------------------------ a client file imported (Excel or CSV)
+      case 'clients/import/parse': {
+        if (b.readError || !Array.isArray(b.rows)) return { ok: false, error: b.readError === 'xls' ? 'Ce fichier est au format Excel ancien (.xls) : ouvrez-le dans Excel, « Enregistrer sous » → Classeur Excel (.xlsx), puis réessayez.' : 'Fichier illisible : envoyez un fichier Excel (.xlsx) ou CSV.' };
+        const rows = b.rows;
+        const filled = rows.map((r, n) => ({ line: n + 1, cells: (r || []).slice(0, 40).map((x) => String(x ?? '').trim().slice(0, 500)) })).filter((r) => r.cells.some(Boolean));
+        // the titles: the first line with something in it
+        const [head, ...data] = filled;
+        if (!head || !data.length) return { ok: false, error: 'Aucun client trouvé dans ce fichier : la première ligne doit porter les titres des colonnes, les clients en dessous.' };
+        if (data.length > 5000) return { ok: false, error: `Trop de lignes (${data.length}) : 5 000 au plus par fichier, coupez-le en plusieurs.` };
+        const width = Math.max(...filled.map((r) => r.cells.length));
+        const header = Array.from({ length: width }, (_, i) => head.cells[i] || `Colonne ${i + 1}`);
+        const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, '0')).join('');
+        this.run('DELETE FROM import_rows');
+        data.forEach((r, i) => this.run('INSERT INTO import_rows (i, line, cells) VALUES (?, ?, ?)', i, r.line, JSON.stringify(r.cells)));
+        this.set('importDraft', { token, name: clip(b.name, 120), header, map: header.map(guessField), n: data.length, at: now });
+        return { ok: true, token, n: data.length };
+      }
+      case 'clients/import/preview': {
+        const p = this.importPlan(String(b.token || ''), b.map);
+        if (!p) return { ok: false, error: 'Fichier expiré : envoyez-le de nouveau.' };
+        const n = (k) => p.actions.filter((a) => a.kind === k).length;
+        const examples = p.d.header.map((_, i) =>
+          this.all('SELECT cells FROM import_rows ORDER BY i LIMIT 60')
+            .map((r) => JSON.parse(r.cells)[i])
+            .filter(Boolean)
+            .slice(0, 2)
+        );
+        const known = new Set(p.actions.filter((a) => a.kind === 'update' || a.kind === 'same').map((a) => a.key));
+        const completed = new Set(p.actions.filter((a) => a.kind === 'update').map((a) => a.key));
+        return { ok: true, name: p.d.name, header: p.d.header, map: p.map, examples, n: p.d.n, counts: { add: n('new'), known: known.size, completed: completed.size, dup: n('dup'), skip: n('skip') }, sample: p.actions.slice(0, 40).map(({ c, ...a }) => ({ ...a, c })) };
+      }
+      case 'clients/import/run': {
+        const p = this.importPlan(String(b.token || ''), b.map);
+        if (!p) return { ok: false, error: 'Fichier expiré : envoyez-le de nouveau.' };
+        let add = 0;
+        let completed = 0;
+        for (const [key, r] of p.recs) {
+          if (key[0] === 'n') {
+            this.run("INSERT INTO clients (first, last, email, phone, vehicles, plate, source, notes, origin, created, last_seen, ctype) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'import fichier', ?, ?, ?)", r.first, r.last, r.email, r.phone, r.vehicles.slice(0, 600), r.plate, r.source, r.notes, r.created || now, r.created || now, r.ctype);
+            add++;
+          } else if (r._touched) {
+            this.run('UPDATE clients SET first = ?, last = ?, email = ?, phone = ?, vehicles = ?, plate = ?, source = ?, notes = ?, ctype = ?, created = ? WHERE id = ?', r.first, r.last, r.email, r.phone, String(r.vehicles || '').slice(0, 600), r.plate, r.source, r.notes, r.ctype || '', r.created, r.id);
+            completed++;
+          }
+        }
+        const known = new Set(p.actions.filter((a) => a.kind === 'update' || a.kind === 'same').map((a) => a.key)).size;
+        this.run('DELETE FROM import_rows');
+        this.set('importDraft', null);
+        return { ok: true, add, completed, known, dup: p.actions.filter((a) => a.kind === 'dup').length, skip: p.actions.filter((a) => a.kind === 'skip').length };
+      }
       case 'pro/credit':
         return { ok: true, ...this.proCredit(b.id, now) };
       // an appointment of a client sent by a partner: the partner, and its credit for it

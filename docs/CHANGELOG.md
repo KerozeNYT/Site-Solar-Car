@@ -12,6 +12,11 @@
   pas encore utilisé s'annule et le crédit revient). Les deux formules sont cochées par défaut sur la
   fiche du pro ; les taux et la durée se règlent dans « Conditions des pros ». Convention et dossier
   PDF mis à jour (article daté pour les pros qui avaient déjà signé).
+- **Clients → Importer un fichier (Excel)** : un .xlsx ou un .csv, colonnes reconnues par leur titre
+  (corrigeables), aperçu avant d'importer. Aucun doublon : un client déjà dans l'app (même e-mail,
+  même téléphone, même immatriculation avec le même nom, ou même nom sans coordonnées) est seulement
+  complété (champs vides, véhicule nouveau, notes ajoutées), rien n'est écrasé ; les doublons du
+  fichier sont fusionnés ; le même fichier réimporté n'ajoute rien.
 - **Fiche client** : « + Ajouter un véhicule » ; un véhicule retiré (vendu) reste affiché en grisé
   avec sa date, à remettre ou à effacer.
 - **Nouveau RDV** : pris via Instagram, Facebook, TikTok ou Autre (à préciser) ; « D'où viennent les

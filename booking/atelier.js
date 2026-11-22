@@ -30,6 +30,7 @@ import { giftCard as G, premium as P, offerEuros } from '../content/offers.js';
 import { business as B } from '../content/site.js';
 import { report, totalsOf } from './stats.js';
 import { db, referralFor, redeemReferral, checkCode, dayStart, atelierFetch, QUOTE_STATUS, hasPlan } from './store.js';
+import { FIELDS as IMPORT_FIELDS } from './client-import.js';
 import { gmailReady, gmailState, gmailSync, consentUrl, callback as gmailCallback, disconnect as gmailDisconnect } from './gmail.js';
 import { bookedEvents, listEvents, insertEvent } from './google.js';
 import { getSession } from './stripe.js';
@@ -510,6 +511,9 @@ export async function atelier(req, env, url, now) {
     return back(`/atelier/clients/${cv[1]}`, r.ok ? { ok: said[act] || 'Véhicule ajouté.' } : { err: r.error });
   }
   if (path === '/atelier/clients/nouveau' && req.method === 'GET') return clientCard(env, url, null);
+  // a client file (Excel, CSV): sent, previewed, imported without duplicates
+  if (path === '/atelier/clients/import' && req.method === 'GET') return importPage(env, url, now);
+  if (path === '/atelier/clients/import' && req.method === 'POST') return importPost(req, env, now);
   if (path === '/atelier/clients' && req.method === 'POST') return clientSave(req, env, now);
   const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code))?$/);
   if (m && req.method === 'GET' && !m[2]) return clientCard(env, url, Number(m[1]));
@@ -1387,7 +1391,7 @@ async function clients(env, url) {
   const row = (c) => `<tr><td><a href="/atelier/clients/${c.id}"><b>${esc(name(c))}</b></a> ${clientTag(c)}${c.ctype === 'pro' ? ' <span class="tag tag--pro">Pro</span>' : ''}${c.premium && c.premium_until >= Date.now() ? ` ${PREMIUM_TAG}` : ''}<small>${esc(c.vehicles || '')}</small></td><td>${c.phone ? `<a href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>` : ''}<small class="hide-s">${esc(c.email)}</small></td><td class="n hide-s">${c.n_bookings ? `${c.n_bookings} RDV<small>${eur(c.paid)}</small>` : c.n_requests ? `<span class="tag tag--gold">devis</span>` : ''}</td><td class="n hide-s">${esc(dateOf(c.last_seen))}</td></tr>`;
   const body = `<h1>Fichier clients <span class="dim">${r.total}</span></h1>
 <p class="lead">Chaque réservation en ligne et chaque demande de devis s’y ajoutent toutes seules ; un même client est reconnu à son e-mail ou à son téléphone. Il passe de prospect à client confirmé tout seul, à son premier rendez-vous ou devis validé.</p>
-<div class="btns" style="margin:0 0 12px"><a class="btn small" href="/atelier/clients/nouveau">Ajouter un client</a><a class="btn ghost small" href="/atelier/clients.csv">Télécharger pour Excel</a></div>
+<div class="btns" style="margin:0 0 12px"><a class="btn small" href="/atelier/clients/nouveau">Ajouter un client</a><a class="btn ghost small" href="/atelier/clients/import">${ico('file')} Importer un fichier (Excel)</a><a class="btn ghost small" href="/atelier/clients.csv">Télécharger pour Excel</a></div>
 <nav class="chips" aria-label="Filtrer les clients">${chip('', 'Tous', r.total, 'var(--dim)')}${chip('confirme', 'Clients confirmés', r.confirmed, 'var(--ok)')}${chip('prospect', 'Prospects', r.prospects, 'var(--gold)')}</nav>
 ${filters}
 <form class="search card" method="get" action="/atelier/clients">${kind ? `<input type="hidden" name="statut" value="${kind}">` : ''}<input name="q" value="${esc(q)}" placeholder="Nom, téléphone, e-mail, véhicule, immatriculation…" aria-label="Rechercher"><button>Rechercher</button></form>
@@ -1462,6 +1466,74 @@ async function clientsCsv(env, now, url) {
   const day = (ms) => (ms ? paris(ms).date.split('-').reverse().join('/') : '');
   const lines = r.clients.map((c) => [c.first, c.last, c.email, c.phone, c.confirmed ? 'Client confirmé' : 'Prospect', day(c.confirmed), c.vehicles, c.plate, c.source, c.n_bookings, String(c.paid || 0).replace('.', ','), c.n_requests, c.referral || '', c.origin, day(c.created), day(c.last_seen), c.notes].map(cell).join(';'));
   return new Response('﻿' + [head.join(';'), ...lines].join('\r\n') + '\r\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="clients-solar-car-37-${paris(now).date}.csv"`, 'cache-control': 'no-store' } });
+}
+
+// ---------------------------------------------------------------- a client file imported
+/** the columns as the workshop maps them (m0, m1…: missing, the guess) */
+const importMap = (src, n) => Array.from({ length: n }, (_, i) => (src.has(`m${i}`) ? String(src.get(`m${i}`)) : null));
+const IMPORT_KIND = {
+  new: ['tag--ok', 'Nouveau client'],
+  update: ['tag--gold', 'Déjà dans l’app : complété'],
+  same: ['tag--off', 'Déjà dans l’app, à jour'],
+  dup: ['tag--off', 'Doublon dans le fichier'],
+  skip: ['tag--off', 'Ignorée'],
+};
+
+async function importPage(env, url, now) {
+  const token = url.searchParams.get('t') || '';
+  if (!token) {
+    const body = `<a class="crumb" href="/atelier/clients">${ico('back')} Fichier clients</a>
+<h1>Importer un <em>fichier clients</em></h1>
+<p class="lead">Votre fichier Excel (.xlsx) ou CSV : une ligne par client, les titres des colonnes sur la première ligne (Nom, Prénom, Téléphone, E-mail, Marque, Modèle, Immatriculation…). Vous voyez un aperçu avant que rien ne soit enregistré.</p>
+<form class="card" method="post" action="/atelier/clients/import" enctype="multipart/form-data"><h2>${ico('file')} Le fichier</h2>
+<label for="imp-f">Fichier Excel ou CSV</label><input id="imp-f" type="file" name="fichier" required accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+<button>${ico('search')} Voir l’aperçu</button>
+<ul class="hint implist"><li><b>Pas de doublon :</b> un client déjà dans l’app (même e-mail, même téléphone, même immatriculation, ou même nom quand les coordonnées manquent) n’est jamais ajouté une deuxième fois ; sa fiche est seulement complétée.</li><li><b>Rien n’est écrasé :</b> seuls les champs vides d’une fiche sont remplis ; un véhicule nouveau s’ajoute à ses véhicules, les notes s’ajoutent aux siennes.</li><li>Les lignes en double dans le fichier lui-même sont fusionnées.</li><li>5 000 lignes au plus. Un vieux fichier .xls : enregistrez-le en .xlsx depuis Excel.</li></ul></form>`;
+    return page('Importer des clients', '/atelier/clients', body, url, { now });
+  }
+  const p = await db(env, 'clients/import/preview', { token, map: importMap(url.searchParams, 40), now });
+  if (!p.ok) return back('/atelier/clients/import', { err: p.error });
+  const c = p.counts;
+  const opts = (cur) => IMPORT_FIELDS.map(([k, label]) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const who = (x) => [[x.c.first, x.c.last].filter(Boolean).join(' '), x.c.phone, x.c.email].filter(Boolean);
+  const row = (x) => {
+    const [cls, label] = IMPORT_KIND[x.kind];
+    const more = x.kind === 'update' || x.kind === 'same' ? `<small>avec <a href="/atelier/clients/${x.id}">${esc(x.who)}</a></small>` : x.kind === 'dup' ? `<small>fusionné avec la ligne ${x.first}</small>` : x.kind === 'skip' ? '<small>ni nom, ni téléphone, ni e-mail</small>' : '';
+    const [name, ...rest] = who(x);
+    return `<tr><td class="n hide-s">${x.line}</td><td><b>${esc(name || '—')}</b><small>${esc(rest.join(' · '))}</small></td><td class="hide-s">${esc([x.c.vehicle, x.c.plate].filter(Boolean).join(' — '))}</td><td><span class="tag ${cls}">${esc(label)}</span>${more}</td></tr>`;
+  };
+  const hidden = p.map.map((m, i) => `<input type="hidden" name="m${i}" value="${esc(m)}">`).join('');
+  const nothing = !c.add && !c.completed;
+  const body = `<a class="crumb" href="/atelier/clients/import">${ico('back')} Autre fichier</a>
+<h1>Importer <em>${esc(p.name || 'le fichier')}</em></h1>
+<p class="lead">Rien n’est encore enregistré. ${p.n} ligne${p.n > 1 ? 's' : ''} lue${p.n > 1 ? 's' : ''} : vérifiez les colonnes et l’aperçu, puis importez.</p>
+<div class="figs"><div class="fig"><b>${c.add}</b><span>nouveaux clients</span></div><div class="fig"><b>${c.known}</b><span>déjà dans l’app${c.known ? ` (${c.completed} complété${c.completed > 1 ? 's' : ''})` : ''}</span></div><div class="fig"><b>${c.dup}</b><span>doublon${c.dup > 1 ? 's' : ''} dans le fichier, fusionné${c.dup > 1 ? 's' : ''}</span></div><div class="fig"><b>${c.skip}</b><span>ligne${c.skip > 1 ? 's' : ''} ignorée${c.skip > 1 ? 's' : ''}</span></div></div>
+<form class="card" method="get" action="/atelier/clients/import"><input type="hidden" name="t" value="${esc(token)}"><h2>${ico('grid')} Les colonnes du fichier</h2>
+<p class="dim" style="margin:-6px 0 14px">Ce que devient chaque colonne. Corrigez si besoin : l’aperçu suit.</p>
+<div class="impcols">${p.header.map((h, i) => `<label class="impcol"><b>${esc(h)}</b><small>${esc((p.examples[i] || []).join(' · ') || 'vide')}</small><select name="m${i}" data-autosubmit aria-label="Colonne ${esc(h)}">${opts(p.map[i])}</select></label>`).join('')}</div>
+<noscript><button class="ghost small" style="margin-top:12px">Mettre à jour l’aperçu</button></noscript></form>
+<section class="card"><h2>${ico('users')} Aperçu</h2><table class="imptable"><thead><tr><th class="hide-s">Ligne</th><th>Client</th><th class="hide-s">Véhicule</th><th>Ce qui se passe</th></tr></thead><tbody>${p.sample.map(row).join('')}</tbody></table>${p.n > p.sample.length ? `<p class="dim" style="margin:10px 0 0">… et ${p.n - p.sample.length} autres lignes, traitées de la même façon.</p>` : ''}</section>
+<form class="card" method="post" action="/atelier/clients/import"><input type="hidden" name="t" value="${esc(token)}"><input type="hidden" name="action" value="importer">${hidden}
+${nothing ? '<p class="msg msg--ok">Rien à importer : tous ces clients sont déjà dans l’app, à jour.</p>' : `<p class="dim" style="margin:0 0 12px">${c.add} client${c.add > 1 ? 's' : ''} ser${c.add > 1 ? 'ont' : 'a'} ajouté${c.add > 1 ? 's' : ''}${c.completed ? `, ${c.completed} fiche${c.completed > 1 ? 's' : ''} complétée${c.completed > 1 ? 's' : ''}` : ''} ; aucun doublon ne sera créé.</p>`}
+<div class="btns">${nothing ? '' : `<button>${ico('check')} Importer</button>`}<a class="btn ghost" href="/atelier/clients">Annuler</a></div></form>`;
+  return page('Importer des clients', '/atelier/clients', body, url, { now });
+}
+
+async function importPost(req, env, now) {
+  const f = await req.formData();
+  if (f.get('action') === 'importer') {
+    const token = String(f.get('t') || '');
+    const r = await db(env, 'clients/import/run', { token, map: importMap(f, 40), now });
+    if (!r.ok) return back('/atelier/clients/import', { err: r.error });
+    const plural = (n, a, b) => `${n} ${n > 1 ? b : a}`;
+    return back('/atelier/clients', { ok: `Import terminé : ${plural(r.add, 'client ajouté', 'clients ajoutés')}, ${plural(r.completed, 'fiche complétée', 'fiches complétées')}${r.known - r.completed > 0 ? `, ${plural(r.known - r.completed, 'déjà à jour', 'déjà à jour')}` : ''}${r.dup ? `, ${plural(r.dup, 'doublon fusionné', 'doublons fusionnés')}` : ''}${r.skip ? `, ${plural(r.skip, 'ligne ignorée', 'lignes ignorées')}` : ''}. Aucun doublon créé.` });
+  }
+  const file = f.get('fichier');
+  if (!file || typeof file !== 'object' || !file.size) return back('/atelier/clients/import', { err: 'Choisissez un fichier.' });
+  if (file.size > 5 * 1024 * 1024) return back('/atelier/clients/import', { err: 'Fichier trop lourd : 5 Mo au plus.' });
+  const r = await db(env, 'clients/import/parse', { name: file.name || '', data: b64(new Uint8Array(await file.arrayBuffer())), now });
+  if (!r.ok) return back('/atelier/clients/import', { err: r.error });
+  return redirect(`/atelier/clients/import?t=${encodeURIComponent(r.token)}`);
 }
 
 // ---------------------------------------------------------------- Codes et promos

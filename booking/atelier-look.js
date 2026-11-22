@@ -352,6 +352,8 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .plans label{display:flex;gap:10px;align-items:flex-start;line-height:1.45}.plans input{margin-top:3px}.plans b{color:var(--text)}
 .credit__big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 8px}.credit__big b{font-size:30px;color:var(--gold-2);font-variant-numeric:tabular-nums}.credit__big span{color:var(--dim);font-size:13px}.credit__big em{font-style:normal;color:var(--amber)}
 .credit__list li.is-use b{color:var(--text-2)}.credit__list li.is-done{opacity:.5}.credit__do summary{list-style:none;cursor:pointer}.credit__do summary::-webkit-details-marker{display:none}.credit .btns{align-items:flex-start}
+.impcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.impcol{display:flex;flex-direction:column;gap:3px;margin:0;padding:10px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.22)}.impcol b{color:var(--text);font-size:14px;overflow-wrap:anywhere}.impcol small{color:var(--dim);font-size:12px;min-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.impcol select{margin-top:4px}
+.imptable td small{display:block;color:var(--dim);font-size:12px}.imptable td .tag{white-space:nowrap}.implist{margin:14px 0 0;padding-left:18px;line-height:1.55}.implist li{margin:0 0 6px}
 .cars__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.cars__head h2{margin-bottom:10px}.cars__head .dim{font-size:12.5px}
 .cars__list{list-style:none;margin:0;padding:0}.cars__list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .cars__ico{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:rgba(var(--gold-rgb),.1);flex:none}.cars__ico .ico{width:18px;height:18px;color:var(--gold-2)}
@@ -1123,6 +1125,11 @@ export const JS = String.raw`(function () {
       });
     })();
   }
+  // the import of a client file: a column changed, the preview follows
+  d.addEventListener('change', function (e) {
+    var s = e.target.closest && e.target.closest('[data-autosubmit]');
+    if (s && s.form) s.form.submit();
+  });
   // the client card: « + Ajouter un autre véhicule » opens the form of its cars, ready to type
   d.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-addcar]');
