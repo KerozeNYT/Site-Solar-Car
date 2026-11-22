@@ -984,3 +984,48 @@ test('a client file imported (Excel): its columns recognised, the known clients 
   const { readCsv } = await import('../xlsx.js');
   assert.deepEqual(readCsv('﻿Prénom;Nom;Notes\r\nLéa;"Dupont; fils";"dit ""bonjour"""\r\n'), [['Prénom', 'Nom', 'Notes'], ['Léa', 'Dupont; fils', 'dit "bonjour"']]);
 });
+
+test('a quote written in the space: the catalogue prices, a discount, its PDF, sent to the client with « J’accepte ce devis »; from a client card too', async () => {
+  const q = await ask({ firstName: 'Sarah', lastName: 'Lemoine', email: 'sarah@example.com', phone: '0698700099' });
+  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Rédiger le devis/);
+  const editor = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+  assert.match(editor, /<option value="vt-full-berline">Vitres teintées — Complet · Berline — 320\s€<\/option>/);
+  assert.match(editor, /Médiateur de la consommation pas encore choisi/);
+  assert.match(editor, /Suite à votre demande, voici votre devis en pièce jointe/);
+  // written: a service of the catalogue (its price filled), a line typed, 10 % off
+  const lines = [['l_preset', 'vt-full-berline'], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', ''], ['l_preset', ''], ['l_label', 'Déchromage des baguettes'], ['l_detail', 'vitres latérales'], ['l_qty', '1'], ['l_unit', '80'], ['l_preset', ''], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '']];
+  const form = (action, extra = []) => [...lines, ['vehicule', 'Tesla Model 3'], ['plaque', 'ab-001-cd'], ['adresse', ''], ['remise_type', 'percent'], ['remise', '10'], ['duree', ''], ['note', ''], ['message', 'Bonjour Sarah,\n\nVoici votre devis.'], ['accepter', '1'], ['action', action], ...extra];
+  const saved = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('garder') });
+  assert.match(where(saved).searchParams.get('ok'), /Devis enregistré : 360\s€/);
+  const draft = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.deepEqual(draft.lines.map((l) => [l.label, l.qty, l.unit]), [['Vitres teintées — Complet', 1, 320], ['Déchromage des baguettes', 1, 80]]);
+  assert.match(draft.number, /^D-\d{6}-\d{4}$/);
+  // its PDF
+  const pdf = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('pdf') });
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).slice(0, 5).toString(), '%PDF-');
+  // sent: the client's e-mail with the PDF and the « accept » button; the request « Devis envoyé », its amount
+  mails.length = 0;
+  const sent = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('envoyer') });
+  assert.match(where(sent).searchParams.get('ok'), new RegExp(`Devis ${draft.number} envoyé à Sarah \\(360\\s€\\)`));
+  const m = mails.find((x) => x.to[0] === 'sarah@example.com');
+  assert.ok(m);
+  assert.equal(m.attachments[0].filename, `Devis ${draft.number} - SOLAR CAR 37.pdf`);
+  assert.equal(Buffer.from(m.attachments[0].content, 'base64').slice(0, 5).toString(), '%PDF-');
+  assert.match(m.html, /J’accepte ce devis/);
+  assert.match(m.html, /Voici votre devis\./);
+  const after = sql('SELECT status, amount, devis FROM requests WHERE id = ?', q.id)[0];
+  assert.deepEqual([after.status, after.amount], ['envoye', 360]);
+  assert.ok(JSON.parse(after.devis).sent > 0);
+  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Devis envoyé<\/h2>/);
+  // nothing to send without a line
+  const empty = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'envoyer'], ['message', 'x']] });
+  assert.match(where(empty).searchParams.get('err'), /au moins une prestation/);
+  // from a client card: a request opened for it (not « new »), then the editor
+  const client = sql("SELECT id FROM clients WHERE email = 'sarah@example.com'")[0].id;
+  assert.match(await (await go(`/atelier/clients/${client}`)).text(), /Rédiger un devis/);
+  const opened = await go(`/atelier/clients/${client}/devis`, { method: 'POST', form: {} });
+  const rid = Number(where(opened).pathname.match(/devis\/(\d+)\/rediger/)[1]);
+  assert.deepEqual({ ...sql('SELECT client_id, unread, services FROM requests WHERE id = ?', rid)[0] }, { client_id: client, unread: 0, services: 'Devis rédigé à l’atelier' });
+  assert.match(await (await go(`/atelier/devis/${rid}/rediger`)).text(), /Comme convenu, voici votre devis/);
+});

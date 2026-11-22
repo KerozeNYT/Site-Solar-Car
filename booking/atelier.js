@@ -31,6 +31,7 @@ import { business as B } from '../content/site.js';
 import { report, totalsOf } from './stats.js';
 import { db, referralFor, redeemReferral, checkCode, dayStart, atelierFetch, QUOTE_STATUS, hasPlan } from './store.js';
 import { FIELDS as IMPORT_FIELDS } from './client-import.js';
+import { devisPdf } from './devis.js';
 import { gmailReady, gmailState, gmailSync, consentUrl, callback as gmailCallback, disconnect as gmailDisconnect } from './gmail.js';
 import { bookedEvents, listEvents, insertEvent } from './google.js';
 import { getSession } from './stripe.js';
@@ -348,12 +349,15 @@ export async function atelier(req, env, url, now) {
   }
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
-  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer))?$/);
+  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger))?$/);
   if (dm && req.method === 'GET' && !dm[2]) await db(env, 'quote/seen', { id: Number(dm[1]) });
   if (req.method === 'GET') url.badge = (await db(env, 'quotes/badge')).n;
   if (path === '/atelier/devis' && req.method === 'GET') return quotesPage(env, url, now);
   if (dm && req.method === 'GET' && !dm[2]) return quotePage(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'repondre') return quoteReplyPost(req, env, Number(dm[1]), now);
+  // the quote written here (its lines, its prices), as PDF, sent to the client
+  if (dm && req.method === 'GET' && dm[2] === 'rediger') return devisEditor(env, url, Number(dm[1]), now);
+  if (dm && req.method === 'POST' && dm[2] === 'rediger') return devisPost(req, env, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'supprimer') {
     const f = await req.formData();
     if (!f.get('confirme')) return back(`/atelier/devis/${dm[1]}`, { err: 'Cochez la case pour confirmer la suppression.' });
@@ -515,7 +519,14 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/clients/import' && req.method === 'GET') return importPage(env, url, now);
   if (path === '/atelier/clients/import' && req.method === 'POST') return importPost(req, env, now);
   if (path === '/atelier/clients' && req.method === 'POST') return clientSave(req, env, now);
-  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut))?$/);
+  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis))?$/);
+  // a quote written for a client of the file: a request opened for it, then its editor
+  if (m && req.method === 'POST' && m[2] === 'devis') {
+    const { client: c } = await db(env, 'client/get', { id: Number(m[1]) });
+    if (!c) return back('/atelier/clients', { err: 'Client introuvable.' });
+    const r = await db(env, 'request/add', { now, clientId: c.id, atelier: true, services: 'Devis rédigé à l’atelier', customer: { firstName: c.first, lastName: c.last, email: c.email, phone: c.phone, vehicle: String(c.vehicles || '').split(' · ')[0].split(' — ')[0] } });
+    return redirect(`/atelier/devis/${r.requestId}/rediger`);
+  }
   // a prospect said to be a client (or back)
   if (m && req.method === 'POST' && m[2] === 'statut') {
     const client = (await req.formData()).get('client') === '1';
@@ -653,15 +664,17 @@ async function quotePage(env, url, id, now) {
     ? `Bonjour ${r.first || ''},\n\nJe reviens vers vous au sujet de votre demande de devis${r.services ? ` (${String(r.services).toLowerCase()})` : ''}. Avez-vous pu y réfléchir ? Je reste à votre disposition pour toute question, ou pour fixer la date du rendez-vous.\n\n`
     : `Bonjour ${r.first || ''},\n\n`;
   const remindBox = remind ? `<p class="msg msg--warn">${ico('clock')} Sans nouvelles de ${esc(r.first || 'ce client')} depuis ${days} jours : un message de relance est prêt ci-dessous.${dl.close ? ` Sans réponse, la demande passera en « Sans suite » dans ${Math.max(1, dl.close - days)} jour${dl.close - days > 1 ? 's' : ''}.` : ''}</p>` : '';
+  const written = jsonOf(r.devis, null);
+  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : 'Les prestations, les prix, la remise : un devis PDF à vos couleurs, envoyé au client avec le bouton « J’accepte ce devis ».'}</p></div><a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Rédiger le devis'}</a></section>`;
   const composer = r.email
-    ? `<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data">
+    ? `${devisCard}<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data">
 <h2>${ico('send')} Répondre à ${esc(r.first || who)}</h2>
 <label for="q-msg">Message</label><textarea id="q-msg" name="message" placeholder="Votre devis, une question…">${esc(draft)}</textarea>
 <div class="row"><div><label for="q-amount">Montant du devis (€)</label><input id="q-amount" name="montant" inputmode="decimal" value="${r.amount ? esc(String(r.amount).replace('.', ',')) : ''}" placeholder="ex. 1 190"></div><div><label for="q-files">Pièces jointes (devis PDF, photos)</label><input id="q-files" name="fichiers" type="file" multiple></div></div>
 <div class="checks"><label><input type="checkbox" name="accepter" value="1"${r.status === 'valide' ? '' : ' checked'}> Ajouter le bouton « J’accepte ce devis »</label></div>
 <button>${ico('send')} Envoyer à ${esc(r.first || 'le client')}</button>
 <p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`
-    : '<section class="card"><p class="empty">Ce client n’a pas d’adresse e-mail : appelez-le.</p></section>';
+    : `${devisCard}<section class="card"><p class="empty">Ce client n’a pas d’adresse e-mail : appelez-le (le devis PDF s’imprime ou se télécharge).</p></section>`;
   const status = `<form class="card" method="post" action="/atelier/devis/${r.id}/statut"><h2>Suivi</h2>
 <label for="q-status">Statut</label><select id="q-status" name="statut">${Object.entries(QUOTE_STATUS)
     .map(([k, v]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${esc(v)}</option>`)
@@ -693,6 +706,166 @@ ${remindBox}<div class="dgrid"><div><section class="thread" aria-label="Discussi
 <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 <p style="margin:14px 0 0"><a href="/atelier/clients/${r.client_id}">Fiche client</a></p></section>${payCard}${status}</aside></div>`;
   return page(`Devis n°${r.id}`, '/atelier/devis', body, url, { now });
+}
+
+// ---------------------------------------------------------------- a quote written in the space
+/** the services ready to pick, with their public price (content/booking.js) */
+let devisCatalog = null;
+const catalog = () => {
+  if (devisCatalog) return devisCatalog;
+  const out = [];
+  for (const t of tintFormulas)
+    for (const v of bookableVehicles) {
+      const q = quote({ tint: { vehicle: v.id, formula: t.id } });
+      if (!q.error && q.items[0]) out.push({ id: `vt-${t.id}-${v.id}`, group: 'Vitres teintées', label: q.items[0].label, detail: q.items[0].detail, unit: q.items[0].price, minutes: q.minutes });
+    }
+  for (const f of tint.windshield.films) out.push({ id: `pb-${f.id}`, group: 'Pare-brise', label: `Pare-brise — ${f.label}`, detail: '', unit: f.price, minutes: windshieldMinutes });
+  for (const p of lightsBooking.pairs) {
+    const q = quote({ lights: { pairs: p.id } });
+    if (!q.error && q.items[0]) out.push({ id: `feux-${p.id}`, group: 'Feux teintés', label: q.items[0].label, detail: q.items[0].detail, unit: q.items[0].price, minutes: q.minutes });
+  }
+  for (const x of atelierExtras) if (x.label) out.push({ id: `x-${x.id}`, group: 'Autres prestations', label: x.label, detail: '', unit: x.price ?? '', minutes: x.minutes || 0 });
+  devisCatalog = out;
+  return out;
+};
+const numOf = (v) => {
+  const n = Number(String(v ?? '').replace(/\s|€/g, '').replace(',', '.'));
+  return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null;
+};
+/** the editor's form, read: the lines kept (a label), the discount, the message */
+function devisRead(f) {
+  const all = (k) => f.getAll(k).map(String);
+  const [presets, labels, details, qtys, units] = ['l_preset', 'l_label', 'l_detail', 'l_qty', 'l_unit'].map(all);
+  const cat = Object.fromEntries(catalog().map((x) => [x.id, x]));
+  const lines = [];
+  for (let i = 0; i < Math.min(30, Math.max(labels.length, presets.length)); i++) {
+    const p = cat[presets[i]];
+    const label = (labels[i] || '').trim() || p?.label || '';
+    if (!label) continue;
+    const unit = numOf(units[i]) ?? (Number(p?.unit) || 0);
+    lines.push({ preset: p ? p.id : '', label: label.slice(0, 120), detail: ((details[i] || '').trim() || (p && !(labels[i] || '').trim() ? p.detail : '')).slice(0, 160), qty: Math.max(0.01, numOf(qtys[i]) || 1), unit: Math.max(0, Math.round(unit * 100) / 100), minutes: p?.minutes || 0 });
+  }
+  const g = (k) => String(f.get(k) ?? '').trim();
+  return { vehicle: g('vehicule').slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), address: g('adresse').slice(0, 200), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), minutes: g('duree').slice(0, 5), note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), accept: !!f.get('accepter') };
+}
+/** the sums of a quote: before discount, the discount, the total */
+function devisSums(d) {
+  const gross = Math.round(d.lines.reduce((a, l) => a + l.qty * l.unit, 0) * 100) / 100;
+  const v = numOf(d.remise) || 0;
+  const off = Math.max(0, Math.min(gross, Math.round((d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100) * 100) / 100));
+  return { gross, off, total: Math.round((gross - off) * 100) / 100 };
+}
+const devisNumber = (r, now) => `D-${paris(now).date.slice(0, 7).replace('-', '')}-${String(r.id).padStart(4, '0')}`;
+/** the PDF of a quote (booking/devis.js), in the workshop's colours */
+async function devisFile(r, d, now) {
+  const assets = await import('./brand.js').then((m) => m.PDF_ASSETS).catch(() => ({ logo: null }));
+  const { off } = devisSums(d);
+  const pct = numOf(d.remise) || 0;
+  const minutes = Number(d.minutes) || d.lines.reduce((a, l) => a + (l.minutes || 0) * Math.round(l.qty), 0);
+  return devisPdf(
+    {
+      number: d.number || devisNumber(r, now),
+      date: now,
+      client: { name: [r.first, r.last].filter(Boolean).join(' ') || r.email, address: d.address, phone: r.phone, email: r.email },
+      vehicle: d.vehicle,
+      plate: d.plate,
+      items: d.lines.map((l) => ({ label: l.label, detail: l.detail, qty: l.qty, unit: l.unit })),
+      discount: off ? { label: d.remiseType === 'percent' ? `Remise ${String(pct).replace('.', ',')} %` : 'Remise', amount: off } : null,
+      minutes,
+      note: d.note,
+      request: r.services !== 'Devis rédigé à l’atelier',
+    },
+    { logo: assets.logo ? new Uint8Array(assets.logo) : null }
+  );
+}
+
+async function devisEditor(env, url, id, now) {
+  const { quote: r } = await db(env, 'quote/get', { id });
+  if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
+  const d = {
+    vehicle: r.vehicle || '',
+    plate: '',
+    address: '',
+    lines: [],
+    remiseType: 'percent',
+    remise: '',
+    minutes: '',
+    note: '',
+    message: `Bonjour ${r.first || ''},\n\n${r.services === 'Devis rédigé à l’atelier' ? 'Comme convenu' : 'Suite à votre demande'}, voici votre devis en pièce jointe. Il est valable un mois.\n\nIl vous convient ? Cliquez sur « J’accepte ce devis » : je vous recontacte pour fixer le rendez-vous.`,
+    accept: true,
+    ...(jsonOf(r.devis, null) || {}),
+  };
+  const who = name(r);
+  const cat = catalog();
+  const groups = [...new Set(cat.map((x) => x.group))];
+  const opts = (cur) => `<option value="">— Prestation du catalogue —</option>${groups.map((gname) => `<optgroup label="${esc(gname)}">${cat.filter((x) => x.group === gname).map((x) => `<option value="${x.id}"${cur === x.id ? ' selected' : ''}>${esc(x.label)}${x.detail ? ` · ${esc(x.detail.split(',')[0])}` : ''}${x.unit !== '' ? ` — ${esc(eur(x.unit))}` : ''}</option>`).join('')}</optgroup>`).join('')}`;
+  const n = Math.min(30, Math.max(4, d.lines.length + 2));
+  const rows = Array.from({ length: n }, (_, i) => {
+    const l = d.lines[i] || {};
+    return `<div class="dline"><select name="l_preset" data-dpreset aria-label="Prestation ${i + 1} du catalogue">${opts(l.preset || '')}</select><input name="l_label" value="${esc(l.label || '')}" placeholder="Désignation" aria-label="Désignation"><input name="l_detail" value="${esc(l.detail || '')}" placeholder="Détail (facultatif)" aria-label="Détail"><input name="l_qty" value="${esc(String(l.qty ?? 1).replace('.', ','))}" inputmode="decimal" aria-label="Quantité" class="dline__qty"><input name="l_unit" value="${l.unit !== undefined && l.unit !== '' ? esc(String(l.unit).replace('.', ',')) : ''}" inputmode="decimal" placeholder="Prix €" aria-label="Prix unitaire en euros" class="dline__unit"><b class="dline__tot" data-dtot></b></div>`;
+  }).join('');
+  const s = devisSums(d);
+  const sent = d.sent ? `<p class="msg msg--ok">${ico('check')} ${esc(d.number || '')} envoyé le ${esc(dateOf(d.sent))} (${eur(d.total || 0)}). Vous pouvez le modifier et le renvoyer : le client reçoit la nouvelle version.</p>` : '';
+  const body = `<a class="crumb" href="/atelier/devis/${r.id}">${ico('back')} ${esc(who)}</a>
+<h1>Devis <em>${esc(d.number || devisNumber(r, now))}</em></h1>
+<p class="lead">Pour ${esc(who)}${r.email ? ` · ${esc(r.email)}` : ''}. Les prix du catalogue se remplissent seuls ; tout se modifie. TVA non applicable (art. 293 B du CGI) : prix nets.</p>
+${sent}${B.mediator ? '' : `<p class="msg msg--warn">${ico('clock')} Médiateur de la consommation pas encore choisi : il doit figurer sur les devis aux particuliers. Dites-moi lequel, il s’ajoutera tout seul.</p>`}
+<form class="dform" method="post" action="/atelier/devis/${r.id}/rediger" data-devis data-catalog="${esc(JSON.stringify(Object.fromEntries(cat.map((x) => [x.id, { label: x.label, detail: x.detail, unit: x.unit }]))))}">
+<section class="card"><h2>${ico('car')} Véhicule</h2>
+<div class="row"><div><label for="d-veh">Véhicule</label><input id="d-veh" name="vehicule" value="${esc(d.vehicle)}" placeholder="ex. Peugeot 3008 (2022)"></div><div><label for="d-plate">Immatriculation (facultatif)</label><input id="d-plate" name="plaque" value="${esc(d.plate)}" style="text-transform:uppercase"></div></div>
+<label for="d-addr">Adresse du client (facultatif)</label><input id="d-addr" name="adresse" value="${esc(d.address)}" placeholder="Rue, code postal, ville"></section>
+<section class="card"><h2>${ico('bolt')} Prestations</h2><p class="dim" style="margin:-6px 0 12px">Choisissez dans le catalogue, ou écrivez la désignation et le prix. Quantité, prix unitaire.</p>
+<div class="dlines">${rows}</div>
+<div class="row3" style="margin-top:14px"><div><label for="d-rt">Remise</label><select id="d-rt" name="remise_type"><option value="percent"${d.remiseType === 'percent' ? ' selected' : ''}>en %</option><option value="amount"${d.remiseType === 'amount' ? ' selected' : ''}>en €</option></select></div><div><label for="d-r">Valeur</label><input id="d-r" name="remise" value="${esc(d.remise)}" inputmode="decimal" placeholder="ex. 10"></div><div><label for="d-min">Durée (min, facultatif)</label><input id="d-min" name="duree" value="${esc(d.minutes)}" inputmode="numeric" placeholder="calculée"></div></div>
+<div class="dsum" data-dsum><span>Total</span><b data-dtotal>${eur(s.total)}</b><small data-dgross>${s.off ? `${eur(s.gross)} − ${eur(s.off)} de remise` : ''}</small></div>
+<label for="d-note">Remarque sur le devis (facultatif)</label><textarea id="d-note" name="note" style="min-height:70px" placeholder="ex. Teinte 20 % sur la lunette arrière, déchromage des baguettes compris.">${esc(d.note)}</textarea></section>
+<section class="card"><h2>${ico('send')} Le message au client</h2>
+<label for="d-msg">Message (le devis PDF est joint)</label><textarea id="d-msg" name="message" style="min-height:150px">${esc(d.message)}</textarea>
+<div class="checks"><label><input type="checkbox" name="accepter" value="1"${d.accept !== false ? ' checked' : ''}> Ajouter le bouton « J’accepte ce devis »</label></div>
+<div class="btns"><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} Voir le PDF</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button>${r.email ? `<button name="action" value="envoyer">${ico('send')} Envoyer à ${esc(r.first || 'le client')}</button>` : ''}</div>
+<p class="hint">${r.email ? `Part de ${esc(B.email)}, avec le même e-mail que vos réponses aux devis ; une copie arrive dans votre Gmail. La demande passe en « Devis envoyé ».` : 'Ce client n’a pas d’e-mail : « Voir le PDF » pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
+  return page(`Devis ${who}`, '/atelier/devis', body, url, { now });
+}
+
+async function devisPost(req, env, id, now) {
+  const f = await req.formData();
+  const { quote: r } = await db(env, 'quote/get', { id });
+  if (!r) return back('/atelier/devis', { err: 'Demande introuvable.' });
+  const before = jsonOf(r.devis, null) || {};
+  const d = { ...before, ...devisRead(f) };
+  d.number = before.number || devisNumber(r, now);
+  const action = String(f.get('action') || 'garder');
+  const back2 = (q) => back(`/atelier/devis/${id}/rediger`, q);
+  if (action !== 'garder' && !d.lines.length) {
+    await db(env, 'quote/devis-save', { id, devis: d });
+    return back2({ err: 'Ajoutez au moins une prestation.' });
+  }
+  const sums = devisSums(d);
+  if (action === 'pdf') {
+    await db(env, 'quote/devis-save', { id, devis: d });
+    const pdf = await devisFile(r, d, now);
+    return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Devis ${d.number} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
+  }
+  if (action === 'envoyer') {
+    if (!r.email) return back2({ err: 'Ce client n’a pas d’adresse e-mail.' });
+    if (!d.message) return back2({ err: 'Écrivez le message au client.' });
+    const pdf = await devisFile(r, d, now);
+    const fd = new FormData();
+    fd.set('message', d.message);
+    fd.set('montant', String(sums.total));
+    if (d.accept) fd.set('accepter', '1');
+    fd.set('fichiers', new File([pdf.bytes], `Devis ${d.number} - ${B.name}.pdf`, { type: 'application/pdf' }));
+    const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'x-request': String(id), 'x-now': String(now) }, body: fd });
+    const out = res.ok ? await res.json() : { ok: false, error: 'Erreur du serveur : réessayez.' };
+    if (!out.ok) {
+      await db(env, 'quote/devis-save', { id, devis: d });
+      return back2({ err: out.error });
+    }
+    await db(env, 'quote/devis-save', { id, devis: { ...d, sent: now, total: sums.total } });
+    return back(`/atelier/devis/${id}`, { ok: `Devis ${d.number} envoyé à ${r.first || 'votre client'} (${eur(sums.total)}).` });
+  }
+  await db(env, 'quote/devis-save', { id, devis: d });
+  return back2({ ok: `Devis enregistré : ${eur(sums.total)}.` });
 }
 
 /** the workshop's answer, written here: passed as it is (multipart, files) to the database, which sends it */
@@ -1435,7 +1608,7 @@ ${(() => {
     : `<form method="post" action="/atelier/clients/${c.id}/code"><p class="dim">Pas encore de code de parrainage.</p><button class="small">Créer son code (${R.referral.amount} € à offrir)</button></form>`;
   const body = `<h1>${esc(name(c))} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
-<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
+<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}<form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="ghost small">${ico('doc')} Rédiger un devis</button></form>${
     !c.confirmed
       ? `<form method="post" action="/atelier/clients/${c.id}/statut" class="inline"><input type="hidden" name="client" value="1"><button class="ghost small">${ico('check')} Passer en client</button></form>`
       : c.client_since && !c.bookings.length

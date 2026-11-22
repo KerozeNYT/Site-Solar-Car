@@ -283,6 +283,8 @@ export class Atelier {
       ['owner_refs', "TEXT NOT NULL DEFAULT ''"],
       // the payment link sent for it (links.id)
       ['link', 'INTEGER NOT NULL DEFAULT 0'],
+      // the quote written in the space (« Rédiger le devis », 22 November 2026): its draft (JSON)
+      ['devis', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!have.has(col)) x(`ALTER TABLE requests ADD COLUMN ${col} ${def}`);
     x(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL, at INTEGER NOT NULL, dir TEXT NOT NULL, via TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '[]', msgid TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '')`);
@@ -1382,9 +1384,18 @@ export class Atelier {
         return { ok: true, clientId: id, member: member ? { number: member.number, first: member.first } : null };
       }
       case 'request/add': {
-        const id = this.upsertClient(b.customer || {}, now, 'demande de devis');
+        // (b.clientId: a quote the workshop writes for a client of its file: that very card)
+        const id = Number(b.clientId) && this.one('SELECT id FROM clients WHERE id = ?', Number(b.clientId)) ? Number(b.clientId) : this.upsertClient(b.customer || {}, now, 'demande de devis');
         this.run('INSERT INTO requests (client_id, at, services, vehicle, wish, message, source) VALUES (?, ?, ?, ?, ?, ?, ?)', id, now, clip(b.services, 300), clip(b.customer?.vehicle, 80), clip(b.wish, 120), String(b.message || '').trim().slice(0, 2000), clip(b.customer?.source, 180));
-        return { ok: true, clientId: id, requestId: this.one('SELECT last_insert_rowid() AS id').id };
+        const requestId = this.one('SELECT last_insert_rowid() AS id').id;
+        if (b.atelier) this.run('UPDATE requests SET unread = 0 WHERE id = ?', requestId);
+        return { ok: true, clientId: id, requestId };
+      }
+      // the quote being written for a request (its lines, its discount, its message)
+      case 'quote/devis-save': {
+        if (!this.request(b.id)) return { ok: false, error: 'Demande introuvable.' };
+        this.run('UPDATE requests SET devis = ? WHERE id = ?', JSON.stringify(b.devis || {}).slice(0, 50000), Number(b.id));
+        return { ok: true };
       }
       // ------------------------------------------------ quote discussions
       case 'quote/public': {

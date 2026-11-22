@@ -353,6 +353,10 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .plans label{display:flex;gap:10px;align-items:flex-start;line-height:1.45}.plans input{margin-top:3px}.plans b{color:var(--text)}
 .credit__big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 8px}.credit__big b{font-size:30px;color:var(--gold-2);font-variant-numeric:tabular-nums}.credit__big span{color:var(--dim);font-size:13px}.credit__big em{font-style:normal;color:var(--amber)}
 .credit__list li.is-use b{color:var(--text-2)}.credit__list li.is-done{opacity:.5}.credit__do summary{list-style:none;cursor:pointer}.credit__do summary::-webkit-details-marker{display:none}.credit .btns{align-items:flex-start}
+.dlines{display:grid;gap:8px}.dline{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1.2fr) 64px 92px 84px;gap:6px;align-items:center}.dline select,.dline input{margin:0}.dline__tot{text-align:right;font-variant-numeric:tabular-nums;color:var(--gold-2);font-size:14px}
+.dsum{display:flex;align-items:baseline;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin:16px 0 14px;padding:12px 14px;border-radius:14px;background:rgba(var(--gold-rgb),.08);border:1px solid rgba(var(--gold-rgb),.3)}.dsum b{font-size:26px;color:var(--gold-2);font-variant-numeric:tabular-nums}.dsum small{color:var(--dim);width:100%;text-align:right}
+.devcta{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.devcta h2{margin-bottom:4px}
+@media (max-width:760px){.dline{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--line);border-radius:14px}.dline select,.dline [name=l_label],.dline [name=l_detail]{grid-column:1/3}.dline__tot{grid-column:1/3;text-align:right}}
 .impcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.impcol{display:flex;flex-direction:column;gap:3px;margin:0;padding:10px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.22)}.impcol b{color:var(--text);font-size:14px;overflow-wrap:anywhere}.impcol small{color:var(--dim);font-size:12px;min-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.impcol select{margin-top:4px}
 .imptable td small{display:block;color:var(--dim);font-size:12px}.imptable td .tag{white-space:nowrap}.implist{margin:14px 0 0;padding-left:18px;line-height:1.55}.implist li{margin:0 0 6px}
 .cars__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.cars__head h2{margin-bottom:10px}.cars__head .dim{font-size:12.5px}
@@ -1126,6 +1130,42 @@ export const JS = String.raw`(function () {
       });
     })();
   }
+  // a quote written: a service of the catalogue fills its line; the lines and the total follow
+  (function () {
+    var form = d.querySelector('[data-devis]');
+    if (!form) return;
+    var cat = {};
+    try { cat = JSON.parse(form.getAttribute('data-catalog') || '{}'); } catch (e) {}
+    var num = function (v) { var n = parseFloat(String(v || '').replace(/\s|€/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+    var money = function (n) { return n.toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €'; };
+    var sum = function () {
+      var gross = 0;
+      form.querySelectorAll('.dline').forEach(function (row) {
+        var label = row.querySelector('[name=l_label]').value.trim();
+        var t = num(row.querySelector('[name=l_qty]').value || '1') * num(row.querySelector('[name=l_unit]').value);
+        row.querySelector('[data-dtot]').textContent = label && t ? money(t) : '';
+        if (label) gross += t;
+      });
+      var v = num(form.querySelector('[name=remise]').value);
+      var off = form.querySelector('[name=remise_type]').value === 'amount' ? Math.min(gross, v) : gross * Math.min(100, v) / 100;
+      off = Math.round(off * 100) / 100;
+      form.querySelector('[data-dtotal]').textContent = money(Math.round((gross - off) * 100) / 100);
+      form.querySelector('[data-dgross]').textContent = off ? money(gross) + ' − ' + money(off) + ' de remise' : '';
+    };
+    form.addEventListener('change', function (e) {
+      var s = e.target.closest('[data-dpreset]');
+      if (s && cat[s.value]) {
+        var row = s.closest('.dline'), x = cat[s.value];
+        row.querySelector('[name=l_label]').value = x.label;
+        row.querySelector('[name=l_detail]').value = x.detail || '';
+        if (x.unit !== '' && x.unit !== null) row.querySelector('[name=l_unit]').value = String(x.unit).replace('.', ',');
+        if (!row.querySelector('[name=l_qty]').value) row.querySelector('[name=l_qty]').value = '1';
+      }
+      sum();
+    });
+    form.addEventListener('input', sum);
+    sum();
+  })();
   // the import of a client file: a column changed, the preview follows
   d.addEventListener('change', function (e) {
     var s = e.target.closest && e.target.closest('[data-autosubmit]');
