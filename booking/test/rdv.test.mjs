@@ -883,7 +883,17 @@ test('the formula Apporteur: the client code (−5 %), the partner credited once
 
   // the formulas: Apporteur only, its own −10 % code refused; none ticked, refused
   const save = (extra) => go(`/atelier/pros/${p.id}`, { method: 'POST', form: { name: 'Auto Plus', email: 'atelier@autoplus.fr', contact: 'Paul Roy', phone: '02 47 11 22 33', discount: '10', formules: '1', ...extra } });
-  assert.match(where(await save({})).searchParams.get('err'), /Gardez au moins une formule/);
+  // none ticked: a company client only, at the public price (no code, no partner space)
+  await save({});
+  assert.equal(sql('SELECT plans FROM pros WHERE id = ?', p.id)[0].plans, 'none');
+  assert.equal((await checkCode(env, 'PRO-PLUS')).ok, false);
+  assert.equal((await checkCode(env, 'AUTOPLUS')).ok, false);
+  const plainCard = await (await go(`/atelier/pros/${p.id}`)).text();
+  assert.match(plainCard, /<h2>[^<]*<svg[\s\S]*?<\/svg> Client pro<\/h2>/);
+  assert.doesNotMatch(plainCard, /Dossier de partenariat|Créer son accès|Crédit apporteur/);
+  assert.match(await (await go('/atelier/pros')).text(), /Client pro · prix public/);
+  const plainRdv = await (await go(`/atelier/rdv/nouveau?pro=${p.id}`)).text();
+  assert.match(plainRdv, /name="code" value=""/);
   await save({ plan: 'apport' });
   assert.equal(sql('SELECT plans FROM pros WHERE id = ?', p.id)[0].plans, 'apport');
   assert.equal((await checkCode(env, 'PRO-PLUS')).ok, false);
@@ -897,4 +907,125 @@ test('the formula Apporteur: the client code (−5 %), the partner credited once
   // both again (two boxes ticked)
   await go(`/atelier/pros/${p.id}`, { method: 'POST', form: [['name', 'Auto Plus'], ['email', 'atelier@autoplus.fr'], ['contact', 'Paul Roy'], ['phone', '02 47 11 22 33'], ['discount', '10'], ['formules', '1'], ['plan', 'revente'], ['plan', 'apport']] });
   assert.equal(sql('SELECT plans FROM pros WHERE id = ?', p.id)[0].plans, 'both');
+});
+
+test('a client file imported (Excel): its columns recognised, the known clients completed and never doubled, nothing overwritten', async () => {
+  const { readFileSync } = await import('node:fs');
+  const xlsx = readFileSync(new URL('./fixtures/clients.xlsx', import.meta.url));
+  // Kevin Durand is already in the app (kevin@example.com): its card must not be doubled
+  const before = sql("SELECT COUNT(*) AS n FROM clients WHERE email = 'kevin@example.com'")[0].n;
+  assert.equal(before, 1);
+  const kevin = { ...sql("SELECT * FROM clients WHERE email = 'kevin@example.com'")[0] };
+  const total0 = sql('SELECT COUNT(*) AS n FROM clients')[0].n;
+  assert.match(await (await go('/atelier/clients')).text(), /Importer un fichier \(Excel\)/);
+  assert.match(await (await go('/atelier/clients/import')).text(), /Pas de doublon/);
+  // sent: the preview
+  const fd = new FormData();
+  fd.set('fichier', new File([xlsx], 'clients.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const sent = await worker.fetch(new Request(`${SELF}/atelier/clients/import`, { method: 'POST', body: fd, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  const t = where(sent).searchParams.get('t');
+  assert.ok(t);
+  const preview = await (await go(`/atelier/clients/import?t=${t}`)).text();
+  // the columns: NOM → Nom, Portable → Téléphone, Adresse mail → E-mail, Voiture → Véhicule, Immat → Immatriculation, Ville → notes
+  for (const [i, f] of [[0, 'nom'], [1, 'prenom'], [2, 'tel'], [3, 'email'], [4, 'vehicule'], [5, 'plaque'], [6, 'notes'], [7, 'date'], [8, 'notes']]) assert.match(preview, new RegExp(`name="m${i}"[^>]*>(?:(?!</select>).)*<option value="${f}" selected>`, 's'));
+  assert.match(preview, /<div class="fig"><b>4<\/b><span>nouveaux clients<\/span>/);
+  assert.match(preview, /<div class="fig"><b>1<\/b><span>déjà dans l’app \(1 complété\)<\/span>/);
+  assert.match(preview, /<div class="fig"><b>1<\/b><span>doublon dans le fichier, fusionné<\/span>/);
+  assert.match(preview, /<div class="fig"><b>1<\/b><span>ligne ignorée<\/span>/);
+  assert.match(preview, /fusionné avec la ligne 3/);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM clients')[0].n, total0);
+  // a column changed: the preview follows (the e-mail ignored: Kevin found by his phone all the same)
+  assert.match(await (await go(`/atelier/clients/import?t=${t}&m3=`)).text(), /<div class="fig"><b>1<\/b><span>déjà dans l’app/);
+  // imported
+  const done = await go('/atelier/clients/import', { method: 'POST', form: { t, action: 'importer', m0: 'nom', m1: 'prenom', m2: 'tel', m3: 'email', m4: 'vehicule', m5: 'plaque', m6: 'notes', m7: 'date', m8: 'notes' } });
+  assert.match(where(done).searchParams.get('ok'), /Import terminé : 4 clients ajoutés, 1 fiche complétée, 1 doublon fusionné, 1 ligne ignorée\. Aucun doublon créé\./);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM clients')[0].n, total0 + 4);
+  // Chloé: her phone given its 0 back, her plate written, her first visit as « client since »
+  const chloe = { ...sql("SELECT * FROM clients WHERE email = 'chloe.lefevre@example.com'")[0] };
+  assert.deepEqual([chloe.first, chloe.last, chloe.phone, chloe.vehicles, chloe.plate, chloe.origin], ['Chloé', 'Lefèvre', '06 12 34 98 76', 'Peugeot 208 — AB-123-CD', 'AB-123-CD', 'import fichier']);
+  assert.equal(new Date(chloe.created).toISOString().slice(0, 10), '2023-05-14');
+  assert.match(chloe.notes, /^Ville : Tours\nTeinte 20 %$/);
+  // what is imported are clients (not prospects), since their first visit
+  assert.equal(chloe.client_since, chloe.created);
+  assert.match(await (await go(`/atelier/clients/${chloe.id}`)).text(), /Client confirmé depuis le 14 mai 2023/);
+  assert.ok(sql("SELECT client_since FROM clients WHERE origin = 'import fichier'").every((r) => r.client_since > 0));
+  // a prospect of the app turned into a client by hand, and back
+  const prospect = sql("SELECT c.id FROM clients c WHERE c.client_since = 0 AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.client_id = c.id) AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.client_id = c.id AND r.status = 'valide') LIMIT 1")[0];
+  if (prospect) {
+    assert.match(await (await go(`/atelier/clients/${prospect.id}`)).text(), /Passer en client/);
+    assert.match(where(await go(`/atelier/clients/${prospect.id}/statut`, { method: 'POST', form: { client: '1' } })).searchParams.get('ok'), /C’est un client/);
+    assert.match(await (await go(`/atelier/clients/${prospect.id}`)).text(), /Client confirmé depuis le/);
+    assert.match(where(await go(`/atelier/clients/${prospect.id}/statut`, { method: 'POST', form: { client: '0' } })).searchParams.get('ok'), /Remis en prospect/);
+  }
+  // Jean Martin twice in the file (same phone): one card, with the e-mail of the second line
+  const jean = sql("SELECT * FROM clients WHERE last = 'Martin' AND first = 'Jean'");
+  assert.equal(jean.length, 1);
+  assert.deepEqual([jean[0].phone, jean[0].email, jean[0].vehicles], ['06 22 33 44 55', 'jean.martin@example.com', 'Renault Clio']);
+  // a company: its name, a pro
+  const pont = sql("SELECT * FROM clients WHERE email = 'contact@garagedupont.fr'")[0];
+  assert.deepEqual([pont.last, pont.ctype], ['GARAGE DU PONT', '']);
+  // Kevin: still one card, nothing overwritten (its name, its phone), the new note added
+  const k = { ...sql("SELECT * FROM clients WHERE email = 'kevin@example.com'")[0] };
+  assert.equal(sql("SELECT COUNT(*) AS n FROM clients WHERE email = 'kevin@example.com'")[0].n, 1);
+  assert.deepEqual([k.first, k.last, k.phone], [kevin.first, kevin.last, kevin.phone]);
+  assert.match(k.notes, /« déjà client » & co/);
+  // the same file again: nothing to add, nothing doubled
+  const again = await worker.fetch(new Request(`${SELF}/atelier/clients/import`, { method: 'POST', body: fd, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  const t2 = where(again).searchParams.get('t');
+  const second = await (await go(`/atelier/clients/import?t=${t2}`)).text();
+  assert.match(second, /<div class="fig"><b>0<\/b><span>nouveaux clients<\/span>/);
+  assert.match(second, /Rien à importer/);
+  // an old .xls, a broken file: said so
+  const bad = new FormData();
+  bad.set('fichier', new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1, 2, 3])], 'vieux.xls'));
+  const r = await worker.fetch(new Request(`${SELF}/atelier/clients/import`, { method: 'POST', body: bad, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.match(where(r).searchParams.get('err'), /Excel ancien \(\.xls\)/);
+  // a CSV (our own export, « ; »): read too
+  const { readCsv } = await import('../xlsx.js');
+  assert.deepEqual(readCsv('﻿Prénom;Nom;Notes\r\nLéa;"Dupont; fils";"dit ""bonjour"""\r\n'), [['Prénom', 'Nom', 'Notes'], ['Léa', 'Dupont; fils', 'dit "bonjour"']]);
+});
+
+test('a quote written in the space: the catalogue prices, a discount, its PDF, sent to the client with « J’accepte ce devis »; from a client card too', async () => {
+  const q = await ask({ firstName: 'Sarah', lastName: 'Lemoine', email: 'sarah@example.com', phone: '0698700099' });
+  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Rédiger le devis/);
+  const editor = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+  assert.match(editor, /<option value="vt-full-berline">Vitres teintées — Complet · Berline — 320\s€<\/option>/);
+  assert.match(editor, /Médiateur de la consommation pas encore choisi/);
+  assert.match(editor, /Suite à votre demande, voici votre devis en pièce jointe/);
+  // written: a service of the catalogue (its price filled), a line typed, 10 % off
+  const lines = [['l_preset', 'vt-full-berline'], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', ''], ['l_preset', ''], ['l_label', 'Déchromage des baguettes'], ['l_detail', 'vitres latérales'], ['l_qty', '1'], ['l_unit', '80'], ['l_preset', ''], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '']];
+  const form = (action, extra = []) => [...lines, ['vehicule', 'Tesla Model 3'], ['plaque', 'ab-001-cd'], ['adresse', ''], ['remise_type', 'percent'], ['remise', '10'], ['duree', ''], ['note', ''], ['message', 'Bonjour Sarah,\n\nVoici votre devis.'], ['accepter', '1'], ['action', action], ...extra];
+  const saved = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('garder') });
+  assert.match(where(saved).searchParams.get('ok'), /Devis enregistré : 360\s€/);
+  const draft = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.deepEqual(draft.lines.map((l) => [l.label, l.qty, l.unit]), [['Vitres teintées — Complet', 1, 320], ['Déchromage des baguettes', 1, 80]]);
+  assert.match(draft.number, /^D-\d{6}-\d{4}$/);
+  // its PDF
+  const pdf = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('pdf') });
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).slice(0, 5).toString(), '%PDF-');
+  // sent: the client's e-mail with the PDF and the « accept » button; the request « Devis envoyé », its amount
+  mails.length = 0;
+  const sent = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('envoyer') });
+  assert.match(where(sent).searchParams.get('ok'), new RegExp(`Devis ${draft.number} envoyé à Sarah \\(360\\s€\\)`));
+  const m = mails.find((x) => x.to[0] === 'sarah@example.com');
+  assert.ok(m);
+  assert.equal(m.attachments[0].filename, `Devis ${draft.number} - SOLAR CAR 37.pdf`);
+  assert.equal(Buffer.from(m.attachments[0].content, 'base64').slice(0, 5).toString(), '%PDF-');
+  assert.match(m.html, /J’accepte ce devis/);
+  assert.match(m.html, /Voici votre devis\./);
+  const after = sql('SELECT status, amount, devis FROM requests WHERE id = ?', q.id)[0];
+  assert.deepEqual([after.status, after.amount], ['envoye', 360]);
+  assert.ok(JSON.parse(after.devis).sent > 0);
+  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Devis envoyé<\/h2>/);
+  // nothing to send without a line
+  const empty = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'envoyer'], ['message', 'x']] });
+  assert.match(where(empty).searchParams.get('err'), /au moins une prestation/);
+  // from a client card: a request opened for it (not « new »), then the editor
+  const client = sql("SELECT id FROM clients WHERE email = 'sarah@example.com'")[0].id;
+  assert.match(await (await go(`/atelier/clients/${client}`)).text(), /Rédiger un devis/);
+  const opened = await go(`/atelier/clients/${client}/devis`, { method: 'POST', form: {} });
+  const rid = Number(where(opened).pathname.match(/devis\/(\d+)\/rediger/)[1]);
+  assert.deepEqual({ ...sql('SELECT client_id, unread, services FROM requests WHERE id = ?', rid)[0] }, { client_id: client, unread: 0, services: 'Devis rédigé à l’atelier' });
+  assert.match(await (await go(`/atelier/devis/${rid}/rediger`)).text(), /Comme convenu, voici votre devis/);
 });

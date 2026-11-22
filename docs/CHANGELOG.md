@@ -35,6 +35,23 @@
   pas encore utilisé s'annule et le crédit revient). Les deux formules sont cochées par défaut sur la
   fiche du pro ; les taux et la durée se règlent dans « Conditions des pros ». Convention et dossier
   PDF mis à jour (article daté pour les pros qui avaient déjà signé).
+- **Clients → Importer un fichier (Excel)** : un .xlsx ou un .csv, colonnes reconnues par leur titre
+  (corrigeables), aperçu avant d'importer. Aucun doublon : un client déjà dans l'app (même e-mail,
+  même téléphone, même immatriculation avec le même nom, ou même nom sans coordonnées) est seulement
+  complété (champs vides, véhicule nouveau, notes ajoutées), rien n'est écrasé ; les doublons du
+  fichier sont fusionnés ; le même fichier réimporté n'ajoute rien. Tout ce qui est importé compte
+  comme **client** (pas prospect), depuis sa date de première visite si le fichier la donne ; la
+  première liste importée est passée en clients. Sur la fiche d'un prospect : « Passer en client ».
+- **Rédiger un devis dans l'app** : depuis une demande de devis (« Rédiger le devis ») ou une fiche
+  client (« Rédiger un devis ») : prestations du catalogue (prix publics remplis tout seuls) ou
+  écrites à la main, quantités, remise en % ou en €, durée, remarque ; total en direct ; « Voir le
+  PDF » (booking/devis.js, numéro D-AAAAMM-NNNN, mentions légales) ; « Envoyer » : le même e-mail
+  que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis
+  envoyé » avec son montant. Le brouillon se garde. La ligne « Médiateur : à compléter » n'apparaît
+  plus sur les PDF (rappel dans l'app tant qu'il n'est pas choisi).
+- **Client pro sans formule** : sur la fiche d'un pro, aucune formule cochée = client pro uniquement
+  (une société qui fait son propre véhicule) : prix public, pas de code, pas d'espace partenaire ni
+  de dossier ; « Nouveau RDV » prérempli avec sa société.
 - **Fiche client** : « + Ajouter un véhicule » ; un véhicule retiré (vendu) reste affiché en grisé
   avec sa date, à remettre ou à effacer.
 - **Nouveau RDV** : pris via Instagram, Facebook, TikTok ou Autre (à préciser) ; « D'où viennent les

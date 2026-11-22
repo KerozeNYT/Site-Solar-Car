@@ -232,7 +232,8 @@ export async function devisPdf(d, opts = {}) {
     d.note || '',
     `Acompte : remboursé ou reporté en cas d’annulation au moins ${R.cancelHours} h avant le rendez-vous, acquis à l’atelier en deçà (conditions de réservation sur ${String(B.siteUrl).replace(/^https?:\/\//, '')}).`,
     ins ? `Assurance responsabilité civile professionnelle : ${ins.name}, ${ins.where} — couverture : ${ins.area}.` : '',
-    B.mediator ? `Médiateur de la consommation : ${B.mediator}.` : 'Médiateur de la consommation : à compléter.',
+    // (not chosen yet: said in the space, never « à compléter » on a quote a client receives)
+    B.mediator ? `Médiateur de la consommation : ${B.mediator}.` : '',
   ].filter(Boolean);
   for (const p of conditions) {
     const ls = wrap(p, 8.3, W - 2 * M - 12);
