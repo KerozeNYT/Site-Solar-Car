@@ -187,7 +187,7 @@ const digits = (p) => String(p || '').replace(/\D/g, '').slice(-9);
  *  « reponse » by itself when the client writes) */
 export const QUOTE_STATUS = { nouveau: 'Nouveau', envoye: 'Devis envoyé', reponse: 'Réponse reçue', lien: 'Lien de paiement envoyé', valide: 'Validé', sans_suite: 'Sans suite' };
 /** a client's first appointment or quote validated (SQL, for the client c): null for a prospect */
-const CONFIRMED = "(SELECT MIN(t) FROM (SELECT created AS t FROM bookings WHERE client_id = c.id UNION ALL SELECT status_at FROM requests WHERE client_id = c.id AND status = 'valide'))";
+const CONFIRMED = "(SELECT MIN(t) FROM (SELECT NULLIF(c.client_since, 0) AS t UNION ALL SELECT created FROM bookings WHERE client_id = c.id UNION ALL SELECT status_at FROM requests WHERE client_id = c.id AND status = 'valide'))";
 /** the quotes still open (a payment link may answer them) */
 const OPEN = "('nouveau', 'envoye', 'reponse', 'lien', 'sans_suite')";
 /** 357 → « 357 € », 107.1 → « 107,10 € » */
@@ -369,6 +369,12 @@ export class Atelier {
     if (!ccols.has('ctype')) x("ALTER TABLE clients ADD COLUMN ctype TEXT NOT NULL DEFAULT ''");
     // the cars no longer theirs (sold…), kept on the card, greyed (22 November 2026): [{ v, at }]
     if (!ccols.has('vehicles_old')) x("ALTER TABLE clients ADD COLUMN vehicles_old TEXT NOT NULL DEFAULT '[]'");
+    // a client said so by the workshop (a file imported, « Passer en client »): its day, else 0
+    if (!ccols.has('client_since')) {
+      x('ALTER TABLE clients ADD COLUMN client_since INTEGER NOT NULL DEFAULT 0');
+      // the files imported before: clients, all of them (22 November 2026)
+      x("UPDATE clients SET client_since = created WHERE origin = 'import fichier'");
+    }
     // the photos of an appointment: before (the check-in) and after
     x('CREATE TABLE IF NOT EXISTS rdv_files (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL DEFAULT \'avant\', name TEXT NOT NULL DEFAULT \'\', type TEXT NOT NULL DEFAULT \'\', size INTEGER NOT NULL DEFAULT 0, data BLOB, at INTEGER NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS rdv_files_session ON rdv_files (session)');
@@ -508,7 +514,7 @@ export class Atelier {
       const nk = norm(`${r.first} ${r.last}`);
       if (nk.length >= 4) byName.set(nk, [...new Set([...(byName.get(nk) || []), key])]);
     };
-    for (const c of this.all('SELECT id, first, last, email, phone, vehicles, plate, source, notes, ctype, created FROM clients')) {
+    for (const c of this.all(`SELECT id, first, last, email, phone, vehicles, plate, source, notes, ctype, created, ${CONFIRMED} AS confirmed FROM clients c`)) {
       recs.set(`c${c.id}`, { ...c });
       index(`c${c.id}`, c);
     }
@@ -1696,6 +1702,12 @@ export class Atelier {
         return { client: this.clientCard(Number(b.id)) };
       // a car added; taken off (sold, no longer theirs: kept greyed with the day), put back, or
       // erased for good (a car typed by mistake)
+      case 'client/status': {
+        const id = Number(b.id) || 0;
+        if (!this.one('SELECT id FROM clients WHERE id = ?', id)) return { ok: false, error: 'Client introuvable.' };
+        this.run('UPDATE clients SET client_since = ? WHERE id = ?', b.client ? now : 0, id);
+        return { ok: true, confirmed: this.one(`SELECT ${CONFIRMED} AS t FROM clients c WHERE c.id = ?`, id).t };
+      }
       case 'client/vehicle': {
         const c = this.one('SELECT id, vehicles, plate, vehicles_old FROM clients WHERE id = ?', Number(b.id) || 0);
         if (!c) return { ok: false, error: 'Client introuvable.' };
@@ -1860,7 +1872,9 @@ export class Atelier {
         );
         const known = new Set(p.actions.filter((a) => a.kind === 'update' || a.kind === 'same').map((a) => a.key));
         const completed = new Set(p.actions.filter((a) => a.kind === 'update').map((a) => a.key));
-        return { ok: true, name: p.d.name, header: p.d.header, map: p.map, examples, n: p.d.n, counts: { add: n('new'), known: known.size, completed: completed.size, dup: n('dup'), skip: n('skip') }, sample: p.actions.slice(0, 40).map(({ c, ...a }) => ({ ...a, c })) };
+        // the prospects of the app in the file: clients from now on
+        const promote = [...known].filter((k) => !p.recs.get(k).confirmed).length;
+        return { ok: true, name: p.d.name, header: p.d.header, map: p.map, examples, n: p.d.n, counts: { add: n('new'), known: known.size, completed: completed.size, promote, dup: n('dup'), skip: n('skip') }, sample: p.actions.slice(0, 40).map(({ c, ...a }) => ({ ...a, c })) };
       }
       case 'clients/import/run': {
         const p = this.importPlan(String(b.token || ''), b.map);
@@ -1869,17 +1883,25 @@ export class Atelier {
         let completed = 0;
         for (const [key, r] of p.recs) {
           if (key[0] === 'n') {
-            this.run("INSERT INTO clients (first, last, email, phone, vehicles, plate, source, notes, origin, created, last_seen, ctype) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'import fichier', ?, ?, ?)", r.first, r.last, r.email, r.phone, r.vehicles.slice(0, 600), r.plate, r.source, r.notes, r.created || now, r.created || now, r.ctype);
+            // (a file the workshop imports: its clients, never prospects)
+            this.run("INSERT INTO clients (first, last, email, phone, vehicles, plate, source, notes, origin, created, last_seen, ctype, client_since) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'import fichier', ?, ?, ?, ?)", r.first, r.last, r.email, r.phone, r.vehicles.slice(0, 600), r.plate, r.source, r.notes, r.created || now, r.created || now, r.ctype, r.created || now);
             add++;
           } else if (r._touched) {
             this.run('UPDATE clients SET first = ?, last = ?, email = ?, phone = ?, vehicles = ?, plate = ?, source = ?, notes = ?, ctype = ?, created = ? WHERE id = ?', r.first, r.last, r.email, r.phone, String(r.vehicles || '').slice(0, 600), r.plate, r.source, r.notes, r.ctype || '', r.created, r.id);
             completed++;
           }
         }
-        const known = new Set(p.actions.filter((a) => a.kind === 'update' || a.kind === 'same').map((a) => a.key)).size;
+        const knownKeys = new Set(p.actions.filter((a) => a.kind === 'update' || a.kind === 'same').map((a) => a.key));
+        let promoted = 0;
+        for (const key of knownKeys) {
+          const r = p.recs.get(key);
+          if (!r.confirmed) promoted++;
+          this.run('UPDATE clients SET client_since = ? WHERE id = ? AND client_since = 0', r.created || now, r.id);
+        }
+        const known = knownKeys.size;
         this.run('DELETE FROM import_rows');
         this.set('importDraft', null);
-        return { ok: true, add, completed, known, dup: p.actions.filter((a) => a.kind === 'dup').length, skip: p.actions.filter((a) => a.kind === 'skip').length };
+        return { ok: true, add, completed, known, promoted, dup: p.actions.filter((a) => a.kind === 'dup').length, skip: p.actions.filter((a) => a.kind === 'skip').length };
       }
       case 'pro/credit':
         return { ok: true, ...this.proCredit(b.id, now) };

@@ -16,7 +16,9 @@
   (corrigeables), aperçu avant d'importer. Aucun doublon : un client déjà dans l'app (même e-mail,
   même téléphone, même immatriculation avec le même nom, ou même nom sans coordonnées) est seulement
   complété (champs vides, véhicule nouveau, notes ajoutées), rien n'est écrasé ; les doublons du
-  fichier sont fusionnés ; le même fichier réimporté n'ajoute rien.
+  fichier sont fusionnés ; le même fichier réimporté n'ajoute rien. Tout ce qui est importé compte
+  comme **client** (pas prospect), depuis sa date de première visite si le fichier la donne ; la
+  première liste importée est passée en clients. Sur la fiche d'un prospect : « Passer en client ».
 - **Fiche client** : « + Ajouter un véhicule » ; un véhicule retiré (vendu) reste affiché en grisé
   avec sa date, à remettre ou à effacer.
 - **Nouveau RDV** : pris via Instagram, Facebook, TikTok ou Autre (à préciser) ; « D'où viennent les

@@ -515,7 +515,13 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/clients/import' && req.method === 'GET') return importPage(env, url, now);
   if (path === '/atelier/clients/import' && req.method === 'POST') return importPost(req, env, now);
   if (path === '/atelier/clients' && req.method === 'POST') return clientSave(req, env, now);
-  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code))?$/);
+  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut))?$/);
+  // a prospect said to be a client (or back)
+  if (m && req.method === 'POST' && m[2] === 'statut') {
+    const client = (await req.formData()).get('client') === '1';
+    const r = await db(env, 'client/status', { id: Number(m[1]), client, now });
+    return back(`/atelier/clients/${m[1]}`, r.ok ? { ok: client ? 'C’est un client : il compte dans vos clients confirmés.' : r.confirmed ? 'Remis à zéro, mais il reste client (il a un rendez-vous ou un devis validé).' : 'Remis en prospect.' } : { err: r.error });
+  }
   if (m && req.method === 'GET' && !m[2]) return clientCard(env, url, Number(m[1]));
   if (m && req.method === 'POST' && m[2] === 'supprimer') {
     const f = await req.formData();
@@ -1429,7 +1435,13 @@ ${(() => {
     : `<form method="post" action="/atelier/clients/${c.id}/code"><p class="dim">Pas encore de code de parrainage.</p><button class="small">Créer son code (${R.referral.amount} € à offrir)</button></form>`;
   const body = `<h1>${esc(name(c))} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
-<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}</div>
+<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
+    !c.confirmed
+      ? `<form method="post" action="/atelier/clients/${c.id}/statut" class="inline"><input type="hidden" name="client" value="1"><button class="ghost small">${ico('check')} Passer en client</button></form>`
+      : c.client_since && !c.bookings.length
+        ? `<form method="post" action="/atelier/clients/${c.id}/statut" class="inline"><input type="hidden" name="client" value="0"><button class="ghost small">Remettre en prospect</button></form>`
+        : ''
+  }</div>
 <div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div></dl></section>
 ${carsCard(c)}<form method="post" action="/atelier/clients/${c.id}/vehicule"><div class="row"><div><label for="v-marque">Marque</label><input id="v-marque" name="marque" required autocomplete="off"></div><div><label for="v-modele">Modèle</label><input id="v-modele" name="modele" autocomplete="off"></div></div><div class="row"><div><label for="v-annee">Année</label><input id="v-annee" name="annee" inputmode="numeric" maxlength="4"></div><div><label for="v-plaque">Immatriculation</label><input id="v-plaque" name="plaque" style="text-transform:uppercase" autocomplete="off"></div></div><button class="small">${ico('plus')} Ajouter ce véhicule</button></form></details></section></div>
 ${form}
@@ -1488,7 +1500,7 @@ async function importPage(env, url, now) {
 <form class="card" method="post" action="/atelier/clients/import" enctype="multipart/form-data"><h2>${ico('file')} Le fichier</h2>
 <label for="imp-f">Fichier Excel ou CSV</label><input id="imp-f" type="file" name="fichier" required accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
 <button>${ico('search')} Voir l’aperçu</button>
-<ul class="hint implist"><li><b>Pas de doublon :</b> un client déjà dans l’app (même e-mail, même téléphone, même immatriculation, ou même nom quand les coordonnées manquent) n’est jamais ajouté une deuxième fois ; sa fiche est seulement complétée.</li><li><b>Rien n’est écrasé :</b> seuls les champs vides d’une fiche sont remplis ; un véhicule nouveau s’ajoute à ses véhicules, les notes s’ajoutent aux siennes.</li><li>Les lignes en double dans le fichier lui-même sont fusionnées.</li><li>5 000 lignes au plus. Un vieux fichier .xls : enregistrez-le en .xlsx depuis Excel.</li></ul></form>`;
+<ul class="hint implist"><li><b>Pas de doublon :</b> un client déjà dans l’app (même e-mail, même téléphone, même immatriculation, ou même nom quand les coordonnées manquent) n’est jamais ajouté une deuxième fois ; sa fiche est seulement complétée.</li><li><b>Ce sont des clients :</b> tous ceux du fichier sont comptés comme clients (pas comme prospects), même ceux qui étaient déjà dans l’app.</li><li><b>Rien n’est écrasé :</b> seuls les champs vides d’une fiche sont remplis ; un véhicule nouveau s’ajoute à ses véhicules, les notes s’ajoutent aux siennes.</li><li>Les lignes en double dans le fichier lui-même sont fusionnées.</li><li>5 000 lignes au plus. Un vieux fichier .xls : enregistrez-le en .xlsx depuis Excel.</li></ul></form>`;
     return page('Importer des clients', '/atelier/clients', body, url, { now });
   }
   const p = await db(env, 'clients/import/preview', { token, map: importMap(url.searchParams, 40), now });
@@ -1503,7 +1515,7 @@ async function importPage(env, url, now) {
     return `<tr><td class="n hide-s">${x.line}</td><td><b>${esc(name || '—')}</b><small>${esc(rest.join(' · '))}</small></td><td class="hide-s">${esc([x.c.vehicle, x.c.plate].filter(Boolean).join(' — '))}</td><td><span class="tag ${cls}">${esc(label)}</span>${more}</td></tr>`;
   };
   const hidden = p.map.map((m, i) => `<input type="hidden" name="m${i}" value="${esc(m)}">`).join('');
-  const nothing = !c.add && !c.completed;
+  const nothing = !c.add && !c.completed && !c.promote;
   const body = `<a class="crumb" href="/atelier/clients/import">${ico('back')} Autre fichier</a>
 <h1>Importer <em>${esc(p.name || 'le fichier')}</em></h1>
 <p class="lead">Rien n’est encore enregistré. ${p.n} ligne${p.n > 1 ? 's' : ''} lue${p.n > 1 ? 's' : ''} : vérifiez les colonnes et l’aperçu, puis importez.</p>
@@ -1514,7 +1526,7 @@ async function importPage(env, url, now) {
 <noscript><button class="ghost small" style="margin-top:12px">Mettre à jour l’aperçu</button></noscript></form>
 <section class="card"><h2>${ico('users')} Aperçu</h2><table class="imptable"><thead><tr><th class="hide-s">Ligne</th><th>Client</th><th class="hide-s">Véhicule</th><th>Ce qui se passe</th></tr></thead><tbody>${p.sample.map(row).join('')}</tbody></table>${p.n > p.sample.length ? `<p class="dim" style="margin:10px 0 0">… et ${p.n - p.sample.length} autres lignes, traitées de la même façon.</p>` : ''}</section>
 <form class="card" method="post" action="/atelier/clients/import"><input type="hidden" name="t" value="${esc(token)}"><input type="hidden" name="action" value="importer">${hidden}
-${nothing ? '<p class="msg msg--ok">Rien à importer : tous ces clients sont déjà dans l’app, à jour.</p>' : `<p class="dim" style="margin:0 0 12px">${c.add} client${c.add > 1 ? 's' : ''} ser${c.add > 1 ? 'ont' : 'a'} ajouté${c.add > 1 ? 's' : ''}${c.completed ? `, ${c.completed} fiche${c.completed > 1 ? 's' : ''} complétée${c.completed > 1 ? 's' : ''}` : ''} ; aucun doublon ne sera créé.</p>`}
+${nothing ? '<p class="msg msg--ok">Rien à importer : tous ces clients sont déjà dans l’app, à jour.</p>' : `<p class="dim" style="margin:0 0 12px">${c.add} client${c.add > 1 ? 's' : ''} ser${c.add > 1 ? 'ont' : 'a'} ajouté${c.add > 1 ? 's' : ''}${c.completed ? `, ${c.completed} fiche${c.completed > 1 ? 's' : ''} complétée${c.completed > 1 ? 's' : ''}` : ''}${c.promote ? `, ${c.promote} prospect${c.promote > 1 ? 's' : ''} de l’app passe${c.promote > 1 ? 'nt' : ''} en client` : ''} ; tous comptés comme clients, aucun doublon ne sera créé.</p>`}
 <div class="btns">${nothing ? '' : `<button>${ico('check')} Importer</button>`}<a class="btn ghost" href="/atelier/clients">Annuler</a></div></form>`;
   return page('Importer des clients', '/atelier/clients', body, url, { now });
 }
@@ -1526,7 +1538,7 @@ async function importPost(req, env, now) {
     const r = await db(env, 'clients/import/run', { token, map: importMap(f, 40), now });
     if (!r.ok) return back('/atelier/clients/import', { err: r.error });
     const plural = (n, a, b) => `${n} ${n > 1 ? b : a}`;
-    return back('/atelier/clients', { ok: `Import terminé : ${plural(r.add, 'client ajouté', 'clients ajoutés')}, ${plural(r.completed, 'fiche complétée', 'fiches complétées')}${r.known - r.completed > 0 ? `, ${plural(r.known - r.completed, 'déjà à jour', 'déjà à jour')}` : ''}${r.dup ? `, ${plural(r.dup, 'doublon fusionné', 'doublons fusionnés')}` : ''}${r.skip ? `, ${plural(r.skip, 'ligne ignorée', 'lignes ignorées')}` : ''}. Aucun doublon créé.` });
+    return back('/atelier/clients', { ok: `Import terminé : ${plural(r.add, 'client ajouté', 'clients ajoutés')}, ${plural(r.completed, 'fiche complétée', 'fiches complétées')}${r.known - r.completed > 0 ? `, ${plural(r.known - r.completed, 'déjà à jour', 'déjà à jour')}` : ''}${r.promoted ? `, ${plural(r.promoted, 'prospect passé en client', 'prospects passés en client')}` : ''}${r.dup ? `, ${plural(r.dup, 'doublon fusionné', 'doublons fusionnés')}` : ''}${r.skip ? `, ${plural(r.skip, 'ligne ignorée', 'lignes ignorées')}` : ''}. Aucun doublon créé.` });
   }
   const file = f.get('fichier');
   if (!file || typeof file !== 'object' || !file.size) return back('/atelier/clients/import', { err: 'Choisissez un fichier.' });

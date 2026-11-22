@@ -935,6 +935,18 @@ test('a client file imported (Excel): its columns recognised, the known clients 
   assert.deepEqual([chloe.first, chloe.last, chloe.phone, chloe.vehicles, chloe.plate, chloe.origin], ['Chloé', 'Lefèvre', '06 12 34 98 76', 'Peugeot 208 — AB-123-CD', 'AB-123-CD', 'import fichier']);
   assert.equal(new Date(chloe.created).toISOString().slice(0, 10), '2023-05-14');
   assert.match(chloe.notes, /^Ville : Tours\nTeinte 20 %$/);
+  // what is imported are clients (not prospects), since their first visit
+  assert.equal(chloe.client_since, chloe.created);
+  assert.match(await (await go(`/atelier/clients/${chloe.id}`)).text(), /Client confirmé depuis le 14 mai 2023/);
+  assert.ok(sql("SELECT client_since FROM clients WHERE origin = 'import fichier'").every((r) => r.client_since > 0));
+  // a prospect of the app turned into a client by hand, and back
+  const prospect = sql("SELECT c.id FROM clients c WHERE c.client_since = 0 AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.client_id = c.id) AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.client_id = c.id AND r.status = 'valide') LIMIT 1")[0];
+  if (prospect) {
+    assert.match(await (await go(`/atelier/clients/${prospect.id}`)).text(), /Passer en client/);
+    assert.match(where(await go(`/atelier/clients/${prospect.id}/statut`, { method: 'POST', form: { client: '1' } })).searchParams.get('ok'), /C’est un client/);
+    assert.match(await (await go(`/atelier/clients/${prospect.id}`)).text(), /Client confirmé depuis le/);
+    assert.match(where(await go(`/atelier/clients/${prospect.id}/statut`, { method: 'POST', form: { client: '0' } })).searchParams.get('ok'), /Remis en prospect/);
+  }
   // Jean Martin twice in the file (same phone): one card, with the e-mail of the second line
   const jean = sql("SELECT * FROM clients WHERE last = 'Martin' AND first = 'Jean'");
   assert.equal(jean.length, 1);
