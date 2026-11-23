@@ -2315,50 +2315,20 @@ export async function monthlyBackup(env, now = Date.now(), { force = false } = {
 }
 
 // ---------------------------------------------------------------- the social networks
-const METRICOOL = 'https://app.metricool.com';
+// (the videos are scheduled in Metricool; here: the calendar of what is prepared, the ideas, the shots)
+const METRICOOL = 'https://app.metricool.com/planner?blogId=7498375';
 const fullCaption = (i) => [i.caption, '📲 Réserve ton créneau, lien en bio. Vouvray (37)', [i.tags, '#solarcar37 #tours #vouvray #touraine'].filter(Boolean).join(' ')].filter(Boolean).join('\n\n');
 /** an idea of the bank as an item of the calendar (its script and its caption ready) */
 const ideaItem = (idea, date, slot, status = 'idee') =>
   idea
     ? { date, slot, format: idea.format, status, idea: idea.id, title: idea.title, hook: idea.hook, script: [...idea.beats.map((b, i) => `${i + 1}. ${b}`), '', 'À filmer :', ...idea.shots.map((s) => `• ${s}`)].join('\n'), caption: idea.format === 'story' ? '' : fullCaption(idea) }
     : { date, slot, format: 'reel', status };
-/** the settings of « Réseaux »: Metricool (token, user, brand), the Drive folder of the rushes */
-const socialCfg = async (env) => ({ mcUser: '5835902', mcBlog: '7498375', perDay: PER_DAY, ...((await db(env, 'social/settings', {})).settings || {}) });
+/** the settings of « Réseaux »: the Drive folder of the rushes, the videos a day */
+const socialCfg = async (env) => ({ perDay: PER_DAY, ...((await db(env, 'social/settings', {})).settings || {}) });
 const folderOf = (link) => (String(link || '').match(/folders\/([A-Za-z0-9_-]{10,})/) || String(link || '').match(/[?&]id=([A-Za-z0-9_-]{10,})/) || [])[1] || '';
-
-/** the posts scheduled (or published) in Metricool between two days (its API: the user's token) */
-const mcCache = new Map();
-async function metricoolPosts(cfg, from, to, wait = 8000) {
-  // kept 5 minutes (the home page and « Réseaux » read it often)
-  const key = `${cfg.mcBlog}|${String(cfg.mcToken).slice(-6)}|${from}|${to}`;
-  const hit = mcCache.get(key);
-  if (hit && Date.now() - hit.at < 300000) return hit.posts;
-  const posts = await metricoolFetch(cfg, from, to, wait);
-  if (mcCache.size > 20) mcCache.clear();
-  mcCache.set(key, { at: Date.now(), posts });
-  return posts;
-}
-async function metricoolFetch(cfg, from, to, wait) {
-  const q = new URLSearchParams({ blogId: cfg.mcBlog, userId: cfg.mcUser, start: `${from}T00:00:00`, end: `${to}T23:59:59`, timezone: 'Europe/Paris', extendedRange: 'false' });
-  const res = await Promise.race([fetch(`${METRICOOL}/api/v2/scheduler/posts?${q}`, { headers: { 'X-Mc-Auth': cfg.mcToken, accept: 'application/json' } }), new Promise((_, no) => setTimeout(() => no(new Error('Metricool ne répond pas')), wait))]);
-  const j = await res.json().catch(() => null);
-  if (!res.ok || !j) throw new Error(res.status === 401 || res.status === 403 ? 'token Metricool refusé (vérifiez-le dans les réglages ; l’API demande l’offre Advanced)' : `Metricool ${res.status}`);
-  return (j.data || []).map((p) => {
-    const [date, time] = String(p.publicationDate?.dateTime || '').split('T');
-    const providers = (p.providers || []).map((x) => ({ net: x.network, status: x.status }));
-    return { id: p.id, date, time: (time || '').slice(0, 5), type: p.instagramData?.type || (providers.some((x) => x.net === 'tiktok') ? 'REEL' : 'POST'), providers, text: String(p.text || ''), title: p.tiktokData?.title || String(p.text || '').split('\n')[0], thumb: p.videoThumbnailUrl || (p.media || []).find((m) => /\.(jpe?g|png|webp)$/i.test(m)) || '', media: (p.media || [])[0] || '', draft: !!p.draft };
-  });
-}
-const NET = { instagram: 'IG', tiktok: 'TT', facebook: 'FB', youtube: 'YT' };
-const slotOf = (time) => {
-  const m = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-  let best = null;
-  for (const s of SLOTS) {
-    const d = Math.abs(Number(s.time.slice(0, 2)) * 60 + Number(s.time.slice(3, 5)) - m);
-    if (d <= 90 && (!best || d < best.d)) best = { s, d };
-  }
-  return best?.s.time || '';
-};
+const statusName = (k) => STATUSES.find(([x]) => x === k)?.[1] || '';
+/** an item's dot: green scheduled, pale green published, gold being prepared */
+const dotOf = (it) => (!it ? 'none' : it.status === 'publie' ? 'pub' : it.status === 'programme' ? 'mc' : 'app');
 /** an idea for an empty slot: its kind (the transformation at 10 h…), not used lately */
 const suggest = (slotIndex, date, used) => {
   const kinds = [['transfo'], ['conseil', 'jeu'], ['satisf', 'coulisses', 'offre']][slotIndex] || ['transfo'];
@@ -2374,72 +2344,46 @@ const suggest = (slotIndex, date, used) => {
   return pool[start];
 };
 
-/** the home page's card: today's three videos (Metricool, else what is noted here), the cars to film */
+/** the home page's card: today's three videos, the cars to film */
 async function socialToday(env, now, cars) {
-  const cfg = await socialCfg(env);
   const today = paris(now).date;
-  const [{ items }, posts] = await Promise.all([db(env, 'social/items', { from: today, to: today }), cfg.mcToken ? metricoolPosts(cfg, today, today, 3500).catch(() => null) : null]);
+  const { items } = await db(env, 'social/items', { from: today, to: today });
   const slots = SLOTS.map((s) => {
-    const p = (posts || []).find((x) => x.type !== 'STORY' && slotOf(x.time) === s.time);
     const it = items.find((i) => i.slot === s.time && i.format !== 'story');
-    if (p) return `<a class="soc__s soc__s--${p.providers.every((x) => x.status === 'PUBLISHED') ? 'pub' : 'mc'}" href="/atelier/reseaux#cal"><small>${esc(s.label)} · ${p.providers.every((x) => x.status === 'PUBLISHED') ? 'publiée' : 'programmée'}</small><b>${esc(p.title.slice(0, 60))}</b></a>`;
-    if (it) return `<a class="soc__s soc__s--app" href="/atelier/reseaux/contenu/${it.id}"><small>${esc(s.label)} · ${esc(STATUSES.find(([k]) => k === it.status)?.[1] || '')}</small><b>${esc(it.title || 'Sans titre')}</b></a>`;
+    if (it) return `<a class="soc__s soc__s--${dotOf(it) === 'app' ? 'app' : dotOf(it)}" href="/atelier/reseaux/contenu/${it.id}"><small>${esc(s.label)} · ${esc(statusName(it.status))}</small><b>${esc(it.title || 'Sans titre')}</b></a>`;
     return `<a class="soc__s" href="/atelier/reseaux#cal"><small>${esc(s.label)} · ${esc(s.role)}</small><b>Rien de prévu</b></a>`;
   });
-  return `<section class="card soc"><div class="ca__head"><h2>${ico('video')} Réseaux du jour</h2><a class="btn small" href="/atelier/reseaux">${ico('camera')} ${cars ? `À filmer : ${cars} voiture${cars > 1 ? 's' : ''}` : 'Ouvrir'}</a></div><div class="soc__slots">${slots.join('')}</div>${cfg.mcToken ? '' : '<p class="hint" style="margin:10px 0 0">Reliez Metricool dans Réseaux → réglages pour voir ici les vidéos programmées.</p>'}</section>`;
+  return `<section class="card soc"><div class="ca__head"><h2>${ico('video')} Réseaux du jour</h2><a class="btn small" href="/atelier/reseaux">${ico('camera')} ${cars ? `À filmer : ${cars} voiture${cars > 1 ? 's' : ''}` : 'Ouvrir'}</a></div><div class="soc__slots">${slots.join('')}</div></section>`;
 }
 
 async function socialPage(env, url, now) {
   const cfg = await socialCfg(env);
   const today = paris(now).date;
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
-  const last = days.at(-1);
-  const [{ items }, { ideas: recent }, todays, posts, files] = await Promise.all([
-    db(env, 'social/items', { from: today, to: last }),
+  const [{ items }, { ideas: recent }, todays, files] = await Promise.all([
+    db(env, 'social/items', { from: today, to: days.at(-1) }),
     db(env, 'social/recent-ideas', { from: addDays(today, -7) }),
     db(env, 'bookings/list', { from: today, to: today }).catch(() => ({ bookings: [] })),
-    cfg.mcToken ? metricoolPosts(cfg, addDays(today, -1), last).then((p) => ({ ok: true, p }), (err) => ({ ok: false, err: err.message })) : Promise.resolve(null),
     folderOf(cfg.drive) ? driveFiles(env, folderOf(cfg.drive), 12).then((f) => ({ ok: true, f }), (err) => ({ ok: false, err: err.message })) : Promise.resolve(null),
   ]);
   const used = new Set([...recent, ...items.map((i) => i.idea).filter(Boolean)]);
-  const mc = posts?.ok ? posts.p.filter((p) => p.date >= today) : [];
-  // the checks: the same video twice, a day without its videos
-  const seen = {};
-  for (const p of (posts?.ok ? posts.p : []).filter((p) => p.type !== 'STORY')) {
-    const k = p.media || p.text;
-    if (k) (seen[k] ||= []).push(p);
-  }
-  const twins = Object.values(seen).filter((l) => l.length > 1);
-  // (a video posted twice counts once)
-  const reels = (d) => new Set(mc.filter((p) => p.date === d && p.type !== 'STORY').map((p) => p.media || p.text || p.id)).size;
-  const vids = (d) => reels(d) + items.filter((i) => i.date === d && i.format !== 'story' && i.status !== 'idee' && !mc.some((p) => p.date === d && slotOf(p.time) === i.slot)).length;
-  const short = posts?.ok ? days.filter((d) => reels(d) < (Number(cfg.perDay) || PER_DAY)) : [];
-  const dayName = (d) => cap(dayLabel(d, { weekday: 'short', day: 'numeric', month: 'short' }));
-  const badge = (p) => `${p.providers.map((x) => `<span class="net net--${esc(x.net)}${x.status === 'PUBLISHED' ? ' is-done' : x.status === 'ERROR' ? ' is-err' : ''}" title="${esc(x.net)} : ${esc(x.status)}">${esc(NET[x.net] || x.net)}</span>`).join('')}`;
+  const per = Number(cfg.perDay) || PER_DAY;
+  const vids = (d) => items.filter((i) => i.date === d && i.format !== 'story').length;
   const cell = (d, s, si) => {
-    const p = mc.filter((x) => x.date === d && x.type !== 'STORY' && slotOf(x.time) === s.time);
     const it = items.filter((i) => i.date === d && i.slot === s.time && i.format !== 'story');
-    if (p.length)
-      return p.map((x) => `<a class="sc sc--mc" href="${METRICOOL}/planner?blogId=${esc(cfg.mcBlog)}" target="_blank" rel="noopener">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy">` : ''}<span><b>${esc(x.title.slice(0, 70))}</b><small>${esc(x.time)} · ${badge(x)}</small></span></a>`).join('') + it.map((i) => `<a class="sc sc--app" href="/atelier/reseaux/contenu/${i.id}"><span><b>${esc(i.title || 'Sans titre')}</b><small>${esc(STATUSES.find(([k]) => k === i.status)?.[1] || '')}</small></span></a>`).join('');
-    if (it.length) return it.map((i) => `<a class="sc sc--app sc--${esc(i.status)}" href="/atelier/reseaux/contenu/${i.id}"><span><b>${esc(i.title || 'Sans titre')}</b><small>${esc(FORMATS[i.format] || '')} · ${esc(STATUSES.find(([k]) => k === i.status)?.[1] || '')}</small></span></a>`).join('');
+    if (it.length) return it.map((i) => `<a class="sc sc--app sc--${esc(i.status)}" href="/atelier/reseaux/contenu/${i.id}"><span><b>${esc(i.title || 'Sans titre')}</b><small>${esc(FORMATS[i.format] || '')} · ${esc(statusName(i.status))}</small></span></a>`).join('');
     const idea = suggest(si, d, used);
     return `<form method="post" action="/atelier/reseaux/planifier" class="sc sc--empty"><input type="hidden" name="date" value="${d}"><input type="hidden" name="slot" value="${s.time}"><input type="hidden" name="idea" value="${esc(idea.id)}"><span><b>Rien de prévu</b><small>Idée : <a href="/atelier/reseaux/idees?cat=${esc(idea.cat)}#${esc(idea.id)}">${esc(idea.title)}</a></small></span><span class="sc__go"><button class="small">${ico('plus')} Planifier cette idée</button><a class="btn ghost small" href="/atelier/reseaux/contenu/nouveau?date=${d}&amp;slot=${s.time}">Une autre</a></span></form>`;
   };
   const stories = (d) => {
-    const n = mc.filter((p) => p.date === d && p.type === 'STORY').length + items.filter((i) => i.date === d && i.format === 'story').length;
-    return `<span class="sday__st${n ? '' : ' is-zero'}">${n} stor${n > 1 ? 'ies' : 'y'}</span>`;
+    const list = items.filter((i) => i.date === d && i.format === 'story');
+    return `<span class="sday__st${list.length ? '' : ' is-zero'}">${list.length} stor${list.length > 1 ? 'ies' : 'y'}</span>${list.map((i) => `<a class="sday__story" href="/atelier/reseaux/contenu/${i.id}">${esc(i.title || 'Story')}</a>`).join('')}`;
   };
-  // the 14 days at a glance (a dot per slot: green in Metricool, gold noted here), the chosen day in full
-  const per = Number(cfg.perDay) || PER_DAY;
+  // the 14 days at a glance (a dot per slot), the chosen day in full
   const sel = days.includes(url.searchParams.get('jour')) ? url.searchParams.get('jour') : today;
-  const dot = (d, s) => {
-    const p = mc.find((x) => x.date === d && x.type !== 'STORY' && slotOf(x.time) === s.time);
-    if (p) return p.providers.every((x) => x.status === 'PUBLISHED') ? 'pub' : 'mc';
-    const it = items.find((i) => i.date === d && i.slot === s.time && i.format !== 'story');
-    return it ? `app sd__dot--${it.status}` : 'none';
-  };
-  const strip = `<div class="sstrip">${days.map((d) => `<a class="sd${d === sel ? ' is-on' : ''}${d === today ? ' is-today' : ''}${vids(d) < per ? ' is-short' : ''}" href="/atelier/reseaux?jour=${d}#cal"${d === sel ? ' aria-current="date"' : ''}><small>${esc(dayLabel(d, { weekday: 'short' }).replace('.', ''))}</small><b>${esc(d.slice(8).replace(/^0/, ''))}</b><span class="sd__dots">${SLOTS.map((s) => `<i class="sd__dot sd__dot--${dot(d, s)}"></i>`).join('')}</span></a>`).join('')}</div>`;
-  const detail = `<div class="sday"><div class="sday__d"><b>${esc(sel === today ? 'Aujourd’hui' : cap(dayLabel(sel, { weekday: 'long', day: 'numeric', month: 'long' })))}</b><small>${vids(sel)}/${per} vidéos</small>${stories(sel)}</div>${SLOTS.map((s, si) => `<div class="sday__s"><span class="sday__t">${esc(s.label)} · ${esc(s.role)}</span>${cell(sel, s, si)}</div>`).join('')}</div>`;
+  const dot = (d, s) => dotOf(items.find((i) => i.date === d && i.slot === s.time && i.format !== 'story'));
+  const strip = `<div class="sstrip">${days.map((d) => `<a class="sd${d === sel ? ' is-on' : ''}${d === today ? ' is-today' : ''}" href="/atelier/reseaux?jour=${d}#cal"${d === sel ? ' aria-current="date"' : ''}><small>${esc(dayLabel(d, { weekday: 'short' }).replace('.', ''))}</small><b>${esc(d.slice(8).replace(/^0/, ''))}</b><span class="sd__dots">${SLOTS.map((s) => `<i class="sd__dot sd__dot--${dot(d, s)}"></i>`).join('')}</span></a>`).join('')}</div>`;
+  const detail = `<div class="sday"><div class="sday__d"><b>${esc(sel === today ? 'Aujourd’hui' : cap(dayLabel(sel, { weekday: 'long', day: 'numeric', month: 'long' })))}</b><small>${vids(sel)}/${per} vidéos prévues</small>${stories(sel)}<a class="sday__add" href="/atelier/reseaux/contenu/nouveau?date=${sel}&amp;slot=&amp;format=story">${ico('plus')} Une story</a></div>${SLOTS.map((s, si) => `<div class="sday__s"><span class="sday__t">${esc(s.label)} · ${esc(s.role)}</span>${cell(sel, s, si)}</div>`).join('')}</div>`;
   // what to film today: each appointment of the day, its shots for the formats that work
   const shotsFor = (b) => {
     const text = itemsOf(b).map((i) => `${i.label} ${i.detail || ''}`).join(' ');
@@ -2451,18 +2395,11 @@ async function socialPage(env, url, now) {
         .map((b) => `<div class="film"><p class="film__car"><b>${esc(hour(b.time))} · ${esc(b.vehicle || 'Véhicule')}</b> <span class="dim">${esc(name(b))}</span></p>${shotsFor(b).map((s) => `<p class="film__k">${esc(s.label)}</p><ul class="film__shots">${s.shots.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`).join('') || '<p class="dim">Plans de la prestation : arrivée, travail en cours, résultat, remise des clés.</p>'}</div>`)
         .join('')
     : '<p class="empty">Pas de rendez-vous aujourd’hui : une vidéo face caméra (un conseil, une question fréquente) ou des plans des réalisations passées.</p>';
-  const head = `<div class="pagehead"><h1>Réseaux <em>sociaux</em></h1><div class="btns"><a class="btn small" href="${METRICOOL}/planner?blogId=${esc(cfg.mcBlog)}" target="_blank" rel="noopener">${ico('cal')} Metricool</a>${cfg.drive ? `<a class="btn ghost small" href="${esc(cfg.drive)}" target="_blank" rel="noopener">${ico('file')} Rushs (Drive)</a>` : ''}<a class="btn ghost small" href="/atelier/reseaux/idees">${ico('bolt')} Idées et scripts</a><a class="btn ghost small" href="/atelier/reseaux/reglages">${ico('gear')}</a></div></div>`;
-  const alerts = [
-    !cfg.mcToken ? `<p class="msg msg--warn">${ico('cal')} Metricool n’est pas encore relié : le planning ci-dessous ne montre que ce que vous notez ici. <a href="/atelier/reseaux/reglages">Relier Metricool</a> (2 minutes).</p>` : '',
-    posts && !posts.ok ? `<p class="msg msg--err">Metricool : ${esc(posts.err)}.</p>` : '',
-    twins.length ? `<p class="msg msg--err">${ico('video')} Même vidéo programmée plusieurs fois : ${twins.map((l) => `« ${esc(l[0].title.slice(0, 40))} » (${l.map((p) => `${esc(p.date.slice(8))}/${esc(p.date.slice(5, 7))} ${esc(p.time)}`).join(', ')})`).join(' ; ')}. Les doublons font baisser la portée : supprimez les copies dans Metricool.</p>` : '',
-    short.length ? `<p class="msg msg--warn">${ico('clock')} ${short.length === 1 ? 'Un jour n’a' : `${short.length} jours sur 14 n’ont`} pas encore leurs ${Number(cfg.perDay) || PER_DAY} vidéos programmées dans Metricool (le premier : ${esc(short[0] === today ? 'aujourd’hui' : dayName(short[0]))}). Touchez un jour : chaque créneau vide propose une idée.</p>` : '',
-  ].join('');
+  const head = `<div class="pagehead"><h1>Réseaux <em>sociaux</em></h1><div class="btns"><a class="btn small" href="/atelier/reseaux/idees">${ico('bolt')} Idées et scripts</a>${cfg.drive ? `<a class="btn ghost small" href="${esc(cfg.drive)}" target="_blank" rel="noopener">${ico('file')} Rushs (Drive)</a>` : ''}<a class="btn ghost small" href="${METRICOOL}" target="_blank" rel="noopener">${ico('cal')} Metricool</a><a class="btn ghost small" href="/atelier/reseaux/reglages" aria-label="Réglages">${ico('gear')}</a></div></div>`;
   const drive = files ? `<section class="card"><h2>${ico('file')} Derniers rushs du Drive</h2>${files.ok ? (files.f.length ? `<div class="rushs">${files.f.map((f) => `<a class="rush" href="${esc(f.webViewLink)}" target="_blank" rel="noopener">${f.thumbnailLink ? `<img src="${esc(f.thumbnailLink)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="rush__ico">${ico(/video/.test(f.mimeType) ? 'video' : 'file')}</span>`}<small>${esc(f.name)}</small><small class="dim">${esc(dateOf(Date.parse(f.createdTime)))}</small></a>`).join('')}</div>` : '<p class="empty">Le dossier est vide pour l’instant.</p>') : `<p class="msg msg--warn">Le dossier n’est pas lisible : ${esc(files.err)}. Partagez-le (lecture) avec ${esc(serviceEmail(env))}.</p>`}</section>` : '';
-  const body = `${head}<p class="lead">3 vidéos par jour à vos meilleurs horaires (10 h, 12 h, 18 h, d’après Metricool), ce qu’il faut filmer avec les voitures du jour, et une idée prête pour chaque créneau vide.</p>
-${alerts}
+  const body = `${head}<p class="lead">${per} vidéos par jour à vos meilleurs horaires (10 h, 12 h, 18 h), ce qu’il faut filmer avec les voitures du jour, et une idée prête pour chaque créneau vide.</p>
 <section class="card"><h2>${ico('camera')} À filmer aujourd’hui</h2><p class="dim" style="margin:-6px 0 12px">Les plans à prendre pendant les rendez-vous du jour. Toujours l’accord du client, et la plaque cachée au montage.</p>${filmHtml}</section>
-<section class="card" id="cal"><h2>${ico('cal')} Calendrier des 14 jours</h2>${strip}<p class="sleg"><span><i class="sd__dot sd__dot--mc"></i>programmé</span><span><i class="sd__dot sd__dot--pub"></i>publié</span><span><i class="sd__dot sd__dot--app"></i>en préparation</span><span><i class="sd__dot sd__dot--none"></i>vide</span></p>${detail}<p class="hint" style="margin:12px 0 0">${cfg.mcToken ? 'Les vignettes viennent de Metricool (IG Instagram, TT TikTok ; plus pâle : publié). ' : ''}« Planifier cette idée » la met dans le calendrier avec son script et sa légende ; programmez ensuite la vidéo dans Metricool.</p></section>
+<section class="card" id="cal"><h2>${ico('cal')} Calendrier des 14 jours</h2>${strip}<p class="sleg"><span><i class="sd__dot sd__dot--app"></i>en préparation</span><span><i class="sd__dot sd__dot--mc"></i>programmé</span><span><i class="sd__dot sd__dot--pub"></i>publié</span><span><i class="sd__dot sd__dot--none"></i>vide</span></p>${detail}<p class="hint" style="margin:12px 0 0">« Planifier cette idée » la met dans le calendrier avec son script et sa légende. Une fois la vidéo programmée dans Metricool, passez-la en « Programmé » : le point devient vert.</p></section>
 ${drive}`;
   return page('Réseaux sociaux', '/atelier/reseaux', body, url, { now });
 }
@@ -2488,8 +2425,10 @@ async function socialItemPage(env, url, id, now) {
   let it = id ? (await db(env, 'social/item', { id })).item : null;
   if (id && !it?.id) return back('/atelier/reseaux', { err: 'Contenu introuvable.' });
   const q = url.searchParams;
-  it ||= ideaItem(IDEAS.find((x) => x.id === q.get('idea')), q.get('date') || paris(now).date, q.get('slot') || SLOTS[0].time);
-  const cfg = await socialCfg(env);
+  if (!it) {
+    it = ideaItem(IDEAS.find((x) => x.id === q.get('idea')), q.get('date') || paris(now).date, q.has('slot') ? q.get('slot') : SLOTS[0].time);
+    if (Object.hasOwn(FORMATS, q.get('format') || '')) it.format = q.get('format');
+  }
   const opt = (list, cur) => list.map(([k, v]) => `<option value="${esc(k)}"${cur === k ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const body = `<a class="crumb" href="/atelier/reseaux">${ico('back')} Réseaux</a><h1>${id ? esc(it.title || 'Contenu') : 'Nouvelle <em>idée</em>'}</h1>
 <form class="card" method="post" action="/atelier/reseaux/contenu/${id || 'nouveau'}">
@@ -2502,7 +2441,7 @@ async function socialItemPage(env, url, id, now) {
 <label for="s-drive">Lien Drive de la vidéo (facultatif)</label><input id="s-drive" name="drive" value="${esc(it.drive || '')}" placeholder="https://drive.google.com/…">
 <label for="s-notes">Notes</label><textarea id="s-notes" name="notes" style="min-height:70px">${esc(it.notes || '')}</textarea>
 <input type="hidden" name="idea" value="${esc(it.idea || '')}">
-<div class="btns"><button>${ico('check')} Enregistrer</button><a class="btn ghost" href="${METRICOOL}/planner?blogId=${esc(cfg.mcBlog)}" target="_blank" rel="noopener">${ico('cal')} Programmer dans Metricool</a>${it.drive ? `<a class="btn ghost" href="${esc(it.drive)}" target="_blank" rel="noopener">${ico('video')} La vidéo</a>` : ''}</div></form>
+<div class="btns"><button>${ico('check')} Enregistrer</button><a class="btn ghost" href="${METRICOOL}" target="_blank" rel="noopener">${ico('cal')} Programmer dans Metricool</a>${it.drive ? `<a class="btn ghost" href="${esc(it.drive)}" target="_blank" rel="noopener">${ico('video')} La vidéo</a>` : ''}</div></form>
 ${id ? `<form method="post" action="/atelier/reseaux/contenu/${id}/supprimer" class="card"><details><summary class="danger-link">${ico('trash')} Retirer du calendrier</summary><button class="danger small">Retirer</button></details></form>` : ''}`;
   return page(it.title || 'Contenu', '/atelier/reseaux', body, url, { now });
 }
@@ -2511,12 +2450,7 @@ async function socialSettingsPage(env, url, now) {
   const cfg = await socialCfg(env);
   const sa = serviceEmail(env);
   const body = `<a class="crumb" href="/atelier/reseaux">${ico('back')} Réseaux</a><h1>Réglages des <em>réseaux</em></h1>
-<form class="card" method="post" action="/atelier/reseaux/reglages"><h2>${ico('cal')} Metricool</h2>
-<p class="dim" style="margin:-6px 0 12px">Pour voir ici ce qui est programmé, repérer les jours sans leurs 3 vidéos et les doublons. Dans Metricool : votre photo en haut à droite → <b>Paramètres du compte</b> → onglet <b>API</b> → copiez le <b>token</b> (l’API demande l’offre Advanced). Il reste dans l’atelier, jamais affiché en entier.</p>
-<label for="m-token">Token API Metricool</label><input id="m-token" name="mcToken" type="password" autocomplete="off" placeholder="${cfg.mcToken ? `enregistré (…${esc(String(cfg.mcToken).slice(-4))}) : laissez vide pour le garder` : 'collez le token ici'}">
-<div class="row"><div><label for="m-user">Identifiant utilisateur</label><input id="m-user" name="mcUser" value="${esc(cfg.mcUser)}" inputmode="numeric"></div><div><label for="m-blog">Identifiant de la marque (Solar Car 37)</label><input id="m-blog" name="mcBlog" value="${esc(cfg.mcBlog)}" inputmode="numeric"></div></div>
-${cfg.mcToken ? '<div class="checks"><label><input type="checkbox" name="mcForget" value="1"> Oublier le token</label></div>' : ''}
-<h2 style="margin-top:22px">${ico('file')} Google Drive</h2>
+<form class="card" method="post" action="/atelier/reseaux/reglages"><h2>${ico('file')} Google Drive</h2>
 <p class="dim" style="margin:-6px 0 12px">Le dossier où vous déposez les rushs depuis le téléphone (l’app Google Drive). Pour que l’atelier affiche les derniers fichiers : dans Drive, partagez le dossier en lecture avec <b>${esc(sa || 'le compte de service de l’atelier')}</b>${sa ? ` <button type="button" class="ghost small" data-copy="${esc(sa)}">Copier l’adresse</button>` : ''}.</p>
 <label for="m-drive">Lien du dossier Drive</label><input id="m-drive" name="drive" value="${esc(cfg.drive || '')}" placeholder="https://drive.google.com/drive/folders/…">
 <h2 style="margin-top:22px">${ico('clock')} Rythme</h2>
@@ -2528,24 +2462,10 @@ ${cfg.mcToken ? '<div class="checks"><label><input type="checkbox" name="mcForge
 async function socialSettingsPost(req, env, now) {
   const f = await req.formData();
   const g = (k) => String(f.get(k) ?? '').trim();
-  const set = { mcUser: g('mcUser').replace(/\D/g, '').slice(0, 20), mcBlog: g('mcBlog').replace(/\D/g, '').slice(0, 20), drive: g('drive').slice(0, 400), perDay: Math.max(1, Math.min(6, Number(g('perDay')) || PER_DAY)) };
-  if (g('mcToken')) set.mcToken = g('mcToken').slice(0, 200);
-  if (f.get('mcForget')) set.mcToken = '';
-  await db(env, 'social/settings', { set, now });
-  mcCache.clear();
-  // a quick check of what was given
-  const cfg = await socialCfg(env);
-  let note = '';
-  if (cfg.mcToken)
-    note = await metricoolPosts(cfg, paris(now).date, paris(now).date).then(
-      () => ' Metricool répond ✓',
-      (err) => ` Metricool : ${err.message}.`
-    );
-  if (folderOf(cfg.drive))
-    note += await driveFiles(env, folderOf(cfg.drive), 1).then(
-      () => ' Dossier Drive lisible ✓',
-      () => ` Dossier Drive pas encore lisible : partagez-le avec ${serviceEmail(env)}.`
-    );
+  await db(env, 'social/settings', { set: { drive: g('drive').slice(0, 400), perDay: Math.max(1, Math.min(6, Number(g('perDay')) || PER_DAY)) }, now });
+  // a quick check of the folder
+  const folder = folderOf(g('drive'));
+  const note = folder ? await driveFiles(env, folder, 1).then(() => ' Dossier Drive lisible ✓', () => ` Dossier Drive pas encore lisible : partagez-le avec ${serviceEmail(env)}.`) : '';
   return back('/atelier/reseaux/reglages', { ok: `Réglages enregistrés.${note}` });
 }
 

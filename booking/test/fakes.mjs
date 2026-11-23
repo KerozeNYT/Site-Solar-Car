@@ -7,7 +7,6 @@ export function installFakes(calendars, { checkoutUrl = () => 'https://checkout.
   // resend.fail: the next n e-mails answered 500; resend.refuse(mail): a 4xx status to answer it with
   const resend = { fail: 0, refuse: null };
   const drive = { files: {} };
-  const metricool = { token: 'mc-test-token', posts: [], calls: [] };
   let nextId = 1;
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -25,15 +24,6 @@ export function installFakes(calendars, { checkoutUrl = () => 'https://checkout.
       const id = (url.searchParams.get('q').match(/^'([^']+)' in parents/) || [])[1];
       if (!drive.files[id]) return ok({ error: { message: 'File not found' } }, 404);
       return ok({ files: drive.files[id] });
-    }
-    // Metricool: the posts of the planner (metricool.posts), its token checked
-    if (url.host === 'app.metricool.com') {
-      metricool.calls.push(url);
-      const h = new Headers(init.headers || {});
-      if (h.get('x-mc-auth') !== metricool.token) return ok({ error: 'Unauthorized' }, 401);
-      const from = url.searchParams.get('start').slice(0, 10);
-      const to = url.searchParams.get('end').slice(0, 10);
-      return ok({ data: metricool.posts.filter((x) => x.publicationDate.dateTime.slice(0, 10) >= from && x.publicationDate.dateTime.slice(0, 10) <= to) });
     }
     if (url.host === 'www.googleapis.com') {
       const p = url.pathname.replace('/calendar/v3', '');
@@ -133,5 +123,5 @@ export function installFakes(calendars, { checkoutUrl = () => 'https://checkout.
     }
     return realFetch(input, init);
   };
-  return { cal, sessions, mails, resend, drive, metricool };
+  return { cal, sessions, mails, resend, drive };
 }

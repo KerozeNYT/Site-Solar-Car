@@ -43,7 +43,7 @@ const env = {
   NOTIFY_TO: 'atelier@local',
   SITE_URL: 'http://localhost:4190',
 };
-const { cal, sessions, mails, metricool } = installFakes({ CAR, HOME, PERSO }, { checkoutUrl: (id) => `${SELF}/fake-checkout/${id}` });
+const { cal, sessions, mails } = installFakes({ CAR, HOME, PERSO }, { checkoutUrl: (id) => `${SELF}/fake-checkout/${id}` });
 
 // some busy hours over the next weeks
 const TZ = 'Europe/Paris';
@@ -194,17 +194,12 @@ async function fillDemo() {
   const sold = await db(env, 'gift/create', { now: now - 20 * D, amount: 250, paid: 250, look: 'carbone', toName: 'Karim', sender: 'Sofia', delivery: 'moi', buyer: { firstName: 'Sofia', lastName: 'Haddad', email: 'sofia@example.com' }, source: 'atelier', note: 'payée par carte au comptoir' });
   await db(env, 'gift/use', { now: now - 6 * D, code: sold.row.code, amount: 120, ref: 'demo-use', by: 'Karim', where: 'à l’atelier' });
   await db(env, 'promo/save', { now, code: 'VIP-HIVER', label: 'Offre membres hiver', percent: 20, starts: day, ends: addDays(day, 20), members: true });
-  // « Réseaux »: Metricool linked (a fake planner: the videos of the next days, one posted twice)
-  await db(env, 'social/settings', { set: { mcToken: metricool.token, mcUser: '5835902', mcBlog: '7498375', perDay: 3 } });
-  const post = (id, date, time, text, type = 'REEL', status = 'PENDING') => ({ id, publicationDate: { dateTime: `${date}T${time}:00` }, text, providers: [{ network: 'instagram', status }, ...(type === 'STORY' ? [] : [{ network: 'tiktok', status }])], media: [`https://cdn.test/${text.length}.mp4`], instagramData: { type } });
-  metricool.posts = [
-    post(1, day, '10:00', 'BMW E36 : les vitres teintées en 60 secondes', 'REEL', 'PUBLISHED'),
-    post(2, day, '12:00', 'Quiz : 5 %, 20 % ou 35 % ? Devine la teinte'),
-    post(3, day, '18:30', 'Audi TT : le reflet parfait sur la lunette'),
-    post(4, day, '19:00', 'Story : la voiture du jour', 'STORY'),
-    post(5, addDays(day, 1), '10:00', 'Nissan Z : avant / après'),
-    post(6, addDays(day, 1), '10:10', 'Nissan Z : avant / après'),
-    post(7, addDays(day, 2), '12:00', 'Le film nano-céramique, c’est quoi ?'),
-  ];
+  // « Réseaux »: the videos of today and tomorrow, at every step
+  const item = (date, slot, format, status, title) => db(env, 'social/item/save', { now, item: { date, slot, format, status, title } });
+  await item(day, '10:00', 'reel', 'publie', 'BMW E36 : les vitres teintées en 60 secondes');
+  await item(day, '12:00', 'reel', 'programme', 'Quiz : 5 %, 20 % ou 35 % ? Devine la teinte');
+  await item(day, '18:00', 'reel', 'monte', 'Audi TT : le reflet parfait sur la lunette');
+  await item(day, '', 'story', 'idee', 'La voiture du jour');
+  await item(addDays(day, 1), '10:00', 'reel', 'tourne', 'Nissan Z : avant / après');
   console.log('demo: quotes, an appointment now, the next ones, Premium members, gift cards');
 }

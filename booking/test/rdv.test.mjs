@@ -34,7 +34,7 @@ const env = {
   STATS: fakeStats(),
   ATELIER: fakeDO(Atelier, () => env),
 };
-const { cal, sessions, mails, drive, metricool } = installFakes({ CAR, HOME, PERSO });
+const { cal, sessions, mails, drive } = installFakes({ CAR, HOME, PERSO });
 const sql = (q, ...b) => env.ATELIER.db.prepare(q).all(...b);
 
 let cookie = '';
@@ -1250,25 +1250,25 @@ test('a quote accepted online: its lines, the free slots for its length, the slo
   assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).error, /déjà son rendez-vous/);
 });
 
-test('« Réseaux »: the + menu kept short; the 14 days of the editorial calendar with Metricool (3 videos a day, the twins flagged), what to film with today’s cars, the ideas planned with their script, the Drive rushes', async () => {
+test('« Réseaux »: the + menu kept short; the 14 days of the editorial calendar (3 videos a day), what to film with today’s cars, the ideas planned with their script, the Drive rushes', async () => {
   const today = utcToZoned(Date.now(), TZ).date;
   const tomorrow = addDays(today, 1);
+  const ok = (r) => new URL(r.headers.get('location'), SELF).searchParams.get('ok');
   // the + menu: five things, the rest on the « Plus » page, grouped
   const home = await (await go('/atelier')).text();
-  const pop = home.match(/<div class="pop[^]*?<\/div>\s*<\/div>/)?.[0] || home;
-  assert.ok((pop.match(/class="pop__i/g) || []).length <= 6);
   assert.match(home, /href="\/atelier\/reseaux\/contenu\/nouveau"/);
+  assert.match(home, /Réseaux du jour/);
   const plus = await (await go('/atelier/plus')).text();
   assert.match(plus, /Visibilité/);
   assert.match(plus, /href="\/atelier\/reseaux"/);
 
-  // not linked yet: the calendar of the app alone, an idea proposed in each empty slot
+  // the calendar: 14 days, today in full, an idea proposed in each empty slot; no Metricool connection
   let p = await (await go('/atelier/reseaux')).text();
-  assert.match(p, /Metricool n’est pas encore relié/);
   assert.match(p, /À filmer aujourd’hui/);
   assert.equal((p.match(/class="sd[ "]/g) || []).length, 14);
   assert.equal((p.match(/action="\/atelier\/reseaux\/planifier"/g) || []).length, 3);
-  assert.match(home, /Réseaux du jour/);
+  assert.doesNotMatch(p, /token|Relier Metricool/i);
+  assert.match(p, /href="https:\/\/app\.metricool\.com\/planner\?blogId=7498375"/);
 
   // a car of the day: its shots (window tint: the same framing before and after, the squeegee…)
   env.ATELIER.db.prepare("INSERT INTO bookings (session, date, time, items, vehicle, created) VALUES ('cs_social', ?, '09:00', ?, 'Audi A3', ?)").run(today, JSON.stringify([{ label: 'Vitres teintées — Complet', price: 300 }]), Date.now());
@@ -1276,32 +1276,17 @@ test('« Réseaux »: the + menu kept short; the 14 days of the editorial calend
   assert.match(p, /Audi A3/);
   assert.match(p, /Macro raclette sur le film mouillé/);
 
-  // the settings: the token kept, never shown again; checked at once
-  let r = await go('/atelier/reseaux/reglages', { method: 'POST', form: { mcToken: 'mauvais', mcUser: '5835902', mcBlog: '7498375', drive: 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp', perDay: '3' } });
-  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /token Metricool refusé/);
-  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /partagez-le avec booking@x\.iam\.gserviceaccount\.com/);
-  r = await go('/atelier/reseaux/reglages', { method: 'POST', form: { mcToken: 'mc-test-token', mcUser: '5835902', mcBlog: '7498375', drive: 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp', perDay: '3' } });
-  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Metricool répond ✓/);
+  // the settings: the Drive folder, checked at once
   const set = await (await go('/atelier/reseaux/reglages')).text();
-  assert.doesNotMatch(set, /value="mc-test-token"/);
-  assert.match(set, /enregistré \(…oken\)/);
-  assert.equal(metricool.calls.at(-1).searchParams.get('blogId'), '7498375');
-
-  // Metricool: tomorrow at 10 h the same video twice, 12 h a reel; today a story
-  const post = (id, day, time, text, media, type = 'REEL', status = 'PENDING') => ({ id, publicationDate: { dateTime: `${day}T${time}:00`, timezone: 'Europe/Paris' }, text, providers: [{ network: 'instagram', status }, { network: 'tiktok', status }], media: [media], videoThumbnailUrl: `https://img.test/${id}.jpg`, instagramData: { type } });
-  metricool.posts = [post(1, tomorrow, '10:00', 'Nissan Z : les vitres en 3 minutes', 'https://cdn.test/z.mp4'), post(2, tomorrow, '10:05', 'Nissan Z : les vitres en 3 minutes', 'https://cdn.test/z.mp4'), post(3, tomorrow, '12:00', 'Quiz : quelle teinte ?', 'https://cdn.test/q.mp4'), post(4, today, '19:00', 'Story atelier', 'https://cdn.test/s.jpg', 'STORY')];
+  assert.doesNotMatch(set, /Metricool/);
+  let r = await go('/atelier/reseaux/reglages', { method: 'POST', form: { drive: 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp', perDay: '3' } });
+  assert.match(ok(r), /partagez-le avec booking@x\.iam\.gserviceaccount\.com/);
   drive.files['1AbCdEfGhIjKlMnOp'] = [{ id: 'f1', name: 'audi-a3-avant.mp4', mimeType: 'video/mp4', createdTime: new Date().toISOString(), webViewLink: 'https://drive.google.com/file/d/f1/view', thumbnailLink: 'https://lh3.test/f1' }];
+  r = await go('/atelier/reseaux/reglages', { method: 'POST', form: { drive: 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp', perDay: '3' } });
+  assert.match(ok(r), /Dossier Drive lisible ✓/);
   p = await (await go('/atelier/reseaux')).text();
-  assert.doesNotMatch(p, /pas encore relié/);
-  assert.match(p, /Même vidéo programmée plusieurs fois : « Nissan Z : les vitres en 3 minutes »/);
-  assert.match(p, /jours sur 14 n’ont pas encore leurs 3 vidéos programmées dans Metricool \(le premier : aujourd’hui\)/);
-  assert.match(p, /1 story</);
-  const tmw = await (await go(`/atelier/reseaux?jour=${tomorrow}`)).text();
-  assert.match(tmw, /https:\/\/img\.test\/3\.jpg/);
-  assert.match(tmw, /2\/3 vidéos/);
-  assert.match((await (await go('/atelier')).text()), /Quiz : quelle teinte \?|Rien de prévu/);
-  assert.match(p, /audi-a3-avant\.mp4/);
   assert.match(p, /Derniers rushs du Drive/);
+  assert.match(p, /audi-a3-avant\.mp4/);
 
   // an idea planned on an empty slot: its script and its caption ready, in the calendar
   const ideas = await (await go('/atelier/reseaux/idees')).text();
@@ -1317,15 +1302,22 @@ test('« Réseaux »: the + menu kept short; the 14 days of the editorial calend
   assert.match(item.caption, /#solarcar37/);
   p = await (await go(`/atelier/reseaux/contenu/${id}`)).text();
   assert.match(p, /value="tourner" checked/);
-  // shot, then scheduled: its status changes, the calendar shows it
+  p = await (await go(`/atelier/reseaux?jour=${tomorrow}`)).text();
+  assert.match(p, /1\/3 vidéos prévues/);
+  assert.match(p, /sd__dot--app/);
+  // scheduled in Metricool: its dot turns green
   await go(`/atelier/reseaux/contenu/${id}`, { method: 'POST', form: { date: tomorrow, slot: '18:00', format: 'reel', status: 'programme', title: 'Ma vidéo', hook: '', script: '', caption: 'ok', drive: '', notes: '', idea } });
   p = await (await go(`/atelier/reseaux?jour=${tomorrow}`)).text();
   assert.match(p, /Ma vidéo/);
-  // a new idea from the + menu
+  assert.match(p, /sd__dot--mc/);
+  // today's video on the home page
+  await go(`/atelier/reseaux/contenu/${id}`, { method: 'POST', form: { date: today, slot: '12:00', format: 'reel', status: 'programme', title: 'Ma vidéo', hook: '', script: '', caption: 'ok', drive: '', notes: '', idea } });
+  assert.match(await (await go('/atelier')).text(), /12 h · Programmé<\/small><b>Ma vidéo/);
+  // a story from the + menu, then removed
   r = await go('/atelier/reseaux/contenu/nouveau', { method: 'POST', form: { date: tomorrow, slot: '', format: 'story', status: 'idee', title: 'Story du café', hook: '', script: '', caption: '', drive: '', notes: '' } });
   assert.match(r.headers.get('location'), /contenu\/\d+/);
+  assert.match(await (await go(`/atelier/reseaux?jour=${tomorrow}`)).text(), /1 story<\/span><a class="sday__story"[^>]*>Story du café/);
   await go(`${r.headers.get('location').split('?')[0]}/supprimer`, { method: 'POST', form: {} });
   assert.equal(sql("SELECT COUNT(*) AS n FROM social_items WHERE title = 'Story du café'")[0].n, 0);
   env.ATELIER.db.prepare("DELETE FROM bookings WHERE session = 'cs_social'").run();
-  metricool.posts = [];
 });

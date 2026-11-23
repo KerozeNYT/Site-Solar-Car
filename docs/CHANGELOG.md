@@ -1,15 +1,14 @@
 # Journal des changements
 
-## Réseaux sociaux : calendrier éditorial avec Metricool ; menu « + » rangé (23 novembre 2026)
+## Réseaux sociaux : calendrier éditorial ; menu « + » rangé (23 novembre 2026)
 
 - **Menu « + » raccourci** à 5 entrées (RDV, devis, client, dépôt, idée de vidéo) et « Tout le reste » ;
   la page « Plus » est rangée par thème (Clients et partenaires, Argent, Visibilité, Outils).
 - **Onglet « Réseaux sociaux »** pour le rythme de 3 vidéos par jour aux meilleurs horaires (10 h la
   transformation, 12 h le conseil ou le jeu, 18 h l'atelier) :
-  - **calendrier des 14 jours** : un point par créneau (vert programmé dans Metricool, or en
-    préparation, vide), le détail du jour avec les vignettes Metricool, Instagram et TikTok, les stories ;
-  - **alertes** : une même vidéo programmée plusieurs fois (elle ne compte qu'une fois), les jours sans
-    leurs 3 vidéos ;
+  - **calendrier des 14 jours** : un point par créneau (or en préparation, vert programmé, vert pâle
+    publié, vide), le détail du jour avec ses vidéos et ses stories ; les vidéos se programment toujours
+    dans Metricool (bouton direct), sans liaison automatique (l'API Metricool demande l'offre Advanced) ;
   - **chaque créneau vide propose une idée** du bon thème, pas déjà prise dans la semaine : « Planifier
     cette idée » la met au calendrier avec son script plan par plan et sa légende (hashtags compris) ;
   - **« À filmer aujourd'hui »** : pour chaque voiture du jour, les plans à prendre selon la prestation
@@ -19,9 +18,8 @@
     « Ce qui marche en ce moment » : les règles et formats qui marchent sur les réels ;
   - **fiche d'un contenu** : jour, créneau, format (réel, story, publication, carrousel), où il en est
     (idée → à tourner → tourné → monté → programmé → publié), script, légende, lien Drive ;
-  - **réglages** : le token API Metricool (jamais réaffiché), le lien du dossier Drive des rushs (les
-    derniers fichiers s'affichent une fois le dossier partagé avec le compte de service), le nombre de
-    vidéos par jour.
+  - **réglages** : le lien du dossier Drive des rushs (les derniers fichiers s'affichent une fois le
+    dossier partagé avec le compte de service), le nombre de vidéos par jour.
 - **Accueil** : carte « Réseaux du jour » (les 3 vidéos du jour et les voitures à filmer).
 
 ## Pros : deux formules, Revente et Apporteur ; véhicules vendus ; RDV venus des réseaux (22 novembre 2026)
