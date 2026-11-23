@@ -164,7 +164,8 @@ export function withExtra(q, extra = []) {
       label: String(x?.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
       detail: String(x?.detail ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
       price: Math.max(0, Math.round((Number(String(x?.price ?? '').replace(',', '.')) || 0) * 100) / 100),
-      minutes: Math.max(15, Math.min(600, Math.round(Number(x?.minutes) || 60))),
+      // (up to 5 working days: a job of several days set at the workshop)
+      minutes: Math.max(15, Math.min(2400, Math.round(Number(x?.minutes) || 60))),
     }))
     .filter((x) => x.label)
     .slice(0, 6);
@@ -333,7 +334,7 @@ export function quoteDeposit(d, total) {
 export const depositName = (q, amount) => (Math.abs((Number(amount) || 0) - Math.round(q.total * bookingRules.depositRate * 100) / 100) < 0.02 ? `acompte ${Math.round(bookingRules.depositRate * 100)} %` : 'acompte');
 
 /** "2 h 30", "45 min" */
-export const formatDuration = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
+export const formatDuration = (m) => (m > 480 && m % 480 === 0 ? `${m / 480} jours` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
 
 /** "81 €", "72,50 €" */
 export const formatEuros = (n) =>

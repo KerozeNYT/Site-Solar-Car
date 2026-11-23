@@ -1200,7 +1200,7 @@ export class Atelier {
     if (!o) delete d.offer;
     else {
       const raw = String(o.acompte ?? '').replace(/\s|€/g, '').replace(',', '.');
-      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(600, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
+      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(2400, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
     }
     this.run('UPDATE requests SET devis = ?, amount = ? WHERE id = ?', JSON.stringify(d), o ? d.offer.unit : r.amount, r.id);
     return d.offer || null;
@@ -1601,7 +1601,7 @@ export class Atelier {
           if (!label) return { ok: false, error: 'Écrivez la prestation ajoutée.' };
           if (!(price >= 0) || price > 20000) return { ok: false, error: 'Prix à vérifier.' };
           if (items.filter((i) => i.added).length >= 12) return { ok: false, error: 'Trop de prestations ajoutées.' };
-          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(600, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
+          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(2400, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
         }
         let removed = null;
         if (b.remove != null) {

@@ -1,5 +1,16 @@
 # Journal des changements
 
+## Garder une voiture plusieurs jours : « 2 jours », « 3 jours »… (23 novembre 2026)
+
+- Dans « Durée » (autres prestations de « Nouveau RDV », réservation en ligne d'un prix convenu) :
+  après « 8 h (1 journée) », **« 2 jours », « 3 jours », « 4 jours », « 5 jours »**. Ce sont des jours
+  ouvrés de 8 h à 17 h, à partir du jour et de l'heure choisis ; le week-end et les jours fériés
+  sont sautés (un jeudi pour 3 jours : jeudi, vendredi, lundi jusqu'à 17 h).
+- L'agenda est bloqué sur toute la période (plus de créneau en ligne ces jours-là), la voiture
+  apparaît chaque jour dans « Ma journée », l'écran du bureau et l'accueil avec « jour 2/3 », et
+  l'e-mail du client indique « 8 h 00 → lundi 7 décembre, 17 h 00 ».
+- Les durées de 8 h 15 à 10 h, qui ne tenaient pas dans une journée, sont retirées de la liste.
+
 ## Nouveau RDV : l'acompte au choix ; « Durée » pour les autres prestations (23 novembre 2026)
 
 - Paiement **« Acompte en ligne »** : sous le choix, **« 30 % du total »** (calculé tout seul) ou

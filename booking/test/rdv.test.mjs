@@ -1473,3 +1473,32 @@ test('« Nouveau RDV »: the deposit asked online, 30 % or the amount chosen (th
   const pct = await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ acompte_choix: 'pct', acompte: '100' }) })).json();
   assert.match(pct.html, /Acompte en ligne \(30 %\)<\/span><b>104,70\s€/);
 });
+
+test('a job of several days (« Durée » 3 jours): its working days held in the calendar (the weekend skipped), shown on each day, the e-mail « → … »', async () => {
+  // a Thursday well ahead: Thursday, Friday, then Monday
+  let thu = addDays(day, 42);
+  while (new Date(`${thu}T12:00:00Z`).getUTCDay() !== 4) thu = addDays(thu, 1);
+  const mon = addDays(thu, 4);
+  const page = await (await go('/atelier/rdv/nouveau')).text();
+  assert.match(page, /<option value="480">8 h \(1 journée\)<\/option>/);
+  assert.match(page, /<option value="1440">3 jours<\/option>/);
+  const f = form({ vt_formule: '', x_preset: '', x_label: 'Covering complet', x_prix: '1800', x_min: '1440', date: thu, heure: '08:00', email: 'covering@example.com', tel: '06 55 44 33 22', prenom: 'Lucas', nom: 'Martin', mode: 'none', note: '' });
+  const recap = await (await go('/atelier/rdv/prix', { method: 'POST', form: f })).json();
+  assert.equal(recap.minutes, 1440);
+  assert.match(recap.html, /Total · 3 jours/);
+  mails.length = 0;
+  const res = await go('/atelier/rdv/nouveau', { method: 'POST', form: f });
+  assert.equal(res.status, 303);
+  const ev = cal[CAR].find((e) => /Covering complet/.test(e.summary || '') && e.start.dateTime.startsWith(thu));
+  assert.ok(ev, 'the event');
+  assert.equal(utcToZoned(Date.parse(ev.end.dateTime), TZ).date, mon);
+  assert.equal(utcToZoned(Date.parse(ev.end.dateTime), TZ).time, '17:00');
+  // the client's e-mail: from Thursday 8 h to Monday 17 h
+  assert.match(mails.find((m) => m.to[0] === 'covering@example.com').html, /8\sh\s00 → lundi\s\d+\s\S+,\s17\sh\s00/);
+  // « Ma journée » on the Friday and the Monday: the car, day 2/3 and 3/3
+  assert.match(await (await go(`/atelier/journee?date=${addDays(thu, 1)}`)).text(), /Covering complet[^<]*(<\/p>)?[^]*?jour 2\/3/);
+  assert.match(await (await go(`/atelier/journee?date=${mon}`)).text(), /Covering complet[^]*?jour 3\/3/);
+  // nothing free online on those days for a 2 h job, Friday is taken
+  const sl = await (await worker.fetch(new Request(`${SELF}/api/creneaux?date=${addDays(thu, 1)}&minutes=120`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json().catch(() => null);
+  if (sl?.slots) assert.equal((sl.slots.find((x) => x.date === addDays(thu, 1))?.times || []).length, 0);
+});

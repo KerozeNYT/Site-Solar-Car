@@ -83,7 +83,9 @@ ${kicker ? `<p style="margin:18px 0 0;font-size:12px;font-weight:700;letter-spac
 <tr><td style="background:#f7f4ee;border-radius:0 0 22px 22px;padding:20px 30px;color:#77736b;font-size:12px;line-height:1.6"><b style="color:#3b3833">${esc(B.name)}</b> · ${esc(address)}<br><a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#77736b;text-decoration:none">${keep(B.phone)}</a> · <a href="${esc(B.siteUrl)}" style="color:#9a7a2c;text-decoration:none">${esc(String(B.siteUrl).replace(/^https?:\/\//, ''))}</a></td></tr>
 </table></td></tr></table></body></html>`;
 /** the day and the time of the appointment, for the band */
-const bandWhen = (date, time, end) => ({ big: esc(capFr(dayLabel(date))), sub: `${keep(hour(time))}${end ? ` – ${keep(endOf(end))}` : ''}` });
+// (a job of several days: up to its last day, « → mercredi 2 décembre, 17 h 00 »)
+const lastDay = (end) => new Intl.DateTimeFormat('fr-FR', { timeZone: R.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(end - 1)).split('/').reverse().join('-');
+const bandWhen = (date, time, end) => ({ big: esc(capFr(dayLabel(date))), sub: `${keep(hour(time))}${end ? (lastDay(end) !== date ? ` → ${keep(dayLabel(lastDay(end)).replace(/ \d{4}$/, ''))}, ${keep(endOf(end))}` : ` – ${keep(endOf(end))}`) : ''}` });
 /** a section title in the body */
 const h2 = (t) => `<p style="margin:26px 0 8px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9a7a2c">${esc(t)}</p>`;
 /** the services, each with its price on the right */

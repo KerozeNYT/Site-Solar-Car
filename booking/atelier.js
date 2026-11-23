@@ -722,9 +722,9 @@ const guessMinutes = (s) => {
   if (/feux/.test(t)) return 90;
   return 120;
 };
-const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480];
+const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 960, 1440, 1920, 2400];
 /** the price agreed: the service, the price, the appointment's length, the deposit */
-const offerFields = (r, offer) => `<div class="row"><div><label for="o-label">Prestation convenue</label><input id="o-label" name="offre_label" value="${esc(offer?.label || r.services || '')}" placeholder="ex. Vitres teintées arrière — utilitaire"></div><div><label for="o-duree">Durée du rendez-vous</label><select id="o-duree" name="offre_duree">${LENGTHS.map((m) => `<option value="${m}"${(offer?.minutes || guessMinutes(r.services)) === m ? ' selected' : ''}>${esc(formatDuration(m))}</option>`).join('')}</select></div></div>
+const offerFields = (r, offer) => `<div class="row"><div><label for="o-label">Prestation convenue</label><input id="o-label" name="offre_label" value="${esc(offer?.label || r.services || '')}" placeholder="ex. Vitres teintées arrière — utilitaire"></div><div><label for="o-duree">Durée du rendez-vous</label><select id="o-duree" name="offre_duree">${LENGTHS.map((m) => `<option value="${m}"${(offer?.minutes || guessMinutes(r.services)) === m ? ' selected' : ''}>${esc(m === 480 ? '8 h (1 journée)' : formatDuration(m))}</option>`).join('')}</select></div></div>
 <label for="o-acompte">Acompte (€, facultatif)</label><input id="o-acompte" name="offre_acompte" inputmode="decimal" value="${esc(offer?.acompte ? String(offer.acompte).replace('.', ',') : '')}" placeholder="vide : ${Math.round(R.depositRate * 100)} % du prix">`;
 /** « Réservation en ligne »: open (the link to copy for a text message), or to open */
 function offerCard(r, offer, link) {
@@ -1185,7 +1185,28 @@ async function calendarBookings(env, from, to) {
       const b = known[e.extendedProperties?.private?.session] || null;
       return { at, end, event: e, b };
     })
+    // a job of several days: on each working day it covers (« jour 2/3 »)
+    .flatMap((x) => {
+      const parts = spread(Date.parse(x.event.start.dateTime), Date.parse(x.event.end.dateTime));
+      return parts.map(([s, e], k) => (parts.length > 1 ? { ...x, at: paris(s), end: paris(e), part: `jour ${k + 1}/${parts.length}` } : x));
+    })
+    .filter((x) => x.at.date >= from && x.at.date <= to)
     .sort((x, y) => (x.at.date + x.at.time < y.at.date + y.at.time ? -1 : 1));
+}
+/** [start, end] cut into its working days (a job of 3 days: 3 pieces, the weekend skipped) */
+function spread(start, end) {
+  const first = paris(start).date;
+  const last = paris(end - 1).date;
+  if (first === last) return [[start, end]];
+  const open = R.periods[0][0];
+  const close = R.periods[R.periods.length - 1][1];
+  const out = [];
+  for (let d = first; d <= last && out.length < 40; d = addDays(d, 1)) {
+    const s = d === first ? start : zonedToUtc(d, open, R.timeZone);
+    const e = d === last ? end : zonedToUtc(d, close, R.timeZone);
+    if (e > s && R.days.includes(((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1)) out.push([s, e]);
+  }
+  return out.length ? out : [[start, end]];
 }
 
 /** once: the bookings made before the client file existed, read back from the calendar and Stripe */
@@ -1225,7 +1246,7 @@ const itemsOf = (b) => {
     return [];
   }
 };
-const what = (x) => (x.b ? itemsOf(x.b).map((i) => i.label).join(' + ') : (x.event.summary || '').replace(/^RDV\s+/, '').replace(/\s+—\s+[^—]+$/, ''));
+const what = (x) => `${x.b ? itemsOf(x.b).map((i) => i.label).join(' + ') : (x.event.summary || '').replace(/^RDV\s+/, '').replace(/\s+—\s+[^—]+$/, '')}${x.part ? ` · ${x.part}` : ''}`;
 
 function apptRow(x, { withDate = true } = {}) {
   const b = x.b;
@@ -1268,7 +1289,13 @@ async function agenda(env, from, to) {
       // a car dropped off: shown, never an appointment (worker.js, DROP_OFF)
       const depot = DROP_OFF.test(e.summary || '');
       return { start, end, date: at.date, time: at.time, endTime: paris(end).time, allDay, title: parts.join(' — '), who, hold, online, depot, b, id: e.id };
-    });
+    })
+    // a job of several days (« 3 jours »): one entry on each working day it covers, « jour 2/3 »
+    .flatMap((x) => {
+      const parts = x.allDay ? [[x.start, x.end]] : spread(x.start, x.end);
+      return parts.length > 1 ? parts.map(([s, e], k) => ({ ...x, start: s, end: e, date: paris(s).date, time: paris(s).time, endTime: paris(e).time, part: `jour ${k + 1}/${parts.length}`, title: `${x.title} (jour ${k + 1}/${parts.length})` })) : [x];
+    })
+    .filter((y) => y.date >= from && y.date <= to);
 }
 
 // ---------------------------------------------------------------- Accueil
@@ -1711,7 +1738,9 @@ function draftNote(b, p) {
 }
 
 /** the lengths of a service typed at the workshop: every quarter of an hour, up to 10 h */
-const DURATIONS = Array.from({ length: 40 }, (_, k) => (k + 1) * 15);
+const DURATIONS = [...Array.from({ length: 32 }, (_, k) => (k + 1) * 15), 960, 1440, 1920, 2400];
+/** a length as chosen: « 8 h (1 journée) », « 3 jours » (working days, from the morning) */
+const durationLabel = (m) => (m === 480 ? '8 h (1 journée)' : formatDuration(m));
 function recapHtml(p, mode) {
   if (!p || p.error || !p.items?.length) return `<p class="empty">${esc(p?.error || 'Choisissez les prestations : le total s’affiche ici.')}</p>`;
   return `<ul class="recap">${p.items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>
@@ -1749,7 +1778,7 @@ async function bookingForm(env, url, now, values = null, error = '') {
   const field = (n, label, attrs = '', d = '') => `<div><label for="r-${n}">${label}</label><input id="r-${n}" name="${n}" value="${v(n, d)}" ${attrs}></div>`;
   const extras = Array.from({ length: EXTRA_ROWS }, (_, i) => {
     const pre = f.getAll('x_preset')[i] || '';
-    return `<div class="xrow"><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt(DURATIONS.map((m) => [m, formatDuration(m)]), f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
+    return `<div class="xrow"><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt(DURATIONS.map((m) => [m, durationLabel(m)]), f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
   }).join('');
   const b = values ? bookingOf(values) : null;
   const price = b ? await bookingPrice(env, b, now) : null;
@@ -1784,7 +1813,7 @@ ${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le de
 <h3>Feux teintés (vinyle fumé)</h3>
 <div><select name="feux" aria-label="Feux teintés">${opt(lightsBooking.pairs.map((x) => [x.id, `${x.label} · ${eur(lightsBooking.material.perPair.max * x.count)}`]), f.get('feux') || '', '— Pas de feux —')}</select></div>
 <h3>Autres prestations</h3>
-<p class="dim" style="margin:-4px 0 10px">Choisissez dans la liste (prix et durée se remplissent, modifiables) ou écrivez la vôtre. Les prestations sur devis : tapez le prix convenu. La durée sert à trouver un créneau assez long dans l’agenda.</p>
+<p class="dim" style="margin:-4px 0 10px">Choisissez dans la liste (prix et durée se remplissent, modifiables) ou écrivez la vôtre. Les prestations sur devis : tapez le prix convenu. La durée sert à trouver un créneau assez long dans l’agenda ; pour garder la voiture plusieurs jours : « 2 jours », « 3 jours »… (jours ouvrés, de 8 h à 17 h, à partir du jour choisi).</p>
 <div class="xhead" aria-hidden="true"><span>Prestation</span><span>Libellé</span><span>Prix</span><span>Durée</span></div>
 ${extras}</section>
 
@@ -2921,7 +2950,7 @@ async function dayPage(env, url, now) {
     const time = `<div class="dayrdv__time"><b>${esc(hour(x.at.time))}</b><small>${esc(hour(x.end.time))}</small></div>`;
     if (!b) {
       const depot = DROP_OFF.test(x.event.summary || '');
-      return `<article class="dayrdv${depot ? ' dayrdv--depot' : ' dayrdv--free'}">${time}<div class="dayrdv__main"><h3>${esc(x.event.summary || 'Rendez-vous')}</h3><p class="dim">${depot ? 'Dépôt de véhicule' : 'Écrit dans l’agenda Google'}</p></div></article>`;
+      return `<article class="dayrdv${depot ? ' dayrdv--depot' : ' dayrdv--free'}">${time}<div class="dayrdv__main"><h3>${esc(x.event.summary || 'Rendez-vous')}${x.part ? ` · ${esc(x.part)}` : ''}</h3><p class="dim">${depot ? 'Dépôt de véhicule' : 'Écrit dans l’agenda Google'}</p></div></article>`;
     }
     const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
     const ph = files[b.session] || [];
@@ -2931,7 +2960,7 @@ async function dayPage(env, url, now) {
     return `<article class="dayrdv stage--${esc(b.stage || 'attendu')}">${time}<div class="dayrdv__main">
 <h3><a href="${href}">${esc(name(b))}</a>${b.company ? ` <small class="dayrdv__co">${esc(b.company)}</small>` : ''} <span class="tag ${b.stage === 'rendu' ? 'tag--off' : b.stage === 'pret' ? 'tag--ok' : b.stage ? 'tag--warn' : ''}">${esc(STAGE_LABEL[b.stage] || 'Attendu')}</span></h3>
 <p><b>${esc(b.vehicle || 'Véhicule')}</b>${b.phone ? ` · <a href="tel:${esc(tel(b.phone))}">${esc(b.phone)}</a>` : ''}</p>
-<p class="dim">${esc(itemsOf(b).map((i) => i.label).join(' + '))}</p>
+<p class="dim">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${x.part ? ` · <b class="dayrdv__part">${esc(x.part)}</b>` : ''}</p>
 <p class="dayrdv__money">Total ${eur(b.total)} · réglé ${eur(b.paid)} · ${due ? `<b>reste ${eur(due)}</b>` : '<b class="ok">tout est réglé</b>'}</p>
 ${stageForm(b, `/atelier/journee?date=${date}`)}
 <div class="btns dayrdv__docs"><a class="btn ghost small" href="${href}/etat">${ico('doc')} État des lieux${ci ? ' ✓' : ''}</a><a class="btn ghost small" href="${href}#photos">${ico('camera')} Photos${ph.length ? ` (${ph.length})` : ''}</a>${tinted(b) ? `<a class="btn ghost small" href="${href}/certificat">${ico('star')} Certificat${cert ? ' ✓' : ''}</a>` : ''}${due ? `<a class="btn small" href="${href}#encaisser">${ico('euro')} Encaisser ${eur(due)}</a>` : ''}</div>
