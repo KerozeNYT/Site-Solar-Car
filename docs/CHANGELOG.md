@@ -1,5 +1,23 @@
 # Journal des changements
 
+## Audit de l'atelier, 2e lot : les pages de tous les jours plus courtes (23 novembre 2026)
+
+- **Nouveau RDV** : intro d'une ligne ; « Rendez-vous pris… » reprend le dernier choix de l'appareil ;
+  un client choisi se résume en une carte (nom, téléphone, e-mail, « Modifier la fiche ») au lieu de
+  8 champs ; une seule ligne « Autre prestation » et « + Ajouter une prestation » ; la couleur du film
+  irisé n'apparaît qu'avec un pare-brise ; sur téléphone, une barre en bas avec le **total** et
+  **« Enregistrer »** toujours à portée de pouce.
+- **Page d'un devis sur téléphone** : la discussion et « Répondre » d'abord, le reste ensuite ; un
+  bouton **« Appeler »** en haut.
+- **Fiche client** : « Appeler », « SMS », « Nouveau RDV », « Nouveau devis » en haut, puis les RDV et
+  les devis ; le formulaire de la fiche est replié (« Modifier la fiche »).
+- **Fichier clients** : la recherche en premier ; filtres, import et export repliés ; numéros sur une
+  ligne.
+- **Idées et scripts** : chaque idée repliée (titre et accroche), « Script, plans à filmer, légende »
+  à ouvrir : la page passe de 18 000 à 8 000 px.
+- **Rédiger le devis** : la première ligne reprend la demande et le prix déjà donné.
+- Accueil : les montants du mois une seule fois (plus de deux « reste à encaisser » différents).
+
 ## Audit de l'atelier, 1er lot : bugs et gestes du quotidien (23 novembre 2026)
 
 - **Encaisser en un geste** depuis « Ma journée » et l'accueil (« En ce moment ») : « Encaisser 224 € »

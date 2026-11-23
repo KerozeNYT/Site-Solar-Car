@@ -526,6 +526,14 @@ html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.
 .quickpay{margin-top:12px}.quickpay>summary{list-style:none;cursor:pointer}.quickpay>summary::-webkit-details-marker{display:none}.quickpay[open]>summary{display:none}
 .quickpay__f{padding:14px;border-radius:16px;border:1px solid rgba(var(--gold-rgb),.45);background:rgba(var(--gold-rgb),.06)}.quickpay__how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}.quickpay__how button{min-height:52px;font-size:15px}
 .now__act{margin-top:12px}.now__act .stages{margin:0}
+.xrow[data-xhidden]{display:none}[data-addrow]{margin:2px 0 4px}
+html.js #rdv:has(select[name=pb_film] option[value=""]:checked) .pbcolor{visibility:hidden}
+#rdv-client.is-picked .kindbox,#rdv-client.is-picked>.row{display:none}.picked-client__edit{margin-top:10px}
+.rdvbar{display:none}
+@media (max-width:1000px){html.js .rdvbar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 18px;border-radius:20px;background:rgba(12,13,16,.92);border:1px solid rgba(var(--gold-rgb),.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 18px 40px -18px rgba(0,0,0,.9)}.rdvbar span{display:flex;flex-direction:column;line-height:1.15}.rdvbar small{font-size:11px;color:var(--dim)}.rdvbar b{font-size:19px;color:var(--gold-2)}.rdvbar button{min-height:46px}#rdv{padding-bottom:80px}}
+.qhead__call{display:none!important;margin-left:auto}
+.idea__more>summary{cursor:pointer;font-weight:600;color:var(--gold-2);margin:0 0 4px}.idea__more[open]>summary{margin-bottom:12px}
+td a[href^="tel:"]{white-space:nowrap}
 .dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
 @media (max-width:760px){.soc__slots{grid-template-columns:minmax(0,1fr);gap:6px}.soc__s{flex-direction:row;align-items:baseline;gap:10px}.soc__s small{flex:none;width:92px}.sstrip{grid-template-columns:repeat(7,minmax(0,1fr))}.sday{grid-template-columns:minmax(0,1fr)}.sday__d{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}.seg--6{grid-template-columns:repeat(3,minmax(0,1fr))}.ideas{grid-template-columns:minmax(0,1fr)}}
@@ -547,7 +555,7 @@ html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.
 .login form{text-align:left}.login .lead{text-align:center;margin-left:auto;margin-right:auto}
 
 @media (max-width:1100px){.pipe{grid-template-columns:repeat(3,minmax(0,1fr))}.hero,.two{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}.dgrid>aside{order:-1}
+@media (max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}.qhead__call{display:inline-flex!important}
   .week{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -22px;padding:0 22px 4px;scrollbar-width:none}.week::-webkit-scrollbar{display:none}.day{flex:0 0 46%;scroll-snap-align:start}}
 @media (max-width:640px){.row,.row3{grid-template-columns:minmax(0,1fr)}.hide-s{display:none}th,td{padding:10px 6px}.card{padding:17px;border-radius:20px}
   .q{grid-template-columns:1fr auto;padding:14px 14px 14px 18px}.q__n{display:none}.q__last{grid-column:1/3}.b{max-width:94%}
@@ -1058,6 +1066,8 @@ export const JS = String.raw`(function () {
         .then(function (j) {
           if (!j) return;
           recap.innerHTML = j.html;
+          var bt = d.querySelector('[data-bartotal]'), tt = recap.querySelector('.recap__tot b');
+          if (bt) bt.textContent = tt ? tt.textContent : '—';
           var note = el('note');
           if (note && note.hasAttribute('data-auto') && j.draft != null) note.value = j.draft;
           if (String(j.minutes) !== form.getAttribute('data-minutes')) { form.setAttribute('data-minutes', String(j.minutes)); lastSlots = ''; }
@@ -1326,6 +1336,27 @@ export const JS = String.raw`(function () {
     box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(function () { var i = box.querySelector('input'); if (i) i.focus({ preventScroll: true }); }, 350);
   });
+  // « Nouveau RDV »: one row of « Autre prestation », the next one on demand
+  d.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-addrow]');
+    if (!a) return;
+    var next = d.querySelector('.xrow[data-xhidden]');
+    if (next) { next.removeAttribute('data-xhidden'); var s0 = next.querySelector('select'); if (s0) s0.focus(); }
+    if (!d.querySelector('.xrow[data-xhidden]')) a.hidden = true;
+  });
+  // « Rendez-vous pris… »: the last one chosen on this device, ready (téléphone, Instagram…)
+  (function () {
+    var f = d.getElementById('rdv');
+    if (!f || f.querySelector('input[name=canal]:checked')) return;
+    var last = '';
+    try { last = localStorage.getItem('sc-canal') || ''; } catch (e) {}
+    var r = last && f.querySelector('input[name=canal][value="' + last.replace(/[^a-z]/g, '') + '"]');
+    if (r) r.checked = true;
+    f.addEventListener('submit', function () {
+      var c = f.querySelector('input[name=canal]:checked');
+      try { if (c) localStorage.setItem('sc-canal', c.value); } catch (e) {}
+    });
+  })();
   // « Nouveau RDV »: an existing client picked, the form filled (and the price redrawn); a pro
   // opens the form filled with its card and its code
   (function () {
@@ -1354,7 +1385,15 @@ export const JS = String.raw`(function () {
         });
         p.appendChild(row);
       }
+      var who = d.createElement('small');
+      who.textContent = [c.phone, c.email].filter(Boolean).join(' · ') || 'Pas de téléphone ni d’e-mail : complétez la fiche.';
+      p.insertBefore(who, p.children[1] || null);
+      var ed = d.createElement('button'); ed.type = 'button'; ed.className = 'ghost small picked-client__edit'; ed.textContent = 'Modifier la fiche';
+      ed.addEventListener('click', function () { var sec = d.getElementById('rdv-client'); if (sec) sec.classList.remove('is-picked'); ed.remove(); });
+      p.appendChild(ed);
       out.appendChild(p);
+      var sec = d.getElementById('rdv-client');
+      if (sec) sec.classList.add('is-picked');
       q.value = '';
       var m = d.getElementById('r-prenom');
       if (m) m.dispatchEvent(new Event('input', { bubbles: true }));

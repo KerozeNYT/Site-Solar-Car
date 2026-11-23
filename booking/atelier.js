@@ -803,7 +803,7 @@ ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le clie
     ['Montant', r.amount ? eur(r.amount) : ''],
   ].filter(([, v]) => v);
   const body = `<a class="crumb" href="/atelier/devis">${ico('back')} Tous les devis</a>
-<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>n°${r.id}</em></h1><span class="dim">${esc(who)} · ${esc([r.vehicle, r.services].filter(Boolean).join(' · '))}</span></div><span class="right">${statusTag(r.status)}</span></div>
+<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>n°${r.id}</em></h1><span class="dim">${esc(who)} · ${esc([r.vehicle, r.services].filter(Boolean).join(' · '))}</span></div><span class="right">${statusTag(r.status)}</span>${r.phone ? `<a class="btn small qhead__call" href="tel:${esc(tel(r.phone))}">${ico('phone')} Appeler</a>` : ''}</div>
 ${remindBox}<div class="dgrid"><div><section class="thread" aria-label="Discussion">${messages.map(bubble).join('')}</section>${composer}</div>
 <aside><section class="card"><h2>${ico('user')} ${esc(who)}</h2><div class="btns" style="margin:0 0 14px">${r.phone ? `<a class="btn small" href="tel:${esc(tel(r.phone))}">${ico('phone')} ${esc(r.phone)}</a>` : ''}${r.email ? `<a class="btn ghost small" href="mailto:${esc(r.email)}">${ico('mail')} E-mail</a>` : ''}</div>
 <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
@@ -1051,6 +1051,8 @@ async function devisEditor(env, url, id, now) {
     accept: true,
     ...saved,
   };
+  // a first quote: started from the request (what was asked, the price already given)
+  if (!saved.lines?.length && !here && r.services) d.lines = [{ preset: '', label: String(r.services).slice(0, 120), detail: '', qty: 1, unit: Number(r.amount) > 0 ? Number(r.amount) : '', minutes: 0 }];
   // the message: written for him from the lines (kept as he changed it)
   if (!d.message) d.message = d.msgAuto = devisMessage(r, { ...d, atelier: d.atelier || here });
   const who = name(r);
@@ -1421,8 +1423,6 @@ async function home(env, url, now) {
   // the month in figures
   const fig = (n, label, eurs) => `<div class="fig"><b data-n="${n}"${eurs ? ' data-eur' : ''}>${esc(eurs ? eur(n) : n)}</b><span>${esc(label)}</span></div>`;
   const monthHtml = `<h3>${esc(cap(month))} en chiffres</h3><div class="month">${[
-    fig(sum.bookings.paid, 'encaissés en ligne', true),
-    fig(sum.bookings.due, 'reste à encaisser à l’atelier', true),
     fig(sum.bookings.n, 'RDV réservés en ligne'),
     fig(sum.requests, 'demandes de devis'),
     fig(sum.clients, 'nouveaux clients'),
@@ -1638,7 +1638,7 @@ const LINK_STATUS = { attente: ['tag--warn', 'En attente du paiement'], paye: ['
 const linkTag = (s, mode) => `<span class="tag ${LINK_STATUS[s]?.[0] || 'tag--off'}">${esc(s === 'confirme' && mode === 'tpe' ? 'Confirmé · acompte réglé au TPE' : LINK_STATUS[s]?.[1] || s)}</span>`;
 /** « pris par téléphone », « pris par e-mail », « pris à l’atelier » (nothing for the site's) */
 const takenLow = (canal) => (CANALS[canal] ? `pris ${CANALS[canal]}` : '');
-const EXTRA_ROWS = 3;
+const EXTRA_ROWS = 6;
 
 /** the form as the booking server reads it (worker.js, atelierBooking) */
 function bookingOf(f) {
@@ -1780,13 +1780,14 @@ async function bookingForm(env, url, now, values = null, error = '') {
   const field = (n, label, attrs = '', d = '') => `<div><label for="r-${n}">${label}</label><input id="r-${n}" name="${n}" value="${v(n, d)}" ${attrs}></div>`;
   const extras = Array.from({ length: EXTRA_ROWS }, (_, i) => {
     const pre = f.getAll('x_preset')[i] || '';
-    return `<div class="xrow"><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt(DURATIONS.map((m) => [m, durationLabel(m)]), f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
+    const filled = pre || f.getAll('x_label')[i] || f.getAll('x_prix')[i];
+    return `<div class="xrow"${i && !filled ? ' data-xhidden' : ''}><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt(DURATIONS.map((m) => [m, durationLabel(m)]), f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
   }).join('');
   const b = values ? bookingOf(values) : null;
   const price = b ? await bookingPrice(env, b, now) : null;
   const today = paris(now).date;
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
-<h1>Nouveau <em>rendez-vous</em></h1><p class="lead">Un client au téléphone, par e-mail, à l’atelier ou sur les réseaux : sa fiche, ses prestations, le créneau. Il reçoit tout de suite un e-mail avec le récapitulatif et le lien de paiement de l’acompte ; dès qu’il a payé, le RDV est confirmé dans l’agenda et vous recevez l’e-mail « Nouveau RDV ».</p>
+<h1>Nouveau <em>rendez-vous</em></h1><p class="lead">Le client reçoit le récapitulatif et, s’il y a un acompte, le lien de paiement : le RDV se confirme tout seul quand il a payé.</p>
 ${devis ? `<p class="msg msg--link">${ico('send')} Pour le <a href="/atelier/devis/${esc(devis)}">devis n°${esc(devis)}</a> : il passera en « ${esc(QUOTE_STATUS.lien)} », puis en « ${esc(QUOTE_STATUS.valide)} » quand le client aura payé.</p>` : ''}${error ? `<p class="msg msg--err" role="alert">${esc(error)}</p>` : ''}
 <form method="post" action="/atelier/rdv/nouveau" id="rdv" class="rdvgrid" novalidate data-presets="${esc(JSON.stringify(Object.fromEntries(atelierExtras.map((x) => [x.id, { label: x.label, price: x.price, minutes: x.minutes }]))))}" data-prices="${esc(JSON.stringify(Object.fromEntries(bookableVehicles.map((x) => [x.id, Object.fromEntries(tintFormulas.map((t) => [t.id, t.price(x.cat)]))]))))}" data-minutes="${price?.minutes || 0}">
 ${devis ? `<input type="hidden" name="devis" value="${esc(devis)}">` : ''}<div>
@@ -1797,7 +1798,7 @@ ${devis ? `<input type="hidden" name="devis" value="${esc(devis)}">` : ''}<div>
   ]
     .map(([cls, list]) => `<div class="seg ${cls}">${list.map(([id, label, hint, icon]) => `<label><input type="radio" name="canal" value="${id}" required${f.get('canal') === id ? ' checked' : ''}><span><b>${ico(icon)} ${label}</b><small>${hint}</small></span></label>`).join('')}</div>`)
     .join('')}<div class="canal-autre">${field('canal_autre', 'Lequel ? (facultatif)', 'placeholder="Snapchat, bouche-à-oreille…" autocomplete="off" maxlength="60"')}</div></div>
-<section class="card"><h2>${ico('user')} Client</h2>
+<section class="card" id="rdv-client"><h2>${ico('user')} Client</h2>
 <div class="clientpick" data-clientpick-box><label for="r-find">Client existant</label><div class="pickbox"><input id="r-find" data-clientpick placeholder="Nom, téléphone, e-mail ou plaque…" autocomplete="off" enterkeyhint="search">${ico('search')}</div><div class="pickres" data-pickres></div><p class="hint" style="margin:6px 0 14px">Tapez deux lettres : touchez le client, sa fiche se remplit (et ses véhicules). Sinon, remplissez un nouveau client ci-dessous. <a href="/atelier/clients">Fichier clients</a></p></div>
 ${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le devis est pour…', 'Le rendez-vous est pour…').replace('à sa société (SIRET)', 'facturé à sa société')}
 <div class="row">${field('prenom', 'Prénom', 'autocomplete="off" required')}${field('nom', 'Nom', 'autocomplete="off"')}</div>
@@ -1811,13 +1812,13 @@ ${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le de
 <div class="row"><div><label for="r-vt_vehicule">Catégorie du véhicule</label><select id="r-vt_vehicule" name="vt_vehicule">${opt(bookableVehicles.map((x) => [x.id, `${x.label} — ${(x.models || [x.example]).join(', ')}`]), cat)}</select></div>
 <div><label for="r-vt_formule">Formule</label><select id="r-vt_formule" name="vt_formule">${opt(tintFormulas.map((x) => [x.id, `${x.label} · ${eur(x.price(vehicleCat))}`]), f.get('vt_formule') || '', '— Pas de vitres —')}</select></div></div>
 <div class="row"><div><label for="r-pb_film">Pare-brise</label><select id="r-pb_film" name="pb_film">${opt(tint.windshield.films.map((x) => [x.id, `${x.label} · ${eur(x.price)}`]), f.get('pb_film') || '', '— Pas de pare-brise —')}</select></div>
-<div><label for="r-pb_couleur">Couleur du film irisé</label><select id="r-pb_couleur" name="pb_couleur">${opt(tint.windshield.colors.map((x) => [x.id, x.label]), f.get('pb_couleur') || '')}</select></div></div>
+<div class="pbcolor"><label for="r-pb_couleur">Couleur du film irisé</label><select id="r-pb_couleur" name="pb_couleur">${opt(tint.windshield.colors.map((x) => [x.id, x.label]), f.get('pb_couleur') || '')}</select></div></div>
 <h3>Feux teintés (vinyle fumé)</h3>
 <div><select name="feux" aria-label="Feux teintés">${opt(lightsBooking.pairs.map((x) => [x.id, `${x.label} · ${eur(lightsBooking.material.perPair.max * x.count)}`]), f.get('feux') || '', '— Pas de feux —')}</select></div>
 <h3>Autres prestations</h3>
 <p class="dim" style="margin:-4px 0 10px">Choisissez dans la liste (prix et durée se remplissent, modifiables) ou écrivez la vôtre. Les prestations sur devis : tapez le prix convenu. La durée sert à trouver un créneau assez long dans l’agenda ; pour garder la voiture plusieurs jours : « 2 jours », « 3 jours »… (jours ouvrés, de 8 h à 17 h, à partir du jour choisi).</p>
 <div class="xhead" aria-hidden="true"><span>Prestation</span><span>Libellé</span><span>Prix</span><span>Durée</span></div>
-${extras}</section>
+${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Ajouter une prestation</button></section>
 
 <section class="card slotbox"><h2>${ico('cal')} Créneau</h2>
 <div class="seg seg--2 seg--mode" role="radiogroup" aria-label="Choix du créneau">${[['agenda', 'Créneaux libres de l’agenda', 'comme sur le site'], ['libre', 'Date et heure au choix', 'vous tapez le créneau']].map(([id, label, hint]) => `<label><input type="radio" name="creneau" value="${id}"${(f.get('creneau') || 'agenda') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
@@ -1835,6 +1836,7 @@ ${extras}</section>
 <div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><label for="r-tpe">Montant encaissé au TPE (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div></div>
 <div class="notehead"><label for="r-note">Mot pour le client (en tête de l’e-mail)</label><button type="button" class="ghost small" id="note-auto">↺ Message automatique</button></div><textarea id="r-note" name="note" style="min-height:190px"${f.get('note') ? '' : ' data-auto'} placeholder="Rempli tout seul d’après le rendez-vous : modifiez-le à votre guise.">${v('note')}</textarea></section>
 </div>
+<div class="rdvbar"><span><small>Total</small><b data-bartotal>${price?.total ? eur(price.total) : '—'}</b></span><button type="submit">${ico('send')} Enregistrer</button></div>
 <aside><section class="card recapcard"><h2>${ico('check')} Récapitulatif</h2><div id="recap">${recapHtml(price, f.get('mode') || 'deposit')}</div>
 <button style="width:100%;margin-top:16px">${ico('send')} Enregistrer et envoyer</button>
 <p class="hint">Acompte ou totalité : l’e-mail part avec le lien de paiement, le créneau est bloqué dans l’agenda pendant la durée du lien. Acompte au TPE ou sur place : le RDV est inscrit tout de suite dans l’agenda et le client reçoit sa confirmation.</p></section></aside>
@@ -1908,11 +1910,9 @@ async function clients(env, url) {
   const chip = (k, label, n, c) => `<a href="/atelier/clients${k || q ? `?${new URLSearchParams({ ...(k ? { statut: k } : {}), ...(q ? { q } : {}) })}` : ''}"${k === kind ? ' aria-current="page"' : ''} style="--c:${c}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
   const row = (c) => `<tr><td><a href="/atelier/clients/${c.id}"><b>${esc(name(c))}</b></a> ${clientTag(c)}${c.ctype === 'pro' ? ' <span class="tag tag--pro">Pro</span>' : ''}${c.premium && c.premium_until >= Date.now() ? ` ${PREMIUM_TAG}` : ''}<small>${esc(c.vehicles || '')}</small></td><td>${c.phone ? `<a href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>` : ''}<small class="hide-s">${esc(c.email)}</small></td><td class="n hide-s">${c.n_bookings ? `${c.n_bookings} RDV<small>${eur(c.paid)}</small>` : c.n_requests ? `<span class="tag tag--gold">devis</span>` : ''}</td><td class="n hide-s">${esc(dateOf(c.last_seen))}</td></tr>`;
   const body = `<h1>Fichier clients <span class="dim">${r.total}</span></h1>
-<p class="lead">Chaque réservation en ligne et chaque demande de devis s’y ajoutent toutes seules ; un même client est reconnu à son e-mail ou à son téléphone. Il passe de prospect à client confirmé tout seul, à son premier rendez-vous ou devis validé.</p>
-<div class="btns" style="margin:0 0 12px"><a class="btn small" href="/atelier/clients/nouveau">Ajouter un client</a><a class="btn ghost small" href="/atelier/clients/import">${ico('file')} Importer un fichier (Excel)</a><a class="btn ghost small" href="/atelier/clients.csv">Télécharger pour Excel</a></div>
+<form class="search card" method="get" action="/atelier/clients">${kind ? `<input type="hidden" name="statut" value="${kind}">` : ''}<input name="q" type="search" value="${esc(q)}" placeholder="Nom, téléphone, e-mail, véhicule, plaque…" aria-label="Rechercher un client" enterkeyhint="search"><button>Rechercher</button></form>
 <nav class="chips" aria-label="Filtrer les clients">${chip('', 'Tous', r.total, 'var(--dim)')}${chip('confirme', 'Clients confirmés', r.confirmed, 'var(--ok)')}${chip('prospect', 'Prospects', r.prospects, 'var(--gold)')}</nav>
-${filters}
-<form class="search card" method="get" action="/atelier/clients">${kind ? `<input type="hidden" name="statut" value="${kind}">` : ''}<input name="q" value="${esc(q)}" placeholder="Nom, téléphone, e-mail, véhicule, immatriculation…" aria-label="Rechercher"><button>Rechercher</button></form>
+<details class="fold card"><summary><h2>${ico('grid')} Trier, filtrer, importer</h2></summary>${filters.replace('<form class="card filters"', '<form class="filters"')}<div class="btns" style="margin:12px 0 0"><a class="btn small" href="/atelier/clients/nouveau">${ico('plus')} Ajouter un client</a><a class="btn ghost small" href="/atelier/clients/import">${ico('file')} Importer un fichier (Excel)</a><a class="btn ghost small" href="/atelier/clients.csv">Télécharger pour Excel</a></div><p class="hint" style="margin:12px 0 0">Chaque réservation et chaque demande de devis s’ajoutent toutes seules ; un client passe de prospect à client confirmé à son premier rendez-vous ou devis validé.</p></details>
 <section class="card">${r.clients.length ? `<table><thead><tr><th>Client</th><th>Contact</th><th class="n hide-s">Historique</th><th class="n hide-s">Dernier contact</th></tr></thead><tbody>${r.clients.map(row).join('')}</tbody></table>` : `<p class="empty">${q || kind ? 'Aucun client ne correspond.' : 'Le fichier se remplit avec les prochaines réservations et demandes de devis.'}</p>`}</section>`;
   return page('Clients', '/atelier/clients', body, url);
 }
@@ -1948,7 +1948,7 @@ ${field('company', 'Société (client professionnel)', v.company, 'placeholder="
     : `<form method="post" action="/atelier/clients/${c.id}/code"><p class="dim">Pas encore de code de parrainage.</p><button class="small">Créer son code (${R.referral.amount} € à offrir)</button></form>`;
   const body = `<h1>${esc(name(c))}${c.company ? ` <span class="dim">· ${esc(c.company)}</span>` : ''} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
-<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a><form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="small">${ico('doc')} Nouveau devis</button></form>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
+<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a><a class="btn ghost small" href="sms:${esc(tel(c.phone))}">${ico('chat')} SMS</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a><form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="small">${ico('doc')} Nouveau devis</button></form>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
     !c.confirmed
       ? `<form method="post" action="/atelier/clients/${c.id}/statut" class="inline"><input type="hidden" name="client" value="1"><button class="ghost small">${ico('check')} Passer en client</button></form>`
       : c.client_since && !c.bookings.length
@@ -1957,8 +1957,8 @@ ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
   }</div>
 <div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div></dl></section>
 ${carsCard(c)}<form method="post" action="/atelier/clients/${c.id}/vehicule"><div class="row"><div><label for="v-marque">Marque</label><input id="v-marque" name="marque" required autocomplete="off"></div><div><label for="v-modele">Modèle</label><input id="v-modele" name="modele" autocomplete="off"></div></div><div class="row"><div><label for="v-annee">Année</label><input id="v-annee" name="annee" inputmode="numeric" maxlength="4"></div><div><label for="v-plaque">Immatriculation</label><input id="v-plaque" name="plaque" style="text-transform:uppercase" autocomplete="off"></div></div><button class="small">${ico('plus')} Ajouter ce véhicule</button></form></details></section></div>
-${form}
 <div class="grid"><section class="card"><h2>Rendez-vous</h2>${bookings}</section><section class="card"><h2>Demandes de devis</h2>${requests}</section></div>
+<details class="card fold" id="modifier"${url.searchParams.get('err') ? ' open' : ''}><summary><h2>${ico('user')} Modifier la fiche</h2></summary>${form.replace('<form class="card" method="post"', '<form method="post"')}</details>
 <section class="card" id="parrainage"><h2>Parrainage</h2>${codes}</section>
 ${memberCard(c)}
 ${c.gifts?.length ? `<section class="card"><h2>${ico('gift')} Cartes cadeaux achetées</h2><ul class="list">${c.gifts.map((x) => `<li><span><span class="code">${esc(x.code)}</span> · ${eur(x.amount)}${x.to_name ? ` pour ${esc(x.to_name)}` : ''}<br><span class="dim">${esc(dateOf(x.created))} · reste ${eur(x.balance)}</span></span>${giftTag(x, Date.now())}</li>`).join('')}</ul></section>` : ''}
@@ -2486,7 +2486,7 @@ async function socialPage(env, url, now) {
     const it = items.filter((i) => i.date === d && i.slot === s.time && i.format !== 'story');
     if (it.length) return it.map((i) => `<a class="sc sc--app sc--${esc(i.status)}" href="/atelier/reseaux/contenu/${i.id}"><span><b>${esc(i.title || 'Sans titre')}</b><small>${esc(FORMATS[i.format] || '')} · ${esc(statusName(i.status))}</small></span></a>`).join('');
     const idea = suggest(si, d, used);
-    return `<form method="post" action="/atelier/reseaux/planifier" class="sc sc--empty"><input type="hidden" name="date" value="${d}"><input type="hidden" name="slot" value="${s.time}"><input type="hidden" name="idea" value="${esc(idea.id)}"><span><b>Rien de prévu</b><small>Idée : <a href="/atelier/reseaux/idees?cat=${esc(idea.cat)}#${esc(idea.id)}">${esc(idea.title)}</a></small></span><span class="sc__go"><button class="small">${ico('plus')} Planifier cette idée</button><a class="btn ghost small" href="/atelier/reseaux/contenu/nouveau?date=${d}&amp;slot=${s.time}">Une autre</a></span></form>`;
+    return `<form method="post" action="/atelier/reseaux/planifier" class="sc sc--empty"><input type="hidden" name="date" value="${d}"><input type="hidden" name="slot" value="${s.time}"><input type="hidden" name="idea" value="${esc(idea.id)}"><span><b>Rien de prévu</b><small>Idée : <a href="/atelier/reseaux/idees?cat=${esc(idea.cat)}&amp;idee=${esc(idea.id)}#${esc(idea.id)}">${esc(idea.title)}</a></small></span><span class="sc__go"><button class="small">${ico('plus')} Planifier cette idée</button><a class="btn ghost small" href="/atelier/reseaux/contenu/nouveau?date=${d}&amp;slot=${s.time}">Une autre</a></span></form>`;
   };
   const stories = (d) => {
     const list = items.filter((i) => i.date === d && i.format === 'story');
@@ -2523,10 +2523,11 @@ async function ideasPage(env, url, now) {
   const today = paris(now).date;
   const card = (i) => `<article class="card idea" id="${esc(i.id)}"><p class="idea__k">${esc(CATEGORIES[i.cat])} · ${esc(FORMATS[i.format])}</p><h2>${esc(i.title)}</h2>
 <p class="idea__hook">« ${esc(i.hook)} »</p>
+<details class="idea__more"${url.searchParams.get('idee') === i.id ? ' open' : ''}><summary>Script, plans à filmer, légende</summary>
 <ol class="idea__beats">${i.beats.map((b) => `<li>${esc(b)}</li>`).join('')}</ol>
 <p class="idea__s"><b>À filmer :</b> ${esc(i.shots.join(' · '))}</p>
 ${i.format === 'story' ? '' : `<details class="idea__cap"><summary>La légende</summary><p>${esc(fullCaption(i)).replace(/\n/g, '<br>')}</p><button type="button" class="ghost small" data-copy="${esc(fullCaption(i))}">Copier la légende</button></details>`}
-<form method="post" action="/atelier/reseaux/planifier" class="idea__plan"><input type="hidden" name="idea" value="${esc(i.id)}"><input type="date" name="date" value="${today}" aria-label="Jour"><select name="slot" aria-label="Créneau">${SLOTS.map((s) => `<option value="${s.time}">${esc(s.label)} · ${esc(s.role)}</option>`).join('')}</select><button class="small">${ico('plus')} Planifier</button></form></article>`;
+<form method="post" action="/atelier/reseaux/planifier" class="idea__plan"><input type="hidden" name="idea" value="${esc(i.id)}"><input type="date" name="date" value="${today}" aria-label="Jour"><select name="slot" aria-label="Créneau">${SLOTS.map((s) => `<option value="${s.time}">${esc(s.label)} · ${esc(s.role)}</option>`).join('')}</select><button class="small">${ico('plus')} Planifier</button></form></details></article>`;
   const body = `<a class="crumb" href="/atelier/reseaux">${ico('back')} Réseaux</a><h1>Idées <em>et scripts</em></h1><p class="lead">${IDEAS.length} idées prêtes à tourner : l’accroche des 2 premières secondes, le déroulé plan par plan, ce qu’il faut filmer, et la légende avec les hashtags.</p>
 <nav class="chips" aria-label="Thèmes"><a href="/atelier/reseaux/idees"${cat ? '' : ' aria-current=page'}>Toutes <b>${IDEAS.length}</b></a>${Object.entries(CATEGORIES).map(([k, v]) => `<a href="/atelier/reseaux/idees?cat=${k}"${cat === k ? ' aria-current=page' : ''}>${esc(v)} <b>${IDEAS.filter((i) => i.cat === k).length}</b></a>`).join('')}</nav>
 <section class="card trends"><h2>${ico('bolt')} Ce qui marche en ce moment</h2><ul class="implist">${TRENDS.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul><div class="trends__f">${TRENDS.formats.map(([t, d]) => `<p><b>${esc(t)}</b><span>${esc(d)}</span></p>`).join('')}</div><p class="hint" style="margin:10px 0 0">Mis à jour le ${esc(dateOf(Date.parse(`${TRENDS.updated}T12:00:00Z`)))}.</p></section>
