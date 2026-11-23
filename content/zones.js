@@ -320,6 +320,61 @@ const PAGES = [
     faq: [['Où traverse-t-on la Loire depuis Bléré ?', 'À Montlouis-sur-Loire, juste en face de Vouvray. Le trajet complet compte {km} km, environ {time}.']],
   },
   {
+    slug: 'notre-dame-d-oe',
+    town: 'Notre-Dame-d\'Oé',
+    lead: 'De Notre-Dame-d’Oé, au nord de Tours, l’atelier SOLAR CAR 37 est à {km} km vers l’est, environ {time}, par les routes du plateau. Prix affichés, film nano-céramique garanti à vie, réservation en ligne.',
+    intro: 'La rue de Couleuvrou puis la route de Vernou conduisent vers l’est ; la rue de la Roche-Deniau et la route de Villesetier traversent le plateau jusqu’à la route de Monnaie, que l’on suit vers le sud jusqu’à la zone de l’Étang Vignon.',
+    about: {
+      title: 'Par le plateau, au nord de Tours',
+      text: ['Notre-Dame-d’Oé est sur le même plateau que la zone de l’Étang Vignon : le trajet ne passe ni par l’agglomération tourangelle ni par la Loire. Une dizaine de minutes de petites routes, et l’on arrive à l’atelier par le nord.'],
+    },
+    faq: [['Quelle route prendre depuis Notre-Dame-d’Oé ?', 'La route de Vernou vers l’est, puis la route de Villesetier et la route de Monnaie : {km} km, environ {time}.']],
+  },
+  {
+    slug: 'veretz',
+    town: 'Véretz',
+    lead: 'De Véretz, sur le Cher, l’atelier SOLAR CAR 37 est à {km} km, environ {time} : on monte vers Montlouis, on traverse la Loire, et l’on est à Vouvray. Vitres teintées dès {priceFrom}, film garanti à vie, réservation en ligne.',
+    intro: 'La rue du Docteur-Herpin quitte Véretz vers le nord ; par Montlouis-sur-Loire, on passe le fleuve, puis la route d’Amboise et la route de Monnaie mènent à la zone d’activités de l’Étang Vignon.',
+    about: {
+      title: 'Du Cher à la Loire, sans passer par Tours',
+      text: ['Entre la vallée du Cher et celle de la Loire, il n’y a que le plateau de Montlouis. Véretz rejoint Vouvray sans entrer dans l’agglomération tourangelle : on traverse la Loire à Montlouis, juste en face.'],
+    },
+    faq: [['Faut-il passer par Tours depuis Véretz ?', 'Non : on rejoint Montlouis-sur-Loire, puis on traverse la Loire juste en face de Vouvray. {km} km, environ {time}.']],
+  },
+  {
+    slug: 'saint-martin-le-beau',
+    town: 'Saint-Martin-le-Beau',
+    lead: 'De Saint-Martin-le-Beau, l’atelier SOLAR CAR 37 est à {km} km, environ {time} : on longe la Loire par la rive gauche jusqu’à Montlouis, puis on la traverse vers Vouvray. Prix affichés, film garanti à vie, réservation en ligne.',
+    intro: 'La rue de Tours puis la route de Montlouis mènent vers l’ouest ; la route de Saint-Aignan et les quais (quai Albert-Baillet, quai de la Loire, quai de la Gare) longent le fleuve jusqu’à Montlouis-sur-Loire. On traverse alors la Loire, et la route d’Amboise puis la route de Monnaie conduisent à l’atelier.',
+    about: {
+      title: 'Au fil de la rive gauche, jusqu’à Montlouis',
+      text: ['Saint-Martin-le-Beau est au sud de la Loire, près du Cher. Le trajet suit la rive gauche du fleuve avant de le franchir juste en face de Vouvray : pas d’autoroute, pas d’agglomération à traverser.'],
+    },
+    faq: [['Où traverse-t-on la Loire depuis Saint-Martin-le-Beau ?', 'À Montlouis-sur-Loire, au bout des quais de la rive gauche, juste en face de Vouvray : {km} km en tout, environ {time}.']],
+  },
+  {
+    slug: 'esvres',
+    town: 'Esvres',
+    lead: 'Depuis Esvres, sur l’Indre, l’atelier SOLAR CAR 37 est à {km} km, environ {time} : on remonte vers Tours, on prend l’A10 et on sort au bord de la Loire. Prix affichés, film nano-céramique garanti à vie, réservation en ligne.',
+    intro: 'La rue de la Percaline et l’avenue de la République conduisent vers le nord jusqu’à l’A10. L’autoroute traverse l’agglomération et passe la Loire ; le quai de la Loire mène ensuite à Vouvray, et la route de Monnaie à la zone de l’Étang Vignon.',
+    about: {
+      title: 'De la vallée de l’Indre aux bords de Loire',
+      text: ['Esvres est dans la vallée de l’Indre, au sud-est de Tours. Une fois sur l’A10, on ne la quitte qu’au bord de la Loire, rive droite, à quelques minutes de l’atelier : un trajet simple, même pour le premier créneau de {firstStart}.'],
+    },
+    faq: [['Quel est le trajet depuis Esvres ?', 'Vers le nord jusqu’à l’A10, puis l’autoroute jusqu’aux bords de Loire et le quai de la Loire vers Vouvray : {km} km, environ {time}.']],
+  },
+  {
+    slug: 'langeais',
+    town: 'Langeais',
+    lead: 'L’atelier SOLAR CAR 37 n’est pas à Langeais : il est à Vouvray, à {km} km, environ {time} par l’A85 et l’A10. Prix affichés avant de partir, film nano-céramique garanti à vie, créneau réservé en ligne.',
+    intro: 'Depuis la levée de la Loire, on rejoint l’A85, l’autoroute de la vallée de la Loire, vers Tours, puis l’A10, qui traverse l’agglomération et passe le fleuve. Le quai de la Loire mène ensuite à Vouvray, et la route de Monnaie à la zone de l’Étang Vignon.',
+    about: {
+      title: 'Du château de Langeais à Vouvray, par l’autoroute',
+      text: ['Langeais et son château sont en aval de Tours, au bord de la Loire. L’autoroute fait l’essentiel du trajet : {time} sans bouchons, et une demi-journée en tout avec les deux heures de pose. Les prix sont ceux de la grille, sans supplément de distance.'],
+    },
+    faq: [['Combien de temps faut-il prévoir depuis Langeais ?', 'Environ {time} de route à l’aller, deux heures de pose, autant au retour : une demi-journée.']],
+  },
+  {
     slug: 'blois',
     withIncluded: true,
     town: 'Blois',
@@ -378,10 +433,7 @@ const PAGES = [
 ];
 
 // listed (distance, time, direction) on /zones-intervention/, without a page of their own
-const LISTED = [
-  'Chançay', 'Notre-Dame-d\'Oé', 'Chanceaux-sur-Choisille', 'Reugny', 'Noizay', 'Véretz', 'Larçay', 'Azay-sur-Cher',
-  'Saint-Martin-le-Beau', 'Mettray', 'Pocé-sur-Cisse', 'Limeray', 'Esvres', 'Langeais',
-];
+const LISTED = ['Chançay', 'Chanceaux-sur-Choisille', 'Reugny', 'Noizay', 'Larçay', 'Azay-sur-Cher', 'Mettray', 'Pocé-sur-Cisse', 'Limeray'];
 
 export const zones = PAGES.filter((p) => data[p.town]).map((p) => ({ ...p, slug: `vitres-teintees-${p.slug}`, ...data[p.town] }));
 export const zonesListed = LISTED.filter((town) => data[town]).map((town) => ({ town, ...data[town] }));

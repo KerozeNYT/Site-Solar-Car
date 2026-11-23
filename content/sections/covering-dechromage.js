@@ -27,7 +27,7 @@ export const sections = [
       {
         title: 'Toute la carrosserie',
         text: [
-          'Ailes, portières, capot, hayon, boucliers et bas de caisse prennent la nouvelle teinte. C’est la façon la plus nette de changer la couleur de sa voiture, et la plus exigeante en démontage.',
+          'Ailes, portières, capot, hayon, boucliers et bas de caisse prennent la nouvelle teinte : c’est le total covering, aussi appelé wrapping complet. C’est la façon la plus nette de changer la couleur de sa voiture, et la plus exigeante en démontage.',
           'Sur une carrosserie très découpée (prises d’air, becquet intégré, arêtes vives), quelques raccords peuvent être nécessaires. Leur emplacement se décide avant la pose : vous savez où ils seront.',
         ],
       },

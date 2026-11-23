@@ -13,6 +13,8 @@ import * as detailingMore from './sections/detailing-carrosserie.js';
 import * as starsMore from './sections/ciel-etoile.js';
 import * as coveringMore from './sections/covering-dechromage.js';
 import * as tintMore from './sections/vitres-teintees.js';
+import * as lightsMore from './sections/feux-arriere-teintes.js';
+import * as headlightsMore from './sections/renovation-phares.js';
 import * as dechromage from './sections/dechromage.js';
 
 export const business = {
@@ -470,7 +472,7 @@ export const services = [
     faq: [
       {
         q: 'Quelle différence entre un covering complet et partiel ?',
-        a: 'Le covering complet habille toutes les surfaces peintes visibles de la carrosserie. Le partiel ne concerne que quelques éléments (toit, capot, coques de rétroviseurs, becquet…), souvent pour créer un contraste. Les deux se chiffrent sur devis, après étude du véhicule.',
+        a: 'Le covering complet, ou total covering, habille toutes les surfaces peintes visibles de la carrosserie. Le partiel ne concerne que quelques éléments (toit, capot, coques de rétroviseurs, becquet…), souvent pour créer un contraste. Les deux se chiffrent sur devis, après étude du véhicule.',
       },
       {
         q: 'Comment choisir entre brillant, satiné et mat ?',
@@ -593,7 +595,7 @@ export const services = [
 ];
 
 // the long-form sections of each service page, and their questions added to its FAQ
-const more = { 'detailing-carrosserie': detailingMore, 'ciel-etoile': starsMore, 'covering-dechromage': coveringMore, 'vitres-teintees': tintMore };
+const more = { 'detailing-carrosserie': detailingMore, 'ciel-etoile': starsMore, 'covering-dechromage': coveringMore, 'vitres-teintees': tintMore, 'feux-arriere-teintes': lightsMore, 'renovation-phares': headlightsMore };
 for (const s of services) {
   const x = more[s.slug];
   if (!x) continue;

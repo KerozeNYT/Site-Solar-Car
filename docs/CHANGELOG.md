@@ -1,5 +1,24 @@
 # Journal des changements
 
+## Audit SEO complet et corrections (24 novembre 2026)
+
+- **Audit** : 51 adresses explorées depuis l'accueil (toutes à 2 clics au plus), aucun titre ni
+  description en double, un seul H1 par page, canonical, langue, images avec texte alternatif,
+  redirections http → https et sans www → www en place. Lighthouse (mobile) sur 5 pages clés :
+  performance 95 à 100, accessibilité 100, bonnes pratiques 96, SEO 100.
+- **Cloudflare** : « Email Address Obfuscation » coupé (il réécrivait les adresses e-mail en un
+  lien `/cdn-cgi/l/email-protection` qui répond 404 aux robots) ; « Early Hints » activé.
+- **Pages trop courtes étoffées** : feux arrière teintés (700 → 1 550 mots :
+  `content/sections/feux-arriere-teintes.js`) et rénovation de phares (470 → 1 060 mots :
+  `content/sections/renovation-phares.js`), avec questions en plus ; chiffres lus dans la grille
+  de prix et les règles de réservation.
+- **5 communes de plus** avec leur page : Notre-Dame-d'Oé, Véretz, Saint-Martin-le-Beau, Esvres,
+  Langeais (29 pages en tout).
+- **Données structurées** : la zone desservie de l'entreprise reprend toutes les communes à moins
+  d'une heure (25 lieux).
+- Titres et descriptions trop longs raccourcis (carte cadeau, réservation, Premium) ; « total
+  covering » et « wrapping » nommés sur la page covering.
+
 ## Pages locales : 24 communes (dont Blois et Angers), trajet réel et carte sur chaque page (23 novembre 2026)
 
 - **16 pages de plus** (24 en tout) : Rochecorbon, Vernou-sur-Brenne, Parçay-Meslay, Monnaie,

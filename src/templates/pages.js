@@ -97,7 +97,7 @@ function localBusiness(ctx) {
     areaServed: [
       { '@type': 'AdministrativeArea', name: `${b.department} (${b.departmentCode})` },
       ...(b.address?.city ? [{ '@type': 'City', name: b.address.city }] : []),
-      ...(b.nearby || []).map((n) => ({ '@type': 'City', name: n })),
+      ...[...new Set([...(b.nearby || []), ...(ctx.zones || []).filter((z) => z.minutes <= 60).sort((a, c) => a.roadKm - c.roadKm).map((z) => z.town)])].map((n) => ({ '@type': 'City', name: n })),
     ],
     knowsAbout: ctx.services.map((s) => s.name),
     makesOffer: ctx.services.map((s) => ({
@@ -2145,8 +2145,8 @@ export function reservationPage(ctx) {
   return page(
     ctx,
     {
-      title: `Réserver vitres teintées ou feux teintés à Vouvray (Tours) | ${b.name}`,
-      description: `Réservez en ligne la pose de vitres teintées ou de feux teintés à l’atelier ${b.name}, à Vouvray près de Tours : créneau en direct, acompte de 30 % ou paiement complet sécurisé.`,
+      title: `Réserver vitres ou feux teintés près de Tours | ${b.name}`,
+      description: `Réservez en ligne vos vitres ou feux teintés à l’atelier ${b.name} de Vouvray, près de Tours : créneau en direct, acompte de 30 %, paiement sécurisé.`,
       path: '/reservation/',
       noindex: !open,
     },
@@ -2447,8 +2447,8 @@ export function giftPage(ctx) {
   return page(
     ctx,
     {
-      title: `Carte cadeau vitres teintées, detailing… à Vouvray (Tours) | ${b.name}`,
-      description: `Offrez une carte cadeau ${b.name} : de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, valable ${giftCard.months} mois sur toutes les prestations (vitres teintées, feux, detailing, ciel étoilé, covering), imprimable ou envoyée par e-mail le jour J.`,
+      title: `Carte cadeau auto à Vouvray, près de Tours | ${b.name}`,
+      description: `Carte cadeau ${b.name} de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, valable ${giftCard.months} mois sur toutes les prestations : vitres teintées, detailing, covering… Imprimable ou envoyée le jour J.`,
       path: '/carte-cadeau/',
       image: '/img/cartes/og-cadeau.jpg',
       bodyClass: 'page-offer',
@@ -2619,7 +2619,7 @@ export function premiumPage(ctx) {
     ctx,
     {
       title: `${premium.name} : −${premium.percent} % toute l’année | ${b.name}`,
-      description: `${premium.name} : −${premium.percent} % sur toutes les prestations de l’atelier pendant un an, des offres réservées aux membres et un cadeau à chaque prestation. ${offerEuros(premium.price)} par an, sans engagement.`,
+      description: `${premium.name} : −${premium.percent} % sur toutes les prestations pendant un an, des offres réservées aux membres, un cadeau à chaque prestation. ${offerEuros(premium.price)} par an.`,
       path: '/premium/',
       image: '/img/cartes/og-premium.jpg',
       bodyClass: 'page-offer page-premium',
