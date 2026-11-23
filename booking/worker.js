@@ -62,7 +62,7 @@ import { statsPage } from './stats-page.js';
 import { sendMonthly, monthRoute } from './stats-report.js';
 import { ficheRoute, runFiche, FICHE_CRON } from './fiche-google.js';
 import { db, referralFor, checkCode, redeemReferral } from './store.js';
-import { atelier } from './atelier.js';
+import { atelier, monthlyBackup } from './atelier.js';
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
 import { proSpace } from './pro-space.js';
@@ -1450,6 +1450,8 @@ export default {
     // every morning at 7:00 UTC: the gift cards of the day and the Premium reminders; the 1st of
     // the month, the statistics e-mail too (one cron for both: booking/wrangler.toml)
     if (controller.cron === '0 7 * * *') ctx.waitUntil(morningMails(env, controller.scheduledTime).then((r) => console.log('[mail] morning', JSON.stringify(r))).catch((err) => console.error('[mail] morning', err)));
+    // the 1st of the month: the book of receipts of the month past and a backup, e-mailed
+    if (controller.cron === '0 7 * * *' && new Date(controller.scheduledTime).getUTCDate() === 1 && env.ATELIER) ctx.waitUntil(monthlyBackup(env, controller.scheduledTime).then((r) => console.log('[backup] monthly', JSON.stringify(r))).catch((err) => console.error('[backup] monthly', err)));
     if (controller.cron !== '0 7 * * *' || new Date(controller.scheduledTime).getUTCDate() === 1) ctx.waitUntil(sendMonthly(env, controller.scheduledTime).then((r) => console.log('[stats] monthly', JSON.stringify(r))).catch((err) => console.error('[stats] monthly', err)));
   },
 

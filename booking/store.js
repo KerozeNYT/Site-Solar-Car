@@ -1926,6 +1926,59 @@ export class Atelier {
         this.set('importDraft', null);
         return { ok: true, add, completed, known, promoted, dup: p.actions.filter((a) => a.kind === 'dup').length, skip: p.actions.filter((a) => a.kind === 'skip').length };
       }
+      // ------------------------------------------------ the book of receipts (livre des recettes)
+      // every money received between two moments, in order: the deposits paid online at the
+      // booking, the payments at the workshop (card terminal, cash, cheque, transfer), the
+      // services paid online afterwards, the gift cards sold, the Premium memberships; the refunds
+      // as negative lines. Not counted: a gift card spent (its money came when it was sold), a
+      // partner's credit (no money), the test bookings.
+      case 'recettes': {
+        const from = Number(b.from) || 0;
+        const to = Number(b.to) || 0;
+        const inRange = (t) => t >= from && t < to;
+        const rows = [];
+        for (const bk of this.all('SELECT b.session, b.created, b.paid, b.payments, b.items, b.gift_amount, b.mode, b.cancelled, b.cancel_note, c.first, c.last, c.company FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.live = 1')) {
+          let pays = [];
+          try {
+            pays = JSON.parse(bk.payments || '[]');
+          } catch {}
+          let what = '';
+          try {
+            what = JSON.parse(bk.items || '[]')
+              .map((i) => i.label)
+              .join(' + ');
+          } catch {}
+          const who = [[bk.first, bk.last].filter(Boolean).join(' '), bk.company].filter(Boolean).join(' · ') || 'Client';
+          const later = round2(pays.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+          // the online payment at the booking (Stripe): what was paid then, less a gift card
+          const first = round2((Number(bk.paid) || 0) - later - (Number(bk.gift_amount) || 0));
+          if (first > 0.004 && !['tpe', 'none'].includes(bk.mode) && inRange(bk.created)) rows.push({ at: bk.created, who, what, how: 'stripe', amount: first, ref: bk.session });
+          for (const p of pays) {
+            if (!inRange(p.at) || /^cadeau:/.test(String(p.ref)) || p.how === 'credit') continue;
+            rows.push({ at: p.at, who, what, how: p.how || (String(p.ref).startsWith('cs_') ? 'stripe' : 'autre'), amount: round2(p.amount), ref: String(p.ref || '') });
+          }
+          // a refund at a cancellation (« acompte remboursé en ligne (81,00 €) », « … à l'atelier »)
+          if (bk.cancelled && inRange(bk.cancelled) && /^acompte remboursé/.test(bk.cancel_note || '')) {
+            const m = String(bk.cancel_note).match(/\(([\d\s\u202f\u00a0,.]+)\s*€\)/);
+            const amount = m ? Number(m[1].replace(/[\s\u202f\u00a0]/g, '').replace(',', '.')) : Number(bk.paid) || 0;
+            if (amount > 0) rows.push({ at: bk.cancelled, who, what: `Remboursement — ${what}`, how: /en ligne/.test(bk.cancel_note) ? 'stripe' : 'atelier', amount: -round2(amount), ref: bk.session });
+          }
+        }
+        for (const g of this.all('SELECT code, paid, source, created, buyer_first, buyer_last, session FROM gifts WHERE live = 1 AND paid > 0 AND created >= ? AND created < ?', from, to))
+          rows.push({ at: g.created, who: [g.buyer_first, g.buyer_last].filter(Boolean).join(' ') || 'Client', what: `Carte cadeau ${g.code}`, how: g.source === 'atelier' ? 'atelier' : 'stripe', amount: round2(g.paid), ref: g.session || g.code });
+        for (const p of this.all('SELECT p.ref, p.amount, p.at, p.source, m.first, m.last, m.number FROM member_payments p LEFT JOIN members m ON m.number = p.number WHERE p.amount > 0 AND p.at >= ? AND p.at < ?', from, to))
+          rows.push({ at: p.at, who: [p.first, p.last].filter(Boolean).join(' ') || 'Membre', what: `Adhésion ${P.name || 'Premium'} ${p.number || ''}`.trim(), how: p.source === 'atelier' ? 'atelier' : 'stripe', amount: round2(p.amount), ref: p.ref });
+        rows.sort((a, z) => a.at - z.at);
+        const byHow = {};
+        for (const r of rows) byHow[r.how] = round2((byHow[r.how] || 0) + r.amount);
+        return { rows, byHow, total: round2(rows.reduce((a, r) => a + r.amount, 0)) };
+      }
+      // the monthly backup e-mail: sent once a month
+      case 'backup/mark': {
+        if (this.setting('backupMonth', '') === b.month) return { ok: false, done: true };
+        this.set('backupMonth', clip(b.month, 7));
+        return { ok: true };
+      }
       case 'pro/credit':
         return { ok: true, ...this.proCredit(b.id, now) };
       // an appointment of a client sent by a partner: the partner, and its credit for it

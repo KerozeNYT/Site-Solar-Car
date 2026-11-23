@@ -1169,3 +1169,42 @@ test('« Paiements Stripe »: the money on Stripe, available and pending, the pa
   assert.match(p, /arrivé le /);
   assert.match(p, /Le tout premier virement/);
 });
+
+test('the book of receipts: every money received in order (online, at the workshop), never a gift card spent nor a partner credit; its export; the monthly backup e-mailed once', async () => {
+  const { db } = await import('../store.js');
+  const all = await db(env, 'recettes', { from: 0, to: Date.now() + 365 * 86400000 });
+  assert.ok(all.rows.length > 3);
+  assert.ok(all.rows.every((r, i) => !i || r.at >= all.rows[i - 1].at));
+  // the deposit at the card terminal of Hugo, 81 €
+  assert.ok(all.rows.some((r) => r.how === 'tpe' && r.amount === 81 && /Hugo/.test(r.who)));
+  // a partner's credit and a gift card spent are no money received
+  assert.ok(!all.rows.some((r) => r.how === 'credit' || /^cadeau:/.test(r.ref)));
+  assert.equal(all.total, Math.round(all.rows.reduce((a, r) => a + r.amount, 0) * 100) / 100);
+  // the page of the month, its export
+  const pageHtml = await (await go('/atelier/recettes')).text();
+  assert.match(pageHtml, /Livre des <em>recettes<\/em>/);
+  assert.match(pageHtml, /depuis le 1er janvier/);
+  assert.match(await (await go('/atelier/plus')).text(), /href="\/atelier\/recettes"/);
+  const year = new Date().getFullYear();
+  const bytes = Buffer.from(await (await go(`/atelier/recettes.csv?annee=${year}`)).arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
+  const csv = bytes.toString('utf8').slice(1);
+  assert.match(csv, /^Date;Client;Prestation;Mode de règlement;Montant \(€\);Référence\r\n/);
+  assert.match(csv, /;Carte \(TPE\);81,00;/);
+  // the backup now: one e-mail to the workshop, the book and the file as Excel files
+  mails.length = 0;
+  const sent = await go('/atelier/recettes/sauvegarde', { method: 'POST', form: {} });
+  assert.match(where(sent).searchParams.get('ok'), /Sauvegarde envoyée/);
+  const m = mails.find((x) => /^Livre des recettes — /.test(x.subject));
+  assert.ok(m);
+  assert.deepEqual(m.attachments.map((a) => a.filename.replace(/\d{4}-\d{2}/, 'M').replace(/\d{4}/, 'Y')), ['livre-des-recettes-M.csv', 'livre-des-recettes-Y-cumul.csv', 'clients-M.csv', 'rendez-vous-M.csv', 'devis-M.csv']);
+  assert.match(Buffer.from(m.attachments[2].content, 'base64').toString(), /Prénom;Nom;Société;E-mail/);
+  // the 1st of the month: once only
+  const { monthlyBackup } = await import('../atelier.js');
+  mails.length = 0;
+  const first = await monthlyBackup(env, Date.now());
+  const again = await monthlyBackup(env, Date.now());
+  assert.ok(first.ok && !first.skipped);
+  assert.ok(again.skipped);
+  assert.equal(mails.filter((x) => /^Livre des recettes — /.test(x.subject)).length, 1);
+});

@@ -29,6 +29,13 @@
   que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis
   envoyé » avec son montant. Le brouillon se garde. La ligne « Médiateur : à compléter » n'apparaît
   plus sur les PDF (rappel dans l'app tant qu'il n'est pas choisi).
+- **Livre des recettes** (Plus → Livre des recettes) : chaque encaissement dans l'ordre (acomptes en
+  ligne, TPE, espèces, chèque, virement, paiements en ligne après coup, cartes cadeaux vendues,
+  adhésions Premium, remboursements en négatif ; jamais une carte cadeau dépensée ni un crédit pro),
+  par mois ou par année, totaux par mode, chiffre encaissé depuis le 1er janvier, export Excel.
+- **Sauvegarde** : chaque 1er du mois, un e-mail à l'atelier avec le livre des recettes du mois
+  passé, le cumul de l'année et une sauvegarde (clients, rendez-vous, devis) en fichiers Excel ; un
+  bouton « M'envoyer la sauvegarde maintenant ».
 - **Paiements Stripe** (Plus → Paiements Stripe) : disponible et en attente sur Stripe, calendrier
   des virements vers la banque (quotidien, délai ; manuel, hebdo, mensuel signalés), informations
   que Stripe attend, derniers paiements (disponibles le…) et derniers virements (arrivés le…).

@@ -167,7 +167,7 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/journee', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Journée, Devis, RDV, Plus — the clients under « Plus » on a phone)
-const UNDER_PLUS = new Set(['/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set(['/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -389,6 +389,17 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier' && req.method === 'GET') return home(env, url, now);
   if (path === '/atelier/plus' && req.method === 'GET') return morePage(env, url, now);
   if (path === '/atelier/stripe' && req.method === 'GET') return stripePage(env, url, now);
+  // the book of receipts (micro-entreprise): the month, its export, the backup sent now
+  if (path === '/atelier/recettes' && req.method === 'GET') return recettesPage(env, url, now);
+  if (path === '/atelier/recettes.csv' && req.method === 'GET') {
+    const { label, from, to, key } = recettesSpan(url, now);
+    const r = await db(env, 'recettes', { from, to });
+    return new Response(recettesCsv(r.rows), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="livre-des-recettes-${key}.csv"`, 'cache-control': 'no-store', 'x-label': encodeURIComponent(label) } });
+  }
+  if (path === '/atelier/recettes/sauvegarde' && req.method === 'POST') {
+    const r = await monthlyBackup(env, now, { force: true }).catch((err) => ({ ok: false, error: err.message }));
+    return back('/atelier/recettes', r.ok ? { ok: `Sauvegarde envoyée à ${r.to} : livre des recettes, clients, rendez-vous et devis.` } : { err: r.error || 'Sauvegarde pas envoyée : réessayez.' });
+  }
   if (path === '/atelier/rdv' && req.method === 'GET') return appointments(env, url, now);
   if (path === '/atelier/rdv/nouveau' && req.method === 'GET') return bookingForm(env, url, now);
   // « Client existant » of the form: the clients found, each with its cars ready to fill the form
@@ -1335,6 +1346,7 @@ async function morePage(env, url, now) {
     tile('/atelier/pros', 'briefcase', 'Pros', 'Partenaires, logos, dossiers de partenariat'),
     tile('/atelier/codes', 'tag', 'Codes et promos', 'Bandeaux du site, codes promo, parrainage'),
     tile('/atelier/stats', 'chart', 'Statistiques', 'Visites, demandes, réservations'),
+    tile('/atelier/recettes', 'euro', 'Livre des recettes', 'Chaque encaissement, par mois, export Excel'),
     tile('/atelier/stripe', 'card', 'Paiements Stripe', 'Acomptes en ligne, virements vers votre banque'),
     tile('/atelier/fiche', 'pin', 'Fiche Google', 'La photo de la semaine, publiée le mardi'),
     tile('/atelier/clients.csv', 'download', 'Exporter les clients', 'Un fichier pour Excel'),
@@ -2186,6 +2198,90 @@ ${head}${found}<div class="grid">${id ? `<div>${dossier}</div><div>${form}</div>
   return page(id ? p.name : 'Nouveau pro', '/atelier/pros', body, url, { now });
 }
 
+// ---------------------------------------------------------------- the book of receipts
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+/** the month asked (?mois=2026-11) or the year (?annee=2026), as moments in Paris */
+function recettesSpan(url, now) {
+  const year = /^\d{4}$/.test(url.searchParams.get('annee') || '') ? url.searchParams.get('annee') : '';
+  if (year) return { key: year, label: `l’année ${year}`, from: zonedToUtcAt(`${year}-01-01`, '00:00'), to: zonedToUtcAt(`${Number(year) + 1}-01-01`, '00:00'), year };
+  const month = /^\d{4}-\d{2}$/.test(url.searchParams.get('mois') || '') ? url.searchParams.get('mois') : paris(now).date.slice(0, 7);
+  const next = addDays(`${month}-01`, 32).slice(0, 7);
+  return { key: month, label: `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, from: zonedToUtcAt(`${month}-01`, '00:00'), to: zonedToUtcAt(`${next}-01`, '00:00'), month };
+}
+/** a CSV for Excel (« ; », the formulas made harmless) */
+const csvCell = (v) => {
+  let s = String(v ?? '').replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t]/.test(s) && !/^-?\d/.test(s)) s = `'${s}`;
+  return /[;"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const csvText = (head, rows) => '\uFEFF' + [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+const recettesCsv = (rows) =>
+  csvText(
+    ['Date', 'Client', 'Prestation', 'Mode de règlement', 'Montant (€)', 'Référence'],
+    rows.map((r) => [paris(r.at).date.split('-').reverse().join('/'), r.who, r.what, HOW[r.how] || r.how, String(r.amount.toFixed(2)).replace('.', ','), r.ref])
+  );
+
+async function recettesPage(env, url, now) {
+  const span = recettesSpan(url, now);
+  const yearKey = (span.month || span.year).slice(0, 4);
+  const [r, y] = await Promise.all([db(env, 'recettes', { from: span.from, to: span.to }), db(env, 'recettes', { from: zonedToUtcAt(`${yearKey}-01-01`, '00:00'), to: Math.min(zonedToUtcAt(`${Number(yearKey) + 1}-01-01`, '00:00'), now + 86400000) })]);
+  const prev = span.month ? addDays(`${span.month}-01`, -1).slice(0, 7) : '';
+  const next = span.month ? addDays(`${span.month}-01`, 32).slice(0, 7) : '';
+  const rows = r.rows
+    .map((x) => `<tr><td>${esc(paris(x.at).date.split('-').reverse().join('/'))}<small>${esc(hour(paris(x.at).time))}</small></td><td><b>${esc(x.who)}</b><small>${esc(x.what)}</small></td><td class="hide-s">${esc(HOW[x.how] || x.how)}</td><td class="n${x.amount < 0 ? ' neg' : ''}">${eur(x.amount)}<small class="show-s">${esc(HOW[x.how] || x.how)}</small></td></tr>`)
+    .join('');
+  const body = `<div class="pagehead"><h1>Livre des <em>recettes</em></h1><a class="btn ghost small" href="/atelier/recettes.csv?${span.month ? `mois=${span.month}` : `annee=${span.year}`}">${ico('download')} Exporter pour Excel</a></div>
+<p class="lead">Chaque encaissement, dans l’ordre : acomptes payés en ligne, paiements à l’atelier (carte, espèces, chèque, virement), cartes cadeaux vendues, adhésions Premium, et les remboursements en négatif. C’est le registre que doit tenir un micro-entrepreneur.</p>
+<div class="monthnav">${span.month ? `<a class="btn ghost small" href="/atelier/recettes?mois=${prev}" aria-label="Mois précédent">‹</a><b>${esc(cap(span.label))}</b><a class="btn ghost small" href="/atelier/recettes?mois=${next}" aria-label="Mois suivant">›</a>` : `<b>${esc(cap(span.label))}</b>`}<a class="btn ghost small" href="/atelier/recettes?annee=${yearKey}">Toute l’année ${yearKey}</a></div>
+<div class="figs"><div class="fig"><b>${eur(r.total)}</b><span>encaissés en ${esc(span.label)}</span></div>${Object.entries(r.byHow)
+    .map(([k, v]) => `<div class="fig"><b>${eur(v)}</b><span>${esc(HOW[k] || k)}</span></div>`)
+    .join('')}<div class="fig"><b>${eur(y.total)}</b><span>depuis le 1er janvier ${yearKey} (chiffre d’affaires encaissé)</span></div></div>
+<section class="card">${rows ? `<table class="recettes"><thead><tr><th>Date</th><th>Client · prestation</th><th class="hide-s">Mode</th><th class="n">Montant</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="2"><b>Total</b></td><td class="hide-s"></td><td class="n"><b>${eur(r.total)}</b></td></tr></tfoot></table>` : '<p class="empty">Aucun encaissement sur cette période.</p>'}</section>
+<section class="card"><h2>${ico('download')} Votre copie de sécurité</h2><p class="dim" style="margin:-6px 0 12px">Tout est enregistré dans l’atelier, sur les serveurs de Cloudflare (copiés sur plusieurs machines). Par sécurité, et parce que ce registre se garde 10 ans, l’atelier vous envoie aussi chaque 1er du mois un e-mail avec le livre des recettes du mois passé et une sauvegarde complète (clients, rendez-vous, devis) en fichiers Excel : gardez ces e-mails.</p>
+<form method="post" action="/atelier/recettes/sauvegarde"><button class="small">${ico('send')} M’envoyer la sauvegarde maintenant</button></form></section>`;
+  return page('Livre des recettes', '/atelier/plus', body, url, { now });
+}
+
+/** the 1st of the month (or on demand): the last month's book of receipts and a backup of the
+ *  file (clients, appointments, quotes), e-mailed to the workshop as Excel files — its own copy,
+ *  kept in its mailbox */
+export async function monthlyBackup(env, now = Date.now(), { force = false } = {}) {
+  const month = force ? paris(now).date.slice(0, 7) : paris(now - 86400000).date.slice(0, 7);
+  if (!env.RESEND_API_KEY || !env.NOTIFY_TO) return { ok: false, error: 'Envoi d’e-mail non configuré.' };
+  if (!force && !(await db(env, 'backup/mark', { month })).ok) return { ok: true, skipped: true };
+  const span = recettesSpan(new URL(`https://x/?mois=${month}`), now);
+  const year = month.slice(0, 4);
+  const [r, ry, cl, bk, qs] = await Promise.all([
+    db(env, 'recettes', { from: span.from, to: span.to }),
+    db(env, 'recettes', { from: zonedToUtcAt(`${year}-01-01`, '00:00'), to: span.to }),
+    db(env, 'clients/list', { all: true, now }),
+    db(env, 'bookings/list', { from: '2000-01-01', to: '2100-01-01', limit: 500, desc: true }),
+    db(env, 'quotes/list', { now, all: true }),
+  ]);
+  const day = (ms) => (ms ? paris(ms).date.split('-').reverse().join('/') : '');
+  const files = [
+    [`livre-des-recettes-${month}.csv`, recettesCsv(r.rows)],
+    [`livre-des-recettes-${year}-cumul.csv`, recettesCsv(ry.rows)],
+    [`clients-${month}.csv`, csvText(['Prénom', 'Nom', 'Société', 'E-mail', 'Téléphone', 'Véhicule(s)', 'Immatriculation', 'Nous a connus', 'Notes', 'Premier contact'], (cl.clients || []).map((c) => [c.first, c.last, c.company || '', c.email, c.phone, c.vehicles, c.plate, c.source, c.notes, day(c.created)]))],
+    [`rendez-vous-${month}.csv`, csvText(['Date', 'Heure', 'Client', 'Véhicule', 'Prestations', 'Total (€)', 'Réglé (€)', 'Annulé'], (bk.bookings || []).filter((b) => b.live).map((b) => [b.date.split('-').reverse().join('/'), b.time, [b.first, b.last].filter(Boolean).join(' '), b.vehicle, itemsOf(b).map((i) => i.label).join(' + '), String(b.total).replace('.', ','), String(b.paid).replace('.', ','), b.cancelled ? 'oui' : '']))],
+    [`devis-${month}.csv`, csvText(['N°', 'Date', 'Client', 'Véhicule', 'Prestations', 'Statut', 'Montant (€)'], (qs.quotes || []).map((q) => [q.id, day(q.at), q.company ? `${q.company} · ${name(q)}` : name(q), q.vehicle, q.services, QUOTE_STATUS[q.status] || q.status, q.amount ? String(q.amount).replace('.', ',') : '']))],
+  ];
+  const label = span.label;
+  const to = env.NOTIFY_TO.split(',').map((x) => x.trim()).filter(Boolean);
+  await send(env, {
+    to,
+    subject: `Livre des recettes — ${label} · sauvegarde de l’atelier`,
+    html: mailShell(
+      `Livre des recettes — ${label}`,
+      `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#111">Encaissé en ${esc(label)} : <b>${esc(eur(r.total))}</b>${Object.entries(r.byHow).length ? ` (${esc(Object.entries(r.byHow).map(([k, v]) => `${HOW[k] || k} ${eur(v)}`).join(' · '))})` : ''}. Depuis le 1er janvier : <b>${esc(eur(ry.total))}</b>.</p>
+<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#111">En pièces jointes, à ouvrir avec Excel : le livre des recettes du mois et le cumul de l’année, puis une sauvegarde complète de l’atelier (clients, rendez-vous, devis).</p>
+<p style="margin:0;font-size:13px;line-height:1.55;color:#77736b">Gardez cet e-mail : c’est votre copie de sécurité. Le livre des recettes se conserve 10 ans.</p>`
+    ),
+    attachments: files.map(([filename, text]) => ({ filename, content: b64(new TextEncoder().encode(text)) })),
+  });
+  return { ok: true, to: to.join(', '), month };
+}
+
 // ---------------------------------------------------------------- Stripe: the money paid online
 /** « Paiements Stripe »: what is on Stripe (available, pending and when), the payout schedule to
  *  the bank, what Stripe still asks for, the last payments and payouts — to see why a deposit is
@@ -2500,7 +2596,7 @@ const STAGES = [
   ['rendu', 'Rendu', 'home'],
 ];
 const STAGE_LABEL = Object.fromEntries(STAGES.map(([k, l]) => [k, l]));
-const HOW = { tpe: 'Carte (TPE)', especes: 'Espèces', virement: 'Virement', cheque: 'Chèque', stripe: 'En ligne (Stripe)', credit: 'Crédit partenaire', autre: 'Autre' };
+const HOW = { tpe: 'Carte (TPE)', especes: 'Espèces', virement: 'Virement', cheque: 'Chèque', stripe: 'En ligne (Stripe)', atelier: 'À l’atelier', credit: 'Crédit partenaire', autre: 'Autre' };
 const jsonOf = (t, d) => {
   try {
     return t ? JSON.parse(t) : d;
