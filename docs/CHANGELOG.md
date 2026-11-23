@@ -1,5 +1,25 @@
 # Journal des changements
 
+## Référencement : page « vitres teintées Tours » renforcée, ville dans les titres (23 novembre 2026)
+
+Plan validé par l'atelier après l'analyse des concurrents (SolarShield, à Trélazé près d'Angers,
+ressort sur « vitres teintées Tours » avec une page dédiée et 214 avis Google).
+
+- **Page Tours** (`/vitres-teintees-tours/`, `content/zones.js` → `FOCUS`) : devenue une vraie page
+  « vitres teintées Tours » (plus de 1 000 mots, contre 480) : titre et grand titre sur cette
+  recherche, grille de prix par type de voiture, ce qui est compris (film nano-céramique garanti à
+  vie, 2 h, 4 créneaux par jour, acompte de 30 %), avis Google, quatre questions de plus, bouton
+  « Réserver un créneau ». Tous les chiffres viennent de `content/pricing.js` et
+  `content/booking.js`. Texte propre à cette page : une autre ville aura le sien, jamais une copie.
+- **Pages de prestation** : « près de Tours » dans le grand titre (une petite ligne sous le titre),
+  et une ligne de confiance sous les boutons (garantie à vie, prix affichés, réservation en ligne,
+  distance depuis Tours, lien vers les avis Google ; jamais de note affichée par le site).
+- **Page vitres teintées** : sous la grille de prix, les liens vers les pages des communes
+  (« Vitres teintées Tours » en premier).
+- Reste du plan : `docs/SEO-LOCAL.md` (fiche Google, avis, annuaires : côté atelier) ; pages par
+  réalisation et par modèle, prix « à partir de » du detailing, du covering et du ciel étoilé,
+  guides de prix, communes en plus (dont Blois) : à faire avec les éléments de l'atelier.
+
 ## Audit de l'atelier, 3e lot (23 novembre 2026)
 
 - **Fiche d'un RDV** : en haut, « Appeler », « SMS », « Fiche client », « Déplacer », « Annuler » (ouvrent

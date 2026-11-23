@@ -851,7 +851,7 @@ function richSections(ctx, s) {
       else if (x.type === 'compare')
         inner = `<div class="container"><div class="section-head">${head}</div><div class="compare"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
           .map((r) => `<tr><th scope="row">${inline(r[0])}</th>${r.slice(1).map((v) => `<td>${cell(v)}</td>`).join('')}</tr>`)
-          .join('')}</tbody></table></div>${note}</div>`;
+          .join('')}</tbody></table></div>${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}</div>`;
       else if (x.type === 'steps')
         inner = `<div class="container container--narrow">${head}<ol class="rich-steps">${x.items.map((st) => `<li><h3>${rich(st.title)}</h3><p>${inline(st.text)}</p></li>`).join('')}</ol>${note}</div>`;
       return `<section class="section rich rich--${x.type}${paper}" id="${x.id}" aria-labelledby="${x.id}-title">${inner}</section>`;
@@ -888,6 +888,35 @@ function offersFor(ctx, slug) {
 }
 
 /** the two buttons under a service page's title (s.cta overrides: { label, href } for the second) */
+/** under the price list of the window tint page, the way to each town's page (content/zones.js):
+ *  the town whose page is about window tinting first by its search (« vitres teintées Tours »),
+ *  the others by their name and their distance */
+function townLinks(ctx) {
+  const zones = ctx.zones || [];
+  if (!zones.length) return '';
+  const link = (z) => `<a href="/${z.slug}/">${z.focus ? `Vitres teintées ${esc(z.town)}` : esc(z.town)}</a> (${String(z.roadKm).replace('.', ',')} km)`;
+  return `<p class="rich__note">Depuis votre commune, le trajet jusqu’à l’atelier : ${[...zones].sort((a, c) => !!c.focus - !!a.focus).map(link).join(' · ')}.</p>`;
+}
+
+/** « près de Tours » in the main heading of a service page, on a line of its own under the title
+ *  (the heading says the place as the page's title does), unless it names the place already */
+const h1Place = (s) => (/Tours|Vouvray/i.test(s.h1) ? '' : ' <span class="h1-place">près de Tours</span>');
+
+/** what reassures, under the buttons of a service page: facts of the price list, of the booking
+ *  server and of the road from Tours (content/zones-data.js); the reviews are Google's own (a
+ *  link, never a figure of ours) */
+function heroProof(ctx, s) {
+  const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
+  const online = ctx?.booking?.bookingRules.api && ['vitres-teintees', 'feux-arriere-teintes'].includes(s.slug);
+  const items = [
+    s.slug === 'vitres-teintees' && 'Film nano-céramique garanti à vie',
+    priceHint(ctx, s.slug) !== 'sur devis' ? 'Prix affichés' : 'Devis détaillé',
+    online && 'Réservation en ligne',
+    tours && `À ${kmFr(tours.roadKm)} km de Tours`,
+  ].filter(Boolean);
+  return `<ul class="hero-proof">${items.map((x) => `<li>${esc(x)}</li>`).join('')}<li><a href="${esc(placeLinks(ctx.business).maps)}" target="_blank" rel="noopener">Nos avis Google</a></li></ul>`;
+}
+
 function heroCtas(s, ctx) {
   // window tint and tinted lights are booked online once the booking server is there
   const book = ctx?.booking?.bookingRules.api && { 'vitres-teintees': 'vitres', 'feux-arriere-teintes': 'feux' }[s.slug];
@@ -930,9 +959,10 @@ export function servicePage(ctx, s) {
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1>${rich(s.h1)}</h1>
+        <h1>${rich(s.h1)}${h1Place(s)}</h1>
         <p class="lead">${esc(s.intro)}</p>
         <div class="ctas">${heroCtas(s, ctx)}</div>
+        ${heroProof(ctx, s)}
       </div>
     </header>
     ${simFor(ctx, s.slug)}
@@ -1074,9 +1104,10 @@ function coveringServicePage(ctx, s) {
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1>${rich(s.h1)}</h1>
+        <h1>${rich(s.h1)}${h1Place(s)}</h1>
         <p class="lead">${esc(s.intro)}</p>
         <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a><a class="btn btn--ghost" href="#offres-title" data-scroll>Voir les offres</a></div>
+        ${heroProof(ctx, s)}
       </div>
     </header>
     ${feature}
@@ -1600,7 +1631,36 @@ export function zonePage(ctx, z) {
   // every answer comes from this town's own route (scripts/map/towns.py): no sentence shared by all
   // the town pages
   const steps = z.roads.map((r) => `${roadName(r)} (${kmFr(r.km)} km)`);
+  // a town whose page is about window tinting first (content/zones.js, FOCUS): its own title,
+  // heading, prices, what is included and questions, the figures filled from the price list, the
+  // booking rules and the town's route
+  const fo = z.focus;
+  const P = ctx.pricing;
+  const R = ctx.booking?.bookingRules;
+  const eur = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
+  const rear = fo ? Object.values(P.tint.rearPackage) : [];
+  const hourFr = (t) => `${Number(t.slice(0, 2))} h${t.slice(3) === '00' ? '' : ` ${t.slice(3)}`}`;
+  const vars = fo
+    ? {
+        km: kmFr(z.roadKm),
+        dir,
+        from: eur(Math.min(...rear)),
+        to: eur(Math.max(...rear)),
+        front: eur(P.tint.frontWithRear),
+        shadeMin: Math.min(...P.tint.shades),
+        shadeMax: Math.max(...P.tint.shades),
+        starts: (R?.starts || []).map(hourFr).join(', '),
+        deposit: Math.round((R?.depositRate || 0) * 100),
+        move: R?.moveHours ?? '',
+        notice: R?.noticeHours ?? '',
+        vat: vatNote,
+        phone: b.phone,
+      }
+    : {};
+  const fill = (text) => String(text).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+  const online = !!R?.api;
   const faq = [
+    ...(fo ? fo.faq.map(([q, a]) => ({ q: fill(q), a: fill(a) })) : []),
     {
       q: `Quelle distance entre ${town} et l’atelier ?`,
       a: `Environ ${kmFr(z.roadKm)} km par la route depuis le centre ${from} (${kmFr(z.crowKm)} km à vol d’oiseau) : l’atelier est ${dir} ${from}, à Vouvray, ${b.address.street}.`,
@@ -1622,12 +1682,45 @@ export function zonePage(ctx, z) {
   <section class="section page-intro">
     <div class="container">
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
-      <p class="kicker">${esc(town)} · à ${kmFr(z.roadKm)} km de l’atelier</p>
-      <h1>Vitres teintées, detailing et rénovation de phares près ${esc(from)}</h1>
-      <p class="lead">Vous êtes à ${esc(town)} ? L’atelier ${esc(b.name)} est à ${kmFr(z.roadKm)} km par la route, ${esc(dir)} ${esc(from)} : on y arrive par ${esc(roadName(z.roads[0]))}${z.roads[1] ? `, puis ${esc(roadName(z.roads[1]))}` : ''}, jusqu’à la rue des Entrepreneurs à Vouvray.</p>
-      <div class="ctas"><a class="btn btn--primary" href="/contact/">Demander un devis</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
+      <p class="kicker">${fo ? esc(fill(fo.kicker)) : `${esc(town)} · à ${kmFr(z.roadKm)} km de l’atelier`}</p>
+      <h1>${fo ? esc(fill(fo.h1)) : `Vitres teintées, detailing et rénovation de phares près ${esc(from)}`}</h1>
+      <p class="lead">${
+        fo
+          ? esc(fill(fo.lead))
+          : `Vous êtes à ${esc(town)} ? L’atelier ${esc(b.name)} est à ${kmFr(z.roadKm)} km par la route, ${esc(dir)} ${esc(from)} : on y arrive par ${esc(roadName(z.roads[0]))}${z.roads[1] ? `, puis ${esc(roadName(z.roads[1]))}` : ''}, jusqu’à la rue des Entrepreneurs à Vouvray.`
+      }</p>
+      <div class="ctas">${
+        fo
+          ? `${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a>`
+          : '<a class="btn btn--primary" href="/contact/">Demander un devis</a>'
+      }<a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
     </div>
   </section>
+  ${
+    fo
+      ? `<section class="section" aria-labelledby="zone-prix">
+    <div class="container container--narrow">
+      <h2 id="zone-prix">${esc(fill(fo.priceTitle))}</h2>
+      <p>${esc(fill(fo.priceIntro))}</p>
+      <table class="price-table">
+        <caption>Vitres teintées : prix par type de voiture, film et pose compris</caption>
+        <thead><tr><th scope="col">Voiture</th><th scope="col" class="num">3/4 arrière</th><th scope="col" class="num">Toutes les vitres</th></tr></thead>
+        <tbody>${P.vehicleTypes
+          .filter((v) => P.tint.rearPackage[v.id])
+          .map((v) => `<tr><th scope="row">${esc(v.label)}${v.examples ? `<small>${esc(v.examples)}</small>` : ''}</th><td class="num">${eur(P.tint.rearPackage[v.id])}</td><td class="num">${eur(P.tint.rearPackage[v.id] + P.tint.frontWithRear)}</td></tr>`)
+          .join('')}</tbody>
+      </table>
+      <p class="price-note">« 3/4 arrière » : vitres latérales arrière et lunette. « Toutes les vitres » : avec les deux vitres avant, hors pare-brise. Prix indicatifs (${esc(vatNote)}), confirmés à la réservation. <a href="/vitres-teintees/">Toutes les options : pare-brise, vitres avant seules, teintes</a>.</p>
+    </div>
+  </section>
+  <section class="section section--paper" aria-labelledby="zone-compris">
+    <div class="container">
+      <h2 id="zone-compris">${esc(fill(fo.includedTitle))}</h2>
+      <ul class="benefits">${fo.included.map(([t, x]) => `<li><h3>${esc(fill(t))}</h3><p>${esc(fill(x))}</p></li>`).join('')}</ul>
+    </div>
+  </section>`
+      : ''
+  }
   <section class="section section--paper" aria-labelledby="trajet-title">
     <div class="container container--narrow">
       <h2 id="trajet-title">Venir ${esc(from)} à l’atelier</h2>
@@ -1654,6 +1747,7 @@ export function zonePage(ctx, z) {
   </section>`
       : ''
   }
+  ${fo ? reviewsBlock(ctx) : ''}
   ${faqBlock(faq, `Questions de nos clients ${from}`)}
   <section class="section related" aria-labelledby="zones-near">
     <div class="container">
@@ -1666,8 +1760,9 @@ export function zonePage(ctx, z) {
   const serviceLd = {
     '@context': 'https://schema.org',
     '@type': 'Service',
-    name: `Vitres teintées, detailing et rénovation de phares près ${from}`,
-    serviceType: 'Pose de films solaires, detailing automobile',
+    name: fo ? `Vitres teintées près ${from}` : `Vitres teintées, detailing et rénovation de phares près ${from}`,
+    serviceType: fo ? 'Pose de films solaires sur vitres automobiles' : 'Pose de films solaires, detailing automobile',
+    ...(fo ? { offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: Math.min(...rear), highPrice: Math.max(...rear) + P.tint.frontWithRear } } : {}),
     provider: { '@id': abs(b, '/#entreprise') },
     areaServed: { '@type': 'City', name: town, address: { '@type': 'PostalAddress', addressRegion: b.department, addressCountry: 'FR' } },
     url: abs(b, path),
@@ -1676,8 +1771,8 @@ export function zonePage(ctx, z) {
     ctx,
     {
       // titles kept under ~65 characters, descriptions under ~160
-      title: (`Vitres teintées & detailing près ${from} | SOLAR CAR 37`.length > 60 ? `Vitres teintées près ${from} | SOLAR CAR 37` : `Vitres teintées & detailing près ${from} | SOLAR CAR 37`),
-      description: [`${town} : atelier SOLAR CAR 37 à ${kmFr(z.roadKm)} km par la route (Vouvray).`, `Vitres teintées dès ${priceText.tintFrom}, feux teintés, phares ${priceText.headlights}, detailing.`, 'Trajet et devis.']
+      title: fo ? fill(fo.title) : (`Vitres teintées & detailing près ${from} | SOLAR CAR 37`.length > 60 ? `Vitres teintées près ${from} | SOLAR CAR 37` : `Vitres teintées & detailing près ${from} | SOLAR CAR 37`),
+      description: fo ? fill(fo.description) : [`${town} : atelier SOLAR CAR 37 à ${kmFr(z.roadKm)} km par la route (Vouvray).`, `Vitres teintées dès ${priceText.tintFrom}, feux teintés, phares ${priceText.headlights}, detailing.`, 'Trajet et devis.']
         .reduce((acc, part) => ((acc + ' ' + part).trim().length <= 160 ? (acc + ' ' + part).trim() : acc), ''),
       path,
       image: '/stills/hero-1600.jpg',

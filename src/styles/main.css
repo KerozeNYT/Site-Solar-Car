@@ -1646,6 +1646,53 @@ p {
   color: var(--text);
   max-width: 18ch;
 }
+/* the place, inside the heading of a service page: a small line of its own under the title */
+.h1-place {
+  display: block;
+  margin-top: 0.75em;
+  max-width: none;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-weight: 700;
+  font-size: clamp(0.78rem, 0.7rem + 0.3vw, 0.95rem);
+  line-height: 1.4;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+/* what reassures, under the buttons of a service page */
+.hero-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 1.1em 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--on-dark);
+}
+.hero-proof li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.hero-proof li::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background:
+    linear-gradient(135deg, transparent 43%, var(--bg) 43%, var(--bg) 57%, transparent 57%) no-repeat 3px 5px / 5px 5px,
+    linear-gradient(45deg, transparent 43%, var(--bg) 43%, var(--bg) 57%, transparent 57%) no-repeat 5px 3px / 8px 8px,
+    var(--accent);
+}
+.hero-proof a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .service-hero .lead {
   color: var(--on-dark);
 }
