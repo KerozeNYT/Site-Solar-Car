@@ -1,5 +1,21 @@
 # Journal des changements
 
+## Audit de l'atelier, 3e lot (23 novembre 2026)
+
+- **Fiche d'un RDV** : en haut, « Appeler », « SMS », « Fiche client », « Déplacer », « Annuler » (ouvrent
+  directement la bonne section) ; « Avis Google » n'apparaît qu'une fois la voiture rendue (ou le
+  lendemain).
+- **Liste des RDV sur téléphone** : la voiture et les prestations sous le nom ; le nom ouvre le RDV ;
+  dates sur une ligne ; intro d'une ligne.
+- **Liste des devis** : intro d'une ligne, filtres sur une seule ligne qui défile, cartes moins
+  serrées (statut, date et prix sous le nom) ; les boutons de glissement ne transparaissent plus ;
+  la carte Gmail n'apparaît que quand la connexion est possible.
+- **Agenda sur téléphone** : 3 jours à l'écran, on glisse jour par jour, aujourd'hui en premier,
+  les heures restent à gauche.
+- **Codes et promos, Cartes & Premium** : « Créer un bandeau », « Créer un code promo », « Ajouter un
+  membre » repliés derrière un bouton (ouverts quand on modifie).
+- **Dépôt de véhicule** : recherche dans le fichier clients, nom, téléphone et voiture remplis.
+
 ## Audit de l'atelier, 2e lot : les pages de tous les jours plus courtes (23 novembre 2026)
 
 - **Nouveau RDV** : intro d'une ligne ; « Rendez-vous pris… » reprend le dernier choix de l'appareil ;
