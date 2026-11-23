@@ -749,7 +749,7 @@ test('taken on a social network: Instagram, Facebook, TikTok or another; its wor
   assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris via Instagram/);
   assert.match(mails.find((x) => x.to[0] === 'chloe@example.com').html, /suite à notre échange sur Instagram/);
   // every appointment confirmed by e-mail: on time, 15 minutes at most without warning
-  assert.match(mails.find((x) => x.to[0] === 'chloe@example.com').html, /Ponctualité : votre rendez-vous commence à l’heure prévue[^<]*Au-delà de 15 minutes de retard sans nous avoir prévenus, le rendez-vous peut être annulé\./);
+  assert.match(mails.find((x) => x.to[0] === 'chloe@example.com').html, /Un petit mot sur l’horaire : votre créneau vous est réservé[^<]*au-delà de 15 minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous\. Merci de votre compréhension !/);
   assert.equal(sql("SELECT source FROM clients WHERE email = 'chloe@example.com'")[0].source, 'Instagram');
   // « autre »: the network typed goes to the card
   await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ mode: 'none', canal: 'autre', canal_autre: 'Snapchat', note: '', date: dd, heure: '13:00', force: '1', prenom: 'Noah', nom: 'Roux', email: 'noah@example.com', tel: '06 82 82 82 82', x_preset: '' }) });

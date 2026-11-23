@@ -201,7 +201,7 @@ ${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], ['Carte cad
 ${practical(c)}
 ${small('La teinte se choisit avec vous à l’atelier, le jour du rendez-vous. Prévoyez de déposer le véhicule à l’heure indiquée.')}
 ${small(b.mode === 'none' ? `Un empêchement ? Prévenez-nous au plus vite au ${tel()}.` : `${esc(R.depositRule)} Pour nous prévenir : ${tel()}. <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">Conditions de réservation</a>.`)}
-${small(`<b style="color:#111">${esc(b.mode === 'none' ? R.lateRuleNoDeposit : R.lateRule)}</b>`)}
+${small(`<span style="color:#3b3833">${esc(b.mode === 'none' ? R.lateRuleNoDeposit : R.lateRule)}</span>`)}
 ${small('Le rendez-vous est joint à cet e-mail : ouvrez le fichier pour l’ajouter à votre agenda.')}`
         ),
         attachments: [
@@ -242,7 +242,7 @@ ${services(q.items)}
 ${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], [mode === 'full' ? 'À régler en ligne' : 'Acompte en ligne', euros(due)], ['À régler à l’atelier', goldStrong(q.total - due > 0 ? euros(q.total - due) : 'rien'), true]], vatNote)}
 ${practical(c)}
 ${small(`${esc(R.depositRule)} (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>)`)}
-${small(`<b style="color:#111">${esc(R.lateRule)}</b>`)}
+${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}
 ${small(`Réservation à distance : vous disposez d’un droit de rétractation de 14 jours à compter de votre paiement (articles L221-18 et suivants du Code de la consommation) ; en payant, vous demandez que la prestation soit réalisée à la date choisie. Détails et formulaire dans nos <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>.`)}`
     ),
   });
@@ -293,7 +293,7 @@ ${moneyBox([['À régler à l’atelier', goldStrong(due ? euros(due) : 'rien, t
 ${practical(c, true)}
 ${small('Prévoyez de déposer le véhicule à l’heure indiquée. La teinte se choisit avec vous sur place.')}
 ${small(`Un empêchement ou un retard ? Prévenez-nous au plus vite au <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${tel()}</a> ou en répondant à cet e-mail.`)}
-${small(`<b style="color:#111">${esc(paid > 0 ? R.lateRule : R.lateRuleNoDeposit)}</b>`)}`
+${small(`<span style="color:#3b3833">${esc(paid > 0 ? R.lateRule : R.lateRuleNoDeposit)}</span>`)}`
     ),
   });
 }
@@ -830,7 +830,7 @@ ${b.items?.length ? services(b.items) : ''}
 ${moneyBox([['Total', euros(Number(b.total) || 0)], ['Déjà réglé', b.paid ? gold(euros(b.paid)) : ''], ['À régler à l’atelier', goldStrong(due ? euros(due) : 'rien'), true]], vatNote)}
 ${practical(c)}
 ${small(`Un empêchement ? Prévenez-nous au plus vite au ${tel()} ou en répondant à cet e-mail.`)}
-${small(`<b style="color:#111">${esc(R.lateRule)}</b>`)}`
+${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}`
     ),
   });
 }

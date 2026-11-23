@@ -237,7 +237,7 @@ export async function devisPdf(d, opts = {}) {
     'Date d’exécution : le jour du rendez-vous, fixé ensemble à l’acceptation du devis. Réservation et acompte en ligne, par téléphone ou à l’atelier.',
     d.items?.some((i) => /teint|pare-brise|film/i.test(`${i.label} ${i.detail || ''}`)) ? 'La teinte se choisit avec vous à l’atelier, dans le respect de la réglementation (pare-brise et vitres avant : 70 % de transmission lumineuse au minimum).' : '',
     d.note || '',
-    `Acompte : il réserve le créneau et n’est pas remboursable ; il est conservé pour une nouvelle date si vous prévenez au moins ${R.moveHours} h avant. Au-delà de ${R.lateMinutes} minutes de retard sans prévenir, le rendez-vous peut être annulé et l’acompte conservé (conditions de réservation sur ${String(B.siteUrl).replace(/^https?:\/\//, '')}).`,
+    `Acompte : il réserve le créneau et n’est pas remboursable ; il est conservé pour une nouvelle date si vous prévenez au moins ${R.moveHours} h avant. Un retard ? Prévenez-nous simplement : sans nouvelles au-delà de ${R.lateMinutes} minutes, le rendez-vous ne pourra pas être maintenu et l’acompte sera conservé (conditions de réservation sur ${String(B.siteUrl).replace(/^https?:\/\//, '')}).`,
     ins ? `Assurance responsabilité civile professionnelle : ${ins.name}, ${ins.where} — couverture : ${ins.area}.` : '',
     // (not chosen yet: said in the space, never « à compléter » on a quote a client receives)
     B.mediator ? `Médiateur de la consommation : ${B.mediator}.` : '',

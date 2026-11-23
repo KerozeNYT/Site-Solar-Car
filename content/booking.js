@@ -48,9 +48,9 @@ export const bookingRules = {
   // late beyond 15 minutes without warning: the appointment may be cancelled, the deposit kept
   lateMinutes: 15,
   /** the deposit's rule and the lateness one, in the words of the site, the e-mails, the quotes */
-  depositRule: 'Votre acompte réserve votre créneau. Un empêchement ? Prévenez-nous au moins 72 h avant : on choisit ensemble une nouvelle date, et votre acompte est conservé. En cas d’absence ou d’annulation de dernière minute, il n’est pas remboursé.',
-  lateRule: 'Ponctualité : votre rendez-vous commence à l’heure prévue, un autre client arrive juste après vous. Un retard ? Prévenez-nous au plus vite, que l’on puisse s’organiser. Au-delà de 15 minutes de retard sans nous avoir prévenus, le rendez-vous peut être annulé et l’acompte conservé.',
-  lateRuleNoDeposit: 'Ponctualité : votre rendez-vous commence à l’heure prévue, un autre client arrive juste après vous. Un retard ? Prévenez-nous au plus vite, que l’on puisse s’organiser. Au-delà de 15 minutes de retard sans nous avoir prévenus, le rendez-vous peut être annulé.',
+  depositRule: 'Votre acompte réserve votre créneau rien que pour vous. Un empêchement ? Aucun souci si vous nous prévenez au moins 72 h avant : on choisit ensemble une nouvelle date, et votre acompte est conservé. En cas d’absence ou d’annulation de dernière minute, il ne peut pas être remboursé.',
+  lateRule: 'Un petit mot sur l’horaire : votre créneau vous est réservé, et un autre client arrive souvent juste après vous. Un imprévu, un bouchon ? Ça arrive à tout le monde : passez-nous simplement un coup de fil ou un message, et on s’organise. Sans nouvelles de votre part au-delà de 15 minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous, et l’acompte sera conservé. Merci de votre compréhension !',
+  lateRuleNoDeposit: 'Un petit mot sur l’horaire : votre créneau vous est réservé, et un autre client arrive souvent juste après vous. Un imprévu, un bouchon ? Ça arrive à tout le monde : passez-nous simplement un coup de fil ou un message, et on s’organise. Sans nouvelles de votre part au-delà de 15 minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous. Merci de votre compréhension !',
   // a slot is held this long while the visitor pays (Stripe's minimum session life)
   holdMinutes: 30,
   // referral: each client gets a personal code (in the e-mail a week after, or from the workshop's
