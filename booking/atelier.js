@@ -39,7 +39,7 @@ import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount 
 import { sendRdvDocuments, send, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer } from './mail.js';
 import { utcToZoned, addDays, zonedToUtc } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
-import { CSS, JS, CSS_V, JS_V } from './atelier-look.js';
+import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
 import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
@@ -125,6 +125,8 @@ const ICONS = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.9 3.6M6.6 7.2C4 9 2.5 12 2.5 12S6 18.5 12 18.5c1.8 0 3.3-.5 4.6-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   screen: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>',
   car: '<path d="M4 16v-3.5l2-5h12l2 5V16M4 16h16M4 16v2.5h3V16M17 16v2.5h3V16"/><circle cx="7.5" cy="13" r=".8"/><circle cx="16.5" cy="13" r=".8"/>',
@@ -187,12 +189,15 @@ const season = (now) => {
 const BACKDROP = '<div class="amb" aria-hidden="true"><div class="amb__haze"></div><div class="amb__sweep"></div><div class="amb__veil"></div></div>';
 const HEAD = (title, now = Date.now()) => `<!doctype html><html lang="fr"${season(now) ? ` data-saison="${season(now)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
 <title>${esc(title)} — Atelier ${esc(B.name)}</title><link rel="manifest" href="/atelier/manifest.webmanifest"><link rel="icon" type="image/png" href="/atelier/icone-180.png?v=2"><link rel="apple-touch-icon" href="/atelier/icone-180.png?v=2"><meta name="theme-color" content="#050608"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Atelier">
-<link rel="preload" href="/stats/f/geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/atelier/app.css?v=${CSS_V}"><script src="/atelier/app.js?v=${JS_V}" defer></script></head>`;
+<link rel="preload" href="/stats/f/geist.woff2" as="font" type="font/woff2" crossorigin><script src="/atelier/discret.js?v=${EARLY_V}"></script><link rel="stylesheet" href="/atelier/app.css?v=${CSS_V}"><script src="/atelier/app.js?v=${JS_V}" defer></script></head>`;
 
 /**
  * A page of the space. opts.refresh: redrawn by itself when something changes (the home, the
  * list of the quotes); every page signed in keeps its badges live.
  */
+/** « Masquer les chiffres »: every amount in euros blurred on this device (clients around) */
+const EYE = `<button type="button" class="eyebtn" data-discret aria-pressed="false" aria-label="Masquer les chiffres" title="Masquer les chiffres">${ico('eye')}${ico('eyeoff')}</button>`;
+
 function page(title, active, body, url, opts = {}) {
   const badge = Number(url?.badge) || 0;
   const now = opts.now || Date.now();
@@ -211,12 +216,12 @@ function page(title, active, body, url, opts = {}) {
         ? `<aside class="rail"><a class="brand" href="/atelier" aria-label="Accueil de l’espace atelier"><img src="/atelier/logo.webp" alt="SOLAR CAR" width="400" height="154"><span class="brand__tag">Atelier</span></a>
 <a class="railsearch" href="/atelier/recherche" data-searchkey>${ico('search')}<span>Rechercher</span><kbd>/</kbd></a>
 <nav class="nav" aria-label="Espace atelier">${TABS.map((t) => (t ? link(t) : '<div class="nav__sep"></div>')).join('')}</nav>
-<div class="rail__foot">${newMenu('rail')}${liveLabel}<a class="out" href="/atelier/deconnexion">${ico('out')} Se déconnecter</a></div></aside>`
+<div class="rail__foot">${newMenu('rail')}<button type="button" class="eyebtn eyebtn--wide" data-discret aria-pressed="false">${ico('eye')}${ico('eyeoff')}<span class="eyebtn__off">Masquer les chiffres</span><span class="eyebtn__on">Afficher les chiffres</span></button>${liveLabel}<a class="out" href="/atelier/deconnexion">${ico('out')} Se déconnecter</a></div></aside>`
         : ''
     }
 <div>${
       signed
-        ? `<header class="top"><a class="brand" href="/atelier" aria-label="Accueil de l’espace atelier"><img src="/atelier/logo.webp" alt="SOLAR CAR" width="400" height="154"><span class="brand__tag">Atelier</span></a>${liveLabel}<a class="topsearch" href="/atelier/recherche" aria-label="Rechercher">${ico('search')}</a>${newMenu('top')}</header>`
+        ? `<header class="top"><a class="brand" href="/atelier" aria-label="Accueil de l’espace atelier"><img src="/atelier/logo.webp" alt="SOLAR CAR" width="400" height="154"><span class="brand__tag">Atelier</span></a>${liveLabel}${EYE}<a class="topsearch" href="/atelier/recherche" aria-label="Rechercher">${ico('search')}</a>${newMenu('top')}</header>`
         : ''
     }
 <main>${ok ? `<p class="msg msg--ok" role="status">${ico('check')}${esc(ok)}</p>` : ''}${err ? `<p class="msg msg--err" role="alert">${esc(err)}</p>` : ''}${body}</main></div></div>
@@ -272,6 +277,7 @@ export async function atelier(req, env, url, now) {
   }
   // the look: one style sheet, one script (their address carries their fingerprint)
   if (path === '/atelier/app.css') return new Response(CSS, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } });
+  if (path === '/atelier/discret.js') return new Response(EARLY_JS, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
   if (path === '/atelier/app.js') return new Response(JS, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
   // the service worker of the notifications (booking/push.js), at the root of the space
   if (path === '/atelier/sw.js') return new Response(SW, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
@@ -3203,7 +3209,7 @@ ${b ? `${kind === 'cur' ? stageForm(b, '/atelier/ecran') : ''}${due ? `<p class=
   };
   const body = `<div class="scr">
 <header class="scr__head"><div><p class="scr__clock" data-clock>${esc(paris(now).time.replace(':', ' h '))}</p><p class="scr__date">${esc(cap(dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long' })))}</p></div>
-<div class="btns"><button type="button" class="ghost small" data-son aria-pressed="false">Son</button><button type="button" class="ghost small" data-fullscreen>⛶ Plein écran</button><a class="btn ghost small" href="/atelier">Quitter</a></div></header>
+<div class="btns">${EYE}<button type="button" class="ghost small" data-son aria-pressed="false">Son</button><button type="button" class="ghost small" data-fullscreen>⛶ Plein écran</button><a class="btn ghost small" href="/atelier">Quitter</a></div></header>
 <div class="scr__grid"><div class="scr__main">
 ${cur ? carCard(cur, 'cur') : ''}${next ? carCard(next, 'next') : ''}${!cur && !next ? `<section class="card scr__car"><span class="now__k"><i></i>Agenda</span><p class="scr__who">${events === null ? 'Agenda indisponible' : 'Plus de rendez-vous aujourd’hui'}</p></section>` : ''}
 <section class="card scr__tlcard"><h2>${ico('sun')} La journée</h2><div class="tl" data-day-from="${from}" data-day-to="${to}">${hours.map((h) => `<span class="tl__h" style="top:${pos(zonedToUtcAt(today, `${String(h).padStart(2, '0')}:00`)).toFixed(2)}%">${h} h</span>`).join('')}<i class="tl__now" style="top:${pos(now).toFixed(2)}%"${now < from || now > to ? ' hidden' : ''}></i>${blocks || '<p class="empty tl__empty">Aucun rendez-vous aujourd’hui.</p>'}</div></section>

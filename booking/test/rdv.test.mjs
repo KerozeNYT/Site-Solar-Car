@@ -1373,3 +1373,16 @@ test('« Réseaux »: the + menu kept short; the 14 days of the editorial calend
   assert.equal(sql("SELECT COUNT(*) AS n FROM social_items WHERE title = 'Story du café'")[0].n, 0);
   env.ATELIER.db.prepare("DELETE FROM bookings WHERE session = 'cs_social'").run();
 });
+
+test('« Masquer les chiffres »: the eye on every page (top bar, side bar, office screen), the early script that hides the amounts before the page is drawn', async () => {
+  const home = await (await go('/atelier')).text();
+  const early = home.match(/<script src="(\/atelier\/discret\.js\?v=\w+)"><\/script><link rel="stylesheet"/);
+  assert.ok(early, 'the early script, before the styles, not deferred');
+  assert.equal((home.match(/data-discret/g) || []).length, 2);
+  const js = await go(early[1]);
+  assert.equal(js.status, 200);
+  assert.match(await js.text(), /localStorage\.getItem\('sc-discret'\)==='1'/);
+  assert.match(await (await go('/atelier/ecran')).text(), /class="eyebtn" data-discret/);
+  const css = await (await go(home.match(/href="(\/atelier\/app\.css\?v=\w+)"/)[1])).text();
+  assert.match(css, /\.discret \.m,\.discret \[data-eur\]/);
+});

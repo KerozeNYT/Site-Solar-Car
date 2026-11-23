@@ -510,6 +510,13 @@ html.js .slotbox:has([name=creneau][value=libre]:checked) .pick{display:none}
 .soc__slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.soc__s{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;border:1px dashed rgba(255,255,255,.2);color:var(--text);text-decoration:none;min-width:0}
 .soc__s small{font-size:11.5px;color:var(--dim)}.soc__s b{font-size:13px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.soc__s:not(.soc__s--mc):not(.soc__s--pub):not(.soc__s--app) b{color:var(--dim);font-weight:600}
 .soc__s--mc{border:1px solid rgba(127,212,155,.45);background:rgba(127,212,155,.07)}.soc__s--pub{border:1px solid rgba(127,212,155,.25);opacity:.75}.soc__s--app{border:1px solid rgba(var(--gold-rgb),.45);background:rgba(var(--gold-rgb),.06)}
+.eyebtn{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--line-2);background:transparent;color:var(--text);padding:0;margin-left:auto;cursor:pointer}.eyebtn .ico{width:19px;height:19px}.eyebtn+.topsearch{margin-left:0}
+.eyebtn .ico+.ico,.eyebtn .eyebtn__on{display:none}.discret .eyebtn .ico:first-child,.discret .eyebtn .eyebtn__off{display:none}.discret .eyebtn .ico+.ico,.discret .eyebtn .eyebtn__on{display:inline}
+.discret .eyebtn{border-color:rgba(var(--gold-rgb),.6);background:rgba(var(--gold-rgb),.14);color:var(--gold-2)}
+.eyebtn--wide{width:auto;height:auto;margin:0;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;font:inherit;font-size:14px;font-weight:600;color:var(--text-2)}
+.scr__head .eyebtn{margin:0}
+.discret .m,.discret [data-eur],.discret [data-dtotal],.discret [data-ddep],.discret [data-drest],.discret [data-dgross],.discret [data-dtot],.discret .scr__big{filter:blur(8px);-webkit-user-select:none;user-select:none}
+html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.5s forwards}@keyframes discretShow{to{visibility:visible}}
 .dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
 @media (max-width:760px){.soc__slots{grid-template-columns:minmax(0,1fr);gap:6px}.soc__s{flex-direction:row;align-items:baseline;gap:10px}.soc__s small{flex:none;width:92px}.sstrip{grid-template-columns:repeat(7,minmax(0,1fr))}.sday{grid-template-columns:minmax(0,1fr)}.sday__d{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}.seg--6{grid-template-columns:repeat(3,minmax(0,1fr))}.ideas{grid-template-columns:minmax(0,1fr)}}
@@ -657,6 +664,64 @@ export const JS = String.raw`(function () {
       });
     });
   }
+
+  // ------------------------------------------------------------ discreet mode: every amount in
+  // euros wrapped (.m) and blurred while the mode is on (on this device), for clients around
+  (function () {
+    var root = d.documentElement, KEY = 'sc-discret';
+    var RE = /[−+-]?\s?\d{1,3}(?:[ \u00a0\u202f]\d{3})*(?:,\d{1,2})?[ \u00a0\u202f]?€/g;
+    var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, TITLE: 1, NOSCRIPT: 1 };
+    function wrap(node) {
+      if (!node || node.nodeType === 3 ? !node.parentNode : node.nodeType !== 1) return;
+      var list = [];
+      if (node.nodeType === 3) list.push(node);
+      else {
+        var w = d.createTreeWalker(node, NodeFilter.SHOW_TEXT, null), t;
+        while ((t = w.nextNode())) if (t.nodeValue.indexOf('€') >= 0) list.push(t);
+      }
+      list.forEach(function (t) {
+        var p = t.parentNode, s = t.nodeValue;
+        if (!p || s.indexOf('€') < 0 || SKIP[p.nodeName] || (p.closest && p.closest('.m,[data-eur]'))) return;
+        RE.lastIndex = 0;
+        if (!RE.test(s)) return;
+        if (p.namespaceURI === 'http://www.w3.org/2000/svg') { p.classList.add('m'); return; }
+        RE.lastIndex = 0;
+        var frag = d.createDocumentFragment(), last = 0, m;
+        while ((m = RE.exec(s))) {
+          if (m.index > last) frag.appendChild(d.createTextNode(s.slice(last, m.index)));
+          var span = d.createElement('span');
+          span.className = 'm';
+          span.textContent = m[0];
+          frag.appendChild(span);
+          last = m.index + m[0].length;
+        }
+        if (last < s.length) frag.appendChild(d.createTextNode(s.slice(last)));
+        p.replaceChild(frag, t);
+      });
+    }
+    function show(on) {
+      root.classList.toggle('discret', on);
+      Array.prototype.forEach.call(d.querySelectorAll('[data-discret]'), function (b) {
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (!b.classList.contains('eyebtn--wide')) { b.setAttribute('aria-label', on ? 'Afficher les chiffres' : 'Masquer les chiffres'); b.title = on ? 'Afficher les chiffres' : 'Masquer les chiffres'; }
+      });
+    }
+    wrap(d.body);
+    show(root.classList.contains('discret'));
+    root.classList.add('discret-ok');
+    // the parts of the page that change (live refresh, totals…): wrapped in turn
+    if (window.MutationObserver) new MutationObserver(function (recs) {
+      recs.forEach(function (r) { Array.prototype.forEach.call(r.addedNodes, wrap); });
+    }).observe(d.body, { childList: true, subtree: true });
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-discret]');
+      if (!b) return;
+      e.preventDefault();
+      var on = !root.classList.contains('discret');
+      try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (err) {}
+      show(on);
+    });
+  })();
 
   // ------------------------------------------------------------ figures, times
   var nf = new Intl.NumberFormat('fr-FR');
@@ -1479,6 +1544,9 @@ export const JS = String.raw`(function () {
 `;
 
 /** a short fingerprint of a text (FNV-1a), for the addresses of the files: a new version is a new address */
+/** run before the page is drawn: the amounts hidden at once on a device in discreet mode */
+export const EARLY_JS = "try{if(localStorage.getItem('sc-discret')==='1')document.documentElement.classList.add('discret')}catch(e){}";
+
 export function fingerprint(s) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
@@ -1489,3 +1557,4 @@ export function fingerprint(s) {
 }
 export const CSS_V = fingerprint(CSS);
 export const JS_V = fingerprint(JS);
+export const EARLY_V = fingerprint(EARLY_JS);
