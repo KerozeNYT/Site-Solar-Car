@@ -303,7 +303,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 /* a long strip of days scrolls inside its panel: it never widens the page */
 .rdvgrid>*,.slotbox,.pick{min-width:0}
 .rdvgrid h3{margin-top:18px}
-.xrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 96px 84px;gap:8px}
+.xrow,.xhead{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 96px 110px;gap:8px}.xhead{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--dim)}
 .xrow input,.xrow select{margin-bottom:8px}
 .slots__list{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 .slot{padding:7px 12px;font-size:13px;font-weight:650;border-radius:999px;background:rgba(0,0,0,.3);color:var(--text-2);box-shadow:inset 0 0 0 1px var(--line-2)}
@@ -333,6 +333,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 /* the payment link's life, or the amount paid at the card terminal: after the payment chosen */
 html.js #rdv:has([name=mode][value=tpe]:checked) .linkbox,html.js #rdv:has([name=mode][value=none]:checked) .linkbox{display:none}
 html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
+.depbox{margin:4px 0 6px}html.js #rdv:not(:has([name=mode][value=deposit]:checked)) .depbox{display:none}html.js #rdv:not(:has([name=acompte_choix][value=montant]:checked)) .depbox__amount{display:none}.depbox__amount{max-width:260px}
 /* the professionals: their cards, their logo on white */
 .prolist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
 .pro{display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;border:1px solid var(--line-2);background:rgba(0,0,0,.28);color:inherit;text-decoration:none;min-width:0}
@@ -522,7 +523,7 @@ html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.
 .dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
 @media (max-width:760px){.soc__slots{grid-template-columns:minmax(0,1fr);gap:6px}.soc__s{flex-direction:row;align-items:baseline;gap:10px}.soc__s small{flex:none;width:92px}.sstrip{grid-template-columns:repeat(7,minmax(0,1fr))}.sday{grid-template-columns:minmax(0,1fr)}.sday__d{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}.seg--6{grid-template-columns:repeat(3,minmax(0,1fr))}.ideas{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:640px){.xrow{grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:8px}.xrow select,.xrow [name=x_label]{grid-column:1/3}.seg{grid-template-columns:minmax(0,1fr)}.seg--2,.seg--4{grid-template-columns:repeat(2,minmax(0,1fr))}.seg--3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg--2 span,.seg--4 span{padding:10px 12px}.seg--3 span{padding:10px 8px}.seg--3 b{font-size:13px}.seg--3 small{font-size:11px}.days{grid-auto-columns:76px;margin:0 -17px;padding:2px 17px 8px}}
+@media (max-width:640px){.xhead{display:none}.xrow{grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:8px}.xrow [name=x_preset],.xrow [name=x_label]{grid-column:1/3}.seg{grid-template-columns:minmax(0,1fr)}.seg--2,.seg--4{grid-template-columns:repeat(2,minmax(0,1fr))}.seg--3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg--2 span,.seg--4 span{padding:10px 12px}.seg--3 span{padding:10px 8px}.seg--3 b{font-size:13px}.seg--3 small{font-size:11px}.days{grid-auto-columns:76px;margin:0 -17px;padding:2px 17px 8px}}
 
 /* ---------------------------------------------------------------- toasts */
 .toasts{position:fixed;right:22px;bottom:22px;z-index:60;display:grid;gap:10px;width:min(380px,calc(100vw - 32px))}

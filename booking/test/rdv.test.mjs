@@ -1444,3 +1444,32 @@ test('« Masquer les chiffres »: the eye on every page (top bar, side bar, offi
   // on a computer: at the top of the side bar, above the search
   assert.match(home, /<button type="button" class="eyebtn eyebtn--wide" data-discret[^]*?<\/button>\s*<a class="railsearch"/);
 });
+
+test('« Nouveau RDV »: the deposit asked online, 30 % or the amount chosen (the recap, the payment link, the e-mail); « Durée » for the other services', async () => {
+  const page = await (await go('/atelier/rdv/nouveau')).text();
+  assert.match(page, /name="acompte_choix" value="pct" checked/);
+  assert.match(page, /name="acompte_choix" value="montant"/);
+  assert.match(page, /<select name="x_min" aria-label="Durée de la prestation"><option value="">Durée<\/option>/);
+  assert.match(page, /<option value="90">1 h 30<\/option>/);
+  assert.match(page, /<div class="xhead" aria-hidden="true"><span>Prestation<\/span><span>Libellé<\/span><span>Prix<\/span><span>Durée<\/span>/);
+  const later2 = addDays(day, 21);
+  const f = form({ date: later2, heure: '09:00', email: 'acompte.choisi@example.com', tel: '06 11 22 33 44', prenom: 'Inès', nom: 'Robert', acompte_choix: 'montant', acompte: '100' });
+  // the recap: the amount chosen
+  const recap = await (await go('/atelier/rdv/prix', { method: 'POST', form: f })).json();
+  assert.match(recap.html, /Acompte en ligne \(montant choisi\)<\/span><b>100\s€/);
+  // nothing typed: refused
+  const empty = await (await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...f, acompte: '' } })).text();
+  assert.match(empty, /Tapez le montant de l’acompte demandé/);
+  mails.length = 0;
+  const res = await go('/atelier/rdv/nouveau', { method: 'POST', form: f });
+  assert.equal(res.status, 303);
+  const link = sql("SELECT * FROM links WHERE date = ? AND time = '09:00'", later2)[0];
+  assert.deepEqual([link.total, link.due, link.mode], [349, 100, 'deposit']);
+  const s = sessions.get(link.session);
+  assert.equal(s.amount_total, 10000);
+  assert.match(s.name, /^Acompte — /);
+  assert.match(mails.find((m) => m.to[0] === 'acompte.choisi@example.com').html, /Régler 100\s€ et confirmer/);
+  // 30 %: as before
+  const pct = await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ acompte_choix: 'pct', acompte: '100' }) })).json();
+  assert.match(pct.html, /Acompte en ligne \(30 %\)<\/span><b>104,70\s€/);
+});

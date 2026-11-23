@@ -467,7 +467,7 @@ export async function atelier(req, env, url, now) {
     const kept = new URLSearchParams([...f].filter(([, x]) => typeof x === 'string'));
     const b = bookingOf(f);
     const unpriced = b.extra.find((x) => x.price === null);
-    const r = unpriced ? { error: `Tapez le prix convenu pour « ${unpriced.label} ».` } : await atelierBooking(env, b, now).catch((err) => (console.error('[atelier] booking', err), { error: `Le rendez-vous n’a pas pu être créé : ${err.message}` }));
+    const r = unpriced ? { error: `Tapez le prix convenu pour « ${unpriced.label} ».` } : b.depositChosen && !(b.deposit >= 1) ? { error: 'Tapez le montant de l’acompte demandé (au moins 1 €), ou choisissez 30 %.' } : await atelierBooking(env, b, now).catch((err) => (console.error('[atelier] booking', err), { error: `Le rendez-vous n’a pas pu être créé : ${err.message}` }));
     if (r.error) return bookingForm(env, url, now, kept, r.error);
     return back(`/atelier/rdv/lien/${r.id}`, { ok: r.confirmed ? `Rendez-vous inscrit dans l’agenda${b.customer.email ? ', confirmation envoyée au client' : ''}.` : r.mailed ? `Lien de paiement envoyé à ${b.customer.email}. Le créneau est bloqué dans l’agenda.` : 'Lien créé, mais l’e-mail n’est pas parti : envoyez-le par SMS ou WhatsApp ci-dessous.' });
   }
@@ -1650,6 +1650,9 @@ function bookingOf(f) {
     canal: Object.hasOwn(CANALS, g('canal')) ? g('canal') : '',
     // a deposit paid by card at the workshop: its amount (empty: the 30 %)
     tpe: g('tpe'),
+    // the deposit asked online: 30 %, or the amount chosen
+    deposit: g('mode') !== 'tpe' && g('mode') !== 'none' && g('mode') !== 'full' && g('acompte_choix') === 'montant' ? Number(g('acompte').replace(/\s|€/g, '').replace(',', '.')) || 0 : 0,
+    depositChosen: g('acompte_choix') === 'montant' && (g('mode') || 'deposit') === 'deposit',
     code: g('code'),
     // the workshop's own discount, for an exceptional case: in % or in €
     remise: { type: g('remise_type') === 'amount' ? 'amount' : 'percent', value: g('remise') },
@@ -1676,8 +1679,8 @@ async function bookingPrice(env, b, now) {
   // the workshop's own discount, on what the code leaves (worker.js, atelierBooking: the same sums)
   const remise = manualDiscount(q.total - off, b.remise?.type, b.remise?.value);
   if (off + remise) q = withDiscount(q, Math.round((off + remise) * 100) / 100);
-  const due = b.mode === 'none' ? 0 : b.mode === 'full' ? q.total : b.mode === 'tpe' ? tpeAmount(b.tpe, q) : q.deposit;
-  return { items: q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price, minutes: i.minutes })), total: q.total, minutes: q.minutes, duration: formatDuration(q.minutes), deposit: q.deposit, due, discount: q.discount || 0, codeNote, remise };
+  const due = b.mode === 'none' ? 0 : b.mode === 'full' ? q.total : b.mode === 'tpe' ? tpeAmount(b.tpe, q) : b.deposit > 0 ? Math.min(q.total, Math.round(b.deposit * 100) / 100) : q.deposit;
+  return { items: q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price, minutes: i.minutes })), total: q.total, minutes: q.minutes, duration: formatDuration(q.minutes), deposit: q.deposit, due, chosen: b.mode === 'deposit' && b.deposit > 0, discount: q.discount || 0, codeNote, remise };
 }
 
 /** the word for the client, drafted from the form (the workshop changes it as it likes): the car,
@@ -1707,12 +1710,14 @@ function draftNote(b, p) {
   return `Bonjour ${b.customer.firstName || ''},\n\n${opening} pour ${car} : ${list}, soit ${eur(p.total)} au total${p.discount ? ` (remise de ${eur(p.discount)} comprise)` : ''}.\n\n${pay}${shade}\n\nÀ très vite,\n${(B.owner || '').split(' ')[0]}`;
 }
 
+/** the lengths of a service typed at the workshop: every quarter of an hour, up to 10 h */
+const DURATIONS = Array.from({ length: 40 }, (_, k) => (k + 1) * 15);
 function recapHtml(p, mode) {
   if (!p || p.error || !p.items?.length) return `<p class="empty">${esc(p?.error || 'Choisissez les prestations : le total s’affiche ici.')}</p>`;
   return `<ul class="recap">${p.items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>
 ${p.codeNote ? `<p class="dim" style="margin:8px 0 0">${esc(p.codeNote)}</p>` : ''}${p.remise ? `<ul class="recap"><li><span>Remise</span><b>−${eur(p.remise)}</b></li></ul>` : ''}
 <div class="recap__tot"><span>Total · ${esc(p.duration)}</span><b>${eur(p.total)}</b></div>
-<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? 'Acompte réglé au TPE' : 'Acompte en ligne (30 %)'}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>`;
+<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? 'Acompte réglé au TPE' : p.chosen ? 'Acompte en ligne (montant choisi)' : `Acompte en ligne (${Math.round(R.depositRate * 100)} %)`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>`;
 }
 
 async function bookingForm(env, url, now, values = null, error = '') {
@@ -1744,7 +1749,7 @@ async function bookingForm(env, url, now, values = null, error = '') {
   const field = (n, label, attrs = '', d = '') => `<div><label for="r-${n}">${label}</label><input id="r-${n}" name="${n}" value="${v(n, d)}" ${attrs}></div>`;
   const extras = Array.from({ length: EXTRA_ROWS }, (_, i) => {
     const pre = f.getAll('x_preset')[i] || '';
-    return `<div class="xrow"><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><input name="x_min" type="number" min="15" max="600" step="15" placeholder="Min." value="${esc(f.getAll('x_min')[i] || '')}" aria-label="Durée en minutes"></div>`;
+    return `<div class="xrow"><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt(DURATIONS.map((m) => [m, formatDuration(m)]), f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
   }).join('');
   const b = values ? bookingOf(values) : null;
   const price = b ? await bookingPrice(env, b, now) : null;
@@ -1779,7 +1784,8 @@ ${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le de
 <h3>Feux teintés (vinyle fumé)</h3>
 <div><select name="feux" aria-label="Feux teintés">${opt(lightsBooking.pairs.map((x) => [x.id, `${x.label} · ${eur(lightsBooking.material.perPair.max * x.count)}`]), f.get('feux') || '', '— Pas de feux —')}</select></div>
 <h3>Autres prestations</h3>
-<p class="dim" style="margin:-4px 0 10px">Choisissez dans la liste (prix et durée se remplissent, modifiables) ou écrivez la vôtre. Les prestations sur devis : tapez le prix convenu.</p>
+<p class="dim" style="margin:-4px 0 10px">Choisissez dans la liste (prix et durée se remplissent, modifiables) ou écrivez la vôtre. Les prestations sur devis : tapez le prix convenu. La durée sert à trouver un créneau assez long dans l’agenda.</p>
+<div class="xhead" aria-hidden="true"><span>Prestation</span><span>Libellé</span><span>Prix</span><span>Durée</span></div>
 ${extras}</section>
 
 <section class="card slotbox"><h2>${ico('cal')} Créneau</h2>
@@ -1790,7 +1796,9 @@ ${extras}</section>
 <div class="checks"><label><input type="checkbox" name="force" value="1"${f.get('force') ? ' checked' : ''}> Garder ce créneau même s’il chevauche l’agenda</label></div></div></section>
 
 <section class="card"><h2>${ico('card')} Paiement</h2>
-<div class="seg seg--4" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte 30 %', 'lien Stripe par e-mail'], ['full', 'Totalité', 'lien Stripe par e-mail'], ['tpe', 'Acompte au TPE', 'déjà réglé en CB'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<div class="seg seg--4" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte en ligne', '30 % ou montant au choix'], ['full', 'Totalité', 'lien Stripe par e-mail'], ['tpe', 'Acompte au TPE', 'déjà réglé en CB'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<div class="depbox"><p class="seg__q">Montant de l’acompte</p><div class="seg seg--2" role="radiogroup" aria-label="Montant de l’acompte">${[['pct', `${Math.round(R.depositRate * 100)} % du total`, price?.deposit ? `soit ${eur(price.deposit)}` : 'calculé tout seul'], ['montant', 'Montant au choix', 'vous tapez la somme']].map(([id, label, hint]) => `<label><input type="radio" name="acompte_choix" value="${id}"${(f.get('acompte_choix') || 'pct') === id ? ' checked' : ''}><span><b>${esc(label)}</b><small${id === 'pct' ? ' data-dep30' : ''}>${esc(hint)}</small></span></label>`).join('')}</div>
+<div class="depbox__amount"><label for="r-acompte">Acompte demandé (€)</label><input id="r-acompte" name="acompte" inputmode="decimal" value="${v('acompte')}" placeholder="ex. 100"></div></div>
 <div class="row"><div><label for="r-code">Code promo ou parrainage</label><input id="r-code" name="code" value="${v('code')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"></div>
 <div><label for="r-remise">Remise (cas exceptionnel)</label><div class="remise"><input id="r-remise" name="remise" inputmode="decimal" value="${v('remise')}" placeholder="facultatif"><select name="remise_type" aria-label="Remise en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('remise_type') || 'percent')}</select></div></div></div>
 <div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><label for="r-tpe">Montant encaissé au TPE (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div></div>

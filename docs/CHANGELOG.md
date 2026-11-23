@@ -1,5 +1,14 @@
 # Journal des changements
 
+## Nouveau RDV : l'acompte au choix ; « Durée » pour les autres prestations (23 novembre 2026)
+
+- Paiement **« Acompte en ligne »** : sous le choix, **« 30 % du total »** (calculé tout seul) ou
+  **« Montant au choix »** (on tape la somme, au moins 1 €). Le récapitulatif, le lien Stripe et
+  l'e-mail au client prennent ce montant (« Régler 100 € et confirmer »).
+- **Autres prestations** : la case « Min. » devient une liste **« Durée »** (15 min à 10 h, « 1 h 30 »…),
+  avec des titres de colonnes sur ordinateur (Prestation, Libellé, Prix, Durée). La durée sert à
+  trouver un créneau assez long dans l'agenda. Sur téléphone, prix et durée côte à côte.
+
 ## Prix convenu sans devis rédigé : le client réserve son créneau et paie l'acompte (23 novembre 2026)
 
 - Dans la réponse à une demande de devis, avec un **montant** et le bouton « J'accepte ce devis » :
