@@ -419,7 +419,7 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .filters__row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.filters .checks{margin:10px 0}.tag--pro{background:rgba(110,160,255,.14);color:#9cc0ff;border-color:rgba(110,160,255,.4)}
 @media (max-width:640px){.filters__row{grid-template-columns:minmax(0,1fr)}}
 /* gestures: a quote card slid open, the page pulled down */
-.qswipe{position:relative;border-radius:20px;overflow:hidden}.qswipe .q{position:relative;z-index:1;will-change:transform}
+.qswipe{position:relative;border-radius:20px;overflow:hidden}.qswipe .q{position:relative;z-index:1;will-change:transform;background-color:#0f1014}
 .qswipe__acts{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:stretch;gap:6px;padding:6px;z-index:0}.qswipe__acts form{display:flex;margin:0}.qswipe__acts button{border:0;border-radius:14px;padding:0 14px;font:inherit;font-weight:700;font-size:13px;color:#0b0c0f;background:var(--c);min-width:76px}
 @media (hover:hover){.qswipe__acts{display:none}}
 .pulltip{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));z-index:70;padding:8px 14px;border-radius:999px;background:rgba(18,19,24,.94);border:1px solid var(--line-2);color:var(--text-2);font-size:13px;font-weight:650;transform:translate(-50%,0)}.pulltip.is-ready{color:var(--gold-2);border-color:rgba(var(--gold-rgb),.6)}
@@ -427,6 +427,8 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .kind--vitres{--k:#e3c27a}.kind--feux{--k:#ff6b6b}.kind--phares{--k:#6aa8ff}.kind--depot{--k:#9aa0a6}.kind--autre{--k:#b48cff}.kind--agenda{--k:#7d8794}
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 14px;font-size:12px;color:var(--text-2)}.kind{display:inline-flex;align-items:center;gap:6px}.kind i{width:10px;height:10px;border-radius:3px;background:var(--k)}
 .wscroll{overflow-x:auto;margin:0 -2px;padding-bottom:6px}.week2{display:grid;grid-template-columns:48px repeat(7,minmax(118px,1fr));gap:6px;min-width:900px}
+/* on a phone: three days on screen, swiped day by day, from today (the hours stay on the left) */
+@media (max-width:640px){.wscroll{scroll-snap-type:x mandatory;scroll-padding-left:46px}.week2{min-width:0;grid-template-columns:40px repeat(7,calc((100vw - 32px - 40px - 18px) / 3))}.week2>.wcol{scroll-snap-align:start}.week2>.whours{position:sticky;left:0;z-index:2;background:var(--bg,#07080a)}}
 .wcol,.whours{display:grid;grid-template-rows:auto 1fr;gap:6px}.whead{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;height:64px;padding:6px 4px;border-radius:12px;color:var(--text-2);text-decoration:none}.whead b{font-size:20px;color:var(--text)}.wcol.is-today .whead{background:rgba(var(--gold-rgb),.14);color:var(--gold-2)}.wcol.is-today .whead b{color:var(--gold-2)}
 .wbody{position:relative;height:min(68vh,720px);border-radius:14px;background:rgba(0,0,0,.25);border:1px solid var(--line)}.whours .wbody{background:none;border:0}.whours .wbody span{position:absolute;right:4px;transform:translateY(-50%);font-size:11px;color:var(--dim)}
 .wblock{position:absolute;left:4px;right:4px;padding:5px 7px;border-radius:9px;text-decoration:none;color:var(--text);background:color-mix(in srgb,var(--k) 22%,rgba(10,10,12,.9));border-left:3px solid var(--k);overflow:hidden;font-size:12px;line-height:1.25}.wblock b{display:block;font-size:12px}.wblock small{color:var(--text-2);font-size:11px}.wblock.is-done{opacity:.5}.wblock:hover{filter:brightness(1.25)}
@@ -534,6 +536,9 @@ html.js #rdv:has(select[name=pb_film] option[value=""]:checked) .pbcolor{visibil
 .qhead__call{display:none!important;margin-left:auto}
 .idea__more>summary{cursor:pointer;font-weight:600;color:var(--gold-2);margin:0 0 4px}.idea__more[open]>summary{margin-bottom:12px}
 td a[href^="tel:"]{white-space:nowrap}
+.rdvacts{margin:-6px 0 18px}
+.only-s{display:none}@media (max-width:640px){.only-s{display:block}td>a>b{white-space:nowrap}}
+.addbox{margin-top:14px}.addbox>summary{list-style:none;cursor:pointer}.addbox>summary::-webkit-details-marker{display:none}.addbox[open]>summary{margin-bottom:14px}
 .dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
 @media (max-width:760px){.soc__slots{grid-template-columns:minmax(0,1fr);gap:6px}.soc__s{flex-direction:row;align-items:baseline;gap:10px}.soc__s small{flex:none;width:92px}.sstrip{grid-template-columns:repeat(7,minmax(0,1fr))}.sday{grid-template-columns:minmax(0,1fr)}.sday__d{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}.seg--6{grid-template-columns:repeat(3,minmax(0,1fr))}.ideas{grid-template-columns:minmax(0,1fr)}}
@@ -558,7 +563,8 @@ td a[href^="tel:"]{white-space:nowrap}
 @media (max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}.qhead__call{display:inline-flex!important}
   .week{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -22px;padding:0 22px 4px;scrollbar-width:none}.week::-webkit-scrollbar{display:none}.day{flex:0 0 46%;scroll-snap-align:start}}
 @media (max-width:640px){.row,.row3{grid-template-columns:minmax(0,1fr)}.hide-s{display:none}th,td{padding:10px 6px}.card{padding:17px;border-radius:20px}
-  .q{grid-template-columns:1fr auto;padding:14px 14px 14px 18px}.q__n{display:none}.q__last{grid-column:1/3}.b{max-width:94%}
+  .q{grid-template-columns:minmax(0,1fr);padding:14px 14px 14px 18px}.q__n{display:none}.q__last{grid-column:1/-1}.q__side{justify-content:flex-start;text-align:left;max-width:none;margin-top:6px}.q__side small{flex-basis:auto}
+  .chips--scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding:0 16px 2px}.chips--scroll::-webkit-scrollbar{display:none}.chips--scroll a{flex:none}.b{max-width:94%}
   .pipe{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 18px;padding:2px 16px 6px;scrollbar-width:none}.pipe::-webkit-scrollbar{display:none}.st{flex:0 0 42%;scroll-snap-align:start}
   .week{margin:0 -17px;padding:0 17px 4px}.day{flex:0 0 64%}
   .toasts{left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));width:auto}}
@@ -1336,6 +1342,60 @@ export const JS = String.raw`(function () {
     box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(function () { var i = box.querySelector('input'); if (i) i.focus({ preventScroll: true }); }, 350);
   });
+  // « Dépôt de véhicule »: a client of the file, its name, phone and car filled in
+  (function () {
+    var q = d.querySelector('[data-depotpick]'), out = d.querySelector('[data-depotres]'), t;
+    if (!q || !out) return;
+    function set(id, v) { var el = d.getElementById(id); if (el && v != null) el.value = v; }
+    q.addEventListener('input', function () {
+      clearTimeout(t);
+      var v = q.value.trim();
+      if (v.length < 2) { out.textContent = ''; return; }
+      t = setTimeout(function () {
+        fetch('/atelier/rdv/clients?q=' + encodeURIComponent(v), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+          if (q.value.trim() !== v) return;
+          out.textContent = '';
+          (j.clients || []).forEach(function (c) {
+            var a = d.createElement('button'); a.type = 'button'; a.className = 'hit';
+            var b = d.createElement('b'); b.textContent = [c.first, c.last].filter(Boolean).join(' ') || c.email; a.appendChild(b);
+            var sm = d.createElement('small'); sm.textContent = [c.phone, (c.cars[0] || {}).label].filter(Boolean).join(' · '); a.appendChild(sm);
+            a.addEventListener('click', function () {
+              var car = c.cars[0] || {};
+              set('p-client', [c.first, c.last].filter(Boolean).join(' '));
+              set('p-tel', c.phone || '');
+              set('p-veh', [car.make, car.model].filter(Boolean).join(' ') || car.label || '');
+              set('p-plaque', car.plate || c.plate || '');
+              out.textContent = '';
+              var ok = d.createElement('p'); ok.className = 'picked-client'; var bb = d.createElement('b'); bb.textContent = '✓ ' + b.textContent; ok.appendChild(bb); out.appendChild(ok);
+              q.value = '';
+            });
+            out.appendChild(a);
+          });
+          if (!(j.clients || []).length) { var e0 = d.createElement('p'); e0.className = 'dim'; e0.textContent = 'Aucun client trouvé : tapez-le ci-dessous.'; out.appendChild(e0); }
+        }).catch(function () {});
+      }, 220);
+    });
+  })();
+  // the week on a phone: today's column first on screen
+  (function () {
+    var sc = d.querySelector('.wscroll'), t = sc && sc.querySelector('.wcol.is-today');
+    if (!sc || !t || innerWidth > 640) return;
+    sc.scrollLeft = t.offsetLeft - 46;
+  })();
+  // a link to a folded section (« Déplacer », « Annuler »): opened, then shown
+  function openAt(id) {
+    var t = id && d.getElementById(id);
+    if (!t || t.tagName !== 'DETAILS') return;
+    t.open = true;
+    t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  d.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-opendetails]');
+    if (!a) return;
+    e.preventDefault();
+    openAt(a.getAttribute('href').slice(1));
+  });
+  if (location.hash) openAt(location.hash.slice(1));
   // « Nouveau RDV »: one row of « Autre prestation », the next one on demand
   d.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-addrow]');
