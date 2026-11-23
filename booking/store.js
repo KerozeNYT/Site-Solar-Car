@@ -327,6 +327,10 @@ export class Atelier {
     // expires) and 'use' (spent on its own services at the workshop)
     x(`CREATE TABLE IF NOT EXISTS pro_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, pro_id INTEGER NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, rest REAL NOT NULL DEFAULT 0, session TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, expires INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS pro_credits_pro ON pro_credits (pro_id)');
+    // the social networks' calendar (« Réseaux »): a video, a story, a post — from the idea to
+    // its publication; the settings (Metricool, the Drive folder) in settings.social
+    x(`CREATE TABLE IF NOT EXISTS social_items (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL DEFAULT '', slot TEXT NOT NULL DEFAULT '', format TEXT NOT NULL DEFAULT 'reel', status TEXT NOT NULL DEFAULT 'idee', idea TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', hook TEXT NOT NULL DEFAULT '', script TEXT NOT NULL DEFAULT '', caption TEXT NOT NULL DEFAULT '', drive TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL DEFAULT 0)`);
+    x('CREATE INDEX IF NOT EXISTS social_items_date ON social_items (date)');
     // a client file being imported (one at a time): its lines, until imported or replaced
     x('CREATE TABLE IF NOT EXISTS import_rows (i INTEGER PRIMARY KEY, line INTEGER NOT NULL, cells TEXT NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS pro_credits_session ON pro_credits (session)');
@@ -1993,6 +1997,44 @@ export class Atelier {
         this.set('backupMonth', clip(b.month, 7));
         return { ok: true };
       }
+      // ------------------------------------------------ the social networks
+      case 'social/settings': {
+        if (b.set) this.set('social', { ...(this.setting('social', null) || {}), ...b.set });
+        return { settings: this.setting('social', null) || {} };
+      }
+      case 'social/items':
+        return { items: this.all('SELECT * FROM social_items WHERE date >= ? AND date <= ? ORDER BY date, slot, id', clip(b.from, 10), clip(b.to, 10)).map((r) => ({ ...r })) };
+      case 'social/recent-ideas':
+        return { ideas: this.all("SELECT DISTINCT idea FROM social_items WHERE idea <> '' AND date >= ?", clip(b.from, 10)).map((r) => r.idea) };
+      case 'social/item':
+        return { item: (({ ...r }) => r)(this.one('SELECT * FROM social_items WHERE id = ?', Number(b.id) || 0) || {}) };
+      case 'social/item/save': {
+        const v = b.item || {};
+        const ok = (x, list, d) => (list.includes(x) ? x : d);
+        const row = [
+          /^\d{4}-\d{2}-\d{2}$/.test(v.date || '') ? v.date : '',
+          /^\d{2}:\d{2}$/.test(v.slot || '') ? v.slot : '',
+          ok(v.format, ['reel', 'story', 'post', 'carrousel'], 'reel'),
+          ok(v.status, ['idee', 'tourner', 'tourne', 'monte', 'programme', 'publie'], 'idee'),
+          clip(v.idea, 60),
+          clip(v.title, 140),
+          clip(v.hook, 200),
+          String(v.script || '').slice(0, 4000),
+          String(v.caption || '').slice(0, 2200),
+          clip(v.drive, 400),
+          String(v.notes || '').slice(0, 2000),
+        ];
+        const id = Number(b.id) || 0;
+        if (id && this.one('SELECT id FROM social_items WHERE id = ?', id)) {
+          this.run('UPDATE social_items SET date = ?, slot = ?, format = ?, status = ?, idea = ?, title = ?, hook = ?, script = ?, caption = ?, drive = ?, notes = ?, updated = ? WHERE id = ?', ...row, now, id);
+          return { ok: true, id };
+        }
+        this.run('INSERT INTO social_items (date, slot, format, status, idea, title, hook, script, caption, drive, notes, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...row, now, now);
+        return { ok: true, id: this.one('SELECT last_insert_rowid() AS id').id };
+      }
+      case 'social/item/delete':
+        this.run('DELETE FROM social_items WHERE id = ?', Number(b.id) || 0);
+        return { ok: true };
       case 'pro/credit':
         return { ok: true, ...this.proCredit(b.id, now) };
       // an appointment of a client sent by a partner: the partner, and its credit for it
