@@ -365,6 +365,8 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .mailprev__body{background:#fff;color:#111;border-radius:12px;padding:16px;font-size:14px;line-height:1.55}.mailprev__file{display:inline-flex;align-items:center;gap:6px;margin:14px 0 0;padding:6px 10px;border-radius:8px;background:#f3efe6;font-size:12.5px}.mailprev__file .ico{width:15px;height:15px}.mailprev__btn{display:inline-block;margin-top:10px;background:#e9cd82;color:#0b0c0f;font-weight:800;padding:10px 18px;border-radius:999px}
 @media (max-width:640px){.paper{padding:16px;font-size:12px}.paper__who{grid-template-columns:1fr}.paper__lines th:nth-child(3),.paper__lines td:nth-child(3){display:none}.paper__head b{font-size:20px}}
 .dayrdv__co{font-size:13px;font-weight:600;color:var(--gold-2);text-transform:none;letter-spacing:0}
+.msghead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 6px}.msghead label{margin:0}
+.row.addr__city{grid-template-columns:minmax(90px,130px) minmax(0,1fr)}
 .pagehead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}.pagehead h1{margin-bottom:8px}
 .devcta{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.devcta h2{margin-bottom:4px}
 @media (max-width:760px){.dline{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--line);border-radius:14px}.dline select,.dline [name=l_label],.dline [name=l_detail]{grid-column:1/3}.dline__tot{grid-column:1/3;text-align:right}}

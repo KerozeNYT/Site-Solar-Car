@@ -1850,7 +1850,7 @@ export function reservationPage(ctx) {
             <label class="pick pick--big"><input type="radio" name="mode" value="deposit" checked><span class="pick__body"><b>Acompte de 30 % : <span data-pay-deposit></span></b><small data-mode-note="deposit">Le reste, <span data-pay-rest></span>, se règle à l’atelier</small><small class="pick__gift" data-gift-note="deposit" hidden></small></span></label>
             <label class="pick pick--big"><input type="radio" name="mode" value="full"><span class="pick__body"><b>Totalité : <span data-pay-total></span></b><small data-mode-note="full">Plus rien à régler le jour du rendez-vous</small><small class="pick__gift" data-gift-note="full" hidden></small></span></label>
           </div>
-          <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : acompte remboursé si j’annule au moins ${R.cancelHours} h avant le rendez-vous.</span></label>
+          <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${R.moveHours} h avant ; au-delà de ${R.lateMinutes} minutes de retard sans prévenir, le rendez-vous peut être annulé.</span></label>
           <label class="check" data-early hidden><input type="checkbox" name="early"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <p class="form__summary" role="alert" data-error hidden></p>
           <button class="btn btn--primary btn--lg booking__pay" type="submit" disabled data-pay>Payer <span data-pay-amount></span></button>
@@ -1946,8 +1946,11 @@ export function bookingTermsPage(ctx) {
       <p>À la réservation, vous réglez soit un acompte de ${pct} % du prix total, soit la totalité. Le solde éventuel se règle à l’atelier le jour du rendez-vous. Le paiement en ligne est traité par Stripe ; ${esc(b.name)} n’a jamais accès à vos données bancaires. Un reçu vous est envoyé par e-mail.</p>
       <h2>Annulation et report</h2>
       <ul>
-        <li>Annulation ou report <strong>au moins ${R.cancelHours} heures avant</strong> le rendez-vous : l’acompte (ou le paiement complet) vous est intégralement remboursé, ou reporté sur la nouvelle date.</li>
-        <li>Annulation <strong>moins de ${R.cancelHours} heures avant</strong> le rendez-vous, ou absence sans prévenir : l’acompte reste acquis à l’atelier, qui avait bloqué ce créneau pour vous ; le reste d’un paiement complet vous est remboursé.</li>
+        <li>Votre acompte réserve votre créneau : <strong>il n’est pas remboursable</strong>.</li>
+        <li>Un empêchement ? Prévenez-nous <strong>au moins ${R.moveHours} heures avant</strong> le rendez-vous : nous choisissons ensemble une nouvelle date, et votre acompte (ou votre paiement complet) est conservé pour ce nouveau rendez-vous.</li>
+        <li>Annulation à moins de ${R.moveHours} heures du rendez-vous, ou absence sans prévenir : l’acompte reste acquis à l’atelier, qui avait bloqué ce créneau pour vous ; le reste d’un paiement complet vous est remboursé.</li>
+        <li><strong>Ponctualité</strong> : le rendez-vous commence à l’heure prévue, un autre client arrive juste après vous. En cas de retard, prévenez-nous au plus vite. Au-delà de ${R.lateMinutes} minutes de retard sans nous avoir prévenus, l’atelier peut annuler le rendez-vous et conserver l’acompte.</li>
+        <li>Ces règles s’appliquent sous réserve du droit de rétractation d’une réservation faite en ligne (ci-dessous).</li>
         <li>Si l’atelier doit annuler ou déplacer votre rendez-vous, vous choisissez une nouvelle date ou le remboursement intégral.</li>
       </ul>
       <p>Pour annuler ou déplacer un rendez-vous : ${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}${b.phone && b.email ? ' ou ' : ''}${b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}.</p>

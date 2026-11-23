@@ -200,7 +200,8 @@ ${services(q.items)}
 ${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], ['Carte cadeau', b.gift?.amount ? gold(euros(b.gift.amount)) : ''], [paidLabel(b.mode), b.mode === 'none' || !(paid - (b.gift?.amount || 0) > 0) ? '' : gold(euros(paid - (b.gift?.amount || 0)))], ['À régler à l’atelier', goldStrong(due ? euros(due) : 'rien'), true]], vatNote)}
 ${practical(c)}
 ${small('La teinte se choisit avec vous à l’atelier, le jour du rendez-vous. Prévoyez de déposer le véhicule à l’heure indiquée.')}
-${small(b.mode === 'none' ? `Un empêchement ? Prévenez-nous au plus vite au ${tel()}.` : `Un empêchement ? Prévenez-nous au moins ${R.cancelHours} h avant au ${tel()} : l’acompte vous est remboursé ou reporté. En dessous de ${R.cancelHours} h, il reste acquis à l’atelier (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>).`)}
+${small(b.mode === 'none' ? `Un empêchement ? Prévenez-nous au plus vite au ${tel()}.` : `${esc(R.depositRule)} Pour nous prévenir : ${tel()}. <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">Conditions de réservation</a>.`)}
+${small(`<b style="color:#111">${esc(b.mode === 'none' ? R.lateRuleNoDeposit : R.lateRule)}</b>`)}
 ${small('Le rendez-vous est joint à cet e-mail : ouvrez le fichier pour l’ajouter à votre agenda.')}`
         ),
         attachments: [
@@ -240,7 +241,8 @@ ${small(`Paiement sécurisé par Stripe. Le créneau vous est gardé jusqu’au 
 ${services(q.items)}
 ${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], [mode === 'full' ? 'À régler en ligne' : 'Acompte en ligne', euros(due)], ['À régler à l’atelier', goldStrong(q.total - due > 0 ? euros(q.total - due) : 'rien'), true]], vatNote)}
 ${practical(c)}
-${small(`L’acompte est remboursé ou reporté si vous prévenez au moins ${R.cancelHours} h avant le rendez-vous (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>).`)}`
+${small(`${esc(R.depositRule)} (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>)`)}
+${small(`<b style="color:#111">${esc(R.lateRule)}</b>`)}`
     ),
   });
 }
@@ -825,7 +827,8 @@ export async function sendBookingMoved(env, b) {
 ${b.items?.length ? services(b.items) : ''}
 ${moneyBox([['Total', euros(Number(b.total) || 0)], ['Déjà réglé', b.paid ? gold(euros(b.paid)) : ''], ['À régler à l’atelier', goldStrong(due ? euros(due) : 'rien'), true]], vatNote)}
 ${practical(c)}
-${small(`Un empêchement ? Prévenez-nous au plus vite au ${tel()} ou en répondant à cet e-mail.`)}`
+${small(`Un empêchement ? Prévenez-nous au plus vite au ${tel()} ou en répondant à cet e-mail.`)}
+${small(`<b style="color:#111">${esc(R.lateRule)}</b>`)}`
     ),
   });
 }
@@ -840,7 +843,7 @@ export async function sendBookingCancelled(env, b) {
     refund: `Votre acompte de ${euros(paid)} vous est remboursé sur votre carte : comptez quelques jours selon votre banque.`,
     refundHand: `Votre acompte de ${euros(paid)} vous est remboursé directement par l’atelier.`,
     report: `Votre acompte de ${euros(paid)} est conservé : il sera déduit de votre prochain rendez-vous.`,
-    keep: `Comme l’annulation intervient moins de ${R.cancelHours} h avant le rendez-vous, l’acompte de ${euros(paid)} reste acquis à l’atelier, selon nos conditions de réservation.`,
+    keep: `Comme prévu dans nos conditions de réservation, l’acompte de ${euros(paid)} reste acquis à l’atelier.`,
   }[b.deposit] || '';
   return send(env, {
     to: [c.email],

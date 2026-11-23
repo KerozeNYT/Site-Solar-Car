@@ -29,6 +29,15 @@
   que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis
   envoyé » avec son montant. Le brouillon se garde. La ligne « Médiateur : à compléter » n'apparaît
   plus sur les PDF (rappel dans l'app tant qu'il n'est pas choisi).
+- **Acompte et ponctualité** : l'acompte réserve le créneau et n'est pas remboursé ; prévenu au moins
+  72 h avant, le rendez-vous est déplacé et l'acompte conservé pour la nouvelle date ; au-delà de
+  15 minutes de retard sans prévenir, le rendez-vous peut être annulé, l'acompte conservé. Sur le
+  site (conditions, case à cocher), les devis PDF, les e-mails de rendez-vous (confirmation, lien de
+  paiement, déplacement, réservation pro) et l'annulation à l'atelier (« Reporté » coché d'office à
+  plus de 72 h, « Conservé » sinon).
+- **Devis** : adresse en champs (adresse, complément, code postal, ville) ; message au client
+  pré-rédigé à partir des prestations, chaleureux (film nanocéramique Beluga, garantie à vie, teinte
+  choisie ensemble…), « Rédiger le message pour moi », et réécrit tant qu'il n'est pas retouché.
 - **Aperçu du devis avant l'envoi** : « Voir le devis avant l'envoi » montre l'e-mail et le devis
   (en page, lisible sur téléphone) tels que le client les recevra ; « Envoyer » ou « Modifier ».
 - **Société d'un client pro** : champ « Société » sur la fiche client ; « Nouveau RDV » et « Nouveau

@@ -41,9 +41,16 @@ export const bookingRules = {
   // the summer books in the winter)
   noticeHours: 48,
   horizonDays: 186,
-  // deposit: 30 % of the total, or the total; refunded if cancelled at least 72 h (3 days) before
+  // deposit: 30 % of the total, or the total; never refunded (23 November 2026), but carried to a
+  // new date when the client warns at least 72 h before; the 14-day withdrawal of an online booking
   depositRate: 0.3,
-  cancelHours: 72,
+  moveHours: 72,
+  // late beyond 15 minutes without warning: the appointment may be cancelled, the deposit kept
+  lateMinutes: 15,
+  /** the deposit's rule and the lateness one, in the words of the site, the e-mails, the quotes */
+  depositRule: 'Votre acompte réserve votre créneau. Un empêchement ? Prévenez-nous au moins 72 h avant : on choisit ensemble une nouvelle date, et votre acompte est conservé. En cas d’absence ou d’annulation de dernière minute, il n’est pas remboursé.',
+  lateRule: 'Ponctualité : votre rendez-vous commence à l’heure prévue, un autre client arrive juste après vous. Un retard ? Prévenez-nous au plus vite, que l’on puisse s’organiser. Au-delà de 15 minutes de retard sans nous avoir prévenus, le rendez-vous peut être annulé et l’acompte conservé.',
+  lateRuleNoDeposit: 'Ponctualité : votre rendez-vous commence à l’heure prévue, un autre client arrive juste après vous. Un retard ? Prévenez-nous au plus vite, que l’on puisse s’organiser. Au-delà de 15 minutes de retard sans nous avoir prévenus, le rendez-vous peut être annulé.',
   // a slot is held this long while the visitor pays (Stripe's minimum session life)
   holdMinutes: 30,
   // referral: each client gets a personal code (in the e-mail a week after, or from the workshop's

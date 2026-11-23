@@ -750,7 +750,7 @@ export async function atelierCancelBooking(env, session, o, now) {
     if (!refunded) return { ok: false, error: 'Aucun paiement en ligne à rembourser (acompte réglé à l’atelier ?) : choisissez « Remboursé à l’atelier » ou « Reporté ».' };
   }
   if (bk.event) await deleteEvent(env, env.CALENDAR_WRITE, bk.event).catch((err) => console.error('[atelier] cancel event', err.message));
-  const label = { refund: `acompte remboursé en ligne (${euros(refunded)})`, refundHand: 'acompte remboursé à l’atelier', report: 'acompte reporté sur le prochain RDV', keep: 'acompte conservé (annulation tardive)' }[deposit] || 'rien de payé';
+  const label = { refund: `acompte remboursé en ligne (${euros(refunded)})`, refundHand: 'acompte remboursé à l’atelier', report: 'acompte reporté sur le prochain RDV', keep: 'acompte conservé (non remboursable)' }[deposit] || 'rien de payé';
   await db(env, 'booking/cancel', { session, note: `${label}${o.note ? ` — ${String(o.note).slice(0, 200)}` : ''}`, now });
   if (deposit === 'report' && bk.client_id) await db(env, 'client/note', { id: bk.client_id, text: `Acompte de ${euros(paid)} reporté (RDV du ${bk.date.split('-').reverse().join('/')} annulé) : à déduire du prochain RDV.`, now }).catch(() => {});
   let mailed = false;
