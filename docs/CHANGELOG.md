@@ -1,5 +1,24 @@
 # Journal des changements
 
+## Audit de l'atelier, 1er lot : bugs et gestes du quotidien (23 novembre 2026)
+
+- **Encaisser en un geste** depuis « Ma journée » et l'accueil (« En ce moment ») : « Encaisser 224 € »
+  ouvre 4 gros boutons (Carte (TPE), Espèces, Virement, Chèque), avec « Et la voiture est rendue »
+  (coché quand elle est prête) ; on revient sur la journée. « Autre montant, carte cadeau… » mène à
+  la fiche du RDV.
+- **L'étape suivante ressort** (Arrivé → En cours → Prêt → Rendu) en doré ; « En ce moment » sur
+  l'accueil a ses étapes et son bouton « Encaisser », comme l'écran du bureau.
+- **Les RDV écrits directement dans Google Agenda** apparaissent aussi dans « Ma journée », l'agenda,
+  l'écran du bureau et la liste des RDV (avant : seulement sur l'accueil).
+- Le créneau choisi dans « Nouveau RDV » est lisible (doré) ; les messages (« 224 € encaissés ·
+  Carte (TPE) — tout est réglé. ») ne se coupent plus en colonnes.
+- Boutons d'au moins 44 px de haut sur téléphone et tablette ; les pages s'affichent sans
+  animation de glissement.
+- Accueil : le nom du client ouvre son RDV ; « 2 RDV aujourd'hui » ouvre « Ma journée ».
+- Statistiques et Fiche Google : un bouton « ‹ Atelier » pour revenir (l'appli installée n'a pas de
+  bouton retour) ; barre de gauche : « Plus d'outils ».
+- Textes techniques retirés (Gmail, médiateur) ; l'écran du bureau ne déborde plus.
+
 ## Garder une voiture plusieurs jours : « 2 jours », « 3 jours »… (23 novembre 2026)
 
 - Dans « Durée » (autres prestations de « Nouveau RDV », réservation en ligne d'un prix convenu) :

@@ -565,7 +565,7 @@ test('« Ma journée »: the stages (« prêt » e-mailed), the rest taken, the 
   assert.match(rm.html, /ne les descendez pas pendant 3 à 4 jours/);
   // the rest, paid by card: what is paid follows, the car handed back
   const paid = await go(`${href}/encaisser`, { method: 'POST', form: { montant: '189', moyen: 'tpe', rendu: '1' } });
-  assert.match(where(paid).searchParams.get('ok'), /reste 0\s€/);
+  assert.match(where(paid).searchParams.get('ok'), /tout est réglé/);
   let [bk] = sql('SELECT * FROM bookings WHERE session = ?', s);
   assert.deepEqual([bk.paid, bk.stage], [270, 'rendu']);
   assert.equal(JSON.parse(bk.payments).filter((p) => p.how === 'tpe').length, 2);
@@ -994,7 +994,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Rédiger le devis/);
   const editor = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
   assert.match(editor, /<option value="vt-full-berline">Vitres teintées — Complet · Berline — 320\s€<\/option>/);
-  assert.match(editor, /Médiateur de la consommation pas encore choisi/);
+  assert.doesNotMatch(editor, /Dites-moi lequel/);
   assert.match(editor, /Merci beaucoup pour votre demande et pour votre confiance !/);
   assert.match(editor, /Rédiger le message pour moi/);
   // written: a service of the catalogue (its price filled), a line typed, 10 % off
@@ -1501,4 +1501,31 @@ test('a job of several days (« Durée » 3 jours): its working days held in the
   // nothing free online on those days for a 2 h job, Friday is taken
   const sl = await (await worker.fetch(new Request(`${SELF}/api/creneaux?date=${addDays(thu, 1)}&minutes=120`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json().catch(() => null);
   if (sl?.slots) assert.equal((sl.slots.find((x) => x.date === addDays(thu, 1))?.times || []).length, 0);
+});
+
+test('« Ma journée »: an appointment written straight into Google Calendar shows too; the next stage stands out; « Encaisser » in one gesture (the way of payment, the car handed back), back to the day', async () => {
+  let d = addDays(day, 56);
+  while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = addDays(d, 1);
+  const at = (t) => new Date(zonedToUtc(d, t, TZ)).toISOString();
+  cal[CAR].push({ id: 'evGoogleOnly', status: 'confirmed', summary: 'Polissage — M. Dubois', start: { dateTime: at('14:00') }, end: { dateTime: at('16:00') } });
+  let p = await (await go(`/atelier/journee?date=${d}`)).text();
+  assert.match(p, /Polissage — M\. Dubois/);
+  // a booking of that day, paid in part
+  const f = form({ date: d, heure: '08:00', email: 'quickpay@example.com', tel: '06 10 20 30 40', prenom: 'Paul', nom: 'Rapide', mode: 'none', note: '' });
+  assert.equal((await go('/atelier/rdv/nouveau', { method: 'POST', form: f })).status, 303);
+  const bk = sql("SELECT * FROM bookings WHERE date = ? AND time = '08:00'", d).at(-1);
+  p = await (await go(`/atelier/journee?date=${d}`)).text();
+  assert.match(p, /class="stage stage--next"[^>]*>Arrivé/);
+  assert.match(p, /<summary class="btn small">[^]*?Encaisser 349\s€<\/summary>/);
+  assert.match(p, /<button name="moyen" value="especes">Espèces<\/button>/);
+  const r = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaisser`, { method: 'POST', form: { montant: '349', moyen: 'especes', rendu: '1', retour: `/atelier/journee?date=${d}` } });
+  const to = new URL(r.headers.get('location'), SELF);
+  assert.equal(to.pathname, '/atelier/journee');
+  assert.equal(to.searchParams.get('date'), d);
+  assert.match(to.searchParams.get('ok'), /349\s€ encaissés · Espèces — tout est réglé/);
+  const after = sql('SELECT paid, stage FROM bookings WHERE session = ?', bk.session)[0];
+  assert.deepEqual([after.paid, after.stage], [349, 'rendu']);
+  // a return address elsewhere: refused (the appointment's page)
+  const r2 = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaisser`, { method: 'POST', form: { montant: '1', moyen: 'especes', retour: 'https://evil.example' } });
+  assert.match(r2.headers.get('location'), /^\/atelier\/rdv\/r\//);
 });

@@ -167,7 +167,7 @@ const TABS = [
   ['/atelier/reseaux', 'Réseaux sociaux', 'video', 'Réseaux'],
   ['/atelier/stats', 'Statistiques', 'chart', 'Stats'],
   ['/atelier/fiche', 'Fiche Google', 'pin', 'Fiche'],
-  ['/atelier/plus', 'Réglages', 'gear', 'Plus'],
+  ['/atelier/plus', 'Plus d’outils', 'grid', 'Plus'],
 ];
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/journee', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
@@ -673,7 +673,7 @@ async function quotesPage(env, url, now) {
   // Gmail: connected (read at each visit, « Actualiser » to read now) or to connect
   const gmailBox = gm.connected
     ? `<section class="card gmail"><p><b>${ico('mail')} Gmail connecté</b>${gm.email ? ` · ${esc(gm.email)}` : ''} · lu ${esc(when(gm.lastSync || now, now))}${gm.error ? ` · <span class="err">${esc(gm.error)}</span>` : ''}</p><p class="hint">Vos réponses écrites depuis Gmail et les réponses des clients arrivent dans leur devis, et le statut suit.</p><div class="btns"><form method="post" action="/atelier/gmail/sync"><button class="small">Actualiser</button></form><form method="post" action="/atelier/gmail/deconnexion"><button class="ghost small">Déconnecter</button></form></div></section>`
-    : `<section class="card gmail"><p><b>${ico('mail')} Connecter votre Gmail</b></p><p class="hint">Pour que vos réponses envoyées depuis Gmail (et celles des clients) arrivent ici, et que le statut passe tout seul à « Devis envoyé ». Seuls les e-mails échangés avec vos clients en attente de devis sont lus.</p>${gm.unset ? '<p class="hint">À activer : identifiants Google à ajouter au serveur (docs/ATELIER.md).</p>' : '<a class="btn small" href="/atelier/gmail/connexion">Connecter Gmail</a>'}</section>`;
+    : `<section class="card gmail"><p><b>${ico('mail')} Connecter votre Gmail</b></p><p class="hint">Pour que vos réponses envoyées depuis Gmail (et celles des clients) arrivent ici, et que le statut passe tout seul à « Devis envoyé ». Seuls les e-mails échangés avec vos clients en attente de devis sont lus.</p>${gm.unset ? '<p class="hint">Bientôt disponible : la connexion Gmail reste à activer côté serveur.</p>' : '<a class="btn small" href="/atelier/gmail/connexion">Connecter Gmail</a>'}</section>`;
   const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
   const remindN = relancer ? r.quotes.length : (await db(env, 'live', { now, limit: 0 })).remind;
   const chip = (k, label, n) => `<a href="/atelier/devis${k ? `?statut=${k}` : ''}"${k === (relancer ? 'relancer' : st) ? ' aria-current="page"' : ''} style="--c:${STATUS_C[k] || 'var(--dim)'}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
@@ -1070,7 +1070,7 @@ async function devisEditor(env, url, id, now) {
   const body = `<a class="crumb" href="/atelier/devis/${r.id}">${ico('back')} ${esc(who)}</a>
 <h1>Devis <em>${esc(d.number || devisNumber(r, now))}</em></h1>
 <p class="lead">Pour ${esc(d.kind === 'pro' && d.company ? `${d.company} (${who})` : who)}${r.email ? ` · ${esc(r.email)}` : ''}. Les prix du catalogue se remplissent seuls ; tout se modifie. TVA non applicable (art. 293 B du CGI) : prix nets.</p>
-${sent}${B.mediator ? '' : `<p class="msg msg--warn">${ico('clock')} Médiateur de la consommation pas encore choisi : il doit figurer sur les devis aux particuliers. Dites-moi lequel, il s’ajoutera tout seul.</p>`}
+${sent}
 <form class="dform" method="post" action="/atelier/devis/${r.id}/rediger" data-devis data-catalog="${esc(JSON.stringify(Object.fromEntries(cat.map((x) => [x.id, { label: x.label, detail: x.detail, unit: x.unit }]))))}">
 <section class="card"><h2>${ico('car')} Véhicule</h2>
 <div class="row"><div><label for="d-veh">Véhicule</label><input id="d-veh" name="vehicule" value="${esc(d.vehicle)}" placeholder="ex. Peugeot 3008 (2022)"></div><div><label for="d-plate">Immatriculation (facultatif)</label><input id="d-plate" name="plaque" value="${esc(d.plate)}" style="text-transform:uppercase"></div></div>
@@ -1172,13 +1172,15 @@ async function fileGet(env, id) {
 }
 
 // ---------------------------------------------------------------- appointments from the calendar
-/** the online appointments in the calendar between two days, with their booking when known */
+/** the appointments in the calendar between two days, with their booking when known: the ones
+ *  booked here or online, and the ones written straight into Google Calendar (never a slot only
+ *  held while a client pays, never an all-day event) */
 async function calendarBookings(env, from, to) {
-  const events = await bookedEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null);
+  const events = await listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null);
   if (!events) return null;
   const known = Object.fromEntries((await db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })).bookings.map((b) => [b.session, b]));
   return events
-    .filter((e) => e.status !== 'cancelled' && e.start?.dateTime)
+    .filter((e) => e.status !== 'cancelled' && e.start?.dateTime && e.extendedProperties?.private?.solarcarHold !== '1')
     .map((e) => {
       const at = paris(Date.parse(e.start.dateTime));
       const end = paris(Date.parse(e.end.dateTime));
@@ -1345,7 +1347,7 @@ async function home(env, url, now) {
     qf.open && ['var(--blue)', `${qf.open} devis à répondre`, '/atelier/devis?statut=nouveau'],
     qf.reply && ['var(--violet)', `${qf.reply} réponse${qf.reply > 1 ? 's' : ''} reçue${qf.reply > 1 ? 's' : ''}`, '/atelier/devis?statut=reponse'],
     remind.length && ['var(--amber)', `${remind.length} à relancer`, '/atelier/devis?statut=relancer'],
-    todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/rdv'],
+    todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/journee'],
     gifts.n && ['#e9cd82', `${gifts.n} cadeau${gifts.n > 1 ? 'x' : ''} Premium à remettre`, '/atelier/premium#a-remettre'],
   ].filter(Boolean);
   const hello = `<div class="hello"><h1>Bonjour <em>${esc((B.owner || '').split(' ')[0] || '')}</em></h1>
@@ -1355,9 +1357,9 @@ async function home(env, url, now) {
   // the appointment of the moment, else the next one
   const cur = timed.find((x) => x.start <= now && now < x.end);
   const next = timed.find((x) => x.start > now);
-  const what = (x) => `${esc(x.title)}${x.who ? `<small>${x.b ? `<a href="/atelier/clients/${x.b.client_id}">${esc(x.who)}</a>` : esc(x.who)}${x.b?.vehicle ? ` · ${esc(x.b.vehicle)}` : ''}</small>` : ''}`;
+  const what = (x) => `${esc(x.title)}${x.who ? `<small>${x.b ? `<a href="${bookingHref(x.b.session)}">${esc(x.who)}</a>` : esc(x.who)}${x.b?.vehicle ? ` · ${esc(x.b.vehicle)}` : ''}</small>` : ''}`;
   const nowCard = cur
-    ? `<section class="card now"><span class="now__k"><i></i>En ce moment</span><p class="now__t">${what(cur)}</p><div><div class="now__when"><span>${esc(hour(cur.time))} – ${esc(hour(cur.endTime))}</span><span>fin <time data-until="${cur.end}">${esc(hour(cur.endTime))}</time></span></div><div class="bar" style="margin-top:10px"><i data-span="${cur.start}-${cur.end}" style="width:${Math.round(((now - cur.start) / (cur.end - cur.start)) * 100)}%"></i></div>${cur.b && cur.b.total - cur.b.paid > 0 ? `<p class="dim" style="margin:10px 0 0">Reste à encaisser : <b style="color:var(--gold-2)">${eur(cur.b.total - cur.b.paid)}</b></p>` : ''}</div></section>`
+    ? `<section class="card now"><span class="now__k"><i></i>En ce moment</span><p class="now__t">${what(cur)}</p><div><div class="now__when"><span>${esc(hour(cur.time))} – ${esc(hour(cur.endTime))}</span><span>fin <time data-until="${cur.end}">${esc(hour(cur.endTime))}</time></span></div><div class="bar" style="margin-top:10px"><i data-span="${cur.start}-${cur.end}" style="width:${Math.round(((now - cur.start) / (cur.end - cur.start)) * 100)}%"></i></div>${cur.b && cur.b.total - cur.b.paid > 0 ? `<p class="dim" style="margin:10px 0 0">Reste à encaisser : <b style="color:var(--gold-2)">${eur(cur.b.total - cur.b.paid)}</b></p>` : ''}${cur.b ? `<div class="now__act">${stageForm(cur.b, '/atelier')}${cur.b.total - cur.b.paid > 0 ? quickPay(cur.b, Math.round((cur.b.total - cur.b.paid) * 100) / 100, '/atelier') : ''}</div>` : ''}</div></section>`
     : next
       ? `<section class="card now"><span class="now__k"><i></i>Prochain rendez-vous</span><p class="now__t">${what(next)}</p><div class="now__when"><span>${esc(dayLabel(next.date, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(hour(next.time))}</span><b data-until="${next.start}">${esc(next.date === today ? 'aujourd’hui' : 'bientôt')}</b></div><a class="btn ghost small now__day" href="/atelier/journee?date=${esc(next.date)}">${ico('sun')} Voir la journée</a></section>`
       : `<section class="card now"><span class="now__k"><i></i>Agenda</span><p class="now__t">${events === null ? 'Agenda indisponible pour le moment.' : 'Aucun rendez-vous dans les 7 prochains jours.'}<small>Les RDV de l’agenda SOLAR CAR 37 s’affichent ici.</small></p><a class="btn ghost small" href="/atelier/rdv" style="align-self:flex-start">${ico('cal')} Rendez-vous</a></section>`;
@@ -1875,7 +1877,7 @@ async function appointments(env, url, now) {
   // online bookings to come that are no longer in the calendar: cancelled by the workshop
   const shown = new Set((next || []).map((x) => x.b?.session).filter(Boolean));
   const gone = next ? (await db(env, 'bookings/list', { from: today, to: addDays(today, 90), limit: 200 })).bookings.filter((b) => !shown.has(b.session)) : [];
-  const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
+  const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.filter((x) => !x.part || /^jour 1\//.test(x.part)).map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
   const pastRow = (b) => `<tr><td><a href="${bookingHref(b.session)}"><b>${esc(dayLabel(b.date, { day: 'numeric', month: 'short', year: '2-digit' }))}</b><small>${esc(hour(b.time))}</small></a></td><td><a href="/atelier/clients/${b.client_id}">${esc(name(b))}</a>${b.member ? ` ${PREMIUM_TAG}` : ''}${b.live ? '' : ' <span class="tag tag--off">test</span>'}</td><td class="hide-s">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${b.code ? `<small>code <span class="code">${esc(b.code)}</span></small>` : ''}</td><td class="n">${eur(b.total)}<small>payé ${eur(b.paid)}</small></td></tr>`;
   // the links sent lately: waiting first, then the last ones settled (two weeks)
   const shownLinks = links.links.filter((l) => l.status === 'attente' || now - l.created < 14 * DAY);
@@ -2933,7 +2935,10 @@ const tinted = (b) => itemsOf(b).some((i) => /vitres teint|pare-brise/i.test(`${
 const ymd = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 
 /** the stage buttons of an appointment (« Prêt » tells the client by e-mail) */
-const stageForm = (b, back = '') => `<form method="post" action="${bookingHref(b.session)}/etape" class="stages">${back ? `<input type="hidden" name="retour" value="${esc(back)}">` : ''}${STAGES.map(([k, label]) => `<button name="etape" value="${k}" class="stage${b.stage === k ? ' is-on' : ''}"${b.stage === k ? ' aria-pressed="true"' : ''}>${esc(label)}</button>`).join('')}</form>`;
+const stageForm = (b, back = '') => `<form method="post" action="${bookingHref(b.session)}/etape" class="stages">${back ? `<input type="hidden" name="retour" value="${esc(back)}">` : ''}${STAGES.map(([k, label], i) => `<button name="etape" value="${k}" class="stage${b.stage === k ? ' is-on' : ''}${i === STAGES.findIndex(([x]) => x === b.stage) + 1 ? ' stage--next' : ''}"${b.stage === k ? ' aria-pressed="true"' : ''}>${esc(label)}</button>`).join('')}</form>`;
+/** « Encaisser » in one gesture, from the day's card: the rest, its way of payment, and the car
+ *  handed back at the same time (ticked), then back to the day */
+const quickPay = (b, due, back) => `<details class="quickpay"><summary class="btn small">${ico('euro')} Encaisser ${eur(due)}</summary><form method="post" action="${bookingHref(b.session)}/encaisser" class="quickpay__f"><input type="hidden" name="montant" value="${esc(String(due))}"><input type="hidden" name="retour" value="${esc(back)}"><p class="dim" style="margin:0 0 8px">${esc(name(b))} règle <b>${eur(due)}</b> :</p><div class="quickpay__how">${['tpe', 'especes', 'virement', 'cheque'].map((k) => `<button name="moyen" value="${k}">${esc(HOW[k])}</button>`).join('')}</div><div class="checks"><label><input type="checkbox" name="rendu" value="1"${b.stage === 'pret' || b.stage === 'rendu' ? ' checked' : ''}> Et la voiture est rendue</label></div><a class="dim" href="${bookingHref(b.session)}#encaisser">Autre montant, carte cadeau…</a></form></details>`;
 
 async function dayPage(env, url, now) {
   const today = paris(now).date;
@@ -2963,7 +2968,8 @@ async function dayPage(env, url, now) {
 <p class="dim">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${x.part ? ` · <b class="dayrdv__part">${esc(x.part)}</b>` : ''}</p>
 <p class="dayrdv__money">Total ${eur(b.total)} · réglé ${eur(b.paid)} · ${due ? `<b>reste ${eur(due)}</b>` : '<b class="ok">tout est réglé</b>'}</p>
 ${stageForm(b, `/atelier/journee?date=${date}`)}
-<div class="btns dayrdv__docs"><a class="btn ghost small" href="${href}/etat">${ico('doc')} État des lieux${ci ? ' ✓' : ''}</a><a class="btn ghost small" href="${href}#photos">${ico('camera')} Photos${ph.length ? ` (${ph.length})` : ''}</a>${tinted(b) ? `<a class="btn ghost small" href="${href}/certificat">${ico('star')} Certificat${cert ? ' ✓' : ''}</a>` : ''}${due ? `<a class="btn small" href="${href}#encaisser">${ico('euro')} Encaisser ${eur(due)}</a>` : ''}</div>
+<div class="btns dayrdv__docs"><a class="btn ghost small" href="${href}/etat">${ico('doc')} État des lieux${ci ? ' ✓' : ''}</a><a class="btn ghost small" href="${href}#photos">${ico('camera')} Photos${ph.length ? ` (${ph.length})` : ''}</a>${tinted(b) ? `<a class="btn ghost small" href="${href}/certificat">${ico('star')} Certificat${cert ? ' ✓' : ''}</a>` : ''}</div>
+${due ? quickPay(b, due, `/atelier/journee?date=${date}`) : ''}
 </div></article>`;
   };
   const list = (events || []).filter((x) => !x.b?.cancelled);
@@ -3041,13 +3047,15 @@ async function rdvDay(req, env, url, session, what, now) {
   if (what === 'etape' && POST) {
     const stage = g('etape') === b.stage ? '' : g('etape');
     const r = await atelierStage(env, session, stage, { mail: true }, now);
-    const dest = /^\/atelier\/(journee|ecran)/.test(g('retour')) ? g('retour') : href;
+    const dest = /^\/atelier(\/(journee|ecran)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
     const q = new URLSearchParams(r.ok ? { ok: stage === 'pret' ? (r.mailed ? `Prêt : ${b.first || 'le client'} a reçu l’e-mail « votre véhicule est prêt ».` : 'Prêt (pas d’e-mail envoyé : pas d’adresse ou e-mails clients désactivés).') : stage ? `Étape : ${STAGE_LABEL[stage]}.` : 'Étape retirée.' } : { err: r.error });
     return redirect(`${dest}${dest.includes('?') ? '&' : '?'}${q}`);
   }
   if (what === 'encaisser' && POST) {
     const r = await atelierPay(env, session, { amount: g('montant'), how: g('moyen'), done: !!f.get('rendu') }, now);
-    return back(href, r.ok ? { ok: `${g('montant')} € encaissés (${(HOW[g('moyen')] || '').toLowerCase()}) : reste ${eur(Math.max(0, r.booking.total - r.booking.paid))}.` } : { err: r.error });
+    const left = Math.max(0, Math.round((r.booking?.total - r.booking?.paid) * 100) / 100);
+    const dest = /^\/atelier(\/(journee|ecran)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
+    return redirect(`${dest}${dest.includes('?') ? '&' : '?'}${new URLSearchParams(r.ok ? { ok: `${eur(Number(g('montant').replace(',', '.')) || 0)} encaissés · ${HOW[g('moyen')] || 'autre'} — ${left > 0 ? `reste ${eur(left)}` : 'tout est réglé'}.` } : { err: r.error })}`);
   }
   if (what === 'deplacer' && POST) {
     const r = await atelierMove(env, session, { date: g('date'), time: g('heure'), force: !!f.get('force'), mail: !!f.get('prevenir'), note: g('note') }, now);
@@ -3061,7 +3069,7 @@ async function rdvDay(req, env, url, session, what, now) {
   }
   if (what === 'avis' && POST) {
     const r = await atelierReview(env, session, now);
-    const dest = /^\/atelier\/(journee|ecran)/.test(g('retour')) ? g('retour') : href;
+    const dest = /^\/atelier(\/(journee|ecran)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
     return redirect(`${dest}${dest.includes('?') ? '&' : '?'}${new URLSearchParams(r.ok ? { ok: `Demande d’avis Google envoyée à ${b.first || 'votre client'}.` } : { err: r.error })}`);
   }
   if (what === 'photos' && POST) {

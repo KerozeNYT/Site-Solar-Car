@@ -299,7 +299,7 @@ main{max-width:760px;margin:0 auto;padding:28px 16px 48px}h1{font-size:24px;marg
 .btn{display:inline-block;background:#e9cd82;color:#0b0c0f;border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .next{display:flex;gap:14px;align-items:center}.next img{width:120px;height:120px;object-fit:cover;border-radius:10px;flex:none}
 ul{margin:0;padding-left:18px}li{margin:4px 0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px}.grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
-</style></head><body><main><div class="k">SOLAR CAR 37</div>${body}</main></body></html>`,
+</style></head><body><main><a class="btn" href="https://atelier.solarcar37.fr/atelier" style="background:transparent;color:#e9cd82;border:1px solid rgba(233,205,130,.45);padding:8px 14px;margin:0 0 16px">‹ Atelier</a><div class="k">SOLAR CAR 37</div>${body}</main></body></html>`,
     { status, headers: headers(env) }
   );
 const when = (ms) =>

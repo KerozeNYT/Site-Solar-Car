@@ -567,6 +567,7 @@ function shell(title, body) {
 <style>${CSS}</style>
 </head>
 <body>
+<a href="/atelier" style="display:inline-flex;align-items:center;gap:6px;margin:14px 16px 0;padding:10px 16px;border-radius:999px;border:1px solid rgba(233,205,130,.45);color:#e9cd82;text-decoration:none;font:600 14px system-ui,sans-serif">‹ Atelier</a>
 ${body}
 </body>
 </html>

@@ -40,7 +40,7 @@ a{color:var(--gold-2)}
 [hidden]{display:none!important}
 
 /* ---------------------------------------------------------------- the garage */
-.amb{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;
+.amb{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;max-width:100vw;
   background:radial-gradient(120% 60% at 50% -8%,rgba(150,160,180,.11),transparent 62%),radial-gradient(80% 50% at 50% 112%,rgba(var(--gold-rgb),.09),transparent 70%),radial-gradient(48% 38% at 6% 0,rgba(var(--gold-rgb),.08),transparent 70%),var(--bg)}
 .amb__room{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.6s ease}
 .amb.is-on .amb__room{opacity:.46}
@@ -102,8 +102,7 @@ a{color:var(--gold-2)}
 .newbtn .ico{stroke-width:2.2}
 .top,.dock{display:none}
 main{width:100%;max-width:1240px;margin:0 auto;padding:30px clamp(18px,3vw,44px) 80px;min-width:0}
-main>*{animation:rise .7s var(--ease) both}
-main>:nth-child(2){animation-delay:.04s}main>:nth-child(3){animation-delay:.08s}main>:nth-child(4){animation-delay:.12s}main>:nth-child(5){animation-delay:.16s}main>:nth-child(6){animation-delay:.2s}main>:nth-child(n+7){animation-delay:.24s}
+main>*{animation:fadein .18s ease-out both}@keyframes fadein{from{opacity:0}}
 .no-rise main>*{animation:none}
 @keyframes rise{from{opacity:0;transform:translate3d(0,14px,0)}}
 
@@ -164,9 +163,13 @@ button.ghost,.btn.ghost{background:rgba(255,255,255,.02);color:var(--gold-2);box
 button.ghost:hover,.btn.ghost:hover{background:rgba(var(--gold-rgb),.08)}
 button.danger{background:transparent;color:var(--err);box-shadow:inset 0 0 0 1px var(--err)}
 button.small,.btn.small{padding:7px 14px;font-size:13px}
+@media (pointer:coarse){button.small,.btn.small{min-height:44px;padding:9px 16px;font-size:14px}.slot{min-height:44px;padding:11px 16px;font-size:14px}}
 .danger-link{cursor:pointer;color:var(--err);font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:8px}.danger-link::-webkit-details-marker{display:none}details[open] .danger-link{margin-bottom:8px}
 .gmail p{margin:0 0 6px}.gmail p b{display:inline-flex;align-items:center;gap:8px}.gmail .btns form{margin:0}
-.msg{display:flex;align-items:center;gap:10px;padding:13px 16px;border-radius:16px;margin:0 0 18px;font-weight:600;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.msg{position:relative;display:block;padding:13px 16px;border-radius:16px;margin:0 0 18px;font-weight:600;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+/* (the text flows as one paragraph, links and amounts inline; the icon in the margin) */
+.msg:has(>.ico:first-child){padding-left:46px}.msg>.ico:first-child{position:absolute;left:16px;top:14px;width:18px;height:18px}
+body[data-screen]{overflow-x:hidden}
 .msg--ok{background:rgba(127,212,155,.12);color:var(--ok);border:1px solid rgba(127,212,155,.28)}
 .msg--err{background:rgba(255,138,122,.1);color:var(--err);border:1px solid rgba(255,138,122,.28)}
 .msg--warn{background:rgba(255,176,103,.09);color:var(--amber);border:1px solid rgba(255,176,103,.3);font-weight:500}.msg--link{background:rgba(127,216,210,.09);color:var(--teal);border:1px solid rgba(127,216,210,.28);font-weight:500}.msg--link a{color:inherit}.msg .ico{flex:none}
@@ -407,7 +410,6 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .fold>summary{list-style:none;cursor:pointer}.fold>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0}.fold[open]>summary{margin-bottom:14px}
 .checks--grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}.radios label{display:block}
 .certgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;margin-top:8px}
-.slot.is-on{background:rgba(var(--gold-rgb),.18);border-color:rgba(var(--gold-rgb),.7)}
 .now__day{align-self:flex-start;margin-top:12px}
 /* « Client existant » of « Nouveau RDV » */
 .pickbox{position:relative}.pickbox input{padding-left:42px}.pickbox .ico{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--gold-2)}
@@ -520,6 +522,10 @@ html.js .slotbox:has([name=creneau][value=libre]:checked) .pick{display:none}
 html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.5s forwards}@keyframes discretShow{to{visibility:visible}}
 .offerbox{margin:6px 0 16px;padding:14px 16px 4px;border:1px solid rgba(var(--gold-rgb),.35);border-radius:16px;background:rgba(var(--gold-rgb),.05)}.offerbox legend{display:flex;align-items:center;gap:8px;padding:0 6px;font-weight:700;color:var(--gold-2)}.offerbox legend .ico{width:16px;height:16px}
 .offercard__ok{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;color:var(--text)}.offercard__ok .ico{flex:none;width:18px;height:18px;color:var(--ok);margin-top:2px}.offercard details summary{cursor:pointer;margin:4px 0 10px}.offercard form+form{margin-top:10px}
+.stage--next{background:linear-gradient(180deg,var(--gold-2),var(--gold))!important;color:#0a0a0b!important;border-color:transparent!important;font-weight:800}
+.quickpay{margin-top:12px}.quickpay>summary{list-style:none;cursor:pointer}.quickpay>summary::-webkit-details-marker{display:none}.quickpay[open]>summary{display:none}
+.quickpay__f{padding:14px;border-radius:16px;border:1px solid rgba(var(--gold-rgb),.45);background:rgba(var(--gold-rgb),.06)}.quickpay__how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}.quickpay__how button{min-height:52px;font-size:15px}
+.now__act{margin-top:12px}.now__act .stages{margin:0}
 .dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
 @media (max-width:760px){.soc__slots{grid-template-columns:minmax(0,1fr);gap:6px}.soc__s{flex-direction:row;align-items:baseline;gap:10px}.soc__s small{flex:none;width:92px}.sstrip{grid-template-columns:repeat(7,minmax(0,1fr))}.sday{grid-template-columns:minmax(0,1fr)}.sday__d{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}.seg--6{grid-template-columns:repeat(3,minmax(0,1fr))}.ideas{grid-template-columns:minmax(0,1fr)}}
