@@ -136,43 +136,107 @@
   "date": "2026-11-19"
  },
  "/vitres-teintees-amboise/": {
-  "hash": "95314904335847b6",
+  "hash": "c5a91eac672145da",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-angers/": {
+  "hash": "a92bdf792bf3fc3b",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-ballan-mire/": {
+  "hash": "4dc4d351b1c8a344",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-blere/": {
+  "hash": "ab3c73e77e1752ac",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-blois/": {
+  "hash": "54518d7e8194a49b",
   "date": "2026-11-23"
  },
  "/vitres-teintees-chambray-les-tours/": {
-  "hash": "e83651cbdb2e9552",
+  "hash": "537588c3ed9e0a27",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-chateau-renault/": {
+  "hash": "0000487c9aa66934",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-fondettes/": {
+  "hash": "4ab52d266ca80f0b",
   "date": "2026-11-23"
  },
  "/vitres-teintees-joue-les-tours/": {
-  "hash": "02d602914d47dffb",
+  "hash": "08678c6d6e9a12ad",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-la-riche/": {
+  "hash": "5458840de7d1e365",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-loches/": {
+  "hash": "bb339989628ba0f0",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-luynes/": {
+  "hash": "08dc9f996d5cc254",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-monnaie/": {
+  "hash": "0d0a1a82bce4e753",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-montbazon/": {
+  "hash": "a05b491acb027053",
   "date": "2026-11-23"
  },
  "/vitres-teintees-montlouis-sur-loire/": {
-  "hash": "c37cc7ea1ca00817",
+  "hash": "a367e5e8c70502b9",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-nazelles-negron/": {
+  "hash": "19722c562237e3e5",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-parcay-meslay/": {
+  "hash": "c7ec9ea24c5e7d65",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-rochecorbon/": {
+  "hash": "7bef89461ad6c346",
   "date": "2026-11-23"
  },
  "/vitres-teintees-saint-avertin/": {
-  "hash": "052aecb3f0e2a87d",
+  "hash": "1583a10b14a50b3d",
   "date": "2026-11-23"
  },
  "/vitres-teintees-saint-cyr-sur-loire/": {
-  "hash": "aadc38ba894e71d6",
+  "hash": "85ee2f8a97704910",
   "date": "2026-11-23"
  },
  "/vitres-teintees-saint-pierre-des-corps/": {
-  "hash": "5e7a439c337c6fa9",
+  "hash": "78c912a570854dc5",
   "date": "2026-11-23"
  },
  "/vitres-teintees-tours/": {
-  "hash": "acf55b98ae97588d",
+  "hash": "8671de057603aba5",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-veigne/": {
+  "hash": "cb8eff52e84ceda1",
+  "date": "2026-11-23"
+ },
+ "/vitres-teintees-vernou-sur-brenne/": {
+  "hash": "ef5c33666ecb2006",
   "date": "2026-11-23"
  },
  "/vitres-teintees/": {
-  "hash": "4740d31d29793968",
+  "hash": "04041b9a4246e2af",
   "date": "2026-11-23"
  },
  "/zones-intervention/": {
-  "hash": "128cb5cc06509959",
-  "date": "2026-11-13"
+  "hash": "7e70dc18f4cd9384",
+  "date": "2026-11-23"
  }
 }

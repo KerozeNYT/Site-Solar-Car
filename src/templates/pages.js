@@ -294,7 +294,7 @@ function footer(ctx) {
     </nav>
     ${ctx.zones?.length ? `<nav aria-label="Zones d’intervention">
       <h2 class="site-footer__title">Zones d’intervention</h2>
-      <ul class="site-footer__zones">${ctx.zones.map((z) => `<li><a href="/${z.slug}/">${esc(z.town)}</a></li>`).join('')}<li><a href="${ctx.zonesPage.path}">Toutes les communes</a></li></ul>
+      <ul class="site-footer__zones">${[...ctx.zones].filter((z) => z.minutes <= 60).sort((a, c) => c.population - a.population).slice(0, 10).map((z) => `<li><a href="/${z.slug}/">${esc(z.town)}</a></li>`).join('')}<li><a href="${ctx.zonesPage.path}">Toutes les communes</a></li></ul>
     </nav>` : ''}
     <nav aria-label="Informations">
       <h2 class="site-footer__title">Informations</h2>
@@ -1620,57 +1620,223 @@ function priceHint(ctx, slug) {
   return 'sur devis';
 }
 
+/** minutes → « 12 min », « 1 h 22 » */
+const timeFr = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
+/** « de Tours », « d’Amboise », « du Mans » (for « près de… ») and « de Tours » after « conducteurs » */
+const ofTown = (t) => deTown(t);
+
+/**
+ * The map of a town page: the real route from the town to the workshop (scripts/map/towns.py),
+ * the rivers of the area, the other towns, drawn as an SVG in the page (nothing downloaded). The
+ * view fits the route; the drawing is in tenths of a kilometre.
+ */
+function routeMap(ctx, z) {
+  const b = ctx.business;
+  const lat0 = z.lat;
+  const kx = 111.32 * Math.cos((lat0 * Math.PI) / 180);
+  const ky = 110.574;
+  const P = ([lon, lat]) => [lon * kx, -lat * ky];
+  const shop = [b.geo.lng, b.geo.lat];
+  const pts = [...(z.route || []), [z.lon, z.lat], shop].map(P);
+  let x0 = Math.min(...pts.map((p) => p[0]));
+  let x1 = Math.max(...pts.map((p) => p[0]));
+  let y0 = Math.min(...pts.map((p) => p[1]));
+  let y1 = Math.max(...pts.map((p) => p[1]));
+  // room around the route, at least 7 km across, 16:10
+  const pad = Math.max(1.2, 0.16 * Math.max(x1 - x0, y1 - y0));
+  x0 -= pad;
+  x1 += pad;
+  y0 -= pad;
+  y1 += pad;
+  let w = Math.max(7, x1 - x0);
+  let h = Math.max(4.4, y1 - y0);
+  if (w / h < 1.6) w = h * 1.6;
+  else h = w / 1.6;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  x0 = cx - w / 2;
+  y0 = cy - h / 2;
+  const S = 1000 / w; // drawing units per km: the drawing is always 1000 wide
+  const W = 1000;
+  const H = Math.round(h * S);
+  const X = (p) => ((p[0] - x0) * S).toFixed(1);
+  const Y = (p) => ((p[1] - y0) * S).toFixed(1);
+  const inside = (p, m = 0.08) => p[0] > x0 - w * m && p[0] < x0 + w * (1 + m) && p[1] > y0 - h * m && p[1] < y0 + h * (1 + m);
+  const d = (line) => line.map((p, i) => `${i ? 'L' : 'M'}${X(p)} ${Y(p)}`).join('');
+  // the labels never overlap: each one takes a box, the next ones go elsewhere or are left out
+  const boxes = [];
+  const fits = (x, y, w, h) => x > 6 && x + w < W - 6 && y > 6 && y + h < H - 6 && !boxes.some((q) => x < q[0] + q[2] && q[0] < x + w && y < q[1] + q[3] && q[1] < y + h);
+  const take = (x, y, w, h) => boxes.push([x, y, w, h]);
+  /** a label at (px, py), on the right of the point, else on its left; null when there is no room */
+  const label = (px, py, text, size, gap) => {
+    const w = text.length * size * 0.56;
+    const h = size * 1.1;
+    for (const side of [1, -1]) {
+      const x = side > 0 ? px + gap : px - gap - w;
+      const y = py - h * 0.72;
+      if (fits(x, y, w, h)) {
+        take(x, y, w, h);
+        return { x: side > 0 ? px + gap : px - gap, anchor: side > 0 ? 'start' : 'end' };
+      }
+    }
+    return null;
+  };
+  const start = P([z.lon, z.lat]);
+  const end = P(shop);
+  const sx = Number(X(start));
+  const sy = Number(Y(start));
+  const ex = Number(X(end));
+  const ey = Number(Y(end));
+  take(sx - 12, sy - 12, 24, 24);
+  take(ex - 16, ey - 16, 32, 32);
+  // the workshop first, then the town, each on the side with more room
+  const prefer = (px) => (px > W * 0.6 ? -1 : 1);
+  const place = (px, py, text, size, gap) => {
+    const w = text.length * size * 0.56;
+    const h = size * 1.1;
+    for (const side of [prefer(px), -prefer(px)]) {
+      for (const dy of [0, -26, 26]) {
+        const x = side > 0 ? px + gap : px - gap - w;
+        const y = py + dy - h * 0.72;
+        if (fits(x, y, w, h)) {
+          take(x, y, w, h);
+          return { x: side > 0 ? px + gap : px - gap, y: py + dy, anchor: side > 0 ? 'start' : 'end' };
+        }
+      }
+    }
+    return { x: px + gap, y: py, anchor: 'start' };
+  };
+  // the scale, bottom right
+  take(W - 40 - 160, H - 70, 170, 60);
+  const endLabel = place(ex, ey, 'Atelier SOLAR CAR 37', 26, 20);
+  const startLabel = place(sx, sy, z.town, 26, 16);
+  // rivers: only the stretches in view
+  const rivers = [];
+  const labels = [];
+  for (const [name, lines] of Object.entries(ctx.zonesRivers || {})) {
+    let best = null;
+    for (const raw of lines) {
+      let run = [];
+      const flush = () => {
+        if (run.length > 1) {
+          rivers.push(`<path class="rm-river${name === 'Loire' ? ' rm-river--loire' : ''}" d="${d(run)}"/>`);
+          if (!best || run.length > best.length) best = run;
+        }
+        run = [];
+      };
+      for (const q of raw) {
+        const p = P(q);
+        if (inside(p)) run.push(p);
+        else {
+          if (run.length) run.push(p);
+          flush();
+        }
+      }
+      flush();
+    }
+    if (best && best.length > 4 && ['Loire', 'Cher', 'Indre', 'Maine', 'Vienne', 'Loir'].includes(name)) {
+      for (const f of [0.32, 0.6, 0.15, 0.8]) {
+        const m = best[Math.floor(best.length * f)];
+        if (!inside(m, -0.06)) continue;
+        const at = label(Number(X(m)), Number(Y(m)) - 12, name, 24, 0);
+        if (at) {
+          labels.push(`<text class="rm-river-label" x="${at.x.toFixed(1)}" y="${(Number(Y(m)) - 12).toFixed(1)}" text-anchor="${at.anchor}">${esc(name)}</text>`);
+          break;
+        }
+      }
+    }
+  }
+  // the other towns of the pages, in view: a dot and the name, where there is room
+  const others = [];
+  for (const o of (ctx.zones || []).filter((o) => o.town !== z.town && inside(P([o.lon, o.lat]), -0.04)).sort((a, c) => c.population - a.population)) {
+    if (others.length >= 8) break;
+    const p = P([o.lon, o.lat]);
+    const px = Number(X(p));
+    const py = Number(Y(p));
+    if (!fits(px - 6, py - 6, 12, 12)) continue;
+    const at = label(px, py, o.town, 21, 10);
+    if (!at) continue;
+    take(px - 6, py - 6, 12, 12);
+    others.push(`<g class="rm-town"><circle cx="${px}" cy="${py}" r="5"/><text x="${at.x.toFixed(1)}" y="${py}" dy="7" text-anchor="${at.anchor}">${esc(o.town)}</text></g>`);
+  }
+  const route = d((z.route || []).map(P));
+  // scale: a round length near a seventh of the width
+  const step = [1, 2, 5, 10, 20, 25, 50].find((k) => k * S >= W / 7) || 50;
+  const time = timeFr(z.minutes);
+  return `<figure class="route-map">
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="carte-titre carte-desc" preserveAspectRatio="xMidYMid meet">
+          <title id="carte-titre">Trajet ${esc(deTown(z.town))} à l’atelier SOLAR CAR 37, à Vouvray</title>
+          <desc id="carte-desc">${esc(kmFr(z.roadKm))} km par la route, environ ${esc(time)} sans bouchons.</desc>
+          <defs><clipPath id="carte-cadre"><rect width="${W}" height="${H}" rx="18"/></clipPath></defs>
+          <g clip-path="url(#carte-cadre)">
+            <rect class="rm-bg" width="${W}" height="${H}"/>
+            ${rivers.join('')}
+            ${labels.join('')}
+            ${others.join('')}
+            <path class="rm-route-glow" d="${route}"/>
+            <path class="rm-route" d="${route}"/>
+            <g class="rm-start"><circle cx="${sx}" cy="${sy}" r="9"/><text x="${startLabel.x.toFixed(1)}" y="${startLabel.y.toFixed(1)}" dy="9" text-anchor="${startLabel.anchor}">${esc(z.town)}</text></g>
+            <g class="rm-end"><circle cx="${ex}" cy="${ey}" r="13"/><circle class="rm-end__dot" cx="${ex}" cy="${ey}" r="5"/><text x="${endLabel.x.toFixed(1)}" y="${endLabel.y.toFixed(1)}" dy="9" text-anchor="${endLabel.anchor}">Atelier SOLAR CAR 37</text></g>
+            <g class="rm-scale" transform="translate(${W - 40 - step * S} ${H - 34})"><path d="M0 0H${(step * S).toFixed(1)}"/><text x="${((step * S) / 2).toFixed(1)}" y="-10" text-anchor="middle">${step} km</text></g>
+          </g>
+        </svg>
+        <figcaption>Le trajet ${esc(deTown(z.town))} à l’atelier : ${esc(kmFr(z.roadKm))} km, environ ${esc(time)} sans bouchons. Tracé calculé sur le réseau routier OpenStreetMap.</figcaption>
+      </figure>`;
+}
+
 export function zonePage(ctx, z) {
   const { business: b, services, zonesPage: zp } = ctx;
+  const D = ctx.zonesDefaults || {};
   const town = z.town;
   const dir = dirFrom(z.bearing);
   const from = deTown(town);
-  const route = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${town}, France`)}&destination=${encodeURIComponent(addressLine(b))}`;
-  // the A10 is named « L’Aquitaine » in the road data
-  const roadName = (r) => (r.refs?.includes('A10') || r.name === 'L\'Aquitaine' ? `l’A10 (${r.name.replace(/^L'/, 'L’')})` : r.name);
-  // every answer comes from this town's own route (scripts/map/towns.py): no sentence shared by all
-  // the town pages
-  const steps = z.roads.map((r) => `${roadName(r)} (${kmFr(r.km)} km)`);
-  // a town whose page is about window tinting first (content/zones.js, FOCUS): its own title,
-  // heading, prices, what is included and questions, the figures filled from the price list, the
-  // booking rules and the town's route
-  const fo = z.focus;
   const P = ctx.pricing;
   const R = ctx.booking?.bookingRules;
+  const time = timeFr(z.minutes);
+  const route = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${town}, France`)}&destination=${encodeURIComponent(addressLine(b))}`;
+  // the A10 is named « L’Aquitaine » in the road data
+  const roadName = (r) => (r.refs?.includes('A10') || r.name === 'L\'Aquitaine' ? `l’A10 (${r.name.replace(/^L'/, 'L’')})` : r.refs?.includes('A85') ? `l’A85 (${r.name})` : r.refs?.includes('A11') ? `l’A11 (${r.name})` : r.name);
   const eur = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
-  const rear = fo ? Object.values(P.tint.rearPackage) : [];
+  const rear = Object.values(P.tint.rearPackage);
   const hourFr = (t) => `${Number(t.slice(0, 2))} h${t.slice(3) === '00' ? '' : ` ${t.slice(3)}`}`;
-  const vars = fo
-    ? {
-        km: kmFr(z.roadKm),
-        dir,
-        from: eur(Math.min(...rear)),
-        to: eur(Math.max(...rear)),
-        front: eur(P.tint.frontWithRear),
-        shadeMin: Math.min(...P.tint.shades),
-        shadeMax: Math.max(...P.tint.shades),
-        starts: (R?.starts || []).map(hourFr).join(', '),
-        deposit: Math.round((R?.depositRate || 0) * 100),
-        move: R?.moveHours ?? '',
-        notice: R?.noticeHours ?? '',
-        vat: vatNote,
-        phone: b.phone,
-      }
-    : {};
+  const tours = (ctx.zones || []).find((o) => o.town === 'Tours');
+  const vars = {
+    town,
+    ofTown: ofTown(town),
+    km: kmFr(z.roadKm),
+    crow: kmFr(z.crowKm),
+    time,
+    roundTrip: timeFr(Math.round((z.minutes * 2) / 5) * 5),
+    dir,
+    priceFrom: eur(Math.min(...rear)),
+    priceTo: eur(Math.max(...rear)),
+    front: eur(P.tint.frontWithRear),
+    shadeMin: Math.min(...P.tint.shades),
+    shadeMax: Math.max(...P.tint.shades),
+    starts: (R?.starts || []).map(hourFr).join(', '),
+    firstStart: R?.starts?.[0] ? hourFr(R.starts[0]) : '8 h',
+    deposit: Math.round((R?.depositRate || 0) * 100),
+    move: R?.moveHours ?? '',
+    notice: R?.noticeHours ?? '',
+    vat: vatNote,
+    phone: b.phone,
+    toursTime: tours ? timeFr(tours.minutes) : '',
+  };
   const fill = (text) => String(text).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+  const pick = (list, max) => fill(list.find((t) => fill(t).length <= max) || list[list.length - 1]);
   const online = !!R?.api;
+  const included = z.included || D.included || [];
+  const about = z.about;
   const faq = [
-    ...(fo ? fo.faq.map(([q, a]) => ({ q: fill(q), a: fill(a) })) : []),
     {
       q: `Quelle distance entre ${town} et l’atelier ?`,
-      a: `Environ ${kmFr(z.roadKm)} km par la route depuis le centre ${from} (${kmFr(z.crowKm)} km à vol d’oiseau) : l’atelier est ${dir} ${from}, à Vouvray, ${b.address.street}.`,
+      a: `${kmFr(z.roadKm)} km par la route depuis le centre ${from} (${kmFr(z.crowKm)} km à vol d’oiseau), environ ${time} sans bouchons : l’atelier est ${dir} ${from}, à Vouvray, ${b.address.street}.`,
     },
-    {
-      q: `Par où partir de ${town} ?`,
-      a: `Prenez ${steps[0]} ; le trajet compte ${z.roads.length} étape${z.roads.length > 1 ? 's' : ''} jusqu’à l’atelier, détaillées ci-dessus avec leur longueur.`,
-    },
+    ...(z.faq || []).map(([q, a]) => ({ q: fill(q), a: fill(a) })),
   ];
-  const others = ctx.zones.filter((o) => o.slug !== z.slug).sort((a, c) => Math.abs(a.roadKm - z.roadKm) - Math.abs(c.roadKm - z.roadKm)).slice(0, 6);
+  // the towns nearest to this one (as the crow flies between the two centres)
+  const gap = (o) => Math.hypot((o.lon - z.lon) * 75, (o.lat - z.lat) * 111);
+  const others = ctx.zones.filter((o) => o.slug !== z.slug).sort((a, c) => gap(a) - gap(c)).slice(0, 6);
   // two real jobs of the workshop, different on each town page (one window tinting job, one
   // other service); shown as the workshop's work, never as a job done for this town
   const i = Math.max(0, ctx.zones.indexOf(z));
@@ -1682,26 +1848,16 @@ export function zonePage(ctx, z) {
   <section class="section page-intro">
     <div class="container">
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
-      <p class="kicker">${fo ? esc(fill(fo.kicker)) : `${esc(town)} · à ${kmFr(z.roadKm)} km de l’atelier`}</p>
-      <h1>${fo ? esc(fill(fo.h1)) : `Vitres teintées, detailing et rénovation de phares près ${esc(from)}`}</h1>
-      <p class="lead">${
-        fo
-          ? esc(fill(fo.lead))
-          : `Vous êtes à ${esc(town)} ? L’atelier ${esc(b.name)} est à ${kmFr(z.roadKm)} km par la route, ${esc(dir)} ${esc(from)} : on y arrive par ${esc(roadName(z.roads[0]))}${z.roads[1] ? `, puis ${esc(roadName(z.roads[1]))}` : ''}, jusqu’à la rue des Entrepreneurs à Vouvray.`
-      }</p>
-      <div class="ctas">${
-        fo
-          ? `${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a>`
-          : '<a class="btn btn--primary" href="/contact/">Demander un devis</a>'
-      }<a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
+      <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
+      <h1>${esc(fill(z.h1 || D.h1))}</h1>
+      <p class="lead">${esc(fill(z.lead))}</p>
+      <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
     </div>
   </section>
-  ${
-    fo
-      ? `<section class="section" aria-labelledby="zone-prix">
+  <section class="section" aria-labelledby="zone-prix">
     <div class="container container--narrow">
-      <h2 id="zone-prix">${esc(fill(fo.priceTitle))}</h2>
-      <p>${esc(fill(fo.priceIntro))}</p>
+      <h2 id="zone-prix">${esc(fill(z.priceTitle || D.priceTitle))}</h2>
+      <p>${esc(fill(z.priceIntro || D.priceIntro))}</p>
       <table class="price-table">
         <caption>Vitres teintées : prix par type de voiture, film et pose compris</caption>
         <thead><tr><th scope="col">Voiture</th><th scope="col" class="num">3/4 arrière</th><th scope="col" class="num">Toutes les vitres</th></tr></thead>
@@ -1710,30 +1866,47 @@ export function zonePage(ctx, z) {
           .map((v) => `<tr><th scope="row">${esc(v.label)}${v.examples ? `<small>${esc(v.examples)}</small>` : ''}</th><td class="num">${eur(P.tint.rearPackage[v.id])}</td><td class="num">${eur(P.tint.rearPackage[v.id] + P.tint.frontWithRear)}</td></tr>`)
           .join('')}</tbody>
       </table>
-      <p class="price-note">« 3/4 arrière » : vitres latérales arrière et lunette. « Toutes les vitres » : avec les deux vitres avant, hors pare-brise. Prix indicatifs (${esc(vatNote)}), confirmés à la réservation. <a href="/vitres-teintees/">Toutes les options : pare-brise, vitres avant seules, teintes</a>.</p>
+      <p class="price-note">« 3/4 arrière » : vitres latérales arrière et lunette. « Toutes les vitres » : avec les deux vitres avant, hors pare-brise. Prix indicatifs (${esc(vatNote)}), les mêmes d’où que vous veniez, confirmés à la réservation. <a href="/vitres-teintees/">Toutes les options : pare-brise, vitres avant seules, teintes</a>.</p>
     </div>
   </section>
-  <section class="section section--paper" aria-labelledby="zone-compris">
+  <section class="section section--paper" aria-labelledby="trajet-title">
     <div class="container">
-      <h2 id="zone-compris">${esc(fill(fo.includedTitle))}</h2>
-      <ul class="benefits">${fo.included.map(([t, x]) => `<li><h3>${esc(fill(t))}</h3><p>${esc(fill(x))}</p></li>`).join('')}</ul>
+      <h2 id="trajet-title">Venir ${esc(from)} à l’atelier</h2>
+      <div class="zone-trip">
+        <div class="zone-trip__text">
+          ${z.intro ? `<p>${esc(fill(z.intro))}</p>` : ''}
+          <p>Environ <strong>${kmFr(z.roadKm)} km</strong> par la route depuis le centre ${esc(from)}, soit <strong>${esc(time)}</strong> sans bouchons. Les principales étapes :</p>
+          <ol class="route-steps">${z.roads.map((r) => `<li><strong>${esc(roadName(r))}</strong><span>${kmFr(r.km)} km</span></li>`).join('')}<li><strong>${esc(b.address.street)}</strong><span>ZA de l’Étang Vignon, ${esc(b.address.postalCode)} Vouvray</span></li></ol>
+          <p class="price-note">Itinéraire indicatif (réseau routier OpenStreetMap), temps estimé aux vitesses habituelles de chaque route. ${esc(b.hoursText)} : <a href="/atelier-vouvray/">plan d’accès et horaires</a>.</p>
+        </div>
+        ${z.route?.length ? routeMap(ctx, z) : ''}
+      </div>
+    </div>
+  </section>
+  ${
+    about
+      ? `<section class="section" aria-labelledby="zone-about">
+    <div class="container container--narrow">
+      <h2 id="zone-about">${esc(fill(about.title))}</h2>
+      ${[].concat(about.text).map((t) => `<p>${esc(fill(t))}</p>`).join('')}
     </div>
   </section>`
       : ''
   }
-  <section class="section section--paper" aria-labelledby="trajet-title">
-    <div class="container container--narrow">
-      <h2 id="trajet-title">Venir ${esc(from)} à l’atelier</h2>
-      ${z.intro ? `<p>${esc(z.intro)}</p>` : ''}
-      <p>Environ <strong>${kmFr(z.roadKm)} km</strong> par la route depuis le centre ${esc(from)}. Le trajet le plus direct :</p>
-      <ol class="route-steps">${z.roads.map((r) => `<li><strong>${esc(roadName(r))}</strong><span>${kmFr(r.km)} km</span></li>`).join('')}<li><strong>${esc(b.address.street)}</strong><span>ZA de l’Étang Vignon, ${esc(b.address.postalCode)} Vouvray</span></li></ol>
-      <p class="price-note">Itinéraire indicatif (réseau routier OpenStreetMap). ${esc(b.hoursText)} : <a href="/atelier-vouvray/">plan d’accès et horaires</a>.</p>
+  ${
+    z.withIncluded
+      ? `<section class="section section--paper" aria-labelledby="zone-compris">
+    <div class="container">
+      <h2 id="zone-compris">${esc(fill(z.includedTitle || D.includedTitle))}</h2>
+      <ul class="benefits">${included.map(([t, x]) => `<li><h3>${esc(fill(t))}</h3><p>${esc(fill(x))}</p></li>`).join('')}</ul>
     </div>
-  </section>
+  </section>`
+      : ''
+  }
   <section class="section" aria-labelledby="zone-services">
     <div class="container">
       <h2 id="zone-services">Nos prestations pour les conducteurs ${esc(from)}</h2>
-      <ul class="related__list">${services.map((s) => `<li><a href="/${s.slug}/"><strong>${esc(s.name)}</strong><span>${esc(s.tagline || s.short)} <em class="zone-price">${esc(priceHint(ctx, s.slug))}</em></span></a></li>`).join('')}</ul>
+      <ul class="related__list">${services.map((s) => `<li><a href="/${s.slug}/"><strong>${esc(s.name)}</strong><span><em class="zone-price">${esc(priceHint(ctx, s.slug))}</em></span></a></li>`).join('')}</ul>
     </div>
   </section>
   ${
@@ -1747,12 +1920,12 @@ export function zonePage(ctx, z) {
   </section>`
       : ''
   }
-  ${fo ? reviewsBlock(ctx) : ''}
+  ${reviewsBlock(ctx)}
   ${faqBlock(faq, `Questions de nos clients ${from}`)}
   <section class="section related" aria-labelledby="zones-near">
     <div class="container">
       <h2 id="zones-near">Nous accueillons aussi les conducteurs de…</h2>
-      <ul class="zone-links">${others.map((o) => `<li><a href="/${o.slug}/">${esc(o.town)} <span>${kmFr(o.roadKm)} km</span></a></li>`).join('')}<li><a href="${zp.path}">Toutes les communes</a></li></ul>
+      <ul class="zone-links">${others.map((o) => `<li><a href="/${o.slug}/">${esc(o.town)} <span>${kmFr(o.roadKm)} km · ${esc(timeFr(o.minutes))}</span></a></li>`).join('')}<li><a href="${zp.path}">Toutes les communes</a></li></ul>
     </div>
   </section>
   ${ctaBand(ctx)}`;
@@ -1760,20 +1933,19 @@ export function zonePage(ctx, z) {
   const serviceLd = {
     '@context': 'https://schema.org',
     '@type': 'Service',
-    name: fo ? `Vitres teintées près ${from}` : `Vitres teintées, detailing et rénovation de phares près ${from}`,
-    serviceType: fo ? 'Pose de films solaires sur vitres automobiles' : 'Pose de films solaires, detailing automobile',
-    ...(fo ? { offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: Math.min(...rear), highPrice: Math.max(...rear) + P.tint.frontWithRear } } : {}),
+    name: `Vitres teintées près ${from}`,
+    serviceType: 'Pose de films solaires sur vitres automobiles',
     provider: { '@id': abs(b, '/#entreprise') },
-    areaServed: { '@type': 'City', name: town, address: { '@type': 'PostalAddress', addressRegion: b.department, addressCountry: 'FR' } },
+    areaServed: { '@type': 'City', name: town },
+    offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: Math.min(...rear), highPrice: Math.max(...rear) + P.tint.frontWithRear },
     url: abs(b, path),
   };
   return page(
     ctx,
     {
-      // titles kept under ~65 characters, descriptions under ~160
-      title: fo ? fill(fo.title) : (`Vitres teintées & detailing près ${from} | SOLAR CAR 37`.length > 60 ? `Vitres teintées près ${from} | SOLAR CAR 37` : `Vitres teintées & detailing près ${from} | SOLAR CAR 37`),
-      description: fo ? fill(fo.description) : [`${town} : atelier SOLAR CAR 37 à ${kmFr(z.roadKm)} km par la route (Vouvray).`, `Vitres teintées dès ${priceText.tintFrom}, feux teintés, phares ${priceText.headlights}, detailing.`, 'Trajet et devis.']
-        .reduce((acc, part) => ((acc + ' ' + part).trim().length <= 160 ? (acc + ' ' + part).trim() : acc), ''),
+      // titles under 65 characters, descriptions under 160: the first of each list that fits
+      title: z.title ? fill(z.title) : pick(D.titles, 65),
+      description: z.description ? fill(z.description) : pick(D.descriptions, 160),
       path,
       image: '/stills/hero-1600.jpg',
       bodyClass: 'page-zone',
@@ -1798,15 +1970,15 @@ export function zonesIndexPage(ctx) {
     <div class="container">
       <ul class="zone-grid">${sorted
         .map(
-          (z) => `<li><a href="/${z.slug}/"><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km par la route · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></a></li>`
+          (z) => `<li><a href="/${z.slug}/"><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km · ${esc(timeFr(z.minutes))} · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></a></li>`
         )
         .join('')}</ul>
       ${
         ctx.zonesListed?.length
-          ? `<h2 class="zone-grid__title">Et tout près de l’atelier</h2>
+          ? `<h2 class="zone-grid__title">Les autres communes autour de l’atelier</h2>
       <ul class="zone-grid zone-grid--plain">${[...ctx.zonesListed]
         .sort((a, c) => a.roadKm - c.roadKm)
-        .map((z) => `<li><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km par la route · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></li>`)
+        .map((z) => `<li><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km · ${esc(timeFr(z.minutes))} · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></li>`)
         .join('')}</ul>`
           : ''
       }

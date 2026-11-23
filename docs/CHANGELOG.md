@@ -1,5 +1,25 @@
 # Journal des changements
 
+## Pages locales : 24 communes (dont Blois et Angers), trajet réel et carte sur chaque page (23 novembre 2026)
+
+- **16 pages de plus** (24 en tout) : Rochecorbon, Vernou-sur-Brenne, Parçay-Meslay, Monnaie,
+  La Riche, Nazelles-Négron, Fondettes, Château-Renault, Luynes, Ballan-Miré, Montbazon, Veigné,
+  Bléré, Loches, Blois et Angers ; 14 communes de plus listées sur `/zones-intervention/` (distance,
+  temps). Chaque page : titre et grand titre « Vitres teintées <commune> », grille de prix, trajet
+  réel avec ses étapes et une **carte dessinée du trajet** (rivières, communes voisines), un texte
+  et des questions propres à la commune, prestations, réalisations, avis Google, communes voisines.
+- **Trajets** (`scripts/map/towns.py`) : réseau routier OpenStreetMap (Overture) étendu d'Angers à
+  Blois ; temps de trajet sans bouchons, tracé simplifié pour la carte, rivières de la zone
+  (`content/zones-rivers.js`) ; les étapes affichées sont les huit plus longs tronçons nommés.
+- **Honnêteté** : Angers, Blois et Loches disent dès la première phrase que l'atelier n'est pas
+  chez eux, avec le vrai temps de route ; aucune page ne laisse croire à une adresse ailleurs qu'à
+  Vouvray (pages satellites et pratique trompeuse évitées).
+- **Pages différentes** : texte, questions, trajet et carte propres à chaque commune ; le bloc
+  « Ce qui est compris » seulement sur Tours et les communes éloignées ; ressemblance moyenne entre
+  deux pages 32 %, environ un tiers du texte de chaque page n'existe sur aucune autre.
+- Pied de page : les dix plus grandes communes à moins d'une heure ; `/zones-intervention/` avec
+  le temps de trajet.
+
 ## Référencement : page « vitres teintées Tours » renforcée, ville dans les titres (23 novembre 2026)
 
 Plan validé par l'atelier après l'analyse des concurrents (SolarShield, à Trélazé près d'Angers,
