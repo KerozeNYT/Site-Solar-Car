@@ -574,9 +574,12 @@ export async function atelierBooking(env, b, now) {
   await patchEvent(env, env.CALENDAR_WRITE, hold.id, { extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: session.id, atelier: '1' } } });
   // b.request: the quote it answers (« Envoyer un lien de paiement » on the quote), else found by the client
   const link = await db(env, 'link/add', { now, session: session.id, event: hold.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, url: session.url, expires, canal, customer: c, request: b.request });
-  const mailed = await sendPaymentLink(env, { q, c, date, time, start: span.start, end: span.end, due, mode, url: session.url, expires, note, code, codeKind, remise, canal })
-    .then(() => true)
-    .catch((err) => (console.error('[mail] payment link', err.message), false));
+  // (b.selfService: the client books from its quote and goes to the payment page at once)
+  const mailed = b.selfService
+    ? false
+    : await sendPaymentLink(env, { q, c, date, time, start: span.start, end: span.end, due, mode, url: session.url, expires, note, code, codeKind, remise, canal })
+        .then(() => true)
+        .catch((err) => (console.error('[mail] payment link', err.message), false));
   return { ok: true, id: link.id, url: session.url, mailed };
 }
 
@@ -1012,6 +1015,67 @@ async function quotePublic(req, env, url) {
   if (!env.ATELIER) return json({ ok: false, error: 'Indisponible.' }, 503, h);
   const r = await db(env, 'quote/public', { n: Number(url.searchParams.get('n')) || 0, t: url.searchParams.get('t') || '' });
   return json(r, r.ok ? 200 : 404, h);
+}
+
+/** GET /api/devis/creneaux?n=&t=&from=: the free slots for a quote written and sent (its length) */
+async function quoteSlots(req, env, url, now) {
+  const h = cors(req, env);
+  if (!env.ATELIER) return json({ ok: false, error: 'Réservation indisponible pour le moment.' }, 200, h);
+  const info = await db(env, 'quote/public', { n: Number(url.searchParams.get('n')) || 0, t: String(url.searchParams.get('t') || '') });
+  if (!info.ok || !info.bookable) return json({ ok: false, error: info.booked ? 'Ce devis a déjà son rendez-vous.' : info.error || 'Ce devis se réserve par téléphone.' }, 200, h);
+  const first = today(now);
+  let from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : first;
+  if (from < first) from = first;
+  const slots = await slotsFor(env, from, 28, info.minutes, now);
+  return json({ ok: true, from, minutes: info.minutes, slots }, 200, h);
+}
+
+/** POST /api/devis/reserver { n, t, date, time, consent } (plain text JSON): the slot chosen for a
+ *  quote, held while the client pays its deposit; { ok, url } (the payment page). Paid: the same
+ *  path as a payment link sent by the workshop (the appointment, the e-mails, « Validé ») */
+async function quoteBook(req, env, now) {
+  const h = cors(req, env);
+  if (!h['access-control-allow-origin']) return json({ error: 'Origine refusée' }, 403, h);
+  const b = await req.json().catch(() => null);
+  if (!b || !env.ATELIER) return json({ ok: false, error: 'Demande illisible' }, 400, h);
+  const info = await db(env, 'quote/public', { n: Number(b.n) || 0, t: String(b.t || '') });
+  if (!info.ok) return json({ ok: false, error: info.error }, 404, h);
+  if (!info.bookable) return json({ ok: false, error: info.booked ? 'Ce devis a déjà son rendez-vous.' : 'Ce devis se réserve par téléphone.' }, 400, h);
+  if (!b.consent?.terms) return json({ ok: false, error: 'Acceptez les conditions de réservation pour continuer.' }, 400, h);
+  const { date, time } = b;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{2}:\d{2}$/.test(time || '')) return json({ ok: false, error: 'Choisissez un créneau.' }, 400, h);
+  // a slot of the site's own rules (notice, opening hours), still free
+  const free = await slotsFor(env, date, 1, info.minutes, now);
+  if (!(free.find((d) => d.date === date)?.times || []).includes(time)) return json({ ok: false, error: 'Ce créneau vient d’être pris : choisissez-en un autre.', taken: true }, 409, h);
+  if (zonedToUtc(date, time, R.timeZone) - now < 14 * DAY && !b.consent?.early) return json({ ok: false, error: 'Cochez la demande de réalisation avant la fin du délai de rétractation.' }, 400, h);
+  const { quote: r } = await db(env, 'quote/get', { id: info.n });
+  let d = {};
+  try {
+    d = JSON.parse(r.devis || '{}');
+  } catch {}
+  // the quote's lines as the workshop's lines (6 at most: the rest gathered)
+  const lines = info.lines.map((l) => ({ kind: /vitres? teint|pare-brise/i.test(l.label) ? 'tint' : /feux/i.test(l.label) ? 'lights' : 'other', label: `${l.qty > 1 ? `${String(l.qty).replace('.', ',')} × ` : ''}${l.label}`.slice(0, 80), detail: l.detail, price: Math.round(l.qty * l.unit * 100) / 100, minutes: (l.minutes || 60) * Math.max(1, Math.round(l.qty)) }));
+  const extra = lines.length > 6 ? [...lines.slice(0, 5), { kind: 'other', label: 'Autres prestations du devis', detail: '', price: lines.slice(5).reduce((a, l) => a + l.price, 0), minutes: lines.slice(5).reduce((a, l) => a + l.minutes, 0) }] : lines;
+  const res = await atelierBooking(
+    env,
+    {
+      customer: { firstName: r.first || '', lastName: r.last || '', email: r.email || '', phone: r.phone || '', vehicle: d.vehicle || r.vehicle || '', plate: d.plate || '', company: d.kind === 'pro' ? d.company || '' : '' },
+      config: {},
+      extra,
+      date,
+      time,
+      mode: 'deposit',
+      canal: 'devis',
+      request: info.n,
+      remise: info.discount ? { type: 'amount', value: String(info.discount) } : undefined,
+      hours: 1,
+      note: '',
+      selfService: true,
+    },
+    now
+  ).catch((err) => ({ error: err.message }));
+  if (!res.ok || !res.url) return json({ ok: false, error: res.error || 'La réservation n’a pas abouti : réessayez, ou appelez-nous.', taken: !!res.taken }, res.taken ? 409 : 400, h);
+  return json({ ok: true, url: res.url }, 200, h);
 }
 
 /** POST /api/devis/accepter { n, t } (plain text JSON): the quote accepted, the workshop told */
@@ -1480,6 +1544,9 @@ export default {
       if (url.pathname === '/api/paiement/merci' && req.method === 'GET')
         return new Response(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Merci — ${B.name}</title><body style="margin:0;background:#07080a;color:#f3f0ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px"><main style="max-width:460px;text-align:center"><p style="font-size:44px;margin:0">✓</p><h1 style="font-size:24px;margin:8px 0 12px">Merci, votre acompte est bien reçu</h1><p style="color:#c7c3ba;line-height:1.55;margin:0 0 20px">Le reçu Stripe arrive par e-mail. À bientôt à l’atelier ${B.name} !</p><a href="${String(env.SITE_URL || B.siteUrl)}" style="display:inline-block;background:#e3c27a;color:#0a0a0b;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Retour au site</a></main></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
       if (url.pathname === '/api/devis/accepter' && req.method === 'POST') return await quoteAccept(req, env, now);
+      // a quote accepted online: the client chooses its slot and pays the deposit
+      if (url.pathname === '/api/devis/creneaux' && req.method === 'GET') return await quoteSlots(req, env, url, now);
+      if (url.pathname === '/api/devis/reserver' && req.method === 'POST') return await quoteBook(req, env, now);
       if (url.pathname === '/atelier' || url.pathname.startsWith('/atelier/')) return await atelier(req, env, url, now);
       // the partners' own space (booking/pro-space.js)
       if (url.pathname === '/pro' || url.pathname.startsWith('/pro/')) return await proSpace(req, env, url, now);

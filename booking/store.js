@@ -1408,7 +1408,21 @@ export class Atelier {
       case 'quote/public': {
         const r = this.request(b.n);
         if (!r || !r.token || String(b.t || '') !== r.token) return { ok: false, error: 'Ce lien de devis n’est pas valable.' };
-        return { ok: true, n: r.id, firstName: r.first, vehicle: r.vehicle, services: r.services, amount: r.amount, status: r.status, at: r.at };
+        // the quote written in the space and sent: its lines, its discount, its total (the client
+        // books from it); booked already: its appointment paid or confirmed
+        let d = null;
+        try {
+          d = r.devis ? JSON.parse(r.devis) : null;
+        } catch {}
+        const lines = d?.sent && Array.isArray(d.lines) ? d.lines.map((l) => ({ label: l.label, detail: l.detail || '', qty: Number(l.qty) || 1, unit: Number(l.unit) || 0, minutes: Number(l.minutes) || 0 })) : [];
+        const gross = round2(lines.reduce((a, l) => a + l.qty * l.unit, 0));
+        const v = Number(String(d?.remise ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
+        const off = lines.length ? Math.max(0, Math.min(gross, round2(d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100))) : 0;
+        const link = r.link ? this.one('SELECT status FROM links WHERE id = ?', r.link) : null;
+        const booked = !!link && ['paye', 'confirme'].includes(link.status);
+        const total = lines.length ? round2(gross - off) : r.amount;
+        const minutes = Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: d?.number || '', lines, discount: off, total, deposit: round2(total * R.depositRate), minutes, booked, bookable: lines.length > 0 && !!r.email && !booked };
       }
       case 'quotes/list': {
         this.age(now);

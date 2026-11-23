@@ -291,9 +291,11 @@ export const CANALS = {
   tiktok: 'via TikTok',
   autre: 'par un autre moyen',
   pro: 'par un partenaire pro',
+  // the client booked its slot itself, from the quote accepted online (www.solarcar37.fr/devis/)
+  devis: 'depuis son devis en ligne',
 };
 /** where the clients come from, in the month's figures ('' : booked on the site) */
-export const CANAL_NAMES = { '': 'Site internet', telephone: 'Téléphone', mail: 'E-mail', atelier: 'Atelier', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', autre: 'Autre', pro: 'Partenaire pro' };
+export const CANAL_NAMES = { '': 'Site internet', telephone: 'Téléphone', mail: 'E-mail', atelier: 'Atelier', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', autre: 'Autre', pro: 'Partenaire pro', devis: 'Devis en ligne' };
 /** a social network: written as « Nous a connus » on the client's card (when still empty) */
 export const canalSource = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 /** « Réservé en ligne », « Pris par téléphone », « Pris par e-mail », « Pris à l’atelier », « Pris via Instagram »… */
@@ -307,6 +309,7 @@ export const canalLead = {
   facebook: 'Suite à notre échange sur Facebook',
   tiktok: 'Suite à notre échange sur TikTok',
   autre: 'Suite à notre échange',
+  devis: 'Suite à votre devis',
 };
 /** a deposit paid by card at the workshop (its card terminal): the amount typed, else the 30 % */
 export const tpeAmount = (typed, q) => {

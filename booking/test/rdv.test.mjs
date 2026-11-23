@@ -1208,3 +1208,44 @@ test('the book of receipts: every money received in order (online, at the worksh
   assert.ok(again.skipped);
   assert.equal(mails.filter((x) => /^Livre des recettes — /.test(x.subject)).length, 1);
 });
+
+test('a quote accepted online: its lines, the free slots for its length, the slot chosen and the deposit paid on Stripe; the appointment confirmed, the quote « Validé »', async () => {
+  const q = await ask({ firstName: 'Romane', lastName: 'Blanc', email: 'romane@example.com', phone: '0698700123' });
+  const lines = [['l_preset', 'vt-full-berline'], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', ''], ['l_preset', ''], ['l_label', 'Déchromage des baguettes'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '80']];
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['vehicule', 'Audi A4'], ['remise_type', 'percent'], ['remise', '10'], ['message', 'Bonjour Romane,'], ['accepter', '1'], ['action', 'envoyer']] });
+  const token = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
+  const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
+  // the quote as the client sees it: its lines, its total, the deposit, bookable
+  const info = await (await site(`/api/devis?n=${q.id}&t=${token}`)).json();
+  assert.deepEqual([info.lines.length, info.discount, info.total, info.deposit, info.bookable, info.booked], [2, 40, 360, 108, true, false]);
+  assert.equal(info.vehicle, 'Audi A4');
+  // the free slots for its length
+  const sl = await (await site(`/api/devis/creneaux?n=${q.id}&t=${token}`)).json();
+  assert.ok(sl.ok);
+  const firstDay = sl.slots.find((d) => d.times.length);
+  // a wrong token, no terms, a taken time: refused
+  assert.equal((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: 'x'.repeat(32), date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).ok, false);
+  assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: {} }) })).json()).error, /conditions de réservation/);
+  assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: '03:00', consent: { terms: true, early: true } }) })).json()).error, /vient d’être pris/);
+  // booked: the payment page at once (no payment e-mail), the slot held, the quote « Lien de paiement envoyé »
+  mails.length = 0;
+  const booked = await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json();
+  assert.ok(booked.ok);
+  assert.match(booked.url, /checkout/);
+  assert.equal(mails.filter((m) => m.to[0] === 'romane@example.com').length, 0);
+  const link = sql("SELECT * FROM links WHERE canal = 'devis'")[0];
+  assert.deepEqual([link.total, link.due, link.mode], [360, 108, 'deposit']);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'lien');
+  // paid: the appointment confirmed, the quote « Validé », the client's confirmation e-mail; no second booking
+  const s = sessions.get(link.session);
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'valide');
+  const bk = sql('SELECT total, paid, items FROM bookings WHERE session = ?', link.session)[0];
+  assert.deepEqual([bk.total, bk.paid], [360, 108]);
+  assert.match(bk.items, /Vitres teintées — Complet/);
+  assert.match(mails.find((m) => m.to[0] === 'romane@example.com').html, /suite à votre devis/i);
+  const after = await (await site(`/api/devis?n=${q.id}&t=${token}`)).json();
+  assert.deepEqual([after.booked, after.bookable], [true, false]);
+  assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).error, /déjà son rendez-vous/);
+});

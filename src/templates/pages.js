@@ -1900,7 +1900,21 @@ export function quoteAcceptPage(ctx) {
       <noscript><p class="lead">Pour accepter votre devis ici, activez JavaScript ; ou répondez simplement à notre e-mail${b.phone ? `, ou appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}.</p></noscript>
       <div class="booking-done__card" data-qa-card hidden>
         <ul class="booking__items" data-qa-items></ul>
-        <div class="ctas"><button class="btn btn--primary" type="button" data-qa-accept hidden>J’accepte ce devis</button></div>
+        <div class="ctas"><button class="btn btn--primary" type="button" data-qa-book hidden>Choisir mon rendez-vous</button><button class="btn btn--primary" type="button" data-qa-accept hidden>J’accepte ce devis</button></div>
+        <p class="qa-alt" data-qa-alt hidden><button class="link-btn" type="button" data-qa-accept-only>Accepter sans réserver maintenant : l’atelier vous appelle pour fixer la date</button></p>
+      </div>
+      <div class="booking-done__card qa-slots" data-qa-slots hidden>
+        <h2>Choisissez votre rendez-vous</h2>
+        <p class="dim" data-qa-slots-lead>Chargement des créneaux libres…</p>
+        <div data-qa-days></div>
+        <p><button class="link-btn" type="button" data-qa-more hidden>Voir d’autres dates</button></p>
+        <div data-qa-pay hidden>
+          <p class="qa-chosen" data-qa-chosen></p>
+          <label class="check"><input type="checkbox" data-qa-terms> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${ctx.booking?.bookingRules?.moveHours || 72} h avant ; en cas de retard, je préviens l’atelier.</span></label>
+          <label class="check" data-qa-early hidden><input type="checkbox"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
+          <div class="ctas"><button class="btn btn--primary" type="button" data-qa-go>Payer l’acompte</button></div>
+          <p class="dim" data-qa-msg role="alert"></p>
+        </div>
       </div>
       <p>Une question ? ${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}${b.phone && b.email ? ' · ' : ''}${b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}</p>
     </div>

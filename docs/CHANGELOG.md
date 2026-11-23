@@ -29,6 +29,11 @@
   que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis
   envoyé » avec son montant. Le brouillon se garde. La ligne « Médiateur : à compléter » n'apparaît
   plus sur les PDF (rappel dans l'app tant qu'il n'est pas choisi).
+- **Devis accepté → le client réserve seul** : le bouton « J'accepte ce devis » ouvre la page du
+  devis (www.solarcar37.fr/devis/) avec ses lignes, sa remise, son total ; « Choisir mon rendez-vous »
+  montre les créneaux libres pour la durée du devis, puis les conditions et le paiement de l'acompte
+  sur Stripe : le rendez-vous est confirmé au paiement, le devis passe en « Validé » (canal « Devis
+  en ligne »). « Accepter sans réserver » reste possible (l'atelier rappelle).
 - **Livre des recettes** (Plus → Livre des recettes) : chaque encaissement dans l'ordre (acomptes en
   ligne, TPE, espèces, chèque, virement, paiements en ligne après coup, cartes cadeaux vendues,
   adhésions Premium, remboursements en négatif ; jamais une carte cadeau dépensée ni un crédit pro),
