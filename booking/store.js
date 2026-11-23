@@ -1166,6 +1166,8 @@ export class Atelier {
       r.amount = amount;
     }
     const accept = f.get('accepter') === '1' && r.status !== 'valide';
+    // a price agreed (no quote written): what the client books online from « J'accepte ce devis »
+    if (accept && r.amount > 0 && Number(f.get('offre_duree')) > 0) this.offerSave(r, { label: f.get('offre_label'), amount: r.amount, minutes: f.get('offre_duree'), acompte: f.get('offre_acompte') }, now);
     try {
       await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
     } catch (err) {
@@ -1176,6 +1178,23 @@ export class Atelier {
     this.run('UPDATE requests SET unread = 0 WHERE id = ?', r.id);
     this.follow(r.id, now);
     return { ok: true };
+  }
+
+  /** a price agreed with the client, without a quote written in the space: the service, its price,
+   *  the appointment's length, the deposit (empty: 30 %); the client books it from its quote link.
+   *  null: taken away. A quote written and sent keeps the lead (its lines) */
+  offerSave(r, o, now) {
+    let d = {};
+    try {
+      d = r.devis ? JSON.parse(r.devis) : {};
+    } catch {}
+    if (!o) delete d.offer;
+    else {
+      const raw = String(o.acompte ?? '').replace(/\s|€/g, '').replace(',', '.');
+      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(600, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
+    }
+    this.run('UPDATE requests SET devis = ?, amount = ? WHERE id = ?', JSON.stringify(d), o ? d.offer.unit : r.amount, r.id);
+    return d.offer || null;
   }
 
   /** the request an e-mail to the relay is about: its number in the subject, the e-mail it
@@ -1418,15 +1437,18 @@ export class Atelier {
         try {
           d = r.devis ? JSON.parse(r.devis) : null;
         } catch {}
-        const lines = d?.sent && Array.isArray(d.lines) ? d.lines.map((l) => ({ label: l.label, detail: l.detail || '', qty: Number(l.qty) || 1, unit: Number(l.unit) || 0, minutes: Number(l.minutes) || 0 })) : [];
+        const written = !!(d?.sent && Array.isArray(d.lines) && d.lines.length);
+        // a price agreed without a quote written: its one line, its length, its deposit
+        const offer = !written && d?.offer?.unit > 0 ? d.offer : null;
+        const lines = written ? d.lines.map((l) => ({ label: l.label, detail: l.detail || '', qty: Number(l.qty) || 1, unit: Number(l.unit) || 0, minutes: Number(l.minutes) || 0 })) : offer ? [{ label: offer.label, detail: '', qty: 1, unit: offer.unit, minutes: offer.minutes }] : [];
         const gross = round2(lines.reduce((a, l) => a + l.qty * l.unit, 0));
         const v = Number(String(d?.remise ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
-        const off = lines.length ? Math.max(0, Math.min(gross, round2(d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100))) : 0;
+        const off = written ? Math.max(0, Math.min(gross, round2(d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100))) : 0;
         const link = r.link ? this.one('SELECT status FROM links WHERE id = ?', r.link) : null;
         const booked = !!link && ['paye', 'confirme'].includes(link.status);
         const total = lines.length ? round2(gross - off) : r.amount;
-        const minutes = Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
-        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: d?.number || '', lines, discount: off, total, deposit: quoteDeposit(d, total).amount, minutes, booked, bookable: lines.length > 0 && !!r.email && !booked };
+        const minutes = offer ? offer.minutes : Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, minutes, booked, bookable: lines.length > 0 && !!r.email && !booked };
       }
       case 'quotes/list': {
         this.age(now);
@@ -1447,6 +1469,12 @@ export class Atelier {
         const { remind } = this.delays();
         for (const q of rows) q.remind = !!(remind && q.status === 'envoye' && now - q.quiet > remind * DAY);
         return { quotes: rows, counts, unread: this.one('SELECT COUNT(*) AS n FROM requests WHERE unread > 0').n, delays: this.delays() };
+      }
+      case 'quote/offer': {
+        const r = this.request(b.id);
+        if (!r) return { ok: false, error: 'Demande introuvable.' };
+        const offer = this.offerSave(this.ready(r), b.offer, now);
+        return { ok: true, offer };
       }
       case 'quote/get': {
         const r = this.request(b.id);

@@ -354,7 +354,7 @@ export async function atelier(req, env, url, now) {
   }
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
-  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|apercu|pdf))?$/);
+  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|apercu|pdf|offre))?$/);
   if (dm && req.method === 'GET' && !dm[2]) await db(env, 'quote/seen', { id: Number(dm[1]) });
   if (req.method === 'GET') url.badge = (await db(env, 'quotes/badge')).n;
   if (path === '/atelier/devis' && req.method === 'GET') return quotesPage(env, url, now);
@@ -363,6 +363,20 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/devis/nouveau' && req.method === 'POST') return newDevisPost(req, env, now);
   if (dm && req.method === 'GET' && !dm[2]) return quotePage(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'repondre') return quoteReplyPost(req, env, Number(dm[1]), now);
+  // a price agreed (no quote written): the client books it online from its quote link
+  if (dm && req.method === 'POST' && dm[2] === 'offre') {
+    const f = await req.formData();
+    const g = (k) => String(f.get(k) ?? '').trim();
+    const id = Number(dm[1]);
+    if (f.get('retirer')) {
+      await db(env, 'quote/offer', { id, offer: null, now });
+      return back(`/atelier/devis/${id}#offre`, { ok: 'Réservation en ligne retirée : le client ne voit plus que le bouton « J’accepte ce devis ».' });
+    }
+    const amount = Number(g('montant').replace(/\s|€/g, '').replace(',', '.'));
+    if (!(amount > 0)) return back(`/atelier/devis/${id}#offre`, { err: 'Indiquez le prix convenu.' });
+    await db(env, 'quote/offer', { id, offer: { label: g('prestation'), amount, minutes: g('duree'), acompte: g('acompte') }, now });
+    return back(`/atelier/devis/${id}#offre`, { ok: 'Réservation en ligne ouverte : avec son lien, le client choisit son créneau et paie l’acompte.' });
+  }
   // the quote written here (its lines, its prices), as PDF, sent to the client
   if (dm && req.method === 'GET' && dm[2] === 'rediger') return devisEditor(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'rediger') return devisPost(req, env, Number(dm[1]), now);
@@ -697,6 +711,39 @@ function filesHtml(files) {
     .join('')}</span>`;
 }
 
+/** the length of an appointment, guessed from what was asked (the workshop corrects it) */
+const guessMinutes = (s) => {
+  const t = String(s || '').toLowerCase();
+  if (/ciel/.test(t)) return 480;
+  if (/covering|déchrom|dechrom/.test(t)) return 240;
+  if (/detailing|polissage|céramique|ceramique/.test(t)) return 240;
+  if (/vitre|teint|film|solaire/.test(t)) return 180;
+  if (/pare-brise|phares/.test(t)) return 120;
+  if (/feux/.test(t)) return 90;
+  return 120;
+};
+const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480];
+/** the price agreed: the service, the price, the appointment's length, the deposit */
+const offerFields = (r, offer) => `<div class="row"><div><label for="o-label">Prestation convenue</label><input id="o-label" name="offre_label" value="${esc(offer?.label || r.services || '')}" placeholder="ex. Vitres teintées arrière — utilitaire"></div><div><label for="o-duree">Durée du rendez-vous</label><select id="o-duree" name="offre_duree">${LENGTHS.map((m) => `<option value="${m}"${(offer?.minutes || guessMinutes(r.services)) === m ? ' selected' : ''}>${esc(formatDuration(m))}</option>`).join('')}</select></div></div>
+<label for="o-acompte">Acompte (€, facultatif)</label><input id="o-acompte" name="offre_acompte" inputmode="decimal" value="${esc(offer?.acompte ? String(offer.acompte).replace('.', ',') : '')}" placeholder="vide : ${Math.round(R.depositRate * 100)} % du prix">`;
+/** « Réservation en ligne »: open (the link to copy for a text message), or to open */
+function offerCard(r, offer, link) {
+  const url = `${String(B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}`;
+  const booked = link && ['paye', 'confirme'].includes(link.status);
+  if (booked) return '';
+  const dep = offer ? quoteDeposit(offer, offer.unit).amount : 0;
+  const fields = offerFields(r, offer)
+    .replace('name="offre_label"', 'name="prestation"')
+    .replace('name="offre_duree"', 'name="duree"')
+    .replace('name="offre_acompte"', 'name="acompte"')
+    .replace(/id="o-/g, 'id="oc-')
+    .replace(/for="o-/g, 'for="oc-');
+  const form = `<form method="post" action="/atelier/devis/${r.id}/offre"><label for="oc-montant">Prix convenu (€)</label><input id="oc-montant" name="montant" inputmode="decimal" required value="${esc(offer ? String(offer.unit).replace('.', ',') : r.amount ? String(r.amount).replace('.', ',') : '')}" placeholder="ex. 320">${fields}<button class="small">${ico('cal')} ${offer ? 'Mettre à jour' : 'Ouvrir la réservation en ligne'}</button></form>`;
+  return offer
+    ? `<section class="card offercard" id="offre"><h2>${ico('cal')} Réservation en ligne</h2><p class="offercard__ok">${ico('check')}<span>${esc(r.first || 'Le client')} peut réserver : <b>${esc(offer.label)}</b>, ${eur(offer.unit)}, ${esc(formatDuration(offer.minutes))}, acompte ${eur(dep)}.</span></p><p class="dim" style="margin:0 0 10px">Depuis « J’accepte ce devis » dans son e-mail, ou ce lien (SMS, WhatsApp) :</p><div class="btns" style="margin:0 0 12px"><button type="button" class="small" data-copy="${esc(url)}">${ico('clip')} Copier le lien</button>${r.phone ? `<a class="btn ghost small" href="sms:${esc(tel(r.phone))}?body=${encodeURIComponent(`Bonjour ${r.first || ''}, voici le lien pour choisir votre rendez-vous et régler l’acompte : ${url}`)}">${ico('phone')} Par SMS</a>` : ''}</div><details><summary class="dim">Modifier ou retirer</summary>${form}<form method="post" action="/atelier/devis/${r.id}/offre"><input type="hidden" name="retirer" value="1"><button class="ghost small">Retirer la réservation en ligne</button></form></details></section>`
+    : `<section class="card offercard" id="offre"><h2>${ico('cal')} Réservation en ligne</h2><p class="dim" style="margin:-4px 0 12px">Un prix convenu sans devis rédigé ? Ouvrez la réservation : avec son lien, ${esc(r.first || 'le client')} choisit son créneau dans l’agenda et paie l’acompte. Rien n’est envoyé : vous copiez le lien, ou il passe par « J’accepte ce devis ».</p>${form}</section>`;
+}
+
 async function quotePage(env, url, id, now) {
   const { quote: r, messages, link } = await db(env, 'quote/get', { id });
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
@@ -719,6 +766,7 @@ async function quotePage(env, url, id, now) {
     : `Bonjour ${r.first || ''},\n\n`;
   const remindBox = remind ? `<p class="msg msg--warn">${ico('clock')} Sans nouvelles de ${esc(r.first || 'ce client')} depuis ${days} jours : un message de relance est prêt ci-dessous.${dl.close ? ` Sans réponse, la demande passera en « Sans suite » dans ${Math.max(1, dl.close - days)} jour${dl.close - days > 1 ? 's' : ''}.` : ''}</p>` : '';
   const written = jsonOf(r.devis, null);
+  const offer = !written?.sent && written?.offer?.unit > 0 ? written.offer : null;
   const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : 'Les prestations, les prix, la remise : un devis PDF à vos couleurs, envoyé au client avec le bouton « J’accepte ce devis ».'}</p></div><a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Rédiger le devis'}</a></section>`;
   const composer = r.email
     ? `${devisCard}<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data">
@@ -726,6 +774,7 @@ async function quotePage(env, url, id, now) {
 <label for="q-msg">Message</label><textarea id="q-msg" name="message" placeholder="Votre devis, une question…">${esc(draft)}</textarea>
 <div class="row"><div><label for="q-amount">Montant du devis (€)</label><input id="q-amount" name="montant" inputmode="decimal" value="${r.amount ? esc(String(r.amount).replace('.', ',')) : ''}" placeholder="ex. 1 190"></div><div><label for="q-files">Pièces jointes (devis PDF, photos)</label><input id="q-files" name="fichiers" type="file" multiple></div></div>
 <div class="checks"><label><input type="checkbox" name="accepter" value="1"${r.status === 'valide' ? '' : ' checked'}> Ajouter le bouton « J’accepte ce devis »</label></div>
+${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le client réserve en ligne</legend><p class="hint" style="margin:0 0 10px">Avec un montant et le bouton « J’accepte ce devis » : il choisit son créneau dans l’agenda et paie l’acompte, sans vous appeler.</p>${offerFields(r, offer)}</fieldset>`}
 <button>${ico('send')} Envoyer à ${esc(r.first || 'le client')}</button>
 <p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`
     : `${devisCard}<section class="card"><p class="empty">Ce client n’a pas d’adresse e-mail : appelez-le (le devis PDF s’imprime ou se télécharge).</p></section>`;
@@ -758,7 +807,7 @@ async function quotePage(env, url, id, now) {
 ${remindBox}<div class="dgrid"><div><section class="thread" aria-label="Discussion">${messages.map(bubble).join('')}</section>${composer}</div>
 <aside><section class="card"><h2>${ico('user')} ${esc(who)}</h2><div class="btns" style="margin:0 0 14px">${r.phone ? `<a class="btn small" href="tel:${esc(tel(r.phone))}">${ico('phone')} ${esc(r.phone)}</a>` : ''}${r.email ? `<a class="btn ghost small" href="mailto:${esc(r.email)}">${ico('mail')} E-mail</a>` : ''}</div>
 <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-<p style="margin:14px 0 0"><a href="/atelier/clients/${r.client_id}">Fiche client</a></p></section>${payCard}${status}</aside></div>`;
+<p style="margin:14px 0 0"><a href="/atelier/clients/${r.client_id}">Fiche client</a></p></section>${written?.sent || !r.email ? '' : offerCard(r, offer, link)}${payCard}${status}</aside></div>`;
   return page(`Devis n°${r.id}`, '/atelier/devis', body, url, { now });
 }
 

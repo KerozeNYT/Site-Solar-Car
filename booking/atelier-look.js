@@ -517,6 +517,8 @@ html.js .slotbox:has([name=creneau][value=libre]:checked) .pick{display:none}
 .scr__head .eyebtn{margin:0}
 .discret .m{-webkit-user-select:none;user-select:none;letter-spacing:.08em;white-space:nowrap}
 html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.5s forwards}@keyframes discretShow{to{visibility:visible}}
+.offerbox{margin:6px 0 16px;padding:14px 16px 4px;border:1px solid rgba(var(--gold-rgb),.35);border-radius:16px;background:rgba(var(--gold-rgb),.05)}.offerbox legend{display:flex;align-items:center;gap:8px;padding:0 6px;font-weight:700;color:var(--gold-2)}.offerbox legend .ico{width:16px;height:16px}
+.offercard__ok{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;color:var(--text)}.offercard__ok .ico{flex:none;width:18px;height:18px;color:var(--ok);margin-top:2px}.offercard details summary{cursor:pointer;margin:4px 0 10px}.offercard form+form{margin-top:10px}
 .dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
 @media (max-width:760px){.soc__slots{grid-template-columns:minmax(0,1fr);gap:6px}.soc__s{flex-direction:row;align-items:baseline;gap:10px}.soc__s small{flex:none;width:92px}.sstrip{grid-template-columns:repeat(7,minmax(0,1fr))}.sday{grid-template-columns:minmax(0,1fr)}.sday__d{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}.seg--6{grid-template-columns:repeat(3,minmax(0,1fr))}.ideas{grid-template-columns:minmax(0,1fr)}}

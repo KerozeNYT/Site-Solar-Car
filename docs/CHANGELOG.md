@@ -1,5 +1,16 @@
 # Journal des changements
 
+## Prix convenu sans devis rédigé : le client réserve son créneau et paie l'acompte (23 novembre 2026)
+
+- Dans la réponse à une demande de devis, avec un **montant** et le bouton « J'accepte ce devis » :
+  nouveau cadre **« Le client réserve en ligne »** (prestation convenue, durée du rendez-vous devinée
+  d'après la demande, acompte facultatif, 30 % si vide). Le client qui accepte voit la prestation et
+  le prix, choisit son créneau dans l'agenda (de la bonne durée) et paie l'acompte : le rendez-vous
+  est confirmé, la demande passe en « Validé », sans appel.
+- Pour une demande déjà envoyée (ou déjà acceptée) : carte **« Réservation en ligne »** sur la page du
+  devis, pour l'ouvrir sans renvoyer d'e-mail, avec **« Copier le lien »** et **« Par SMS »** ; elle se
+  modifie ou se retire. Un devis rédigé et envoyé garde la main (ses lignes).
+
 ## « Masquer les chiffres » : le mode discret devant les clients (23 novembre 2026)
 
 - Un bouton **œil** en haut de chaque page (téléphone), tout en haut de la barre de gauche

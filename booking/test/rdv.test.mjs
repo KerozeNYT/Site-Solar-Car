@@ -1250,6 +1250,60 @@ test('a quote accepted online: its lines, the free slots for its length, the slo
   assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).error, /déjà son rendez-vous/);
 });
 
+test('a price agreed without a quote written (« Montant » in the reply): « J’accepte ce devis » opens the agenda, the client books and pays the deposit; or opened later from the space, the link to copy', async () => {
+  const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
+  const q = await ask({ firstName: 'Karim', lastName: 'Transports', email: 'karim.transports@example.com', phone: '0698700789', services: 'Vitres teintées utilitaire' });
+  // the reply: the price, the button, what is booked (its length guessed: 3 h for windows)
+  let p = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(p, /Le client réserve en ligne/);
+  assert.match(p, /name="offre_label" value="Vitres teintées utilitaire"/);
+  assert.match(p, /<option value="180" selected>3 h<\/option>/);
+  assert.match(p, /Ouvrir la réservation en ligne/);
+  mails.length = 0;
+  const sent = await go(`/atelier/devis/${q.id}/repondre`, { method: 'POST', form: { message: 'Bonjour Karim, pour la partie arrière de l’utilitaire : 320 €.', montant: '320', accepter: '1', offre_label: 'Vitres teintées arrière — utilitaire', offre_duree: '120', offre_acompte: '' } });
+  assert.equal(sent.status, 303);
+  assert.match(mails.find((m) => m.to[0] === 'karim.transports@example.com').html, /J’accepte ce devis/);
+  const token = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
+  let info = await (await site(`/api/devis?n=${q.id}&t=${token}`)).json();
+  assert.deepEqual([info.lines.length, info.lines[0].label, info.total, info.deposit, info.minutes, info.bookable, info.number], [1, 'Vitres teintées arrière — utilitaire', 320, 96, 120, true, '']);
+  // the space: open, the link to copy (or by text message)
+  p = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(p, /<span>Karim peut réserver : <b>Vitres teintées arrière — utilitaire<\/b>, 320\s€, 2 h, acompte 96\s€/);
+  assert.match(p, new RegExp(`data-copy="https://www\\.solarcar37\\.fr/devis/\\?n=${q.id}&amp;t=${token}"`));
+  assert.match(p, /href="sms:/);
+  // the client books a slot of 2 h and pays 96 €
+  const sl = await (await site(`/api/devis/creneaux?n=${q.id}&t=${token}`)).json();
+  assert.equal(sl.minutes, 120);
+  const day = sl.slots.find((x) => x.times.length);
+  const booked = await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: day.date, time: day.times[0], consent: { terms: true, early: true } }) })).json();
+  assert.ok(booked.ok);
+  const link = sql("SELECT * FROM links WHERE canal = 'devis' AND total = 320")[0];
+  assert.deepEqual([link.total, link.due, link.minutes], [320, 96, 120]);
+  const s = sessions.get(link.session);
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'valide');
+  assert.deepEqual(sql('SELECT total, paid FROM bookings WHERE session = ?', link.session).map((b) => [b.total, b.paid])[0], [320, 96]);
+  assert.doesNotMatch(await (await go(`/atelier/devis/${q.id}`)).text(), /id="offre"/);
+
+  // a quote already accepted (the workshop was to call back): opened from the space, no e-mail
+  const q2 = await ask({ firstName: 'Hugo', lastName: 'Clio', email: 'hugo.clio@example.com', phone: '0698700790', services: 'Feux arrière teintés' });
+  const t2 = sql('SELECT token FROM requests WHERE id = ?', q2.id)[0].token || (await go(`/atelier/devis/${q2.id}`), sql('SELECT token FROM requests WHERE id = ?', q2.id)[0].token);
+  await site('/api/devis/accepter', { method: 'POST', body: JSON.stringify({ n: q2.id, t: t2 }) });
+  assert.equal((await (await site(`/api/devis?n=${q2.id}&t=${t2}`)).json()).bookable, false);
+  mails.length = 0;
+  let r = await go(`/atelier/devis/${q2.id}/offre`, { method: 'POST', form: { montant: '', prestation: 'x', duree: '90', acompte: '' } });
+  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('err'), /prix convenu/);
+  r = await go(`/atelier/devis/${q2.id}/offre`, { method: 'POST', form: { montant: '250', prestation: 'Feux arrière teintés — Clio RS', duree: '90', acompte: '50' } });
+  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Réservation en ligne ouverte/);
+  assert.equal(mails.length, 0);
+  info = await (await site(`/api/devis?n=${q2.id}&t=${t2}`)).json();
+  assert.deepEqual([info.total, info.deposit, info.minutes, info.bookable, info.status], [250, 50, 90, true, 'valide']);
+  // taken away: back to « J'accepte ce devis » alone
+  await go(`/atelier/devis/${q2.id}/offre`, { method: 'POST', form: { retirer: '1' } });
+  assert.equal((await (await site(`/api/devis?n=${q2.id}&t=${t2}`)).json()).bookable, false);
+});
+
 test('a quote’s deposit chosen on the quote (an amount or a percentage, else 30 %): the editor, the preview, the message, the PDF; paid online at that amount', async () => {
   const q = await ask({ firstName: 'Léa', lastName: 'Morin', email: 'lea.morin@example.com', phone: '0698700456' });
   const lines = [['l_preset', ''], ['l_label', 'Vitres teintées — Complet'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '400']];
