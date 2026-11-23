@@ -292,7 +292,8 @@ ${services(q.items)}
 ${moneyBox([['À régler à l’atelier', goldStrong(due ? euros(due) : 'rien, tout est réglé'), true]])}
 ${practical(c, true)}
 ${small('Prévoyez de déposer le véhicule à l’heure indiquée. La teinte se choisit avec vous sur place.')}
-${small(`Un empêchement ou un retard ? Prévenez-nous au plus vite au <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${tel()}</a> ou en répondant à cet e-mail.`)}`
+${small(`Un empêchement ou un retard ? Prévenez-nous au plus vite au <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${tel()}</a> ou en répondant à cet e-mail.`)}
+${small(`<b style="color:#111">${esc(paid > 0 ? R.lateRule : R.lateRuleNoDeposit)}</b>`)}`
     ),
   });
 }
