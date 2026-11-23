@@ -1017,7 +1017,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.match(preview, /Rien n’est encore parti/);
   assert.match(preview, /À sarah@example\.com/);
   assert.match(preview, /Bonjour Sarah,<br><br>Voici votre devis\./);
-  assert.match(preview, /J’accepte ce devis/);
+  assert.match(preview, /J’accepte et je choisis mon rendez-vous/);
   assert.match(preview, /<b>Vitres teintées — Complet<\/b>/);
   assert.match(preview, /TOTAL NET<\/span><b>360\s€<\/b>/);
   assert.match(preview, /name="action" value="confirmer"/);
@@ -1032,7 +1032,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.ok(m);
   assert.equal(m.attachments[0].filename, `Devis ${draft.number} - SOLAR CAR 37.pdf`);
   assert.equal(Buffer.from(m.attachments[0].content, 'base64').slice(0, 5).toString(), '%PDF-');
-  assert.match(m.html, /J’accepte ce devis/);
+  assert.match(m.html, /J’accepte et je choisis mon rendez-vous/);
   assert.match(m.html, /Voici votre devis\./);
   const after = sql('SELECT status, amount, devis FROM requests WHERE id = ?', q.id)[0];
   assert.deepEqual([after.status, after.amount], ['envoye', 360]);
@@ -1262,7 +1262,9 @@ test('a price agreed without a quote written (« Montant » in the reply): « J�
   mails.length = 0;
   const sent = await go(`/atelier/devis/${q.id}/repondre`, { method: 'POST', form: { message: 'Bonjour Karim, pour la partie arrière de l’utilitaire : 320 €.', montant: '320', accepter: '1', offre_label: 'Vitres teintées arrière — utilitaire', offre_duree: '120', offre_acompte: '' } });
   assert.equal(sent.status, 303);
-  assert.match(mails.find((m) => m.to[0] === 'karim.transports@example.com').html, /J’accepte ce devis/);
+  const offerMail = mails.find((m) => m.to[0] === 'karim.transports@example.com');
+  assert.match(offerMail.html, /J’accepte et je choisis mon rendez-vous/);
+  assert.match(offerMail.html, /Choisissez votre rendez-vous dans notre agenda et réglez l’acompte en ligne/);
   const token = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
   let info = await (await site(`/api/devis?n=${q.id}&t=${token}`)).json();
   assert.deepEqual([info.lines.length, info.lines[0].label, info.total, info.deposit, info.minutes, info.bookable, info.number], [1, 'Vitres teintées arrière — utilitaire', 320, 96, 120, true, '']);

@@ -467,7 +467,8 @@ export async function sendQuoteMails(env, q) {
  * reply from the workshop's Gmail passed on by the relay): from contact@, answers back into the
  * discussion, the accept button while the quote is open, a reminder of the request below.
  * r: the request with its client (first, last, email); x: { text, files [{ filename, content }],
- * acceptUrl, bcc, refs (the client's own Message-IDs: the answer joins their conversation) }
+ * acceptUrl, bookable (the client books its slot from the link: the button says so), bcc, refs
+ * (the client's own Message-IDs: the answer joins their conversation) }
  */
 export async function sendToClient(env, r, x) {
   const files = x.files || [];
@@ -475,8 +476,8 @@ export async function sendToClient(env, r, x) {
   const accept = x.acceptUrl
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px;background:#0b0c0f;border:1px solid #e9cd82;border-radius:14px"><tr><td style="padding:18px 20px">
 <p style="margin:0 0 4px;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.14em">VOTRE DEVIS${amount ? ` · ${esc(amount)}` : ''}</p>
-<p style="margin:0 0 14px;color:#ffffff;font-size:16px;line-height:1.45">Ce devis vous convient ? Un clic suffit : nous vous appelons ensuite pour fixer la date.</p>
-<a href="${esc(x.acceptUrl)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:999px">J’accepte ce devis</a></td></tr></table>`
+<p style="margin:0 0 14px;color:#ffffff;font-size:16px;line-height:1.45">${x.bookable ? 'Ce devis vous convient ? Choisissez votre rendez-vous dans notre agenda et réglez l’acompte en ligne : il est confirmé tout de suite.' : 'Ce devis vous convient ? Un clic suffit : nous vous appelons ensuite pour fixer la date.'}</p>
+<a href="${esc(x.acceptUrl)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:999px">${x.bookable ? 'J’accepte et je choisis mon rendez-vous' : 'J’accepte ce devis'}</a></td></tr></table>`
     : '';
   const recap = `${dateFr(r.at)} : ${[r.vehicle, r.services].filter(Boolean).join(' · ')}`;
   return send(env, {
@@ -492,7 +493,7 @@ export async function sendToClient(env, r, x) {
 <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#6b6b6b">Une question ? Répondez simplement à cet e-mail, ou appelez le <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${esc(B.phone)}</a>.</p>
 <p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #eee;font-size:12px;line-height:1.5;color:#8a8a8a">Votre demande du ${esc(recap)}</p>`
     ),
-    text: `${x.text}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n` : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
+    text: `${x.text}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? (x.bookable ? `Ce devis vous convient ? Choisissez votre rendez-vous et réglez l’acompte en ligne : ${x.acceptUrl}\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
     attachments: files.map((f) => ({ filename: f.filename, content: f.content })),
   });
 }

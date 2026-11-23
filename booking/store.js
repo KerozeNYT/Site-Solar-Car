@@ -1167,9 +1167,18 @@ export class Atelier {
     }
     const accept = f.get('accepter') === '1' && r.status !== 'valide';
     // a price agreed (no quote written): what the client books online from « J'accepte ce devis »
-    if (accept && r.amount > 0 && Number(f.get('offre_duree')) > 0) this.offerSave(r, { label: f.get('offre_label'), amount: r.amount, minutes: f.get('offre_duree'), acompte: f.get('offre_acompte') }, now);
+    let saved = null;
     try {
-      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
+      saved = r.devis ? JSON.parse(r.devis) : null;
+    } catch {}
+    const writtenSent = !!(saved?.sent && saved.lines?.length);
+    let bookable = accept && (f.get('devis') === '1' || writtenSent);
+    if (accept && !bookable && r.amount > 0 && Number(f.get('offre_duree')) > 0) {
+      this.offerSave(r, { label: f.get('offre_label'), amount: r.amount, minutes: f.get('offre_duree'), acompte: f.get('offre_acompte') }, now);
+      bookable = true;
+    } else if (accept && !bookable && saved?.offer?.unit > 0) bookable = true;
+    try {
+      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
     } catch (err) {
       console.error('[quote] reply', err.message);
       return { ok: false, status: 502, error: 'L’e-mail n’est pas parti : réessayez dans un instant.' };
