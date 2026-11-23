@@ -22,7 +22,7 @@
  * Each call is one request to the object, run on its own: a code checked and used, a client found
  * or added, can never be done twice at the same time.
  */
-import { bookingRules as R, referralCode, howHeardText, CANALS } from '../content/booking.js';
+import { bookingRules as R, referralCode, howHeardText, CANALS, quoteDeposit } from '../content/booking.js';
 import { promoSeeds, bannerSeeds } from '../content/promos.js';
 import { business as B, services as SERVICES } from '../content/site.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
@@ -1426,7 +1426,7 @@ export class Atelier {
         const booked = !!link && ['paye', 'confirme'].includes(link.status);
         const total = lines.length ? round2(gross - off) : r.amount;
         const minutes = Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
-        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: d?.number || '', lines, discount: off, total, deposit: round2(total * R.depositRate), minutes, booked, bookable: lines.length > 0 && !!r.email && !booked };
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: d?.number || '', lines, discount: off, total, deposit: quoteDeposit(d, total).amount, minutes, booked, bookable: lines.length > 0 && !!r.email && !booked };
       }
       case 'quotes/list': {
         this.age(now);

@@ -319,6 +319,18 @@ export const tpeAmount = (typed, q) => {
 
 /** the amount to pay now (EUR): the deposit or the total */
 export const amountDue = (q, mode) => (mode === 'full' ? q.total : q.deposit);
+/** a quote's deposit, chosen on the quote: a percentage or an amount (empty: the usual 30 %);
+ *  { amount, pct } (pct null for an amount), never above the total */
+export function quoteDeposit(d, total) {
+  const raw = String(d?.acompte ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  const v = raw === '' ? NaN : Number(raw);
+  const byAmount = d?.acompteType === 'amount' && Number.isFinite(v);
+  const pct = byAmount ? null : Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : Math.round(bookingRules.depositRate * 100);
+  const amount = byAmount ? v : (total * pct) / 100;
+  return { amount: Math.round(Math.max(0, Math.min(total, amount)) * 100) / 100, pct };
+}
+/** « acompte 30 % », or « acompte » when its amount was chosen on a quote */
+export const depositName = (q, amount) => (Math.abs((Number(amount) || 0) - Math.round(q.total * bookingRules.depositRate * 100) / 100) < 0.02 ? `acompte ${Math.round(bookingRules.depositRate * 100)} %` : 'acompte');
 
 /** "2 h 30", "45 min" */
 export const formatDuration = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);

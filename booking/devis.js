@@ -193,7 +193,9 @@ export async function devisPdf(d, opts = {}) {
   sum = Math.round(sum * 100) / 100;
   const off = Math.min(sum, Math.max(0, Number(d.discount?.amount) || 0));
   const total = Math.round((sum - off) * 100) / 100;
-  const deposit = Math.round(total * R.depositRate * 100) / 100;
+  // the deposit chosen on the quote (an amount, a percentage), else the usual 30 %
+  const deposit = d.deposit != null ? Math.min(total, Math.max(0, Math.round(Number(d.deposit) * 100) / 100)) : Math.round(total * R.depositRate * 100) / 100;
+  const depositPct = d.deposit != null ? d.depositPct : Math.round(R.depositRate * 100);
 
   // ---------------------------------------------------------------- the totals
   y -= 14;
@@ -216,7 +218,7 @@ export async function devisPdf(d, opts = {}) {
   let ly = y - 6;
   const side = [
     d.minutes ? `Durée estimée de la prestation : ${duration(d.minutes)}.` : '',
-    `Acompte à la réservation : ${Math.round(R.depositRate * 100)} %, soit ${money(deposit)}. Le solde, ${money(total - deposit)}, se règle à l’atelier à la fin de la prestation.`,
+    `Acompte à la réservation : ${depositPct != null ? `${String(depositPct).replace('.', ',')} %, soit ${money(deposit)}` : money(deposit)}. Le solde, ${money(total - deposit)}, se règle à l’atelier à la fin de la prestation.`,
   ].filter(Boolean);
   for (const p of side) {
     for (const l of wrap(p, 8.8, leftW)) {

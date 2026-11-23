@@ -51,7 +51,7 @@
  *   GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET (secrets) its Google sign-in (OAuth client)
  */
 import { business as B } from '../content/site.js';
-import { bookingRules as R, quote, amountDue, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
+import { bookingRules as R, quote, amountDue, depositName, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
@@ -200,8 +200,8 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
       : mode === 'tpe'
         ? `Acompte réglé au TPE (CB à l’atelier) : ${euros(paid)} — reste à régler : ${euros(Math.max(0, q.total - paid))}`
         : paid != null
-          ? `${!gift?.amount || paid - gift.amount > 0 ? `Payé en ligne : ${euros(paid - (gift?.amount || 0))} (${mode === 'full' ? 'totalité' : 'acompte 30 %'}) — ` : ''}reste à régler : ${euros(Math.max(0, q.total - paid))}`
-          : `Paiement en cours (${mode === 'full' ? 'totalité' : 'acompte 30 %'} : ${euros(Math.max(0, amountDue(q, mode) - (gift?.amount || 0)))})`,
+          ? `${!gift?.amount || paid - gift.amount > 0 ? `Payé en ligne : ${euros(paid - (gift?.amount || 0))} (${mode === 'full' ? 'totalité' : depositName(q, paid)}) — ` : ''}reste à régler : ${euros(Math.max(0, q.total - paid))}`
+          : `Paiement en cours (${mode === 'full' ? 'totalité' : depositName(q, amountDue(q, mode))} : ${euros(Math.max(0, amountDue(q, mode) - (gift?.amount || 0)))})`,
     c.message ? `\nMessage : ${c.message}` : '',
     '',
     `${takenText(canal)} le ${new Date().toLocaleDateString('fr-FR', { timeZone: R.timeZone })} pour le ${longDate(date, time)}.`,
@@ -514,6 +514,8 @@ export async function atelierBooking(env, b, now) {
   // the lines beyond the online catalogue, for the payment's metadata (priced() reads them back)
   const extraText = JSON.stringify(q.items.slice(base.error ? 0 : base.items.length).map((i) => ({ kind: i.kind, label: i.label, price: i.price, minutes: i.minutes })));
   if (extraText.length > 500) return { error: 'Libellés des prestations trop longs : raccourcissez-les.' };
+  // a quote's deposit, chosen on the quote (else 30 %)
+  if (mode === 'deposit' && Number(b.deposit) > 0) q = { ...q, deposit: Math.min(q.total, round2(b.deposit)) };
   const due = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode);
   const items = q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price }));
 
@@ -559,7 +561,7 @@ export async function atelierBooking(env, b, now) {
       mode: 'payment',
       locale: 'fr',
       customer_email: c.email,
-      line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : 'Acompte 30 %'} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${mode === 'full' ? '' : `, reste ${euros(q.total - due)} à régler à l’atelier`}.` } } }],
+      line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : depositName(q, due).replace(/^a/, 'A')} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${mode === 'full' ? '' : `, reste ${euros(q.total - due)} à régler à l’atelier`}.` } } }],
       payment_intent_data: { description: `SOLAR CAR 37 — ${what} — ${when}`.slice(0, 250), receipt_email: c.email },
       expires_at: Math.floor(expires / 1000),
       success_url: `${site}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
@@ -1068,6 +1070,7 @@ async function quoteBook(req, env, now) {
       canal: 'devis',
       request: info.n,
       remise: info.discount ? { type: 'amount', value: String(info.discount) } : undefined,
+      deposit: info.deposit,
       hours: 1,
       note: '',
       selfService: true,

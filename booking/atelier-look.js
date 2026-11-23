@@ -510,6 +510,7 @@ html.js .slotbox:has([name=creneau][value=libre]:checked) .pick{display:none}
 .soc__slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.soc__s{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;border:1px dashed rgba(255,255,255,.2);color:var(--text);text-decoration:none;min-width:0}
 .soc__s small{font-size:11.5px;color:var(--dim)}.soc__s b{font-size:13px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.soc__s:not(.soc__s--mc):not(.soc__s--pub):not(.soc__s--app) b{color:var(--dim);font-weight:600}
 .soc__s--mc{border:1px solid rgba(127,212,155,.45);background:rgba(127,212,155,.07)}.soc__s--pub{border:1px solid rgba(127,212,155,.25);opacity:.75}.soc__s--app{border:1px solid rgba(var(--gold-rgb),.45);background:rgba(var(--gold-rgb),.06)}
+.dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
 @media (max-width:760px){.soc__slots{grid-template-columns:minmax(0,1fr);gap:6px}.soc__s{flex-direction:row;align-items:baseline;gap:10px}.soc__s small{flex:none;width:92px}.sstrip{grid-template-columns:repeat(7,minmax(0,1fr))}.sday{grid-template-columns:minmax(0,1fr)}.sday__d{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}.seg--6{grid-template-columns:repeat(3,minmax(0,1fr))}.ideas{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.xrow{grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:8px}.xrow select,.xrow [name=x_label]{grid-column:1/3}.seg{grid-template-columns:minmax(0,1fr)}.seg--2,.seg--4{grid-template-columns:repeat(2,minmax(0,1fr))}.seg--3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg--2 span,.seg--4 span{padding:10px 12px}.seg--3 span{padding:10px 8px}.seg--3 b{font-size:13px}.seg--3 small{font-size:11px}.days{grid-auto-columns:76px;margin:0 -17px;padding:2px 17px 8px}}
@@ -1199,6 +1200,15 @@ export const JS = String.raw`(function () {
       off = Math.round(off * 100) / 100;
       form.querySelector('[data-dtotal]').textContent = money(Math.round((gross - off) * 100) / 100);
       form.querySelector('[data-dgross]').textContent = off ? money(gross) + ' − ' + money(off) + ' de remise' : '';
+      // the deposit: a percentage or an amount (empty: the usual percentage)
+      var dep = form.querySelector('[data-ddep]');
+      if (dep) {
+        var total = Math.round((gross - off) * 100) / 100, a = form.querySelector('[name=acompte]'), raw = a.value.trim();
+        var d = form.querySelector('[name=acompte_type]').value === 'amount' && raw ? num(raw) : total * Math.min(100, raw ? num(raw) : num(a.getAttribute('placeholder'))) / 100;
+        d = Math.round(Math.max(0, Math.min(total, d)) * 100) / 100;
+        dep.textContent = money(d);
+        form.querySelector('[data-drest]').textContent = 'reste ' + money(Math.round((total - d) * 100) / 100) + ' à l’atelier';
+      }
     };
     form.addEventListener('change', function (e) {
       var s = e.target.closest('[data-dpreset]');

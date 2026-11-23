@@ -1250,6 +1250,58 @@ test('a quote accepted online: its lines, the free slots for its length, the slo
   assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).error, /déjà son rendez-vous/);
 });
 
+test('a quote’s deposit chosen on the quote (an amount or a percentage, else 30 %): the editor, the preview, the message, the PDF; paid online at that amount', async () => {
+  const q = await ask({ firstName: 'Léa', lastName: 'Morin', email: 'lea.morin@example.com', phone: '0698700456' });
+  const lines = [['l_preset', ''], ['l_label', 'Vitres teintées — Complet'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '400']];
+  const base = [...lines, ['vehicule', 'Clio V'], ['remise_type', 'percent'], ['remise', ''], ['accepter', '1']];
+  // the editor: the field, 30 % by default
+  let ed = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+  assert.match(ed, /name="acompte_type"/);
+  assert.match(ed, /name="acompte" value="" inputmode="decimal" placeholder="30"/);
+  // an amount: 150 €
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...base, ['acompte_type', 'amount'], ['acompte', '150'], ['message', ''], ['action', 'apercu']] });
+  let d = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.deepEqual([d.acompteType, d.acompte], ['amount', '150']);
+  assert.match(d.message, /un acompte de 150\s€ est demandé/);
+  const pv = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
+  assert.match(pv, /Acompte à la réservation : 150\s€\. Le solde, 250\s€/);
+  ed = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+  assert.match(ed, /<b data-ddep>150\s€<\/b>/);
+  // a percentage: 50 %
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...base, ['acompte_type', 'percent'], ['acompte', '50'], ['message', d.message], ['msg_auto', d.msgAuto], ['action', 'apercu']] });
+  d = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.match(d.message, /un acompte de 50 % \(200\s€\)/);
+  assert.match(await (await go(`/atelier/devis/${q.id}/apercu`)).text(), /Acompte à la réservation : 50 %, soit 200\s€/);
+  // nothing: refused (the deposit is paid online)
+  const zero = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...base, ['acompte_type', 'amount'], ['acompte', '0'], ['message', 'x'], ['action', 'apercu']] });
+  assert.match(new URL(zero.headers.get('location'), SELF).searchParams.get('err'), /au moins 1/);
+  // sent with 150 €: the client pays 150 € online, the rest at the workshop
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...base, ['acompte_type', 'amount'], ['acompte', '150'], ['message', 'Bonjour Léa,'], ['action', 'envoyer']] });
+  const pdf = await go(`/atelier/devis/${q.id}/pdf`);
+  assert.equal(pdf.status, 200);
+  const token = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
+  const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
+  const info = await (await site(`/api/devis?n=${q.id}&t=${token}`)).json();
+  assert.deepEqual([info.total, info.deposit], [400, 150]);
+  const sl = await (await site(`/api/devis/creneaux?n=${q.id}&t=${token}`)).json();
+  const day = sl.slots.find((x) => x.times.length);
+  const booked = await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: day.date, time: day.times[0], consent: { terms: true, early: true } }) })).json();
+  assert.ok(booked.ok);
+  const link = sql("SELECT * FROM links WHERE canal = 'devis' AND total = 400")[0];
+  assert.deepEqual([link.total, link.due], [400, 150]);
+  const s = sessions.get(link.session);
+  assert.equal(s.amount_total, 15000);
+  assert.match(s.name, /^Acompte — /);
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  mails.length = 0;
+  assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
+  const bk = sql('SELECT total, paid FROM bookings WHERE session = ?', link.session)[0];
+  assert.deepEqual([bk.total, bk.paid], [400, 150]);
+  const shop = mails.find((m) => m.to[0] !== 'lea.morin@example.com');
+  assert.match(shop.html, /150\s€ \(acompte\)/);
+  assert.doesNotMatch(shop.html, /acompte 30 %/);
+});
+
 test('« Réseaux »: the + menu kept short; the 14 days of the editorial calendar (3 videos a day), what to film with today’s cars, the ideas planned with their script, the Drive rushes', async () => {
   const today = utcToZoned(Date.now(), TZ).date;
   const tomorrow = addDays(today, 1);

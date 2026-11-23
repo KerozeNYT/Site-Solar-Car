@@ -1,5 +1,14 @@
 # Journal des changements
 
+## Devis : l'acompte choisi devis par devis (23 novembre 2026)
+
+- Dans l'éditeur de devis, **« Acompte à la réservation »** : en % ou en €, avec le montant calculé en
+  direct (« le client règle 150 €, reste 250 € à l'atelier »). Laissé vide : 30 % comme d'habitude ;
+  au moins 1 €, jamais plus que le total.
+- Le montant choisi est repris partout : l'aperçu, le PDF, le message pré-rédigé (« un acompte de
+  150 € » ou « de 50 % (200 €) »), la page du devis en ligne, et le paiement Stripe quand le client
+  réserve son créneau depuis le devis. Les e-mails et l'agenda disent alors « acompte » sans « 30 % ».
+
 ## Réseaux sociaux : calendrier éditorial ; menu « + » rangé (23 novembre 2026)
 
 - **Menu « + » raccourci** à 5 entrées (RDV, devis, client, dépôt, idée de vidéo) et « Tout le reste » ;

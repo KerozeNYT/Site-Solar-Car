@@ -8,7 +8,7 @@
  * A failed e-mail never fails the booking: the appointment is in the calendar all the same.
  */
 import { business as B } from '../content/site.js';
-import { bookingRules as R, formatDuration, discountLines, CANALS, canalLead } from '../content/booking.js';
+import { bookingRules as R, formatDuration, discountLines, CANALS, canalLead, depositName } from '../content/booking.js';
 import { vatNote } from '../content/pricing.js';
 import { premium as P } from '../content/offers.js';
 
@@ -173,7 +173,7 @@ export async function sendBookingMails(env, b) {
             ...discountRows(q, b, true),
             ['Total', euros(q.total)],
             ['Carte cadeau', b.gift?.amount ? `${euros(b.gift.amount)} (carte ${esc(b.gift.code)})` : ''],
-            [b.mode === 'tpe' ? 'Réglé au TPE' : 'Payé en ligne', b.mode === 'none' || !(paid - (b.gift?.amount || 0) > 0) ? '' : gold(`${euros(paid - (b.gift?.amount || 0))} (${b.mode === 'tpe' ? 'acompte en CB à l’atelier' : b.mode === 'full' ? 'totalité' : 'acompte 30 %'})`)],
+            [b.mode === 'tpe' ? 'Réglé au TPE' : 'Payé en ligne', b.mode === 'none' || !(paid - (b.gift?.amount || 0) > 0) ? '' : gold(`${euros(paid - (b.gift?.amount || 0))} (${b.mode === 'tpe' ? 'acompte en CB à l’atelier' : b.mode === 'full' ? 'totalité' : depositName(q, paid)})`)],
             ['Reste à régler', due ? euros(due) : 'rien'],
             ['Nous a connus', c.source ? esc(c.source) : ''],
             ['Message', c.message ? esc(c.message) : ''],
@@ -228,7 +228,7 @@ export async function sendPaymentLink(env, b) {
   if (!env.RESEND_API_KEY) throw new Error('mail not set');
   const { q, c, date, time, end, due, mode, url, expires, note } = b;
   const until = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(expires)).replace(':', ' h ');
-  const what = mode === 'full' ? 'le règlement' : 'l’acompte de 30 %';
+  const what = mode === 'full' ? 'le règlement' : depositName(q, due) === 'acompte' ? `l’acompte de ${euros(due)}` : `l’${depositName(q, due).replace('acompte', 'acompte de')}`;
   await send(env, {
     to: [c.email],
     reply_to: B.email,
