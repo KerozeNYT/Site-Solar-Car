@@ -10,6 +10,10 @@
 - Pour une demande déjà envoyée (ou déjà acceptée) : carte **« Réservation en ligne »** sur la page du
   devis, pour l'ouvrir sans renvoyer d'e-mail, avec **« Copier le lien »** et **« Par SMS »** ; elle se
   modifie ou se retire. Un devis rédigé et envoyé garde la main (ses lignes).
+- Dans l'e-mail du client, quand il peut réserver en ligne (prix convenu ou devis rédigé), le bouton
+  devient **« J'accepte et je choisis mon rendez-vous »**, avec « Choisissez votre rendez-vous dans
+  notre agenda et réglez l'acompte en ligne : il est confirmé tout de suite » (validé sur un e-mail
+  test). Sans réservation en ligne : « J'accepte ce devis », l'atelier rappelle.
 
 ## « Masquer les chiffres » : le mode discret devant les clients (23 novembre 2026)
 
