@@ -308,6 +308,8 @@ test('how it was taken: said each time (no default), an e-mail exchange followed
   const link = sql('SELECT * FROM links WHERE id = ?', Number(id))[0];
   assert.equal(link.canal, 'mail');
   assert.match(mails.find((x) => x.to[0] === 'mathieu@example.com').html, /suite à notre échange par e-mail, voici votre rendez-vous à l’atelier/);
+  // a booking at a distance: the 14-day withdrawal said, with the booking terms
+  assert.match(mails.find((x) => x.to[0] === 'mathieu@example.com').html, /droit de rétractation de 14 jours/);
   mails.length = 0;
   const s = sessions.get(link.session);
   Object.assign(s, { status: 'complete', payment_status: 'paid' });
@@ -1154,4 +1156,16 @@ test('a quote: the address in its fields, the message written from the lines (th
   assert.match(pp, /name="adresse" value="12 rue Nationale"/);
   assert.match(pp, /name="cp" value="37000"/);
   assert.match(pp, /name="ville" value="Tours"/);
+});
+
+test('« Paiements Stripe »: the money on Stripe, available and pending, the payout schedule and the last payouts', async () => {
+  assert.match(await (await go('/atelier/plus')).text(), /href="\/atelier\/stripe"/);
+  const p = await (await go('/atelier/stripe')).text();
+  assert.match(p, /<b>120\s€<\/b><span>disponible sur Stripe/);
+  assert.match(p, /<b>81\s€<\/b><span>en attente/);
+  assert.match(p, /tous les jours, 7 jours après chaque paiement/);
+  assert.match(p, /Tout est normal/);
+  assert.match(p, /Acompte Vitres teintées/);
+  assert.match(p, /arrivé le /);
+  assert.match(p, /Le tout premier virement/);
 });

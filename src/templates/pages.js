@@ -1956,6 +1956,11 @@ export function bookingTermsPage(ctx) {
       <p>Pour annuler ou déplacer un rendez-vous : ${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}${b.phone && b.email ? ' ou ' : ''}${b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}.</p>
       <h2>Droit de rétractation</h2>
       <p>Une réservation faite en ligne vous donne un délai de rétractation de 14 jours à compter de sa confirmation (articles L221-18 et suivants du Code de la consommation). Pendant ce délai, vous pouvez annuler sans motif et être intégralement remboursé. Si votre rendez-vous a lieu avant la fin de ce délai, vous demandez expressément, lors de la réservation, que la prestation soit réalisée à la date choisie ; une fois la prestation entièrement réalisée, vous ne pouvez plus exercer ce droit (article L221-28).</p>
+      <p>Pour vous rétracter, envoyez-nous une déclaration claire${b.email ? ` à <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''} (vous pouvez utiliser le modèle ci-dessous, sans obligation). Nous vous remboursons dans les 14 jours, par le même moyen de paiement.</p>
+      <div class="note"><p><strong>Formulaire de rétractation</strong> (à compléter et renvoyer uniquement si vous souhaitez vous rétracter)</p>
+      <p>À l’attention de ${esc(b.name)}${b.legalName ? `, ${esc(b.legalName)}` : ''}, ${esc(b.address.street)}, ${esc(b.address.postalCode)} ${esc(b.address.city)}${b.email ? `, ${esc(b.email)}` : ''} :<br>
+      Je vous notifie par la présente ma rétractation du contrat portant sur la prestation de services ci-dessous :<br>
+      Réservé le : …<br>Nom du client : …<br>Adresse du client : …<br>Signature du client (uniquement en cas de notification du présent formulaire sur papier) : …<br>Date : …</p></div>
       <h2>Réglementation</h2>
       <p>À l’avant, la loi impose qu’au moins 70 % de la lumière traverse le vitrage complet, film compris : l’atelier pose à l’avant uniquement des films qui respectent cette règle. Voir <a href="/vitres-teintees/#loi-vitres-teintees">ce que dit la loi sur les vitres teintées</a>.</p>
       <h2>Parrainage</h2>

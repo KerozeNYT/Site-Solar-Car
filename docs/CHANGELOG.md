@@ -29,6 +29,11 @@
   que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis
   envoyé » avec son montant. Le brouillon se garde. La ligne « Médiateur : à compléter » n'apparaît
   plus sur les PDF (rappel dans l'app tant qu'il n'est pas choisi).
+- **Paiements Stripe** (Plus → Paiements Stripe) : disponible et en attente sur Stripe, calendrier
+  des virements vers la banque (quotidien, délai ; manuel, hebdo, mensuel signalés), informations
+  que Stripe attend, derniers paiements (disponibles le…) et derniers virements (arrivés le…).
+- **Rétractation** : l'e-mail du lien de paiement (réservation par téléphone ou e-mail) rappelle le
+  droit de rétractation de 14 jours ; les conditions de réservation ont le formulaire type.
 - **Acompte et ponctualité** : l'acompte réserve le créneau et n'est pas remboursé ; prévenu au moins
   72 h avant, le rendez-vous est déplacé et l'acompte conservé pour la nouvelle date ; au-delà de
   15 minutes de retard sans prévenir, le rendez-vous peut être annulé, l'acompte conservé. Sur le

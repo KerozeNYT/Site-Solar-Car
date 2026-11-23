@@ -34,7 +34,7 @@ import { FIELDS as IMPORT_FIELDS } from './client-import.js';
 import { devisPdf, plusMonths } from './devis.js';
 import { gmailReady, gmailState, gmailSync, consentUrl, callback as gmailCallback, disconnect as gmailDisconnect } from './gmail.js';
 import { bookedEvents, listEvents, insertEvent } from './google.js';
-import { getSession } from './stripe.js';
+import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount } from './stripe.js';
 import { sendRdvDocuments, send, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer } from './mail.js';
 import { utcToZoned, addDays, zonedToUtc } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
@@ -167,7 +167,7 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/journee', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Journée, Devis, RDV, Plus — the clients under « Plus » on a phone)
-const UNDER_PLUS = new Set(['/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set(['/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -388,6 +388,7 @@ export async function atelier(req, env, url, now) {
   if (fm && req.method === 'GET') return fileGet(env, Number(fm[1]));
   if (path === '/atelier' && req.method === 'GET') return home(env, url, now);
   if (path === '/atelier/plus' && req.method === 'GET') return morePage(env, url, now);
+  if (path === '/atelier/stripe' && req.method === 'GET') return stripePage(env, url, now);
   if (path === '/atelier/rdv' && req.method === 'GET') return appointments(env, url, now);
   if (path === '/atelier/rdv/nouveau' && req.method === 'GET') return bookingForm(env, url, now);
   // « Client existant » of the form: the clients found, each with its cars ready to fill the form
@@ -1334,6 +1335,7 @@ async function morePage(env, url, now) {
     tile('/atelier/pros', 'briefcase', 'Pros', 'Partenaires, logos, dossiers de partenariat'),
     tile('/atelier/codes', 'tag', 'Codes et promos', 'Bandeaux du site, codes promo, parrainage'),
     tile('/atelier/stats', 'chart', 'Statistiques', 'Visites, demandes, réservations'),
+    tile('/atelier/stripe', 'card', 'Paiements Stripe', 'Acomptes en ligne, virements vers votre banque'),
     tile('/atelier/fiche', 'pin', 'Fiche Google', 'La photo de la semaine, publiée le mardi'),
     tile('/atelier/clients.csv', 'download', 'Exporter les clients', 'Un fichier pour Excel'),
     tile('/atelier/deconnexion', 'out', 'Se déconnecter', 'Sur cet appareil'),
@@ -2182,6 +2184,57 @@ ${p.sign_pro_at && !p.sign_me_at ? `<form method="post" action="/atelier/pros/${
   const body = `<a class="crumb" href="/atelier/pros">${ico('back')} Pros</a>
 ${head}${found}<div class="grid">${id ? `<div>${dossier}</div><div>${form}</div>` : `<div>${form}</div><div></div>`}</div>`;
   return page(id ? p.name : 'Nouveau pro', '/atelier/pros', body, url, { now });
+}
+
+// ---------------------------------------------------------------- Stripe: the money paid online
+/** « Paiements Stripe »: what is on Stripe (available, pending and when), the payout schedule to
+ *  the bank, what Stripe still asks for, the last payments and payouts — to see why a deposit is
+ *  long to reach the bank account */
+async function stripePage(env, url, now) {
+  const cents = (n) => eur((Number(n) || 0) / 100);
+  const day = (s) => (s ? dateOf(Number(s) * 1000) : '—');
+  const [bal, txs, pays, acct] = await Promise.all([getBalance(env), getBalanceTransactions(env, 15), getPayouts(env, 10), getAccount(env)].map((p) => p.then((x) => ({ ok: true, x })).catch((err) => ({ ok: false, err: err.message }))));
+  const failed = [bal, txs, pays, acct].filter((r) => !r.ok);
+  const sum = (list) => (list || []).filter((x) => x.currency === 'eur').reduce((a, x) => a + x.amount, 0);
+  const sch = acct.ok ? acct.x.settings?.payouts?.schedule || {} : null;
+  const WEEK = { monday: 'lundi', tuesday: 'mardi', wednesday: 'mercredi', thursday: 'jeudi', friday: 'vendredi', saturday: 'samedi', sunday: 'dimanche' };
+  const schedule = !sch
+    ? 'inconnu (Stripe n’a pas répondu)'
+    : sch.interval === 'manual'
+      ? 'manuel : l’argent reste sur Stripe tant que vous ne lancez pas le virement vous-même'
+      : sch.interval === 'weekly'
+        ? `un virement par semaine, le ${WEEK[sch.weekly_anchor] || sch.weekly_anchor}`
+        : sch.interval === 'monthly'
+          ? `un virement par mois, le ${sch.monthly_anchor}`
+          : `tous les jours, ${sch.delay_days || '?'} jours après chaque paiement`;
+  const due = acct.ok ? [...(acct.x.requirements?.past_due || []), ...(acct.x.requirements?.currently_due || [])] : [];
+  const blocked = acct.ok && (acct.x.payouts_enabled === false || acct.x.requirements?.disabled_reason);
+  // the verdict, in a few words
+  const notes = [];
+  if (blocked) notes.push(['err', `Stripe a bloqué les virements vers votre banque${acct.x.requirements?.disabled_reason ? ` (${acct.x.requirements.disabled_reason})` : ''} : ouvrez votre tableau de bord Stripe, il indique ce qu’il manque.`]);
+  if (due.length) notes.push(['warn', `Stripe attend des informations (${due.length}) : vérification d’identité, justificatif, compte bancaire… À compléter dans le tableau de bord Stripe, sinon les virements peuvent être bloqués.`]);
+  if (sch?.interval === 'manual') notes.push(['warn', 'Vos virements sont en mode manuel : l’argent ne part jamais tout seul vers votre banque. Dans Stripe : Paramètres → Virements → Calendrier → « Quotidien ».']);
+  if (sch?.interval === 'weekly' || sch?.interval === 'monthly') notes.push(['warn', `Vos virements sont ${sch.interval === 'weekly' ? 'hebdomadaires' : 'mensuels'} : un acompte peut attendre jusqu’au prochain virement. Pour aller plus vite, dans Stripe : Paramètres → Virements → Calendrier → « Quotidien ».`]);
+  if (sch && sch.interval === 'daily' && !blocked && !due.length) notes.push(['ok', `Tout est normal : chaque paiement devient disponible sur Stripe ${sch.delay_days || 'quelques'} jours après, puis part tout seul vers votre banque, qui met en général 1 à 2 jours ouvrés à l’afficher.`]);
+  const txRows = txs.ok
+    ? (txs.x.data || [])
+        .map((t) => `<tr><td>${esc(day(t.created))}<small>${esc(t.description || ({ charge: 'Paiement', payment: 'Paiement', refund: 'Remboursement', payout: 'Virement vers la banque', stripe_fee: 'Frais Stripe' }[t.type] || t.type))}</small></td><td class="n">${cents(t.amount)}<small>frais ${cents(t.fee)}</small></td><td class="n">${t.status === 'available' ? '<span class="tag tag--ok">disponible</span>' : `<span class="tag tag--warn">le ${esc(day(t.available_on))}</span>`}</td></tr>`)
+        .join('')
+    : '';
+  const payRows = pays.ok
+    ? (pays.x.data || [])
+        .map((p) => `<tr><td>${esc(day(p.created))}<small>${p.automatic ? 'automatique' : 'manuel'}</small></td><td class="n">${cents(p.amount)}</td><td class="n">${p.status === 'paid' ? `<span class="tag tag--ok">arrivé le ${esc(day(p.arrival_date))}</span>` : p.status === 'failed' || p.status === 'canceled' ? `<span class="tag tag--off">${p.status === 'failed' ? 'échoué' : 'annulé'}</span>${p.failure_message ? `<small>${esc(p.failure_message)}</small>` : ''}` : `<span class="tag tag--warn">arrivée prévue le ${esc(day(p.arrival_date))}</span>`}</td></tr>`)
+        .join('')
+    : '';
+  const body = `<h1>Paiements <em>Stripe</em></h1>
+<p class="lead">Les acomptes payés en ligne arrivent d’abord sur votre compte Stripe, puis Stripe les vire sur votre compte bancaire. Voici où en est votre argent.</p>
+${failed.length ? `<p class="msg msg--err">Stripe n’a pas tout donné : ${esc(failed.map((r) => r.err).join(' · '))}</p>` : ''}
+${notes.map(([k, t]) => `<p class="msg msg--${k === 'ok' ? 'ok' : k === 'err' ? 'err' : 'warn'}">${esc(t)}</p>`).join('')}
+<div class="figs"><div class="fig"><b>${bal.ok ? cents(sum(bal.x.available)) : '—'}</b><span>disponible sur Stripe (part au prochain virement)</span></div><div class="fig"><b>${bal.ok ? cents(sum(bal.x.pending)) : '—'}</b><span>en attente (bientôt disponible)</span></div><div class="fig"><b>${esc(sch ? (sch.interval === 'daily' ? `${sch.delay_days || '?'} j` : sch.interval === 'manual' ? 'manuel' : sch.interval === 'weekly' ? 'hebdo' : 'mensuel') : '—')}</b><span>délai de virement : ${esc(schedule)}</span></div></div>
+<div class="grid"><section class="card"><h2>${ico('card')} Derniers paiements</h2>${txRows ? `<table><tbody>${txRows}</tbody></table>` : '<p class="empty">Aucun mouvement.</p>'}</section>
+<section class="card"><h2>${ico('euro')} Derniers virements vers votre banque</h2>${payRows ? `<table><tbody>${payRows}</tbody></table>` : '<p class="empty">Aucun virement pour l’instant.</p>'}</section></div>
+<section class="card"><h2>${ico('clock')} Les délais normaux</h2><ul class="implist"><li><b>Le tout premier virement</b> d’un compte Stripe prend 7 à 14 jours : c’est une sécurité de Stripe, impossible à raccourcir.</li><li><b>Ensuite</b>, chaque paiement par carte devient disponible sur Stripe après le délai indiqué ci-dessus (en général 3 jours ouvrés en Europe), puis le virement met 1 à 2 jours ouvrés à arriver sur votre banque.</li><li>Un paiement du vendredi arrive donc souvent le mercredi ou le jeudi suivant. Les week-ends et jours fériés ne comptent pas.</li><li>Les acomptes payés au TPE de l’atelier ne passent pas par ici : ils suivent les délais de votre banque.</li></ul></section>`;
+  return page('Paiements Stripe', '/atelier/plus', body, url, { now });
 }
 
 /** the formulas of a partner, in a few words (the list of the pros) */
