@@ -19,15 +19,17 @@ async function signingKey(pem) {
   return crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
 }
 
-let cached = null; // { token, exp }
+let cached = null; // { token, exp } (the calendar)
+const tokens = {}; // other scopes (the Drive)
 
 /** an access token for the service account (kept until a minute before it expires) */
-export async function accessToken(env) {
-  if (cached && cached.exp > Date.now() + 60000) return cached.token;
+export async function accessToken(env, scope = SCOPE) {
+  const kept = scope === SCOPE ? cached : tokens[scope];
+  if (kept && kept.exp > Date.now() + 60000) return kept.token;
   const sa = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT);
   const now = Math.floor(Date.now() / 1000);
   const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const claim = b64url(JSON.stringify({ iss: sa.client_email, scope: SCOPE, aud: sa.token_uri || 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const claim = b64url(JSON.stringify({ iss: sa.client_email, scope, aud: sa.token_uri || 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', await signingKey(sa.private_key), new TextEncoder().encode(`${head}.${claim}`));
   const res = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -36,8 +38,30 @@ export async function accessToken(env) {
   });
   if (!res.ok) throw new Error(`google token ${res.status}`);
   const j = await res.json();
-  cached = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
-  return cached.token;
+  const fresh = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  if (scope === SCOPE) cached = fresh;
+  else tokens[scope] = fresh;
+  return fresh.token;
+}
+
+/** the service account's address (to share a calendar or a Drive folder with it) */
+export const serviceEmail = (env) => {
+  try {
+    return JSON.parse(env.GOOGLE_SERVICE_ACCOUNT).client_email || '';
+  } catch {
+    return '';
+  }
+};
+
+/** the latest files of a Drive folder shared with the service account (the rushes of the
+ *  workshop's videos): name, type, date, links, thumbnail */
+export async function driveFiles(env, folderId, n = 24) {
+  const token = await accessToken(env, 'https://www.googleapis.com/auth/drive.readonly');
+  const q = new URLSearchParams({ q: `'${folderId.replace(/'/g, '')}' in parents and trashed = false`, orderBy: 'createdTime desc', pageSize: String(n), fields: 'files(id,name,mimeType,createdTime,thumbnailLink,webViewLink,size)', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?${q}`, { headers: { authorization: `Bearer ${token}` } });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j?.error?.message || `drive ${res.status}`);
+  return j.files || [];
 }
 
 async function call(env, method, path, body) {
@@ -97,4 +121,7 @@ export async function listEvents(env, calendar, fromMs, toMs) {
 }
 
 /** for tests: forget the cached token */
-export const resetToken = () => (cached = null);
+export const resetToken = () => {
+  cached = null;
+  for (const k of Object.keys(tokens)) delete tokens[k];
+};

@@ -248,10 +248,12 @@ test('the countdown of a code: days left, then hours, minutes and seconds on the
   assert.equal(leftNb(0), '');
 });
 
-test('the online agenda reaches about six months ahead; refund if cancelled 72 h before', async () => {
+test('the online agenda reaches about six months ahead; the deposit not refunded, kept for a new date when warned 72 h before; late beyond 15 minutes', async () => {
   const cfg = encodeURIComponent(JSON.stringify({ tint: { vehicle: 'berline', formula: 'rear' } }));
   const slots = async (from) => (await (await site(`/api/slots?config=${cfg}&from=${from}&days=14`)).json()).slots;
   assert.ok((await slots(addDays(today, 170))).length > 0);
   assert.equal((await slots(addDays(today, 190))).length, 0);
-  assert.equal(R.cancelHours, 72);
+  assert.match(R.depositRule, /au moins 72 h avant : on choisit ensemble une nouvelle date, et votre acompte est conservé\. En cas d’absence ou d’annulation de dernière minute, il ne peut pas être remboursé\./);
+  assert.match(R.lateRule, /Ça arrive à tout le monde : passez-nous simplement un coup de fil ou un message, et on s’organise\. Sans nouvelles de votre part au-delà de 15 minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous, et l’acompte sera conservé\./);
+  assert.deepEqual([R.moveHours, R.lateMinutes], [72, 15]);
 });

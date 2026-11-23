@@ -22,7 +22,7 @@
  * Each call is one request to the object, run on its own: a code checked and used, a client found
  * or added, can never be done twice at the same time.
  */
-import { bookingRules as R, referralCode, howHeardText, CANALS } from '../content/booking.js';
+import { bookingRules as R, referralCode, howHeardText, CANALS, quoteDeposit } from '../content/booking.js';
 import { promoSeeds, bannerSeeds } from '../content/promos.js';
 import { business as B, services as SERVICES } from '../content/site.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
@@ -327,6 +327,10 @@ export class Atelier {
     // expires) and 'use' (spent on its own services at the workshop)
     x(`CREATE TABLE IF NOT EXISTS pro_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, pro_id INTEGER NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, rest REAL NOT NULL DEFAULT 0, session TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, expires INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS pro_credits_pro ON pro_credits (pro_id)');
+    // the social networks' calendar (« Réseaux »): a video, a story, a post — from the idea to
+    // its publication; the settings (Metricool, the Drive folder) in settings.social
+    x(`CREATE TABLE IF NOT EXISTS social_items (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL DEFAULT '', slot TEXT NOT NULL DEFAULT '', format TEXT NOT NULL DEFAULT 'reel', status TEXT NOT NULL DEFAULT 'idee', idea TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', hook TEXT NOT NULL DEFAULT '', script TEXT NOT NULL DEFAULT '', caption TEXT NOT NULL DEFAULT '', drive TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL DEFAULT 0)`);
+    x('CREATE INDEX IF NOT EXISTS social_items_date ON social_items (date)');
     // a client file being imported (one at a time): its lines, until imported or replaced
     x('CREATE TABLE IF NOT EXISTS import_rows (i INTEGER PRIMARY KEY, line INTEGER NOT NULL, cells TEXT NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS pro_credits_session ON pro_credits (session)');
@@ -372,6 +376,8 @@ export class Atelier {
     if (!ccols.has('ctype')) x("ALTER TABLE clients ADD COLUMN ctype TEXT NOT NULL DEFAULT ''");
     // the cars no longer theirs (sold…), kept on the card, greyed (22 November 2026): [{ v, at }]
     if (!ccols.has('vehicles_old')) x("ALTER TABLE clients ADD COLUMN vehicles_old TEXT NOT NULL DEFAULT '[]'");
+    // the company of a professional client (its contact's own name kept apart, 22 November 2026)
+    if (!ccols.has('company')) x("ALTER TABLE clients ADD COLUMN company TEXT NOT NULL DEFAULT ''");
     // a client said so by the workshop (a file imported, « Passer en client »): its day, else 0
     if (!ccols.has('client_since')) {
       x('ALTER TABLE clients ADD COLUMN client_since INTEGER NOT NULL DEFAULT 0');
@@ -444,7 +450,7 @@ export class Atelier {
   }
   /** one appointment with its client */
   bookingRow(session) {
-    return this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(session, 120));
+    return this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate, c.company FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(session, 120));
   }
   /** the terms of the professionals (booking/pro-sheet.js PRO_TERMS, changed in the space) */
   proTerms() {
@@ -517,7 +523,7 @@ export class Atelier {
       const nk = norm(`${r.first} ${r.last}`);
       if (nk.length >= 4) byName.set(nk, [...new Set([...(byName.get(nk) || []), key])]);
     };
-    for (const c of this.all(`SELECT id, first, last, email, phone, vehicles, plate, source, notes, ctype, created, ${CONFIRMED} AS confirmed FROM clients c`)) {
+    for (const c of this.all(`SELECT id, first, last, email, phone, vehicles, plate, source, notes, ctype, company, created, ${CONFIRMED} AS confirmed FROM clients c`)) {
       recs.set(`c${c.id}`, { ...c });
       index(`c${c.id}`, c);
     }
@@ -536,6 +542,7 @@ export class Atelier {
       fill('phone', c.phone);
       fill('source', c.source);
       fill('ctype', c.type);
+      fill('company', c.company);
       fill('plate', c.plate);
       const bare = (v) => norm(String(v).replace(/\s*\((19|20)\d{2}\)\s*$/, ''));
       const list = String(r.vehicles || '').split(' · ').map((v) => v.trim()).filter(Boolean);
@@ -586,7 +593,7 @@ export class Atelier {
         index(key, r);
         actions.push({ line, kind: key[0] === 'c' ? (changed ? 'update' : 'same') : 'dup', key, c, who: `${r.first || ''} ${r.last || ''}`.trim() || r.email || r.phone, id: r.id || 0, first: r._line || 0 });
       } else {
-        const r = { id: 0, first: '', last: '', email: '', phone: '', vehicles: '', plate: '', source: '', notes: '', ctype: '', created: 0, _line: line };
+        const r = { id: 0, first: '', last: '', email: '', phone: '', vehicles: '', plate: '', source: '', notes: '', ctype: '', company: '', created: 0, _line: line };
         merge(r, c);
         recs.set(`n${line}`, r);
         index(`n${line}`, r);
@@ -781,8 +788,9 @@ export class Atelier {
     let row = email ? this.one('SELECT * FROM clients WHERE email = ? ORDER BY id LIMIT 1', email) : null;
     if (!row && digits(phone).length === 9) row = this.all('SELECT * FROM clients WHERE phone <> ?', '').find((r) => digits(r.phone) === digits(phone)) || null;
     const vehicle = clip(c.vehicle, 80);
+    const company = clip(c.company, 120);
     if (!row) {
-      this.run('INSERT INTO clients (first, last, email, phone, vehicles, plate, source, notes, origin, created, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', clip(c.firstName, 60), clip(c.lastName, 60), email, phone, vehicle, clip(c.plate, 15).toUpperCase(), clip(c.source, 180), clip(c.notes, 2000), clip(origin, 40), now, now);
+      this.run('INSERT INTO clients (first, last, email, phone, vehicles, plate, source, notes, origin, created, last_seen, company, ctype) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', clip(c.firstName, 60), clip(c.lastName, 60), email, phone, vehicle, clip(c.plate, 15).toUpperCase(), clip(c.source, 180), clip(c.notes, 2000), clip(origin, 40), now, now, company, company ? 'pro' : '');
       return this.one('SELECT last_insert_rowid() AS id').id;
     }
     const vehicles = row.vehicles ? row.vehicles.split(' · ') : [];
@@ -799,6 +807,7 @@ export class Atelier {
       Math.max(now, row.last_seen),
       row.id
     );
+    if (company && !row.company) this.run("UPDATE clients SET company = ?, ctype = CASE WHEN ctype = '' THEN 'pro' ELSE ctype END WHERE id = ?", company, row.id);
     return row.id;
   }
 
@@ -1157,8 +1166,19 @@ export class Atelier {
       r.amount = amount;
     }
     const accept = f.get('accepter') === '1' && r.status !== 'valide';
+    // a price agreed (no quote written): what the client books online from « J'accepte ce devis »
+    let saved = null;
     try {
-      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
+      saved = r.devis ? JSON.parse(r.devis) : null;
+    } catch {}
+    const writtenSent = !!(saved?.sent && saved.lines?.length);
+    let bookable = accept && (f.get('devis') === '1' || writtenSent);
+    if (accept && !bookable && r.amount > 0 && Number(f.get('offre_duree')) > 0) {
+      this.offerSave(r, { label: f.get('offre_label'), amount: r.amount, minutes: f.get('offre_duree'), acompte: f.get('offre_acompte') }, now);
+      bookable = true;
+    } else if (accept && !bookable && saved?.offer?.unit > 0) bookable = true;
+    try {
+      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
     } catch (err) {
       console.error('[quote] reply', err.message);
       return { ok: false, status: 502, error: 'L’e-mail n’est pas parti : réessayez dans un instant.' };
@@ -1167,6 +1187,23 @@ export class Atelier {
     this.run('UPDATE requests SET unread = 0 WHERE id = ?', r.id);
     this.follow(r.id, now);
     return { ok: true };
+  }
+
+  /** a price agreed with the client, without a quote written in the space: the service, its price,
+   *  the appointment's length, the deposit (empty: 30 %); the client books it from its quote link.
+   *  null: taken away. A quote written and sent keeps the lead (its lines) */
+  offerSave(r, o, now) {
+    let d = {};
+    try {
+      d = r.devis ? JSON.parse(r.devis) : {};
+    } catch {}
+    if (!o) delete d.offer;
+    else {
+      const raw = String(o.acompte ?? '').replace(/\s|€/g, '').replace(',', '.');
+      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(2400, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
+    }
+    this.run('UPDATE requests SET devis = ?, amount = ? WHERE id = ?', JSON.stringify(d), o ? d.offer.unit : r.amount, r.id);
+    return d.offer || null;
   }
 
   /** the request an e-mail to the relay is about: its number in the subject, the e-mail it
@@ -1389,6 +1426,8 @@ export class Atelier {
         this.run('INSERT INTO requests (client_id, at, services, vehicle, wish, message, source) VALUES (?, ?, ?, ?, ?, ?, ?)', id, now, clip(b.services, 300), clip(b.customer?.vehicle, 80), clip(b.wish, 120), String(b.message || '').trim().slice(0, 2000), clip(b.customer?.source, 180));
         const requestId = this.one('SELECT last_insert_rowid() AS id').id;
         if (b.atelier) this.run('UPDATE requests SET unread = 0 WHERE id = ?', requestId);
+        // a company's quote: the card says « Professionnel » (unless the workshop said otherwise)
+        if (b.ctype === 'pro') this.run("UPDATE clients SET ctype = 'pro' WHERE id = ? AND ctype = ''", id);
         return { ok: true, clientId: id, requestId };
       }
       // the quote being written for a request (its lines, its discount, its message)
@@ -1401,13 +1440,31 @@ export class Atelier {
       case 'quote/public': {
         const r = this.request(b.n);
         if (!r || !r.token || String(b.t || '') !== r.token) return { ok: false, error: 'Ce lien de devis n’est pas valable.' };
-        return { ok: true, n: r.id, firstName: r.first, vehicle: r.vehicle, services: r.services, amount: r.amount, status: r.status, at: r.at };
+        // the quote written in the space and sent: its lines, its discount, its total (the client
+        // books from it); booked already: its appointment paid or confirmed
+        let d = null;
+        try {
+          d = r.devis ? JSON.parse(r.devis) : null;
+        } catch {}
+        const written = !!(d?.sent && Array.isArray(d.lines) && d.lines.length);
+        // a price agreed without a quote written: its one line, its length, its deposit
+        const offer = !written && d?.offer?.unit > 0 ? d.offer : null;
+        const lines = written ? d.lines.map((l) => ({ label: l.label, detail: l.detail || '', qty: Number(l.qty) || 1, unit: Number(l.unit) || 0, minutes: Number(l.minutes) || 0 })) : offer ? [{ label: offer.label, detail: '', qty: 1, unit: offer.unit, minutes: offer.minutes }] : [];
+        const gross = round2(lines.reduce((a, l) => a + l.qty * l.unit, 0));
+        const v = Number(String(d?.remise ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
+        const off = written ? Math.max(0, Math.min(gross, round2(d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100))) : 0;
+        const link = r.link ? this.one('SELECT status FROM links WHERE id = ?', r.link) : null;
+        const booked = !!link && ['paye', 'confirme'].includes(link.status);
+        const total = lines.length ? round2(gross - off) : r.amount;
+        const minutes = offer ? offer.minutes : Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, minutes, booked, bookable: lines.length > 0 && !!r.email && !booked };
       }
       case 'quotes/list': {
         this.age(now);
         const st = Object.hasOwn(QUOTE_STATUS, b.status) ? b.status : '';
         const rows = this.all(
           `SELECT r.id, r.at, r.status, r.status_at, r.amount, r.services, r.vehicle, r.unread, r.last_at, r.client_id, c.first, c.last, c.phone, c.email,
+            CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.company') END AS company,
             (SELECT text FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_text,
             (SELECT dir FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_dir,
             MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet
@@ -1421,6 +1478,12 @@ export class Atelier {
         const { remind } = this.delays();
         for (const q of rows) q.remind = !!(remind && q.status === 'envoye' && now - q.quiet > remind * DAY);
         return { quotes: rows, counts, unread: this.one('SELECT COUNT(*) AS n FROM requests WHERE unread > 0').n, delays: this.delays() };
+      }
+      case 'quote/offer': {
+        const r = this.request(b.id);
+        if (!r) return { ok: false, error: 'Demande introuvable.' };
+        const offer = this.offerSave(this.ready(r), b.offer, now);
+        return { ok: true, offer };
       }
       case 'quote/get': {
         const r = this.request(b.id);
@@ -1520,7 +1583,7 @@ export class Atelier {
       }
       // ------------------------------------------------ one appointment, changed in the space
       case 'booking/get':
-        return { booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate, c.vehicles AS client_vehicles FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(b.session, 120)) };
+        return { booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate, c.company, c.vehicles AS client_vehicles FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(b.session, 120)) };
       // services added at the workshop (or taken off again): the total follows, what is paid stays
       case 'booking/lines': {
         const row = this.one('SELECT * FROM bookings WHERE session = ?', clip(b.session, 120));
@@ -1538,7 +1601,7 @@ export class Atelier {
           if (!label) return { ok: false, error: 'Écrivez la prestation ajoutée.' };
           if (!(price >= 0) || price > 20000) return { ok: false, error: 'Prix à vérifier.' };
           if (items.filter((i) => i.added).length >= 12) return { ok: false, error: 'Trop de prestations ajoutées.' };
-          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(600, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
+          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(2400, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
         }
         let removed = null;
         if (b.remove != null) {
@@ -1661,7 +1724,7 @@ export class Atelier {
         const plate = (col) => `replace(replace(upper(${col}), '-', ''), ' ', '')`;
         const phone = (col) => `replace(replace(replace(${col}, ' ', ''), '.', ''), '-', '')`;
         return {
-          clients: this.all(`SELECT id, first, last, email, phone, vehicles, plate FROM clients WHERE lower(first || ' ' || last || ' ' || last || ' ' || first || ' ' || email || ' ' || vehicles) LIKE ? OR ${plate('plate')} LIKE ? OR ${phone('phone')} LIKE ? ORDER BY last_seen DESC LIMIT 8`, q, f, d),
+          clients: this.all(`SELECT id, first, last, email, phone, vehicles, plate, company, ctype FROM clients WHERE lower(first || ' ' || last || ' ' || last || ' ' || first || ' ' || email || ' ' || vehicles || ' ' || company) LIKE ? OR ${plate('plate')} LIKE ? OR ${phone('phone')} LIKE ? ORDER BY last_seen DESC LIMIT 8`, q, f, d),
           bookings: this.all(`SELECT b.session, b.date, b.time, b.vehicle, b.total, b.cancelled, c.first, c.last FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE lower(c.first || ' ' || c.last || ' ' || c.last || ' ' || c.first || ' ' || b.vehicle || ' ' || c.email) LIKE ? OR ${plate('c.plate')} LIKE ? OR ${phone('c.phone')} LIKE ? ORDER BY b.date DESC LIMIT 8`, q, f, d),
           quotes: this.all(`SELECT r.id, r.at, r.status, r.vehicle, r.services, c.first, c.last FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE lower(c.first || ' ' || c.last || ' ' || c.last || ' ' || c.first || ' ' || r.vehicle || ' ' || r.services || ' ' || c.email) LIKE ? OR ${phone('c.phone')} LIKE ? OR CAST(r.id AS TEXT) = ? ORDER BY r.at DESC LIMIT 8`, q, d, raw.replace(/^n°\s*/i, '')),
           pros: this.all(`SELECT id, name, contact, code, siret, plans FROM pros WHERE lower(name || ' ' || contact || ' ' || email) LIKE ? OR upper(code) LIKE ? OR siret LIKE ? ORDER BY name LIMIT 6`, q, f, d),
@@ -1670,7 +1733,7 @@ export class Atelier {
       case 'bookings/list': {
         const where = b.from ? 'WHERE b.date BETWEEN ? AND ?' : '';
         const args = b.from ? [b.from, b.to] : [];
-        return { bookings: this.all(`SELECT b.*, c.first, c.last, c.phone, c.email FROM bookings b LEFT JOIN clients c ON c.id = b.client_id ${where} ORDER BY b.date ${b.desc ? 'DESC' : 'ASC'}, b.time ${b.desc ? 'DESC' : 'ASC'} LIMIT ${Math.min(500, Number(b.limit) || 200)}`, ...args) };
+        return { bookings: this.all(`SELECT b.*, c.first, c.last, c.phone, c.email, c.company FROM bookings b LEFT JOIN clients c ON c.id = b.client_id ${where} ORDER BY b.date ${b.desc ? 'DESC' : 'ASC'}, b.time ${b.desc ? 'DESC' : 'ASC'} LIMIT ${Math.min(500, Number(b.limit) || 200)}`, ...args) };
       }
       case 'clients/list': {
         const q = `%${clip(b.q, 60).toLowerCase()}%`;
@@ -1768,10 +1831,13 @@ export class Atelier {
         if (b.id) {
           if (['', 'particulier', 'pro'].includes(c.type ?? '')) this.run('UPDATE clients SET ctype = ? WHERE id = ?', c.type || '', Number(b.id));
           this.run('UPDATE clients SET first = ?, last = ?, email = ?, phone = ?, vehicles = ?, plate = ?, source = ?, notes = ? WHERE id = ?', clip(c.firstName, 60), clip(c.lastName, 60), clip(c.email, 120).toLowerCase(), clip(c.phone, 30), clip(c.vehicles, 300), clip(c.plate, 15).toUpperCase(), clip(c.source, 180), String(c.notes || '').trim().slice(0, 2000), Number(b.id));
+          if (c.company !== undefined) this.run('UPDATE clients SET company = ? WHERE id = ?', clip(c.company, 120), Number(b.id));
           return { ok: true, id: Number(b.id) };
         }
         this.run('INSERT INTO clients (first, last, email, phone, vehicles, plate, source, notes, origin, created, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', clip(c.firstName, 60), clip(c.lastName, 60), clip(c.email, 120).toLowerCase(), clip(c.phone, 30), clip(c.vehicles, 300), clip(c.plate, 15).toUpperCase(), clip(c.source, 180), String(c.notes || '').trim().slice(0, 2000), 'ajouté à l’atelier', now, now);
-        return { ok: true, id: this.one('SELECT last_insert_rowid() AS id').id };
+        const made = this.one('SELECT last_insert_rowid() AS id').id;
+        if (c.company) this.run('UPDATE clients SET company = ? WHERE id = ?', clip(c.company, 120), made);
+        return { ok: true, id: made };
       }
       case 'client/delete': {
         const id = Number(b.id);
@@ -1896,10 +1962,10 @@ export class Atelier {
         for (const [key, r] of p.recs) {
           if (key[0] === 'n') {
             // (a file the workshop imports: its clients, never prospects)
-            this.run("INSERT INTO clients (first, last, email, phone, vehicles, plate, source, notes, origin, created, last_seen, ctype, client_since) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'import fichier', ?, ?, ?, ?)", r.first, r.last, r.email, r.phone, r.vehicles.slice(0, 600), r.plate, r.source, r.notes, r.created || now, r.created || now, r.ctype, r.created || now);
+            this.run("INSERT INTO clients (first, last, email, phone, vehicles, plate, source, notes, origin, created, last_seen, ctype, client_since, company) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'import fichier', ?, ?, ?, ?, ?)", r.first, r.last, r.email, r.phone, r.vehicles.slice(0, 600), r.plate, r.source, r.notes, r.created || now, r.created || now, r.ctype, r.created || now, r.company || '');
             add++;
           } else if (r._touched) {
-            this.run('UPDATE clients SET first = ?, last = ?, email = ?, phone = ?, vehicles = ?, plate = ?, source = ?, notes = ?, ctype = ?, created = ? WHERE id = ?', r.first, r.last, r.email, r.phone, String(r.vehicles || '').slice(0, 600), r.plate, r.source, r.notes, r.ctype || '', r.created, r.id);
+            this.run('UPDATE clients SET first = ?, last = ?, email = ?, phone = ?, vehicles = ?, plate = ?, source = ?, notes = ?, ctype = ?, created = ?, company = ? WHERE id = ?', r.first, r.last, r.email, r.phone, String(r.vehicles || '').slice(0, 600), r.plate, r.source, r.notes, r.ctype || '', r.created, r.company || '', r.id);
             completed++;
           }
         }
@@ -1915,6 +1981,97 @@ export class Atelier {
         this.set('importDraft', null);
         return { ok: true, add, completed, known, promoted, dup: p.actions.filter((a) => a.kind === 'dup').length, skip: p.actions.filter((a) => a.kind === 'skip').length };
       }
+      // ------------------------------------------------ the book of receipts (livre des recettes)
+      // every money received between two moments, in order: the deposits paid online at the
+      // booking, the payments at the workshop (card terminal, cash, cheque, transfer), the
+      // services paid online afterwards, the gift cards sold, the Premium memberships; the refunds
+      // as negative lines. Not counted: a gift card spent (its money came when it was sold), a
+      // partner's credit (no money), the test bookings.
+      case 'recettes': {
+        const from = Number(b.from) || 0;
+        const to = Number(b.to) || 0;
+        const inRange = (t) => t >= from && t < to;
+        const rows = [];
+        for (const bk of this.all('SELECT b.session, b.created, b.paid, b.payments, b.items, b.gift_amount, b.mode, b.cancelled, b.cancel_note, c.first, c.last, c.company FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.live = 1')) {
+          let pays = [];
+          try {
+            pays = JSON.parse(bk.payments || '[]');
+          } catch {}
+          let what = '';
+          try {
+            what = JSON.parse(bk.items || '[]')
+              .map((i) => i.label)
+              .join(' + ');
+          } catch {}
+          const who = [[bk.first, bk.last].filter(Boolean).join(' '), bk.company].filter(Boolean).join(' · ') || 'Client';
+          const later = round2(pays.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+          // the online payment at the booking (Stripe): what was paid then, less a gift card
+          const first = round2((Number(bk.paid) || 0) - later - (Number(bk.gift_amount) || 0));
+          if (first > 0.004 && !['tpe', 'none'].includes(bk.mode) && inRange(bk.created)) rows.push({ at: bk.created, who, what, how: 'stripe', amount: first, ref: bk.session });
+          for (const p of pays) {
+            if (!inRange(p.at) || /^cadeau:/.test(String(p.ref)) || p.how === 'credit') continue;
+            rows.push({ at: p.at, who, what, how: p.how || (String(p.ref).startsWith('cs_') ? 'stripe' : 'autre'), amount: round2(p.amount), ref: String(p.ref || '') });
+          }
+          // a refund at a cancellation (« acompte remboursé en ligne (81,00 €) », « … à l'atelier »)
+          if (bk.cancelled && inRange(bk.cancelled) && /^acompte remboursé/.test(bk.cancel_note || '')) {
+            const m = String(bk.cancel_note).match(/\(([\d\s\u202f\u00a0,.]+)\s*€\)/);
+            const amount = m ? Number(m[1].replace(/[\s\u202f\u00a0]/g, '').replace(',', '.')) : Number(bk.paid) || 0;
+            if (amount > 0) rows.push({ at: bk.cancelled, who, what: `Remboursement — ${what}`, how: /en ligne/.test(bk.cancel_note) ? 'stripe' : 'atelier', amount: -round2(amount), ref: bk.session });
+          }
+        }
+        for (const g of this.all('SELECT code, paid, source, created, buyer_first, buyer_last, session FROM gifts WHERE live = 1 AND paid > 0 AND created >= ? AND created < ?', from, to))
+          rows.push({ at: g.created, who: [g.buyer_first, g.buyer_last].filter(Boolean).join(' ') || 'Client', what: `Carte cadeau ${g.code}`, how: g.source === 'atelier' ? 'atelier' : 'stripe', amount: round2(g.paid), ref: g.session || g.code });
+        for (const p of this.all('SELECT p.ref, p.amount, p.at, p.source, m.first, m.last, m.number FROM member_payments p LEFT JOIN members m ON m.number = p.number WHERE p.amount > 0 AND p.at >= ? AND p.at < ?', from, to))
+          rows.push({ at: p.at, who: [p.first, p.last].filter(Boolean).join(' ') || 'Membre', what: `Adhésion ${P.name || 'Premium'} ${p.number || ''}`.trim(), how: p.source === 'atelier' ? 'atelier' : 'stripe', amount: round2(p.amount), ref: p.ref });
+        rows.sort((a, z) => a.at - z.at);
+        const byHow = {};
+        for (const r of rows) byHow[r.how] = round2((byHow[r.how] || 0) + r.amount);
+        return { rows, byHow, total: round2(rows.reduce((a, r) => a + r.amount, 0)) };
+      }
+      // the monthly backup e-mail: sent once a month
+      case 'backup/mark': {
+        if (this.setting('backupMonth', '') === b.month) return { ok: false, done: true };
+        this.set('backupMonth', clip(b.month, 7));
+        return { ok: true };
+      }
+      // ------------------------------------------------ the social networks
+      case 'social/settings': {
+        if (b.set) this.set('social', { ...(this.setting('social', null) || {}), ...b.set });
+        return { settings: this.setting('social', null) || {} };
+      }
+      case 'social/items':
+        return { items: this.all('SELECT * FROM social_items WHERE date >= ? AND date <= ? ORDER BY date, slot, id', clip(b.from, 10), clip(b.to, 10)).map((r) => ({ ...r })) };
+      case 'social/recent-ideas':
+        return { ideas: this.all("SELECT DISTINCT idea FROM social_items WHERE idea <> '' AND date >= ?", clip(b.from, 10)).map((r) => r.idea) };
+      case 'social/item':
+        return { item: (({ ...r }) => r)(this.one('SELECT * FROM social_items WHERE id = ?', Number(b.id) || 0) || {}) };
+      case 'social/item/save': {
+        const v = b.item || {};
+        const ok = (x, list, d) => (list.includes(x) ? x : d);
+        const row = [
+          /^\d{4}-\d{2}-\d{2}$/.test(v.date || '') ? v.date : '',
+          /^\d{2}:\d{2}$/.test(v.slot || '') ? v.slot : '',
+          ok(v.format, ['reel', 'story', 'post', 'carrousel'], 'reel'),
+          ok(v.status, ['idee', 'tourner', 'tourne', 'monte', 'programme', 'publie'], 'idee'),
+          clip(v.idea, 60),
+          clip(v.title, 140),
+          clip(v.hook, 200),
+          String(v.script || '').slice(0, 4000),
+          String(v.caption || '').slice(0, 2200),
+          clip(v.drive, 400),
+          String(v.notes || '').slice(0, 2000),
+        ];
+        const id = Number(b.id) || 0;
+        if (id && this.one('SELECT id FROM social_items WHERE id = ?', id)) {
+          this.run('UPDATE social_items SET date = ?, slot = ?, format = ?, status = ?, idea = ?, title = ?, hook = ?, script = ?, caption = ?, drive = ?, notes = ?, updated = ? WHERE id = ?', ...row, now, id);
+          return { ok: true, id };
+        }
+        this.run('INSERT INTO social_items (date, slot, format, status, idea, title, hook, script, caption, drive, notes, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...row, now, now);
+        return { ok: true, id: this.one('SELECT last_insert_rowid() AS id').id };
+      }
+      case 'social/item/delete':
+        this.run('DELETE FROM social_items WHERE id = ?', Number(b.id) || 0);
+        return { ok: true };
       case 'pro/credit':
         return { ok: true, ...this.proCredit(b.id, now) };
       // an appointment of a client sent by a partner: the partner, and its credit for it
@@ -2087,10 +2244,10 @@ export class Atelier {
         return { terms: this.setting('proTerms', null) };
       case 'link/get':
         this.sweepLinks(now);
-        return { link: this.one('SELECT l.*, c.first, c.last, c.email, c.phone, (SELECT id FROM requests r WHERE r.link = l.id ORDER BY r.at DESC LIMIT 1) AS request FROM links l LEFT JOIN clients c ON c.id = l.client_id WHERE l.id = ?', Number(b.id) || 0) };
+        return { link: this.one('SELECT l.*, c.first, c.last, c.email, c.phone, c.company, (SELECT id FROM requests r WHERE r.link = l.id ORDER BY r.at DESC LIMIT 1) AS request FROM links l LEFT JOIN clients c ON c.id = l.client_id WHERE l.id = ?', Number(b.id) || 0) };
       case 'links/list': {
         this.sweepLinks(now);
-        return { links: this.all('SELECT l.*, c.first, c.last, c.email, c.phone FROM links l LEFT JOIN clients c ON c.id = l.client_id ORDER BY l.created DESC LIMIT ?', Math.min(200, Number(b.limit) || 50)) };
+        return { links: this.all('SELECT l.*, c.first, c.last, c.email, c.phone, c.company FROM links l LEFT JOIN clients c ON c.id = l.client_id ORDER BY l.created DESC LIMIT ?', Math.min(200, Number(b.limit) || 50)) };
       }
       case 'link/status':
         // expired (Stripe's notice) or cancelled at the workshop: the quote back to « Devis envoyé »

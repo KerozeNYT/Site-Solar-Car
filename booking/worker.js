@@ -51,7 +51,7 @@
  *   GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET (secrets) its Google sign-in (OAuth client)
  */
 import { business as B } from '../content/site.js';
-import { bookingRules as R, quote, amountDue, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
+import { bookingRules as R, quote, amountDue, depositName, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
@@ -62,7 +62,7 @@ import { statsPage } from './stats-page.js';
 import { sendMonthly, monthRoute } from './stats-report.js';
 import { ficheRoute, runFiche, FICHE_CRON } from './fiche-google.js';
 import { db, referralFor, checkCode, redeemReferral } from './store.js';
-import { atelier } from './atelier.js';
+import { atelier, monthlyBackup } from './atelier.js';
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
 import { proSpace } from './pro-space.js';
@@ -164,7 +164,7 @@ function customerOf(c = {}) {
 /** the customer for Stripe's metadata (500 characters at most): the message is shortened first,
  *  then the other fields, so that the JSON is always whole */
 function customerJson(c) {
-  const o = { firstName: c.firstName, lastName: c.lastName, email: c.email, phone: c.phone, vehicle: c.vehicle, plate: c.plate, source: c.source, message: c.message.slice(0, 200) };
+  const o = { firstName: c.firstName, lastName: c.lastName, ...(c.company ? { company: c.company } : {}), email: c.email, phone: c.phone, vehicle: c.vehicle, plate: c.plate, source: c.source, message: c.message.slice(0, 200) };
   let j = JSON.stringify(o);
   while (j.length > 500 && o.message) {
     o.message = o.message.slice(0, Math.max(0, o.message.length - (j.length - 500) - 1));
@@ -182,6 +182,7 @@ function customerJson(c) {
 function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, remise = 0, canal = '', gift = null }) {
   const lines = [
     `Client : ${c.firstName} ${c.lastName}`,
+    c.company ? `Société : ${c.company}` : null,
     `Téléphone : ${c.phone}`,
     `E-mail : ${c.email}`,
     `Véhicule : ${c.vehicle}${c.plate ? ` (${c.plate})` : ''}`,
@@ -199,8 +200,8 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
       : mode === 'tpe'
         ? `Acompte réglé au TPE (CB à l’atelier) : ${euros(paid)} — reste à régler : ${euros(Math.max(0, q.total - paid))}`
         : paid != null
-          ? `${!gift?.amount || paid - gift.amount > 0 ? `Payé en ligne : ${euros(paid - (gift?.amount || 0))} (${mode === 'full' ? 'totalité' : 'acompte 30 %'}) — ` : ''}reste à régler : ${euros(Math.max(0, q.total - paid))}`
-          : `Paiement en cours (${mode === 'full' ? 'totalité' : 'acompte 30 %'} : ${euros(Math.max(0, amountDue(q, mode) - (gift?.amount || 0)))})`,
+          ? `${!gift?.amount || paid - gift.amount > 0 ? `Payé en ligne : ${euros(paid - (gift?.amount || 0))} (${mode === 'full' ? 'totalité' : depositName(q, paid)}) — ` : ''}reste à régler : ${euros(Math.max(0, q.total - paid))}`
+          : `Paiement en cours (${mode === 'full' ? 'totalité' : depositName(q, amountDue(q, mode))} : ${euros(Math.max(0, amountDue(q, mode) - (gift?.amount || 0)))})`,
     c.message ? `\nMessage : ${c.message}` : '',
     '',
     `${takenText(canal)} le ${new Date().toLocaleDateString('fr-FR', { timeZone: R.timeZone })} pour le ${longDate(date, time)}.`,
@@ -208,7 +209,7 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
   ];
   return lines.filter((l) => l !== null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
-const titleOf = (q, c) => `${q.items.map((i) => i.label.replace(' — ', ' ')).join(' + ')} — ${c.firstName} ${c.lastName}`;
+const titleOf = (q, c) => `${q.items.map((i) => i.label.replace(' — ', ' ')).join(' + ')} — ${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''}`;
 
 /** a paid session: its held slot becomes the appointment (blue: client appointment) */
 async function confirm(env, session) {
@@ -468,7 +469,7 @@ export async function atelierBooking(env, b, now) {
   let q = withExtra(base, b.extra);
   if (q.error) return { error: q.error === 'Prestation à choisir' ? 'Choisissez au moins une prestation.' : q.error };
   const s = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-  const c = { firstName: s(b.customer?.firstName, 60), lastName: s(b.customer?.lastName, 60), email: s(b.customer?.email, 120).toLowerCase(), phone: s(b.customer?.phone, 30), vehicle: s(b.customer?.vehicle, 80), plate: s(b.customer?.plate, 15).toUpperCase(), message: '', source: s(b.customer?.source, 180) };
+  const c = { firstName: s(b.customer?.firstName, 60), lastName: s(b.customer?.lastName, 60), email: s(b.customer?.email, 120).toLowerCase(), phone: s(b.customer?.phone, 30), vehicle: s(b.customer?.vehicle, 80), plate: s(b.customer?.plate, 15).toUpperCase(), message: '', source: s(b.customer?.source, 180), company: s(b.customer?.company, 120) };
   // the workshop's word for the client (lines kept): at the head of the e-mail
   const note = String(b.note ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1500);
   // taken after a call, an e-mail or a visit to the counter: said each time (the e-mails follow it)
@@ -513,6 +514,8 @@ export async function atelierBooking(env, b, now) {
   // the lines beyond the online catalogue, for the payment's metadata (priced() reads them back)
   const extraText = JSON.stringify(q.items.slice(base.error ? 0 : base.items.length).map((i) => ({ kind: i.kind, label: i.label, price: i.price, minutes: i.minutes })));
   if (extraText.length > 500) return { error: 'Libellés des prestations trop longs : raccourcissez-les.' };
+  // a quote's deposit, chosen on the quote (else 30 %)
+  if (mode === 'deposit' && Number(b.deposit) > 0) q = { ...q, deposit: Math.min(q.total, round2(b.deposit)) };
   const due = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode);
   const items = q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price }));
 
@@ -558,7 +561,7 @@ export async function atelierBooking(env, b, now) {
       mode: 'payment',
       locale: 'fr',
       customer_email: c.email,
-      line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : 'Acompte 30 %'} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${mode === 'full' ? '' : `, reste ${euros(q.total - due)} à régler à l’atelier`}.` } } }],
+      line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : depositName(q, due).replace(/^a/, 'A')} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${mode === 'full' ? '' : `, reste ${euros(q.total - due)} à régler à l’atelier`}.` } } }],
       payment_intent_data: { description: `SOLAR CAR 37 — ${what} — ${when}`.slice(0, 250), receipt_email: c.email },
       expires_at: Math.floor(expires / 1000),
       success_url: `${site}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
@@ -573,9 +576,12 @@ export async function atelierBooking(env, b, now) {
   await patchEvent(env, env.CALENDAR_WRITE, hold.id, { extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: session.id, atelier: '1' } } });
   // b.request: the quote it answers (« Envoyer un lien de paiement » on the quote), else found by the client
   const link = await db(env, 'link/add', { now, session: session.id, event: hold.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, url: session.url, expires, canal, customer: c, request: b.request });
-  const mailed = await sendPaymentLink(env, { q, c, date, time, start: span.start, end: span.end, due, mode, url: session.url, expires, note, code, codeKind, remise, canal })
-    .then(() => true)
-    .catch((err) => (console.error('[mail] payment link', err.message), false));
+  // (b.selfService: the client books from its quote and goes to the payment page at once)
+  const mailed = b.selfService
+    ? false
+    : await sendPaymentLink(env, { q, c, date, time, start: span.start, end: span.end, due, mode, url: session.url, expires, note, code, codeKind, remise, canal })
+        .then(() => true)
+        .catch((err) => (console.error('[mail] payment link', err.message), false));
   return { ok: true, id: link.id, url: session.url, mailed };
 }
 
@@ -749,7 +755,7 @@ export async function atelierCancelBooking(env, session, o, now) {
     if (!refunded) return { ok: false, error: 'Aucun paiement en ligne à rembourser (acompte réglé à l’atelier ?) : choisissez « Remboursé à l’atelier » ou « Reporté ».' };
   }
   if (bk.event) await deleteEvent(env, env.CALENDAR_WRITE, bk.event).catch((err) => console.error('[atelier] cancel event', err.message));
-  const label = { refund: `acompte remboursé en ligne (${euros(refunded)})`, refundHand: 'acompte remboursé à l’atelier', report: 'acompte reporté sur le prochain RDV', keep: 'acompte conservé (annulation tardive)' }[deposit] || 'rien de payé';
+  const label = { refund: `acompte remboursé en ligne (${euros(refunded)})`, refundHand: 'acompte remboursé à l’atelier', report: 'acompte reporté sur le prochain RDV', keep: 'acompte conservé (non remboursable)' }[deposit] || 'rien de payé';
   await db(env, 'booking/cancel', { session, note: `${label}${o.note ? ` — ${String(o.note).slice(0, 200)}` : ''}`, now });
   if (deposit === 'report' && bk.client_id) await db(env, 'client/note', { id: bk.client_id, text: `Acompte de ${euros(paid)} reporté (RDV du ${bk.date.split('-').reverse().join('/')} annulé) : à déduire du prochain RDV.`, now }).catch(() => {});
   let mailed = false;
@@ -1011,6 +1017,68 @@ async function quotePublic(req, env, url) {
   if (!env.ATELIER) return json({ ok: false, error: 'Indisponible.' }, 503, h);
   const r = await db(env, 'quote/public', { n: Number(url.searchParams.get('n')) || 0, t: url.searchParams.get('t') || '' });
   return json(r, r.ok ? 200 : 404, h);
+}
+
+/** GET /api/devis/creneaux?n=&t=&from=: the free slots for a quote written and sent (its length) */
+async function quoteSlots(req, env, url, now) {
+  const h = cors(req, env);
+  if (!env.ATELIER) return json({ ok: false, error: 'Réservation indisponible pour le moment.' }, 200, h);
+  const info = await db(env, 'quote/public', { n: Number(url.searchParams.get('n')) || 0, t: String(url.searchParams.get('t') || '') });
+  if (!info.ok || !info.bookable) return json({ ok: false, error: info.booked ? 'Ce devis a déjà son rendez-vous.' : info.error || 'Ce devis se réserve par téléphone.' }, 200, h);
+  const first = today(now);
+  let from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : first;
+  if (from < first) from = first;
+  const slots = await slotsFor(env, from, 28, info.minutes, now);
+  return json({ ok: true, from, minutes: info.minutes, slots }, 200, h);
+}
+
+/** POST /api/devis/reserver { n, t, date, time, consent } (plain text JSON): the slot chosen for a
+ *  quote, held while the client pays its deposit; { ok, url } (the payment page). Paid: the same
+ *  path as a payment link sent by the workshop (the appointment, the e-mails, « Validé ») */
+async function quoteBook(req, env, now) {
+  const h = cors(req, env);
+  if (!h['access-control-allow-origin']) return json({ error: 'Origine refusée' }, 403, h);
+  const b = await req.json().catch(() => null);
+  if (!b || !env.ATELIER) return json({ ok: false, error: 'Demande illisible' }, 400, h);
+  const info = await db(env, 'quote/public', { n: Number(b.n) || 0, t: String(b.t || '') });
+  if (!info.ok) return json({ ok: false, error: info.error }, 404, h);
+  if (!info.bookable) return json({ ok: false, error: info.booked ? 'Ce devis a déjà son rendez-vous.' : 'Ce devis se réserve par téléphone.' }, 400, h);
+  if (!b.consent?.terms) return json({ ok: false, error: 'Acceptez les conditions de réservation pour continuer.' }, 400, h);
+  const { date, time } = b;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{2}:\d{2}$/.test(time || '')) return json({ ok: false, error: 'Choisissez un créneau.' }, 400, h);
+  // a slot of the site's own rules (notice, opening hours), still free
+  const free = await slotsFor(env, date, 1, info.minutes, now);
+  if (!(free.find((d) => d.date === date)?.times || []).includes(time)) return json({ ok: false, error: 'Ce créneau vient d’être pris : choisissez-en un autre.', taken: true }, 409, h);
+  if (zonedToUtc(date, time, R.timeZone) - now < 14 * DAY && !b.consent?.early) return json({ ok: false, error: 'Cochez la demande de réalisation avant la fin du délai de rétractation.' }, 400, h);
+  const { quote: r } = await db(env, 'quote/get', { id: info.n });
+  let d = {};
+  try {
+    d = JSON.parse(r.devis || '{}');
+  } catch {}
+  // the quote's lines as the workshop's lines (6 at most: the rest gathered)
+  const lines = info.lines.map((l) => ({ kind: /vitres? teint|pare-brise/i.test(l.label) ? 'tint' : /feux/i.test(l.label) ? 'lights' : 'other', label: `${l.qty > 1 ? `${String(l.qty).replace('.', ',')} × ` : ''}${l.label}`.slice(0, 80), detail: l.detail, price: Math.round(l.qty * l.unit * 100) / 100, minutes: (l.minutes || 60) * Math.max(1, Math.round(l.qty)) }));
+  const extra = lines.length > 6 ? [...lines.slice(0, 5), { kind: 'other', label: 'Autres prestations du devis', detail: '', price: lines.slice(5).reduce((a, l) => a + l.price, 0), minutes: lines.slice(5).reduce((a, l) => a + l.minutes, 0) }] : lines;
+  const res = await atelierBooking(
+    env,
+    {
+      customer: { firstName: r.first || '', lastName: r.last || '', email: r.email || '', phone: r.phone || '', vehicle: d.vehicle || r.vehicle || '', plate: d.plate || '', company: d.kind === 'pro' ? d.company || '' : '' },
+      config: {},
+      extra,
+      date,
+      time,
+      mode: 'deposit',
+      canal: 'devis',
+      request: info.n,
+      remise: info.discount ? { type: 'amount', value: String(info.discount) } : undefined,
+      deposit: info.deposit,
+      hours: 1,
+      note: '',
+      selfService: true,
+    },
+    now
+  ).catch((err) => ({ error: err.message }));
+  if (!res.ok || !res.url) return json({ ok: false, error: res.error || 'La réservation n’a pas abouti : réessayez, ou appelez-nous.', taken: !!res.taken }, res.taken ? 409 : 400, h);
+  return json({ ok: true, url: res.url }, 200, h);
 }
 
 /** POST /api/devis/accepter { n, t } (plain text JSON): the quote accepted, the workshop told */
@@ -1449,6 +1517,8 @@ export default {
     // every morning at 7:00 UTC: the gift cards of the day and the Premium reminders; the 1st of
     // the month, the statistics e-mail too (one cron for both: booking/wrangler.toml)
     if (controller.cron === '0 7 * * *') ctx.waitUntil(morningMails(env, controller.scheduledTime).then((r) => console.log('[mail] morning', JSON.stringify(r))).catch((err) => console.error('[mail] morning', err)));
+    // the 1st of the month: the book of receipts of the month past and a backup, e-mailed
+    if (controller.cron === '0 7 * * *' && new Date(controller.scheduledTime).getUTCDate() === 1 && env.ATELIER) ctx.waitUntil(monthlyBackup(env, controller.scheduledTime).then((r) => console.log('[backup] monthly', JSON.stringify(r))).catch((err) => console.error('[backup] monthly', err)));
     if (controller.cron !== '0 7 * * *' || new Date(controller.scheduledTime).getUTCDate() === 1) ctx.waitUntil(sendMonthly(env, controller.scheduledTime).then((r) => console.log('[stats] monthly', JSON.stringify(r))).catch((err) => console.error('[stats] monthly', err)));
   },
 
@@ -1477,6 +1547,9 @@ export default {
       if (url.pathname === '/api/paiement/merci' && req.method === 'GET')
         return new Response(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Merci — ${B.name}</title><body style="margin:0;background:#07080a;color:#f3f0ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px"><main style="max-width:460px;text-align:center"><p style="font-size:44px;margin:0">✓</p><h1 style="font-size:24px;margin:8px 0 12px">Merci, votre acompte est bien reçu</h1><p style="color:#c7c3ba;line-height:1.55;margin:0 0 20px">Le reçu Stripe arrive par e-mail. À bientôt à l’atelier ${B.name} !</p><a href="${String(env.SITE_URL || B.siteUrl)}" style="display:inline-block;background:#e3c27a;color:#0a0a0b;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Retour au site</a></main></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
       if (url.pathname === '/api/devis/accepter' && req.method === 'POST') return await quoteAccept(req, env, now);
+      // a quote accepted online: the client chooses its slot and pays the deposit
+      if (url.pathname === '/api/devis/creneaux' && req.method === 'GET') return await quoteSlots(req, env, url, now);
+      if (url.pathname === '/api/devis/reserver' && req.method === 'POST') return await quoteBook(req, env, now);
       if (url.pathname === '/atelier' || url.pathname.startsWith('/atelier/')) return await atelier(req, env, url, now);
       // the partners' own space (booking/pro-space.js)
       if (url.pathname === '/pro' || url.pathname.startsWith('/pro/')) return await proSpace(req, env, url, now);

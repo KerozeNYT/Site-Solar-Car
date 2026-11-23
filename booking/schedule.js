@@ -83,9 +83,21 @@ const minutesOf = (t) => {
 };
 const timeOf = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 
+/** the next working day after `date` (the opening days, never a public holiday) */
+function nextWorkday(date, rules) {
+  let d = date;
+  for (let n = 0; n < 14; n++) {
+    d = addDays(d, 1);
+    if (rules.days.includes(weekdayOf(d)) && !frenchHolidays(Number(d.slice(0, 4))).has(d)) return d;
+  }
+  return null;
+}
+
 /**
  * The working time of a job starting at `time` on `date`: segments inside the opening periods
- * (the lunch break is skipped), or null if it does not fit in that day.
+ * (the lunch break is skipped), or null if it does not fit in that day. A job longer than a whole
+ * working day (2 days, 3 days… set at the workshop) goes on over the next working days, from the
+ * morning; nights, closed days and holidays are skipped.
  * Returns { segments: [[startMs, endMs]], start, end } (UTC ms; end = end of the last segment).
  */
 export function jobSpan(date, time, minutes, rules) {
@@ -93,14 +105,23 @@ export function jobSpan(date, time, minutes, rules) {
   let t = minutesOf(time);
   let left = minutes;
   const segments = [];
+  const dayLength = periods.reduce((s, [a, b]) => s + (b - a), 0);
+  let day = date;
   let i = periods.findIndex(([a, b]) => t >= a && t < b);
   if (i < 0) return null;
   while (left > 0) {
-    if (i >= periods.length) return null;
+    if (i >= periods.length) {
+      // past the evening: only a job of more than a day goes on, the next working day
+      if (minutes <= dayLength || segments.length > 60) return null;
+      day = nextWorkday(day, rules);
+      if (!day) return null;
+      i = 0;
+      t = periods[0][0];
+    }
     const [a, b] = periods[i];
     if (t < a) t = a;
     const take = Math.min(left, b - t);
-    if (take > 0) segments.push([zonedToUtc(date, timeOf(t), rules.timeZone), zonedToUtc(date, timeOf(t + take), rules.timeZone)]);
+    if (take > 0) segments.push([zonedToUtc(day, timeOf(t), rules.timeZone), zonedToUtc(day, timeOf(t + take), rules.timeZone)]);
     left -= take;
     t += take;
     if (left > 0) i += 1;

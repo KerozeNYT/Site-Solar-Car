@@ -8,7 +8,7 @@
  * A failed e-mail never fails the booking: the appointment is in the calendar all the same.
  */
 import { business as B } from '../content/site.js';
-import { bookingRules as R, formatDuration, discountLines, CANALS, canalLead } from '../content/booking.js';
+import { bookingRules as R, formatDuration, discountLines, CANALS, canalLead, depositName } from '../content/booking.js';
 import { vatNote } from '../content/pricing.js';
 import { premium as P } from '../content/offers.js';
 
@@ -83,7 +83,9 @@ ${kicker ? `<p style="margin:18px 0 0;font-size:12px;font-weight:700;letter-spac
 <tr><td style="background:#f7f4ee;border-radius:0 0 22px 22px;padding:20px 30px;color:#77736b;font-size:12px;line-height:1.6"><b style="color:#3b3833">${esc(B.name)}</b> · ${esc(address)}<br><a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#77736b;text-decoration:none">${keep(B.phone)}</a> · <a href="${esc(B.siteUrl)}" style="color:#9a7a2c;text-decoration:none">${esc(String(B.siteUrl).replace(/^https?:\/\//, ''))}</a></td></tr>
 </table></td></tr></table></body></html>`;
 /** the day and the time of the appointment, for the band */
-const bandWhen = (date, time, end) => ({ big: esc(capFr(dayLabel(date))), sub: `${keep(hour(time))}${end ? ` – ${keep(endOf(end))}` : ''}` });
+// (a job of several days: up to its last day, « → mercredi 2 décembre, 17 h 00 »)
+const lastDay = (end) => new Intl.DateTimeFormat('fr-FR', { timeZone: R.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(end - 1)).split('/').reverse().join('-');
+const bandWhen = (date, time, end) => ({ big: esc(capFr(dayLabel(date))), sub: `${keep(hour(time))}${end ? (lastDay(end) !== date ? ` → ${keep(dayLabel(lastDay(end)).replace(/ \d{4}$/, ''))}, ${keep(endOf(end))}` : ` – ${keep(endOf(end))}`) : ''}` });
 /** a section title in the body */
 const h2 = (t) => `<p style="margin:26px 0 8px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9a7a2c">${esc(t)}</p>`;
 /** the services, each with its price on the right */
@@ -158,14 +160,14 @@ export async function sendBookingMails(env, b) {
       await send(env, {
         to: env.NOTIFY_TO.split(',').map((x) => x.trim()),
         reply_to: c.email,
-        subject: `Nouveau RDV — ${c.firstName} ${c.lastName} — ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)}`,
+        subject: `Nouveau RDV — ${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''} — ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)}`,
         html: shell(
           // « réservé en ligne » (the site, a gift card, a Premium member), « pris par e-mail · acompte
           // payé en ligne », « pris à l’atelier · acompte réglé au TPE » (the space)
           CANALS[b.canal] ? `Nouveau rendez-vous pris ${CANALS[b.canal]}${b.mode === 'none' ? '' : b.mode === 'tpe' ? ' · acompte réglé au TPE' : ` · ${b.mode === 'full' ? 'payé' : 'acompte payé'} en ligne`}` : `Nouveau rendez-vous réservé en ligne${b.gift?.amount ? ' · carte cadeau' : ''}${b.member ? ' · membre Premium' : ''}`,
           `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">${rows([
             ['Quand', whenHtml(date, time, end)],
-            ['Client', esc(`${c.firstName} ${c.lastName}`)],
+            ['Client', esc(`${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''}`)],
             ['Téléphone', `<a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}" style="color:#111">${esc(c.phone)}</a>`],
             ['E-mail', `<a href="mailto:${esc(c.email)}" style="color:#111">${esc(c.email)}</a>`],
             ['Véhicule', esc(`${c.vehicle}${c.plate ? ` (${c.plate})` : ''}`)],
@@ -173,7 +175,7 @@ export async function sendBookingMails(env, b) {
             ...discountRows(q, b, true),
             ['Total', euros(q.total)],
             ['Carte cadeau', b.gift?.amount ? `${euros(b.gift.amount)} (carte ${esc(b.gift.code)})` : ''],
-            [b.mode === 'tpe' ? 'Réglé au TPE' : 'Payé en ligne', b.mode === 'none' || !(paid - (b.gift?.amount || 0) > 0) ? '' : gold(`${euros(paid - (b.gift?.amount || 0))} (${b.mode === 'tpe' ? 'acompte en CB à l’atelier' : b.mode === 'full' ? 'totalité' : 'acompte 30 %'})`)],
+            [b.mode === 'tpe' ? 'Réglé au TPE' : 'Payé en ligne', b.mode === 'none' || !(paid - (b.gift?.amount || 0) > 0) ? '' : gold(`${euros(paid - (b.gift?.amount || 0))} (${b.mode === 'tpe' ? 'acompte en CB à l’atelier' : b.mode === 'full' ? 'totalité' : depositName(q, paid)})`)],
             ['Reste à régler', due ? euros(due) : 'rien'],
             ['Nous a connus', c.source ? esc(c.source) : ''],
             ['Message', c.message ? esc(c.message) : ''],
@@ -200,7 +202,8 @@ ${services(q.items)}
 ${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], ['Carte cadeau', b.gift?.amount ? gold(euros(b.gift.amount)) : ''], [paidLabel(b.mode), b.mode === 'none' || !(paid - (b.gift?.amount || 0) > 0) ? '' : gold(euros(paid - (b.gift?.amount || 0)))], ['À régler à l’atelier', goldStrong(due ? euros(due) : 'rien'), true]], vatNote)}
 ${practical(c)}
 ${small('La teinte se choisit avec vous à l’atelier, le jour du rendez-vous. Prévoyez de déposer le véhicule à l’heure indiquée.')}
-${small(b.mode === 'none' ? `Un empêchement ? Prévenez-nous au plus vite au ${tel()}.` : `Un empêchement ? Prévenez-nous au moins ${R.cancelHours} h avant au ${tel()} : l’acompte vous est remboursé ou reporté. En dessous de ${R.cancelHours} h, il reste acquis à l’atelier (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>).`)}
+${small(b.mode === 'none' ? `Un empêchement ? Prévenez-nous au plus vite au ${tel()}.` : `${esc(R.depositRule)} Pour nous prévenir : ${tel()}. <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">Conditions de réservation</a>.`)}
+${small(`<span style="color:#3b3833">${esc(b.mode === 'none' ? R.lateRuleNoDeposit : R.lateRule)}</span>`)}
 ${small('Le rendez-vous est joint à cet e-mail : ouvrez le fichier pour l’ajouter à votre agenda.')}`
         ),
         attachments: [
@@ -227,7 +230,7 @@ export async function sendPaymentLink(env, b) {
   if (!env.RESEND_API_KEY) throw new Error('mail not set');
   const { q, c, date, time, end, due, mode, url, expires, note } = b;
   const until = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(expires)).replace(':', ' h ');
-  const what = mode === 'full' ? 'le règlement' : 'l’acompte de 30 %';
+  const what = mode === 'full' ? 'le règlement' : depositName(q, due) === 'acompte' ? `l’acompte de ${euros(due)}` : `l’${depositName(q, due).replace('acompte', 'acompte de')}`;
   await send(env, {
     to: [c.email],
     reply_to: B.email,
@@ -240,7 +243,9 @@ ${small(`Paiement sécurisé par Stripe. Le créneau vous est gardé jusqu’au 
 ${services(q.items)}
 ${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], [mode === 'full' ? 'À régler en ligne' : 'Acompte en ligne', euros(due)], ['À régler à l’atelier', goldStrong(q.total - due > 0 ? euros(q.total - due) : 'rien'), true]], vatNote)}
 ${practical(c)}
-${small(`L’acompte est remboursé ou reporté si vous prévenez au moins ${R.cancelHours} h avant le rendez-vous (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>).`)}`
+${small(`${esc(R.depositRule)} (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>)`)}
+${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}
+${small(`Réservation à distance : vous disposez d’un droit de rétractation de 14 jours à compter de votre paiement (articles L221-18 et suivants du Code de la consommation) ; en payant, vous demandez que la prestation soit réalisée à la date choisie. Détails et formulaire dans nos <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>.`)}`
     ),
   });
 }
@@ -289,7 +294,8 @@ ${services(q.items)}
 ${moneyBox([['À régler à l’atelier', goldStrong(due ? euros(due) : 'rien, tout est réglé'), true]])}
 ${practical(c, true)}
 ${small('Prévoyez de déposer le véhicule à l’heure indiquée. La teinte se choisit avec vous sur place.')}
-${small(`Un empêchement ou un retard ? Prévenez-nous au plus vite au <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${tel()}</a> ou en répondant à cet e-mail.`)}`
+${small(`Un empêchement ou un retard ? Prévenez-nous au plus vite au <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${tel()}</a> ou en répondant à cet e-mail.`)}
+${small(`<span style="color:#3b3833">${esc(paid > 0 ? R.lateRule : R.lateRuleNoDeposit)}</span>`)}`
     ),
   });
 }
@@ -463,7 +469,8 @@ export async function sendQuoteMails(env, q) {
  * reply from the workshop's Gmail passed on by the relay): from contact@, answers back into the
  * discussion, the accept button while the quote is open, a reminder of the request below.
  * r: the request with its client (first, last, email); x: { text, files [{ filename, content }],
- * acceptUrl, bcc, refs (the client's own Message-IDs: the answer joins their conversation) }
+ * acceptUrl, bookable (the client books its slot from the link: the button says so), bcc, refs
+ * (the client's own Message-IDs: the answer joins their conversation) }
  */
 export async function sendToClient(env, r, x) {
   const files = x.files || [];
@@ -471,8 +478,8 @@ export async function sendToClient(env, r, x) {
   const accept = x.acceptUrl
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px;background:#0b0c0f;border:1px solid #e9cd82;border-radius:14px"><tr><td style="padding:18px 20px">
 <p style="margin:0 0 4px;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.14em">VOTRE DEVIS${amount ? ` · ${esc(amount)}` : ''}</p>
-<p style="margin:0 0 14px;color:#ffffff;font-size:16px;line-height:1.45">Ce devis vous convient ? Un clic suffit : nous vous appelons ensuite pour fixer la date.</p>
-<a href="${esc(x.acceptUrl)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:999px">J’accepte ce devis</a></td></tr></table>`
+<p style="margin:0 0 14px;color:#ffffff;font-size:16px;line-height:1.45">${x.bookable ? 'Ce devis vous convient ? Choisissez votre rendez-vous dans notre agenda et réglez l’acompte en ligne : il est confirmé tout de suite.' : 'Ce devis vous convient ? Un clic suffit : nous vous appelons ensuite pour fixer la date.'}</p>
+<a href="${esc(x.acceptUrl)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:999px">${x.bookable ? 'J’accepte et je choisis mon rendez-vous' : 'J’accepte ce devis'}</a></td></tr></table>`
     : '';
   const recap = `${dateFr(r.at)} : ${[r.vehicle, r.services].filter(Boolean).join(' · ')}`;
   return send(env, {
@@ -488,7 +495,7 @@ export async function sendToClient(env, r, x) {
 <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#6b6b6b">Une question ? Répondez simplement à cet e-mail, ou appelez le <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${esc(B.phone)}</a>.</p>
 <p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #eee;font-size:12px;line-height:1.5;color:#8a8a8a">Votre demande du ${esc(recap)}</p>`
     ),
-    text: `${x.text}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n` : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
+    text: `${x.text}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? (x.bookable ? `Ce devis vous convient ? Choisissez votre rendez-vous et réglez l’acompte en ligne : ${x.acceptUrl}\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
     attachments: files.map((f) => ({ filename: f.filename, content: f.content })),
   });
 }
@@ -825,7 +832,8 @@ export async function sendBookingMoved(env, b) {
 ${b.items?.length ? services(b.items) : ''}
 ${moneyBox([['Total', euros(Number(b.total) || 0)], ['Déjà réglé', b.paid ? gold(euros(b.paid)) : ''], ['À régler à l’atelier', goldStrong(due ? euros(due) : 'rien'), true]], vatNote)}
 ${practical(c)}
-${small(`Un empêchement ? Prévenez-nous au plus vite au ${tel()} ou en répondant à cet e-mail.`)}`
+${small(`Un empêchement ? Prévenez-nous au plus vite au ${tel()} ou en répondant à cet e-mail.`)}
+${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}`
     ),
   });
 }
@@ -840,7 +848,7 @@ export async function sendBookingCancelled(env, b) {
     refund: `Votre acompte de ${euros(paid)} vous est remboursé sur votre carte : comptez quelques jours selon votre banque.`,
     refundHand: `Votre acompte de ${euros(paid)} vous est remboursé directement par l’atelier.`,
     report: `Votre acompte de ${euros(paid)} est conservé : il sera déduit de votre prochain rendez-vous.`,
-    keep: `Comme l’annulation intervient moins de ${R.cancelHours} h avant le rendez-vous, l’acompte de ${euros(paid)} reste acquis à l’atelier, selon nos conditions de réservation.`,
+    keep: `Comme prévu dans nos conditions de réservation, l’acompte de ${euros(paid)} reste acquis à l’atelier.`,
   }[b.deposit] || '';
   return send(env, {
     to: [c.email],

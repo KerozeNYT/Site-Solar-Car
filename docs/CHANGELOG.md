@@ -1,5 +1,118 @@
 # Journal des changements
 
+## Audit de l'atelier, 2e lot : les pages de tous les jours plus courtes (23 novembre 2026)
+
+- **Nouveau RDV** : intro d'une ligne ; « Rendez-vous pris… » reprend le dernier choix de l'appareil ;
+  un client choisi se résume en une carte (nom, téléphone, e-mail, « Modifier la fiche ») au lieu de
+  8 champs ; une seule ligne « Autre prestation » et « + Ajouter une prestation » ; la couleur du film
+  irisé n'apparaît qu'avec un pare-brise ; sur téléphone, une barre en bas avec le **total** et
+  **« Enregistrer »** toujours à portée de pouce.
+- **Page d'un devis sur téléphone** : la discussion et « Répondre » d'abord, le reste ensuite ; un
+  bouton **« Appeler »** en haut.
+- **Fiche client** : « Appeler », « SMS », « Nouveau RDV », « Nouveau devis » en haut, puis les RDV et
+  les devis ; le formulaire de la fiche est replié (« Modifier la fiche »).
+- **Fichier clients** : la recherche en premier ; filtres, import et export repliés ; numéros sur une
+  ligne.
+- **Idées et scripts** : chaque idée repliée (titre et accroche), « Script, plans à filmer, légende »
+  à ouvrir : la page passe de 18 000 à 8 000 px.
+- **Rédiger le devis** : la première ligne reprend la demande et le prix déjà donné.
+- Accueil : les montants du mois une seule fois (plus de deux « reste à encaisser » différents).
+
+## Audit de l'atelier, 1er lot : bugs et gestes du quotidien (23 novembre 2026)
+
+- **Encaisser en un geste** depuis « Ma journée » et l'accueil (« En ce moment ») : « Encaisser 224 € »
+  ouvre 4 gros boutons (Carte (TPE), Espèces, Virement, Chèque), avec « Et la voiture est rendue »
+  (coché quand elle est prête) ; on revient sur la journée. « Autre montant, carte cadeau… » mène à
+  la fiche du RDV.
+- **L'étape suivante ressort** (Arrivé → En cours → Prêt → Rendu) en doré ; « En ce moment » sur
+  l'accueil a ses étapes et son bouton « Encaisser », comme l'écran du bureau.
+- **Les RDV écrits directement dans Google Agenda** apparaissent aussi dans « Ma journée », l'agenda,
+  l'écran du bureau et la liste des RDV (avant : seulement sur l'accueil).
+- Le créneau choisi dans « Nouveau RDV » est lisible (doré) ; les messages (« 224 € encaissés ·
+  Carte (TPE) — tout est réglé. ») ne se coupent plus en colonnes.
+- Boutons d'au moins 44 px de haut sur téléphone et tablette ; les pages s'affichent sans
+  animation de glissement.
+- Accueil : le nom du client ouvre son RDV ; « 2 RDV aujourd'hui » ouvre « Ma journée ».
+- Statistiques et Fiche Google : un bouton « ‹ Atelier » pour revenir (l'appli installée n'a pas de
+  bouton retour) ; barre de gauche : « Plus d'outils ».
+- Textes techniques retirés (Gmail, médiateur) ; l'écran du bureau ne déborde plus.
+
+## Garder une voiture plusieurs jours : « 2 jours », « 3 jours »… (23 novembre 2026)
+
+- Dans « Durée » (autres prestations de « Nouveau RDV », réservation en ligne d'un prix convenu) :
+  après « 8 h (1 journée) », **« 2 jours », « 3 jours », « 4 jours », « 5 jours »**. Ce sont des jours
+  ouvrés de 8 h à 17 h, à partir du jour et de l'heure choisis ; le week-end et les jours fériés
+  sont sautés (un jeudi pour 3 jours : jeudi, vendredi, lundi jusqu'à 17 h).
+- L'agenda est bloqué sur toute la période (plus de créneau en ligne ces jours-là), la voiture
+  apparaît chaque jour dans « Ma journée », l'écran du bureau et l'accueil avec « jour 2/3 », et
+  l'e-mail du client indique « 8 h 00 → lundi 7 décembre, 17 h 00 ».
+- Les durées de 8 h 15 à 10 h, qui ne tenaient pas dans une journée, sont retirées de la liste.
+
+## Nouveau RDV : l'acompte au choix ; « Durée » pour les autres prestations (23 novembre 2026)
+
+- Paiement **« Acompte en ligne »** : sous le choix, **« 30 % du total »** (calculé tout seul) ou
+  **« Montant au choix »** (on tape la somme, au moins 1 €). Le récapitulatif, le lien Stripe et
+  l'e-mail au client prennent ce montant (« Régler 100 € et confirmer »).
+- **Autres prestations** : la case « Min. » devient une liste **« Durée »** (15 min à 10 h, « 1 h 30 »…),
+  avec des titres de colonnes sur ordinateur (Prestation, Libellé, Prix, Durée). La durée sert à
+  trouver un créneau assez long dans l'agenda. Sur téléphone, prix et durée côte à côte.
+
+## Prix convenu sans devis rédigé : le client réserve son créneau et paie l'acompte (23 novembre 2026)
+
+- Dans la réponse à une demande de devis, avec un **montant** et le bouton « J'accepte ce devis » :
+  nouveau cadre **« Le client réserve en ligne »** (prestation convenue, durée du rendez-vous devinée
+  d'après la demande, acompte facultatif, 30 % si vide). Le client qui accepte voit la prestation et
+  le prix, choisit son créneau dans l'agenda (de la bonne durée) et paie l'acompte : le rendez-vous
+  est confirmé, la demande passe en « Validé », sans appel.
+- Pour une demande déjà envoyée (ou déjà acceptée) : carte **« Réservation en ligne »** sur la page du
+  devis, pour l'ouvrir sans renvoyer d'e-mail, avec **« Copier le lien »** et **« Par SMS »** ; elle se
+  modifie ou se retire. Un devis rédigé et envoyé garde la main (ses lignes).
+- Dans l'e-mail du client, quand il peut réserver en ligne (prix convenu ou devis rédigé), le bouton
+  devient **« J'accepte et je choisis mon rendez-vous »**, avec « Choisissez votre rendez-vous dans
+  notre agenda et réglez l'acompte en ligne : il est confirmé tout de suite » (validé sur un e-mail
+  test). Sans réservation en ligne : « J'accepte ce devis », l'atelier rappelle.
+
+## « Masquer les chiffres » : le mode discret devant les clients (23 novembre 2026)
+
+- Un bouton **œil** en haut de chaque page (téléphone), tout en haut de la barre de gauche
+  (ordinateur, tablette : « Masquer les chiffres », au-dessus de la recherche) et sur l'écran du
+  bureau : touché, **tous les montants en euros sont remplacés par •••**, sans rien laisser deviner,
+  pas même le nombre de chiffres (chiffre du mois, encaissé,
+  caisse du jour, montants des RDV, des devis, des clients…), sur toutes les pages, jusqu'à ce qu'on le
+  touche à nouveau. Le réglage est gardé sur l'appareil (le téléphone et l'écran du bureau se règlent
+  chacun) et s'applique avant l'affichage de la page : aucun montant n'apparaît, même un instant.
+
+## Devis : l'acompte choisi devis par devis (23 novembre 2026)
+
+- Dans l'éditeur de devis, **« Acompte à la réservation »** : en % ou en €, avec le montant calculé en
+  direct (« le client règle 150 €, reste 250 € à l'atelier »). Laissé vide : 30 % comme d'habitude ;
+  au moins 1 €, jamais plus que le total.
+- Le montant choisi est repris partout : l'aperçu, le PDF, le message pré-rédigé (« un acompte de
+  150 € » ou « de 50 % (200 €) »), la page du devis en ligne, et le paiement Stripe quand le client
+  réserve son créneau depuis le devis. Les e-mails et l'agenda disent alors « acompte » sans « 30 % ».
+
+## Réseaux sociaux : calendrier éditorial ; menu « + » rangé (23 novembre 2026)
+
+- **Menu « + » raccourci** à 5 entrées (RDV, devis, client, dépôt, idée de vidéo) et « Tout le reste » ;
+  la page « Plus » est rangée par thème (Clients et partenaires, Argent, Visibilité, Outils).
+- **Onglet « Réseaux sociaux »** pour le rythme de 3 vidéos par jour aux meilleurs horaires (10 h la
+  transformation, 12 h le conseil ou le jeu, 18 h l'atelier) :
+  - **calendrier des 14 jours** : un point par créneau (or en préparation, vert programmé, vert pâle
+    publié, vide), le détail du jour avec ses vidéos et ses stories ; les vidéos se programment toujours
+    dans Metricool (bouton direct), sans liaison automatique (l'API Metricool demande l'offre Advanced) ;
+  - **chaque créneau vide propose une idée** du bon thème, pas déjà prise dans la semaine : « Planifier
+    cette idée » la met au calendrier avec son script plan par plan et sa légende (hashtags compris) ;
+  - **« À filmer aujourd'hui »** : pour chaque voiture du jour, les plans à prendre selon la prestation
+    (vitres, feux, phares, detailing…), avec le rappel de l'accord du client et de la plaque cachée ;
+  - **idées et scripts** : 33 idées (transformations, satisfaisant, conseils, jeux, coulisses, offres),
+    chacune avec son accroche des 2 premières secondes, son déroulé, ses plans et sa légende à copier ;
+    « Ce qui marche en ce moment » : les règles et formats qui marchent sur les réels ;
+  - **fiche d'un contenu** : jour, créneau, format (réel, story, publication, carrousel), où il en est
+    (idée → à tourner → tourné → monté → programmé → publié), script, légende, lien Drive ;
+  - **réglages** : le lien du dossier Drive des rushs (les derniers fichiers s'affichent une fois le
+    dossier partagé avec le compte de service), le nombre de vidéos par jour.
+- **Accueil** : carte « Réseaux du jour » (les 3 vidéos du jour et les voitures à filmer).
+
 ## Pros : deux formules, Revente et Apporteur ; véhicules vendus ; RDV venus des réseaux (22 novembre 2026)
 
 - **Formule Revente** (inchangée) : le code pro PRO-… donne −10 % (−15 % dès le 11e véhicule du mois)
@@ -20,13 +133,50 @@
   comme **client** (pas prospect), depuis sa date de première visite si le fichier la donne ; la
   première liste importée est passée en clients. Sur la fiche d'un prospect : « Passer en client ».
 - **Rédiger un devis dans l'app** : « Nouveau devis » en haut de l'onglet Devis et dans le menu « + »
-  (client du fichier trouvé par son nom, un pro, ou un nouveau client), depuis une demande de devis
-  (« Rédiger le devis ») ou une fiche client (« Rédiger un devis ») : prestations du catalogue (prix publics remplis tout seuls) ou
+  (client du fichier trouvé par son nom, un pro, ou un nouveau client ; « Un particulier » ou « Un
+  professionnel » : société, SIRET et adresse à part, le PDF au nom de la société « à l'attention
+  de » son contact, la fiche client passée en « Professionnel »), depuis une demande de devis
+  (« Rédiger le devis ») ou une fiche client (« Nouveau devis », à côté de « Nouveau RDV ») : prestations du catalogue (prix publics remplis tout seuls) ou
   écrites à la main, quantités, remise en % ou en €, durée, remarque ; total en direct ; « Voir le
   PDF » (booking/devis.js, numéro D-AAAAMM-NNNN, mentions légales) ; « Envoyer » : le même e-mail
   que les réponses aux devis, PDF joint, bouton « J'accepte ce devis » ; la demande passe en « Devis
   envoyé » avec son montant. Le brouillon se garde. La ligne « Médiateur : à compléter » n'apparaît
   plus sur les PDF (rappel dans l'app tant qu'il n'est pas choisi).
+- **Devis accepté → le client réserve seul** : le bouton « J'accepte ce devis » ouvre la page du
+  devis (www.solarcar37.fr/devis/) avec ses lignes, sa remise, son total ; « Choisir mon rendez-vous »
+  montre les créneaux libres pour la durée du devis, puis les conditions et le paiement de l'acompte
+  sur Stripe : le rendez-vous est confirmé au paiement, le devis passe en « Validé » (canal « Devis
+  en ligne »). « Accepter sans réserver » reste possible (l'atelier rappelle).
+- **Livre des recettes** (Plus → Livre des recettes) : chaque encaissement dans l'ordre (acomptes en
+  ligne, TPE, espèces, chèque, virement, paiements en ligne après coup, cartes cadeaux vendues,
+  adhésions Premium, remboursements en négatif ; jamais une carte cadeau dépensée ni un crédit pro),
+  par mois ou par année, totaux par mode, chiffre encaissé depuis le 1er janvier, export Excel.
+- **Sauvegarde** : chaque 1er du mois, un e-mail à l'atelier avec le livre des recettes du mois
+  passé, le cumul de l'année et une sauvegarde (clients, rendez-vous, devis) en fichiers Excel ; un
+  bouton « M'envoyer la sauvegarde maintenant ».
+- **Paiements Stripe** (Plus → Paiements Stripe) : disponible et en attente sur Stripe, calendrier
+  des virements vers la banque (quotidien, délai ; manuel, hebdo, mensuel signalés), informations
+  que Stripe attend, derniers paiements (disponibles le…) et derniers virements (arrivés le…).
+- **Rétractation** : l'e-mail du lien de paiement (réservation par téléphone ou e-mail) rappelle le
+  droit de rétractation de 14 jours ; les conditions de réservation ont le formulaire type.
+- **Acompte et ponctualité** : l'acompte réserve le créneau et n'est pas remboursé ; prévenu au moins
+  72 h avant, le rendez-vous est déplacé et l'acompte conservé pour la nouvelle date ; au-delà de
+  15 minutes de retard sans prévenir, le rendez-vous peut être annulé, l'acompte conservé. Sur le
+  site (conditions, case à cocher), les devis PDF, les e-mails de rendez-vous (confirmation, lien de
+  paiement, déplacement, réservation pro) et l'annulation à l'atelier (« Reporté » coché d'office à
+  plus de 72 h, « Conservé » sinon).
+- **Devis** : adresse en champs (adresse, complément, code postal, ville) ; message au client
+  pré-rédigé à partir des prestations, chaleureux (film nanocéramique Beluga, garantie à vie, teinte
+  choisie ensemble…), « Rédiger le message pour moi », et réécrit tant qu'il n'est pas retouché.
+- **Aperçu du devis avant l'envoi** : « Voir le devis avant l'envoi » montre l'e-mail et le devis
+  (en page, lisible sur téléphone) tels que le client les recevra ; « Envoyer » ou « Modifier ».
+- **Société d'un client pro** : champ « Société » sur la fiche client ; « Nouveau RDV » et « Nouveau
+  devis » : « Un particulier » / « Un professionnel » ; le nom du contact sans « (Société) » ; la
+  société dans l'agenda Google, « Ma journée », la fiche RDV, l'e-mail « Nouveau RDV » ; les
+  réservations depuis l'espace pro aussi.
+- **Téléphone** : plus d'espace en bas des pages (rien caché sous la barre du bas) ; les choix à
+  cocher ne font plus déborder la page (Nouveau RDV, devis) ; en-tête de « Ma journée » qui passe
+  à la ligne.
 - **Client pro sans formule** : sur la fiche d'un pro, aucune formule cochée = client pro uniquement
   (une société qui fait son propre véhicule) : prix public, pas de code, pas d'espace partenaire ni
   de dossier ; « Nouveau RDV » prérempli avec sa société.

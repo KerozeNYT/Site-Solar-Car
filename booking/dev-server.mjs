@@ -85,7 +85,7 @@ http
       return res.writeHead(303, { location: s.cancel_url || '/' }).end();
     }
     // the binary files the worker bundles (fonts, logo, icons): read from the disk here (Node cannot import them)
-    const files = { '/stats/f/geist.woff2': ['node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', 'font/woff2'], '/stats/f/geist-mono.woff2': ['node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2', 'font/woff2'], '/stats/f/serif.woff2': ['node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2', 'font/woff2'], '/atelier/logo.webp': ['booking/assets/logo-clair-400.webp', 'image/webp'], '/atelier/logo.png': ['booking/assets/logo-clair-280.png', 'image/png'], '/atelier/icone-512.png': ['booking/assets/icone-512.png', 'image/png'], '/atelier/icone-180.png': ['booking/assets/icone-180.png', 'image/png'] };
+    const files = { '/stats/f/geist.woff2': ['node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', 'font/woff2'], '/stats/f/geist-mono.woff2': ['node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2', 'font/woff2'], '/stats/f/serif.woff2': ['node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2', 'font/woff2'], '/atelier/logo.webp': ['booking/assets/logo-clair-400.webp', 'image/webp'], '/atelier/logo.png': ['booking/assets/logo-clair-280.png', 'image/png'], '/atelier/logo-sombre.png': ['booking/assets/logo-sombre-800.png', 'image/png'], '/atelier/icone-512.png': ['booking/assets/icone-512.png', 'image/png'], '/atelier/icone-180.png': ['booking/assets/icone-180.png', 'image/png'] };
     if (files[url.pathname]) return res.writeHead(200, { 'content-type': files[url.pathname][1] }).end(fs.readFileSync(new URL(`../${files[url.pathname][0]}`, import.meta.url)));
     // an e-mail « received » by the quote discussions' address: POST the raw message here
     if (url.pathname === '/dev/mail-in' && req.method === 'POST') {
@@ -194,5 +194,12 @@ async function fillDemo() {
   const sold = await db(env, 'gift/create', { now: now - 20 * D, amount: 250, paid: 250, look: 'carbone', toName: 'Karim', sender: 'Sofia', delivery: 'moi', buyer: { firstName: 'Sofia', lastName: 'Haddad', email: 'sofia@example.com' }, source: 'atelier', note: 'payée par carte au comptoir' });
   await db(env, 'gift/use', { now: now - 6 * D, code: sold.row.code, amount: 120, ref: 'demo-use', by: 'Karim', where: 'à l’atelier' });
   await db(env, 'promo/save', { now, code: 'VIP-HIVER', label: 'Offre membres hiver', percent: 20, starts: day, ends: addDays(day, 20), members: true });
+  // « Réseaux »: the videos of today and tomorrow, at every step
+  const item = (date, slot, format, status, title) => db(env, 'social/item/save', { now, item: { date, slot, format, status, title } });
+  await item(day, '10:00', 'reel', 'publie', 'BMW E36 : les vitres teintées en 60 secondes');
+  await item(day, '12:00', 'reel', 'programme', 'Quiz : 5 %, 20 % ou 35 % ? Devine la teinte');
+  await item(day, '18:00', 'reel', 'monte', 'Audi TT : le reflet parfait sur la lunette');
+  await item(day, '', 'story', 'idee', 'La voiture du jour');
+  await item(addDays(day, 1), '10:00', 'reel', 'tourne', 'Nissan Z : avant / après');
   console.log('demo: quotes, an appointment now, the next ones, Premium members, gift cards');
 }

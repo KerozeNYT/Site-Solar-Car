@@ -123,9 +123,16 @@ export async function devisPdf(d, opts = {}) {
     [String(B.legalForm || '').replace(/ — /g, ', '), font, 8.5, DIM],
   ].filter(Boolean);
   const c = d.client || {};
+  // a company: its name, then who it is for, its SIRET
   const them = [
-    [c.name || 'Client', bold, 10.5, INK],
-    ...wrap(c.address || '', 9, colW - 28).filter(Boolean).map((l) => [l, font, 9, INK]),
+    ...(c.company
+      ? [[c.company, bold, 10.5, INK], c.name && c.name !== c.company ? [`À l’attention de ${c.name}`, font, 9, INK] : null, c.siret ? [`SIRET ${c.siret}`, font, 8.5, DIM] : null]
+      : [[c.name || 'Client', bold, 10.5, INK]]),
+    ...String(c.address || '')
+      .split('\n')
+      .flatMap((part) => wrap(part, 9, colW - 28))
+      .filter(Boolean)
+      .map((l) => [l, font, 9, INK]),
     c.phone ? [c.phone, font, 9, INK] : null,
     c.email ? [c.email, font, 9, INK] : null,
     d.vehicle ? [`Véhicule : ${d.vehicle}${d.plate ? ` · ${d.plate}` : ''}`, bold, 9, INK] : null,
@@ -186,7 +193,9 @@ export async function devisPdf(d, opts = {}) {
   sum = Math.round(sum * 100) / 100;
   const off = Math.min(sum, Math.max(0, Number(d.discount?.amount) || 0));
   const total = Math.round((sum - off) * 100) / 100;
-  const deposit = Math.round(total * R.depositRate * 100) / 100;
+  // the deposit chosen on the quote (an amount, a percentage), else the usual 30 %
+  const deposit = d.deposit != null ? Math.min(total, Math.max(0, Math.round(Number(d.deposit) * 100) / 100)) : Math.round(total * R.depositRate * 100) / 100;
+  const depositPct = d.deposit != null ? d.depositPct : Math.round(R.depositRate * 100);
 
   // ---------------------------------------------------------------- the totals
   y -= 14;
@@ -209,7 +218,7 @@ export async function devisPdf(d, opts = {}) {
   let ly = y - 6;
   const side = [
     d.minutes ? `Durée estimée de la prestation : ${duration(d.minutes)}.` : '',
-    `Acompte à la réservation : ${Math.round(R.depositRate * 100)} %, soit ${money(deposit)}. Le solde, ${money(total - deposit)}, se règle à l’atelier à la fin de la prestation.`,
+    `Acompte à la réservation : ${depositPct != null ? `${String(depositPct).replace('.', ',')} %, soit ${money(deposit)}` : money(deposit)}. Le solde, ${money(total - deposit)}, se règle à l’atelier à la fin de la prestation.`,
   ].filter(Boolean);
   for (const p of side) {
     for (const l of wrap(p, 8.8, leftW)) {
@@ -230,7 +239,7 @@ export async function devisPdf(d, opts = {}) {
     'Date d’exécution : le jour du rendez-vous, fixé ensemble à l’acceptation du devis. Réservation et acompte en ligne, par téléphone ou à l’atelier.',
     d.items?.some((i) => /teint|pare-brise|film/i.test(`${i.label} ${i.detail || ''}`)) ? 'La teinte se choisit avec vous à l’atelier, dans le respect de la réglementation (pare-brise et vitres avant : 70 % de transmission lumineuse au minimum).' : '',
     d.note || '',
-    `Acompte : remboursé ou reporté en cas d’annulation au moins ${R.cancelHours} h avant le rendez-vous, acquis à l’atelier en deçà (conditions de réservation sur ${String(B.siteUrl).replace(/^https?:\/\//, '')}).`,
+    `Acompte : il réserve le créneau et n’est pas remboursable ; il est conservé pour une nouvelle date si vous prévenez au moins ${R.moveHours} h avant. Un retard ? Prévenez-nous simplement : sans nouvelles au-delà de ${R.lateMinutes} minutes, le rendez-vous ne pourra pas être maintenu et l’acompte sera conservé (conditions de réservation sur ${String(B.siteUrl).replace(/^https?:\/\//, '')}).`,
     ins ? `Assurance responsabilité civile professionnelle : ${ins.name}, ${ins.where} — couverture : ${ins.area}.` : '',
     // (not chosen yet: said in the space, never « à compléter » on a quote a client receives)
     B.mediator ? `Médiateur de la consommation : ${B.mediator}.` : '',

@@ -31,6 +31,12 @@ async function call(env, method, path, params) {
 export const createSession = (env, params) => call(env, 'POST', '/checkout/sessions', params);
 export const getSession = (env, id) => call(env, 'GET', `/checkout/sessions/${encodeURIComponent(id)}`);
 export const expireSession = (env, id) => call(env, 'POST', `/checkout/sessions/${encodeURIComponent(id)}/expire`, {});
+/** the account's money (« Paiements Stripe » of the space): the balance, the payments and when
+ *  they become available, the payouts to the bank, the account's payout schedule */
+export const getBalance = (env) => call(env, 'GET', '/balance');
+export const getBalanceTransactions = (env, limit = 15) => call(env, 'GET', `/balance_transactions?limit=${limit}`);
+export const getPayouts = (env, limit = 10) => call(env, 'GET', `/payouts?limit=${limit}`);
+export const getAccount = (env) => call(env, 'GET', '/account');
 /** a payment given back (an appointment cancelled in time): { payment_intent, amount (cents) } */
 export const refund = (env, params) => call(env, 'POST', '/refunds', params);
 

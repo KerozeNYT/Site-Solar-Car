@@ -1850,7 +1850,7 @@ export function reservationPage(ctx) {
             <label class="pick pick--big"><input type="radio" name="mode" value="deposit" checked><span class="pick__body"><b>Acompte de 30 % : <span data-pay-deposit></span></b><small data-mode-note="deposit">Le reste, <span data-pay-rest></span>, se règle à l’atelier</small><small class="pick__gift" data-gift-note="deposit" hidden></small></span></label>
             <label class="pick pick--big"><input type="radio" name="mode" value="full"><span class="pick__body"><b>Totalité : <span data-pay-total></span></b><small data-mode-note="full">Plus rien à régler le jour du rendez-vous</small><small class="pick__gift" data-gift-note="full" hidden></small></span></label>
           </div>
-          <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : acompte remboursé si j’annule au moins ${R.cancelHours} h avant le rendez-vous.</span></label>
+          <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${R.moveHours} h avant  ; en cas de retard, je préviens l’atelier (sans nouvelles au-delà de ${R.lateMinutes} minutes, le rendez-vous ne peut pas être maintenu).</span></label>
           <label class="check" data-early hidden><input type="checkbox" name="early"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <p class="form__summary" role="alert" data-error hidden></p>
           <button class="btn btn--primary btn--lg booking__pay" type="submit" disabled data-pay>Payer <span data-pay-amount></span></button>
@@ -1900,7 +1900,21 @@ export function quoteAcceptPage(ctx) {
       <noscript><p class="lead">Pour accepter votre devis ici, activez JavaScript ; ou répondez simplement à notre e-mail${b.phone ? `, ou appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}.</p></noscript>
       <div class="booking-done__card" data-qa-card hidden>
         <ul class="booking__items" data-qa-items></ul>
-        <div class="ctas"><button class="btn btn--primary" type="button" data-qa-accept hidden>J’accepte ce devis</button></div>
+        <div class="ctas"><button class="btn btn--primary" type="button" data-qa-book hidden>Choisir mon rendez-vous</button><button class="btn btn--primary" type="button" data-qa-accept hidden>J’accepte ce devis</button></div>
+        <p class="qa-alt" data-qa-alt hidden><button class="link-btn" type="button" data-qa-accept-only>Accepter sans réserver maintenant : l’atelier vous appelle pour fixer la date</button></p>
+      </div>
+      <div class="booking-done__card qa-slots" data-qa-slots hidden>
+        <h2>Choisissez votre rendez-vous</h2>
+        <p class="dim" data-qa-slots-lead>Chargement des créneaux libres…</p>
+        <div data-qa-days></div>
+        <p><button class="link-btn" type="button" data-qa-more hidden>Voir d’autres dates</button></p>
+        <div data-qa-pay hidden>
+          <p class="qa-chosen" data-qa-chosen></p>
+          <label class="check"><input type="checkbox" data-qa-terms> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${ctx.booking?.bookingRules?.moveHours || 72} h avant ; en cas de retard, je préviens l’atelier.</span></label>
+          <label class="check" data-qa-early hidden><input type="checkbox"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
+          <div class="ctas"><button class="btn btn--primary" type="button" data-qa-go>Payer l’acompte</button></div>
+          <p class="dim" data-qa-msg role="alert"></p>
+        </div>
       </div>
       <p>Une question ? ${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}${b.phone && b.email ? ' · ' : ''}${b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}</p>
     </div>
@@ -1946,13 +1960,21 @@ export function bookingTermsPage(ctx) {
       <p>À la réservation, vous réglez soit un acompte de ${pct} % du prix total, soit la totalité. Le solde éventuel se règle à l’atelier le jour du rendez-vous. Le paiement en ligne est traité par Stripe ; ${esc(b.name)} n’a jamais accès à vos données bancaires. Un reçu vous est envoyé par e-mail.</p>
       <h2>Annulation et report</h2>
       <ul>
-        <li>Annulation ou report <strong>au moins ${R.cancelHours} heures avant</strong> le rendez-vous : l’acompte (ou le paiement complet) vous est intégralement remboursé, ou reporté sur la nouvelle date.</li>
-        <li>Annulation <strong>moins de ${R.cancelHours} heures avant</strong> le rendez-vous, ou absence sans prévenir : l’acompte reste acquis à l’atelier, qui avait bloqué ce créneau pour vous ; le reste d’un paiement complet vous est remboursé.</li>
+        <li>Votre acompte réserve votre créneau : <strong>il n’est pas remboursable</strong>.</li>
+        <li>Un empêchement ? Prévenez-nous <strong>au moins ${R.moveHours} heures avant</strong> le rendez-vous : nous choisissons ensemble une nouvelle date, et votre acompte (ou votre paiement complet) est conservé pour ce nouveau rendez-vous.</li>
+        <li>Annulation à moins de ${R.moveHours} heures du rendez-vous, ou absence sans prévenir : l’acompte reste acquis à l’atelier, qui avait bloqué ce créneau pour vous ; le reste d’un paiement complet vous est remboursé.</li>
+        <li><strong>Ponctualité</strong> : votre créneau vous est réservé, et un autre client arrive souvent juste après vous. Un imprévu, un bouchon ? Ça arrive à tout le monde : prévenez-nous simplement par téléphone ou par message, et nous nous organisons. Sans nouvelles de votre part au-delà de ${R.lateMinutes} minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous, et l’acompte sera conservé.</li>
+        <li>Ces règles s’appliquent sous réserve du droit de rétractation d’une réservation faite en ligne (ci-dessous).</li>
         <li>Si l’atelier doit annuler ou déplacer votre rendez-vous, vous choisissez une nouvelle date ou le remboursement intégral.</li>
       </ul>
       <p>Pour annuler ou déplacer un rendez-vous : ${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}${b.phone && b.email ? ' ou ' : ''}${b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}.</p>
       <h2>Droit de rétractation</h2>
       <p>Une réservation faite en ligne vous donne un délai de rétractation de 14 jours à compter de sa confirmation (articles L221-18 et suivants du Code de la consommation). Pendant ce délai, vous pouvez annuler sans motif et être intégralement remboursé. Si votre rendez-vous a lieu avant la fin de ce délai, vous demandez expressément, lors de la réservation, que la prestation soit réalisée à la date choisie ; une fois la prestation entièrement réalisée, vous ne pouvez plus exercer ce droit (article L221-28).</p>
+      <p>Pour vous rétracter, envoyez-nous une déclaration claire${b.email ? ` à <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''} (vous pouvez utiliser le modèle ci-dessous, sans obligation). Nous vous remboursons dans les 14 jours, par le même moyen de paiement.</p>
+      <div class="note"><p><strong>Formulaire de rétractation</strong> (à compléter et renvoyer uniquement si vous souhaitez vous rétracter)</p>
+      <p>À l’attention de ${esc(b.name)}${b.legalName ? `, ${esc(b.legalName)}` : ''}, ${esc(b.address.street)}, ${esc(b.address.postalCode)} ${esc(b.address.city)}${b.email ? `, ${esc(b.email)}` : ''} :<br>
+      Je vous notifie par la présente ma rétractation du contrat portant sur la prestation de services ci-dessous :<br>
+      Réservé le : …<br>Nom du client : …<br>Adresse du client : …<br>Signature du client (uniquement en cas de notification du présent formulaire sur papier) : …<br>Date : …</p></div>
       <h2>Réglementation</h2>
       <p>À l’avant, la loi impose qu’au moins 70 % de la lumière traverse le vitrage complet, film compris : l’atelier pose à l’avant uniquement des films qui respectent cette règle. Voir <a href="/vitres-teintees/#loi-vitres-teintees">ce que dit la loi sur les vitres teintées</a>.</p>
       <h2>Parrainage</h2>

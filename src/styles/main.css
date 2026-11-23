@@ -5702,6 +5702,31 @@ button.cal__day.is-on {
   color: var(--text-3);
   font-size: 0.8rem;
 }
+/* the quote page: booked from the quote (src/js/quote-accept.js) */
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.qa-alt {
+  margin: 14px 0 0;
+  font-size: 0.92rem;
+}
+.qa-slots h2 {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+}
+.qa-chosen {
+  margin: 18px 0 10px;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
 .booking-done__card {
   margin: 22px 0;
   padding: clamp(18px, 2.4vw, 26px);

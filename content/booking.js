@@ -41,9 +41,16 @@ export const bookingRules = {
   // the summer books in the winter)
   noticeHours: 48,
   horizonDays: 186,
-  // deposit: 30 % of the total, or the total; refunded if cancelled at least 72 h (3 days) before
+  // deposit: 30 % of the total, or the total; never refunded (23 November 2026), but carried to a
+  // new date when the client warns at least 72 h before; the 14-day withdrawal of an online booking
   depositRate: 0.3,
-  cancelHours: 72,
+  moveHours: 72,
+  // late beyond 15 minutes without warning: the appointment may be cancelled, the deposit kept
+  lateMinutes: 15,
+  /** the deposit's rule and the lateness one, in the words of the site, the e-mails, the quotes */
+  depositRule: 'Votre acompte réserve votre créneau rien que pour vous. Un empêchement ? Aucun souci si vous nous prévenez au moins 72 h avant : on choisit ensemble une nouvelle date, et votre acompte est conservé. En cas d’absence ou d’annulation de dernière minute, il ne peut pas être remboursé.',
+  lateRule: 'Un petit mot sur l’horaire : votre créneau vous est réservé, et un autre client arrive souvent juste après vous. Un imprévu, un bouchon ? Ça arrive à tout le monde : passez-nous simplement un coup de fil ou un message, et on s’organise. Sans nouvelles de votre part au-delà de 15 minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous, et l’acompte sera conservé. Merci de votre compréhension !',
+  lateRuleNoDeposit: 'Un petit mot sur l’horaire : votre créneau vous est réservé, et un autre client arrive souvent juste après vous. Un imprévu, un bouchon ? Ça arrive à tout le monde : passez-nous simplement un coup de fil ou un message, et on s’organise. Sans nouvelles de votre part au-delà de 15 minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous. Merci de votre compréhension !',
   // a slot is held this long while the visitor pays (Stripe's minimum session life)
   holdMinutes: 30,
   // referral: each client gets a personal code (in the e-mail a week after, or from the workshop's
@@ -157,7 +164,8 @@ export function withExtra(q, extra = []) {
       label: String(x?.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
       detail: String(x?.detail ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
       price: Math.max(0, Math.round((Number(String(x?.price ?? '').replace(',', '.')) || 0) * 100) / 100),
-      minutes: Math.max(15, Math.min(600, Math.round(Number(x?.minutes) || 60))),
+      // (up to 5 working days: a job of several days set at the workshop)
+      minutes: Math.max(15, Math.min(2400, Math.round(Number(x?.minutes) || 60))),
     }))
     .filter((x) => x.label)
     .slice(0, 6);
@@ -284,9 +292,11 @@ export const CANALS = {
   tiktok: 'via TikTok',
   autre: 'par un autre moyen',
   pro: 'par un partenaire pro',
+  // the client booked its slot itself, from the quote accepted online (www.solarcar37.fr/devis/)
+  devis: 'depuis son devis en ligne',
 };
 /** where the clients come from, in the month's figures ('' : booked on the site) */
-export const CANAL_NAMES = { '': 'Site internet', telephone: 'Téléphone', mail: 'E-mail', atelier: 'Atelier', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', autre: 'Autre', pro: 'Partenaire pro' };
+export const CANAL_NAMES = { '': 'Site internet', telephone: 'Téléphone', mail: 'E-mail', atelier: 'Atelier', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', autre: 'Autre', pro: 'Partenaire pro', devis: 'Devis en ligne' };
 /** a social network: written as « Nous a connus » on the client's card (when still empty) */
 export const canalSource = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 /** « Réservé en ligne », « Pris par téléphone », « Pris par e-mail », « Pris à l’atelier », « Pris via Instagram »… */
@@ -300,6 +310,7 @@ export const canalLead = {
   facebook: 'Suite à notre échange sur Facebook',
   tiktok: 'Suite à notre échange sur TikTok',
   autre: 'Suite à notre échange',
+  devis: 'Suite à votre devis',
 };
 /** a deposit paid by card at the workshop (its card terminal): the amount typed, else the 30 % */
 export const tpeAmount = (typed, q) => {
@@ -309,9 +320,21 @@ export const tpeAmount = (typed, q) => {
 
 /** the amount to pay now (EUR): the deposit or the total */
 export const amountDue = (q, mode) => (mode === 'full' ? q.total : q.deposit);
+/** a quote's deposit, chosen on the quote: a percentage or an amount (empty: the usual 30 %);
+ *  { amount, pct } (pct null for an amount), never above the total */
+export function quoteDeposit(d, total) {
+  const raw = String(d?.acompte ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  const v = raw === '' ? NaN : Number(raw);
+  const byAmount = d?.acompteType === 'amount' && Number.isFinite(v);
+  const pct = byAmount ? null : Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : Math.round(bookingRules.depositRate * 100);
+  const amount = byAmount ? v : (total * pct) / 100;
+  return { amount: Math.round(Math.max(0, Math.min(total, amount)) * 100) / 100, pct };
+}
+/** « acompte 30 % », or « acompte » when its amount was chosen on a quote */
+export const depositName = (q, amount) => (Math.abs((Number(amount) || 0) - Math.round(q.total * bookingRules.depositRate * 100) / 100) < 0.02 ? `acompte ${Math.round(bookingRules.depositRate * 100)} %` : 'acompte');
 
 /** "2 h 30", "45 min" */
-export const formatDuration = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
+export const formatDuration = (m) => (m > 480 && m % 480 === 0 ? `${m / 480} jours` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
 
 /** "81 €", "72,50 €" */
 export const formatEuros = (n) =>
