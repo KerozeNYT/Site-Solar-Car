@@ -195,7 +195,7 @@ const HEAD = (title, now = Date.now()) => `<!doctype html><html lang="fr"${seaso
  * A page of the space. opts.refresh: redrawn by itself when something changes (the home, the
  * list of the quotes); every page signed in keeps its badges live.
  */
-/** « Masquer les chiffres »: every amount in euros blurred on this device (clients around) */
+/** « Masquer les chiffres »: every amount in euros replaced by ••• on this device (clients around) */
 const EYE = `<button type="button" class="eyebtn" data-discret aria-pressed="false" aria-label="Masquer les chiffres" title="Masquer les chiffres">${ico('eye')}${ico('eyeoff')}</button>`;
 
 function page(title, active, body, url, opts = {}) {
@@ -214,9 +214,10 @@ function page(title, active, body, url, opts = {}) {
 <div class="shell">${
       signed
         ? `<aside class="rail"><a class="brand" href="/atelier" aria-label="Accueil de l’espace atelier"><img src="/atelier/logo.webp" alt="SOLAR CAR" width="400" height="154"><span class="brand__tag">Atelier</span></a>
+<button type="button" class="eyebtn eyebtn--wide" data-discret aria-pressed="false">${ico('eye')}${ico('eyeoff')}<span class="eyebtn__off">Masquer les chiffres</span><span class="eyebtn__on">Afficher les chiffres</span></button>
 <a class="railsearch" href="/atelier/recherche" data-searchkey>${ico('search')}<span>Rechercher</span><kbd>/</kbd></a>
 <nav class="nav" aria-label="Espace atelier">${TABS.map((t) => (t ? link(t) : '<div class="nav__sep"></div>')).join('')}</nav>
-<div class="rail__foot">${newMenu('rail')}<button type="button" class="eyebtn eyebtn--wide" data-discret aria-pressed="false">${ico('eye')}${ico('eyeoff')}<span class="eyebtn__off">Masquer les chiffres</span><span class="eyebtn__on">Afficher les chiffres</span></button>${liveLabel}<a class="out" href="/atelier/deconnexion">${ico('out')} Se déconnecter</a></div></aside>`
+<div class="rail__foot">${newMenu('rail')}${liveLabel}<a class="out" href="/atelier/deconnexion">${ico('out')} Se déconnecter</a></div></aside>`
         : ''
     }
 <div>${

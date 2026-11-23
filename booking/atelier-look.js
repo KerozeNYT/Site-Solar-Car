@@ -513,9 +513,9 @@ html.js .slotbox:has([name=creneau][value=libre]:checked) .pick{display:none}
 .eyebtn{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;border:1px solid var(--line-2);background:transparent;color:var(--text);padding:0;margin-left:auto;cursor:pointer}.eyebtn .ico{width:19px;height:19px}.eyebtn+.topsearch{margin-left:0}
 .eyebtn .ico+.ico,.eyebtn .eyebtn__on{display:none}.discret .eyebtn .ico:first-child,.discret .eyebtn .eyebtn__off{display:none}.discret .eyebtn .ico+.ico,.discret .eyebtn .eyebtn__on{display:inline}
 .discret .eyebtn{border-color:rgba(var(--gold-rgb),.6);background:rgba(var(--gold-rgb),.14);color:var(--gold-2)}
-.eyebtn--wide{width:auto;height:auto;margin:0;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;font:inherit;font-size:14px;font-weight:600;color:var(--text-2)}
+.eyebtn--wide{width:100%;height:auto;margin:0 0 10px;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;font:inherit;font-size:14px;font-weight:600;color:var(--text);background:rgba(0,0,0,.3);text-align:left}.eyebtn--wide:hover{border-color:rgba(var(--gold-rgb),.45)}.eyebtn--wide .ico{width:18px;height:18px;flex:none}
 .scr__head .eyebtn{margin:0}
-.discret .m,.discret [data-eur],.discret [data-dtotal],.discret [data-ddep],.discret [data-drest],.discret [data-dgross],.discret [data-dtot],.discret .scr__big{filter:blur(8px);-webkit-user-select:none;user-select:none}
+.discret .m{-webkit-user-select:none;user-select:none;letter-spacing:.08em;white-space:nowrap}
 html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.5s forwards}@keyframes discretShow{to{visibility:visible}}
 .dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
@@ -666,11 +666,22 @@ export const JS = String.raw`(function () {
   }
 
   // ------------------------------------------------------------ discreet mode: every amount in
-  // euros wrapped (.m) and blurred while the mode is on (on this device), for clients around
+  // euros wrapped (.m) and replaced by ••• while the mode is on (on this device), for clients
+  // around: nothing of it shows, not even how many digits
   (function () {
     var root = d.documentElement, KEY = 'sc-discret';
     var RE = /[−+-]?\s?\d{1,3}(?:[ \u00a0\u202f]\d{3})*(?:,\d{1,2})?[ \u00a0\u202f]?€/g;
     var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, TITLE: 1, NOSCRIPT: 1 };
+    var on = function () { return root.classList.contains('discret'); };
+    function hide(el) {
+      if (!el.hasAttribute('data-v')) el.setAttribute('data-v', el.textContent);
+      if (el.textContent !== '•••') el.textContent = '•••';
+    }
+    function unhide(el) {
+      if (!el.hasAttribute('data-v')) return;
+      el.textContent = el.getAttribute('data-v');
+      el.removeAttribute('data-v');
+    }
     function wrap(node) {
       if (!node || node.nodeType === 3 ? !node.parentNode : node.nodeType !== 1) return;
       var list = [];
@@ -681,10 +692,10 @@ export const JS = String.raw`(function () {
       }
       list.forEach(function (t) {
         var p = t.parentNode, s = t.nodeValue;
-        if (!p || s.indexOf('€') < 0 || SKIP[p.nodeName] || (p.closest && p.closest('.m,[data-eur]'))) return;
+        if (!p || s.indexOf('€') < 0 || SKIP[p.nodeName] || (p.closest && p.closest('.m'))) return;
         RE.lastIndex = 0;
         if (!RE.test(s)) return;
-        if (p.namespaceURI === 'http://www.w3.org/2000/svg') { p.classList.add('m'); return; }
+        if (p.namespaceURI === 'http://www.w3.org/2000/svg') { p.classList.add('m'); if (on()) hide(p); return; }
         RE.lastIndex = 0;
         var frag = d.createDocumentFragment(), last = 0, m;
         while ((m = RE.exec(s))) {
@@ -692,6 +703,7 @@ export const JS = String.raw`(function () {
           var span = d.createElement('span');
           span.className = 'm';
           span.textContent = m[0];
+          if (on()) hide(span);
           frag.appendChild(span);
           last = m.index + m[0].length;
         }
@@ -699,15 +711,16 @@ export const JS = String.raw`(function () {
         p.replaceChild(frag, t);
       });
     }
-    function show(on) {
-      root.classList.toggle('discret', on);
+    function show(yes) {
+      root.classList.toggle('discret', yes);
+      Array.prototype.forEach.call(d.querySelectorAll('.m'), yes ? hide : unhide);
       Array.prototype.forEach.call(d.querySelectorAll('[data-discret]'), function (b) {
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        if (!b.classList.contains('eyebtn--wide')) { b.setAttribute('aria-label', on ? 'Afficher les chiffres' : 'Masquer les chiffres'); b.title = on ? 'Afficher les chiffres' : 'Masquer les chiffres'; }
+        b.setAttribute('aria-pressed', yes ? 'true' : 'false');
+        if (!b.classList.contains('eyebtn--wide')) { b.setAttribute('aria-label', yes ? 'Afficher les chiffres' : 'Masquer les chiffres'); b.title = yes ? 'Afficher les chiffres' : 'Masquer les chiffres'; }
       });
     }
     wrap(d.body);
-    show(root.classList.contains('discret'));
+    show(on());
     root.classList.add('discret-ok');
     // the parts of the page that change (live refresh, totals…): wrapped in turn
     if (window.MutationObserver) new MutationObserver(function (recs) {
@@ -717,9 +730,9 @@ export const JS = String.raw`(function () {
       var b = e.target.closest && e.target.closest('[data-discret]');
       if (!b) return;
       e.preventDefault();
-      var on = !root.classList.contains('discret');
-      try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (err) {}
-      show(on);
+      var yes = !on();
+      try { if (yes) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (err) {}
+      show(yes);
     });
   })();
 

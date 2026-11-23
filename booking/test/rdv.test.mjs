@@ -1384,5 +1384,7 @@ test('« Masquer les chiffres »: the eye on every page (top bar, side bar, offi
   assert.match(await js.text(), /localStorage\.getItem\('sc-discret'\)==='1'/);
   assert.match(await (await go('/atelier/ecran')).text(), /class="eyebtn" data-discret/);
   const css = await (await go(home.match(/href="(\/atelier\/app\.css\?v=\w+)"/)[1])).text();
-  assert.match(css, /\.discret \.m,\.discret \[data-eur\]/);
+  assert.match(css, /\.discret \.m\{/);
+  // on a computer: at the top of the side bar, above the search
+  assert.match(home, /<button type="button" class="eyebtn eyebtn--wide" data-discret[^]*?<\/button>\s*<a class="railsearch"/);
 });

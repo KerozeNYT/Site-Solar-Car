@@ -2,8 +2,10 @@
 
 ## « Masquer les chiffres » : le mode discret devant les clients (23 novembre 2026)
 
-- Un bouton **œil** en haut de chaque page (téléphone), dans la barre de gauche (ordinateur) et sur
-  l'écran du bureau : touché, **tous les montants en euros sont floutés** (chiffre du mois, encaissé,
+- Un bouton **œil** en haut de chaque page (téléphone), tout en haut de la barre de gauche
+  (ordinateur, tablette : « Masquer les chiffres », au-dessus de la recherche) et sur l'écran du
+  bureau : touché, **tous les montants en euros sont remplacés par •••**, sans rien laisser deviner,
+  pas même le nombre de chiffres (chiffre du mois, encaissé,
   caisse du jour, montants des RDV, des devis, des clients…), sur toutes les pages, jusqu'à ce qu'on le
   touche à nouveau. Le réglage est gardé sur l'appareil (le téléphone et l'écran du bureau se règlent
   chacun) et s'applique avant l'affichage de la page : aucun montant n'apparaît, même un instant.
