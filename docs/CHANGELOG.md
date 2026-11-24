@@ -2,6 +2,13 @@
 
 ## Acompte plus tard ; les mêmes mots de confirmation pour tous (24 novembre 2026 — en attente de validation)
 
+- **Paiement en 5 choix** : Acompte en ligne, **Acompte programmé** (le lien part à la date convenue),
+  Totalité, Acompte au TPE, Sur place. L'acompte : 30 % du total, ou **au choix en % ou en €**.
+- **« Aperçu de l'e-mail au client »** : l'e-mail exact (réservation, lien de paiement ou confirmation)
+  s'ouvre dans un onglet ; rien n'est envoyé ni enregistré.
+- **7 h de prestations = 7 h dans Google Agenda** : un bloc par demi-journée, même dans une journée
+  (8 h – 12 h et 13 h – 16 h), la pause de midi laissée libre ; dans l'appli, une seule ligne par jour.
+
 - **Nouveau RDV → « Envoyer le lien d'acompte plus tard »** (date convenue avec le client) : le créneau
   est bloqué tout de suite (« ⏳ Acompte le 1 déc. » dans l'agenda), le client reçoit un e-mail
   « Votre créneau est réservé » ; le jour choisi, vers 8 h, le lien part (24 h pour régler). Payé :

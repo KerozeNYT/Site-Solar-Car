@@ -116,6 +116,11 @@ const small = (t) => `<p style="margin:14px 0 0;font-size:13px;line-height:1.55;
 const intro = (t) => `<p style="margin:0 0 4px;font-size:15px;line-height:1.6;color:#111;white-space:pre-wrap">${t}</p>`;
 
 export async function send(env, mail) {
+  // « Aperçu de l'e-mail » (the workshop's space): the e-mail kept to be shown, never sent
+  if (Array.isArray(env.CAPTURE)) {
+    env.CAPTURE.push(mail);
+    return 'apercu';
+  }
   // every e-mail to a client (or a partner): a copy to the workshop, always (24 November 2026)
   const shop = String(env.NOTIFY_TO || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
   const to = [mail.to].flat().map((x) => String(x).toLowerCase());
@@ -277,7 +282,7 @@ export async function sendDepositLater(env, b) {
 ${services(q.items)}
 ${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], [mode === 'full' ? 'À régler en ligne' : 'Acompte en ligne', euros(due)], ['À régler à l’atelier', goldStrong(q.total - due > 0 ? euros(q.total - due) : 'rien'), true]], vatNote)}
 ${practical(c)}
-${small(`Sans règlement dans les 24 h suivant l’envoi du lien, le créneau est libéré. Une question, un empêchement ? Appelez-nous au ${tel()}.`)}`
+${small(`${note ? `Le lien de l’acompte (${euros(due)}) arrivera par e-mail le ${esc(on)}. ` : ''}Sans règlement dans les 24 h suivant l’envoi du lien, le créneau est libéré. Une question, un empêchement ? Appelez-nous au ${tel()}.`)}`
     ),
   });
 }

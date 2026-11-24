@@ -1453,13 +1453,13 @@ test('« Nouveau RDV »: the deposit asked online, 30 % or the amount chosen (th
   assert.match(page, /<option value="90">1 h 30<\/option>/);
   assert.match(page, /<div class="xhead" aria-hidden="true"><span>Prestation<\/span><span>Libellé<\/span><span>Prix<\/span><span>Durée<\/span>/);
   const later2 = addDays(day, 21);
-  const f = form({ date: later2, heure: '09:00', email: 'acompte.choisi@example.com', tel: '06 11 22 33 44', prenom: 'Inès', nom: 'Robert', acompte_choix: 'montant', acompte: '100' });
+  const f = form({ date: later2, heure: '09:00', email: 'acompte.choisi@example.com', tel: '06 11 22 33 44', prenom: 'Inès', nom: 'Robert', acompte_choix: 'montant', acompte: '100', acompte_unite: 'amount' });
   // the recap: the amount chosen
   const recap = await (await go('/atelier/rdv/prix', { method: 'POST', form: f })).json();
   assert.match(recap.html, /Acompte en ligne \(montant choisi\)<\/span><b>100\s€/);
   // nothing typed: refused
   const empty = await (await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...f, acompte: '' } })).text();
-  assert.match(empty, /Tapez le montant de l’acompte demandé/);
+  assert.match(empty, /Tapez l’acompte demandé \(en % ou en €\)/);
   mails.length = 0;
   const res = await go('/atelier/rdv/nouveau', { method: 'POST', form: f });
   assert.equal(res.status, 303);
@@ -1469,6 +1469,9 @@ test('« Nouveau RDV »: the deposit asked online, 30 % or the amount chosen (th
   assert.equal(s.amount_total, 10000);
   assert.match(s.name, /^Acompte — /);
   assert.match(mails.find((m) => m.to[0] === 'acompte.choisi@example.com').html, /Régler 100\s€ et confirmer/);
+  // a percentage of one's own: 50 %
+  const half = await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ acompte_choix: 'montant', acompte: '50', acompte_unite: 'percent' }) })).json();
+  assert.match(half.html, /Acompte en ligne \(50 %\)<\/span><b>174,50\s€/);
   // 30 %: as before
   const pct = await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ acompte_choix: 'pct', acompte: '100' }) })).json();
   assert.match(pct.html, /Acompte en ligne \(30 %\)<\/span><b>104,70\s€/);
@@ -1502,11 +1505,11 @@ test('a long job (« Durée » 24 h): it fills the blocks 8-12, 13-17 one after 
   // the client's e-mail: from Thursday 8 h to Monday 17 h
   assert.match(mails.find((m) => m.to[0] === 'covering@example.com').html, /8\sh\s00 → lundi\s\d+\s\S+,\s17\sh\s00/);
   // « Ma journée » on the Friday and the Monday: the car, its block
-  assert.match(await (await go(`/atelier/journee?date=${fri}`)).text(), /Lucas Martin[^]*?bloc 3\/6/);
-  assert.match(await (await go(`/atelier/journee?date=${mon}`)).text(), /Lucas Martin[^]*?bloc 5\/6/);
+  assert.match(await (await go(`/atelier/journee?date=${fri}`)).text(), /Lucas Martin[^]*?jour 2\/3/);
+  assert.match(await (await go(`/atelier/journee?date=${mon}`)).text(), /Lucas Martin[^]*?jour 3\/3/);
   // one row in the list of appointments
   const list = await (await go('/atelier/rdv')).text();
-  assert.doesNotMatch(list, /bloc [2-6]\/6/);
+  assert.doesNotMatch(list, /jour [23]\/3/);
   // moved a week later: all its blocks follow
   const bk = sql("SELECT session FROM bookings WHERE session = ?", first.extendedProperties.private.session)[0];
   const thu2 = addDays(thu, 7);
@@ -1574,13 +1577,13 @@ test('« Acompte plus tard »: the slot kept, the client told; the link sent on 
   while ([0, 6].includes(new Date(`${rdv}T12:00:00Z`).getUTCDay())) rdv = addDays(rdv, 1);
   const payOn = addDays(rdv, -10);
   const page = await (await go('/atelier/rdv/nouveau')).text();
-  assert.match(page, /name="plus_tard" value="1"/);
+  assert.match(page, /name="mode" value="plustard"/);
   assert.match(page, /name="lien_le" type="date"/);
   // the link must leave before the day of the appointment
-  const bad = await (await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv, heure: '08:00', email: 'bardin@example.com', tel: '06 12 98 76 54', prenom: 'Marc', nom: 'Bardin', plaque: 'mb-123-mb', plus_tard: '1', lien_le: rdv }) })).text();
+  const bad = await (await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv, heure: '08:00', email: 'bardin@example.com', tel: '06 12 98 76 54', prenom: 'Marc', nom: 'Bardin', plaque: 'mb-123-mb', mode: 'plustard', lien_le: rdv }) })).text();
   assert.match(bad, /doit partir avant le jour du rendez-vous/);
   mails.length = 0;
-  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv, heure: '08:00', email: 'bardin@example.com', tel: '06 12 98 76 54', prenom: 'Marc', nom: 'Bardin', plaque: 'mb-123-mb', plus_tard: '1', lien_le: payOn, note: '' }) });
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv, heure: '08:00', email: 'bardin@example.com', tel: '06 12 98 76 54', prenom: 'Marc', nom: 'Bardin', plaque: 'mb-123-mb', mode: 'plustard', lien_le: payOn, note: '' }) });
   assert.equal(r.status, 303);
   assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Le lien d’acompte partira le .* au matin ; le client a reçu l’e-mail de réservation/);
   const booked = mails.find((m) => m.to[0] === 'bardin@example.com');
@@ -1615,7 +1618,7 @@ test('« Acompte plus tard »: the slot kept, the client told; the link sent on 
 
   // another one, never paid: freed 24 h after, the workshop told
   const rdv2 = addDays(rdv, 1);
-  await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv2, heure: '08:00', email: 'oubli@example.com', tel: '06 12 98 76 55', prenom: 'Olga', nom: 'Oubli', plaque: 'oo-123-oo', plus_tard: '1', lien_le: payOn, note: '' }) });
+  await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv2, heure: '08:00', email: 'oubli@example.com', tel: '06 12 98 76 55', prenom: 'Olga', nom: 'Oubli', plaque: 'oo-123-oo', mode: 'plustard', lien_le: payOn, note: '' }) });
   const l2 = sql("SELECT * FROM links WHERE send_on = ? AND status = 'planifie'", payOn)[0];
   await plannedDeposits(env, at(payOn, '10:23'));
   mails.length = 0;
@@ -1647,4 +1650,24 @@ test('a quote of 6 h booked online: only the starts where 6 h fit (8 h → 15 h,
   assert.ok(d2, 'a start at 8 h');
   assert.notEqual(d2.ends['08:00'].slice(0, 10), d2.date);
   assert.equal(d2.ends['08:00'].slice(11), '17:00');
+});
+
+test('« Aperçu de l’e-mail au client »: the e-mail of each way of paying shown, nothing created nor sent', async () => {
+  const d = addDays(day, 77);
+  const n0 = sql('SELECT COUNT(*) AS n FROM links')[0].n;
+  mails.length = 0;
+  const show = async (extra) => (await go('/atelier/rdv/apercu', { method: 'POST', form: form({ date: d, heure: '08:00', email: 'apercu@example.com', prenom: 'Anna', nom: 'Apercu', ...extra }) })).text();
+  const dep = await show({ mode: 'deposit' });
+  assert.match(dep, /rien n’a été envoyé ni enregistré/);
+  assert.match(dep, /Régler 104,70\s€ et confirmer/);
+  assert.match(dep, /Objet : <b[^>]*>Votre rendez-vous du/);
+  assert.match(await show({ mode: 'full' }), /Régler 349\s€ et confirmer/);
+  assert.match(await show({ mode: 'plustard', lien_le: addDays(d, -5) }), /arrivera par e-mail le/);
+  const note = await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ date: d, heure: '08:00', mode: 'plustard', lien_le: addDays(d, -5) }) })).json();
+  assert.match(note.draft, /le lien de l’acompte \(104,70\s€\) vous sera envoyé par e-mail le/);
+  assert.match(await show({ mode: 'tpe' }), /Rendez-vous confirmé/);
+  assert.match(await show({ mode: 'none', note: '' }), /votre rendez-vous est confirmé/);
+  assert.equal(mails.length, 0);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM links')[0].n, n0);
+  assert.match(await (await go('/atelier/rdv/nouveau')).text(), /formaction="\/atelier\/rdv\/apercu" formtarget="_blank"/);
 });

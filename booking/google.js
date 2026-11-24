@@ -107,14 +107,13 @@ export async function heldEvents(env, calendar, fromMs, toMs) {
 }
 
 /**
- * A job over several days, in the calendar as it is worked: one event per half-day block (8-12,
- * 13-17), the first one carrying the appointment (its session, its payment), the others « suites »
- * pointing to it (suiteOf). A job of one day stays one event. blocksOf(span): the blocks to write.
+ * A job in the calendar as it is worked: one event per half-day block (8-12, 13-17), the first one
+ * carrying the appointment (its session, its payment), the others « suites » pointing to it
+ * (suiteOf): 7 h of work take 7 h of the agenda (8-12 and 13-16), the lunch break left free.
+ * blocksOf(span): the blocks to write (one for a job within a half-day).
  */
-export function blocksOf(span, timeZone) {
-  const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
-  const segs = span.segments?.length ? span.segments : [[span.start, span.end]];
-  return day(segs[0][0]) === day(segs[segs.length - 1][1] - 1) ? [[span.start, span.end]] : segs;
+export function blocksOf(span) {
+  return span.segments?.length ? span.segments : [[span.start, span.end]];
 }
 /** the suites of a first block: written after it (same title, colour), held while it is held */
 export async function addSuites(env, calendar, first, blocks, body, timeZone) {

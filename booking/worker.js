@@ -252,7 +252,7 @@ async function confirm(env, session) {
     await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary: body.summary, colorId: body.colorId });
   } else {
     // the held slot is gone (should not happen): the appointment is written all the same, flagged
-    const blocks = blocksOf(span, R.timeZone);
+    const blocks = blocksOf(span);
     out = await insertEvent(env, env.CALENDAR_WRITE, {
       ...body,
       summary: `⚠ À vérifier — ${body.summary}`,
@@ -533,7 +533,7 @@ export async function atelierBooking(env, b, now) {
   if (!inHours && !b.force) return { error: `${hourText(time)} est en dehors des horaires de l’atelier (8 h – 12 h, 13 h – 17 h) : choisissez une autre heure, ou cochez « Garder ce créneau même s’il chevauche l’agenda ».` };
   const span = inHours || { start: zonedToUtc(date, time, R.timeZone), end: zonedToUtc(date, time, R.timeZone) + q.minutes * 60000 };
   span.segments ||= [[span.start, span.end]];
-  const blocks = blocksOf(span, R.timeZone);
+  const blocks = blocksOf(span);
   if (span.end < now) return { error: 'Ce créneau est déjà passé.' };
   if (!b.force) {
     await releaseStaleHolds(env, span.start - DAY, span.end + DAY, now).catch(() => {});
@@ -546,6 +546,7 @@ export async function atelierBooking(env, b, now) {
   if (extraText.length > 500) return { error: 'Libellés des prestations trop longs : raccourcissez-les.' };
   // a quote's deposit, chosen on the quote (else 30 %)
   if (mode === 'deposit' && Number(b.deposit) > 0) q = { ...q, deposit: Math.min(q.total, round2(b.deposit)) };
+  else if (mode === 'deposit' && Number(b.depositPct) > 0) q = { ...q, deposit: round2((q.total * Math.min(100, Number(b.depositPct))) / 100) };
   const due = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode);
   const items = q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price }));
 
@@ -714,7 +715,7 @@ export async function refreshEvent(env, bk, shift = 0) {
 /** an appointment's blocks written again (moved, lengthened): its first event on the first block,
  *  the suites taken away and written after it */
 async function placeBlocks(env, ev, span) {
-  const blocks = blocksOf(span, R.timeZone);
+  const blocks = blocksOf(span);
   await patchEvent(env, env.CALENDAR_WRITE, ev.id, { start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone }, end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone } }).catch((err) => console.error('[calendar] move', err.message));
   await dropSuites(env, env.CALENDAR_WRITE, ev.id);
   await addSuites(env, env.CALENDAR_WRITE, ev, blocks, { summary: ev.summary, description: ev.description, colorId: ev.colorId, hold: ev.extendedProperties?.private?.solarcarHold === '1' }, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
