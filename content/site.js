@@ -111,14 +111,15 @@ export const business = {
 };
 
 // Header menu. `services: true` = a "Nos prestations" drop-down listing the service pages.
+// (24 November 2026: a lighter bar. The guides go at the foot of « Nos prestations »; « Contact »
+// leaves the bar, « Devis » leads there and the footer keeps it; SOLAR CAR Premium gets its own
+// shining button, beside « Devis » and « Prendre RDV »: src/templates/pages.js, header)
 export const nav = [
-  { label: 'Nos prestations', services: true },
+  { label: 'Nos prestations', services: true, extra: { label: 'Guides et conseils', short: 'La loi, les teintes, les prix : tout comprendre avant de choisir', href: '/guides/' } },
   { label: 'L’atelier', href: '/atelier-vouvray/' },
-  { label: 'Guides', href: '/guides/' },
-  // the gift card (content/offers.js): SOLAR CAR Premium is reached from it, the footer and the home
-  // page. `wide`: left out of the bar on the narrowest desktop screens (it stays in the footer)
+  // the gift card (content/offers.js). `wide`: left out of the bar on the narrowest desktop
+  // screens (it stays in the footer and the menu of phones)
   { label: 'Carte cadeau', href: '/carte-cadeau/', wide: true },
-  { label: 'Contact', href: '/contact/' },
 ];
 
 /** Home page. The tour chapters are matched to content/flight.js by id. */

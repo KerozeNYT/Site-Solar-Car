@@ -233,13 +233,78 @@ function seasonLogos(name, widths, sizes, w, h, altPrefix) {
     .join('');
 }
 
+/** what SOLAR CAR Premium is worth, said honestly from content/offers.js and content/pricing.js:
+ *  the price of services that pays the card back (its price / its discount), and whether the
+ *  cheapest window tint already does (« rentable dès la première voiture ») */
+export function premiumMath(ctx) {
+  const breakEven = Math.ceil(premium.price / (premium.percent / 100));
+  const tintFrom = Math.min(...Object.values(ctx.pricing?.tint?.rearPackage || { x: Infinity }));
+  return { breakEven, tintFrom, tintSaves: Math.round(tintFrom * premium.percent) / 100, firstCar: (tintFrom * premium.percent) / 100 >= premium.price };
+}
+/** the services where the card pays for itself on one visit (24 November 2026: not the lights
+ *  nor the headlights, too small for that) */
+const PREMIUM_PAGES = { 'vitres-teintees': 'votre pose de vitres teintées', 'detailing-carrosserie': 'votre detailing', 'covering-dechromage': 'votre covering', dechromage: 'votre déchromage', 'ciel-etoile': 'votre ciel étoilé' };
+/** « Premium+ » on those pages: the card, the sums done honestly (what it costs, from what it
+ *  pays for itself, examples), the gifts; and a small card sliding in once a visit
+ *  (src/js/main.js, data-premium-toast) */
+function premiumPitch(ctx, s) {
+  const what = PREMIUM_PAGES[s.slug];
+  if (!what) return '';
+  const m = premiumMath(ctx);
+  const e = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} €`;
+  const price = offerEuros(premium.price);
+  const T = ctx.pricing.tint;
+  const rows =
+    s.slug === 'vitres-teintees'
+      ? [
+          ['3/4 arrière, la plus petite pose', m.tintFrom],
+          ['3/4 arrière d’une berline', T.rearPackage.berline],
+          ['Toutes les vitres d’un SUV', T.rearPackage.suv + T.frontWithRear],
+        ].filter(([, v]) => v > 0)
+      : [
+          ['Une prestation de 250 €', 250],
+          ['Une prestation de 400 €', 400],
+          ['Une prestation de 700 €', 700],
+        ];
+  const table = rows
+    .map(([label, v]) => {
+      const save = Math.round(v * premium.percent) / 100;
+      const paid = save >= premium.price;
+      return `<li><span>${esc(label)}</span><b>${e(v)}</b><i>−${e(save)}</i><em${paid ? ' class="is-paid"' : ''}>${paid ? `carte remboursée, +${e(save - premium.price)}` : `il reste ${e(premium.price - save)} à rattraper`}</em></li>`;
+    })
+    .join('');
+  const firstCar = s.slug === 'vitres-teintees' && m.firstCar;
+  return `<section class="section premium-pitch" aria-labelledby="premium-${s.slug}">
+      <div class="container pp">
+        <div class="pp__card">${premiumCardHtml(ctx, { flip: false, cls: 'card3d-stage--mini' })}</div>
+        <div class="pp__text">
+          <p class="kicker pp__kicker"><span aria-hidden="true">✦</span> ${esc(premium.name)}<span class="btn-premium__plus">+</span></p>
+          <h2 id="premium-${s.slug}">${firstCar ? 'Rentable dès la première voiture' : `Rentabilisée dès ${e(m.breakEven)} de prestation`}</h2>
+          <p class="lead">${price} par an, −${premium.percent} % sur toutes les prestations toute l’année : la carte est remboursée dès <b>${e(m.breakEven)}</b> de prestation${firstCar ? `, et la plus petite pose de vitres teintées (${e(m.tintFrom)}) les dépasse déjà` : ''}. Au-delà, tout ce que vous économisez est pour vous.</p>
+          <ul class="pp__calc" aria-label="Exemples avec la carte">${table}</ul>
+          <p class="pp__gifts">En plus, un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : microfibre et parfum, carte cadeau de 50 €, vitres avant offertes, feux teintés offerts…</p>
+          <p class="ctas"><a class="btn-premium btn-premium--big" href="/premium/"><span class="btn-premium__spark" aria-hidden="true">✦</span><span>Je prends la carte<b class="btn-premium__plus">+</b></span><span class="btn-premium__tag">${price}</span></a></p>
+        </div>
+      </div>
+    </section>
+    <aside class="premium-toast" data-premium-toast hidden aria-label="${esc(premium.name)}"><button type="button" class="premium-toast__x" data-premium-close aria-label="Fermer">×</button><p><b><span aria-hidden="true">✦</span> Premium<span class="btn-premium__plus">+</span> : −${premium.percent} % sur ${esc(what)}</b><span>${price} / an, rentabilisée dès ${e(m.breakEven)}${firstCar ? ', donc dès la première voiture' : ''}.</span></p><a class="btn-premium" href="/premium/">Voir la carte</a></aside>`;
+}
+
+/** the header's SOLAR CAR Premium button: shining, and a small card on hover that says why */
+function premiumButton(ctx, current) {
+  const m = premiumMath(ctx);
+  const euros = (n) => `${String(n).replace('.', ',')} €`;
+  return `<li class="site-nav__cta site-nav__cta--premium" style="--i:${ctx.nav.length}"><a class="btn-premium" href="/premium/"${current === '/premium/' ? ' aria-current="page"' : ''} aria-describedby="premium-pop"><span class="btn-premium__spark" aria-hidden="true">✦</span><span>Premium<b class="btn-premium__plus" aria-label="plus">+</b></span><span class="btn-premium__tag">−${premium.percent} %</span></a>
+<div class="premium-pop" id="premium-pop" role="tooltip"><p class="premium-pop__k">${esc(premium.name)}</p><p class="premium-pop__big">${esc(offerEuros(premium.price))}<small> / an</small></p><ul><li><b>−${premium.percent} %</b> sur toutes les prestations, toute l’année</li><li>Rentabilisée dès <b>${euros(m.breakEven)}</b> de prestation${m.firstCar ? ` : une pose de vitres teintées (dès ${euros(m.tintFrom)}) la rembourse <b>dès la première voiture</b>` : ''}</li><li>Un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : carte cadeau de 50 €, vitres avant offertes…</li></ul><span class="premium-pop__go">Découvrir la carte →</span></div></li>`;
+}
+
 function header(ctx, current = '') {
   const items = ctx.nav
     .map((n, idx) => {
       if (!n.services) return `<li style="--i:${idx}"${n.wide ? ' class="site-nav__wide"' : ''}><a href="${n.href}"${current === n.href ? ' aria-current="page"' : ''}>${esc(n.label)}</a></li>`;
-      const inside = ctx.services.some((s) => current === `/${s.slug}/`);
-      const links = ctx.services
-        .map((s, i) => `<li style="--i:${i}"><a href="/${s.slug}/"${current === `/${s.slug}/` ? ' aria-current="page"' : ''}><strong>${esc(s.name)}</strong><span>${esc(s.short)}</span></a></li>`)
+      const inside = ctx.services.some((s) => current === `/${s.slug}/`) || (n.extra && current.startsWith(n.extra.href));
+      const links = [...ctx.services.map((s) => ({ href: `/${s.slug}/`, label: s.name, short: s.short })), ...(n.extra ? [{ ...n.extra, more: true }] : [])]
+        .map((s, i) => `<li style="--i:${i}"${s.more ? ' class="site-nav__more"' : ''}><a href="${s.href}"${current === s.href ? ' aria-current="page"' : ''}><strong>${esc(s.label)}</strong><span>${esc(s.short)}</span></a></li>`)
         .join('');
       return `<li class="site-nav__group${inside ? ' is-current' : ''}" style="--i:${idx}" data-submenu><button class="site-nav__trigger" type="button" aria-expanded="false" aria-controls="menu-prestations">${esc(n.label)} ${CHEVRON}</button><ul class="site-nav__sub" id="menu-prestations">${links}</ul></li>`;
     })
@@ -253,7 +318,7 @@ function header(ctx, current = '') {
     <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="menu-principal" data-nav-toggle>
       <span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span>
     </button>
-    <ul class="site-nav__list" id="menu-principal">${items}<li class="site-nav__cta" style="--i:${ctx.nav.length}"><a class="btn btn--primary btn--sm" href="/contact/">Devis</a></li>${book ? `<li class="site-nav__cta site-nav__cta--book" style="--i:${ctx.nav.length + 1}"><a class="btn btn--primary btn--sm" href="/reservation/"${current === '/reservation/' ? ' aria-current="page"' : ''}>Prendre RDV</a></li>` : ''}</ul>
+    <ul class="site-nav__list" id="menu-principal">${items}${premiumButton(ctx, current)}<li class="site-nav__cta" style="--i:${ctx.nav.length}"><a class="btn btn--primary btn--sm" href="/contact/">Devis</a></li>${book ? `<li class="site-nav__cta site-nav__cta--book" style="--i:${ctx.nav.length + 1}"><a class="btn btn--primary btn--sm" href="/reservation/"${current === '/reservation/' ? ' aria-current="page"' : ''}>Prendre RDV</a></li>` : ''}</ul>
   </nav>
   <a class="btn btn--primary btn--sm site-header__quote" href="/contact/"${current === '/contact/' ? ' aria-current="page"' : ''}>Devis</a>
   ${book ? `<a class="btn btn--primary btn--sm site-header__book" href="/reservation/"${current === '/reservation/' ? ' aria-current="page"' : ''}><span class="site-header__book-long">Prendre</span>RDV</a>` : ''}
@@ -986,6 +1051,7 @@ export function servicePage(ctx, s) {
         <ul class="benefits">${s.benefits.map((x) => `<li><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p></li>`).join('')}</ul>
       </div>
     </section>
+    ${premiumPitch(ctx, s)}
 
     ${
       (s.sections || []).some((x) => x.type === 'steps')
@@ -1160,6 +1226,7 @@ function coveringServicePage(ctx, s) {
         ? realisationsBlock(ctx, { service: s.slug, title: CP.works.title, exclude: fMain ? F.job : null })
         : `<section class="section section--tight" aria-labelledby="works-cov"><div class="container container--narrow"><h2 id="works-cov">${esc(CP.works.title)}</h2><p>${esc(CP.works.empty)}</p>${insta ? `<p><a class="btn btn--ghost" href="${esc(insta)}" rel="noopener" target="_blank">Voir l’atelier sur Instagram</a></p>` : ''}</div></section>`
     }
+    ${premiumPitch(ctx, s)}
     ${faqBlock(s.faq)}
   </article>
 

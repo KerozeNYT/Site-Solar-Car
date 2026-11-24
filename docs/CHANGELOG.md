@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 24 novembre 2026 — Site : menu allégé, bouton Premium+, « rentable dès la première voiture »
+
+- Menu du haut allégé : Nos prestations (les guides rangés en bas de la liste), Réalisations, L’atelier, Carte cadeau ; « Contact » quitte la barre (le bouton Devis y mène, le pied de page le garde).
+- Nouveau bouton « ✦ Premium+ −10 % » à côté de Devis et Prendre RDV : contour aux couleurs néon des niveaux qui tourne, une petite carte au survol (19,99 € / an, −10 % toute l’année, rentabilisée dès 200 €, une pose de vitres la rembourse dès la première voiture, un cadeau à chaque visite) ; en tête du menu sur téléphone.
+- Pages Vitres teintées, Detailing, Covering, Déchromage, Ciel étoilé (pas les feux ni les phares) : un encart Premium+ avec la carte, les comptes exacts (ex. 3/4 arrière 210 € → −21 €, carte remboursée +1,01 €) et les cadeaux ; une petite carte glisse en bas de l’écran une fois par visite, à mi-page (fermable). Tous les chiffres viennent du prix et de la remise de la carte : ils suivent tout seuls si le prix change.
+
 ## 24 novembre 2026 — Site : des cartes plus travaillées, animées
 
 - Pages « Vitres teintées à … » : la carte du trajet a un vrai fond (zones bâties, bois, vignes de Vouvray en hachures dorées, routes de l’autoroute aux petites routes selon l’échelle ; Overture Maps / OpenStreetMap, cuit par scripts/map/base.py dans content/zones-base.js), une lueur autour de l’atelier, un halo qui respire ; le trajet se dessine quand la carte arrive à l’écran, puis une lumière et un point le parcourent.

@@ -41,6 +41,36 @@ startSnow();
   }
 }
 
+// ---------------------------------------------------------------- « Premium+ » (the costlier services)
+// a small card slides in once a visit, when half of the page has been read; closed, it stays closed
+{
+  const toast = document.querySelector('[data-premium-toast]');
+  let seen = false;
+  try {
+    seen = sessionStorage.getItem('sc37-premium-toast') === '1';
+  } catch {
+    /* storage unavailable */
+  }
+  if (toast && !seen) {
+    const show = () => {
+      if (window.scrollY < (document.documentElement.scrollHeight - innerHeight) * 0.45) return;
+      removeEventListener('scroll', show);
+      toast.hidden = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('is-on')));
+      try {
+        sessionStorage.setItem('sc37-premium-toast', '1');
+      } catch {
+        /* storage unavailable */
+      }
+    };
+    addEventListener('scroll', show, { passive: true });
+    toast.querySelector('[data-premium-close]').addEventListener('click', () => {
+      toast.classList.remove('is-on');
+      setTimeout(() => (toast.hidden = true), 500);
+    });
+  }
+}
+
 // ---------------------------------------------------------------- navigation
 const toggle = document.querySelector('[data-nav-toggle]');
 if (toggle) {
