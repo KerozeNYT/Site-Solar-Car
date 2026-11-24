@@ -197,6 +197,22 @@ export const realisations = [
       { id: 'mazda-3-detailing-profil', alt: 'Mazda 3 gris clair de profil devant la porte de l’atelier', focus: '50% 95%' },
     ],
   },
+  {
+    id: 'porsche-cayenne-feux',
+    service: 'feux-arriere-teintes',
+    vehicle: 'Porsche Cayenne',
+    finish: 'Feux arrière fumés',
+    text: 'Sur une carrosserie noire, les feux fumés se fondent dans la ligne de l’arrière : le bandeau rouge ne ressort plus qu’allumé.',
+    photos: [{ id: 'porsche-cayenne-feux-arriere-fonces', alt: 'Porsche Cayenne noir aux feux arrière fumés, vue de trois quarts arrière devant l’atelier', focus: '50% 62%' }],
+  },
+  {
+    id: 'peugeot-206-feux',
+    service: 'feux-arriere-teintes',
+    vehicle: 'Peugeot 206',
+    finish: 'Feux arrière fumés',
+    text: 'Sur une carrosserie blanche, l’effet inverse : des feux foncés qui tranchent nettement et répondent à la lunette sombre.',
+    photos: [{ id: 'peugeot-206-feux-arriere-fonces', alt: 'Peugeot 206 blanche aux feux arrière foncés, vue de trois quarts arrière', focus: '50% 58%' }],
+  },
 ];
 
 export const realisationsPage = {

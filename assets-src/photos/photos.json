@@ -31,7 +31,7 @@
   { "id": "bmw-serie-2-ciel-etoile-habitacle", "src": "serie2-2.jpg", "denoise": false },
   { "id": "audi-s1-ciel-etoile", "og": 0.38, "src": "s1-1.png", "grade": false, "denoise": false },
   { "id": "audi-s1-ciel-etoile-violet", "src": "s1-2.png", "grade": false, "denoise": false },
-  { "id": "porsche-cayenne-feux-arriere-fonces", "src": "cayenne-feux.jpg", "plate": [[0.1600, 0.6040], [0.3220, 0.6240], [0.3190, 0.6670], [0.1530, 0.6450]], "og": 0.5 },
+  { "id": "porsche-cayenne-feux-arriere-fonces", "src": "cayenne-feux.jpg", "plate": [[0.1600, 0.6040], [0.3220, 0.6240], [0.3190, 0.6670], [0.1530, 0.6450]], "blur": [[0.255, 0.400, 0.17, 0.050]], "og": 0.5, "wide": { "y": 0.33, "h": 0.62 }, "phoneX": 0.45 },
   { "id": "peugeot-206-feux-arriere-fonces", "src": "206-feux.jpg", "plate": [[0.1210, 0.5400], [0.2820, 0.5650], [0.2800, 0.6100], [0.1190, 0.5820]], "og": 0.52 },
   { "id": "porsche-911-devant-atelier", "src": "911-face.jpg", "og": 0.58 }
 ]

@@ -35,10 +35,11 @@ export const sentByHand = [
   'audi-s1-ciel-etoile',
 ];
 
-/** Real photos that are not in the gallery, sent after its photos (same `alt` as on the site). */
-export const extra = [
-  { id: 'peugeot-206-feux-arriere-fonces', service: 'feux-arriere-teintes', alt: 'Peugeot 206 blanche aux feux arrière foncés, vue de trois quarts arrière' },
-];
+/**
+ * Real photos that are not in the gallery, sent after its photos (same `alt` as on the site):
+ * { id, service, alt }. Empty since the Peugeot 206 joined the gallery (24 November 2026).
+ */
+export const extra = [];
 
 /**
  * Google's photo category, read from the photo's description: inside the workshop, in front of
