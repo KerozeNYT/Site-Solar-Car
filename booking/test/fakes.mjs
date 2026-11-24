@@ -113,7 +113,13 @@ export function installFakes(calendars, { checkoutUrl = () => 'https://checkout.
         return ok(x);
       }
       // the account's money (« Paiements Stripe »)
-      if (method === 'GET' && url.pathname === '/v1/balance') return ok({ available: [{ amount: 12000, currency: 'eur' }], pending: [{ amount: 8100, currency: 'eur' }] });
+      if (method === 'GET' && url.pathname === '/v1/balance') return ok({ available: [{ amount: 12000, currency: 'eur' }], pending: [{ amount: 8100, currency: 'eur' }], instant_available: [{ amount: 12000, currency: 'eur' }] });
+      // an instant payout (« Virement instantané »): kept for the tests
+      if (method === 'POST' && url.pathname === '/v1/payouts') {
+        const f = new URLSearchParams(init.body);
+        (globalThis.instantPayouts ||= []).push({ amount: Number(f.get('amount')), method: f.get('method'), key: init.headers['idempotency-key'] });
+        return ok({ id: `po_${globalThis.instantPayouts.length}`, amount: Number(f.get('amount')), method: f.get('method'), status: 'pending' });
+      }
       if (method === 'GET' && url.pathname === '/v1/balance_transactions')
         return ok({ data: [{ created: 1795000000, type: 'charge', description: 'Acompte Vitres teintées', amount: 8100, fee: 140, status: 'pending', available_on: 1795259200 }, { created: 1794500000, type: 'charge', description: 'Acompte Feux', amount: 3600, fee: 80, status: 'available', available_on: 1794759200 }] });
       if (method === 'GET' && url.pathname === '/v1/payouts') return ok({ data: [{ created: 1794800000, amount: 3520, status: 'paid', arrival_date: 1794886400, automatic: true }] });

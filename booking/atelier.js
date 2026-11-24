@@ -36,7 +36,7 @@ import { SLOTS, PER_DAY, FORMATS, STATUSES, CATEGORIES, IDEAS, TRENDS, SHOTS } f
 import { gmailReady, gmailState, gmailSync, consentUrl, callback as gmailCallback, disconnect as gmailDisconnect } from './gmail.js';
 import { bookedEvents, listEvents, insertEvent, getEvent, patchEvent, deleteEvent, driveFiles, serviceEmail } from './google.js';
 import { publishPhoto } from './fiche-google.js';
-import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount } from './stripe.js';
+import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount, instantPayout } from './stripe.js';
 import { sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer } from './mail.js';
 import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
@@ -521,6 +521,24 @@ export async function atelier(req, env, url, now) {
     return back('/atelier/securite', { ok: f.get('tous') === '1' ? 'Tous les autres appareils sont déconnectés.' : 'Appareil déconnecté.' });
   }
   if (path === '/atelier/stripe' && req.method === 'GET') return stripePage(env, url, now);
+  // « Virement instantané »: the money of Stripe on the bank account in about 30 minutes (1 %)
+  if (path === '/atelier/stripe/instantane' && req.method === 'POST') {
+    const f = await req.formData();
+    const want = Math.round((Number(String(f.get('montant') || '').replace(/\s|€/g, '').replace(',', '.')) || 0) * 100);
+    const bal = await getBalance(env).catch(() => null);
+    const can = (bal?.instant_available || []).filter((x) => x.currency === 'eur').reduce((a, x) => a + x.amount, 0);
+    if (!bal) return back('/atelier/stripe', { err: 'Stripe ne répond pas : réessayez dans un instant.' });
+    if (!bal.instant_available) return back('/atelier/stripe', { err: 'Le virement instantané n’est pas encore ouvert pour votre compte Stripe.' });
+    if (want < 100) return back('/atelier/stripe', { err: 'Indiquez un montant d’au moins 1 €.' });
+    if (want > can) return back('/atelier/stripe', { err: `Au plus ${eur(can / 100)} peuvent partir tout de suite.` });
+    try {
+      await instantPayout(env, want, `instant-${want}-${Math.floor(now / 120000)}`);
+      return back('/atelier/stripe', { ok: `Virement instantané de ${eur(want / 100)} lancé : il arrive en général sur votre compte en moins de 30 minutes (frais Stripe environ ${eur(Math.round(want / 100) / 100)}).` });
+    } catch (err) {
+      const m = String(err.message || '');
+      return back('/atelier/stripe', { err: /instant/i.test(m) && /(not|eligible|support)/i.test(m) ? 'Stripe refuse le virement instantané vers ce compte bancaire (banque non compatible, ou compte pas encore éligible). Les virements normaux continuent.' : `Stripe a refusé le virement : ${m.replace(/^stripe \/payouts \d+ /, '')}` });
+    }
+  }
   // the social networks: the calendar (Metricool), what to film today, the ideas, the settings
   if (path === '/atelier/reseaux' && req.method === 'GET') return socialPage(env, url, now);
   if (path === '/atelier/reseaux/idees' && req.method === 'GET') return ideasPage(env, url, now);
@@ -3056,6 +3074,19 @@ async function stripePage(env, url, now) {
   if (sch?.interval === 'manual') notes.push(['warn', 'Vos virements sont en mode manuel : l’argent ne part jamais tout seul vers votre banque. Dans Stripe : Paramètres → Virements → Calendrier → « Quotidien ».']);
   if (sch?.interval === 'weekly' || sch?.interval === 'monthly') notes.push(['warn', `Vos virements sont ${sch.interval === 'weekly' ? 'hebdomadaires' : 'mensuels'} : un acompte peut attendre jusqu’au prochain virement. Pour aller plus vite, dans Stripe : Paramètres → Virements → Calendrier → « Quotidien ».`]);
   if (sch && sch.interval === 'daily' && !blocked && !due.length) notes.push(['ok', `Tout est normal : chaque paiement devient disponible sur Stripe ${sch.delay_days || 'quelques'} jours après, puis part tout seul vers votre banque, qui met en général 1 à 2 jours ouvrés à l’afficher.`]);
+  // what can go to the bank at once (Stripe gives « instant_available » to the accounts allowed)
+  const instantOpen = bal.ok && Array.isArray(bal.x.instant_available);
+  const instant = instantOpen ? sum(bal.x.instant_available) : 0;
+  const instantCard = !bal.ok
+    ? ''
+    : `<section class="card instant" id="instantane"><h2>${ico('bolt')} Virement instantané</h2>${
+        !instantOpen
+          ? '<p class="dim" style="margin:0">Pas encore ouvert pour votre compte : Stripe l’ouvre de lui-même aux comptes qui ont un peu d’historique. Les virements normaux continuent en attendant.</p>'
+          : instant < 100
+            ? '<p class="dim" style="margin:0">Rien à virer tout de suite : un paiement par carte devient virable dès que la banque du client l’a confirmé (quelques minutes).</p>'
+            : `<p style="margin:0 0 12px"><b class="instant__big">${cents(instant)}</b> peuvent arriver sur votre compte bancaire <b>en moins de 30 minutes</b>, même le week-end. Stripe prend environ 1 % (${cents(Math.round(instant / 100))} pour la totalité) ; le reste suit les virements normaux.</p>
+<form method="post" action="/atelier/stripe/instantane" class="row" style="align-items:end"><div><label for="i-amount">Montant (€)</label><input id="i-amount" name="montant" inputmode="decimal" value="${esc(String(instant / 100).replace('.', ','))}" required></div><div><button data-confirm="${esc(`Virer maintenant vers votre compte bancaire ? Frais Stripe : environ 1 % du montant.`)}">${ico('bolt')} Virer maintenant</button></div></form>`
+      }</section>`;
   const txRows = txs.ok
     ? (txs.x.data || [])
         .map((t) => `<tr><td>${esc(day(t.created))}<small>${esc(t.description || ({ charge: 'Paiement', payment: 'Paiement', refund: 'Remboursement', payout: 'Virement vers la banque', stripe_fee: 'Frais Stripe' }[t.type] || t.type))}</small></td><td class="n">${cents(t.amount)}<small>frais ${cents(t.fee)}</small></td><td class="n">${t.status === 'available' ? '<span class="tag tag--ok">disponible</span>' : `<span class="tag tag--warn">le ${esc(day(t.available_on))}</span>`}</td></tr>`)
@@ -3071,6 +3102,7 @@ async function stripePage(env, url, now) {
 ${failed.length ? `<p class="msg msg--err">Stripe n’a pas tout donné : ${esc(failed.map((r) => r.err).join(' · '))}</p>` : ''}
 ${notes.map(([k, t]) => `<p class="msg msg--${k === 'ok' ? 'ok' : k === 'err' ? 'err' : 'warn'}">${esc(t)}</p>`).join('')}
 <div class="figs"><div class="fig"><b>${bal.ok ? cents(sum(bal.x.available)) : '—'}</b><span>disponible sur Stripe (part au prochain virement)</span></div><div class="fig"><b>${bal.ok ? cents(sum(bal.x.pending)) : '—'}</b><span>en attente (bientôt disponible)</span></div><div class="fig"><b>${esc(sch ? (sch.interval === 'daily' ? `${sch.delay_days || '?'} j` : sch.interval === 'manual' ? 'manuel' : sch.interval === 'weekly' ? 'hebdo' : 'mensuel') : '—')}</b><span>délai de virement : ${esc(schedule)}</span></div></div>
+${instantCard}
 <div class="grid"><section class="card"><h2>${ico('card')} Derniers paiements</h2>${txRows ? `<table><tbody>${txRows}</tbody></table>` : '<p class="empty">Aucun mouvement.</p>'}</section>
 <section class="card"><h2>${ico('euro')} Derniers virements vers votre banque</h2>${payRows ? `<table><tbody>${payRows}</tbody></table>` : '<p class="empty">Aucun virement pour l’instant.</p>'}</section></div>
 <section class="card"><h2>${ico('clock')} Les délais normaux</h2><ul class="implist"><li><b>Le tout premier virement</b> d’un compte Stripe prend 7 à 14 jours : c’est une sécurité de Stripe, impossible à raccourcir.</li><li><b>Ensuite</b>, chaque paiement par carte devient disponible sur Stripe après le délai indiqué ci-dessus (en général 3 jours ouvrés en Europe), puis le virement met 1 à 2 jours ouvrés à arriver sur votre banque.</li><li>Un paiement du vendredi arrive donc souvent le mercredi ou le jeudi suivant. Les week-ends et jours fériés ne comptent pas.</li><li>Les acomptes payés au TPE de l’atelier ne passent pas par ici : ils suivent les délais de votre banque.</li></ul></section>`;

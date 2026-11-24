@@ -17,10 +17,10 @@ export function formEncode(obj, prefix = '', out = new URLSearchParams()) {
   return out;
 }
 
-async function call(env, method, path, params) {
+async function call(env, method, path, params, extra = {}) {
   const res = await fetch(API + path, {
     method,
-    headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'content-type': 'application/x-www-form-urlencoded' } : {}), 'stripe-version': '2024-06-20' },
+    headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'content-type': 'application/x-www-form-urlencoded' } : {}), 'stripe-version': '2024-06-20', ...extra },
     body: params ? formEncode(params) : undefined,
   });
   const j = await res.json().catch(() => null);
@@ -37,6 +37,10 @@ export const getBalance = (env) => call(env, 'GET', '/balance');
 export const getBalanceTransactions = (env, limit = 15) => call(env, 'GET', `/balance_transactions?limit=${limit}`);
 export const getPayouts = (env, limit = 10) => call(env, 'GET', `/payouts?limit=${limit}`);
 export const getAccount = (env) => call(env, 'GET', '/account');
+/** an instant payout to the bank (« Virement instantané » of the space, 24 November 2026): `amount`
+ *  in cents, from the balance « instant_available »; Stripe takes about 1 %, the money is there in
+ *  about 30 minutes. `key`: the same click twice makes one payout */
+export const instantPayout = (env, amount, key) => call(env, 'POST', '/payouts', { amount, currency: 'eur', method: 'instant', description: 'Virement instantané (espace atelier)' }, { 'idempotency-key': key });
 /** a payment given back (an appointment cancelled in time): { payment_intent, amount (cents) } */
 export const refund = (env, params) => call(env, 'POST', '/refunds', params);
 

@@ -1,5 +1,10 @@
 # Journal des changements
 
+## 24 novembre 2026 — « Virement instantané » depuis l’appli
+
+- Plus d’outils → Paiements Stripe : une carte « Virement instantané » montre ce qui peut partir tout de suite vers le compte bancaire (le solde « instant_available » de Stripe), avec un montant modifiable et le bouton « Virer maintenant » (confirmation demandée). L’argent arrive en général en moins de 30 minutes, même le week-end ; Stripe prend environ 1 %. Un double clic ne fait qu’un virement.
+- Si Stripe n’a pas encore ouvert le virement instantané au compte (comptes récents), ou si la banque ne le prend pas, la carte le dit ; les virements normaux continuent.
+
 ## 24 novembre 2026 — Site : deux menus déroulants
 
 - Le menu du haut tient en deux menus déroulants, chaque page avec sa ligne d’explication : « Nos prestations » (les 7 prestations) et « L’atelier » (L’atelier à Vouvray, Réalisations, Guides pratiques, Carte cadeau, SOLAR CAR Premium+, Zones d’intervention, Contact). Les guides se trouvent sans descendre en bas de la page. À côté : Premium+, Devis, Prendre RDV.

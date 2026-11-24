@@ -1169,6 +1169,16 @@ test('« Paiements Stripe »: the money on Stripe, available and pending, the pa
   assert.match(p, /Acompte Vitres teintées/);
   assert.match(p, /arrivé le /);
   assert.match(p, /Le tout premier virement/);
+  // « Virement instantané »: what can leave at once, sent on demand (about 30 minutes, 1 %)
+  assert.match(p, /Virement instantané[^]*?<b class="instant__big">120\s€<\/b>[^]*?en moins de 30 minutes/);
+  assert.match(p, /action="\/atelier\/stripe\/instantane"[^]*?data-confirm="Virer maintenant/);
+  const too = await go('/atelier/stripe/instantane', { method: 'POST', form: { montant: '500' } });
+  assert.match(new URL(too.headers.get('location'), SELF).searchParams.get('err'), /Au plus 120\s€/);
+  const sent = await go('/atelier/stripe/instantane', { method: 'POST', form: { montant: '80,50' } });
+  assert.match(new URL(sent.headers.get('location'), SELF).searchParams.get('ok'), /Virement instantané de 80,50\s€ lancé/);
+  assert.deepEqual(globalThis.instantPayouts.at(-1).amount, 8050);
+  assert.equal(globalThis.instantPayouts.at(-1).method, 'instant');
+  assert.ok(globalThis.instantPayouts.at(-1).key);
 });
 
 test('the book of receipts: every money received in order (online, at the workshop), never a gift card spent nor a partner credit; its export; the monthly backup e-mailed once', async () => {
