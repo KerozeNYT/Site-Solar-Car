@@ -1723,7 +1723,28 @@ test('the office screen (« Tableau de bord »): notes with an hour in the day (
   let p = await (await go(`/atelier/ecran?date=${d}`)).text();
   assert.match(p, /class="tl__b tl__b--commande"[^>]*><b>14 h 00 · Commande — Film Beluga 15 %/);
   assert.match(p, /class="todo__i todo__i--note"[^]*?Rappeler M\. Bardin/);
-  for (const h of ['À faire', 'À traiter', 'Voitures à rendre', 'Acomptes en attente']) assert.match(p, new RegExp(h));
+  for (const h of ['À faire', 'À traiter', 'Caisse de ce jour']) assert.match(p, new RegExp(h));
+  assert.doesNotMatch(p, /Voitures à rendre/);
+  // the day from 7 h to 18 h, wide (the old layout)
+  assert.match(p, /<div class="scr__grid"><div class="scr__main">/);
+  assert.match(p, /class="tl__h"[^>]*>7 h<\/span>/);
+  assert.match(p, /class="tl__h"[^>]*>17 h<\/span>/);
+  // a note opens (a tap in the day): all its words, « Fait », « Supprimer », « Modifier »
+  const anchor = `note-${order.id.replace(/[^A-Za-z0-9_-]/g, '')}`;
+  assert.match(p, new RegExp(`class="tl__b tl__b--commande" href="#${anchor}"`));
+  assert.match(p, new RegExp(`<div class="notepop" id="${anchor}"[^]*?<p class="notepop__t">Film Beluga 15 %</p>[^]*?/fait"[^]*?/supprimer"[^]*?Modifier la note`));
+  assert.match(p, /<a class="todo__t" href="#note-[^"]+">Rappeler M\. Bardin<\/a>/);
+  const long = 'Aller chercher le drive au McDo à 18 h, puis passer chez Leroy Merlin prendre les rouleaux, rappeler le fournisseur de film pour la commande de la semaine prochaine';
+  r = await go(`/atelier/ecran/note/${order.id}/modifier`, { method: 'POST', form: { date: d, type: 'note', texte: long, heure: '16:30' } });
+  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Note modifiée \(16 h 30\)/);
+  const edited = cal[CAR].find((e) => e.id === order.id);
+  assert.deepEqual([edited.summary, edited.colorId, edited.extendedProperties.private.atelierNote], [`📝 ${long}`, '3', 'note']);
+  assert.equal(utcToZoned(Date.parse(edited.start.dateTime), TZ).time, '16:30');
+  p = await (await go(`/atelier/ecran?date=${d}`)).text();
+  assert.ok(p.includes(`<p class="notepop__t">${long}</p>`));
+  // no hour: into « À faire »
+  await go(`/atelier/ecran/note/${order.id}/modifier`, { method: 'POST', form: { date: d, type: 'note', texte: long, heure: '' } });
+  assert.equal(cal[CAR].find((e) => e.id === order.id).start.date, d);
   assert.match(p, /Demain|Lundi/);
   // done, then removed
   await go(`/atelier/ecran/note/${todo.id}/fait`, { method: 'POST', form: { date: d } });
@@ -1731,12 +1752,10 @@ test('the office screen (« Tableau de bord »): notes with an hour in the day (
   assert.match(p, /todo__i--note is-done/);
   await go(`/atelier/ecran/note/${todo.id}/supprimer`, { method: 'POST', form: { date: d } });
   assert.ok(!cal[CAR].some((e) => e.id === todo.id));
-  // a car ready, waiting for its client
-  const bk = sql("SELECT session FROM bookings WHERE cancelled = 0 AND date <= ? ORDER BY date DESC LIMIT 1", utcToZoned(Date.now(), TZ).date)[0];
-  if (bk) {
-    sql("UPDATE bookings SET stage = 'pret' WHERE session = ?", bk.session);
-    assert.match(await (await go('/atelier/ecran')).text(), /Voitures à rendre<\/h2><ul class="mini">/);
-  }
+  // nothing left to do: no « À faire » card at all
+  await go(`/atelier/ecran/note/${order.id}/supprimer`, { method: 'POST', form: { date: d } });
+  p = await (await go(`/atelier/ecran?date=${d}`)).text();
+  assert.doesNotMatch(p, /À faire<\/h2>/);
 });
 
 test('a request opens on its quote, written from it: the car’s category, the windows asked, price and time from the catalogue; the message follows (stay, deposit never 0 €)', async () => {

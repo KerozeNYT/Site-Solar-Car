@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 24 novembre 2026 — Tableau de bord : retour à l’ancienne disposition, notes qui s’ouvrent
+
+- Retour à la disposition d’avant : à gauche la voiture du moment (en large : infos à gauche, étapes, « Encaisser », état des lieux et photos à droite) et « La journée » en grand dessous ; à droite À traiter, Caisse du jour, Acomptes en attente (seulement s’il y en a), Demain (tous les RDV du lendemain), À faire (seulement s’il y a des notes).
+- « La journée » va de 7 h à 18 h (une voiture rendue ou une note à 17 h 30 se voit).
+- « Voitures à rendre » retiré.
+- Une note (dans la journée ou dans « À faire ») s’ouvre d’un clic : le texte en entier, « Fait », « Supprimer », « Modifier la note » (texte, type, heure ; sans heure : dans « À faire »). Échap ou un clic à côté la ferme. Notes jusqu’à 300 caractères.
+
 ## 24 novembre 2026 — Devis prérempli depuis la demande
 
 - Une nouvelle demande s’ouvre directement sur son devis (liste des devis, notification) : la demande du client en haut (son message, ses photos), puis le devis déjà rempli.

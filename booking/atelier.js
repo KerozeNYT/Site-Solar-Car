@@ -506,7 +506,7 @@ export async function atelier(req, env, url, now) {
   // « Ma journée » is the office screen now (24 November 2026)
   if (path === '/atelier/journee' && req.method === 'GET') return redirect(`/atelier/ecran${url.search}`);
   if (path === '/atelier/ecran/note' && req.method === 'POST') return screenNotePost(req, env, now, '', '');
-  const nm = path.match(/^\/atelier\/ecran\/note\/([A-Za-z0-9_-]{4,200})\/(fait|supprimer)$/);
+  const nm = path.match(/^\/atelier\/ecran\/note\/([A-Za-z0-9_-]{4,200})\/(fait|supprimer|modifier)$/);
   if (nm && req.method === 'POST') return screenNotePost(req, env, now, nm[1], nm[2]);
   if (path === '/atelier/depot') return depotPage(req, env, url, now);
   if (path === '/atelier/ecran' && req.method === 'GET') return screenPage(env, url, now);
@@ -3443,6 +3443,30 @@ async function depotPage(req, env, url, now) {
 /** the notes of the office screen: a word, an order of film, a car dropped off (their colours) */
 const NOTE_KINDS = { note: ['Note', '3', '📝'], commande: ['Commande', '5', '📦'], depot: ['Dépôt', '6', '🚗'] };
 const noteKind = (e) => e?.extendedProperties?.private?.atelierNote || (DROP_OFF.test(e?.summary || '') ? 'depot' : '');
+/** a note's own words (its tick, its icon, « Commande — » left out), its hour (none: « À faire »),
+ *  the anchor that opens it on the screen */
+const noteText = (e) => String(e?.summary || '').replace(/^✓\s*/, '').replace(/^(📝|📦|🚗)\s*/u, '').replace(/^(Commande|Dépôt) — /, '');
+const noteAt = (e) => (e?.start?.dateTime ? paris(Date.parse(e.start.dateTime)).time : '');
+const noteAnchor = (e) => `note-${String(e.id).replace(/[^A-Za-z0-9_-]/g, '')}`;
+const noteSummary = (kind, text, done) => `${done ? '✓ ' : ''}${NOTE_KINDS[kind][2]} ${kind === 'note' ? '' : `${NOTE_KINDS[kind][0]} — `}${text}`;
+/** a note opened (a tap on it, in the day or in « À faire »): all its words, « Fait », « Modifier »,
+ *  « Supprimer »; shown over the screen (:target), closed by « × », a tap beside it or Échap */
+function notePop(e, date) {
+  const k = Object.hasOwn(NOTE_KINDS, noteKind(e)) ? noteKind(e) : 'note';
+  const [label, , icon] = NOTE_KINDS[k];
+  const t = noteAt(e);
+  const done = e.extendedProperties?.private?.done === '1';
+  const act = (what) => `/atelier/ecran/note/${encodeURIComponent(e.id)}/${what}`;
+  const hid = `<input type="hidden" name="date" value="${esc(date)}">`;
+  return `<div class="notepop" id="${noteAnchor(e)}" role="dialog" aria-modal="true" aria-label="${esc(label)}"><a class="notepop__bg" href="#ferme" aria-label="Fermer" tabindex="-1"></a><div class="card notepop__card notepop__card--${k}">
+<p class="notepop__k"><span>${icon} ${esc(label)} · ${t ? esc(hour(t)) : 'À faire'}${done ? ' · <b>fait</b>' : ''}</span><a class="notepop__x" href="#ferme" aria-label="Fermer">×</a></p>
+<p class="notepop__t">${esc(noteText(e))}</p>
+<div class="btns"><form method="post" action="${act('fait')}">${hid}<button class="small">${ico('check')} ${done ? 'Pas encore fait' : 'Fait'}</button></form><form method="post" action="${act('supprimer')}">${hid}<button class="small danger" data-confirm="Supprimer cette note ?">${ico('trash')} Supprimer</button></form></div>
+<details class="notepop__edit"><summary>Modifier la note</summary><form method="post" action="${act('modifier')}" class="notef">${hid}
+<div class="seg seg--3" role="radiogroup" aria-label="Type">${Object.entries(NOTE_KINDS).map(([kk, [l]]) => `<label><input type="radio" name="type" value="${kk}"${kk === k ? ' checked' : ''}><span class="notef__k notef__k--${kk}"><b>${esc(l)}</b></span></label>`).join('')}</div>
+<textarea name="texte" required maxlength="300" aria-label="Note">${esc(noteText(e))}</textarea>
+<div class="row"><div><label>Heure (vide : « À faire »)<input name="heure" type="time" step="900" value="${esc(t)}"></label></div><div style="align-self:end"><button class="small">${ico('check')} Enregistrer</button></div></div></form></details></div></div>`;
+}
 /** the next working day after `date` (Monday after a Friday) */
 const nextWorkday = (date) => {
   let d = addDays(date, 1);
@@ -3461,20 +3485,19 @@ async function screenPage(env, url, now) {
   const date = ymd(url.searchParams.get('date')) ? url.searchParams.get('date') : today;
   const isToday = date === today;
   const tomorrow = nextWorkday(date);
-  const [events, raw, list, cash, ahead, recent, links] = await Promise.all([
+  const [events, raw, list, cash, ahead, links] = await Promise.all([
     calendarBookings(env, date, date),
     listEvents(env, env.CALENDAR_WRITE, dayStart(date), dayStart(addDays(date, 1))).catch(() => []),
     db(env, 'quotes/list', { now }),
     db(env, 'day/cash', { from: dayStart(date), to: dayStart(addDays(date, 1)) }),
     calendarBookings(env, tomorrow, tomorrow),
-    db(env, 'bookings/list', { from: addDays(today, -21), to: today, limit: 200 }),
     db(env, 'links/list', { now, limit: 60 }),
   ]);
   const evs = (events || []).filter((x) => !x.b?.cancelled);
   const ms0 = (x) => zonedToUtcAt(x.at.date, x.at.time);
   const ms1 = (x) => zonedToUtcAt(x.end.date, x.end.time);
-  // 8 h to 18 h, widened to the day's first and last events
-  const h0 = Math.max(0, Math.min(8, ...evs.map((x) => Number(x.at.time.slice(0, 2)))));
+  // 7 h to 18 h (a car given back at 17 h 30, a note), widened to the day's first and last events
+  const h0 = Math.max(0, Math.min(7, ...evs.map((x) => Number(x.at.time.slice(0, 2)))));
   const h1 = Math.min(24, Math.max(18, ...evs.map((x) => (x.end.date > date ? 24 : Number(x.end.time.slice(0, 2)) + (x.end.time.slice(3) > '00' ? 1 : 0)))));
   const from = zonedToUtcAt(date, `${String(h0).padStart(2, '0')}:00`);
   const to = h1 >= 24 ? zonedToUtcAt(addDays(date, 1), '00:00') : zonedToUtcAt(date, `${String(h1).padStart(2, '0')}:00`);
@@ -3490,7 +3513,7 @@ async function screenPage(env, url, now) {
       const h = Math.max(4.5, pos(ms1(x)) - top);
       const kind = noteKind(x.event);
       const cls = x.b ? `stage--${esc(x.b.stage || 'attendu')}` : kind ? `tl__b--${kind}` : 'tl__b--agenda';
-      const href = x.b ? bookingHref(x.b.session) : `/atelier/ecran?date=${date}`;
+      const href = x.b ? bookingHref(x.b.session) : x.event?.extendedProperties?.private?.atelierNote ? `#${noteAnchor(x.event)}` : `/atelier/ecran?date=${date}`;
       const ks = x.b ? kindsOf(x) : [];
       return `<a class="tl__b ${cls}${ks.length ? ' has-k' : ''}" href="${href}"${ks.length ? ` title="${esc(kindNames(ks))}"` : ''} style="top:${top.toFixed(2)}%;height:${h.toFixed(2)}%">${ks.length ? kindBar(ks) : ''}<b>${esc(hour(x.at.time))} · ${esc(label(x))}</b><small>${esc(x.b ? [x.b.vehicle, x.part].filter(Boolean).join(' · ') : kind ? NOTE_KINDS[kind][0] : 'Agenda')}</small></a>`;
     })
@@ -3502,13 +3525,13 @@ async function screenPage(env, url, now) {
         .map((e) => {
           const k = noteKind(e);
           const done = e.extendedProperties.private.done === '1';
-          return `<li class="todo__i todo__i--${esc(k)}${done ? ' is-done' : ''}"><form method="post" action="/atelier/ecran/note/${encodeURIComponent(e.id)}/fait"><input type="hidden" name="date" value="${date}"><button class="todo__tick" aria-label="${done ? 'Pas encore fait' : 'Fait'}">${done ? '✓' : ''}</button></form><span>${esc(String(e.summary || '').replace(/^(📝|📦|🚗)\s*/, ''))}</span><form method="post" action="/atelier/ecran/note/${encodeURIComponent(e.id)}/supprimer"><input type="hidden" name="date" value="${date}"><button class="todo__x" aria-label="Supprimer">×</button></form></li>`;
+          return `<li class="todo__i todo__i--${esc(k)}${done ? ' is-done' : ''}"><form method="post" action="/atelier/ecran/note/${encodeURIComponent(e.id)}/fait"><input type="hidden" name="date" value="${date}"><button class="todo__tick" aria-label="${done ? 'Pas encore fait' : 'Fait'}">${done ? '✓' : ''}</button></form><a class="todo__t" href="#${noteAnchor(e)}">${esc(noteText(e))}</a><form method="post" action="/atelier/ecran/note/${encodeURIComponent(e.id)}/supprimer"><input type="hidden" name="date" value="${date}"><button class="todo__x" aria-label="Supprimer">×</button></form></li>`;
         })
         .join('')}</ul>`
-    : '<p class="empty">Rien à faire noté pour ce jour.</p>';
+    : '';
   const noteForm = `<details class="addbox scr__add"><summary class="btn small">${ico('plus')} Note</summary><form method="post" action="/atelier/ecran/note" class="notef"><input type="hidden" name="date" value="${date}">
 <div class="seg seg--3" role="radiogroup" aria-label="Type">${Object.entries(NOTE_KINDS).map(([k, [l]], i) => `<label><input type="radio" name="type" value="${k}"${i ? '' : ' checked'}><span class="notef__k notef__k--${k}"><b>${esc(l)}</b></span></label>`).join('')}</div>
-<input name="texte" required maxlength="140" placeholder="ex. Commander le film Beluga 15 %" aria-label="Note">
+<input name="texte" required maxlength="300" placeholder="ex. Commander le film Beluga 15 %" aria-label="Note">
 <div class="row"><div><label for="n-h">Heure (facultatif)</label><input id="n-h" name="heure" type="time" step="900"></div><div style="align-self:end"><button class="small">${ico('check')} Ajouter</button></div></div>
 <p class="hint" style="margin:0">Avec une heure : dans l’agenda du jour. Sans heure : dans « À faire ». Aussi dans Google Agenda, sans bloquer de créneau.</p></form></details>`;
   const q = list.quotes;
@@ -3518,20 +3541,19 @@ async function screenPage(env, url, now) {
     [q.filter((x) => x.remind).length, 'à relancer', '/atelier/devis?statut=relancer', 'var(--amber)'],
   ];
   const till = Object.values(cash.byHow || {}).reduce((a, n) => a + n, 0);
-  // the cars ready, waiting for their client; the payments asked and not made
-  const ready = (recent.bookings || []).filter((b) => b.stage === 'pret' && !b.cancelled);
+  // the payments asked and not made (shown while they wait)
   const pending = (links.links || []).filter((l) => l.status === 'attente' || l.status === 'planifie');
-  const carCard = (x, kind) => {
+  const carCard = (x, kind, solo) => {
     const b = x.b;
     const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
     const href = bookingHref(b.session);
-    return `<section class="card scr__car${kind === 'cur' ? ' is-cur' : ''}"><span class="now__k"><i></i>${kind === 'cur' ? 'En ce moment' : isToday ? 'Prochain client' : 'Premier client'}</span>
+    return `<section class="card scr__car${kind === 'cur' ? ' is-cur' : ''}${solo ? ' scr__car--solo' : ''}"><span class="now__k"><i></i>${kind === 'cur' ? 'En ce moment' : isToday ? 'Prochain client' : 'Premier client'}</span>
 <p class="scr__who"><a href="${href}">${esc(name(b))}</a>${b.company ? ` <small class="dayrdv__co">${esc(b.company)}</small>` : ''}</p><p class="scr__veh">${esc(b.vehicle || '')}${b.phone ? ` · <a href="tel:${esc(tel(b.phone))}">${esc(b.phone)}</a>` : ''}</p>
 <p class="dim">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${x.part ? ` · ${esc(x.part)}` : ''}</p>
 <div class="scr__when"><span>${esc(hour(x.at.time))} – ${esc(hour(x.end.time))}</span>${kind === 'cur' ? `<span>fin <time data-until="${ms1(x)}">${esc(hour(x.end.time))}</time></span>` : isToday ? `<b><time data-until="${ms0(x)}">bientôt</time></b>` : ''}</div>
 ${kind === 'cur' ? `<div class="bar"><i data-span="${ms0(x)}-${ms1(x)}" style="width:${Math.round(((now - ms0(x)) / (ms1(x) - ms0(x))) * 100)}%"></i></div>` : ''}
-${stageForm(b, `/atelier/ecran?date=${date}`)}${due ? quickPay(b, due, `/atelier/ecran?date=${date}`) : '<p class="scr__due ok">Tout est réglé</p>'}
-<div class="btns scr__docs"><a class="btn ghost small" href="${href}/etat">${ico('doc')} État des lieux</a><a class="btn ghost small" href="${href}#photos">${ico('camera')} Photos</a></div></section>`;
+<div class="scr__acts">${stageForm(b, `/atelier/ecran?date=${date}`)}${due ? quickPay(b, due, `/atelier/ecran?date=${date}`) : '<p class="scr__due ok">Tout est réglé</p>'}
+<div class="btns scr__docs"><a class="btn ghost small" href="${href}/etat">${ico('doc')} État des lieux</a><a class="btn ghost small" href="${href}#photos">${ico('camera')} Photos</a></div></div></section>`;
   };
   const dayNav = `<a class="btn ghost small" href="/atelier/ecran?date=${addDays(date, -1)}" aria-label="Jour précédent">‹</a>${isToday ? '' : '<a class="btn ghost small" href="/atelier/ecran">Aujourd’hui</a>'}<a class="btn ghost small" href="/atelier/ecran?date=${addDays(date, 1)}" aria-label="Jour suivant">›</a>`;
   const tomorrowHtml = (ahead || []).filter((x) => !x.b?.cancelled).length
@@ -3543,17 +3565,16 @@ ${stageForm(b, `/atelier/ecran?date=${date}`)}${due ? quickPay(b, due, `/atelier
   const body = `<div class="scr">
 <header class="scr__head"><div><p class="scr__clock" data-clock>${esc(paris(now).time.replace(':', ' h '))}</p><p class="scr__date">${esc(cap(dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })))}${isToday ? '' : ' <span class="tag tag--warn">un autre jour</span>'}</p></div>
 <div class="btns">${dayNav}${noteForm}${EYE}<button type="button" class="ghost small scr__wide" data-son aria-pressed="false">Son</button><button type="button" class="ghost small scr__wide" data-fullscreen>⛶ Plein écran</button><a class="btn ghost small scr__wide" href="/atelier">Quitter</a></div></header>
-<div class="scr__grid3">
-<div class="scr__col">${cur ? carCard(cur, 'cur') : ''}${next && next !== cur ? carCard(next, 'next') : ''}${!cur && !next ? `<section class="card scr__car"><span class="now__k"><i></i>Agenda</span><p class="scr__who">${events === null ? 'Agenda indisponible' : isToday ? 'Plus de rendez-vous aujourd’hui' : 'Pas de rendez-vous ce jour-là'}</p></section>` : ''}
-<section class="card scr__todo"><h2>${ico('check')} À faire</h2>${todoHtml}</section></div>
+<div class="scr__grid"><div class="scr__main">
+${cur ? carCard(cur, 'cur', !(next && next !== cur)) : ''}${next && next !== cur ? carCard(next, 'next', !cur) : ''}${!cur && !next ? `<section class="card scr__car scr__car--solo"><span class="now__k"><i></i>Agenda</span><p class="scr__who">${events === null ? 'Agenda indisponible' : isToday ? 'Plus de rendez-vous aujourd’hui' : 'Pas de rendez-vous ce jour-là'}</p></section>` : ''}
 <section class="card scr__tlcard"><h2>${ico('sun')} La journée <span class="legend legend--mini"><span class="kind kind--vitres"><i></i>RDV</span><span class="kind kind--note"><i></i>Note</span><span class="kind kind--commande"><i></i>Commande</span><span class="kind kind--depot"><i></i>Dépôt</span></span></h2><div class="tl" data-day-from="${from}" data-day-to="${to}">${hours.map((h) => `<span class="tl__h" style="top:${pos(zonedToUtcAt(date, `${String(h).padStart(2, '0')}:00`)).toFixed(2)}%">${h} h</span>`).join('')}${isToday ? `<i class="tl__now" style="top:${pos(now).toFixed(2)}%"${now < from || now > to ? ' hidden' : ''}></i>` : ''}${blocks || '<p class="empty tl__empty">Rien dans l’agenda ce jour-là.</p>'}</div></section>
-<aside class="scr__col scr__side">
+</div><aside class="scr__side">
 <section class="card"><h2>${ico('bolt')} À traiter</h2>${waiting.map(([n, l, href, c]) => `<a class="scr__wait" href="${href}" style="--c:${c}"><b>${n}</b><span>${esc(l)}</span></a>`).join('')}</section>
 <section class="card"><h2>${ico('euro')} Caisse ${isToday ? 'du jour' : 'de ce jour'}</h2><p class="scr__big">${eur(till)}</p><p class="dim">${Object.entries(cash.byHow || {}).map(([k, v]) => `${esc(HOW[k] || k)} ${eur(v)}`).join(' · ') || 'Rien d’encaissé.'}</p>${(cash.lines || []).length ? `<ul class="mini">${cash.lines.map((l) => `<li class="mini__i"><span>${esc(l.who || 'Client')} : ${eur(l.amount)} (${esc(HOW[l.how] || l.how)})</span></li>`).join('')}</ul>` : ''}</section>
-<section class="card"><h2>${ico('car')} Voitures à rendre</h2>${ready.length ? `<ul class="mini">${ready.map((b) => `<li class="mini__i"><a href="${bookingHref(b.session)}"><b>${esc(name(b))}</b></a><span>${esc(b.vehicle || '')}${b.total - b.paid > 0 ? ` · reste ${eur(b.total - b.paid)}` : ' · réglé'}</span></li>`).join('')}</ul>` : '<p class="empty">Aucune voiture prête en attente.</p>'}</section>
-<section class="card"><h2>${ico('card')} Acomptes en attente</h2>${pending.length ? `<ul class="mini">${pending.map((l) => `<li class="mini__i"><a href="/atelier/rdv/lien/${l.id}"><b>${esc(name(l))}</b></a><span>${eur(l.due)} · ${l.status === 'planifie' ? `lien le ${esc(dayLabel(l.send_on, { day: 'numeric', month: 'short' }))}` : `expire <time data-until="${l.expires}">bientôt</time>`}</span></li>`).join('')}</ul>` : '<p class="empty">Aucun acompte en attente.</p>'}</section>
+${pending.length ? `<section class="card"><h2>${ico('card')} Acomptes en attente</h2><ul class="mini">${pending.map((l) => `<li class="mini__i"><a href="/atelier/rdv/lien/${l.id}"><b>${esc(name(l))}</b></a><span>${eur(l.due)} · ${l.status === 'planifie' ? `lien le ${esc(dayLabel(l.send_on, { day: 'numeric', month: 'short' }))}` : `expire <time data-until="${l.expires}">bientôt</time>`}</span></li>`).join('')}</ul></section>` : ''}
 <section class="card"><h2>${ico('cal')} ${tomorrow === addDays(date, 1) ? 'Demain' : esc(cap(dayLabel(tomorrow, { weekday: 'long' })))}</h2>${tomorrowHtml}</section>
-</aside></div></div>`;
+${todo.length ? `<section class="card scr__todo"><h2>${ico('check')} À faire</h2>${todoHtml}</section>` : ''}
+</aside></div>${(raw || []).filter((e) => e.status !== 'cancelled' && e.extendedProperties?.private?.atelierNote).map((e) => notePop(e, date)).join('')}</div>`;
   return page('Tableau de bord', '/atelier/ecran', body, url, { now, refresh: true, screen: true });
 }
 
@@ -3570,20 +3591,36 @@ async function screenNotePost(req, env, now, id, what) {
     const ev = await getEvent(env, env.CALENDAR_WRITE, id).catch(() => null);
     if (!ev?.extendedProperties?.private?.atelierNote) return backTo({ err: 'Note introuvable.' });
     if (what === 'supprimer') await deleteEvent(env, env.CALENDAR_WRITE, id).catch(() => {});
-    else {
+    else if (what === 'modifier') {
+      const kind = Object.hasOwn(NOTE_KINDS, g('type')) ? g('type') : noteKind(ev) in NOTE_KINDS ? noteKind(ev) : 'note';
+      const text = g('texte').replace(/\s+/g, ' ').slice(0, 300);
+      if (!text) return backTo({ err: 'Écrivez la note.' });
+      const day = ev.start?.date || (ev.start?.dateTime ? paris(Date.parse(ev.start.dateTime)).date : date);
+      const time = /^\d{2}:\d{2}$/.test(g('heure')) ? g('heure') : '';
+      const start = time ? zonedToUtcAt(day, time) : 0;
+      await patchEvent(env, env.CALENDAR_WRITE, id, {
+        summary: noteSummary(kind, text, ev.extendedProperties.private.done === '1'),
+        colorId: NOTE_KINDS[kind][1],
+        ...(time
+          ? { start: { dateTime: new Date(start).toISOString(), timeZone: R.timeZone, date: null }, end: { dateTime: new Date(start + 30 * 60000).toISOString(), timeZone: R.timeZone, date: null } }
+          : { start: { date: day, dateTime: null, timeZone: null }, end: { date: addDays(day, 1), dateTime: null, timeZone: null } }),
+        extendedProperties: { private: { ...ev.extendedProperties.private, atelierNote: kind } },
+      }).catch(() => {});
+      return backTo({ ok: `Note modifiée${time ? ` (${hour(time)})` : ' (dans « À faire »)'}.` });
+    } else {
       const done = ev.extendedProperties.private.done !== '1';
       await patchEvent(env, env.CALENDAR_WRITE, id, { summary: done ? `✓ ${ev.summary}` : String(ev.summary || '').replace(/^✓ /, ''), extendedProperties: { private: { ...ev.extendedProperties.private, done: done ? '1' : '0' } } }).catch(() => {});
     }
     return backTo();
   }
   const kind = Object.hasOwn(NOTE_KINDS, g('type')) ? g('type') : 'note';
-  const text = g('texte').slice(0, 140);
+  const text = g('texte').replace(/\s+/g, ' ').slice(0, 300);
   if (!text) return backTo({ err: 'Écrivez la note.' });
-  const [label, colorId, icon] = NOTE_KINDS[kind];
+  const [label, colorId] = NOTE_KINDS[kind];
   const time = /^\d{2}:\d{2}$/.test(g('heure')) ? g('heure') : '';
   const start = time ? zonedToUtcAt(date, time) : 0;
   await insertEvent(env, env.CALENDAR_WRITE, {
-    summary: `${icon} ${kind === 'note' ? '' : `${label} — `}${text}`,
+    summary: noteSummary(kind, text, false),
     description: 'Noté depuis l’écran du bureau (ne bloque aucun créneau).',
     colorId,
     transparency: 'transparent',
