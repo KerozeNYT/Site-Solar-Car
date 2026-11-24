@@ -1760,6 +1760,9 @@ test('a request opens on its quote, written from it: the car’s category, the w
   assert.match(ed, /vitres teintées arrière sur ma Mini Countryman/);
   assert.match(ed, /Prérempli d’après la demande : Mini Countryman → <b>citadine<\/b>/);
   assert.match(ed, /<option value="vt-rear-citadine" selected>/);
+  // the car in its fields: make, model (year, plate)
+  assert.match(ed, /name="marque" value="Mini"/);
+  assert.match(ed, /name="modele" value="Countryman"/);
   assert.match(ed, /name="l_unit" value="220"/);
   assert.match(ed, /name="action" value="envoyer" data-confirm="Envoyer le devis à Philippe/);
   assert.doesNotMatch(ed, /avec soin/);
@@ -1777,4 +1780,6 @@ test('a request opens on its quote, written from it: the car’s category, the w
   const qp = await (await go(`/atelier/devis/${q.id}`)).text();
   assert.match(qp, /Faire le devis/);
   assert.match(qp, /<details class="qfold"><summary>[^<]*<svg[^]*?Écrire un simple message à Philippe/);
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'garder'], ['marque', 'Mini'], ['modele', 'Countryman'], ['annee', '2019'], ['l_preset', 'vt-rear-citadine'], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_qty', '1'], ['l_unit', '220']] });
+  assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).vehicle, 'Mini Countryman (2019)');
 });

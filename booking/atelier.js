@@ -858,6 +858,18 @@ const catalog = () => {
   devisCatalog = out;
   return out;
 };
+/** a car written in one line (« Mini Countryman 2019 », « Land Rover Defender (2021) »): its make,
+ *  its model, its year (a year at the end only after a make and a model: « Peugeot 2008 » is a model) */
+const TWO_WORD_MAKES = /^(land rover|alfa romeo|aston martin|rolls[- ]royce|mercedes[- ]benz|lynk & co)\b/i;
+function carParts(t) {
+  let v = String(t || '').trim();
+  let year = '';
+  const y = v.match(/^(.*\S)\s+\(?((?:19|20)\d{2})\)?$/);
+  if (y && (/\(/.test(v.slice(y[1].length)) || y[1].split(/\s+/).length >= 2)) [v, year] = [y[1], y[2]];
+  const two = v.match(TWO_WORD_MAKES);
+  const make = two ? two[0] : v.split(/\s+/)[0] || '';
+  return { make, model: v.slice(make.length).trim(), year };
+}
 /** a text, for matching: lower case, without accents, a year at its end left out */
 const plain = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /** the category of a car from its make and model (the workshop corrects it): the examples of each
@@ -875,7 +887,8 @@ const CAR_KINDS = [
   ['petite-citadine', /\b(500|208|207|206|clio|twingo|c1|c2|c3|108|107|aygo|up|i10|i20|picanto|rio|sandero|spring|corsa|adam|ka|fiesta|micra|polo|ibiza|fabia|yaris|swift|mii|citigo|smart|fortwo|forfour|mazda ?2|jazz|panda|punto|ypsilon|e-c3|r5|5 e-tech)\b/],
 ];
 export function carKind(vehicle) {
-  const t = plain(vehicle).replace(/[\s(]+(19|20)\d{2}\)?\s*$/, '').trim();
+  const c = carParts(vehicle);
+  const t = plain(`${c.make} ${c.model}`).trim();
   if (!t) return null;
   for (const v of bookableVehicles) if ((v.models || []).some((m) => t.includes(plain(m)))) return v.id;
   for (const [id, re] of CAR_KINDS) if (re.test(t)) return id;
@@ -943,7 +956,7 @@ function devisRead(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
   const addr = addrRead(g);
-  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: g('vehicule').slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), accept: !!f.get('accepter') };
+  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), accept: !!f.get('accepter') };
 }
 /** the message of a quote, written for the workshop from its lines: warm, personal, the facts of
  *  each service (the nano-ceramic film and its lifetime guarantee for the windows…), the next step.
@@ -1189,6 +1202,7 @@ async function devisEditor(env, url, id, now) {
     return `<div class="dline"${i >= shown ? ' data-xhidden' : ''}><select name="l_preset" data-dpreset aria-label="Prestation ${i + 1} du catalogue">${opts(l.preset || '')}</select><input name="l_label" value="${esc(l.label || '')}" placeholder="Désignation" aria-label="Désignation"><input name="l_detail" value="${esc(l.detail || '')}" placeholder="Détail (facultatif)" aria-label="Détail"><input name="l_qty" value="${esc(String(l.qty ?? 1).replace('.', ','))}" inputmode="decimal" aria-label="Quantité" placeholder="Qté" class="dline__qty"><input name="l_unit" value="${l.unit !== undefined && l.unit !== '' ? esc(String(l.unit).replace('.', ',')) : ''}" inputmode="decimal" placeholder="Prix €" aria-label="Prix unitaire en euros" class="dline__unit"><b class="dline__tot" data-dtot></b></div>`;
   }).join('');
   const s = devisSums(d);
+  const car = carParts(d.vehicle);
   const a = d.addr || splitAddr(d.address);
   const vals = { societe: d.company, siret: d.siret, adresse: a.street, complement: a.extra, cp: a.zip, ville: a.city };
   const efield = (n, label, attrs = '') => `<div><label for="r-${n}">${label}</label><input id="r-${n}" name="${n}" value="${esc(vals[n] || '')}" ${attrs}></div>`;
@@ -1206,7 +1220,8 @@ async function devisEditor(env, url, id, now) {
 ${sent}${askCard}${guessed}
 <form class="dform" method="post" action="/atelier/devis/${r.id}/rediger" data-devis data-catalog="${esc(JSON.stringify(Object.fromEntries(cat.map((x) => [x.id, { label: x.label, detail: x.detail, unit: x.unit }]))))}">
 <section class="card"><h2>${ico('car')} Client et véhicule</h2>
-<div class="row"><div><label for="d-veh">Véhicule</label><input id="d-veh" name="vehicule" value="${esc(d.vehicle)}" placeholder="ex. Peugeot 3008 (2022)"></div><div><label for="d-plate">Immatriculation (facultatif)</label><input id="d-plate" name="plaque" value="${esc(d.plate)}" style="text-transform:uppercase"></div></div>
+<div class="row"><div><label for="d-make">Marque</label><input id="d-make" name="marque" value="${esc(car.make)}" placeholder="ex. Peugeot" autocomplete="off"></div><div><label for="d-model">Modèle</label><input id="d-model" name="modele" value="${esc(car.model)}" placeholder="ex. 3008" autocomplete="off"></div></div>
+<div class="row"><div><label for="d-year">Année (facultatif)</label><input id="d-year" name="annee" value="${esc(car.year)}" inputmode="numeric" maxlength="4" placeholder="ex. 2021" autocomplete="off"></div><div><label for="d-plate">Immatriculation (facultatif)</label><input id="d-plate" name="plaque" value="${esc(d.plate)}" style="text-transform:uppercase" autocomplete="off"></div></div>
 ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le contact ci-dessous[^<]*<\/p>/, `<p class="hint" style="margin:-4px 0 14px">Adressé à l’attention de ${esc(who)} ; l’adresse : celle de la société.</p>`)}
 <details class="dfold"${a.street || a.zip || a.city || d.kind === 'pro' ? ' open' : ''}><summary>Adresse du client <span class="dim">(facultatif)</span></summary>${addrBox(efield)}</details></section>
 <section class="card"><h2>${ico('bolt')} Prestations</h2><p class="dim" style="margin:-6px 0 12px">Choisissez dans le catalogue (tout se remplit), ou écrivez la vôtre. La désignation et le détail sont ce que le client lit sur le devis.</p>

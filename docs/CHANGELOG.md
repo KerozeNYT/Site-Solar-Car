@@ -4,6 +4,7 @@
 
 - Une nouvelle demande s’ouvre directement sur son devis (liste des devis, notification) : la demande du client en haut (son message, ses photos), puis le devis déjà rempli.
 - Le modèle du véhicule donne sa catégorie (Mini Countryman → citadine, 308 SW → break, Trafic → utilitaire…) et la demande donne la prestation du catalogue (vitres 3/4 arrière, complet, 2 vitres avant, custodes ; feux avant / arrière ; rénovation de phares ; covering ; déchromage ; detailing ; ciel étoilé), avec son prix, la quantité 1 et son temps de travail. Un bandeau dit ce qui a été reconnu.
+- « Client et véhicule » du devis : Marque, Modèle, Année et Immatriculation dans leurs propres champs (remplis d’après la demande).
 - Bouton « Envoyer le devis à … » directement sur le devis (avec confirmation) ; « Voir avant l’envoi » reste là.
 - Le message suit en direct les prestations, le temps de travail et l’acompte (tant qu’il n’est pas retouché) : plus de « 0 € » ; « j’ai tout préparé avec soin » retiré ; la teinte : le client décide, conseil sans obligation, rappel de la loi (70 % à l’avant) ; « Comptez… » d’après le temps de travail (une journée : dépôt 8 h, retour 17 h ; plus : retour le lendemain à partir de …).
 - Fiche de la demande : « Faire le devis » en premier, le simple message replié.
