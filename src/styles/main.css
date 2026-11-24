@@ -1826,6 +1826,134 @@ p {
 .rm-bg {
   fill: #0d0f13;
 }
+/* the background of the map (scripts/map/base.py): woods, vineyards, built-up areas, roads */
+.rm-wood {
+  fill: #101b16;
+}
+.rm-vine {
+  fill: url(#rm-vignes);
+}
+.rm-vine-row {
+  stroke: rgba(227, 194, 122, 0.14);
+  stroke-width: 2.2;
+}
+.rm-urban {
+  fill: #1a1c22;
+}
+.rm-road {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rm-road--tertiary {
+  stroke: #24272e;
+  stroke-width: 1.5;
+}
+.rm-road--secondary {
+  stroke: #2b2e36;
+  stroke-width: 2.3;
+}
+.rm-road--primary {
+  stroke: #353841;
+  stroke-width: 3;
+}
+.rm-road--trunk,
+.rm-road--motorway {
+  stroke: #4a4638;
+  stroke-width: 4;
+}
+/* the workshop breathes; a light runs along the route, a dot drives it (src/js/main.js draws the
+   route when the map comes into view) */
+.rm-pulse {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rm-pulse 2.6s ease-out infinite;
+}
+@keyframes rm-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+.map-streak {
+  fill: none;
+  stroke: #fff4d4;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 0.06 1;
+  stroke-dashoffset: 0.06;
+  opacity: 0.85;
+  animation: map-streak 4.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes map-streak {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+.map-car__glow {
+  fill: rgba(var(--accent-rgb), 0.28);
+}
+.map-car__dot {
+  fill: #fff6dd;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.plan__anim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.plan__anim .map-streak {
+  stroke-width: 6;
+}
+[data-route-map].is-armed .rm-route,
+[data-route-map].is-armed .rm-route-glow {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+[data-route-map].is-armed .map-car,
+[data-route-map].is-armed .map-streak {
+  opacity: 0;
+}
+[data-route-map].is-in .rm-route,
+[data-route-map].is-in .rm-route-glow {
+  animation: rm-draw 2.4s cubic-bezier(0.65, 0, 0.25, 1) forwards;
+}
+[data-route-map].is-in .map-car {
+  opacity: 1;
+  transition: opacity 0.6s 2.2s;
+}
+[data-route-map].is-in .map-streak {
+  opacity: 0.85;
+  transition: opacity 0.6s 2.2s;
+}
+@keyframes rm-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-car,
+  .map-streak,
+  .rm-pulse {
+    display: none;
+  }
+  [data-route-map] .rm-route,
+  [data-route-map] .rm-route-glow {
+    animation: none !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
 .rm-river {
   fill: none;
   stroke: #2b4a6b;

@@ -18,6 +18,29 @@ startSnow();
     new IntersectionObserver(([en]) => ambient.classList.toggle('is-paused', en.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(stage);
 }
 
+// ---------------------------------------------------------------- the maps (town pages, access plan)
+// the route draws itself when the map comes into view, then a light runs along it; without
+// script or with reduced motion, the route is simply there
+{
+  const maps = document.querySelectorAll('[data-route-map]');
+  if (maps.length && !reduceMotion && 'IntersectionObserver' in window) {
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (!en.isIntersecting) continue;
+          en.target.classList.add('is-in');
+          seen.unobserve(en.target);
+        }
+      },
+      { threshold: 0.35 }
+    );
+    for (const m of maps) {
+      m.classList.add('is-armed');
+      seen.observe(m);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- navigation
 const toggle = document.querySelector('[data-nav-toggle]');
 if (toggle) {

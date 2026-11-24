@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 24 novembre 2026 — Site : des cartes plus travaillées, animées
+
+- Pages « Vitres teintées à … » : la carte du trajet a un vrai fond (zones bâties, bois, vignes de Vouvray en hachures dorées, routes de l’autoroute aux petites routes selon l’échelle ; Overture Maps / OpenStreetMap, cuit par scripts/map/base.py dans content/zones-base.js), une lueur autour de l’atelier, un halo qui respire ; le trajet se dessine quand la carte arrive à l’écran, puis une lumière et un point le parcourent.
+- Plan d’accès (page de l’atelier) : la même lumière et le même point parcourent le trajet de Tours à l’atelier.
+- « Réduire les animations » du téléphone respecté (tracé fixe, rien ne bouge).
+- Feux arrière teintés : « 120 € la paire » (plus « 120 à 120 € »).
+- Page de Tours : « le détail rue par rue est juste au-dessus » (il était écrit « plus bas »).
+
 ## 24 novembre 2026 — Réalisations : une photo du RDV sur la fiche Google en un geste
 
 - Quand la voiture est « Prête » (ou rendue) et qu’il n’y a pas encore de photo « après », la fiche du RDV le rappelle : une belle photo (de trois quarts, en pleine lumière, voiture propre).

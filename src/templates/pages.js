@@ -329,6 +329,17 @@ const PLAN = (() => {
   }
 })();
 
+/** the route of the access plan, as drawn in public/map/plan.svg (its gold line, 5 wide): a light
+ *  runs along it, over the picture (the page's own SVG, same 1600 × 1100 frame) */
+const PLAN_ROUTE = (() => {
+  try {
+    const svg = fs.readFileSync(path.join(ROOT, 'public/map/plan.svg'), 'utf8');
+    return (svg.match(/<path d="([^"]+)" fill="none" stroke="#e3c27a" stroke-width="5"/) || [])[1] || '';
+  } catch {
+    return '';
+  }
+})();
+
 /**
  * Access plan: the way from the centre of Tours to the workshop (overview), and the arrival in
  * the business park (zoom). Sharp at any size: drawn shapes (SVG) and the page's own text.
@@ -348,8 +359,9 @@ function accessPlan(ctx) {
   const pin = (cls, p) => `<span class="plan__pin ${cls}" style="${at(p)}" aria-hidden="true"><i></i></span>`;
   const km = String(PLAN.route.km).replace('.', ',');
   return `<div class="visit__map plan">
-      <figure class="plan__view plan__view--overview">
+      <figure class="plan__view plan__view--overview" data-route-map>
         <img src="/map/plan.svg" width="1600" height="1100" loading="lazy" decoding="async" alt="Plan d’accès : de Tours centre à l’atelier ${esc(b.name)}, ${esc(street)} à ${esc(b.address?.city || '')}, ${km} km en passant la Loire puis par la rive nord jusqu’à Vouvray">
+        ${PLAN_ROUTE ? `<svg class="plan__anim" viewBox="0 0 1600 1100" aria-hidden="true" focusable="false"><path class="map-streak" d="${PLAN_ROUTE}" pathLength="1"/><g class="map-car"><circle class="map-car__glow" r="18"/><circle class="map-car__dot" r="7"/><animateMotion dur="7s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1" path="${PLAN_ROUTE}"/></g></svg>` : ''}
         <div class="plan__labels" aria-hidden="true">
           ${places}
           <span class="plan__start" style="${at(PLAN.start)}"><span>Départ · Tours centre</span></span>
@@ -1615,7 +1627,7 @@ function priceHint(ctx, slug) {
   const P = ctx.pricing;
   const f = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
   if (slug === 'vitres-teintees') return `dès ${f(Math.min(...Object.values(P.tint.rearPackage)))}`;
-  if (slug === 'feux-arriere-teintes') return `${P.lights.perPair.min} à ${f(P.lights.perPair.max)} la paire`;
+  if (slug === 'feux-arriere-teintes') return P.lights.perPair.min === P.lights.perPair.max ? `${f(P.lights.perPair.max)} la paire` : `${P.lights.perPair.min} à ${f(P.lights.perPair.max)} la paire`;
   if (slug === 'renovation-phares') return `${f(P.headlights.renovation)} les deux phares`;
   return 'sur devis';
 }
@@ -1710,6 +1722,100 @@ function routeMap(ctx, z) {
   take(W - 40 - 160, H - 70, 170, 60);
   const endLabel = place(ex, ey, 'Atelier SOLAR CAR 37', 26, 20);
   const startLabel = place(sx, sy, z.town, 26, 16);
+  // the background, faint (scripts/map/base.py): woods, vineyards, built-up areas, then the roads,
+  // the smaller ones only on the closer maps; each shape simplified to the drawing (a unit is
+  // about w / 1000 km), the ones too small to see left out
+  const base = ctx.zonesBase || {};
+  const simplify = (pts, eps) => {
+    if (pts.length < 3) return pts;
+    const keep = new Uint8Array(pts.length);
+    keep[0] = keep[pts.length - 1] = 1;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      const [ax, ay] = pts[a];
+      const [bx, by] = pts[b];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len = Math.hypot(dx, dy) || 1;
+      let far = -1;
+      let at = -1;
+      for (let i = a + 1; i < b; i++) {
+        const dist = Math.abs(dy * (pts[i][0] - ax) - dx * (pts[i][1] - ay)) / len;
+        if (dist > far) [far, at] = [dist, i];
+      }
+      if (far > eps) {
+        keep[at] = 1;
+        stack.push([a, at], [at, b]);
+      }
+    }
+    return pts.filter((_, i) => keep[i]);
+  };
+  const px = (q) => [(q[0] * kx - x0) * S, (-q[1] * ky - y0) * S];
+  // the wide maps (Blois, Angers): coarser shapes, the small ones left out (a light page)
+  const coarse = w > 80 ? 3.5 : w > 30 ? 2 : 1;
+  const m = 0.04;
+  const inView = (q) => q[0] > -W * m && q[0] < W * (1 + m) && q[1] > -H * m && q[1] < H * (1 + m);
+  const dd = (pts, close) => pts.map((q, i) => `${i ? 'L' : 'M'}${Math.round(q[0])} ${Math.round(q[1])}`).join('') + (close ? 'Z' : '');
+  const shapes = (polys, minArea) => {
+    const out = [];
+    for (const poly of polys || []) {
+      const pts = poly.map(px);
+      let bx0 = Infinity;
+      let by0 = Infinity;
+      let bx1 = -Infinity;
+      let by1 = -Infinity;
+      for (const [x, y] of pts) {
+        bx0 = Math.min(bx0, x);
+        bx1 = Math.max(bx1, x);
+        by0 = Math.min(by0, y);
+        by1 = Math.max(by1, y);
+      }
+      if (bx1 < -W * m || bx0 > W * (1 + m) || by1 < -H * m || by0 > H * (1 + m) || (bx1 - bx0) * (by1 - by0) < minArea * coarse * coarse) continue;
+      // a ring ends where it starts: simplified as two halves, cut at its farthest point
+      let k = 0;
+      let kd = -1;
+      for (let i = 1; i < pts.length; i++) {
+        const dist = Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]);
+        if (dist > kd) [kd, k] = [dist, i];
+      }
+      const s = [...simplify(pts.slice(0, k + 1), 1.2 * coarse), ...simplify(pts.slice(k), 1.2 * coarse).slice(1)];
+      if (s.length > 3) out.push(dd(s, true));
+    }
+    return out.join('');
+  };
+  const ways = (lines) => {
+    const out = [];
+    for (const line of lines || []) {
+      let run = [];
+      const flush = () => {
+        if (run.length > 1) out.push(dd(simplify(run, coarse)));
+        run = [];
+      };
+      for (const q of line.map(px)) {
+        if (inView(q)) run.push(q);
+        else {
+          if (run.length) run.push(q);
+          flush();
+        }
+      }
+      flush();
+    }
+    return out.join('');
+  };
+  const roadKinds = ['motorway', 'trunk', 'primary', ...(w <= 70 ? ['secondary'] : []), ...(w <= 24 ? ['tertiary'] : [])];
+  const backdrop = [
+    ['rm-wood', shapes(base.wood, 30)],
+    ['rm-vine', shapes(base.vine, 12)],
+    ['rm-urban', shapes(base.urban, 14)],
+    ...roadKinds
+      .slice()
+      .reverse()
+      .map((k) => [`rm-road rm-road--${k}`, ways(base.roads?.[k])]),
+  ]
+    .filter(([, d]) => d)
+    .map(([cls, d]) => `<path class="${cls}" d="${d}"/>`)
+    .join('');
   // rivers: only the stretches in view
   const rivers = [];
   const labels = [];
@@ -1760,27 +1866,37 @@ function routeMap(ctx, z) {
     others.push(`<g class="rm-town"><circle cx="${px}" cy="${py}" r="5"/><text x="${at.x.toFixed(1)}" y="${py}" dy="7" text-anchor="${at.anchor}">${esc(o.town)}</text></g>`);
   }
   const route = d((z.route || []).map(P));
+  const rid = `trajet-${String(z.slug || z.town).normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}`;
   // scale: a round length near a seventh of the width
   const step = [1, 2, 5, 10, 20, 25, 50].find((k) => k * S >= W / 7) || 50;
   const time = timeFr(z.minutes);
-  return `<figure class="route-map">
+  return `<figure class="route-map" data-route-map>
         <svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="carte-titre carte-desc" preserveAspectRatio="xMidYMid meet">
           <title id="carte-titre">Trajet ${esc(deTown(z.town))} à l’atelier SOLAR CAR 37, à Vouvray</title>
           <desc id="carte-desc">${esc(kmFr(z.roadKm))} km par la route, environ ${esc(time)} sans bouchons.</desc>
-          <defs><clipPath id="carte-cadre"><rect width="${W}" height="${H}" rx="18"/></clipPath></defs>
+          <defs><clipPath id="carte-cadre"><rect width="${W}" height="${H}" rx="18"/></clipPath>
+            <pattern id="rm-vignes" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="9" height="9" fill="#15140f"/><path d="M0 4.5H9" class="rm-vine-row"/></pattern>
+            <radialGradient id="rm-lueur" cx="${((ex / W) * 100).toFixed(1)}%" cy="${((ey / H) * 100).toFixed(1)}%" r="55%"><stop offset="0" stop-color="#e3c27a" stop-opacity=".13"/><stop offset="1" stop-color="#e3c27a" stop-opacity="0"/></radialGradient>
+            <radialGradient id="rm-vignette" cx="50%" cy="50%" r="75%"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>
           <g clip-path="url(#carte-cadre)">
             <rect class="rm-bg" width="${W}" height="${H}"/>
+            ${backdrop}
+            <rect width="${W}" height="${H}" fill="url(#rm-lueur)"/>
             ${rivers.join('')}
             ${labels.join('')}
             ${others.join('')}
-            <path class="rm-route-glow" d="${route}"/>
-            <path class="rm-route" d="${route}"/>
+            <path class="rm-route-glow" d="${route}" pathLength="1"/>
+            <path class="rm-route" id="${rid}" d="${route}" pathLength="1"/>
+            <path class="map-streak" d="${route}" pathLength="1"/>
+            <g class="map-car"><circle class="map-car__glow" r="16"/><circle class="map-car__dot" r="6.5"/><animateMotion dur="${Math.min(9, Math.max(4, 2.5 + z.minutes / 12)).toFixed(1)}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1"><mpath href="#${rid}"/></animateMotion></g>
+            <circle class="rm-pulse" cx="${ex}" cy="${ey}" r="13"/>
             <g class="rm-start"><circle cx="${sx}" cy="${sy}" r="9"/><text x="${startLabel.x.toFixed(1)}" y="${startLabel.y.toFixed(1)}" dy="9" text-anchor="${startLabel.anchor}">${esc(z.town)}</text></g>
             <g class="rm-end"><circle cx="${ex}" cy="${ey}" r="13"/><circle class="rm-end__dot" cx="${ex}" cy="${ey}" r="5"/><text x="${endLabel.x.toFixed(1)}" y="${endLabel.y.toFixed(1)}" dy="9" text-anchor="${endLabel.anchor}">Atelier SOLAR CAR 37</text></g>
             <g class="rm-scale" transform="translate(${W - 40 - step * S} ${H - 34})"><path d="M0 0H${(step * S).toFixed(1)}"/><text x="${((step * S) / 2).toFixed(1)}" y="-10" text-anchor="middle">${step} km</text></g>
+            <rect width="${W}" height="${H}" fill="url(#rm-vignette)" pointer-events="none"/>
           </g>
         </svg>
-        <figcaption>Le trajet ${esc(deTown(z.town))} à l’atelier : ${esc(kmFr(z.roadKm))} km, environ ${esc(time)} sans bouchons. Tracé calculé sur le réseau routier OpenStreetMap.</figcaption>
+        <figcaption>Le trajet ${esc(deTown(z.town))} à l’atelier : ${esc(kmFr(z.roadKm))} km, environ ${esc(time)} sans bouchons. Tracé et fond de carte : réseau routier OpenStreetMap (Overture Maps).</figcaption>
       </figure>`;
 }
 

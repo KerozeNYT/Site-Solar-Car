@@ -1,5 +1,6 @@
 import data from './zones-data.js';
 export { default as zonesRivers } from './zones-rivers.js';
+export { default as zonesBase } from './zones-base.js';
 
 /**
  * Local pages, one per town around the workshop: real road distance, driving time and route to
@@ -81,7 +82,7 @@ const PAGES = [
     about: {
       title: 'Sortir de Tours pour vos vitres : {time} de route',
       text: [
-        'L’atelier est en sortie d’agglomération, au nord-est. Depuis le centre, l’A10 traverse la ville et passe la Loire, puis le quai de la Loire mène à Vouvray : {time} sans bouchons, le détail rue par rue est plus bas.',
+        'L’atelier est en sortie d’agglomération, au nord-est. Depuis le centre, l’A10 traverse la ville et passe la Loire, puis le quai de la Loire mène à Vouvray : {time} sans bouchons, le détail rue par rue est juste au-dessus.',
         'Sur place, une seule voiture par créneau, la vôtre. La pose dure environ deux heures et vous repartez avec la voiture le jour même ; seule consigne, ne pas descendre les vitres pendant quelques jours, le temps que le film sèche.',
       ],
     },
