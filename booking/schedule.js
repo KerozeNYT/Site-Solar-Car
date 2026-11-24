@@ -111,8 +111,9 @@ export function jobSpan(date, time, minutes, rules) {
   if (i < 0) return null;
   while (left > 0) {
     if (i >= periods.length) {
-      // past the evening: only a job of more than a day goes on, the next working day
-      if (minutes <= dayLength || segments.length > 60) return null;
+      // past the evening: a job set at the workshop (rules.spill) goes on the next working day,
+      // from the morning (« 16 h » fills 8-12, 13-17, then the next day); online, never
+      if ((!rules.spill && minutes <= dayLength) || segments.length > 60) return null;
       day = nextWorkday(day, rules);
       if (!day) return null;
       i = 0;

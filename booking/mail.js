@@ -116,6 +116,13 @@ const small = (t) => `<p style="margin:14px 0 0;font-size:13px;line-height:1.55;
 const intro = (t) => `<p style="margin:0 0 4px;font-size:15px;line-height:1.6;color:#111;white-space:pre-wrap">${t}</p>`;
 
 export async function send(env, mail) {
+  // every e-mail to a client (or a partner): a copy to the workshop, always (24 November 2026)
+  const shop = String(env.NOTIFY_TO || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const to = [mail.to].flat().map((x) => String(x).toLowerCase());
+  if (shop.length && !to.some((x) => shop.some((s) => x.includes(s)))) {
+    const bcc = [...new Set([...[mail.bcc || []].flat().map((x) => String(x).toLowerCase()), ...shop])];
+    mail = { ...mail, bcc };
+  }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },

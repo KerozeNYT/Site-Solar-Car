@@ -147,7 +147,7 @@ test('a payment link: the slot held, the client e-mailed; paid: confirmed in the
   assert.equal(hold.extendedProperties.private.solarcarHold, '0');
   assert.match(hold.summary, /^RDV Vitres teintées Complet \+ Rénovation de phares — Kevin Durand/);
   // taken on the phone, said in the calendar and in the workshop's e-mail
-  assert.match(hold.description, /Pris par téléphone le /);
+  assert.match(hold.description, /^Rendez-vous pris le /m);
   assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris par téléphone · acompte payé en ligne/);
   const [b] = sql('SELECT * FROM bookings');
   assert.deepEqual([b.total, b.paid], [349, 104.7]);
@@ -278,7 +278,7 @@ test('paid on the spot: written in the calendar at once; a code that covers ever
   assert.equal(ev.extendedProperties.private.solarcarHold, '0');
   assert.match(ev.description, /À régler sur place : 120\s€/);
   // taken at the counter: said so, and the workshop gets its « Nouveau RDV »
-  assert.match(ev.description, /Pris à l’atelier le /);
+  assert.match(ev.description, /^Rendez-vous pris le /m);
   assert.equal(link.canal, 'atelier');
   assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris à l’atelier</);
   assert.match(await (await go('/atelier/rdv')).text(), /Marc Durand<\/b><\/a><small>Audi A3 Sportback \(2021\) · pris à l’atelier/);
@@ -317,12 +317,12 @@ test('how it was taken: said each time (no default), an e-mail exchange followed
   assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris par e-mail · acompte payé en ligne/);
   assert.match(mails.find((x) => x.to[0] === 'mathieu@example.com').html, /suite à notre échange par e-mail, votre acompte de 104,70 € est bien reçu : votre rendez-vous est confirmé/);
   const ev = cal[CAR].find((e) => e.id === link.event);
-  assert.match(ev.description, /^Pris par e-mail le /m);
+  assert.match(ev.description, /^Rendez-vous pris le /m);
   // ticked wrong: corrected on its page (and in the calendar)
   const fixed = await go(`/atelier/rdv/lien/${id}/canal`, { method: 'POST', form: { canal: 'telephone' } });
   assert.match(where(fixed).searchParams.get('ok'), /Corrigé : rendez-vous pris par téléphone/);
   assert.equal(sql('SELECT canal FROM links WHERE id = ?', Number(id))[0].canal, 'telephone');
-  assert.match(ev.description, /^Pris par téléphone le /m);
+  assert.match(ev.description, /^Rendez-vous pris le /m);
   assert.match(await (await go(`/atelier/rdv/lien/${id}`)).text(), /Mathieu Desmoulins<\/h1><span class="dim">Audi A3 Sportback \(2021\) · pris par téléphone/);
 });
 
@@ -745,7 +745,7 @@ test('taken on a social network: Instagram, Facebook, TikTok or another; its wor
   assert.equal(made.status, 303);
   const link = sql("SELECT * FROM links WHERE canal = 'instagram'")[0];
   assert.ok(link);
-  assert.match(cal[CAR].find((e) => e.id === link.event).description, /Pris via Instagram le /);
+  assert.match(cal[CAR].find((e) => e.id === link.event).description, /^Rendez-vous pris le /m);
   assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris via Instagram/);
   assert.match(mails.find((x) => x.to[0] === 'chloe@example.com').html, /suite à notre échange sur Instagram/);
   // every appointment confirmed by e-mail: on time, 15 minutes at most without warning
@@ -1474,33 +1474,50 @@ test('« Nouveau RDV »: the deposit asked online, 30 % or the amount chosen (th
   assert.match(pct.html, /Acompte en ligne \(30 %\)<\/span><b>104,70\s€/);
 });
 
-test('a job of several days (« Durée » 3 jours): its working days held in the calendar (the weekend skipped), shown on each day, the e-mail « → … »', async () => {
+test('a long job (« Durée » 24 h): it fills the blocks 8-12, 13-17 one after the other (the weekend skipped), one calendar event per block; shown on each day; moved and cancelled with all its blocks; a time out of the opening hours refused', async () => {
   // a Thursday well ahead: Thursday, Friday, then Monday
   let thu = addDays(day, 42);
   while (new Date(`${thu}T12:00:00Z`).getUTCDay() !== 4) thu = addDays(thu, 1);
   const mon = addDays(thu, 4);
   const page = await (await go('/atelier/rdv/nouveau')).text();
   assert.match(page, /<option value="480">8 h \(1 journée\)<\/option>/);
-  assert.match(page, /<option value="1440">3 jours<\/option>/);
-  const f = form({ vt_formule: '', x_preset: '', x_label: 'Covering complet', x_prix: '1800', x_min: '1440', date: thu, heure: '08:00', email: 'covering@example.com', tel: '06 55 44 33 22', prenom: 'Lucas', nom: 'Martin', mode: 'none', note: '' });
+  assert.match(page, /<option value="1440">24 h<\/option>/);
+  assert.doesNotMatch(page, /jours<\/option>/);
+  const f = form({ vt_formule: '', x_preset: '', x_label: 'Covering complet', x_prix: '1800', x_min: '1440', date: thu, heure: '08:00', email: 'covering@example.com', tel: '06 55 44 99 01', prenom: 'Lucas', nom: 'Martin', plaque: 'cv-555-zz', mode: 'none', note: '' });
   const recap = await (await go('/atelier/rdv/prix', { method: 'POST', form: f })).json();
   assert.equal(recap.minutes, 1440);
-  assert.match(recap.html, /Total · 3 jours/);
+  assert.match(recap.html, /Total · 24 h/);
+  // 17:30: out of the opening hours
+  const late = await (await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...f, heure: '17:30' } })).text();
+  assert.match(late, /17 h 30 est en dehors des horaires de l’atelier/);
   mails.length = 0;
   const res = await go('/atelier/rdv/nouveau', { method: 'POST', form: f });
   assert.equal(res.status, 303);
-  const ev = cal[CAR].find((e) => /Covering complet/.test(e.summary || '') && e.start.dateTime.startsWith(thu));
-  assert.ok(ev, 'the event');
-  assert.equal(utcToZoned(Date.parse(ev.end.dateTime), TZ).date, mon);
-  assert.equal(utcToZoned(Date.parse(ev.end.dateTime), TZ).time, '17:00');
+  const first = cal[CAR].find((e) => /Covering complet/.test(e.summary || '') && e.extendedProperties?.private?.session && e.start.dateTime.startsWith(thu));
+  assert.ok(first, 'the first block');
+  const blocks = () => cal[CAR].filter((e) => e.id === first.id || e.extendedProperties?.private?.suiteOf === first.id).map((e) => `${utcToZoned(Date.parse(e.start.dateTime), TZ).date.slice(5)} ${utcToZoned(Date.parse(e.start.dateTime), TZ).time}-${utcToZoned(Date.parse(e.end.dateTime), TZ).time}`).sort();
+  const fri = addDays(thu, 1);
+  assert.deepEqual(blocks(), [`${thu.slice(5)} 08:00-12:00`, `${thu.slice(5)} 13:00-17:00`, `${fri.slice(5)} 08:00-12:00`, `${fri.slice(5)} 13:00-17:00`, `${mon.slice(5)} 08:00-12:00`, `${mon.slice(5)} 13:00-17:00`]);
+  assert.ok(cal[CAR].some((e) => e.extendedProperties?.private?.suiteOf === first.id && /\(suite 6\/6\)$/.test(e.summary)));
   // the client's e-mail: from Thursday 8 h to Monday 17 h
   assert.match(mails.find((m) => m.to[0] === 'covering@example.com').html, /8\sh\s00 → lundi\s\d+\s\S+,\s17\sh\s00/);
-  // « Ma journée » on the Friday and the Monday: the car, day 2/3 and 3/3
-  assert.match(await (await go(`/atelier/journee?date=${addDays(thu, 1)}`)).text(), /Covering complet[^<]*(<\/p>)?[^]*?jour 2\/3/);
-  assert.match(await (await go(`/atelier/journee?date=${mon}`)).text(), /Covering complet[^]*?jour 3\/3/);
-  // nothing free online on those days for a 2 h job, Friday is taken
-  const sl = await (await worker.fetch(new Request(`${SELF}/api/creneaux?date=${addDays(thu, 1)}&minutes=120`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json().catch(() => null);
-  if (sl?.slots) assert.equal((sl.slots.find((x) => x.date === addDays(thu, 1))?.times || []).length, 0);
+  // « Ma journée » on the Friday and the Monday: the car, its block
+  assert.match(await (await go(`/atelier/journee?date=${fri}`)).text(), /Lucas Martin[^]*?bloc 3\/6/);
+  assert.match(await (await go(`/atelier/journee?date=${mon}`)).text(), /Lucas Martin[^]*?bloc 5\/6/);
+  // one row in the list of appointments
+  const list = await (await go('/atelier/rdv')).text();
+  assert.doesNotMatch(list, /bloc [2-6]\/6/);
+  // moved a week later: all its blocks follow
+  const bk = sql("SELECT session FROM bookings WHERE session = ?", first.extendedProperties.private.session)[0];
+  const thu2 = addDays(thu, 7);
+  const mv = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/deplacer`, { method: 'POST', form: { date: thu2, heure: '08:00' } });
+  assert.equal(mv.status, 303);
+  assert.equal(blocks().length, 6);
+  assert.ok(blocks().every((x) => !x.startsWith(thu.slice(5))));
+  assert.ok(blocks().some((x) => x.startsWith(thu2.slice(5))));
+  // cancelled: no block left
+  await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/annuler`, { method: 'POST', form: { confirme: '1' } });
+  assert.equal(cal[CAR].filter((e) => e.id === first.id || e.extendedProperties?.private?.suiteOf === first.id).length, 0);
 });
 
 test('« Ma journée »: an appointment written straight into Google Calendar shows too; the next stage stands out; « Encaisser » in one gesture (the way of payment, the car handed back), back to the day', async () => {
@@ -1528,4 +1545,25 @@ test('« Ma journée »: an appointment written straight into Google Calendar sh
   // a return address elsewhere: refused (the appointment's page)
   const r2 = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaisser`, { method: 'POST', form: { montant: '1', moyen: 'especes', retour: 'https://evil.example' } });
   assert.match(r2.headers.get('location'), /^\/atelier\/rdv\/r\//);
+});
+
+test('« Enregistrer sans envoyer »: the appointment in the calendar, nothing to the client (no payment link); every e-mail to a client copied to the workshop', async () => {
+  const d = addDays(day, 63);
+  mails.length = 0;
+  const f = form({ date: d, heure: '10:00', email: 'silence@example.com', tel: '06 44 55 66 77', prenom: 'Sam', nom: 'Silence', plaque: 'ss-111-ss', mode: 'deposit', envoi: 'non' });
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: f });
+  assert.equal(r.status, 303);
+  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /rien n’a été envoyé au client/);
+  assert.equal(mails.length, 0);
+  const bk = sql("SELECT mode, paid FROM bookings WHERE date = ? AND time = '10:00'", d).at(-1);
+  assert.deepEqual([bk.mode, bk.paid], ['none', 0]);
+  assert.ok(cal[CAR].some((e) => e.start.dateTime && utcToZoned(Date.parse(e.start.dateTime), TZ).date === d && /^RDV /.test(e.summary)));
+  // sent: the client's e-mail copied to the workshop
+  const f2 = form({ date: addDays(d, 1), heure: '08:00', email: 'copie@example.com', tel: '06 44 55 66 78', prenom: 'Cora', nom: 'Copie', plaque: 'cc-222-cc', mode: 'none', note: '' });
+  await go('/atelier/rdv/nouveau', { method: 'POST', form: f2 });
+  const m = mails.find((x) => x.to[0] === 'copie@example.com');
+  assert.ok(m);
+  assert.ok((m.bcc || []).includes(env.NOTIFY_TO.toLowerCase()));
+  // the workshop's own e-mail: never copied to itself
+  assert.ok(!(mails.find((x) => x.to.includes(env.NOTIFY_TO))?.bcc || []).length);
 });

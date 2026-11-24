@@ -53,7 +53,7 @@
 import { business as B } from '../content/site.js';
 import { bookingRules as R, quote, amountDue, depositName, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
-import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents } from './google.js';
+import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
 import { sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendFollowUpMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder } from './mail.js';
 import { giftCard as G, premium as P, giftAmount } from '../content/offers.js';
@@ -136,7 +136,10 @@ async function releaseStaleHolds(env, fromMs, toMs, now) {
     if (Number(p.holdUntil) > now) continue;
     const session = p.session ? await getSession(env, p.session).catch(() => null) : null;
     if (session?.payment_status === 'paid') await confirm(env, session);
-    else await deleteEvent(env, env.CALENDAR_WRITE, ev.id).catch(() => {});
+    else {
+      await deleteEvent(env, env.CALENDAR_WRITE, ev.id).catch(() => {});
+      await dropSuites(env, env.CALENDAR_WRITE, ev.id);
+    }
   }
 }
 
@@ -186,7 +189,6 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
     `Téléphone : ${c.phone}`,
     `E-mail : ${c.email}`,
     `Véhicule : ${c.vehicle}${c.plate ? ` (${c.plate})` : ''}`,
-    c.source ? `Nous a connus : ${c.source}` : null,
     '',
     ...q.items.map((i) => `• ${i.label}${i.detail ? ` — ${i.detail}` : ''} : ${euros(i.price)}`),
     '',
@@ -204,7 +206,8 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
           : `Paiement en cours (${mode === 'full' ? 'totalité' : depositName(q, amountDue(q, mode))} : ${euros(Math.max(0, amountDue(q, mode) - (gift?.amount || 0)))})`,
     c.message ? `\nMessage : ${c.message}` : '',
     '',
-    `${takenText(canal)} le ${new Date().toLocaleDateString('fr-FR', { timeZone: R.timeZone })} pour le ${longDate(date, time)}.`,
+    // (the same words for every appointment taken at the workshop, whatever the way)
+    `${canal ? 'Rendez-vous pris' : 'Réservé en ligne'} le ${new Date().toLocaleDateString('fr-FR', { timeZone: R.timeZone })} pour le ${longDate(date, time)}.`,
     sessionId ? `Paiement Stripe : ${sessionId}` : '',
   ];
   return lines.filter((l) => l !== null).join('\n').replace(/\n{3,}/g, '\n\n');
@@ -227,20 +230,23 @@ async function confirm(env, session) {
     colorId: '9',
     extendedProperties: { private: { solarcarHold: '0', session: session.id, paid: String(paid) } },
   };
-  const span = jobSpan(m.date, m.time, q.minutes, R);
+  const span = jobSpan(m.date, m.time, q.minutes, m.origin === 'atelier' ? atelierRules : R) || { start: zonedToUtc(m.date, m.time, R.timeZone), end: zonedToUtc(m.date, m.time, R.timeZone) + q.minutes * 60000 };
   const ev = m.event ? await getEvent(env, env.CALENDAR_WRITE, m.event).catch(() => null) : null;
   let out;
   if (ev && ev.status !== 'cancelled') {
     if (ev.extendedProperties?.private?.solarcarHold === '0') return ev; // already confirmed (and e-mailed)
     out = await patchEvent(env, env.CALENDAR_WRITE, ev.id, body);
+    await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary: body.summary, colorId: body.colorId });
   } else {
     // the held slot is gone (should not happen): the appointment is written all the same, flagged
+    const blocks = blocksOf(span, R.timeZone);
     out = await insertEvent(env, env.CALENDAR_WRITE, {
       ...body,
       summary: `⚠ À vérifier — ${body.summary}`,
-      start: { dateTime: new Date(span.start).toISOString(), timeZone: R.timeZone },
-      end: { dateTime: new Date(span.end).toISOString(), timeZone: R.timeZone },
+      start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
+      end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
     });
+    await addSuites(env, env.CALENDAR_WRITE, out, blocks, { summary: `⚠ À vérifier — ${body.summary}`, description: body.description, colorId: body.colorId }, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
   }
   // counted once, when the appointment is confirmed (Stripe test mode: with the preview's figures)
   // with the answers to « Comment nous avez-vous connus ? »
@@ -436,7 +442,8 @@ async function webhook(req, env) {
 
 // ---------------------------------------------------------------- appointments taken by the workshop
 /** the workshop's own opening for an appointment taken on the phone: no 48 h notice */
-const atelierRules = { ...R, noticeHours: 0 };
+// (the workshop's own bookings: a job goes on, block after block, over the next working days)
+const atelierRules = { ...R, noticeHours: 0, spill: true };
 
 /** free start times for a job of `minutes` (the space's « Nouveau RDV »), from `date` over `days`
  *  days (1 to 31), all the calendars of CALENDARS_BUSY read as on the site's booking page (without
@@ -477,7 +484,10 @@ export async function atelierBooking(env, b, now) {
   const canal = b.canal;
   if (!c.firstName && !c.lastName) return { error: 'Indiquez le nom du client.' };
   // a payment link (deposit or whole), a deposit already paid by card at the workshop, or nothing
-  const mode = ['deposit', 'full', 'tpe', 'none'].includes(b.mode) ? b.mode : 'deposit';
+  // « Enregistrer sans envoyer » (b.quiet): the appointment in the calendar, nothing to the client,
+  // no payment link (the deposit handled at the workshop)
+  const asked = ['deposit', 'full', 'tpe', 'none'].includes(b.mode) ? b.mode : 'deposit';
+  const mode = b.quiet && (asked === 'deposit' || asked === 'full') ? 'none' : asked;
   if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.email)) return { error: 'Adresse e-mail à vérifier.' };
   if ((mode === 'deposit' || mode === 'full') && !c.email) return { error: 'Il faut l’e-mail du client pour lui envoyer le lien de paiement.' };
   if (c.phone && c.phone.replace(/\D/g, '').length < 9) return { error: 'Numéro de téléphone à vérifier.' };
@@ -501,9 +511,13 @@ export async function atelierBooking(env, b, now) {
   if (byCode + remise) q = withDiscount(q, Math.round((byCode + remise) * 100) / 100);
   const { date, time } = b;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{2}:\d{2}$/.test(time || '')) return { error: 'Choisissez la date et l’heure.' };
-  // in the opening hours (the lunch break skipped), else exactly the time typed
-  const span = jobSpan(date, time, q.minutes, R) || { start: zonedToUtc(date, time, R.timeZone), end: zonedToUtc(date, time, R.timeZone) + q.minutes * 60000 };
+  // in the opening hours, block after block (8-12, 13-17, the next working days for a long job);
+  // a time out of them only when the workshop keeps it anyway (then exactly the time typed)
+  const inHours = jobSpan(date, time, q.minutes, atelierRules);
+  if (!inHours && !b.force) return { error: `${hourText(time)} est en dehors des horaires de l’atelier (8 h – 12 h, 13 h – 17 h) : choisissez une autre heure, ou cochez « Garder ce créneau même s’il chevauche l’agenda ».` };
+  const span = inHours || { start: zonedToUtc(date, time, R.timeZone), end: zonedToUtc(date, time, R.timeZone) + q.minutes * 60000 };
   span.segments ||= [[span.start, span.end]];
+  const blocks = blocksOf(span, R.timeZone);
   if (span.end < now) return { error: 'Ce créneau est déjà passé.' };
   if (!b.force) {
     await releaseStaleHolds(env, span.start - DAY, span.end + DAY, now).catch(() => {});
@@ -525,14 +539,14 @@ export async function atelierBooking(env, b, now) {
     const how = mode === 'tpe' && due > 0 ? 'tpe' : 'none';
     const paid = how === 'tpe' ? due : 0;
     const id = `atelier-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const body = { summary: `RDV ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode: how, paid, code, codeKind, remise, canal }), colorId: '9' };
     const ev = await insertEvent(env, env.CALENDAR_WRITE, {
-      summary: `RDV ${titleOf(q, c)}`,
-      description: eventText(q, c, { date, time, mode: how, paid, code, codeKind, remise, canal }),
-      colorId: '9',
-      start: { dateTime: new Date(span.start).toISOString(), timeZone: R.timeZone },
-      end: { dateTime: new Date(span.end).toISOString(), timeZone: R.timeZone },
+      ...body,
+      start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
+      end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
       extendedProperties: { private: { solarcarHold: '0', session: id, atelier: '1' } },
     });
+    await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
     if (code) await useCode(env, code, codeKind, { by: `${c.firstName} ${c.lastName}`, ref: id, where: 'à l’atelier' });
     await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode: how, paid, customer: c, atelier: true });
     const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due: paid, mode: how, status: 'confirme', canal, customer: c, request: b.request });
@@ -544,12 +558,11 @@ export async function atelierBooking(env, b, now) {
   // a payment link: the slot held while the client pays (Stripe: 30 minutes to 24 hours)
   const hours = Math.max(1, Math.min(24, Math.round(Number(b.hours) || 24)));
   const expires = now + hours * 3600000 - 60000;
+  const holdBody = { summary: `⏳ Paiement en cours — ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode, code, codeKind, remise, canal }), colorId: '8' };
   const hold = await insertEvent(env, env.CALENDAR_WRITE, {
-    summary: `⏳ Paiement en cours — ${titleOf(q, c)}`,
-    description: eventText(q, c, { date, time, mode, code, codeKind, remise, canal }),
-    colorId: '8',
-    start: { dateTime: new Date(span.start).toISOString(), timeZone: R.timeZone },
-    end: { dateTime: new Date(span.end).toISOString(), timeZone: R.timeZone },
+    ...holdBody,
+    start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
+    end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
     extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), atelier: '1' } },
   });
   const what = q.items.map((i) => i.label).join(' + ');
@@ -574,6 +587,7 @@ export async function atelierBooking(env, b, now) {
     return { error: 'Stripe n’a pas pu créer le lien de paiement : réessayez dans un instant.' };
   }
   await patchEvent(env, env.CALENDAR_WRITE, hold.id, { extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: session.id, atelier: '1' } } });
+  await addSuites(env, env.CALENDAR_WRITE, hold, blocks, { ...holdBody, hold: true }, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
   // b.request: the quote it answers (« Envoyer un lien de paiement » on the quote), else found by the client
   const link = await db(env, 'link/add', { now, session: session.id, event: hold.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, url: session.url, expires, canal, customer: c, request: b.request });
   // (b.selfService: the client books from its quote and goes to the payment page at once)
@@ -644,9 +658,23 @@ export async function refreshEvent(env, bk, shift = 0) {
   const base = String(ev.description || '').replace(/\n*— Ajouts à l’atelier —[^]*$/, '');
   const block = added.length ? `\n\n— Ajouts à l’atelier —\n${added.map((i) => `• ${i.label}${i.detail ? ` — ${i.detail}` : ''} : ${euros(Number(i.price) || 0)}`).join('\n')}\nNouveau total : ${euros(bk.total)} — déjà réglé : ${euros(bk.paid)} — reste à régler : ${euros(Math.max(0, bk.total - bk.paid))}` : '';
   const patch = { description: base + block };
-  if (shift && ev.end?.dateTime) patch.end = { dateTime: new Date(Date.parse(ev.end.dateTime) + shift * 60000).toISOString(), timeZone: R.timeZone };
   await patchEvent(env, env.CALENDAR_WRITE, ev.id, patch).catch((err) => console.error('[atelier] change event', err.message));
+  if (shift && ev.start?.dateTime) {
+    const span = jobSpan(bk.date, bk.time, Number(bk.minutes) || 60, atelierRules);
+    if (span) await placeBlocks(env, { ...ev, description: patch.description }, span);
+    else if (ev.end?.dateTime) await patchEvent(env, env.CALENDAR_WRITE, ev.id, { end: { dateTime: new Date(Date.parse(ev.end.dateTime) + shift * 60000).toISOString(), timeZone: R.timeZone } }).catch(() => {});
+  }
 }
+
+/** an appointment's blocks written again (moved, lengthened): its first event on the first block,
+ *  the suites taken away and written after it */
+async function placeBlocks(env, ev, span) {
+  const blocks = blocksOf(span, R.timeZone);
+  await patchEvent(env, env.CALENDAR_WRITE, ev.id, { start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone }, end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone } }).catch((err) => console.error('[calendar] move', err.message));
+  await dropSuites(env, env.CALENDAR_WRITE, ev.id);
+  await addSuites(env, env.CALENDAR_WRITE, ev, blocks, { summary: ev.summary, description: ev.description, colorId: ev.colorId, hold: ev.extendedProperties?.private?.solarcarHold === '1' }, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
+}
+const hourText = (t) => String(t || '').replace(/^0/, '').replace(':', ' h ');
 
 /**
  * « Prévenir le client » of an appointment changed at the workshop: the new recap by e-mail, with,
@@ -711,7 +739,9 @@ export async function atelierMove(env, session, o, now) {
   if (bk.cancelled) return { ok: false, error: 'Ce rendez-vous est annulé.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date || '') || !/^\d{2}:\d{2}$/.test(o.time || '')) return { ok: false, error: 'Choisissez la nouvelle date et l’heure.' };
   const minutes = Number(bk.minutes) || 120;
-  const span = jobSpan(o.date, o.time, minutes, R) || { start: zonedToUtc(o.date, o.time, R.timeZone), end: zonedToUtc(o.date, o.time, R.timeZone) + minutes * 60000 };
+  const inHours = jobSpan(o.date, o.time, minutes, atelierRules);
+  if (!inHours && !o.force) return { ok: false, error: `${hourText(o.time)} est en dehors des horaires de l’atelier (8 h – 12 h, 13 h – 17 h) : choisissez une autre heure, ou cochez « Garder ce créneau quand même ».` };
+  const span = inHours || { start: zonedToUtc(o.date, o.time, R.timeZone), end: zonedToUtc(o.date, o.time, R.timeZone) + minutes * 60000 };
   span.segments ||= [[span.start, span.end]];
   if (span.start < now) return { ok: false, error: 'Ce créneau est déjà passé.' };
   if (!o.force) {
@@ -719,7 +749,7 @@ export async function atelierMove(env, session, o, now) {
     if (span.segments.some(([a, z]) => busy.some(([x, y]) => a < y && x < z))) return { ok: false, error: 'Ce créneau chevauche un autre rendez-vous de l’agenda : choisissez-en un autre, ou cochez « Garder ce créneau quand même ».', taken: true };
   }
   const ev = bk.event ? await getEvent(env, env.CALENDAR_WRITE, bk.event).catch(() => null) : null;
-  if (ev && ev.status !== 'cancelled') await patchEvent(env, env.CALENDAR_WRITE, ev.id, { start: { dateTime: new Date(span.start).toISOString(), timeZone: R.timeZone }, end: { dateTime: new Date(span.end).toISOString(), timeZone: R.timeZone }, extendedProperties: { private: { ...(ev.extendedProperties?.private || {}), reminded: '' } } });
+  if (ev && ev.status !== 'cancelled') await placeBlocks(env, ev, span);
   const r = await db(env, 'booking/move', { session, date: o.date, time: o.time });
   let mailed = false;
   if (o.mail && bk.email)
@@ -755,6 +785,7 @@ export async function atelierCancelBooking(env, session, o, now) {
     if (!refunded) return { ok: false, error: 'Aucun paiement en ligne à rembourser (acompte réglé à l’atelier ?) : choisissez « Remboursé à l’atelier » ou « Reporté ».' };
   }
   if (bk.event) await deleteEvent(env, env.CALENDAR_WRITE, bk.event).catch((err) => console.error('[atelier] cancel event', err.message));
+  if (bk.event) await dropSuites(env, env.CALENDAR_WRITE, bk.event);
   const label = { refund: `acompte remboursé en ligne (${euros(refunded)})`, refundHand: 'acompte remboursé à l’atelier', report: 'acompte reporté sur le prochain RDV', keep: 'acompte conservé (non remboursable)' }[deposit] || 'rien de payé';
   await db(env, 'booking/cancel', { session, note: `${label}${o.note ? ` — ${String(o.note).slice(0, 200)}` : ''}`, now });
   if (deposit === 'report' && bk.client_id) await db(env, 'client/note', { id: bk.client_id, text: `Acompte de ${euros(paid)} reporté (RDV du ${bk.date.split('-').reverse().join('/')} annulé) : à déduire du prochain RDV.`, now }).catch(() => {});
@@ -814,6 +845,7 @@ export async function atelierCancel(env, id) {
     if (sess?.status === 'open') await expireSession(env, link.session).catch(() => {});
   }
   if (link.event) await deleteEvent(env, env.CALENDAR_WRITE, link.event).catch(() => {});
+  if (link.event) await dropSuites(env, env.CALENDAR_WRITE, link.event);
   await db(env, 'link/status', { id, status: 'annule' });
   return { ok: true };
 }

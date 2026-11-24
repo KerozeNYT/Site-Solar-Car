@@ -106,6 +106,55 @@ export async function heldEvents(env, calendar, fromMs, toMs) {
   return j.items || [];
 }
 
+/**
+ * A job over several days, in the calendar as it is worked: one event per half-day block (8-12,
+ * 13-17), the first one carrying the appointment (its session, its payment), the others « suites »
+ * pointing to it (suiteOf). A job of one day stays one event. blocksOf(span): the blocks to write.
+ */
+export function blocksOf(span, timeZone) {
+  const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  const segs = span.segments?.length ? span.segments : [[span.start, span.end]];
+  return day(segs[0][0]) === day(segs[segs.length - 1][1] - 1) ? [[span.start, span.end]] : segs;
+}
+/** the suites of a first block: written after it (same title, colour), held while it is held */
+export async function addSuites(env, calendar, first, blocks, body, timeZone) {
+  const n = blocks.length;
+  for (let k = 1; k < n; k++) {
+    const [a, z] = blocks[k];
+    await call(env, 'POST', `/calendars/${enc(calendar)}/events`, {
+      summary: `${body.summary} (suite ${k + 1}/${n})`,
+      description: body.description || '',
+      colorId: body.colorId,
+      start: { dateTime: new Date(a).toISOString(), timeZone },
+      end: { dateTime: new Date(z).toISOString(), timeZone },
+      extendedProperties: { private: { suiteOf: first.id, part: `${k + 1}/${n}`, ...(body.hold ? { suiteHold: '1' } : {}) } },
+    });
+  }
+}
+/** the suites of a first block (none for a job of one day) */
+export async function suitesOf(env, calendar, firstId) {
+  if (!firstId) return [];
+  const q = new URLSearchParams({ privateExtendedProperty: `suiteOf=${firstId}`, singleEvents: 'true', maxResults: '50' });
+  const j = await call(env, 'GET', `/calendars/${enc(calendar)}/events?${q}`).catch(() => ({}));
+  return (j.items || []).filter((e) => e.status !== 'cancelled');
+}
+/** the suites taken away (the appointment cancelled, moved, freed) */
+export async function dropSuites(env, calendar, firstId) {
+  for (const e of await suitesOf(env, calendar, firstId)) await call(env, 'DELETE', `/calendars/${enc(calendar)}/events/${enc(e.id)}`).catch(() => {});
+}
+/** the suites following their first block (confirmed: its title and colour, no longer held) */
+export async function patchSuites(env, calendar, firstId, { summary, colorId, description }) {
+  for (const e of await suitesOf(env, calendar, firstId)) {
+    const p = e.extendedProperties?.private || {};
+    await call(env, 'PATCH', `/calendars/${enc(calendar)}/events/${enc(e.id)}`, {
+      ...(summary ? { summary: `${summary} (suite ${p.part || ''})` } : {}),
+      ...(colorId ? { colorId } : {}),
+      ...(description != null ? { description } : {}),
+      extendedProperties: { private: { suiteOf: firstId, part: p.part || '' } },
+    }).catch(() => {});
+  }
+}
+
 /** the appointments booked online (confirmed holds) between two instants */
 export async function bookedEvents(env, calendar, fromMs, toMs) {
   const q = new URLSearchParams({ privateExtendedProperty: 'solarcarHold=0', timeMin: new Date(fromMs).toISOString(), timeMax: new Date(toMs).toISOString(), singleEvents: 'true', maxResults: '100' });

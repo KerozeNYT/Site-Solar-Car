@@ -469,7 +469,7 @@ export async function atelier(req, env, url, now) {
     const unpriced = b.extra.find((x) => x.price === null);
     const r = unpriced ? { error: `Tapez le prix convenu pour « ${unpriced.label} ».` } : b.depositChosen && !(b.deposit >= 1) ? { error: 'Tapez le montant de l’acompte demandé (au moins 1 €), ou choisissez 30 %.' } : await atelierBooking(env, b, now).catch((err) => (console.error('[atelier] booking', err), { error: `Le rendez-vous n’a pas pu être créé : ${err.message}` }));
     if (r.error) return bookingForm(env, url, now, kept, r.error);
-    return back(`/atelier/rdv/lien/${r.id}`, { ok: r.confirmed ? `Rendez-vous inscrit dans l’agenda${b.customer.email ? ', confirmation envoyée au client' : ''}.` : r.mailed ? `Lien de paiement envoyé à ${b.customer.email}. Le créneau est bloqué dans l’agenda.` : 'Lien créé, mais l’e-mail n’est pas parti : envoyez-le par SMS ou WhatsApp ci-dessous.' });
+    return back(`/atelier/rdv/lien/${r.id}`, { ok: r.confirmed ? `Rendez-vous inscrit dans l’agenda${b.quiet ? ' : rien n’a été envoyé au client.' : b.customer.email ? ', confirmation envoyée au client.' : '.'}` : r.mailed ? `Lien de paiement envoyé à ${b.customer.email}. Le créneau est bloqué dans l’agenda.` : 'Lien créé, mais l’e-mail n’est pas parti : envoyez-le par SMS ou WhatsApp ci-dessous.' });
   }
   if (path === '/atelier/rdv/prix' && req.method === 'POST') {
     const b = bookingOf(await req.formData());
@@ -724,7 +724,7 @@ const guessMinutes = (s) => {
   if (/feux/.test(t)) return 90;
   return 120;
 };
-const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 960, 1440, 1920, 2400];
+const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600, 720, 960, 1200, 1440, 1920, 2400];
 /** the price agreed: the service, the price, the appointment's length, the deposit */
 const offerFields = (r, offer) => `<div class="row"><div><label for="o-label">Prestation convenue</label><input id="o-label" name="offre_label" value="${esc(offer?.label || r.services || '')}" placeholder="ex. Vitres teintées arrière — utilitaire"></div><div><label for="o-duree">Durée du rendez-vous</label><select id="o-duree" name="offre_duree">${LENGTHS.map((m) => `<option value="${m}"${(offer?.minutes || guessMinutes(r.services)) === m ? ' selected' : ''}>${esc(m === 480 ? '8 h (1 journée)' : formatDuration(m))}</option>`).join('')}</select></div></div>
 <label for="o-acompte">Acompte (€, facultatif)</label><input id="o-acompte" name="offre_acompte" inputmode="decimal" value="${esc(offer?.acompte ? String(offer.acompte).replace('.', ',') : '')}" placeholder="vide : ${Math.round(R.depositRate * 100)} % du prix">`;
@@ -1182,14 +1182,18 @@ async function fileGet(env, id) {
 async function calendarBookings(env, from, to) {
   const events = await listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null);
   if (!events) return null;
-  const known = Object.fromEntries((await db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })).bookings.map((b) => [b.session, b]));
+  const listed = (await db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })).bookings;
+  const known = Object.fromEntries(listed.map((b) => [b.session, b]));
+  const byEvent = Object.fromEntries(listed.filter((b) => b.event).map((b) => [b.event, b]));
   return events
-    .filter((e) => e.status !== 'cancelled' && e.start?.dateTime && e.extendedProperties?.private?.solarcarHold !== '1')
+    .filter((e) => e.status !== 'cancelled' && e.start?.dateTime && e.extendedProperties?.private?.solarcarHold !== '1' && e.extendedProperties?.private?.suiteHold !== '1')
     .map((e) => {
       const at = paris(Date.parse(e.start.dateTime));
       const end = paris(Date.parse(e.end.dateTime));
-      const b = known[e.extendedProperties?.private?.session] || null;
-      return { at, end, event: e, b };
+      const p = e.extendedProperties?.private || {};
+      // a block after the first one: its appointment, « bloc 2/4 »
+      const b = known[p.session] || (p.suiteOf ? byEvent[p.suiteOf] || null : null);
+      return { at, end, event: e, b, ...(p.suiteOf ? { part: `bloc ${p.part}`, suite: true } : {}) };
     })
     // a job of several days: on each working day it covers (« jour 2/3 »)
     .flatMap((x) => {
@@ -1272,8 +1276,10 @@ function apptRow(x, { withDate = true } = {}) {
 async function agenda(env, from, to) {
   const events = await listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null);
   if (!events) return null;
-  const sessions = events.map((e) => e.extendedProperties?.private?.session).filter(Boolean);
-  const known = sessions.length ? Object.fromEntries((await db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })).bookings.map((b) => [b.session, b])) : {};
+  const sessions = events.map((e) => e.extendedProperties?.private?.session || e.extendedProperties?.private?.suiteOf).filter(Boolean);
+  const listed = sessions.length ? (await db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })).bookings : [];
+  const known = Object.fromEntries(listed.map((b) => [b.session, b]));
+  const byEvent = Object.fromEntries(listed.filter((b) => b.event).map((b) => [b.event, b]));
   return events
     .filter((e) => e.status !== 'cancelled' && (e.start?.dateTime || e.start?.date))
     .map((e) => {
@@ -1281,8 +1287,9 @@ async function agenda(env, from, to) {
       const allDay = !e.start.dateTime;
       const start = allDay ? dayStart(e.start.date) : Date.parse(e.start.dateTime);
       const end = allDay ? dayStart(e.end?.date || addDays(e.start.date, 1)) : Date.parse(e.end?.dateTime || e.start.dateTime);
-      const b = p.session ? known[p.session] || null : null;
-      const hold = p.solarcarHold === '1';
+      // (a block after the first one: its appointment; held while its first one is held)
+      const b = p.session ? known[p.session] || null : p.suiteOf ? byEvent[p.suiteOf] || null : null;
+      const hold = p.solarcarHold === '1' || p.suiteHold === '1';
       const online = p.solarcarHold === '0';
       // « RDV Vitres teintées 3/4 arrière — Léa Petit », « ⏳ Paiement en cours — … — Léa Petit »
       const parts = String(e.summary || 'Occupé')
@@ -1693,6 +1700,8 @@ function bookingOf(f) {
     hours: g('duree'),
     // the quote it answers (« Envoyer un lien de paiement » on the quote)
     request: Number(g('devis')) || 0,
+    // « Enregistrer sans envoyer »: in the calendar, nothing to the client
+    quiet: f.get('envoi') === 'non',
   };
 }
 
@@ -1744,8 +1753,8 @@ function draftNote(b, p) {
 }
 
 /** the lengths of a service typed at the workshop: every quarter of an hour, up to 10 h */
-const DURATIONS = [...Array.from({ length: 32 }, (_, k) => (k + 1) * 15), 960, 1440, 1920, 2400];
-/** a length as chosen: « 8 h (1 journée) », « 3 jours » (working days, from the morning) */
+const DURATIONS = [...Array.from({ length: 32 }, (_, k) => (k + 1) * 15), 540, 600, 660, 720, 840, 960, 1080, 1200, 1440, 1680, 1920, 2400];
+/** a length as chosen: the time it takes at the workshop (« 16 h »: two days of blocks) */
 const durationLabel = (m) => (m === 480 ? '8 h (1 journée)' : formatDuration(m));
 function recapHtml(p, mode) {
   if (!p || p.error || !p.items?.length) return `<p class="empty">${esc(p?.error || 'Choisissez les prestations : le total s’affiche ici.')}</p>`;
@@ -1820,7 +1829,7 @@ ${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le de
 <h3>Feux teintés (vinyle fumé)</h3>
 <div><select name="feux" aria-label="Feux teintés">${opt(lightsBooking.pairs.map((x) => [x.id, `${x.label} · ${eur(lightsBooking.material.perPair.max * x.count)}`]), f.get('feux') || '', '— Pas de feux —')}</select></div>
 <h3>Autres prestations</h3>
-<p class="dim" style="margin:-4px 0 10px">Choisissez dans la liste (prix et durée se remplissent, modifiables) ou écrivez la vôtre. Les prestations sur devis : tapez le prix convenu. La durée sert à trouver un créneau assez long dans l’agenda ; pour garder la voiture plusieurs jours : « 2 jours », « 3 jours »… (jours ouvrés, de 8 h à 17 h, à partir du jour choisi).</p>
+<p class="dim" style="margin:-4px 0 10px">Choisissez dans la liste (prix et durée se remplissent, modifiables) ou écrivez la vôtre. Les prestations sur devis : tapez le prix convenu. La durée, c’est le temps de travail à l’atelier : elle remplit l’agenda à la suite (8 h – 12 h, 13 h – 17 h, puis les jours suivants).</p>
 <div class="xhead" aria-hidden="true"><span>Prestation</span><span>Libellé</span><span>Prix</span><span>Durée</span></div>
 ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Ajouter une prestation</button></section>
 
@@ -1843,6 +1852,8 @@ ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Aj
 <div class="rdvbar"><span><small>Total</small><b data-bartotal>${price?.total ? eur(price.total) : '—'}</b></span><button type="submit">${ico('send')} Enregistrer</button></div>
 <aside><section class="card recapcard"><h2>${ico('check')} Récapitulatif</h2><div id="recap">${recapHtml(price, f.get('mode') || 'deposit')}</div>
 <button style="width:100%;margin-top:16px">${ico('send')} Enregistrer et envoyer</button>
+<button name="envoi" value="non" class="ghost" style="width:100%;margin-top:8px">${ico('check')} Enregistrer sans envoyer</button>
+<p class="hint" style="margin:6px 0 0">« Sans envoyer » : le RDV est noté dans l’agenda, le client ne reçoit rien (pas de lien de paiement : l’acompte se règle à l’atelier).</p>
 <p class="hint">Acompte ou totalité : l’e-mail part avec le lien de paiement, le créneau est bloqué dans l’agenda pendant la durée du lien. Acompte au TPE ou sur place : le RDV est inscrit tout de suite dans l’agenda et le client reçoit sa confirmation.</p></section></aside>
 </form>`;
   return page('Nouveau RDV', '/atelier/rdv', body, url, { now });
@@ -1883,7 +1894,7 @@ async function appointments(env, url, now) {
   // online bookings to come that are no longer in the calendar: cancelled by the workshop
   const shown = new Set((next || []).map((x) => x.b?.session).filter(Boolean));
   const gone = next ? (await db(env, 'bookings/list', { from: today, to: addDays(today, 90), limit: 200 })).bookings.filter((b) => !shown.has(b.session)) : [];
-  const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.filter((x) => !x.part || /^jour 1\//.test(x.part)).map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
+  const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.filter((x) => !x.suite && (!x.part || /^jour 1\//.test(x.part))).map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
   const pastRow = (b) => `<tr><td><a href="${bookingHref(b.session)}"><b>${esc(dayLabel(b.date, { day: 'numeric', month: 'short', year: '2-digit' }))}</b><small>${esc(hour(b.time))}</small></a></td><td><a href="/atelier/clients/${b.client_id}">${esc(name(b))}</a>${b.member ? ` ${PREMIUM_TAG}` : ''}${b.live ? '' : ' <span class="tag tag--off">test</span>'}</td><td class="hide-s">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${b.code ? `<small>code <span class="code">${esc(b.code)}</span></small>` : ''}</td><td class="n">${eur(b.total)}<small>payé ${eur(b.paid)}</small></td></tr>`;
   // the links sent lately: waiting first, then the last ones settled (two weeks)
   const shownLinks = links.links.filter((l) => l.status === 'attente' || now - l.created < 14 * DAY);

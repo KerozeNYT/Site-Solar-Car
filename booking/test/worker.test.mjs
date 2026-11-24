@@ -116,7 +116,7 @@ test('webhook: bad signature refused, paid session confirms the appointment', as
   assert.equal(ev.colorId, '9');
   assert.match(ev.summary, /^RDV Vitres teintées 3\/4 arrière — Jean Martin/);
   assert.match(ev.description, /Payé en ligne : 81 € \(acompte 30 %\) — reste à régler : 189 €/);
-  assert.match(ev.description, /Nous a connus : Réseaux sociaux \(Instagram, Facebook…\), Autre : Salon auto de Tours\n/);
+  assert.doesNotMatch(ev.description, /Nous a connus/);
   assert.doesNotMatch(ev.description, /Pirate/);
   assert.match(ev.description, /Téléphone : 06 12 34 56 78/);
   // the e-mails: « Nouveau RDV » to the workshop, the confirmation (with the .ics) to the client

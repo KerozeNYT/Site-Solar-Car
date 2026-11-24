@@ -1,5 +1,21 @@
 # Journal des changements
 
+## L'agenda rempli par demi-journées ; « Enregistrer sans envoyer » ; copie de chaque e-mail (24 novembre 2026)
+
+- **Durée = le temps de travail à l'atelier**, en heures (jusqu'à 40 h ; plus de « 2 jours, 3 jours ») :
+  la prestation remplit l'agenda à la suite, 8 h – 12 h puis 13 h – 17 h, puis les jours ouvrés
+  suivants (week-end et jours fériés sautés). Une prestation qui ne tient pas en fin de journée
+  continue le lendemain matin.
+- **Google Agenda : un événement par demi-journée** (8 h – 12 h, 13 h – 17 h), « (suite 2/6) »… au lieu
+  d'un bandeau sur plusieurs jours ; ils se déplacent, se confirment et s'annulent ensemble. Dans
+  l'appli : « bloc 3/6 » sur chaque journée, une seule ligne dans la liste des RDV.
+- Une heure hors des horaires (ex. 17 h 30) est refusée, sauf « Garder ce créneau » coché (c'est ce
+  qui donnait des RDV « 17 h 30 → 3 h 30 »).
+- **Nouveau RDV : « Enregistrer sans envoyer »** : le RDV est noté dans l'agenda, le client ne reçoit
+  rien (pas de lien de paiement).
+- **Copie de chaque e-mail envoyé** à un client ou un partenaire, dans la boîte de l'atelier.
+- L'événement Google n'indique plus « Nous a connus » ni « Pris par … » : « Rendez-vous pris le … ».
+
 ## Audit de l'atelier, 3e lot (23 novembre 2026)
 
 - **Fiche d'un RDV** : en haut, « Appeler », « SMS », « Fiche client », « Déplacer », « Annuler » (ouvrent
@@ -53,7 +69,7 @@
   bouton retour) ; barre de gauche : « Plus d'outils ».
 - Textes techniques retirés (Gmail, médiateur) ; l'écran du bureau ne déborde plus.
 
-## Garder une voiture plusieurs jours : « 2 jours », « 3 jours »… (23 novembre 2026)
+## Garder une voiture plusieurs jours : « 2 jours », « 3 jours »… (23 novembre 2026) — remplacé le 24 novembre (durée en heures, blocs)
 
 - Dans « Durée » (autres prestations de « Nouveau RDV », réservation en ligne d'un prix convenu) :
   après « 8 h (1 journée) », **« 2 jours », « 3 jours », « 4 jours », « 5 jours »**. Ce sont des jours
