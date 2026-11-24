@@ -3450,12 +3450,6 @@ p {
   }
 }
 
-/* the guides, at the foot of « Nos prestations » */
-.site-nav__more {
-  border-top: 1px solid var(--line);
-  margin-top: 4px;
-  padding-top: 4px;
-}
 
 /* ------------------------------------------------------------------ header phone */
 .site-header__phone {

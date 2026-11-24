@@ -1,5 +1,9 @@
 # Journal des changements
 
+## 24 novembre 2026 — Site : deux menus déroulants
+
+- Le menu du haut tient en deux menus déroulants, chaque page avec sa ligne d’explication : « Nos prestations » (les 7 prestations) et « L’atelier » (L’atelier à Vouvray, Réalisations, Guides pratiques, Carte cadeau, SOLAR CAR Premium+, Zones d’intervention, Contact). Les guides se trouvent sans descendre en bas de la page. À côté : Premium+, Devis, Prendre RDV.
+
 ## 24 novembre 2026 — Noël : un peu plus de déco
 
 - En décembre (look « noel », ou l’aperçu ?apercu-theme=noel) : la carte cadeau montrée en image (accueil « Pour offrir, ou pour revenir », bas des pages) prend sa finition Noël (rouge) au lieu de l’or ou du carbone ; la carte qu’on compose sur /carte-cadeau/ la prenait déjà.

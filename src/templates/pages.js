@@ -301,12 +301,13 @@ function premiumButton(ctx, current) {
 function header(ctx, current = '') {
   const items = ctx.nav
     .map((n, idx) => {
-      if (!n.services) return `<li style="--i:${idx}"${n.wide ? ' class="site-nav__wide"' : ''}><a href="${n.href}"${current === n.href ? ' aria-current="page"' : ''}>${esc(n.label)}</a></li>`;
-      const inside = ctx.services.some((s) => current === `/${s.slug}/`) || (n.extra && current.startsWith(n.extra.href));
-      const links = [...ctx.services.map((s) => ({ href: `/${s.slug}/`, label: s.name, short: s.short })), ...(n.extra ? [{ ...n.extra, more: true }] : [])]
-        .map((s, i) => `<li style="--i:${i}"${s.more ? ' class="site-nav__more"' : ''}><a href="${s.href}"${current === s.href ? ' aria-current="page"' : ''}><strong>${esc(s.label)}</strong><span>${esc(s.short)}</span></a></li>`)
-        .join('');
-      return `<li class="site-nav__group${inside ? ' is-current' : ''}" style="--i:${idx}" data-submenu><button class="site-nav__trigger" type="button" aria-expanded="false" aria-controls="menu-prestations">${esc(n.label)} ${CHEVRON}</button><ul class="site-nav__sub" id="menu-prestations">${links}</ul></li>`;
+      if (!n.services && !n.menu) return `<li style="--i:${idx}"${n.wide ? ' class="site-nav__wide"' : ''}><a href="${n.href}"${current === n.href ? ' aria-current="page"' : ''}>${esc(n.label)}</a></li>`;
+      // a drop-down: the service pages, or the other pages of the site; each with its line
+      const pages = n.services ? ctx.services.map((s) => ({ href: `/${s.slug}/`, label: s.name, short: s.short })) : n.menu;
+      const id = `menu-${n.id || 'prestations'}`;
+      const inside = pages.some((p) => current === p.href || (p.href === '/guides/' && current.startsWith('/guides/')));
+      const links = pages.map((p, i) => `<li style="--i:${i}"><a href="${p.href}"${current === p.href ? ' aria-current="page"' : ''}><strong>${esc(p.label)}</strong><span>${esc(p.short)}</span></a></li>`).join('');
+      return `<li class="site-nav__group${inside ? ' is-current' : ''}" style="--i:${idx}" data-submenu><button class="site-nav__trigger" type="button" aria-expanded="false" aria-controls="${id}">${esc(n.label)} ${CHEVRON}</button><ul class="site-nav__sub" id="${id}">${links}</ul></li>`;
     })
     .join('');
   // online booking (content/booking.js): a « Prendre RDV » button beside « Devis »

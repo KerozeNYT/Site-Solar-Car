@@ -111,15 +111,25 @@ export const business = {
 };
 
 // Header menu. `services: true` = a "Nos prestations" drop-down listing the service pages.
-// (24 November 2026: a lighter bar. The guides go at the foot of « Nos prestations »; « Contact »
-// leaves the bar, « Devis » leads there and the footer keeps it; SOLAR CAR Premium gets its own
-// shining button, beside « Devis » and « Prendre RDV »: src/templates/pages.js, header)
+// Header menu: two drop-downs, each page with a line that says what it holds (24 November 2026).
+// `services: true` = the service pages; `menu` = the other pages (« Réalisations » only when there
+// are some: scripts/render.mjs). « Devis », « Prendre RDV » and the « Premium+ » button stand
+// beside them (src/templates/pages.js, header).
 export const nav = [
-  { label: 'Nos prestations', services: true, extra: { label: 'Guides et conseils', short: 'La loi, les teintes, les prix : tout comprendre avant de choisir', href: '/guides/' } },
-  { label: 'L’atelier', href: '/atelier-vouvray/' },
-  // the gift card (content/offers.js). `wide`: left out of the bar on the narrowest desktop
-  // screens (it stays in the footer and the menu of phones)
-  { label: 'Carte cadeau', href: '/carte-cadeau/', wide: true },
+  { label: 'Nos prestations', services: true },
+  {
+    label: 'L’atelier',
+    id: 'atelier',
+    menu: [
+      { label: 'L’atelier à Vouvray', short: 'Où nous trouver, les horaires, le plan d’accès', href: '/atelier-vouvray/' },
+      { label: 'Réalisations', short: 'Nos derniers chantiers, en photos', href: '/realisations/' },
+      { label: 'Guides pratiques', short: 'La loi, les teintes, les prix : tout comprendre avant de choisir', href: '/guides/' },
+      { label: 'Carte cadeau', short: 'De 20 à 1 000 €, à offrir pour toutes les prestations', href: '/carte-cadeau/' },
+      { label: 'SOLAR CAR Premium+', short: '−10 % toute l’année, rentable dès la première voiture', href: '/premium/' },
+      { label: 'Zones d’intervention', short: 'Tours, Amboise, Blois… le trajet depuis chez vous', href: '/zones-intervention/' },
+      { label: 'Contact', short: 'Une question, un projet : nous vous répondons', href: '/contact/' },
+    ],
+  },
 ];
 
 /** Home page. The tour chapters are matched to content/flight.js by id. */

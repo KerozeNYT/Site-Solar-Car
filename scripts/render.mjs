@@ -56,7 +56,8 @@ export async function renderSite(out, assets) {
     return acc + b.vh;
   }, 0);
   // the gallery exists only with real jobs: then it gets its page, menu link and sitemap entry
-  const nav = realisations.length ? [...site.nav.slice(0, 1), { label: 'Réalisations', href: '/realisations/' }, ...site.nav.slice(1)] : site.nav;
+  // « Réalisations » in the menu only when there are some
+  const nav = site.nav.map((n) => (n.menu ? { ...n, menu: n.menu.filter((x) => x.href !== '/realisations/' || realisations.length) } : n));
   // every photo with a web version (realisations and illustrations): pages use one only once it exists
   const photoDir = path.join(root, 'public', 'img', 'realisations');
   const photoIds = new Set(fs.existsSync(photoDir) ? fs.readdirSync(photoDir).filter((f) => f.endsWith('-1280.webp')).map((f) => f.slice(0, -'-1280.webp'.length)) : []);
