@@ -288,6 +288,8 @@ export class Atelier {
       ['subject', "TEXT NOT NULL DEFAULT ''"],
       ['refs', "TEXT NOT NULL DEFAULT ''"],
       ['owner_refs', "TEXT NOT NULL DEFAULT ''"],
+      // « à relancer »: told to the workshop's phones (the quiet moment it was told for)
+      ['remind_told', 'INTEGER NOT NULL DEFAULT 0'],
       // the payment link sent for it (links.id)
       ['link', 'INTEGER NOT NULL DEFAULT 0'],
       // the quote written in the space (« Rédiger le devis », 22 November 2026): its draft (JSON)
@@ -1524,6 +1526,18 @@ export class Atelier {
         if (!messages.length) messages = [{ id: 0, at: r.at, dir: 'in', via: 'site', text: r.message, files: [] }];
         const link = r.link ? this.one('SELECT id, status, mode, due, total, date, time, expires FROM links WHERE id = ?', r.link) : null;
         return { quote: this.ready(r), messages, link };
+      }
+      // the morning: the quotes newly « à relancer » (sent, no news for `remind` days), told once
+      case 'quotes/remind-due': {
+        this.age(now);
+        const { remind } = this.delays();
+        if (!remind) return { quotes: [] };
+        const rows = this.all(
+          `SELECT r.id, c.first, c.last, r.remind_told, MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet
+           FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.status = 'envoye'`
+        ).filter((q) => now - q.quiet > remind * DAY && q.remind_told < q.quiet);
+        for (const q of rows) this.run('UPDATE requests SET remind_told = ? WHERE id = ?', q.quiet, q.id);
+        return { quotes: rows.map((q) => ({ id: q.id, who: [q.first, q.last].filter(Boolean).join(' ') })) };
       }
       case 'quotes/badge':
         return { n: this.one("SELECT COUNT(*) AS n FROM requests WHERE unread > 0 OR status IN ('nouveau', 'reponse')").n };

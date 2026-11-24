@@ -419,7 +419,7 @@ export async function atelier(req, env, url, now) {
   }
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
-  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre))?$/);
+  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre|relance))?$/);
   if (dm && req.method === 'GET' && !dm[2]) await db(env, 'quote/seen', { id: Number(dm[1]) });
   if (req.method === 'GET') url.badge = (await db(env, 'quotes/badge')).n;
   if (path === '/atelier/devis' && req.method === 'GET') return quotesPage(env, url, now);
@@ -463,6 +463,26 @@ export async function atelier(req, env, url, now) {
     await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false });
     const m = box.CAPTURE[0];
     return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu</b> — rien n’a été envoyé. Le devis PDF est joint à l’e-mail. Fermez cet onglet pour revenir.</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'", 'x-frame-options': 'DENY' } });
+  }
+  // the follow-up of a quote: the e-mail as the client gets it (with « Envoyer »), or sent
+  if (dm && dm[2] === 'relance') {
+    const id = Number(dm[1]);
+    const { quote: r } = await db(env, 'quote/get', { id });
+    if (!r) return back('/atelier/devis', { err: 'Demande introuvable.' });
+    if (req.method === 'POST') {
+      const f = await req.formData();
+      const out = await sendRelance(env, r, now);
+      const to = f.get('retour') === 'liste' ? '/atelier/devis?statut=relancer' : `/atelier/devis/${id}`;
+      const q = new URLSearchParams(out.ok ? { ok: `Relance envoyée à ${r.first || name(r)}.` } : { err: out.error || 'La relance n’est pas partie.' });
+      return redirect(`${to}${to.includes('?') ? '&' : '?'}${q}`);
+    }
+    const d = jsonOf(r.devis, null);
+    const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
+    const written = !!d?.lines?.length;
+    await sendToClient(box, { ...r, amount: written ? devisSums(d).total : r.amount, email: r.email || 'client@exemple.fr' }, { text: relanceMessage(r, d, now), files: written ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: r.status !== 'valide' ? `${siteUrl(env)}/devis/?n=${r.id}&t=${r.token}` : '', bookable: r.status !== 'valide' && (written || d?.offer?.unit > 0) });
+    const m = box.CAPTURE[0];
+    const send = r.email ? `<form method="post" action="/atelier/devis/${id}/relance" style="display:inline;margin:0 0 0 10px"><button style="font:700 14px Arial,sans-serif;background:#0b0c0f;color:#e9cd82;border:0;border-radius:999px;padding:9px 16px;cursor:pointer">Envoyer la relance à ${esc(r.first || name(r))}</button></form>` : '';
+    return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de la relance</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu de la relance</b> — rien n’a été envoyé.${send}</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">À : <b style="color:#111">${esc(r.email || '—')}</b> · Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; form-action 'self'", 'x-frame-options': 'DENY' } });
   }
   if (dm && req.method === 'GET' && dm[2] === 'pdf') {
     const { quote: r } = await db(env, 'quote/get', { id: Number(dm[1]) });
@@ -793,7 +813,7 @@ ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}$
     .map(([k, v]) => chip(k, v, r.counts[k] || 0))
     .join('')}${remindN || relancer ? chip('relancer', 'À relancer', remindN) : ''}</nav>
 ${gmailBox}
-${r.quotes.length ? `<div class="qlist">${r.quotes.map(swipe).join('')}</div>` : `<section class="card"><p class="empty">${st ? 'Aucune demande ici pour le moment.' : 'Les demandes de devis envoyées depuis le site arriveront ici.'}</p></section>`}`;
+${r.quotes.length ? `<div class="qlist">${r.quotes.map((q) => `${swipe(q)}${q.remind ? relanceActs(q, 'liste') : ''}`).join('')}</div>` : `<section class="card"><p class="empty">${st ? 'Aucune demande ici pour le moment.' : 'Les demandes de devis envoyées depuis le site arriveront ici.'}</p></section>`}`;
   return page('Devis', '/atelier/devis', body, url, { refresh: true, now });
 }
 
@@ -861,10 +881,8 @@ async function quotePage(env, url, id, now) {
   const quiet = Math.max(r.status_at || 0, talk.length ? talk.at(-1).at : 0);
   const days = Math.floor((now - quiet) / DAY);
   const remind = r.status === 'envoye' && dl.remind && now - quiet > dl.remind * DAY;
-  const draft = remind
-    ? `Bonjour ${r.first || ''},\n\nJe reviens vers vous au sujet de votre demande de devis${r.services ? ` (${String(r.services).toLowerCase()})` : ''}. Avez-vous pu y réfléchir ? Je reste à votre disposition pour toute question, ou pour fixer la date du rendez-vous.\n\n`
-    : `Bonjour ${r.first || ''},\n\n`;
-  const remindBox = remind ? `<p class="msg msg--warn">${ico('clock')} Sans nouvelles de ${esc(r.first || 'ce client')} depuis ${days} jours : un message de relance est prêt ci-dessous.${dl.close ? ` Sans réponse, la demande passera en « Sans suite » dans ${Math.max(1, dl.close - days)} jour${dl.close - days > 1 ? 's' : ''}.` : ''}</p>` : '';
+  const draft = remind ? relanceMessage(r, jsonOf(r.devis, null), now) : `Bonjour ${r.first || ''},\n\n`;
+  const remindBox = remind ? `<section class="msg msg--warn relbox"><p style="margin:0 0 10px">${ico('clock')} Sans nouvelles de ${esc(r.first || 'ce client')} depuis ${days} jours : la relance est prête.${dl.close ? ` Sans réponse, la demande passera en « Sans suite » dans ${Math.max(1, dl.close - days)} jour${dl.close - days > 1 ? 's' : ''}.` : ''}</p>${relanceActs(r, 'fiche')}<p class="hint" style="margin:8px 0 0">Pour l’écrire autrement : le message est aussi dans « Répondre », plus bas, à modifier avant l’envoi.</p></section>` : '';
   const written = jsonOf(r.devis, null);
   const offer = !written?.sent && written?.offer?.unit > 0 ? written.offer : null;
   const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : written ? 'Le devis est commencé : reprenez-le, puis envoyez-le.' : 'Prérempli d’après la demande (véhicule, prestations, prix, temps de travail) : vérifiez, puis envoyez.'}</p></div><a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Faire le devis'}</a></section>`;
@@ -1035,7 +1053,7 @@ function devisRead(f) {
 }
 /** the message of a quote, written as the workshop writes to its clients (24 November 2026):
  *  plain sentences, « nous », no bullet points; each service in its own words with its price
- *  (« Pour la pose de film teinté sur l’ensemble de la partie arrière… le tarif est de 280 € TTC. »),
+ *  (« Pour la pose de film teinté sur l’ensemble de la partie arrière… le tarif est de 280 €. », sans « TTC » : pas de TVA),
  *  the film and its lifetime guarantee, the complete set offered when only the rear is asked, the
  *  time at the workshop, the deposit, then « Bien cordialement » and the signature. The workshop
  *  adjusts it; untouched, it is written again as the lines, the time and the deposit change. */
@@ -1048,7 +1066,7 @@ export function devisMessage(r, d) {
   const hello = d.civ && r.last ? `Bonjour ${d.civ} ${r.last},` : `Bonjour ${r.first || ''},`.replace(' ,', ',');
   const out = [hello, here ? `Merci pour votre confiance et pour cet échange. Comme convenu, voici notre devis pour ${yours}.` : `Merci pour votre message et votre demande concernant ${yours}.`];
   const cat = Object.fromEntries(catalog().map((x) => [x.id, x]));
-  const ttc = (n) => `${eur(n)} TTC`;
+  const ttc = (n) => eur(n);
   const tarif = (l) => {
     const qty = Math.round((Number(l.qty) || 1) * 100) / 100;
     const total = Math.round(qty * (Number(l.unit) || 0) * 100) / 100;
@@ -1116,6 +1134,50 @@ export function devisMessage(r, d) {
   out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
   return out.join('\n\n');
 }
+
+/** the follow-up of a quote sent, without news for a week (24 November 2026): in the workshop's
+ *  words, the quote recalled (its date, the car, the services, the total), the way to book; sent
+ *  by the workshop itself (« Envoyer la relance »), never on its own */
+export function relanceMessage(r, d, now = Date.now()) {
+  const cp = carParts(d?.vehicle || r.vehicle || '');
+  const car = [cp.make, cp.model].filter(Boolean).join(' ');
+  const yours = car ? `votre ${car}` : 'votre véhicule';
+  const hello = d?.civ && r.last ? `Bonjour ${d.civ} ${r.last},` : `Bonjour ${r.first || ''},`.replace(' ,', ',');
+  const written = !!d?.lines?.length;
+  const total = written ? devisSums(d).total : Number(r.amount) || 0;
+  const what = written ? d.lines.map((l) => String(l.label).replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase())).join(', ') : String(r.services || '').toLowerCase();
+  const sent = d?.sent || r.status_at || now;
+  const out = [hello, `Nous revenons vers vous concernant notre devis du ${dateLong(sent)} pour ${yours}${what ? ` (${what}${total > 0 ? `, ${eur(total)}` : ''})` : ''}.`];
+  out.push('Avez-vous pu y réfléchir ? Si vous avez la moindre question, ou si vous souhaitez adapter quelque chose, n’hésitez pas à nous le dire.');
+  // the button of the e-mail: book online (a quote written here, a price agreed), else accept it
+  const bookable = written || d?.offer?.unit > 0;
+  if (r.status !== 'valide') out.push(`${written ? 'Le devis est à nouveau joint à ce message. ' : ''}${bookable ? 'S’il vous convient, vous pouvez réserver votre créneau directement en ligne grâce au bouton ci-dessous.' : 'S’il vous convient, il vous suffit de cliquer sur « J’accepte ce devis » ci-dessous : nous vous appelons pour fixer la date du rendez-vous.'}`);
+  out.push('Nous restons à votre disposition pour toute information complémentaire ou pour convenir d’un rendez-vous.');
+  out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
+  return out.join('\n\n');
+}
+const dateLong = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms));
+/** the follow-up of quote r, sent (its quote PDF again when written here): { ok } or { ok: false, error } */
+async function sendRelance(env, r, now) {
+  if (!r.email) return { ok: false, error: 'Ce client n’a pas d’adresse e-mail.' };
+  const d = jsonOf(r.devis, null);
+  const fd = new FormData();
+  fd.set('message', relanceMessage(r, d, now));
+  if (r.status !== 'valide') fd.set('accepter', '1');
+  if (d?.lines?.length) {
+    fd.set('devis', '1');
+    fd.set('montant', String(devisSums(d).total));
+    const pdf = await devisFile(r, d, d.sent || now);
+    fd.set('fichiers', new File([pdf.bytes], `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, { type: 'application/pdf' }));
+  }
+  const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'x-request': String(r.id), 'x-now': String(now) }, body: fd });
+  return res.ok ? res.json() : { ok: false, error: 'Erreur du serveur : réessayez.' };
+}
+/** the two buttons of a quote to follow up: see the e-mail first, or send it */
+const relanceActs = (q, back) =>
+  q.email
+    ? `<div class="qrel"><span>${ico('clock')} Relance prête</span><a class="btn ghost small" href="/atelier/devis/${q.id}/relance" target="_blank" rel="noopener">${ico('search')} Voir la relance</a><form method="post" action="/atelier/devis/${q.id}/relance"><input type="hidden" name="retour" value="${esc(back)}"><button class="small" data-confirm="${esc(`Envoyer la relance à ${q.first || name(q)} (${q.email}) ?`)}">${ico('send')} Envoyer la relance</button></form></div>`
+    : '';
 
 /** how long the car stays, for the client, from the work time: a few hours, the day (8 h → 17 h),
  *  or several days, the periods one after the other (8 h – 12 h, 13 h – 17 h, then the next day) */

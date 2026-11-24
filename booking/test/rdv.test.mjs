@@ -1803,3 +1803,39 @@ test('a request opens on its quote, written from it: the car’s category, the w
   await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'garder'], ['marque', 'Mini'], ['modele', 'Countryman'], ['annee', '2019'], ['l_preset', 'vt-rear-citadine'], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_qty', '1'], ['l_unit', '220']] });
   assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).vehicle, 'Mini Countryman (2019)');
 });
+
+test('a quote sent a week ago without news: « à relancer », told once in the morning; « Voir la relance » shows the e-mail, « Envoyer la relance » sends it (the quote again), nothing on its own', async () => {
+  const { db } = await import('../store.js');
+  const q = await ask({ firstName: 'Paul', lastName: 'Relance', email: 'paul.relance@example.com', phone: '0698700555', make: 'Peugeot', model: '3008', services: 'Vitres teintées', message: 'Vitres arrière svp' });
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'garder'], ['civilite', 'Monsieur'], ['marque', 'Peugeot'], ['modele', '3008'], ['l_preset', 'vt-rear-suv'], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_qty', '1'], ['l_unit', '300'], ['accepter', '1']] });
+  mails.length = 0;
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'confirmer']] });
+  assert.equal(mails.filter((m) => m.to[0] === 'paul.relance@example.com').length, 1);
+  // eight days without news
+  const old = Date.now() - 8 * 86400000;
+  sql("UPDATE requests SET status_at = ?, last_at = ? WHERE id = ?", old, old, q.id);
+  sql('UPDATE messages SET at = ? WHERE request_id = ?', old, q.id);
+  const list = await (await go('/atelier/devis?statut=relancer')).text();
+  assert.match(list, new RegExp(`href="/atelier/devis/${q.id}/relance" target="_blank"[^>]*>[^]*?Voir la relance`));
+  assert.match(list, new RegExp(`action="/atelier/devis/${q.id}/relance"[^]*?data-confirm="Envoyer la relance à Paul`));
+  // the morning: told once
+  const due = (await db(env, 'quotes/remind-due', { now: Date.now() })).quotes;
+  assert.ok(due.some((x) => x.id === q.id && x.who === 'Paul Relance'));
+  assert.ok(!(await db(env, 'quotes/remind-due', { now: Date.now() })).quotes.some((x) => x.id === q.id));
+  // the preview: nothing sent
+  mails.length = 0;
+  const prev = await (await go(`/atelier/devis/${q.id}/relance`)).text();
+  assert.match(prev, /Aperçu de la relance/);
+  assert.match(prev, /Bonjour Monsieur Relance,/);
+  assert.match(prev, /Nous revenons vers vous concernant notre devis du \d+ \S+ pour votre <strong>Peugeot 3008<\/strong>/);
+  assert.match(prev, /Envoyer la relance à Paul/);
+  assert.equal(mails.length, 0);
+  // sent: the client gets it, with the quote again and the button to book; no longer « à relancer »
+  const sent = await go(`/atelier/devis/${q.id}/relance`, { method: 'POST', form: { retour: 'liste' } });
+  assert.match(new URL(sent.headers.get('location'), SELF).searchParams.get('ok'), /Relance envoyée à Paul/);
+  const m = mails.find((x) => x.to[0] === 'paul.relance@example.com');
+  assert.match(m.text, /Le devis est à nouveau joint à ce message/);
+  assert.equal(m.attachments.length, 1);
+  assert.match(m.html, /J’accepte et je choisis mon créneau/);
+  assert.ok(!(await db(env, 'quotes/list', { status: 'envoye', now: Date.now() })).quotes.find((x) => x.id === q.id).remind);
+});

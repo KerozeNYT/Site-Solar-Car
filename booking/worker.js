@@ -1590,9 +1590,21 @@ async function premiumNews(req, env, url, now) {
  * their levels (countLevels), the gift cards whose day has come go to their recipient (and the
  * buyer is told), the Premium cards ending within a fortnight get their reminder. Nothing is sent until the client e-mails are switched on (MAIL_CLIENTS "1").
  */
+/** the morning: a notification for the quotes newly « à relancer » (sent, no news for 7 days):
+ *  the workshop sends the follow-up itself, from the list (« Voir la relance », « Envoyer ») */
+export async function remindQuotes(env, now = Date.now()) {
+  if (!env.ATELIER) return { told: 0 };
+  const { quotes } = await db(env, 'quotes/remind-due', { now });
+  if (!quotes.length) return { told: 0 };
+  const names = quotes.map((q) => q.who || `devis n°${q.id}`);
+  await notify(env, { title: quotes.length > 1 ? `${quotes.length} devis à relancer` : 'Un devis à relancer', body: `${names.slice(0, 4).join(', ')}${names.length > 4 ? '…' : ''} : sans nouvelles depuis une semaine. Relance prête, à envoyer d’un clic.`, url: '/atelier/devis?statut=relancer', tag: 'relance' }, now);
+  return { told: quotes.length };
+}
+
 export async function morningMails(env, now = Date.now()) {
   const out = { gifts: 0, reminders: 0 };
   if (!env.ATELIER) return out;
+  out.relances = await remindQuotes(env, now).catch((err) => (console.error('[relance]', err.message), null));
   // the members' appointments of the day: their levels (the e-mail only when switched on)
   out.levels = await countLevels(env, now).catch((err) => (console.error('[niveaux]', err.message), null));
   if (env.MAIL_CLIENTS !== '1' || !env.RESEND_API_KEY) return { ...out, off: true };

@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 24 novembre 2026 — Relance de devis en un clic
+
+- Un devis envoyé sans nouvelles depuis 7 jours passe « À relancer » (le nombre dans le filtre et dans « À traiter »), et une notification le dit le matin (une fois par devis).
+- Sous chaque devis à relancer (liste « À relancer » et fiche du devis) : « Voir la relance » (l’e-mail exact, avec un bouton « Envoyer » dans l’aperçu) et « Envoyer la relance » (confirmation demandée). Rien ne part tout seul.
+- Le message de relance, dans le style de l’atelier : « Nous revenons vers vous concernant notre devis du 17 novembre pour votre Mini Countryman (vitres teintées — 3/4 arrière, 280 €)… », le devis PDF rejoint, le bouton pour réserver (ou « J’accepte ce devis » si le devis n’a pas été rédigé dans l’atelier), « Bien cordialement », la signature. Pour l’écrire autrement : il est aussi prérempli dans « Répondre ».
+- Les messages de devis et de relance n’écrivent plus « TTC » (pas de TVA : le PDF le dit déjà).
+
 ## 24 novembre 2026 — Gmail : plus d’erreur « Too many subrequests »
 
 - La lecture de Gmail restait sous la limite de Cloudflare (une cinquantaine d’appels par page) : une seule recherche pour 12 clients à la fois, au plus 10 e-mails ouverts par passage, la suite au passage suivant (10 s plus tard) ; chaque e-mail ouvert est retenu et n’est plus jamais rouvert.
