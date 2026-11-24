@@ -114,7 +114,7 @@ export const business = {
   // `googleAdsId`: 'AW-…' of the Google Ads account; `googleAdsLabels`: the label of each
   // conversion action created in Google Ads (the part after the slash of "AW-…/label").
   ads: {
-    metaPixelId: null,
+    metaPixelId: '1158194300124151',
     googleAdsId: null,
     googleAdsLabels: { devis: null, rdv: null, cadeau: null, appel: null },
   },
