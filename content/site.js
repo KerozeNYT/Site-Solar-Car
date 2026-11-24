@@ -108,6 +108,16 @@ export const business = {
     endpoint: 'https://solarcar37-reservation.contact-solarcar37.workers.dev/api/stats',
     cloudflareToken: '4a0b5421049446689e639957a1658ebd',
   },
+  // Advertising measurement (docs/PUBLICITE.md): Meta pixel and Google Ads tag, loaded only after
+  // the visitor accepts the cookie banner. Everything stays off (no banner, no script) while both
+  // ids are null. `metaPixelId`: the dataset id of the Events Manager (digits only).
+  // `googleAdsId`: 'AW-…' of the Google Ads account; `googleAdsLabels`: the label of each
+  // conversion action created in Google Ads (the part after the slash of "AW-…/label").
+  ads: {
+    metaPixelId: '1158194300124151',
+    googleAdsId: null,
+    googleAdsLabels: { devis: null, rdv: null, cadeau: null, appel: null },
+  },
 };
 
 // Header menu. `services: true` = a "Nos prestations" drop-down listing the service pages.

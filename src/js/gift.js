@@ -221,6 +221,7 @@ export async function startGiftDone(root) {
   }
   const c = j.card;
   session.remove('gift-form');
+  dispatchEvent(new CustomEvent('sc37:paid', { detail: { name: 'cadeau_achete', id, value: Number(c.amount) || 0 } }));
   lead.textContent = c.delivery === 'destinataire' ? 'Votre carte cadeau est prête. Elle partira toute seule, au jour dit.' : 'Votre carte cadeau est prête : elle vous attend aussi dans votre boîte e-mail.';
   const stage = $('[data-done-card] [data-card3d]');
   const card = mountCard(stage);
