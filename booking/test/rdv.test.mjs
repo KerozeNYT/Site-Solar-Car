@@ -548,16 +548,16 @@ test('« Ma journée »: the stages (« prêt » e-mailed), the rest taken, the 
   const s = link.session;
   const href = `/atelier/rdv/r/${s}`;
   // the day: the car, its stage buttons, what is left; the deposit taken at the terminal in the till
-  const page = await (await go(`/atelier/journee?date=${dd}`)).text();
+  const page = await (await go(`/atelier/ecran?date=${dd}`)).text();
   assert.match(page, /Hugo Leroy/);
   assert.match(page, /name="etape" value="pret"/);
-  assert.match(page, /reste 189\s€/);
+  assert.match(page, /Encaisser 189\s€/);
   // the till of today: the deposit taken at the terminal when the appointment was made
-  assert.match(await (await go('/atelier/journee')).text(), /Hugo Leroy : 81\s€ \(Carte \(TPE\)\)/);
+  assert.match(await (await go('/atelier/ecran')).text(), /Hugo Leroy : 81\s€ \(Carte \(TPE\)\)/);
   // arrived, then ready: the client told
   await go(`${href}/etape`, { method: 'POST', form: { etape: 'arrive' } });
   mails.length = 0;
-  const ready = await go(`${href}/etape`, { method: 'POST', form: { etape: 'pret', retour: `/atelier/journee?date=${dd}` } });
+  const ready = await go(`${href}/etape`, { method: 'POST', form: { etape: 'pret', retour: `/atelier/ecran?date=${dd}` } });
   assert.match(where(ready).searchParams.get('ok'), /a reçu l’e-mail « votre véhicule est prêt »/);
   const rm = mails.find((m) => m.to[0] === 'hugo@example.com');
   assert.match(rm.subject, /Votre Peugeot 308 \(2021\) est prêt/);
@@ -644,7 +644,7 @@ test('a car dropped off: in the calendar as « Dépôt », free time, blocking n
   const ev = cal[CAR].find((e) => /^Dépôt — Renault Clio · CD-456-EF — Inès Morel$/.test(e.summary));
   assert.ok(ev);
   assert.equal(ev.transparency, 'transparent');
-  assert.match(await (await go(`/atelier/journee?date=${dd}`)).text(), /Dépôt de véhicule/);
+  assert.match(await (await go(`/atelier/ecran?date=${dd}`)).text(), /Dépôt de véhicule/);
   // « Nouveau RDV »: the make and the model, put together with the year
   const made = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ vehicule: '', marque: 'Peugeot', modele: '3008', annee: '2022', mode: 'none', canal: 'telephone', date: dd, heure: '18:00', force: '1', prenom: 'Inès', nom: 'Morel', email: 'ines@example.com', tel: '06 10 10 10 10', x_preset: '' }) });
   assert.equal(made.status, 303);
@@ -700,7 +700,7 @@ test('a partner books two cars from its space: the free slots for both, one afte
   assert.ok(made[1].time > made[0].time);
   assert.ok(made.every((b) => /^PRO-/.test(b.code) && b.discount > 0));
   assert.ok(mails.some((m) => /^Réservation pro — Auto Plus — 2 véhicules/.test(m.subject)));
-  assert.match(await (await go(`/atelier/journee?date=${d0}`)).text(), /Renault Clio/);
+  assert.match(await (await go(`/atelier/ecran?date=${d0}`)).text(), /Renault Clio/);
 });
 
 test('« Nouveau RDV »: an existing client found by name, phone or plate, with its cars ready to fill the form; a pro too', async () => {
@@ -1108,7 +1108,7 @@ test('« Nouveau RDV » for a professional: its company in its own field (no bra
   const ev = cal[CAR].find((e) => e.id === link.event);
   assert.match(ev.summary, /— Luc Morin · Transports Morin$/);
   assert.match(ev.description, /Société : Transports Morin/);
-  assert.match(await (await go(`/atelier/journee?date=${dd}`)).text(), /Luc Morin<\/a> <small class="dayrdv__co">Transports Morin<\/small>/);
+  assert.match(await (await go(`/atelier/ecran?date=${dd}`)).text(), /Luc Morin<\/a> <small class="dayrdv__co">Transports Morin<\/small>/);
   // the card: its company, changed by hand; found by it
   assert.match(await (await go(`/atelier/clients/${c.id}`)).text(), /name="company" value="Transports Morin"/);
   assert.ok((await (await go('/atelier/rdv/clients?q=morin')).json()).clients.some((x) => x.company === 'Transports Morin' && x.ctype === 'pro'));
@@ -1507,8 +1507,8 @@ test('a long job (« Durée » 24 h): it fills the blocks 8-12, 13-17 one after 
   // the client's e-mail: from Thursday 8 h to Monday 17 h
   assert.match(mails.find((m) => m.to[0] === 'covering@example.com').html, /8\sh\s00 → lundi\s\d+\s\S+,\s17\sh\s00/);
   // « Ma journée » on the Friday and the Monday: the car, its block
-  assert.match(await (await go(`/atelier/journee?date=${fri}`)).text(), /Lucas Martin[^]*?jour 2\/3/);
-  assert.match(await (await go(`/atelier/journee?date=${mon}`)).text(), /Lucas Martin[^]*?jour 3\/3/);
+  assert.match(await (await go(`/atelier/ecran?date=${fri}`)).text(), /Lucas Martin[^]*?jour 2\/3/);
+  assert.match(await (await go(`/atelier/ecran?date=${mon}`)).text(), /Lucas Martin[^]*?jour 3\/3/);
   // one row in the list of appointments
   const list = await (await go('/atelier/rdv')).text();
   assert.doesNotMatch(list, /jour [23]\/3/);
@@ -1530,19 +1530,19 @@ test('« Ma journée »: an appointment written straight into Google Calendar sh
   while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = addDays(d, 1);
   const at = (t) => new Date(zonedToUtc(d, t, TZ)).toISOString();
   cal[CAR].push({ id: 'evGoogleOnly', status: 'confirmed', summary: 'Polissage — M. Dubois', start: { dateTime: at('14:00') }, end: { dateTime: at('16:00') } });
-  let p = await (await go(`/atelier/journee?date=${d}`)).text();
+  let p = await (await go(`/atelier/ecran?date=${d}`)).text();
   assert.match(p, /Polissage — M\. Dubois/);
   // a booking of that day, paid in part
   const f = form({ date: d, heure: '08:00', email: 'quickpay@example.com', tel: '06 10 20 30 40', prenom: 'Paul', nom: 'Rapide', mode: 'none', note: '' });
   assert.equal((await go('/atelier/rdv/nouveau', { method: 'POST', form: f })).status, 303);
   const bk = sql("SELECT * FROM bookings WHERE date = ? AND time = '08:00'", d).at(-1);
-  p = await (await go(`/atelier/journee?date=${d}`)).text();
+  p = await (await go(`/atelier/ecran?date=${d}`)).text();
   assert.match(p, /class="stage stage--next"[^>]*>Arrivé/);
   assert.match(p, /<summary class="btn small">[^]*?Encaisser 349\s€<\/summary>/);
   assert.match(p, /<button name="moyen" value="especes">Espèces<\/button>/);
-  const r = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaisser`, { method: 'POST', form: { montant: '349', moyen: 'especes', rendu: '1', retour: `/atelier/journee?date=${d}` } });
+  const r = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaisser`, { method: 'POST', form: { montant: '349', moyen: 'especes', rendu: '1', retour: `/atelier/ecran?date=${d}` } });
   const to = new URL(r.headers.get('location'), SELF);
-  assert.equal(to.pathname, '/atelier/journee');
+  assert.equal(to.pathname, '/atelier/ecran');
   assert.equal(to.searchParams.get('date'), d);
   assert.match(to.searchParams.get('ok'), /349\s€ encaissés · Espèces — tout est réglé/);
   const after = sql('SELECT paid, stage FROM bookings WHERE session = ?', bk.session)[0];
@@ -1695,4 +1695,35 @@ test('the quote editor: one line, more on demand, « Qté »; the length worked 
   assert.match(e, /J’accepte et je choisis mon créneau/);
   assert.match(e, /J’accepte ce devis, rappelez-moi/);
   assert.equal(mails.length, 0);
+});
+
+test('the office screen (« Tableau de bord »): notes with an hour in the day (violet, yellow, orange), without one in « À faire » ticked or removed; cars to give back, deposits waiting, tomorrow; « Ma journée » leads there', async () => {
+  let d = addDays(day, 91);
+  while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = addDays(d, 1);
+  const r0 = await go(`/atelier/journee?date=${d}`);
+  assert.equal(r0.headers.get('location'), `/atelier/ecran?date=${d}`);
+  let r = await go('/atelier/ecran/note', { method: 'POST', form: { date: d, type: 'commande', texte: 'Film Beluga 15 %', heure: '14:00' } });
+  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Commande ajoutée à 14 h 00/);
+  const order = cal[CAR].find((e) => e.extendedProperties?.private?.atelierNote === 'commande' && /Film Beluga/.test(e.summary));
+  assert.deepEqual([order.colorId, order.transparency, order.summary], ['5', 'transparent', '📦 Commande — Film Beluga 15 %']);
+  await go('/atelier/ecran/note', { method: 'POST', form: { date: d, type: 'note', texte: 'Rappeler M. Bardin', heure: '' } });
+  const todo = cal[CAR].find((e) => e.extendedProperties?.private?.atelierNote === 'note' && /Rappeler M\. Bardin/.test(e.summary));
+  assert.equal(todo.start.date, d);
+  let p = await (await go(`/atelier/ecran?date=${d}`)).text();
+  assert.match(p, /class="tl__b tl__b--commande"[^>]*><b>14 h 00 · Commande — Film Beluga 15 %/);
+  assert.match(p, /class="todo__i todo__i--note"[^]*?Rappeler M\. Bardin/);
+  for (const h of ['À faire', 'À traiter', 'Voitures à rendre', 'Acomptes en attente']) assert.match(p, new RegExp(h));
+  assert.match(p, /Demain|Lundi/);
+  // done, then removed
+  await go(`/atelier/ecran/note/${todo.id}/fait`, { method: 'POST', form: { date: d } });
+  p = await (await go(`/atelier/ecran?date=${d}`)).text();
+  assert.match(p, /todo__i--note is-done/);
+  await go(`/atelier/ecran/note/${todo.id}/supprimer`, { method: 'POST', form: { date: d } });
+  assert.ok(!cal[CAR].some((e) => e.id === todo.id));
+  // a car ready, waiting for its client
+  const bk = sql("SELECT session FROM bookings WHERE cancelled = 0 AND date <= ? ORDER BY date DESC LIMIT 1", utcToZoned(Date.now(), TZ).date)[0];
+  if (bk) {
+    sql("UPDATE bookings SET stage = 'pret' WHERE session = ?", bk.session);
+    assert.match(await (await go('/atelier/ecran')).text(), /Voitures à rendre<\/h2><ul class="mini">/);
+  }
 });

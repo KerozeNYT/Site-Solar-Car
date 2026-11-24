@@ -1,5 +1,19 @@
 # Journal des changements
 
+## Le tableau de bord remplace « Ma journée » (24 novembre 2026)
+
+- **« Tableau de bord »** (l'écran du bureau, « Bureau » dans la barre du bas) : toute la journée sur
+  un seul écran d'ordinateur, sans défiler ; sur téléphone, en une colonne.
+  - à gauche : la voiture en cours (ou la prochaine) avec ses étapes, « Encaisser », état des lieux,
+    photos ; dessous, **« À faire »** (les notes sans heure, à cocher ou supprimer) ;
+  - au centre : **la journée** — RDV en doré (couleur de l'étape), **notes en violet, commandes en
+    jaune, dépôts en orange** ;
+  - à droite : à traiter (devis), caisse du jour (qui a payé quoi), **voitures à rendre**, **acomptes
+    en attente** (liens envoyés, acomptes programmés), **demain** (le prochain jour ouvré).
+  - **« + Note »** : note, commande ou dépôt, avec ou sans heure ; écrite aussi dans Google Agenda
+    (à sa couleur), sans bloquer de créneau. ‹ › pour voir un autre jour.
+- **« Ma journée » retirée** : ses liens mènent au tableau de bord ; « Le mois » retiré de l'écran.
+
 ## Acompte programmé, aperçu de l'e-mail, devis à deux boutons, mêmes mots pour tous (24 novembre 2026)
 
 - **Paiement en 5 choix** : Acompte en ligne, **Acompte programmé** (le lien part à la date convenue),
