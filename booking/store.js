@@ -967,7 +967,7 @@ export class Atelier {
   // ---------------------------------------------------------------- the discussions
   /** the request with its client */
   request(id) {
-    return this.one('SELECT r.*, c.first, c.last, c.email, c.phone FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.id = ?', Number(id) || 0);
+    return this.one('SELECT r.*, c.first, c.last, c.email, c.phone, c.company AS client_company, c.ctype AS client_type FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.id = ?', Number(id) || 0);
   }
   /** requests, their messages and files gone (a request not sent, a client erased) */
   forget(ids) {
@@ -1472,6 +1472,7 @@ export class Atelier {
         const rows = this.all(
           `SELECT r.id, r.at, r.status, r.status_at, r.amount, r.services, r.vehicle, r.unread, r.last_at, r.client_id, c.first, c.last, c.phone, c.email,
             CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.company') END AS company,
+            CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.sent') END AS written,
             (SELECT text FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_text,
             (SELECT dir FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_dir,
             MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet

@@ -353,7 +353,7 @@ export async function atelier(req, env, url, now) {
   }
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
-  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|apercu|apercu-email|pdf|offre))?$/);
+  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre))?$/);
   if (dm && req.method === 'GET' && !dm[2]) await db(env, 'quote/seen', { id: Number(dm[1]) });
   if (req.method === 'GET') url.badge = (await db(env, 'quotes/badge')).n;
   if (path === '/atelier/devis' && req.method === 'GET') return quotesPage(env, url, now);
@@ -379,6 +379,12 @@ export async function atelier(req, env, url, now) {
   // the quote written here (its lines, its prices), as PDF, sent to the client
   if (dm && req.method === 'GET' && dm[2] === 'rediger') return devisEditor(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'rediger') return devisPost(req, env, Number(dm[1]), now);
+  if (dm && req.method === 'POST' && dm[2] === 'message') {
+    const { quote: r } = await db(env, 'quote/get', { id: Number(dm[1]) });
+    const before = jsonOf(r?.devis, null) || {};
+    const out = r ? { ok: true, message: devisMessage(r, { ...before, ...devisRead(await req.formData()), atelier: before.atelier }) } : { ok: false };
+    return new Response(JSON.stringify(out), { status: r ? 200 : 404, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  }
   // before it leaves: the quote as the client will see it (the e-mail, the paper)
   if (dm && req.method === 'GET' && dm[2] === 'apercu') return devisPreview(env, url, Number(dm[1]), now);
   // the quote's e-mail exactly as the client gets it (its two buttons), nothing sent
@@ -696,7 +702,7 @@ async function quotesPage(env, url, now) {
   const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
   const remindN = relancer ? r.quotes.length : (await db(env, 'live', { now, limit: 0 })).remind;
   const chip = (k, label, n) => `<a href="/atelier/devis${k ? `?statut=${k}` : ''}"${k === (relancer ? 'relancer' : st) ? ' aria-current="page"' : ''} style="--c:${STATUS_C[k] || 'var(--dim)'}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
-  const card = (q) => `<a class="q q--${q.remind ? 'remind' : esc(q.status)}${q.unread ? ' q--unread' : ''}" href="/atelier/devis/${q.id}"><span class="q__n">n°${q.id}</span>
+  const card = (q) => `<a class="q q--${q.remind ? 'remind' : esc(q.status)}${q.unread ? ' q--unread' : ''}" href="/atelier/devis/${q.id}${q.status === 'nouveau' && !q.written ? '/rediger' : ''}"><span class="q__n">n°${q.id}</span>
 <span><span class="q__who">${q.unread ? '<span class="dot" aria-label="Nouveau message"></span>' : ''}${esc(q.company ? `${q.company} · ${name(q)}` : name(q))}</span><span class="q__what">${esc([q.vehicle, q.services].filter(Boolean).join(' · ') || 'Demande de devis')}</span></span>
 <span class="q__side">${statusTag(q.status)}${q.remind ? remindTag : ''}<small>${esc(when(Math.max(q.at, q.last_at || 0), now))}${q.amount ? ` · ${eur(q.amount)}` : ''}</small></span>
 ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}${esc(snippet(q.last_text))}</span>` : ''}</a>`;
@@ -786,16 +792,18 @@ async function quotePage(env, url, id, now) {
   const remindBox = remind ? `<p class="msg msg--warn">${ico('clock')} Sans nouvelles de ${esc(r.first || 'ce client')} depuis ${days} jours : un message de relance est prêt ci-dessous.${dl.close ? ` Sans réponse, la demande passera en « Sans suite » dans ${Math.max(1, dl.close - days)} jour${dl.close - days > 1 ? 's' : ''}.` : ''}</p>` : '';
   const written = jsonOf(r.devis, null);
   const offer = !written?.sent && written?.offer?.unit > 0 ? written.offer : null;
-  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : 'Les prestations, les prix, la remise : un devis PDF à vos couleurs, envoyé au client avec le bouton « J’accepte ce devis ».'}</p></div><a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Rédiger le devis'}</a></section>`;
+  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : written ? 'Le devis est commencé : reprenez-le, puis envoyez-le.' : 'Prérempli d’après la demande (véhicule, prestations, prix, temps de travail) : vérifiez, puis envoyez.'}</p></div><a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Faire le devis'}</a></section>`;
+  // no quote sent yet: the quote first; a plain message, folded
+  const fold = (form) => (written?.sent || remind || r.status === 'reponse' ? form : `<details class="qfold"><summary>${ico('send')} Écrire un simple message à ${esc(r.first || who)} (sans devis)</summary>${form}</details>`);
   const composer = r.email
-    ? `${devisCard}<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data">
+    ? `${devisCard}${fold(`<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data">
 <h2>${ico('send')} Répondre à ${esc(r.first || who)}</h2>
 <label for="q-msg">Message</label><textarea id="q-msg" name="message" placeholder="Votre devis, une question…">${esc(draft)}</textarea>
 <div class="row"><div><label for="q-amount">Montant du devis (€)</label><input id="q-amount" name="montant" inputmode="decimal" value="${r.amount ? esc(String(r.amount).replace('.', ',')) : ''}" placeholder="ex. 1 190"></div><div><label for="q-files">Pièces jointes (devis PDF, photos)</label><input id="q-files" name="fichiers" type="file" multiple></div></div>
 <div class="checks"><label><input type="checkbox" name="accepter" value="1"${r.status === 'valide' ? '' : ' checked'}> Ajouter le bouton « J’accepte ce devis »</label></div>
 ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le client réserve en ligne</legend><p class="hint" style="margin:0 0 10px">Avec un montant et le bouton « J’accepte ce devis » : il choisit son créneau dans l’agenda et paie l’acompte, sans vous appeler.</p>${offerFields(r, offer)}</fieldset>`}
 <button>${ico('send')} Envoyer à ${esc(r.first || 'le client')}</button>
-<p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`
+<p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`)}`
     : `${devisCard}<section class="card"><p class="empty">Ce client n’a pas d’adresse e-mail : appelez-le (le devis PDF s’imprime ou se télécharge).</p></section>`;
   const status = `<form class="card" method="post" action="/atelier/devis/${r.id}/statut"><h2>Suivi</h2>
 <label for="q-status">Statut</label><select id="q-status" name="statut">${Object.entries(QUOTE_STATUS)
@@ -850,6 +858,71 @@ const catalog = () => {
   devisCatalog = out;
   return out;
 };
+/** a text, for matching: lower case, without accents, a year at its end left out */
+const plain = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** the category of a car from its make and model (the workshop corrects it): the examples of each
+ *  category first, then the usual models; null when unknown */
+const CAR_KINDS = [
+  ['utilitaire', /\b(transporter|trafic|vito|crafter|master|jumpy|expert|boxer|ducato|jumper|sprinter|transit|vivaro|proace|talento|nv[234]00|movano|daily|primastar|scudo|multivan|caravelle|california|classe v|class v|v-klasse|e-delivery)\b/],
+  ['cabriolet', /cabrio|roadster|spider|spyder|convertible|decapotable|\b(z4|mx-?5|slk|slc|boxster)\b/],
+  ['break', /\b(sw|touring|estate|break|variant|combi|kombi|shooting brake|sports? tourer|sportbrake|sports? wagon|wagon|allroad|v60|v90|cross country|avant)\b/],
+  ['citadine', /\bmini\b/],
+  ['coupe', /\bcoupe\b|\b(tt|gr ?86|gt ?86|brz|911|cayman|rcz|a110|supra|amg gt|r8|mustang|camaro|corvette|[34]70z|m2|m4|serie [48]|f-type)\b/],
+  ['monospace', /\b(espace|touran|sharan|zafira|galaxy|s-max|c-max|grand c4|picasso|spacetourer|scenic|berlingo|partner|rifter|kangoo|caddy|combo|tourneo|citan|townstar|doblo|alhambra|verso|carens|classe b|class b)\b/],
+  ['suv', /\b(x[1-7]|ix[13]?|q[2-8]|sq[2-8]|e-tron|2008|3008|5008|4008|tiguan|t-roc|t-cross|touareg|taigo|id\.? ?[457]|kuga|puma|explorer|captur|kadjar|austral|arkana|koleos|rafale|symbioz|duster|bigster|jogger|qashqai|juke|x-trail|ariya|tucson|kona|santa fe|ioniq 5|bayon|sportage|niro|sorento|ev[369]|stonic|c-hr|rav ?4|yaris cross|highlander|land cruiser|gl[abceks]|eq[abc]|classe g|macan|cayenne|range rover|evoque|velar|discovery|defender|xc[469]0|ex[39]0|model [xy]|aircross|ds ?7|crossback|mokka|grandland|crossland|frontera|compass|renegade|avenger|wrangler|cherokee|tonale|stelvio|kodiaq|karoq|kamiq|enyaq|elroq|ateca|arona|tarraco|formentor|cx-?\d+|outlander|eclipse cross|asx|vitara|s-cross|jimny|tivoli|korando|rexton|zs|ehs|marvel|bz4x|atto|seal u|tavascan|terramar|xceed|urus|bentayga|levante|grecale|purosangue)\b/],
+  ['berline', /\b(serie [3567]|i[457]|a[4-8]|s[4-8]|rs ?[4-7]|classe [ces]|class [ces]|c-klasse|cla|cls|eq[es]|508|408|407|607|passat|arteon|talisman|laguna|model [3s]|insignia|mondeo|superb|octavia|c5|ds ?[59]|giulia|xe|xf|s[69]0|camry|accord|i40|optima|stinger|panamera|taycan|polestar ?2|mazda ?6|ioniq 6|seal|prius|c4 x|e-tron gt|quattroporte|ghibli)\b/],
+  ['citadine', /\b(a[13]|s[13]|rs ?3|golf|serie [12]|1er|classe a|class a|308|megane|c4|leon|focus|astra|i30|ceed|corolla|auris|civic|mazda ?3|zoe|id\.? ?3|ds ?[34]|kona|born|mg ?4|dolphin)\b/],
+  ['petite-citadine', /\b(500|208|207|206|clio|twingo|c1|c2|c3|108|107|aygo|up|i10|i20|picanto|rio|sandero|spring|corsa|adam|ka|fiesta|micra|polo|ibiza|fabia|yaris|swift|mii|citigo|smart|fortwo|forfour|mazda ?2|jazz|panda|punto|ypsilon|e-c3|r5|5 e-tech)\b/],
+];
+export function carKind(vehicle) {
+  const t = plain(vehicle).replace(/[\s(]+(19|20)\d{2}\)?\s*$/, '').trim();
+  if (!t) return null;
+  for (const v of bookableVehicles) if ((v.models || []).some((m) => t.includes(plain(m)))) return v.id;
+  for (const [id, re] of CAR_KINDS) if (re.test(t)) return id;
+  return null;
+}
+/** a request read for its quote: the lines of the catalogue it asks for (its car's category, the
+ *  windows asked…), each with its price and its time; what could not be guessed, said */
+export function devisGuess(r, text) {
+  const t = plain(`${r.services || ''} \n ${text || ''}`);
+  const cat = Object.fromEntries(catalog().map((x) => [x.id, x]));
+  const kind = carKind(r.vehicle);
+  const lines = [];
+  const take = (id, fallback) => {
+    const x = cat[id];
+    if (x) lines.push({ preset: x.id, label: x.label, detail: x.detail || '', qty: 1, unit: x.unit ?? '', minutes: x.minutes || 0 });
+    else if (fallback) lines.push({ preset: '', qty: 1, unit: '', detail: '', minutes: 0, ...fallback });
+  };
+  if (/\bvitres?\b|film solaire|3\/4 arriere|lunette arriere|custodes?/.test(t)) {
+    const front = /(vitres?|fenetres?|portieres?|cotes?) (conducteur|passager|avant)|\bdeux vitres avant|\b2 vitres avant/.test(t);
+    const rear = /(vitres?|vitrage|teintees?) arriere|3\/4|lunette|arriere (en|a) \d/.test(t);
+    const formula = /complet|toutes les vitres|tout le vehicule|toute la voiture|integral|ensemble des vitres|avant (et|\+) arriere|5 vitres|l'ensemble/.test(t) || (front && rear) ? 'full' : front && /custode/.test(t) ? 'front-quarters' : front ? 'front' : 'rear';
+    const f = tintFormulas.find((x) => x.id === formula);
+    take(kind ? `vt-${formula}-${kind}` : '', { label: `Vitres teintées — ${f?.label || '3/4 arrière'}`, minutes: 120 });
+  }
+  if (/pare-?brise/.test(t)) take(`pb-${tint.windshield.films[0].id}`);
+  const lamps = /renovation (de |des )?phares|phares? (jaun|terne|opaque|oxyd)|polissage (de |des )?phares/.test(t);
+  if (/\bfeux\b|catadioptre|(teint|fume)\w* (des |les )?phares|phares? (teint|fume)/.test(t)) {
+    const both = /feux avant (et|\+) arriere|feux arriere (et|\+) avant/.test(t);
+    const front = /feux avant|(teint|fume)\w* (des |les )?phares|phares? (teint|fume)/.test(t);
+    const back = /feux arriere|feux stop|catadioptre/.test(t) || !front;
+    take(`feux-${both || (front && back) ? 'both' : front ? 'front' : 'rear'}`);
+  }
+  if (lamps || (/phares/.test(t) && !/(teint|fume)\w* (des |les )?phares|phares? (teint|fume)/.test(t))) take(/ceramique/.test(t) ? 'x-phares-ceramique' : 'x-phares');
+  if (/covering|wrapping|changer (la )?couleur|film (de )?carrosserie|total wrap/.test(t)) take('x-covering');
+  if (/dechrom|chromes?\b/.test(t)) take('x-dechromage');
+  if (/detailing|polissage|lustrage|nettoyage|lavage|ceramique carrosserie|renovation carrosserie|correction (de )?peinture/.test(t) && !lamps) {
+    const pkg = atelierExtras.filter((x) => x.id.startsWith('detailing-')).find((x) => t.includes(plain(x.label.replace(/^Detailing — /, '')))) || atelierExtras.find((x) => x.id.startsWith('detailing-'));
+    if (pkg) take(`x-${pkg.id}`);
+  }
+  if (/ciel etoile|\bciel\b|etoiles? (au|dans le) (plafond|ciel de toit)/.test(t)) take('x-ciel');
+  const seen = new Set();
+  const out = lines.filter((l) => (l.preset ? !seen.has(l.preset) && seen.add(l.preset) : true));
+  // a price already given on the request (a single service): kept where the catalogue has none
+  if (out.length === 1 && out[0].unit === '' && Number(r.amount) > 0) out[0].unit = Number(r.amount);
+  const vehicleKind = bookableVehicles.find((v) => v.id === kind);
+  return { lines: out, kind, kindLabel: vehicleKind?.label || '', tintNoKind: !kind && out.some((l) => /^Vitres teintées/.test(l.label) && !l.preset) };
+}
 const numOf = (v) => {
   const n = Number(String(v ?? '').replace(/\s|€/g, '').replace(',', '.'));
   return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null;
@@ -889,12 +962,12 @@ function devisMessage(r, d) {
   const me = String(B.owner || '').split(' ')[0] || B.name;
   const car = d.vehicle ? d.vehicle.replace(/\s*\((19|20)\d{2}\)$/, '') : '';
   const here = d.atelier || r.services === 'Devis rédigé à l’atelier';
-  const out = [`Bonjour ${r.first || ''},`.replace(' ,', ','), here ? `Merci pour votre confiance et pour cet échange ! Comme promis, voici votre devis${car ? ` pour votre ${car}` : ''}, en pièce jointe.` : `Merci beaucoup pour votre demande et pour votre confiance ! Voici votre devis${car ? ` pour votre ${car}` : ''}, en pièce jointe : j’ai tout préparé avec soin.`];
+  const out = [`Bonjour ${r.first || ''},`.replace(' ,', ','), here ? `Merci pour votre confiance et pour cet échange ! Comme promis, voici votre devis${car ? ` pour votre ${car}` : ''}, en pièce jointe.` : `Merci beaucoup pour votre demande et pour votre confiance ! Voici votre devis${car ? ` pour votre ${car}` : ''}, en pièce jointe.`];
   if (tint)
     out.push(
       `Pour les vitres teintées, je pose un film nanocéramique de la ${tintFilm.range}, ce qui se fait de mieux en film solaire :\n• il filtre une grande partie de la chaleur du soleil, sans assombrir davantage les vitres : l’été, l’habitacle reste nettement plus frais ;\n• il bloque les UV, qui abîment la peau, les sièges et le tableau de bord ;\n• il ne contient pas de métal : aucune gêne pour le téléphone, le GPS ou le télépéage ;\n• sa teinte reste stable dans le temps, il ne vire pas au violet.`,
       `Et surtout, le film et la pose sont garantis à vie : bulles, décollement, décoloration… si le moindre souci apparaît, je reprends la vitre gratuitement à l’atelier. Je vous remets un certificat de garantie avec la voiture.`,
-      `La teinte, on la choisit ensemble à l’atelier, le jour J, en restant dans la loi (à l’avant, 70 % de lumière minimum).`
+      `La teinte, c’est vous qui décidez : je vous conseille volontiers celle qui ira le mieux à votre voiture, mais vous n’êtes pas obligé de suivre mon conseil. Seule règle, la loi : à l’avant (pare-brise et vitres avant), le vitrage doit laisser passer au moins 70 % de la lumière ; à l’arrière, toutes les teintes sont permises.`
     );
   if (shield) out.push('Pour le pare-brise, le film coupe une bonne partie de la chaleur et des UV, sans gêner la visibilité ; je vous conseille sur place le film le plus adapté.');
   if (lights) out.push('Pour les feux, je pose un film fumé fin et souple, découpé à la forme exacte de chaque optique : un rendu net et soigné, qui change vraiment le look de la voiture.');
@@ -903,13 +976,35 @@ function devisMessage(r, d) {
   if (ciel) out.push('Pour le ciel étoilé, chaque fibre est posée à la main : c’est un vrai travail d’orfèvre, et l’effet le soir est magique.');
   if (covering) out.push('Pour le covering et le déchromage, le film est posé avec soin, et il protège la peinture d’origine.');
   const minutes = devisMinutes(d);
-  if (minutes) out.push(`Comptez environ ${formatDuration(minutes)} à l’atelier, à Vouvray.${tint ? ' En vous rendant les clés, je vous donne les petits conseils pour les premiers jours.' : ''}`);
+  if (minutes) out.push(`${stayText(minutes)}${tint ? ' En vous rendant les clés, je vous donne les petits conseils pour les premiers jours.' : ''}`);
   const s = d.lines?.length ? devisSums(d) : null;
-  const dep = s ? (s.depositPct != null ? `de ${String(s.depositPct).replace('.', ',')} % (${eur(s.deposit)})` : `de ${eur(s.deposit)}`) : `de ${Math.round(R.depositRate * 100)} %`;
+  const pct = s?.depositPct ?? (d.acompteType !== 'amount' && numOf(d.acompte) > 0 ? numOf(d.acompte) : Math.round(R.depositRate * 100));
+  // (no price yet: the deposit said as a percentage, never « 0 € »)
+  const dep = s && s.total > 0 && s.deposit > 0 ? (s.depositPct != null ? `de ${String(s.depositPct).replace('.', ',')} % (${eur(s.deposit)})` : `de ${eur(s.deposit)}`) : `de ${String(pct).replace('.', ',')} %`;
   out.push(`Le devis est valable un mois. Pour bloquer la date, un acompte ${dep} est demandé à la réservation ; le reste se règle à l’atelier, le jour du rendez-vous. Un empêchement ? Il suffit de me prévenir au moins ${R.moveHours} h avant : on trouve une autre date ensemble, et votre acompte est conservé.`);
   out.push(`J’ai hâte de m’occuper de votre ${car || 'voiture'} ! Si vous avez la moindre question, je suis là.`);
   out.push(`À très bientôt,\n${me}\n${B.name}`);
   return out.join('\n\n');
+}
+
+/** how long the car stays, for the client, from the work time: a few hours, the day (8 h → 17 h),
+ *  or several days, the periods one after the other (8 h – 12 h, 13 h – 17 h, then the next day) */
+export function stayText(minutes) {
+  const at = (m) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`;
+  const periods = R.periods.map(([a, b]) => [Number(a.slice(0, 2)) * 60 + Number(a.slice(3)), Number(b.slice(0, 2)) * 60 + Number(b.slice(3))]);
+  const day = periods.reduce((x, [a, b]) => x + b - a, 0);
+  if (minutes < day) return `Comptez environ ${formatDuration(minutes)} à l’atelier, à Vouvray${minutes > periods[0][1] - periods[0][0] ? ' : vous déposez la voiture le matin, et vous la récupérez le jour même' : ''}.`;
+  const days = Math.ceil(minutes / day);
+  let left = minutes - (days - 1) * day;
+  let end = periods[0][0];
+  for (const [a, b] of periods) {
+    end = a + Math.min(left, b - a);
+    left -= Math.min(left, b - a);
+    if (!left) break;
+  }
+  const start = at(periods[0][0]);
+  if (days === 1) return `Comptez une journée complète à l’atelier, à Vouvray : vous déposez la voiture à ${start}, et vous la récupérez le soir même à partir de ${at(end)}.`;
+  return `Comptez ${formatDuration(minutes)} de travail, sur ${days} jours, à l’atelier, à Vouvray : vous déposez la voiture le matin à ${start}, elle reste à l’atelier${days === 2 ? ' pour la nuit' : ''}, et vous la récupérez ${days === 2 ? 'le lendemain' : `le ${days}e jour`} à partir de ${at(end)}.`;
 }
 
 /** a quote's length of work (minutes): chosen, else its lines' (a line of the catalogue its time, another 1 h) */
@@ -1053,7 +1148,7 @@ async function newDevisPost(req, env, now) {
 }
 
 async function devisEditor(env, url, id, now) {
-  const { quote: r } = await db(env, 'quote/get', { id });
+  const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
   const saved = jsonOf(r.devis, null) || {};
   const here = saved.atelier || r.services === 'Devis rédigé à l’atelier';
@@ -1070,10 +1165,17 @@ async function devisEditor(env, url, id, now) {
     note: '',
     message: '',
     accept: true,
+    kind: r.client_type === 'pro' || r.client_company ? 'pro' : 'part',
+    company: r.client_company || '',
     ...saved,
   };
-  // a first quote: started from the request (what was asked, the price already given)
-  if (!saved.lines?.length && !here && r.services) d.lines = [{ preset: '', label: String(r.services).slice(0, 120), detail: '', qty: 1, unit: Number(r.amount) > 0 ? Number(r.amount) : '', minutes: 0 }];
+  // the request: its first message (the client's words, its photos)
+  const ask = messages.find((m) => m.dir === 'in') || null;
+  // a first quote: written from the request (the car's category, the services asked, their price
+  // and time from the catalogue), else what was asked as it is
+  const guess = !saved.lines?.length && !here ? devisGuess(r, ask?.text || r.message) : null;
+  if (guess?.lines.length) d.lines = guess.lines;
+  else if (!saved.lines?.length && !here && r.services) d.lines = [{ preset: '', label: String(r.services).slice(0, 120), detail: '', qty: 1, unit: Number(r.amount) > 0 ? Number(r.amount) : '', minutes: 0 }];
   // the message: written for him from the lines (kept as he changed it)
   if (!d.message) d.message = d.msgAuto = devisMessage(r, { ...d, atelier: d.atelier || here });
   const who = name(r);
@@ -1091,15 +1193,22 @@ async function devisEditor(env, url, id, now) {
   const vals = { societe: d.company, siret: d.siret, adresse: a.street, complement: a.extra, cp: a.zip, ville: a.city };
   const efield = (n, label, attrs = '') => `<div><label for="r-${n}">${label}</label><input id="r-${n}" name="${n}" value="${esc(vals[n] || '')}" ${attrs}></div>`;
   const sent = d.sent ? `<p class="msg msg--ok">${ico('check')} ${esc(d.number || '')} envoyé le ${esc(dateOf(d.sent))} (${eur(d.total || 0)}). Vous pouvez le modifier et le renvoyer : le client reçoit la nouvelle version.</p>` : '';
-  const body = `<a class="crumb" href="/atelier/devis/${r.id}">${ico('back')} ${esc(who)}</a>
-<h1>Devis <em>${esc(d.number || devisNumber(r, now))}</em></h1>
-<p class="lead">Pour ${esc(d.kind === 'pro' && d.company ? `${d.company} (${who})` : who)}${r.email ? ` · ${esc(r.email)}` : ''}. Les prix du catalogue se remplissent seuls ; tout se modifie. TVA non applicable (art. 293 B du CGI) : prix nets.</p>
-${sent}
+  // the request, above the quote: what the client wrote, its car, its photos
+  const askFacts = [r.vehicle, !here && r.services, r.wish && `souhaité : ${r.wish}`, `${when(r.at, now)}`].filter(Boolean);
+  const askCard = here
+    ? ''
+    : `<section class="card dask"><div class="dask__head"><h2>${ico('chat')} La demande de ${esc(r.first || who)}</h2><a class="btn ghost small" href="/atelier/devis/${r.id}">Discussion et suivi</a></div><p class="dask__facts">${askFacts.map((x) => `<span>${esc(x)}</span>`).join('')}</p>${ask?.text ? `<blockquote class="dask__msg">${esc(String(ask.text).trim())}</blockquote>` : ''}${filesHtml(ask?.files)}</section>`;
+  const guessed = guess?.lines.length
+    ? `<p class="msg msg--ok dguess">${ico('check')}<span>Prérempli d’après la demande : ${guess.kindLabel ? `${esc(r.vehicle || 'véhicule')} → <b>${esc(guess.kindLabel.toLowerCase())}</b> · ` : ''}${guess.lines.map((l) => `<b>${esc(l.label)}</b>${l.unit !== '' ? ` ${eur(l.unit)}` : ''}`).join(' + ')}. Vérifiez, changez ce qu’il faut${guess.lines.some((l) => l.unit === '') ? ' : un prix reste à mettre' : ''}.${guess.tintNoKind ? ' Le modèle du véhicule n’est pas reconnu : choisissez la ligne « Vitres teintées » de sa catégorie dans le catalogue.' : ''}</span></p>`
+    : '';
+  const body = `<a class="crumb" href="${here ? `/atelier/devis/${r.id}` : '/atelier/devis'}">${ico('back')} ${here ? esc(who) : 'Tous les devis'}</a>
+<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>${esc(d.number || devisNumber(r, now))}</em></h1><span class="dim">${esc(d.kind === 'pro' && d.company ? `${d.company} (${who})` : who)}${r.email ? ` · ${esc(r.email)}` : ''}</span></div>${r.phone ? `<a class="btn small qhead__call" href="tel:${esc(tel(r.phone))}">${ico('phone')} Appeler</a>` : ''}</div>
+${sent}${askCard}${guessed}
 <form class="dform" method="post" action="/atelier/devis/${r.id}/rediger" data-devis data-catalog="${esc(JSON.stringify(Object.fromEntries(cat.map((x) => [x.id, { label: x.label, detail: x.detail, unit: x.unit }]))))}">
-<section class="card"><h2>${ico('car')} Véhicule</h2>
+<section class="card"><h2>${ico('car')} Client et véhicule</h2>
 <div class="row"><div><label for="d-veh">Véhicule</label><input id="d-veh" name="vehicule" value="${esc(d.vehicle)}" placeholder="ex. Peugeot 3008 (2022)"></div><div><label for="d-plate">Immatriculation (facultatif)</label><input id="d-plate" name="plaque" value="${esc(d.plate)}" style="text-transform:uppercase"></div></div>
 ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le contact ci-dessous[^<]*<\/p>/, `<p class="hint" style="margin:-4px 0 14px">Adressé à l’attention de ${esc(who)} ; l’adresse : celle de la société.</p>`)}
-${addrBox(efield)}</section>
+<details class="dfold"${a.street || a.zip || a.city || d.kind === 'pro' ? ' open' : ''}><summary>Adresse du client <span class="dim">(facultatif)</span></summary>${addrBox(efield)}</details></section>
 <section class="card"><h2>${ico('bolt')} Prestations</h2><p class="dim" style="margin:-6px 0 12px">Choisissez dans le catalogue (tout se remplit), ou écrivez la vôtre. La désignation et le détail sont ce que le client lit sur le devis.</p>
 <div class="dhead" aria-hidden="true"><span>Catalogue</span><span>Désignation</span><span>Détail (facultatif)</span><span>Qté</span><span>Prix unitaire</span><span>Total</span></div>
 <div class="dlines">${rows}</div><button type="button" class="ghost small" data-addline style="margin-top:8px">${ico('plus')} Ajouter une prestation</button>
@@ -1111,11 +1220,11 @@ ${addrBox(efield)}</section>
 <label for="d-note">Remarque sur le devis (facultatif)</label><textarea id="d-note" name="note" style="min-height:70px" placeholder="ex. Teinte 20 % sur la lunette arrière, déchromage des baguettes compris.">${esc(d.note)}</textarea></section>
 <section class="card"><h2>${ico('send')} Le message au client</h2>
 <div class="msghead"><label for="d-msg">Message (le devis PDF est joint)</label><button name="action" value="message" class="ghost small">${ico('send')} Rédiger le message pour moi</button></div>
-<textarea id="d-msg" name="message" style="min-height:320px">${esc(d.message)}</textarea><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}">
-<p class="hint" style="margin:-6px 0 12px">Écrit à partir des prestations (le film nanocéramique et sa garantie à vie pour les vitres teintées…). Relisez, ajustez : tant que vous n’y touchez pas, il suit les prestations.</p>
+<textarea id="d-msg" name="message" style="min-height:320px" data-dmsg="/atelier/devis/${r.id}/message">${esc(d.message)}</textarea><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}">
+<p class="hint" style="margin:-6px 0 12px">Écrit à partir des prestations, du temps de travail et de l’acompte : tant que vous n’y touchez pas, il suit vos changements. Relisez, ajustez.</p>
 <div class="checks"><label><input type="checkbox" name="accepter" value="1"${d.accept !== false ? ' checked' : ''}> Ajouter le bouton « J’accepte ce devis »</label></div>
-<div class="btns"><button name="action" value="apercu">${ico('search')} ${r.email ? 'Voir le devis avant l’envoi' : 'Voir le devis'}</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} PDF</button></div>
-<p class="hint">${r.email ? `Rien ne part sans votre accord : vous voyez d’abord le devis et l’e-mail tels que ${esc(r.first || 'le client')} les recevra, puis « Envoyer » (ou « Modifier »).` : 'Ce client n’a pas d’e-mail : voyez le devis, puis le PDF pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
+<div class="btns dsend">${r.email ? `<button name="action" value="envoyer" data-confirm="${esc(`Envoyer le devis à ${r.first || who} (${r.email}) ?`)}">${ico('send')} Envoyer le devis à ${esc(r.first || 'le client')}</button>` : ''}<button name="action" value="apercu"${r.email ? ' class="ghost"' : ''}>${ico('search')} ${r.email ? 'Voir avant l’envoi' : 'Voir le devis'}</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} PDF</button></div>
+<p class="hint">${r.email ? `« Envoyer » part tout de suite (le devis PDF joint, les boutons « J’accepte ») ; « Voir avant l’envoi » montre d’abord le devis et l’e-mail tels que ${esc(r.first || 'le client')} les recevra.` : 'Ce client n’a pas d’e-mail : voyez le devis, puis le PDF pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
   return page(`Devis ${who}`, '/atelier/devis', body, url, { now });
 }
 

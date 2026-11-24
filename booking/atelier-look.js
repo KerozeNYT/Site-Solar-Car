@@ -224,6 +224,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .b--out{align-self:flex-end;background:linear-gradient(180deg,rgba(241,220,162,.17),rgba(227,194,122,.08)),rgba(20,18,12,.6);border:1px solid rgba(var(--gold-rgb),.38);border-bottom-right-radius:7px}
 .b__meta{display:block;font-size:12px;color:var(--dim);margin-top:8px;white-space:normal}.b--out .b__meta{text-align:right}
 .note{align-self:center;max-width:92%;font-size:12.5px;color:var(--text-2);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:999px;padding:6px 14px;text-align:center;margin:0}
+.dask__head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.dask__head h2{margin:0}.dask__facts{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.dask__facts span{font-size:12.5px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text-2)}.dask__msg{margin:0;padding:12px 14px;border-left:3px solid var(--gold);background:rgba(255,255,255,.04);border-radius:0 12px 12px 0;white-space:pre-wrap;font-size:15px;line-height:1.55;max-height:260px;overflow:auto}.dguess{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.5}.dguess b{font-weight:700}.dfold>summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0 10px;color:var(--text-2)}.qfold{margin:0 0 18px}.qfold>summary{cursor:pointer;list-style:none;padding:14px 18px;border-radius:16px;border:1px dashed var(--line-2);color:var(--text-2);font-weight:600}.qfold>summary::-webkit-details-marker{display:none}.qfold[open]>summary{margin-bottom:12px}
 .files{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;white-space:normal}.files img{width:150px;height:112px;object-fit:cover;border-radius:14px;border:1px solid var(--line-2);display:block}
 .file{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid var(--line-2);color:var(--text);text-decoration:none;font-size:13px}.file .ico{width:16px;height:16px}
 .composer textarea{min-height:150px}.hint{font-size:12.5px;color:var(--dim);margin:10px 0 0}
@@ -803,18 +804,27 @@ export const JS = String.raw`(function () {
     var s = Math.round((Date.now() - ms) / 1000);
     if (s < 50) return 'à l’instant';
     var m = Math.round(s / 60); if (m < 60) return 'il y a ' + m + ' min';
-    var h = Math.round(m / 60); if (h < 24) return 'il y a ' + h + ' h';
-    var j = Math.round(h / 24); if (j < 2) return 'hier'; if (j < 7) return 'il y a ' + j + ' j';
+    var j = -daysTo(ms), h = Math.round(m / 60);
+    if (j < 1) return 'il y a ' + h + ' h';
+    if (j === 1) return 'hier'; if (j < 7) return 'il y a ' + j + ' j';
     return new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  }
+  // the calendar days between today and a moment (not the hours: Thursday is « après-demain » on Tuesday)
+  function daysTo(ms) {
+    var a = new Date(); a.setHours(12, 0, 0, 0);
+    var b = new Date(ms); b.setHours(12, 0, 0, 0);
+    return Math.round((b - a) / 86400000);
   }
   function until(ms) {
     var m = Math.round((ms - Date.now()) / 60000);
     if (m <= 0) return 'maintenant';
+    var j = daysTo(ms);
+    if (j === 1) return 'demain';
+    if (j === 2) return 'après-demain';
+    if (j > 2) return 'dans ' + j + ' jours';
     if (m < 60) return 'dans ' + m + ' min';
     var h = Math.floor(m / 60), r = m % 60;
-    if (h < 24) return 'dans ' + h + ' h' + (r ? ' ' + (r < 10 ? '0' : '') + r : '');
-    var j = Math.round(h / 24);
-    return j < 2 ? 'demain' : 'dans ' + j + ' jours';
+    return 'dans ' + h + ' h' + (r ? ' ' + (r < 10 ? '0' : '') + r : '');
   }
   function tick() {
     Array.prototype.forEach.call(d.querySelectorAll('[data-ago]'), function (el) { el.textContent = ago(Number(el.getAttribute('data-ago'))); });
@@ -1354,7 +1364,28 @@ export const JS = String.raw`(function () {
     });
     form.addEventListener('input', sum);
     sum();
+    // the message, while untouched: written again from the lines, the time, the deposit
+    var msg = form.querySelector('[data-dmsg]'), auto = form.querySelector('[name=msg_auto]'), mt;
+    var same = function () { return msg && auto && msg.value.replace(/\r/g, '').trim() === auto.value.replace(/\r/g, '').trim(); };
+    var rewrite = function (e) {
+      if (!same() || (e && e.target === msg)) return;
+      clearTimeout(mt);
+      mt = setTimeout(function () {
+        fetch(msg.getAttribute('data-dmsg'), { method: 'POST', body: new FormData(form), credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || !j.ok || !same()) return;
+          msg.value = j.message;
+          auto.value = j.message;
+        }).catch(function () {});
+      }, 450);
+    };
+    form.addEventListener('change', rewrite);
+    form.addEventListener('input', rewrite);
   })();
+  // a button that acts at once (« Envoyer le devis »): asked once more
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-confirm]');
+    if (b && !window.confirm(b.getAttribute('data-confirm'))) e.preventDefault();
+  });
   // the import of a client file: a column changed, the preview follows
   d.addEventListener('change', function (e) {
     var s = e.target.closest && e.target.closest('[data-autosubmit]');

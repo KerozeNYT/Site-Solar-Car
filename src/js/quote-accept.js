@@ -30,6 +30,14 @@ const spanLabel = (date, time, ends) => {
   const [ed, et] = e.split(' ');
   return ed === date ? `${hourLabel(time)} – ${hourLabel(et)}` : `${hourLabel(time)} → ${new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${ed}T12:00:00Z`))}, ${hourLabel(et)}`;
 };
+/** the work time, as the workshop set it: « 2 h », « 1 journée (8 h – 17 h) », « 10 h, sur 2 jours » */
+const DAY = 480;
+const workLabel = (m) => {
+  const h = `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`;
+  if (m < DAY) return h;
+  if (m === DAY) return '1 journée (8 h – 17 h)';
+  return `${h}, sur ${Math.ceil(m / DAY)} jours`;
+};
 const addDays = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
 export function startQuoteAccept(box) {
@@ -90,6 +98,7 @@ export function startQuoteAccept(box) {
           items.append(li);
         }
         if (info.discount) row('Remise', `− ${euros(info.discount)}`);
+        if (info.minutes > 0) row('Temps de travail', workLabel(info.minutes), false);
         row('Total', euros(info.total));
       } else {
         if (info.services) row('Prestation(s)', info.services);
@@ -150,7 +159,11 @@ export function startQuoteAccept(box) {
         const j = await res.json();
         if (!j.ok) throw new Error(j.error);
         const days = (j.slots || []).filter((d) => d.times?.length);
-        $('[data-qa-slots-lead]').textContent = days.length ? 'Touchez une heure d’arrivée : le créneau vous est réservé pendant le paiement.' : 'Pas de créneau libre sur ces dates : voyez les suivantes, ou appelez-nous.';
+        $('[data-qa-slots-lead]').textContent = !days.length
+          ? 'Pas de créneau libre sur ces dates : voyez les suivantes, ou appelez-nous.'
+          : info.minutes >= DAY
+            ? `Une journée de travail ou plus (${workLabel(info.minutes)}) : vous déposez le véhicule à 8 h le matin. Touchez un jour : la restitution s’affiche, et le créneau vous est réservé pendant le paiement.`
+            : 'Touchez une heure d’arrivée : le créneau vous est réservé pendant le paiement.';
         for (const d of days) {
           const g = el('div', 'times__group');
           g.append(el('p', null, dayLabel(d.date)));

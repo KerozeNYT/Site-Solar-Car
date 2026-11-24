@@ -122,7 +122,7 @@ test('a quote request, the client’s message, the quote accepted: each one a no
   assert.deepEqual(await res.json(), { ok: true, ack: true });
   const n = env.ATELIER.db.prepare('SELECT id FROM requests').all()[0].id;
   const m1 = await read(pushed[0].body);
-  assert.deepEqual(m1, { title: `Nouvelle demande de devis n°${n}`, body: 'Léa Petit — Ciel étoilé', url: `/atelier/devis/${n}`, tag: `devis-${n}` });
+  assert.deepEqual(m1, { title: `Nouvelle demande de devis n°${n}`, body: 'Léa Petit — Ciel étoilé', url: `/atelier/devis/${n}/rediger`, tag: `devis-${n}` });
   // the client answers by e-mail (relay)
   pushed.length = 0;
   const raw = `From: Léa Petit <lea@example.com>\r\nTo: devis@reponse.solarcar37.fr\r\nSubject: Re: Demande de devis n°${n}\r\nMessage-ID: <lea-2@example.com>\r\nContent-Type: text/plain; charset="UTF-8"\r\n\r\nLe 24 novembre, c'est possible ?\r\n`;

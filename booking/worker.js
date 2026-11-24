@@ -128,9 +128,11 @@ async function slotsFor(env, from, days, minutes, now, rules = R) {
   const busy = await busyFor(env, fromMs, toMs);
   return freeStarts({ from, days, minutes, busy, now, rules });
 }
-/** a quote's job (its length set by the workshop): as online, in one day when it fits (6 h: 8 h → 15 h,
- *  10 h → 17 h); longer than a day, it goes on over the next working days, block after block */
-const quoteRules = R;
+/** a quote's job (its length set by the workshop): as online, in one day when it fits (2 h: 8 h,
+ *  10 h, 13 h or 15 h; 6 h: 8 h → 15 h); a whole day or more starts only in the morning, at 8 h,
+ *  and goes on over the next working days, block after block (10 h: 8 h → 17 h, then 8 h → 10 h) */
+const DAY_MINUTES = R.periods.reduce((a, [x, y]) => a + (Number(y.slice(0, 2)) * 60 + Number(y.slice(3))) - (Number(x.slice(0, 2)) * 60 + Number(x.slice(3))), 0);
+export const quoteRules = (minutes) => (minutes >= DAY_MINUTES ? { ...R, starts: [R.periods[0][0]], fill: 0 } : R);
 /** each start's end (« 08:00 » → « 2026-12-07 15:00 »): shown as « 8 h 00 – 15 h 00 » */
 const endsOf = (day, minutes, rules) =>
   Object.fromEntries(
@@ -1137,7 +1139,7 @@ async function quoteRequest(req, env, now) {
   const res = await env.ATELIER.get(env.ATELIER.idFromName('solarcar37')).fetch('https://atelier/quote/submit', { method: 'POST', headers: { 'content-type': type, 'x-now': String(now) }, body: await req.arrayBuffer() });
   const out = res.ok ? await res.json() : { ok: false, status: 502, error: 'L’envoi n’a pas abouti.' };
   // the workshop's phone and computers told at once
-  if (out.ok && out.n) await notify(env, { title: `Nouvelle demande de devis n°${out.n}`, body: [out.who, out.services].filter(Boolean).join(' — '), url: `/atelier/devis/${out.n}`, tag: `devis-${out.n}` }, now);
+  if (out.ok && out.n) await notify(env, { title: `Nouvelle demande de devis n°${out.n}`, body: [out.who, out.services].filter(Boolean).join(' — '), url: `/atelier/devis/${out.n}/rediger`, tag: `devis-${out.n}` }, now);
   if (native) return out.ok ? Response.redirect(`${site}/contact/merci/`, 303) : failed(out.status || 502, out.status === 400 || out.status === 413 ? out.error : '');
   // a copy sent by an older page of the site: written, silently
   if (out.silent) return new Response(null, { status: 204, headers: h });
@@ -1162,7 +1164,7 @@ async function quoteSlots(req, env, url, now) {
   const first = today(now);
   let from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : first;
   if (from < first) from = first;
-  const slots = (await slotsFor(env, from, 28, info.minutes, now, quoteRules)).map((d) => ({ ...d, ends: endsOf(d, info.minutes, quoteRules) }));
+  const slots = (await slotsFor(env, from, 28, info.minutes, now, quoteRules(info.minutes))).map((d) => ({ ...d, ends: endsOf(d, info.minutes, quoteRules(info.minutes)) }));
   return json({ ok: true, from, minutes: info.minutes, slots }, 200, h);
 }
 
@@ -1181,7 +1183,7 @@ async function quoteBook(req, env, now) {
   const { date, time } = b;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{2}:\d{2}$/.test(time || '')) return json({ ok: false, error: 'Choisissez un créneau.' }, 400, h);
   // a slot of the site's own rules (notice, opening hours), still free
-  const free = await slotsFor(env, date, 1, info.minutes, now, quoteRules);
+  const free = await slotsFor(env, date, 1, info.minutes, now, quoteRules(info.minutes));
   if (!(free.find((d) => d.date === date)?.times || []).includes(time)) return json({ ok: false, error: 'Ce créneau vient d’être pris : choisissez-en un autre.', taken: true }, 409, h);
   if (zonedToUtc(date, time, R.timeZone) - now < 14 * DAY && !b.consent?.early) return json({ ok: false, error: 'Cochez la demande de réalisation avant la fin du délai de rétractation.' }, 400, h);
   const { quote: r } = await db(env, 'quote/get', { id: info.n });
