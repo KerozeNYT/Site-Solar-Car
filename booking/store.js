@@ -1435,6 +1435,9 @@ export class Atelier {
         return { ok: true, clientId: id, requestId };
       }
       // the quote being written for a request (its lines, its discount, its message)
+      case 'quote/services':
+        this.run("UPDATE requests SET services = ? WHERE id = ?", clip(b.services, 300), Number(b.id) || 0);
+        return { ok: true };
       case 'quote/devis-save': {
         if (!this.request(b.id)) return { ok: false, error: 'Demande introuvable.' };
         this.run('UPDATE requests SET devis = ? WHERE id = ?', JSON.stringify(b.devis || {}).slice(0, 50000), Number(b.id));

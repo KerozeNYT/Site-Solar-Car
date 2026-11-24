@@ -16,6 +16,13 @@ const dayLabel = (date) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 const hourLabel = (t) => t.replace(/^0/, '').replace(':', ' h ');
+/** « Dépôt du véhicule : lundi 14 décembre à 8 h 00 — restitution : mardi 15 décembre, à partir de 10 h 00 » */
+const handOver = (date, time, ends) => {
+  const e = ends?.[time];
+  if (!e) return `${dayLabel(date)} à ${hourLabel(time)}`;
+  const [ed, et] = e.split(' ');
+  return `Dépôt du véhicule : ${dayLabel(date)} à ${hourLabel(time)} — restitution : ${ed === date ? 'le même jour' : dayLabel(ed)}, à partir de ${hourLabel(et)}`;
+};
 /** a start and its end: « 8 h 00 – 15 h 00 », or « 15 h 00 → mar. 9, 9 h 00 » (a long job) */
 const spanLabel = (date, time, ends) => {
   const e = ends?.[time];
@@ -30,6 +37,9 @@ export function startQuoteAccept(box) {
   const q = new URLSearchParams(location.search);
   const n = q.get('n') || '';
   const t = q.get('t') || '';
+  // the e-mail's two buttons: « … je choisis mon créneau » (the slots at once), « … rappelez-moi »
+  // (its button shown first; never accepted without a click: a mail scanner opens links)
+  const want = q.get('choix') === '1' ? 'slots' : q.get('rappel') === '1' ? 'call' : '';
   const $ = (s) => box.querySelector(s);
   const title = $('[data-qa-title]');
   const lead = $('[data-qa-lead]');
@@ -101,6 +111,14 @@ export function startQuoteAccept(box) {
           $('[data-qa-alt]').hidden = true;
           slotsBox(info);
         });
+        if (want === 'slots') book.click();
+        if (want === 'call') {
+          const only = $('[data-qa-accept-only]');
+          lead.textContent = `${hello} devis vous convient ? Confirmez-le ci-dessous : nous vous appelons pour fixer la date du rendez-vous. Vous pouvez aussi choisir votre créneau vous-même.`;
+          only.classList.remove('link-btn');
+          only.classList.add('btn', 'btn--primary');
+          only.scrollIntoView({ block: 'center' });
+        }
         return;
       }
       lead.textContent = `${hello} devis vous convient ? Confirmez-le ici : nous vous appelons ensuite pour fixer la date du rendez-vous.`;
@@ -144,7 +162,7 @@ export function startQuoteAccept(box) {
               for (const x of list.querySelectorAll('.times__btn.is-on')) x.classList.remove('is-on');
               b.classList.add('is-on');
               chosen = { date: d.date, time };
-              $('[data-qa-chosen]').textContent = `${dayLabel(d.date)}, ${spanLabel(d.date, time, d.ends)}`;
+              $('[data-qa-chosen]').textContent = handOver(d.date, time, d.ends);
               // within the 14 days of withdrawal: the client asks for it to be done that day
               early.hidden = Date.parse(`${d.date}T12:00:00Z`) - Date.now() >= 14 * 86400000;
               pay.hidden = false;

@@ -1017,7 +1017,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.match(preview, /Rien n’est encore parti/);
   assert.match(preview, /À sarah@example\.com/);
   assert.match(preview, /Bonjour Sarah,<br><br>Voici votre devis\./);
-  assert.match(preview, /J’accepte et je choisis mon rendez-vous/);
+  assert.match(preview, /J’accepte et je choisis mon créneau/);
   assert.match(preview, /<b>Vitres teintées — Complet<\/b>/);
   assert.match(preview, /TOTAL NET<\/span><b>360\s€<\/b>/);
   assert.match(preview, /name="action" value="confirmer"/);
@@ -1032,7 +1032,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.ok(m);
   assert.equal(m.attachments[0].filename, `Devis ${draft.number} - SOLAR CAR 37.pdf`);
   assert.equal(Buffer.from(m.attachments[0].content, 'base64').slice(0, 5).toString(), '%PDF-');
-  assert.match(m.html, /J’accepte et je choisis mon rendez-vous/);
+  assert.match(m.html, /J’accepte et je choisis mon créneau/);
   assert.match(m.html, /Voici votre devis\./);
   const after = sql('SELECT status, amount, devis FROM requests WHERE id = ?', q.id)[0];
   assert.deepEqual([after.status, after.amount], ['envoye', 360]);
@@ -1263,8 +1263,10 @@ test('a price agreed without a quote written (« Montant » in the reply): « J�
   const sent = await go(`/atelier/devis/${q.id}/repondre`, { method: 'POST', form: { message: 'Bonjour Karim, pour la partie arrière de l’utilitaire : 320 €.', montant: '320', accepter: '1', offre_label: 'Vitres teintées arrière — utilitaire', offre_duree: '120', offre_acompte: '' } });
   assert.equal(sent.status, 303);
   const offerMail = mails.find((m) => m.to[0] === 'karim.transports@example.com');
-  assert.match(offerMail.html, /J’accepte et je choisis mon rendez-vous/);
-  assert.match(offerMail.html, /Choisissez votre rendez-vous dans notre agenda et réglez l’acompte en ligne/);
+  assert.match(offerMail.html, /J’accepte et je choisis mon créneau/);
+  assert.match(offerMail.html, /Choisissez votre créneau dans notre agenda et réglez l’acompte en ligne/);
+  assert.match(offerMail.html, /&amp;choix=1"[^>]*>J’accepte et je choisis mon créneau/);
+  assert.match(offerMail.html, /&amp;rappel=1"[^>]*>J’accepte ce devis, rappelez-moi/);
   const token = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
   let info = await (await site(`/api/devis?n=${q.id}&t=${token}`)).json();
   assert.deepEqual([info.lines.length, info.lines[0].label, info.total, info.deposit, info.minutes, info.bookable, info.number], [1, 'Vitres teintées arrière — utilitaire', 320, 96, 120, true, '']);
@@ -1670,4 +1672,27 @@ test('« Aperçu de l’e-mail au client »: the e-mail of each way of paying sh
   assert.equal(mails.length, 0);
   assert.equal(sql('SELECT COUNT(*) AS n FROM links')[0].n, n0);
   assert.match(await (await go('/atelier/rdv/nouveau')).text(), /formaction="\/atelier\/rdv\/apercu" formtarget="_blank"/);
+});
+
+test('the quote editor: one line, more on demand, « Qté »; the length worked out from the lines (or chosen); the list shows the services written; « Voir l’e-mail exact » with its two buttons', async () => {
+  const made = await go('/atelier/devis/nouveau', { method: 'POST', form: { prenom: 'Erwan', nom: 'Editeur', email: 'erwan@example.com', tel: '06 70 70 70 71', marque: 'Audi', modele: 'A3' } });
+  const id = Number(new URL(made.headers.get('location'), SELF).pathname.match(/devis\/(\d+)/)[1]);
+  let p = await (await go(`/atelier/devis/${id}/rediger`)).text();
+  assert.equal((p.match(/class="dline"(?! data-xhidden)/g) || []).length, 1);
+  assert.match(p, /data-addline/);
+  assert.match(p, /<span>Qté<\/span>/);
+  assert.match(p, /placeholder="Qté"/);
+  assert.doesNotMatch(await (await go('/atelier/devis/nouveau')).text(), /Pour quoi \?/);
+  // two lines of 7 h and 1 h: 8 h of work; its services in the list
+  await go(`/atelier/devis/${id}/rediger`, { method: 'POST', form: [['l_preset', ''], ['l_label', 'Ciel étoilé'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '750'], ['l_preset', ''], ['l_label', 'Feux arrière'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '120'], ['vehicule', 'Audi A3'], ['remise_type', 'percent'], ['remise', ''], ['duree', '900'], ['accepter', '1'], ['message', ''], ['action', 'garder']] });
+  p = await (await go(`/atelier/devis/${id}/rediger`)).text();
+  assert.match(p, /<option value="900" selected>15 h<\/option>/);
+  assert.match((await db(env, 'quotes/list', {})).quotes.find((q) => q.id === id).services, /^Ciel étoilé \+ Feux arrière$/);
+  // the exact e-mail: its two buttons, nothing sent
+  mails.length = 0;
+  const e = await (await go(`/atelier/devis/${id}/apercu-email`)).text();
+  assert.match(e, /rien n’a été envoyé/);
+  assert.match(e, /J’accepte et je choisis mon créneau/);
+  assert.match(e, /J’accepte ce devis, rappelez-moi/);
+  assert.equal(mails.length, 0);
 });

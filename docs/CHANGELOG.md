@@ -1,11 +1,16 @@
 # Journal des changements
 
-## Acompte plus tard ; les mêmes mots de confirmation pour tous (24 novembre 2026 — en attente de validation)
+## Acompte programmé, aperçu de l'e-mail, devis à deux boutons, mêmes mots pour tous (24 novembre 2026)
 
 - **Paiement en 5 choix** : Acompte en ligne, **Acompte programmé** (le lien part à la date convenue),
   Totalité, Acompte au TPE, Sur place. L'acompte : 30 % du total, ou **au choix en % ou en €**.
 - **« Aperçu de l'e-mail au client »** : l'e-mail exact (réservation, lien de paiement ou confirmation)
   s'ouvre dans un onglet ; rien n'est envoyé ni enregistré.
+- **Devis** : une ligne, « + Ajouter une prestation », colonnes titrées (Qté…) ; temps de travail en heures
+  (calculé d'après les lignes, ou choisi) ; « Pour quoi ? » retiré (la liste reprend les prestations).
+  L'e-mail a **deux boutons** : « J'accepte et je choisis mon créneau » (l'agenda s'ouvre) et « J'accepte
+  ce devis, rappelez-moi ». Le client voit « Dépôt du véhicule … — restitution … à partir de … ».
+  Aperçu du devis : les deux boutons, et « Voir l'e-mail exact ».
 - **7 h de prestations = 7 h dans Google Agenda** : un bloc par demi-journée, même dans une journée
   (8 h – 12 h et 13 h – 16 h), la pause de midi laissée libre ; dans l'appli, une seule ligne par jour.
 

@@ -357,7 +357,7 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .plans label{display:flex;gap:10px;align-items:flex-start;line-height:1.45}.plans input{margin-top:3px}.plans b{color:var(--text)}
 .credit__big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 8px}.credit__big b{font-size:30px;color:var(--gold-2);font-variant-numeric:tabular-nums}.credit__big span{color:var(--dim);font-size:13px}.credit__big em{font-style:normal;color:var(--amber)}
 .credit__list li.is-use b{color:var(--text-2)}.credit__list li.is-done{opacity:.5}.credit__do summary{list-style:none;cursor:pointer}.credit__do summary::-webkit-details-marker{display:none}.credit .btns{align-items:flex-start}
-.dlines{display:grid;gap:8px}.dline{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1.2fr) 64px 92px 84px;gap:6px;align-items:center}.dline select,.dline input{margin:0}.dline__tot{text-align:right;font-variant-numeric:tabular-nums;color:var(--gold-2);font-size:14px}
+.dlines{display:grid;gap:8px}.dline[data-xhidden]{display:none}.dhead{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1.2fr) 64px 92px 84px;gap:6px;margin:0 0 6px;font-size:12px;font-weight:600;color:var(--dim)}@media (max-width:760px){.dhead{display:none}}.dline{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1.2fr) 64px 92px 84px;gap:6px;align-items:center}.dline select,.dline input{margin:0}.dline__tot{text-align:right;font-variant-numeric:tabular-nums;color:var(--gold-2);font-size:14px}
 .dsum{display:flex;align-items:baseline;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin:16px 0 14px;padding:12px 14px;border-radius:14px;background:rgba(var(--gold-rgb),.08);border:1px solid rgba(var(--gold-rgb),.3)}.dsum b{font-size:26px;color:var(--gold-2);font-variant-numeric:tabular-nums}.dsum small{color:var(--dim);width:100%;text-align:right}
 .kindbox__pro{display:none}.kindbox:has(input[value=pro]:checked) .kindbox__pro{display:block}.dform:has(.kindbox input[value=pro]:checked) .kindbox__part{display:none}
 .paper{background:#fff;color:#111;border-radius:16px;padding:22px;margin:0 0 18px;font-size:13px;line-height:1.45;box-shadow:0 20px 50px -30px rgba(0,0,0,.8)}.paper .dim{color:#6f6b63}
@@ -539,6 +539,7 @@ td a[href^="tel:"]{white-space:nowrap}
 .rdvacts{margin:-6px 0 18px}
 .only-s{display:none}@media (max-width:640px){.only-s{display:block}td>a>b{white-space:nowrap}}
 .addbox{margin-top:14px}.addbox>summary{list-style:none;cursor:pointer}.addbox>summary::-webkit-details-marker{display:none}.addbox[open]>summary{margin-bottom:14px}
+.mailprev__btn--ghost{background:transparent!important;border:1px solid #e9cd82;color:#e9cd82!important}
 .dacompte{margin-top:14px;align-items:end}.dacompte__res{display:flex;flex-direction:column;gap:2px;padding:0 0 16px}.dacompte__res span{font-size:12px;color:var(--dim)}.dacompte__res b{font-size:18px;color:var(--gold-2)}.dacompte__res small{font-size:12px;color:var(--dim)}
 .seg--6{grid-template-columns:repeat(6,minmax(0,1fr))}.seg--6 span{padding:10px 8px;text-align:center}.seg--6 b{font-size:12.5px}
 @media (max-width:760px){.soc__slots{grid-template-columns:minmax(0,1fr);gap:6px}.soc__s{flex-direction:row;align-items:baseline;gap:10px}.soc__s small{flex:none;width:92px}.sstrip{grid-template-columns:repeat(7,minmax(0,1fr))}.sday{grid-template-columns:minmax(0,1fr)}.sday__d{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}.seg--6{grid-template-columns:repeat(3,minmax(0,1fr))}.ideas{grid-template-columns:minmax(0,1fr)}}
@@ -1404,6 +1405,14 @@ export const JS = String.raw`(function () {
     openAt(a.getAttribute('href').slice(1));
   });
   if (location.hash) openAt(location.hash.slice(1));
+  // the quote's editor: one line, the next one on demand
+  d.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-addline]');
+    if (!a) return;
+    var next = d.querySelector('.dline[data-xhidden]');
+    if (next) { next.removeAttribute('data-xhidden'); var s0 = next.querySelector('select'); if (s0) s0.focus(); }
+    if (!d.querySelector('.dline[data-xhidden]')) a.hidden = true;
+  });
   // « Nouveau RDV »: one row of « Autre prestation », the next one on demand
   d.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-addrow]');
