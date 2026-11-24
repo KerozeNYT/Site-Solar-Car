@@ -35,6 +35,7 @@ import { devisPdf, plusMonths } from './devis.js';
 import { SLOTS, PER_DAY, FORMATS, STATUSES, CATEGORIES, IDEAS, TRENDS, SHOTS } from '../content/social.js';
 import { gmailReady, gmailState, gmailSync, consentUrl, callback as gmailCallback, disconnect as gmailDisconnect } from './gmail.js';
 import { bookedEvents, listEvents, insertEvent, getEvent, patchEvent, deleteEvent, driveFiles, serviceEmail } from './google.js';
+import { publishPhoto } from './fiche-google.js';
 import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount } from './stripe.js';
 import { sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer } from './mail.js';
 import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
@@ -616,12 +617,24 @@ export async function atelier(req, env, url, now) {
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
   const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|avis|envoyer)$/);
   if (rd) return rdvDay(req, env, url, rd[1], rd[2], now);
-  const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer)?$/);
+  const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer|\/google)?$/);
   if (rf && req.method === 'GET' && !rf[3]) {
     const res = await atelierFetch(env, `rdv/file?id=${Number(rf[2])}`, { method: 'GET' });
     return res.ok ? new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') || 'image/jpeg', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' } }) : new Response('', { status: 404 });
   }
-  if (rf && req.method === 'POST' && rf[3]) {
+  // a photo « après » sent to the Google profile, in one gesture (the profile's robot)
+  if (rf && req.method === 'POST' && rf[3] === '/google') {
+    const [session, id] = [rf[1], Number(rf[2])];
+    const { booking: b } = await db(env, 'booking/get', { session });
+    const res = await atelierFetch(env, `rdv/file?id=${id}`, { method: 'GET' });
+    if (!b || !res.ok) return back(`${bookingHref(session)}#photos`, { err: 'Photo introuvable.' });
+    const what = itemsOf(b).map((i) => String(i.label || '').replace(/ — /g, ' ')).filter(Boolean).join(' + ');
+    const description = `${what || 'Réalisation'}${b.vehicle ? ` sur ${b.vehicle.replace(/\s*\((19|20)\d{2}\)$/, '')}` : ''} — ${B.name}, Vouvray`;
+    const out = await publishPhoto(env, { id: `rdv:${id}`, bytes: new Uint8Array(await res.arrayBuffer()), description, now });
+    if (out.ok) await db(env, 'rdv/file/google', { id, session, at: now });
+    return back(`${bookingHref(session)}#photos`, out.ok ? { ok: out.already ? 'Cette photo est déjà sur votre fiche Google.' : 'Photo publiée sur votre fiche Google : elle y apparaît d’ici quelques minutes.' } : { err: out.message });
+  }
+  if (rf && req.method === 'POST' && rf[3] === '/supprimer') {
     await db(env, 'rdv/file/delete', { id: Number(rf[2]), session: rf[1] });
     return back(bookingHref(rf[1]), { ok: 'Photo supprimée.' });
   }
@@ -3382,7 +3395,8 @@ async function rdvTools(env, b, now) {
   const ci = jsonOf(b.checkin, null);
   const cert = jsonOf(b.cert, null);
   const pays = jsonOf(b.payments, []);
-  const thumbs = (kind) => files.filter((f) => f.kind === kind).map((f) => `<figure class="thumb"><a href="${href}/photo/${f.id}" target="_blank" rel="noopener"><img src="${href}/photo/${f.id}" alt="" loading="lazy"></a><form method="post" action="${href}/photo/${f.id}/supprimer" class="inline"><button class="ghost small" aria-label="Supprimer la photo">${ico('trash')}</button></form></figure>`).join('');
+  const google = (f) => (f.kind !== 'apres' ? '' : f.google_at ? `<span class="thumb__g">${ico('check')} Sur Google</span>` : `<form method="post" action="${href}/photo/${f.id}/google" class="inline thumb__gf"><button class="small thumb__gb" data-confirm="Publier cette photo sur votre fiche Google ?">${ico('pin')} Google</button></form>`);
+  const thumbs = (kind) => files.filter((f) => f.kind === kind).map((f) => `<figure class="thumb"><a href="${href}/photo/${f.id}" target="_blank" rel="noopener"><img src="${href}/photo/${f.id}" alt="" loading="lazy"></a>${google(f)}<form method="post" action="${href}/photo/${f.id}/supprimer" class="inline"><button class="ghost small" aria-label="Supprimer la photo">${ico('trash')}</button></form></figure>`).join('');
   return `<section class="card stagebar"><h2>${ico('sun')} Où en est la voiture ?</h2>${stageForm(b)}<p class="hint">« Prêt » envoie au client l’e-mail « Votre véhicule est prêt »${due ? `, avec le reste à régler (${eur(due)})` : ''}.</p></section>
 <div class="grid">
 <section class="card" id="encaisser"><h2>${ico('euro')} Encaisser</h2>${
@@ -3395,6 +3409,7 @@ async function rdvTools(env, b, now) {
 <div class="docs"><div><b>État des lieux</b><small>${ci ? `fait le ${esc(dateOf(ci.at))}${ci.checks?.length ? ` · ${ci.checks.length} point${ci.checks.length > 1 ? 's' : ''} noté${ci.checks.length > 1 ? 's' : ''}` : ' · rien à signaler'}` : 'à faire à l’arrivée du véhicule'}</small></div><div class="btns"><a class="btn ${ci ? 'ghost ' : ''}small" href="${href}/etat">${ci ? 'Refaire' : 'Faire l’état des lieux'}</a>${ci ? `<a class="btn ghost small" href="${href}/etat.pdf" target="_blank">PDF</a>${b.email ? `<form method="post" action="${href}/envoyer" class="inline"><input type="hidden" name="doc" value="etat"><button class="ghost small">${ico('send')} Au client</button></form>` : ''}` : ''}</div></div>
 ${tinted(b) ? `<div class="docs"><div><b>Certificat de pose</b><small>${cert ? `fait le ${esc(dateOf(cert.at))}` : 'à remplir en fin de prestation (teinte de chaque vitre)'}</small></div><div class="btns"><a class="btn ${cert ? 'ghost ' : ''}small" href="${href}/certificat">${cert ? 'Modifier' : 'Faire le certificat'}</a>${cert ? `<a class="btn ghost small" href="${href}/certificat.pdf" target="_blank">PDF</a>${b.email ? `<form method="post" action="${href}/envoyer" class="inline"><input type="hidden" name="doc" value="certificat"><button class="ghost small">${ico('send')} Au client</button></form>` : ''}` : ''}</div></div>` : ''}
 <h3>Avant <small class="dim">${files.filter((f) => f.kind === 'avant').length}</small></h3><div class="thumbs">${thumbs('avant') || '<p class="dim">Pas encore de photo.</p>'}</div>
+${(b.stage === 'pret' || b.stage === 'rendu') && !files.some((f) => f.kind === 'apres') ? `<p class="msg msg--warn" style="margin:12px 0 0">${ico('camera')} La voiture est prête : prenez une belle photo (de trois quarts, en pleine lumière, voiture propre). Elle part ensuite sur votre fiche Google d’un geste, avec le bouton « Google » sous la photo.</p>` : ''}
 <h3>Après <small class="dim">${files.filter((f) => f.kind === 'apres').length}</small></h3><div class="thumbs">${thumbs('apres') || '<p class="dim">Pas encore de photo.</p>'}</div>
 <form method="post" action="${href}/photos" enctype="multipart/form-data" class="photoform"><div class="seg seg--2" role="radiogroup" aria-label="Photos">${[['avant', 'Avant'], ['apres', 'Après']].map(([k, l]) => `<label><input type="radio" name="moment" value="${k}"${(b.stage === 'pret' || b.stage === 'rendu' ? 'apres' : 'avant') === k ? ' checked' : ''}><span><b>${l}</b></span></label>`).join('')}</div>
 <input type="file" name="photos" accept="image/*" multiple data-compress aria-label="Photos"><button class="small">${ico('camera')} Ajouter les photos</button></form></section>

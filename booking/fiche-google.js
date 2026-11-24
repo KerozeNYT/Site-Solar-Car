@@ -180,6 +180,40 @@ export async function uploadPhoto(access, where, photo, src) {
   }
 }
 
+/**
+ * A photo of an appointment, sent to the profile now from the workshop's space (« Publier sur
+ * Google », 24 November 2026): the bytes uploaded, its words as description, kept among the photos
+ * sent (never twice). Returns { ok, at } or { ok: false, message, waiting }. Never throws.
+ */
+export async function publishPhoto(env, { id, bytes, description = '', now = Date.now() }) {
+  if (!env.FICHE) return { ok: false, message: 'Le robot de la fiche Google n’est pas configuré.' };
+  const st = await load(env);
+  if (!st.refreshToken) return { ok: false, message: 'Le compte Google de la fiche n’est pas connecté : ouvrez « Fiche Google » (Plus d’outils) et connectez-le.' };
+  if ((st.sent || []).some((x) => x.id === id)) return { ok: true, already: true };
+  const size = bytes?.byteLength || 0;
+  if (size < 10240 || size > 5 * 1024 * 1024) return { ok: false, message: `Photo de ${Math.round(size / 1024)} Ko : Google veut de 10 Ko à 5 Mo.` };
+  try {
+    const access = await accessToken(env, st.refreshToken);
+    let where = st.location ? st : null;
+    if (!where) {
+      where = await findProfile(access);
+      if (!where) throw new GoogleError(`aucune fiche « ${B.name} » sur ce compte Google : connectez le compte propriétaire de la fiche.`);
+      await save(env, where);
+    }
+    const media = `${V4}${where.account}/${where.location}/media`;
+    const ref = await gapi(access, 'POST', `${media}:startUpload`, {});
+    await gapi(access, 'POST', `${UPLOAD}${ref.resourceName}?upload_type=media`, bytes, 'image/jpeg');
+    const item = await gapi(access, 'POST', media, { mediaFormat: 'PHOTO', locationAssociation: { category: 'ADDITIONAL' }, ...(description ? { description: String(description).slice(0, 300) } : {}), dataRef: { resourceName: ref.resourceName } });
+    await save(env, { last: { at: now, ok: true, message: `Photo publiée depuis l’atelier : ${description || id}` } }, { sent: { id, at: now, media: item.name || '', url: item.googleUrl || '' } });
+    return { ok: true, at: now };
+  } catch (err) {
+    const { message, waiting } = explain(err);
+    if (err?.revoked) await save(env, { refreshToken: null });
+    console.error('[fiche] publish', err);
+    return { ok: false, message, waiting };
+  }
+}
+
 /** what to tell the workshop about a failure, and whether it is only « waiting for Google » */
 function explain(err) {
   const m = String(err?.message || err);

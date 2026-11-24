@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 24 novembre 2026 — Réalisations : une photo du RDV sur la fiche Google en un geste
+
+- Quand la voiture est « Prête » (ou rendue) et qu’il n’y a pas encore de photo « après », la fiche du RDV le rappelle : une belle photo (de trois quarts, en pleine lumière, voiture propre).
+- Sous chaque photo « après » : bouton « Google » (confirmation demandée) → la photo part sur la fiche Google, avec sa légende (« Vitres teintées 3/4 arrière sur BMW Série 1 — SOLAR CAR 37, Vouvray »). Ensuite elle est marquée « Sur Google » et ne repart jamais deux fois.
+- Le robot de la fiche Google doit être connecté (Plus d’outils → Fiche Google) ; tant que Google n’a pas ouvert l’accès à son API, le bouton le dit clairement.
+
 ## 24 novembre 2026 — Tableau de bord : toucher une heure vide
 
 - Dans « La journée », toucher une heure (même vide) ouvre un petit panneau : « Nouveau RDV à 14 h 00 » (le formulaire s’ouvre avec le jour et l’heure déjà remplis) ou une note à cette heure (Note, Commande, Dépôt ; 14 h, 14 h 15, 14 h 30 ou 14 h 45). Échap ou un clic à côté le ferme.

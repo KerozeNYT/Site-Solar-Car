@@ -404,6 +404,10 @@ export class Atelier {
     // the photos of an appointment: before (the check-in) and after
     x('CREATE TABLE IF NOT EXISTS rdv_files (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL DEFAULT \'avant\', name TEXT NOT NULL DEFAULT \'\', type TEXT NOT NULL DEFAULT \'\', size INTEGER NOT NULL DEFAULT 0, data BLOB, at INTEGER NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS rdv_files_session ON rdv_files (session)');
+    // a photo published on the Google profile from the space: when (24 November 2026)
+    try {
+      x('ALTER TABLE rdv_files ADD COLUMN google_at INTEGER NOT NULL DEFAULT 0');
+    } catch {}
   }
 
   all(q, ...b) {
@@ -1713,7 +1717,10 @@ export class Atelier {
         return { ok: true, id: this.one('SELECT last_insert_rowid() AS id').id };
       }
       case 'rdv/files':
-        return { files: this.all('SELECT id, kind, name, type, size, at FROM rdv_files WHERE session = ? ORDER BY at, id', clip(b.session, 120)) };
+        return { files: this.all('SELECT id, kind, name, type, size, at, google_at FROM rdv_files WHERE session = ? ORDER BY at, id', clip(b.session, 120)) };
+      case 'rdv/file/google':
+        this.run('UPDATE rdv_files SET google_at = ? WHERE id = ? AND session = ?', Number(b.at) || now, Number(b.id) || 0, clip(b.session, 120));
+        return { ok: true };
       case 'rdv/file/delete':
         this.run('DELETE FROM rdv_files WHERE id = ? AND session = ?', Number(b.id) || 0, clip(b.session, 120));
         return { ok: true };

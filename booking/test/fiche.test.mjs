@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../worker.js';
-import { Fiche, runFiche, nextRun, FICHE_CRON } from '../fiche-google.js';
+import { Fiche, runFiche, nextRun, FICHE_CRON, publishPhoto } from '../fiche-google.js';
 import { queue, sentByHand, categoryOf, extra } from '../../content/fiche-google.js';
 import { realisations } from '../../content/realisations.js';
 import { business as B } from '../../content/site.js';
@@ -320,6 +320,28 @@ test('the monthly cron still sends the statistics e-mail, not a photo', async ()
     await worker.scheduled({ cron: '0 7 1 * *', scheduledTime: T0 }, env, { waitUntil: (p) => p });
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(g.media.length, 0);
+  } finally {
+    g.restore();
+  }
+});
+
+test('a photo of an appointment published from the space: its bytes uploaded with its words, once; not connected or too light, said plainly', async () => {
+  const g = installGoogle();
+  try {
+    const env = fresh({ FICHE_MAILS: 'erreurs' });
+    const off = await publishPhoto(env, { id: 'rdv:7', bytes: new Uint8Array(50000), description: 'Vitres teintées sur BMW Série 1' });
+    assert.match(off.message, /pas connecté/);
+    await connectAccount(env);
+    const r = await publishPhoto(env, { id: 'rdv:7', bytes: new Uint8Array(50000), description: 'Vitres teintées 3/4 arrière sur BMW Série 1 — SOLAR CAR 37, Vouvray', now: T0 });
+    assert.equal(r.ok, true);
+    assert.deepEqual(g.uploads, [50000]);
+    assert.deepEqual(g.media.at(-1).dataRef, { resourceName: 'AF1Qip-ref' });
+    assert.equal(g.media.at(-1).description, 'Vitres teintées 3/4 arrière sur BMW Série 1 — SOLAR CAR 37, Vouvray');
+    assert.ok(env.FICHE.state().sent.some((x) => x.id === 'rdv:7'));
+    // the same photo again: not sent twice
+    assert.equal((await publishPhoto(env, { id: 'rdv:7', bytes: new Uint8Array(50000) })).already, true);
+    assert.equal(g.uploads.length, 1);
+    assert.match((await publishPhoto(env, { id: 'rdv:8', bytes: new Uint8Array(2000) })).message, /de 10 Ko à 5 Mo/);
   } finally {
     g.restore();
   }
