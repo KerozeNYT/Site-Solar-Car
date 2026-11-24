@@ -273,6 +273,16 @@ function contactLines(b, { compact = false } = {}) {
   return rows.length ? `<ul class="contact-lines">${rows.join('')}</ul>` : '';
 }
 
+/** the advertising tags' settings (content/site.js `ads`), read by src/js/ads.js; nothing when off */
+function adsOn(b) {
+  return !!(b.ads?.metaPixelId || b.ads?.googleAdsId);
+}
+function adsAttr(b) {
+  if (!adsOn(b)) return '';
+  const a = b.ads;
+  return ` data-ads="${esc(JSON.stringify({ meta: a.metaPixelId || null, gads: a.googleAdsId || null, labels: a.googleAdsLabels || {} }))}"`;
+}
+
 function footer(ctx) {
   const b = ctx.business;
   const links = placeLinks(b);
@@ -298,7 +308,7 @@ function footer(ctx) {
     </nav>` : ''}
     <nav aria-label="Informations">
       <h2 class="site-footer__title">Informations</h2>
-      <ul><li><a href="/contact/">Contact &amp; devis</a></li><li><a href="/atelier-vouvray/">L’atelier à ${esc(b.address?.city || '')}</a></li><li><a href="/guides/">Guides pratiques</a></li><li><a href="/carte-cadeau/">Carte cadeau</a></li><li><a href="/premium/">${esc(premium.name)}</a></li><li><a href="${esc(links.maps)}" rel="noopener" target="_blank">Nos avis Google</a></li><li><a href="/mentions-legales/">Mentions légales</a></li></ul>
+      <ul><li><a href="/contact/">Contact &amp; devis</a></li><li><a href="/atelier-vouvray/">L’atelier à ${esc(b.address?.city || '')}</a></li><li><a href="/guides/">Guides pratiques</a></li><li><a href="/carte-cadeau/">Carte cadeau</a></li><li><a href="/premium/">${esc(premium.name)}</a></li><li><a href="${esc(links.maps)}" rel="noopener" target="_blank">Nos avis Google</a></li><li><a href="/mentions-legales/">Mentions légales</a></li>${adsOn(b) ? '<li><button type="button" class="site-footer__cookies" data-cookie-prefs>Gérer les cookies</button></li>' : ''}</ul>
     </nav>
   </div>
   <div class="container site-footer__bottom">
@@ -497,7 +507,7 @@ const CREST = '<div class="crest-wrap" data-crest data-src="/img/brand/embleme-2
 
 function page(ctx, opts, body) {
   return `${head(ctx, opts)}
-<body class="${opts.bodyClass || ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}>
+<body class="${opts.bodyClass || ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}>
 <div class="ambient" data-ambient aria-hidden="true"><div class="ambient__haze" data-haze></div><div class="ambient__sweep"></div>${CREST}</div>
 ${header(ctx, opts.path)}
 <main id="contenu">
@@ -1331,7 +1341,9 @@ export function legalPage(ctx) {
       ${b.stats?.endpoint ? `<h3>Mesure d’audience</h3>
       <p>Le site compte ses visites <strong>sans cookie</strong> et sans rien enregistrer sur votre appareil. À chaque page vue, il transmet à son serveur (hébergé par Cloudflare) l’adresse de la page, le nom du site d’où vous arrivez, le type d’écran (téléphone ou ordinateur) et, le cas échéant, l’action effectuée (appel, demande de devis, simulateur…) ; avec une demande de devis ou une réservation, il compte aussi vos réponses à « Comment nous avez-vous connus ? ». Ni votre adresse IP ni aucun identifiant ne sont conservés : ces données servent uniquement à établir des statistiques de fréquentation, sont réservées à l’atelier et effacées au bout de 25 mois (base légale : l’intérêt légitime de l’atelier à connaître la fréquentation de son site, article 6.1.f du RGPD).${b.stats.cloudflareToken ? ' Le service Cloudflare Web Analytics (Cloudflare, Inc.) mesure aussi, sans cookie, la fréquentation et la vitesse d’affichage des pages ; il reçoit pour cela l’adresse IP du visiteur, sans l’utiliser pour le suivre.' : ''}</p>
       <p data-stats-optout><a href="?stats=off#confidentialite">Ne plus compter mes visites sur cet appareil</a></p>` : ''}
-      <p>Ce site n’utilise aucun cookie publicitaire. Les polices de caractères sont hébergées sur le site lui-même.</p>
+      ${adsOn(b) ? `<h3>Cookies publicitaires</h3>
+      <p>Si vous les acceptez dans le bandeau « Cookies », le site charge ${[b.ads.metaPixelId && 'le pixel Meta (Meta Platforms Ireland Ltd)', b.ads.googleAdsId && 'la balise Google Ads (Google Ireland Ltd)'].filter(Boolean).join(' et ')}. Ces services déposent des cookies et reçoivent l’adresse de la page, votre adresse IP et les actions effectuées (appel, demande de devis, rendez-vous ou carte cadeau réglés, avec leur montant), pour mesurer l’efficacité des publicités de l’atelier et les montrer à des personnes susceptibles d’être intéressées. Aucune coordonnée saisie dans les formulaires ne leur est transmise. Sans votre accord, rien n’est chargé (base légale : votre consentement, article 6.1.a du RGPD). Votre choix est conservé 6 mois sur cet appareil ; vous pouvez le changer à tout moment avec « Gérer les cookies », en bas de chaque page.</p>` : '<p>Ce site n’utilise aucun cookie publicitaire.</p>'}
+      <p>Les polices de caractères sont hébergées sur le site lui-même.</p>
     </div>
   </section>`;
   return page(ctx, { title: l.seo.title, description: l.seo.description, path: '/mentions-legales/', bodyClass: 'page-legal' }, body);

@@ -2992,6 +2992,66 @@ p {
 .site-footer nav a:hover {
   text-decoration: underline;
 }
+/* "Gérer les cookies" (src/js/ads.js): a button that reads as the links next to it */
+.site-footer__cookies {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.site-footer__cookies:hover {
+  text-decoration: underline;
+}
+
+/* cookie banner (src/js/ads.js), only when the advertising tags are configured */
+.cookie-bar {
+  position: fixed;
+  z-index: 70;
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 18px;
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.cookie-bar__text {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.cookie-bar__text b {
+  color: var(--text);
+}
+.cookie-bar__actions {
+  display: flex;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+@media (max-width: 760px) {
+  /* above the phone's quick actions bar */
+  .cookie-bar {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  .cookie-bar__actions {
+    flex: 1 1 100%;
+  }
+  .cookie-bar__actions .btn {
+    flex: 1;
+  }
+}
 .site-footer__bottom {
   display: flex;
   flex-wrap: wrap;

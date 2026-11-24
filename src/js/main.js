@@ -429,8 +429,23 @@ document.addEventListener('click', (e) => {
   else if (/google\.[a-z.]+\/maps|maps\.apple|waze\.com/.test(href)) track('itineraire');
   else if (a.hasAttribute('data-quote')) track('devis_simulateur', { service: a.closest('[data-sim]')?.dataset.sim });
   else if (/\/contact\/$/.test(a.pathname)) track('clic_devis');
+  else if (/(^|\.)(wa\.me|whatsapp\.com)$/.test(a.hostname)) track('whatsapp');
+  else if (/(^|\.)instagram\.com$/.test(a.hostname)) track('instagram');
 });
 addEventListener('sc37:sim', (e) => track('simulateur_3d', e.detail));
+// a paid booking or gift card (booking.js, gift.js): for the ads only, the server already counts it
+addEventListener('sc37:paid', (e) => {
+  const ev = { page: location.pathname, ...e.detail, at: Date.now() };
+  events.push(ev);
+  dispatchEvent(new CustomEvent('sc37:event', { detail: ev }));
+});
+// the advertising tags, after the visitor's consent (src/js/ads.js; content/site.js `ads`)
+if (document.body.dataset.ads) {
+  try {
+    const cfg = JSON.parse(document.body.dataset.ads);
+    import('./ads.js').then((m) => m.startAds(cfg));
+  } catch {}
+}
 
 // ---------------------------------------------------------------- the workshop's server
 // (booking/: the client file and the promotion band of the workshop's space, docs/ATELIER.md)

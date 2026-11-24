@@ -608,6 +608,7 @@ export async function startBookingDone(root) {
   const span = jobSpan(b.date, b.time, b.minutes, R);
   const end = utcToZoned(span.end, R.timeZone).time;
   $('[data-done-title]').textContent = 'Rendez-vous confirmé';
+  dispatchEvent(new CustomEvent('sc37:paid', { detail: { name: 'rdv_confirme', id, value: Number(b.total) || 0, service: b.items.map((i) => i.label).join(' + ') } }));
   lead.textContent = b.amount ? 'Merci ! Votre créneau est réservé à l’atelier. Un reçu de paiement vous a été envoyé par e-mail.' : 'Merci ! Votre créneau est réservé à l’atelier, réglé avec votre carte cadeau. La confirmation vous a été envoyée par e-mail.';
   $('[data-done-when]').textContent = `${dateLabel(b.date)} · ${hour(b.time)} – ${hour(end)}`;
   $('[data-done-items]').innerHTML = b.items.map((i) => `<li><span><b>${i.label.replace(/</g, '&lt;')}</b><small>${(i.detail || '').replace(/</g, '&lt;')}</small></span><span class="booking__price">${formatEuros(i.price)}</span></li>`).join('');
