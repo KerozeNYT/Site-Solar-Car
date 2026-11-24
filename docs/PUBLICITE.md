@@ -84,7 +84,7 @@ changer un budget sans l'accord explicite de Nicolas dans le chat.**
   propriété et facturation à confirmer. Conversions à créer (devis, rdv, cadeau, appel) puis
   renseigner `googleAdsId` et `googleAdsLabels` dans `content/site.js`. Relier la fiche Google.
 
-### Campagne Meta « Noël 2026 – Carte cadeau » (lancée le 25/11/2026)
+### Campagne Meta « Noël 2026 – Carte cadeau » (réglages donnés le 25/11/2026, lancement à confirmer)
 - Objectif Ventes, événement Achat, 5 €/jour jusqu'au 24/12 23:59.
 - Vouvray + 25 km, 25–65+, audience Advantage+ avec suggestion « Engagés Insta 365j »
   (audience personnalisée Instagram @solarcar37), placements Advantage+.
