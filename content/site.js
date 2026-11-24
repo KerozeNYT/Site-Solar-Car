@@ -351,6 +351,8 @@ export const services = [
     chapter: 'tail',
     // photo of the card on the home page (« Un atelier, six savoir-faire »)
     cardPhoto: { id: 'porsche-cayenne-feux-arriere-fonces', focus: '50% 56%' },
+    // the page header: a real job (content/realisations.js); the 3D simulator stays below it
+    heroPhoto: 'porsche-cayenne-feux-arriere-fonces',
     still: 'tail',
     name: 'Feux arrière teintés',
     short: 'Film fumé sur mesure pour vos feux arrière, du voile léger au noir profond.',

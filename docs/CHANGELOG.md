@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 24 novembre 2026 — Feux arrière teintés : de vraies photos
+
+- En-tête de la page /feux-arriere-teintes/ : le Porsche Cayenne noir aux feux fumés (vraie réalisation) remplace l’image 3D ; version large pour ordinateur (voiture à droite du titre, feux bien visibles), version téléphone, et image de partage (réseaux sociaux, Google).
+- Deux réalisations ajoutées à la galerie, filtre « Feux teintés » : Porsche Cayenne et Peugeot 206. La 206 apparaît dans « nos réalisations » en bas de la page feux.
+- L’autocollant d’une autre entreprise sur la lunette du Cayenne est flouté (comme les autres photos du site).
+- La 206 n’est plus une photo « hors galerie » de la fiche Google : elle est dans la file d’envoi avec le Cayenne (une seule fois chacune).
+- Le simulateur 3D reste juste en dessous.
+
 ## 24 novembre 2026 — Réalisations : une photo du RDV sur la fiche Google en un geste
 
 - Quand la voiture est « Prête » (ou rendue) et qu’il n’y a pas encore de photo « après », la fiche du RDV le rappelle : une belle photo (de trois quarts, en pleine lumière, voiture propre).
