@@ -1,5 +1,10 @@
 # Journal des changements
 
+## 24 novembre 2026 — Gmail : plus d’erreur « Too many subrequests »
+
+- La lecture de Gmail restait sous la limite de Cloudflare (une cinquantaine d’appels par page) : une seule recherche pour 12 clients à la fois, au plus 10 e-mails ouverts par passage, la suite au passage suivant (10 s plus tard) ; chaque e-mail ouvert est retenu et n’est plus jamais rouvert.
+- Si la limite était quand même atteinte, plus de message d’erreur rouge : la lecture reprend à la visite suivante.
+
 ## 24 novembre 2026 — Sécurité de l’espace atelier
 
 - Chaque connexion est un appareil enregistré : page « Sécurité » (Plus d’outils) avec les appareils connectés (appareil, navigateur, lieu approximatif, opérateur, adresse IP, connecté le, actif il y a…), « Déconnecter » un appareil ou tous les autres ; « Se déconnecter » met vraiment fin à la session (même cookie copié). Après cette mise à jour, chaque appareil se reconnecte une fois.

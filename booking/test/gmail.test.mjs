@@ -58,9 +58,10 @@ globalThis.fetch = async (input, init = {}) => {
     if (p === '/messages') {
       const q = url.searchParams.get('q');
       const after = Number(/after:(\d+)/.exec(q)[1]) * 1000;
-      const who = /(?:to|from):(\S+)/.exec(q)[1];
+      const w = /(?:to|from):(\([^)]+\)|\S+)/.exec(q)[1];
+      const list = w.startsWith('(') ? w.slice(1, -1).split(' OR ') : [w];
       const sent = q.startsWith('in:sent');
-      const found = [...box.values()].filter((m) => Number(m.internalDate) >= after && (sent ? m.labelIds.includes('SENT') && m.payload.headers.find((h) => h.name === 'To').value.includes(who) : m.payload.headers.find((h) => h.name === 'From').value.includes(who)));
+      const found = [...box.values()].filter((m) => Number(m.internalDate) >= after && (sent ? m.labelIds.includes('SENT') && list.some((who) => m.payload.headers.find((h) => h.name === 'To').value.includes(who)) : list.some((who) => m.payload.headers.find((h) => h.name === 'From').value.includes(who))));
       return ok(found.length ? { messages: found.map((m) => ({ id: m.id })) } : {});
     }
     const m = /^\/messages\/([^/]+)$/.exec(p);
@@ -127,6 +128,35 @@ test('a reply written from Gmail and the client’s answer come into the discuss
   const page = await (await go(`/atelier/devis/${id}`)).text();
   assert.match(page, /Parfait, je réserve/);
   assert.match(page, /depuis Gmail/);
+});
+
+test('many open quotes: Gmail searched twelve clients at a time, ten e-mails opened a time, the rest on the next visit; never « Too many subrequests »', async () => {
+  const now = Date.now() + 100000;
+  for (let i = 0; i < 26; i++) {
+    await worker.fetch(new Request(`${SELF}/api/demande`, { method: 'POST', body: JSON.stringify({ firstName: `Client${i}`, lastName: 'Test', email: `client${i}@example.com`, phone: `06222222${String(i).padStart(2, '0')}`, make: 'Renault', model: 'Clio', services: 'Vitres teintées', message: `Bonjour ${i}`, consent: true }), headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
+    put(`m${i}`, { from: `Client${i} <client${i}@example.com>`, to: CAR, labels: ['INBOX'], at: now + i, msgid: `<m${i}@example.com>`, text: `Réponse ${i}` });
+  }
+  let calls = 0;
+  const inner = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    if (new URL(typeof input === 'string' ? input : input.url).host === 'gmail.googleapis.com') calls++;
+    return inner(input, init);
+  };
+  try {
+    const a = await gmailSync(env, now + 5000, { force: true });
+    assert.equal(a.error, undefined);
+    assert.ok(calls <= 6 + 10, `${calls} calls to Gmail`);
+    assert.equal(a.imported, 10);
+    assert.equal(a.more, true);
+    const b = await gmailSync(env, now + 70000, { force: true });
+    assert.equal(b.imported, 10);
+    const c = await gmailSync(env, now + 140000, { force: true });
+    assert.equal(c.imported, 6);
+    assert.equal(c.more, false);
+    assert.equal((await gmailSync(env, now + 210000, { force: true })).imported, 0);
+  } finally {
+    globalThis.fetch = inner;
+  }
 });
 
 test('the text of an e-mail: the HTML when there is no text part, the quoted lines left out', () => {

@@ -118,43 +118,84 @@ export function textOf(m) {
 
 /**
  * Reads Gmail for the open quotes (at most once a minute unless `force`): the new e-mails go into
- * their discussion. Returns { imported, checked } or { off } / { skipped } / { error }.
+ * their discussion. Cloudflare allows a page about fifty calls in all (Gmail, the database, the
+ * pushes): one search for twelve clients at a time (« from:(a OR b …) »), and at most 10 e-mails
+ * opened a time; the rest on the next visit. Every e-mail opened is remembered (its Gmail id),
+ * never opened again.
+ * Returns { imported, checked, more } or { off } / { skipped } / { error }.
  */
+const MAX_OPEN = 10;
+const GROUP = 12;
 export async function gmailSync(env, now = Date.now(), { force = false } = {}) {
   if (!gmailReady(env)) return { off: true };
   const g = (await db(env, 'setting/get', { key: 'gmail' })).value;
   if (!g?.refresh) return { off: true };
   if (!force && g.lastSync && now - g.lastSync < 60000) return { skipped: true };
   await db(env, 'setting/set', { key: 'gmail', value: { ...g, lastSync: now } });
+  const seen = new Set(Array.isArray(g.seen) ? g.seen : []);
   try {
     const access = (await token(env, { grant_type: 'refresh_token', refresh_token: g.refresh })).access_token;
     const { requests } = await db(env, 'gmail/open', { now });
-    const items = [];
+    // the clients (an address, its open quotes, the latest first)
+    const byEmail = new Map();
     for (const r of requests) {
-      const after = Math.floor((r.at - 60000) / 1000);
+      const e = String(r.email || '').toLowerCase();
+      if (!/^[^\s()"<>,;:]+@[^\s()"<>,;:]+$/.test(e)) continue;
+      if (!byEmail.has(e)) byEmail.set(e, []);
+      byEmail.get(e).push(r);
+    }
+    for (const rs of byEmail.values()) rs.sort((x, y) => y.at - x.at);
+    const known = new Set(requests.flatMap((r) => r.known || []));
+    // an e-mail of a client: to its latest quote asked before it (else its first one)
+    const quoteOf = (email, at) => {
+      const rs = byEmail.get(email) || [];
+      return rs.find((r) => r.at - 60000 <= at) || rs.at(-1);
+    };
+    const emails = [...byEmail.keys()];
+    const items = [];
+    let opened = 0;
+    let more = false;
+    groups: for (let i = 0; i < emails.length; i += GROUP) {
+      const group = emails.slice(i, i + GROUP);
+      const after = Math.floor((Math.min(...group.flatMap((e) => byEmail.get(e).map((r) => r.at))) - 60000) / 1000);
+      const who = group.length > 1 ? `(${group.join(' OR ')})` : group[0];
       for (const [dir, q] of [
-        ['out', `in:sent to:${r.email} after:${after}`],
-        ['in', `from:${r.email} after:${after}`],
+        ['out', `in:sent to:${who} after:${after}`],
+        ['in', `from:${who} after:${after}`],
       ]) {
-        const list = await gget(access, `/messages?${new URLSearchParams({ q, maxResults: '15' })}`);
+        const list = await gget(access, `/messages?${new URLSearchParams({ q, maxResults: '40' })}`);
         for (const { id } of list.messages || []) {
-          if (r.known.includes(`gmail:${id}`)) continue;
+          if (known.has(`gmail:${id}`) || seen.has(id)) continue;
+          if (opened >= MAX_OPEN) {
+            more = true;
+            break groups;
+          }
+          opened++;
+          seen.add(id);
           const m = await gget(access, `/messages/${encodeURIComponent(id)}?format=full`);
           const msgid = header(m, 'message-id');
-          if (msgid && r.known.includes(msgid)) continue;
-          items.push({ requestId: r.id, dir, gid: id, msgid, at: Number(m.internalDate) || now, text: textOf(m) });
+          const at = Number(m.internalDate) || now;
+          const addrs = (dir === 'in' ? header(m, 'from') : `${header(m, 'to')},${header(m, 'cc')}`).toLowerCase();
+          const email = group.find((e) => addrs.includes(e));
+          const r = email && !(msgid && known.has(msgid)) ? quoteOf(email, at) : null;
+          if (!r) continue;
+          known.add(`gmail:${id}`);
+          if (msgid) known.add(msgid);
+          items.push({ requestId: r.id, dir, gid: id, msgid, at, text: textOf(m) });
         }
       }
     }
     const res = items.length ? await db(env, 'gmail/import', { now, items }) : { imported: 0 };
-    // a client's answer found in Gmail: told to the workshop's devices
-    for (const x of res.incoming || []) await notify(env, { title: `Message de ${x.who}`, body: x.text || '', url: `/atelier/devis/${x.n}`, tag: `devis-${x.n}` }, now);
-    await db(env, 'setting/set', { key: 'gmail', value: { ...g, lastSync: now, error: '' } });
-    return { imported: res.imported, checked: requests.length };
+    // a client's answer found in Gmail: told to the workshop's devices (a few at a time)
+    for (const x of (res.incoming || []).slice(0, 2)) await notify(env, { title: `Message de ${x.who}`, body: x.text || '', url: `/atelier/devis/${x.n}`, tag: `devis-${x.n}` }, now);
+    await db(env, 'setting/set', { key: 'gmail', value: { ...g, lastSync: more ? now - 50000 : now, error: '', seen: [...seen].slice(-1500) } });
+    return { imported: res.imported, checked: requests.length, more };
   } catch (err) {
     console.error('[gmail]', err.message);
-    // a revoked access: shown in the space, to connect again
-    await db(env, 'setting/set', { key: 'gmail', value: err.revoked ? null : { ...g, lastSync: now, error: err.message.slice(0, 200) } });
+    // a revoked access: shown in the space, to connect again; Cloudflare's limit of calls: tried
+    // again on the next visit, without alarming anyone
+    const limit = /too many subrequests/i.test(err.message);
+    await db(env, 'setting/set', { key: 'gmail', value: err.revoked ? null : { ...g, lastSync: now, seen: [...seen].slice(-1500), error: limit ? '' : err.message.slice(0, 200) } });
     return { error: err.message };
   }
 }
