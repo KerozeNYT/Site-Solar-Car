@@ -54,20 +54,24 @@ export function policy(business, hashes) {
   // the production build when its token is set
   const stats = origin(process.env.BOOKING_API ? `${process.env.BOOKING_API}/api/stats` : business.stats?.endpoint);
   const beacon = !process.env.PREVIEW && !!business.stats?.cloudflareToken;
+  // advertising tags (content/site.js `ads`), loaded after the visitor's consent
+  const meta = !!business.ads?.metaPixelId;
+  const gads = !!business.ads?.googleAdsId;
+  const G = gads ? ['https://www.googletagmanager.com', 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net', 'https://www.google.com'] : [];
   const d = {
     'default-src': ["'self'"],
     // 'wasm-unsafe-eval': the 3D models are compressed (meshopt), decoded by WebAssembly
-    'script-src': ["'self'", ...hashes, "'wasm-unsafe-eval'", google && 'https://maps.googleapis.com', beacon && 'https://static.cloudflareinsights.com'],
+    'script-src': ["'self'", ...hashes, "'wasm-unsafe-eval'", google && 'https://maps.googleapis.com', beacon && 'https://static.cloudflareinsights.com', meta && 'https://connect.facebook.net', ...G],
     // style attributes (photo framing, logo masks) and the styles Google adds to its widgets
     'style-src': ["'self'", "'unsafe-inline'", google && 'https://fonts.googleapis.com'],
     // blob: textures of the 3D models; Google: authors' photos; Instagram: the CDN of the feed
-    'img-src': ["'self'", 'data:', 'blob:', google && 'https://*.googleusercontent.com', google && 'https://maps.gstatic.com', google && 'https://maps.googleapis.com', insta && 'https:'],
+    'img-src': ["'self'", 'data:', 'blob:', google && 'https://*.googleusercontent.com', google && 'https://maps.gstatic.com', google && 'https://maps.googleapis.com', insta && 'https:', meta && 'https://www.facebook.com', ...G, gads && 'https://www.google.fr'],
     'font-src': ["'self'", google && 'https://fonts.gstatic.com'],
     // the film is read into memory (blob:) and the 3D textures decoded from blob: URLs
-    'connect-src': ["'self'", 'blob:', form, booking, stats, google && 'https://maps.googleapis.com', google && 'https://places.googleapis.com', insta, beacon && 'https://cloudflareinsights.com'],
+    'connect-src': ["'self'", 'blob:', form, booking, stats, google && 'https://maps.googleapis.com', google && 'https://places.googleapis.com', insta, beacon && 'https://cloudflareinsights.com', meta && 'https://www.facebook.com', meta && 'https://connect.facebook.net', ...G, gads && 'https://pagead2.googlesyndication.com'],
     'media-src': ["'self'", 'blob:'],
     'worker-src': ["'self'", 'blob:'],
-    'frame-src': ["'none'"],
+    'frame-src': gads ? ['https://td.doubleclick.net', 'https://www.googletagmanager.com'] : ["'none'"],
     'manifest-src': ["'self'"],
     // the quote form posted without JavaScript goes to the booking server (/api/demande)
     'form-action': ["'self'", form, booking],
