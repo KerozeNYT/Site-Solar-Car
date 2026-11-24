@@ -18,6 +18,68 @@ startSnow();
     new IntersectionObserver(([en]) => ambient.classList.toggle('is-paused', en.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(stage);
 }
 
+// ---------------------------------------------------------------- the maps (town pages, access plan)
+// the route draws itself when the map comes into view, then a light runs along it; without
+// script or with reduced motion, the route is simply there
+{
+  const maps = document.querySelectorAll('[data-route-map]');
+  if (maps.length && !reduceMotion && 'IntersectionObserver' in window) {
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (!en.isIntersecting) continue;
+          en.target.classList.add('is-in');
+          seen.unobserve(en.target);
+        }
+      },
+      { threshold: 0.35 }
+    );
+    for (const m of maps) {
+      m.classList.add('is-armed');
+      seen.observe(m);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- December (look « noel »)
+// the gift cards shown as a picture (home, foot of the pages) take their Christmas finish; the
+// card being made on /carte-cadeau/ picks it by itself (src/js/gift.js)
+if (html.dataset.saison === 'noel')
+  for (const card of document.querySelectorAll('[data-card3d="static"] .card3d--gift[data-look]')) {
+    card.className = card.className.replace(/\bcard3d--look-[\w-]+/, 'card3d--look-noel');
+    card.dataset.look = 'noel';
+  }
+
+// ---------------------------------------------------------------- « Premium+ » (the costlier services)
+// a small card slides in once a visit, when half of the page has been read; closed, it stays closed
+{
+  const toast = document.querySelector('[data-premium-toast]');
+  let seen = false;
+  try {
+    seen = sessionStorage.getItem('sc37-premium-toast') === '1';
+  } catch {
+    /* storage unavailable */
+  }
+  if (toast && !seen) {
+    const show = () => {
+      if (window.scrollY < (document.documentElement.scrollHeight - innerHeight) * 0.45) return;
+      removeEventListener('scroll', show);
+      toast.hidden = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('is-on')));
+      try {
+        sessionStorage.setItem('sc37-premium-toast', '1');
+      } catch {
+        /* storage unavailable */
+      }
+    };
+    addEventListener('scroll', show, { passive: true });
+    toast.querySelector('[data-premium-close]').addEventListener('click', () => {
+      toast.classList.remove('is-on');
+      setTimeout(() => (toast.hidden = true), 500);
+    });
+  }
+}
+
 // ---------------------------------------------------------------- navigation
 const toggle = document.querySelector('[data-nav-toggle]');
 if (toggle) {

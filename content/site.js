@@ -121,14 +121,25 @@ export const business = {
 };
 
 // Header menu. `services: true` = a "Nos prestations" drop-down listing the service pages.
+// Header menu: two drop-downs, each page with a line that says what it holds (24 November 2026).
+// `services: true` = the service pages; `menu` = the other pages (« Réalisations » only when there
+// are some: scripts/render.mjs). « Devis », « Prendre RDV » and the « Premium+ » button stand
+// beside them (src/templates/pages.js, header).
 export const nav = [
   { label: 'Nos prestations', services: true },
-  { label: 'L’atelier', href: '/atelier-vouvray/' },
-  { label: 'Guides', href: '/guides/' },
-  // the gift card (content/offers.js): SOLAR CAR Premium is reached from it, the footer and the home
-  // page. `wide`: left out of the bar on the narrowest desktop screens (it stays in the footer)
-  { label: 'Carte cadeau', href: '/carte-cadeau/', wide: true },
-  { label: 'Contact', href: '/contact/' },
+  {
+    label: 'L’atelier',
+    id: 'atelier',
+    menu: [
+      { label: 'L’atelier à Vouvray', short: 'Où nous trouver, les horaires, le plan d’accès', href: '/atelier-vouvray/' },
+      { label: 'Réalisations', short: 'Nos derniers chantiers, en photos', href: '/realisations/' },
+      { label: 'Guides pratiques', short: 'La loi, les teintes, les prix : tout comprendre avant de choisir', href: '/guides/' },
+      { label: 'Carte cadeau', short: 'De 20 à 1 000 €, à offrir pour toutes les prestations', href: '/carte-cadeau/' },
+      { label: 'SOLAR CAR Premium+', short: '−10 % toute l’année, rentable dès la première voiture', href: '/premium/' },
+      { label: 'Zones d’intervention', short: 'Tours, Amboise, Blois… le trajet depuis chez vous', href: '/zones-intervention/' },
+      { label: 'Contact', short: 'Une question, un projet : nous vous répondons', href: '/contact/' },
+    ],
+  },
 ];
 
 /** Home page. The tour chapters are matched to content/flight.js by id. */
@@ -361,6 +372,8 @@ export const services = [
     chapter: 'tail',
     // photo of the card on the home page (« Un atelier, six savoir-faire »)
     cardPhoto: { id: 'porsche-cayenne-feux-arriere-fonces', focus: '50% 56%' },
+    // the page header: a real job (content/realisations.js); the 3D simulator stays below it
+    heroPhoto: 'porsche-cayenne-feux-arriere-fonces',
     still: 'tail',
     name: 'Feux arrière teintés',
     short: 'Film fumé sur mesure pour vos feux arrière, du voile léger au noir profond.',

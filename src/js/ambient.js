@@ -185,6 +185,13 @@ function buildCrest(wrap) {
     crest.append(img);
   }
   crest.append(el('i', 'crest__shine'), el('i', 'crest__shine crest__shine--back'));
+  // December (look « noel »): a Santa hat on the shield's corner, turning with it (its two faces)
+  if (document.documentElement.dataset.saison === 'noel')
+    for (const side of ['', ' crest__hat--back']) {
+      const hat = el('img', `crest__hat${side}`);
+      Object.assign(hat, { alt: '', src: '/img/saisons/bonnet.svg', width: 200, height: 200, decoding: 'async', draggable: false });
+      crest.append(hat);
+    }
   wrap.style.setProperty('--emblem', `url("${wrap.dataset.emblem}")`);
   wrap.append(el('i', 'crest__halo'), crest, el('i', 'crest__sparks'), el('i', 'crest__sparks crest__sparks--b'));
 }

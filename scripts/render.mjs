@@ -36,7 +36,7 @@ export async function renderSite(out, assets) {
   };
   const vehicles = (await load('content/vehicles.js')).default;
   const { guides, guidesPage } = await load('content/guides.js');
-  const { zones, zonesPage, zonesListed, zonesDefaults, zonesRivers } = await load('content/zones.js');
+  const { zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase } = await load('content/zones.js');
   const { realisations: allJobs, realisationsPage } = await load('content/realisations.js');
   // a job photo is published only once scripts/photos.mjs has written its web versions; a job
   // without any published photo (or before / after) is left out
@@ -56,7 +56,8 @@ export async function renderSite(out, assets) {
     return acc + b.vh;
   }, 0);
   // the gallery exists only with real jobs: then it gets its page, menu link and sitemap entry
-  const nav = realisations.length ? [...site.nav.slice(0, 1), { label: 'Réalisations', href: '/realisations/' }, ...site.nav.slice(1)] : site.nav;
+  // « Réalisations » in the menu only when there are some
+  const nav = site.nav.map((n) => (n.menu ? { ...n, menu: n.menu.filter((x) => x.href !== '/realisations/' || realisations.length) } : n));
   // every photo with a web version (realisations and illustrations): pages use one only once it exists
   const photoDir = path.join(root, 'public', 'img', 'realisations');
   const photoIds = new Set(fs.existsSync(photoDir) ? fs.readdirSync(photoDir).filter((f) => f.endsWith('-1280.webp')).map((f) => f.slice(0, -'-1280.webp'.length)) : []);
@@ -65,7 +66,7 @@ export async function renderSite(out, assets) {
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)
   film.parts = partsMap(path.join(root, 'public'));
-  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, realisations, realisationsPage, booking };
+  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking };
 
   const pages = [
     ['index.html', T.homePage(ctx)],
