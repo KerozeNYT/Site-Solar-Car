@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 24 novembre 2026 — Noël : un peu plus de déco
+
+- En décembre (look « noel », ou l’aperçu ?apercu-theme=noel) : la carte cadeau montrée en image (accueil « Pour offrir, ou pour revenir », bas des pages) prend sa finition Noël (rouge) au lieu de l’or ou du carbone ; la carte qu’on compose sur /carte-cadeau/ la prenait déjà.
+- Le blason doré qui tourne en fond porte un bonnet de Noël (public/img/saisons/bonnet.svg, le même que sur le logo), qui tourne avec lui.
+- Un flocon devant les petits titres (au lieu du trait).
+
 ## 24 novembre 2026 — Site : menu allégé, bouton Premium+, « rentable dès la première voiture »
 
 - Menu du haut allégé : Nos prestations (les guides rangés en bas de la liste), Réalisations, L’atelier, Carte cadeau ; « Contact » quitte la barre (le bouton Devis y mène, le pied de page le garde).

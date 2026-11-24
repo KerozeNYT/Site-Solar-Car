@@ -5489,6 +5489,21 @@ p {
 .ambient.is-live:not(.is-paused) .crest-wrap *::before {
   animation-play-state: running;
 }
+/* December: the Santa hat on the shield's top left corner, a face on each side of the coin */
+.crest__hat {
+  position: absolute;
+  left: -14%;
+  top: -27%;
+  width: 66%;
+  height: auto;
+  transform: translateZ(17px);
+  backface-visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.crest__hat--back {
+  transform: translateZ(-17px) rotateY(180deg);
+}
 /* a warm halo breathing behind it */
 .crest__halo {
   position: absolute;
@@ -6594,6 +6609,18 @@ html[data-saison='noel'] .ambient {
 html[data-saison='noel'] .btn--primary {
   text-shadow: 0 1px 0 rgba(90, 0, 12, 0.45);
   box-shadow: 0 14px 34px -16px rgba(227, 38, 63, 0.85), inset 0 0 0 1px rgba(255, 214, 150, 0.6), inset 0 1px 0 rgba(255, 220, 220, 0.5);
+}
+/* a snowflake before the small titles */
+html[data-saison='noel'] .kicker::before {
+  content: '❄';
+  width: auto;
+  height: auto;
+  background: none;
+  font-size: 1.15em;
+  letter-spacing: 0;
+  opacity: 0.9;
+  color: #fff;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
 }
 html[data-saison='noel'] .btn--primary:hover {
   color: #fff;

@@ -41,6 +41,15 @@ startSnow();
   }
 }
 
+// ---------------------------------------------------------------- December (look « noel »)
+// the gift cards shown as a picture (home, foot of the pages) take their Christmas finish; the
+// card being made on /carte-cadeau/ picks it by itself (src/js/gift.js)
+if (html.dataset.saison === 'noel')
+  for (const card of document.querySelectorAll('[data-card3d="static"] .card3d--gift[data-look]')) {
+    card.className = card.className.replace(/\bcard3d--look-[\w-]+/, 'card3d--look-noel');
+    card.dataset.look = 'noel';
+  }
+
 // ---------------------------------------------------------------- « Premium+ » (the costlier services)
 // a small card slides in once a visit, when half of the page has been read; closed, it stays closed
 {
