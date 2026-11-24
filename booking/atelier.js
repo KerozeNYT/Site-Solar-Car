@@ -956,47 +956,89 @@ function devisRead(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
   const addr = addrRead(g);
-  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), accept: !!f.get('accepter') };
+  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), accept: !!f.get('accepter') };
 }
-/** the message of a quote, written for the workshop from its lines: warm, personal, the facts of
- *  each service (the nano-ceramic film and its lifetime guarantee for the windows…), the next step.
- *  The workshop adjusts it; untouched, it is written again when the lines change. */
-function devisMessage(r, d) {
-  const all = (d.lines || []).map((l) => `${l.label} ${l.detail || ''}`).join(' · ');
-  const has = (re) => re.test(all);
-  const tint = has(/vitres? teint|film solaire/i);
-  const shield = has(/pare-brise/i);
-  const lights = has(/feux/i);
-  const lamps = has(/phares/i);
-  const ceramic = has(/phares[^·]*céramique/i);
-  const detailing = has(/detailing|polissage|lavage|céramique carrosserie/i);
-  const ciel = has(/ciel étoilé/i);
-  const covering = has(/covering|déchromage/i);
-  const me = String(B.owner || '').split(' ')[0] || B.name;
-  const car = d.vehicle ? d.vehicle.replace(/\s*\((19|20)\d{2}\)$/, '') : '';
+/** the message of a quote, written as the workshop writes to its clients (24 November 2026):
+ *  plain sentences, « nous », no bullet points; each service in its own words with its price
+ *  (« Pour la pose de film teinté sur l’ensemble de la partie arrière… le tarif est de 280 € TTC. »),
+ *  the film and its lifetime guarantee, the complete set offered when only the rear is asked, the
+ *  time at the workshop, the deposit, then « Bien cordialement » and the signature. The workshop
+ *  adjusts it; untouched, it is written again as the lines, the time and the deposit change. */
+export function devisMessage(r, d) {
+  const lines = d.lines || [];
+  const cp = carParts(d.vehicle || r.vehicle || '');
+  const car = [cp.make, cp.model].filter(Boolean).join(' ');
+  const yours = car ? `votre ${car}${cp.year ? ` de ${cp.year}` : ''}` : 'votre véhicule';
   const here = d.atelier || r.services === 'Devis rédigé à l’atelier';
-  const out = [`Bonjour ${r.first || ''},`.replace(' ,', ','), here ? `Merci pour votre confiance et pour cet échange ! Comme promis, voici votre devis${car ? ` pour votre ${car}` : ''}, en pièce jointe.` : `Merci beaucoup pour votre demande et pour votre confiance ! Voici votre devis${car ? ` pour votre ${car}` : ''}, en pièce jointe.`];
-  if (tint)
-    out.push(
-      `Pour les vitres teintées, je pose un film nanocéramique de la ${tintFilm.range}, ce qui se fait de mieux en film solaire :\n• il filtre une grande partie de la chaleur du soleil, sans assombrir davantage les vitres : l’été, l’habitacle reste nettement plus frais ;\n• il bloque les UV, qui abîment la peau, les sièges et le tableau de bord ;\n• il ne contient pas de métal : aucune gêne pour le téléphone, le GPS ou le télépéage ;\n• sa teinte reste stable dans le temps, il ne vire pas au violet.`,
-      `Et surtout, le film et la pose sont garantis à vie : bulles, décollement, décoloration… si le moindre souci apparaît, je reprends la vitre gratuitement à l’atelier. Je vous remets un certificat de garantie avec la voiture.`,
-      `La teinte, c’est vous qui décidez : je vous conseille volontiers celle qui ira le mieux à votre voiture, mais vous n’êtes pas obligé de suivre mon conseil. Seule règle, la loi : à l’avant (pare-brise et vitres avant), le vitrage doit laisser passer au moins 70 % de la lumière ; à l’arrière, toutes les teintes sont permises.`
-    );
-  if (shield) out.push('Pour le pare-brise, le film coupe une bonne partie de la chaleur et des UV, sans gêner la visibilité ; je vous conseille sur place le film le plus adapté.');
-  if (lights) out.push('Pour les feux, je pose un film fumé fin et souple, découpé à la forme exacte de chaque optique : un rendu net et soigné, qui change vraiment le look de la voiture.');
-  if (lamps) out.push(`Pour les phares, je les ponce et les polis pour enlever le jaunissement, puis je les protège${ceramic ? ' avec un traitement céramique, pour qu’ils restent clairs bien plus longtemps' : ' contre les UV'} : ils retrouvent leur transparence, et vous y voyez beaucoup mieux la nuit.`);
-  if (detailing) out.push('Pour le detailing, je prends le temps qu’il faut, à la main, avec des produits de qualité : votre voiture repart comme neuve.');
-  if (ciel) out.push('Pour le ciel étoilé, chaque fibre est posée à la main : c’est un vrai travail d’orfèvre, et l’effet le soir est magique.');
-  if (covering) out.push('Pour le covering et le déchromage, le film est posé avec soin, et il protège la peinture d’origine.');
+  const hello = d.civ && r.last ? `Bonjour ${d.civ} ${r.last},` : `Bonjour ${r.first || ''},`.replace(' ,', ',');
+  const out = [hello, here ? `Merci pour votre confiance et pour cet échange. Comme convenu, voici notre devis pour ${yours}.` : `Merci pour votre message et votre demande concernant ${yours}.`];
+  const cat = Object.fromEntries(catalog().map((x) => [x.id, x]));
+  const ttc = (n) => `${eur(n)} TTC`;
+  const tarif = (l) => {
+    const qty = Math.round((Number(l.qty) || 1) * 100) / 100;
+    const total = Math.round(qty * (Number(l.unit) || 0) * 100) / 100;
+    if (!(total > 0)) return 'le tarif est indiqué sur le devis';
+    return `le tarif est de ${ttc(total)}${qty !== 1 ? ` (${String(qty).replace('.', ',')} × ${eur(l.unit)})` : ''}`;
+  };
+  let tint = false;
+  let front = false;
+  let rearOf = '';
+  const head = out;
+  const others = [];
+  for (const l of lines) {
+    const out = /^(vt-|pb-)/.test(l.preset || '') || (!l.preset && /^Vitres teintées — /.test(l.label)) ? head : others;
+    // (a window line written by hand, its car unknown: read from its label)
+    const byLabel = !l.preset && tintFormulas.find((f) => String(l.label).toLowerCase() === `vitres teintées — ${f.label.toLowerCase()}`);
+    const id = l.preset || (byLabel ? `vt-${byLabel.id}-` : '');
+    const m = id.match(/^vt-(rear|full|front-quarters|front)-(.*)$/);
+    if (m) {
+      tint = true;
+      if (m[1] === 'rear') rearOf = m[2];
+      else front = true;
+      const what = { rear: 'l’ensemble de la partie arrière, comprenant les vitres des portes arrière, les custodes ainsi que la lunette arrière', full: 'toutes les vitres latérales et la lunette arrière (forfait complet hors pare-brise)', front: 'les deux vitres avant', 'front-quarters': 'les deux vitres avant et les deux custodes' }[m[1]];
+      out.push(`Pour la pose de film teinté sur ${what}, ${tarif(l)}${m[1] === 'rear' ? '' : ', avec une teinte conforme à la réglementation en vigueur à l’avant'}.`);
+    } else if (id.startsWith('pb-')) {
+      tint = true;
+      front = true;
+      out.push(`Pour le pare-brise, nous posons un film ${String(l.label).replace(/^Pare-brise — /, '').toLowerCase()}, qui coupe une bonne partie de la chaleur et des UV sans gêner la visibilité ; ${tarif(l)}.`);
+    } else if (id.startsWith('feux-')) {
+      const where = { rear: 'les feux arrière', front: 'les feux avant', both: 'les feux avant et arrière' }[id.slice(5)] || 'les feux';
+      out.push(`Pour ${where}, nous posons un film fumé découpé à la forme exacte de chaque optique, pour un rendu net et soigné ; ${tarif(l)}.`);
+    } else if (id === 'x-phares' || id === 'x-phares-ceramique') {
+      out.push(`Pour la rénovation de vos phares, nous les polissons pour retirer le jaunissement, puis nous les protégeons${id === 'x-phares-ceramique' ? ' avec un traitement céramique, pour qu’ils restent clairs bien plus longtemps' : ' contre les UV'} ; ${tarif(l)}. Ils retrouvent leur transparence, et vous gagnez en visibilité la nuit.`);
+    } else if (id === 'x-covering') {
+      out.push(`Pour le covering, ${tarif(l)}. Le film protège la peinture d’origine et se retire proprement, le jour où vous le souhaitez.`);
+    } else if (id === 'x-dechromage') {
+      out.push(`Pour le déchromage, ${tarif(l)} : les éléments chromés sont recouverts d’un film, en noir brillant ou mat selon votre goût.`);
+    } else if (id.startsWith('x-detailing-')) {
+      out.push(`Pour le detailing (formule ${String(l.label).replace(/^Detailing — /, '')}), ${tarif(l)}. Tout est fait à la main, avec des produits de qualité.`);
+    } else if (id === 'x-ciel') {
+      out.push(`Pour le ciel étoilé, chaque fibre est posée à la main, pour un effet magique le soir ; ${tarif(l)}.`);
+    } else {
+      out.push(`Pour la prestation « ${l.label} »${l.detail ? ` (${l.detail})` : ''}, ${tarif(l)}.`);
+    }
+  }
+  const s = lines.length ? devisSums(d) : null;
+  if (tint) {
+    out.push(`Nous travaillons avec un film nano-céramique haut de gamme, offrant une excellente protection contre les UV et la chaleur, avec plusieurs niveaux de teinte disponibles selon le rendu souhaité. Nous vous conseillons volontiers, mais le choix de la teinte vous revient${front ? ' ; à l’avant, la loi impose simplement de laisser passer au moins 70 % de la lumière' : ''}.`);
+    const full = rearOf && !front ? cat[`vt-full-${rearOf}`] : null;
+    if (full && !lines.some((l) => /^vt-full-/.test(l.preset || ''))) out.push(`Si vous souhaitez également faire teinter les vitres avant, le forfait complet hors pare-brise est proposé à ${ttc(full.unit)}, avec une teinte conforme à la réglementation en vigueur à l’avant.`);
+    out.push('Nos films sont garantis à vie.');
+  }
+  out.push(...others);
+  if (s && s.total > 0 && (lines.length > 1 || s.off)) out.push(`Soit un total de ${ttc(s.total)}${s.off ? `, remise de ${eur(s.off)} comprise` : ''}.`);
   const minutes = devisMinutes(d);
-  if (minutes) out.push(`${stayText(minutes)}${tint ? ' En vous rendant les clés, je vous donne les petits conseils pour les premiers jours.' : ''}`);
-  const s = d.lines?.length ? devisSums(d) : null;
+  if (minutes) out.push(stayText(minutes));
   const pct = s?.depositPct ?? (d.acompteType !== 'amount' && numOf(d.acompte) > 0 ? numOf(d.acompte) : Math.round(R.depositRate * 100));
   // (no price yet: the deposit said as a percentage, never « 0 € »)
   const dep = s && s.total > 0 && s.deposit > 0 ? (s.depositPct != null ? `de ${String(s.depositPct).replace('.', ',')} % (${eur(s.deposit)})` : `de ${eur(s.deposit)}`) : `de ${String(pct).replace('.', ',')} %`;
-  out.push(`Le devis est valable un mois. Pour bloquer la date, un acompte ${dep} est demandé à la réservation ; le reste se règle à l’atelier, le jour du rendez-vous. Un empêchement ? Il suffit de me prévenir au moins ${R.moveHours} h avant : on trouve une autre date ensemble, et votre acompte est conservé.`);
-  out.push(`J’ai hâte de m’occuper de votre ${car || 'voiture'} ! Si vous avez la moindre question, je suis là.`);
-  out.push(`À très bientôt,\n${me}\n${B.name}`);
+  out.push(
+    d.accept !== false
+      ? `Le devis est joint à ce message, il est valable un mois. Pour réserver, il vous suffit de choisir votre créneau en ligne grâce au bouton ci-dessous : un acompte ${dep} est demandé à la réservation, le solde se règle à l’atelier le jour du rendez-vous. En cas d’empêchement, prévenez-nous au moins ${R.moveHours} h à l’avance : votre acompte est conservé pour une nouvelle date.`
+      : `Le devis est joint à ce message, il est valable un mois. Un acompte ${dep} est demandé à la réservation, le solde se règle à l’atelier le jour du rendez-vous.`
+  );
+  out.push('Nous restons à votre disposition pour toute information complémentaire ou pour convenir d’un rendez-vous.');
+  out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
   return out.join('\n\n');
 }
 
@@ -1220,6 +1262,7 @@ async function devisEditor(env, url, id, now) {
 ${sent}${askCard}${guessed}
 <form class="dform" method="post" action="/atelier/devis/${r.id}/rediger" data-devis data-catalog="${esc(JSON.stringify(Object.fromEntries(cat.map((x) => [x.id, { label: x.label, detail: x.detail, unit: x.unit }]))))}">
 <section class="card"><h2>${ico('car')} Client et véhicule</h2>
+<div class="row"><div><label for="d-civ">Le message commence par…</label><select id="d-civ" name="civilite">${[['', `Bonjour ${r.first || ''}`], ['Monsieur', `Bonjour Monsieur ${r.last || ''}`], ['Madame', `Bonjour Madame ${r.last || ''}`]].map(([v, l]) => `<option value="${v}"${(d.civ || '') === v ? ' selected' : ''}>${esc(l.trim())},</option>`).join('')}</select></div><div></div></div>
 <div class="row"><div><label for="d-make">Marque</label><input id="d-make" name="marque" value="${esc(car.make)}" placeholder="ex. Peugeot" autocomplete="off"></div><div><label for="d-model">Modèle</label><input id="d-model" name="modele" value="${esc(car.model)}" placeholder="ex. 3008" autocomplete="off"></div></div>
 <div class="row"><div><label for="d-year">Année (facultatif)</label><input id="d-year" name="annee" value="${esc(car.year)}" inputmode="numeric" maxlength="4" placeholder="ex. 2021" autocomplete="off"></div><div><label for="d-plate">Immatriculation (facultatif)</label><input id="d-plate" name="plaque" value="${esc(d.plate)}" style="text-transform:uppercase" autocomplete="off"></div></div>
 ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le contact ci-dessous[^<]*<\/p>/, `<p class="hint" style="margin:-4px 0 14px">Adressé à l’attention de ${esc(who)} ; l’adresse : celle de la société.</p>`)}

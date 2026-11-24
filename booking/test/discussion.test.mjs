@@ -119,7 +119,7 @@ test('the workshop answers from Gmail: the client gets a clean e-mail with the a
   assert.equal(m.reply_to, `"SOLAR CAR 37" <${RELAY}>`);
   assert.equal(m.subject, 'Re: Votre demande de devis — Mini F56 2015 · Ciel étoilé');
   assert.doesNotMatch(m.html + m.text, /n°\s*\d/);
-  assert.match(m.html, /Voici le devis : 1 190 €\./);
+  assert.match(m.html, /Voici le devis : <strong>1 190 €<\/strong>\./);
   assert.doesNotMatch(m.html + m.text, /a écrit|reservation@solarcar37\.fr/);
   assert.match(m.html, new RegExp(`href="${SITE}/devis/\\?n=${n}&amp;t=${token}"`));
   assert.match(m.html, /J’accepte ce devis/);

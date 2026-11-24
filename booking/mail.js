@@ -415,11 +415,30 @@ const dateFr = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month:
 /** « 1 190 € », « 1 190,50 € » (French spacing) */
 const money = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n);
 const threadHeaders = (ids = []) => (ids.length ? { 'In-Reply-To': ids.at(-1), References: ids.slice(-10).join(' ') } : undefined);
-const paragraphs = (text) =>
+const paragraphs = (text, keys) =>
   String(text || '')
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#111">${para(p)}</p>`)
+    .map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#111">${keys ? rich(p, keys) : para(p)}</p>`)
     .join('');
+/** the words that matter, in bold, in a message to a client (24 November 2026): its car, the
+ *  prices, the windows, the services, « garantis à vie »; and what the workshop put **between
+ *  two stars** (the stars never shown) */
+const BOLD_WORDS = [
+  'l’ensemble de la partie arrière', 'vitres des portes arrière', 'toutes les vitres latérales', 'forfait complet hors pare-brise', 'deux vitres avant', 'vitres avant', 'deux custodes', 'custodes', 'lunette arrière', 'lunette du hayon',
+  'film nano-céramique haut de gamme', 'garantis à vie', 'garanti à vie', 'garantie à vie', 'feux avant et arrière', 'feux arrière', 'feux avant', 'rénovation de vos phares', 'pare-brise', 'covering', 'déchromage', 'ciel étoilé', 'detailing', 'créneau en ligne',
+];
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function rich(text, keys = []) {
+  const cars = [...new Set(keys.map((k) => String(k || '').replace(/\s*\(?(19|20)\d{2}\)?\s*$/, '').trim()).filter((k) => k.length > 2))];
+  const words = [...cars, ...BOLD_WORDS].sort((a, b) => b.length - a.length).map((w) => reEsc(esc(w)));
+  const re = new RegExp(`(\\d[\\d\u202f\u00a0 .,]*\\s?€(?:\\s?TTC)?|(?<![\\p{L}])(?:${words.join('|')})(?![\\p{L}]))`, 'giu');
+  return esc(text)
+    .split(/\*\*(.+?)\*\*/s)
+    .map((part, i) => (i % 2 ? `<strong>${part}</strong>` : part.replace(re, '<strong>$1</strong>')))
+    .join('')
+    .replace(/\n/g, '<br>');
+}
+const unstar = (t) => String(t || '').replace(/\*\*(.+?)\*\*/gs, '$1');
 const filesLine = (files) => (files.length ? `Pièce${files.length > 1 ? 's' : ''} jointe${files.length > 1 ? 's' : ''} : ${files.map((f) => f.filename).join(', ')}` : '');
 
 /**
@@ -509,6 +528,13 @@ export async function sendQuoteMails(env, q) {
  * acceptUrl, bookable (the client books its slot from the link: the button says so), bcc, refs
  * (the client's own Message-IDs: the answer joins their conversation) }
  */
+const devisOf = (r) => {
+  try {
+    return JSON.parse(r?.devis || 'null');
+  } catch {
+    return null;
+  }
+};
 export async function sendToClient(env, r, x) {
   const files = x.files || [];
   const amount = Number(r.amount) > 0 ? money(Number(r.amount)) : '';
@@ -532,11 +558,11 @@ export async function sendToClient(env, r, x) {
     ...(threadHeaders(x.refs) ? { headers: threadHeaders(x.refs) } : {}),
     html: shell(
       'Votre demande de devis',
-      `${paragraphs(x.text)}${files.length ? `<p style="margin:0 0 14px;font-size:13px;color:#6b6b6b">${esc(filesLine(files))}</p>` : ''}${accept}
+      `${paragraphs(x.text, [r.vehicle, devisOf(r)?.vehicle])}${files.length ? `<p style="margin:0 0 14px;font-size:13px;color:#6b6b6b">${esc(filesLine(files))}</p>` : ''}${accept}
 <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#6b6b6b">Une question ? Répondez simplement à cet e-mail, ou appelez le <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${esc(B.phone)}</a>.</p>
 <p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #eee;font-size:12px;line-height:1.5;color:#8a8a8a">Votre demande du ${esc(recap)}</p>`
     ),
-    text: `${x.text}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? (x.bookable ? `Ce devis vous convient ? Choisissez votre créneau et réglez l’acompte en ligne : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
+    text: `${unstar(x.text)}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? (x.bookable ? `Ce devis vous convient ? Choisissez votre créneau et réglez l’acompte en ligne : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
     attachments: files.map((f) => ({ filename: f.filename, content: f.content })),
   });
 }

@@ -995,7 +995,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   const editor = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
   assert.match(editor, /<option value="vt-full-berline">Vitres teintées — Complet · Berline — 320\s€<\/option>/);
   assert.doesNotMatch(editor, /Dites-moi lequel/);
-  assert.match(editor, /Merci beaucoup pour votre demande et pour votre confiance !/);
+  assert.match(editor, /Merci pour votre message et votre demande concernant/);
   assert.match(editor, /Rédiger le message pour moi/);
   // written: a service of the catalogue (its price filled), a line typed, 10 % off
   const lines = [['l_preset', 'vt-full-berline'], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', ''], ['l_preset', ''], ['l_label', 'Déchromage des baguettes'], ['l_detail', 'vitres latérales'], ['l_qty', '1'], ['l_unit', '80'], ['l_preset', ''], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '']];
@@ -1047,7 +1047,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   const opened = await go(`/atelier/clients/${client}/devis`, { method: 'POST', form: {} });
   const rid = Number(where(opened).pathname.match(/devis\/(\d+)\/rediger/)[1]);
   assert.deepEqual({ ...sql('SELECT client_id, unread, services FROM requests WHERE id = ?', rid)[0] }, { client_id: client, unread: 0, services: 'Devis rédigé à l’atelier' });
-  assert.match(await (await go(`/atelier/devis/${rid}/rediger`)).text(), /Comme promis, voici votre devis/);
+  assert.match(await (await go(`/atelier/devis/${rid}/rediger`)).text(), /Comme convenu, voici notre devis/);
 });
 
 test('« Nouveau devis » in the quotes tab and the « + » menu: a client found or new, then the editor', async () => {
@@ -1064,7 +1064,7 @@ test('« Nouveau devis » in the quotes tab and the « + » menu: a client found
   assert.deepEqual({ ...sql('SELECT services, unread, vehicle FROM requests WHERE id = ?', rid)[0] }, { services: 'Vitres teintées', unread: 0, vehicle: 'BMW Série 1 (2020)' });
   const ed = await (await go(`/atelier/devis/${rid}/rediger`)).text();
   assert.match(ed, /name="plaque" value="EF-456-GH"/);
-  assert.match(ed, /Comme promis, voici votre devis pour votre BMW Série 1/);
+  assert.match(ed, /Comme convenu, voici notre devis pour votre BMW Série 1/);
   assert.equal(sql("SELECT COUNT(*) AS n FROM clients WHERE email = 'yanis@example.com'")[0].n, 1);
   // a pro picked: « Professionnel », its company and its contact each in their own field
   const pro = sql("SELECT id FROM pros WHERE name = 'Auto Plus'")[0];
@@ -1135,11 +1135,12 @@ test('a quote: the address in its fields, the message written from the lines (th
   assert.equal(where(seen).pathname, `/atelier/devis/${rid}/apercu`);
   const msg = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', rid)[0].devis).message;
   assert.match(msg, /^Bonjour Inès,\n\nMerci pour votre confiance/);
-  assert.match(msg, /film nanocéramique de la gamme Beluga/);
-  assert.match(msg, /le film et la pose sont garantis à vie/);
-  assert.match(msg, /c’est vous qui décidez[^]*au moins 70 % de la lumière/);
-  assert.match(msg, /me prévenir au moins 72 h avant : on trouve une autre date ensemble, et votre acompte est conservé/);
-  assert.match(msg, /À très bientôt,\nNicolas\nSOLAR CAR 37$/);
+  assert.match(msg, /film nano-céramique haut de gamme/);
+  assert.match(msg, /Nos films sont garantis à vie\./);
+  assert.match(msg, /le choix de la teinte vous revient/);
+  assert.match(msg, /Bien cordialement,\n\nNicolas MALAGA\nSOLAR CAR 37\n06 12 04 57 00$/);
+  assert.doesNotMatch(msg, /•/);
+  assert.match(msg, /prévenez-nous au moins 72 h à l’avance : votre acompte est conservé pour une nouvelle date/);
   // changed by hand: kept as it is
   await go(`/atelier/devis/${rid}/rediger`, { method: 'POST', form: [...base, ['message', 'Bonjour Inès, à demain !'], ['msg_auto', msg], ['action', 'garder']] });
   assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', rid)[0].devis).message, 'Bonjour Inès, à demain !');
@@ -1791,9 +1792,9 @@ test('a request opens on its quote, written from it: the car’s category, the w
   const live = async (form) => (await (await go(`/atelier/devis/${q.id}/message`, { method: 'POST', form })).json()).message;
   const m1 = await live([['l_preset', 'vt-rear-citadine'], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_qty', '1'], ['l_unit', '220'], ['duree', '600'], ['acompte_type', 'amount'], ['acompte', '100']]);
   assert.match(m1, /vous la récupérez le lendemain à partir de 10 h/);
-  assert.match(m1, /un acompte de 100\s€/);
+  assert.match(m1, /[Uu]n acompte de 100\s€ est demandé/);
   const m2 = await live([['l_label', 'Covering du toit'], ['l_qty', '1'], ['l_unit', '']]);
-  assert.match(m2, /un acompte de 30\s% est demandé/);
+  assert.match(m2, /[Uu]n acompte de 30\s% est demandé/);
   assert.doesNotMatch(m2, /\b0\s€/);
   // the quote page: the quote first, a plain message folded
   const qp = await (await go(`/atelier/devis/${q.id}`)).text();

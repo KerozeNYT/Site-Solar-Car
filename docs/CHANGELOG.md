@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 24 novembre 2026 — Message des devis dans le style de Nicolas, mots importants en gras
+
+- Le message prérempli du devis suit le style de Nicolas : « Bonjour Monsieur Martin, Merci pour votre message et votre demande concernant votre Mini Countryman de 2023. Pour la pose de film teinté sur l’ensemble de la partie arrière… le tarif est de 280 € TTC. » ; « nous » ; plus de puces ; chaque prestation dans ses mots avec son prix (feux, phares, covering, déchromage, detailing, ciel étoilé, pare-brise, ligne libre) ; total si plusieurs ; film nano-céramique, choix de la teinte, forfait complet proposé quand seul l’arrière est demandé, « Nos films sont garantis à vie. » ; temps à l’atelier ; acompte et réservation en ligne ; « Bien cordialement », Nicolas MALAGA, SOLAR CAR 37, téléphone.
+- « Le message commence par… » : Bonjour Prénom, Bonjour Monsieur Nom ou Bonjour Madame Nom.
+- Dans l’e-mail au client, les mots importants sont en gras : le véhicule, les vitres (partie arrière, custodes, lunette…), les prestations, les prix, « garantis à vie ». Et tout ce qui est écrit **entre deux étoiles** (les étoiles ne s’affichent pas).
+
 ## 24 novembre 2026 — Tableau de bord : retour à l’ancienne disposition, notes qui s’ouvrent
 
 - Retour à la disposition d’avant : à gauche la voiture du moment (en large : infos à gauche, étapes, « Encaisser », état des lieux et photos à droite) et « La journée » en grand dessous ; à droite À traiter, Caisse du jour, Acomptes en attente (seulement s’il y en a), Demain (tous les RDV du lendemain), À faire (seulement s’il y a des notes).
