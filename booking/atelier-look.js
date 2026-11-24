@@ -959,7 +959,8 @@ export const JS = String.raw`(function () {
           box.className = 'slots__list';
           j.times.forEach(function (tm) {
             var b = d.createElement('button');
-            b.type = 'button'; b.className = 'slot'; b.textContent = tm.replace(/^0/, '').replace(':', ' h ');
+            var e = j.ends && j.ends[tm];
+            b.type = 'button'; b.className = 'slot'; b.textContent = tm.replace(/^0/, '').replace(':', ' h ') + (e ? (e.slice(0, 10) === date ? ' – ' : ' → ' + new Date(e.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }) + ' ') + e.slice(11).replace(/^0/, '').replace(':', ' h ') : '');
             b.setAttribute('data-t', tm);
             b.onclick = function () { el('heure').value = tm; mark(); clearTimeout(t); t = setTimeout(price, 50); };
             box.appendChild(b);
@@ -975,6 +976,13 @@ export const JS = String.raw`(function () {
     var fmt = function (date, o) { return new Date(date + 'T12:00:00Z').toLocaleDateString('fr-FR', Object.assign({ timeZone: 'UTC' }, o)); };
     var addD = function (date, n) { var x = new Date(date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
     var hm = function (tm) { return tm.replace(/^0/, '').replace(':', '\u00a0h\u00a0'); };
+    // a start and its end (« 8 h 00 – 15 h 00 », or « → mar. 9 h 00 » the next day)
+    var span = function (date, tm, ends) {
+      var e = ends && ends[tm];
+      if (!e) return hm(tm);
+      var ed = e.slice(0, 10), et = e.slice(11);
+      return hm(tm) + (ed === date ? ' – ' + hm(et) : ' → ' + new Date(ed + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }) + ' ' + hm(et));
+    };
     var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
     function pickSay(text) { pick.innerHTML = ''; var p = d.createElement('p'); p.className = 'dim'; p.textContent = text; pick.appendChild(p); }
     function loadDays(force) {
@@ -1051,7 +1059,7 @@ export const JS = String.raw`(function () {
             var box = d.createElement('div');
             box.className = 'slots__list';
             ts.forEach(function (tm) {
-              var s = button(hm(tm), 'slot' + (el('date').value === day.date && el('heure').value === tm ? ' is-on' : ''));
+              var s = button(span(day.date, tm, day.ends), 'slot' + (el('date').value === day.date && el('heure').value === tm ? ' is-on' : ''));
               s.onclick = function () { el('date').value = day.date; el('heure').value = tm; lastSlots = ''; renderPick(); clearTimeout(t); t = setTimeout(price, 50); };
               box.appendChild(s);
             });

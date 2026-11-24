@@ -7,6 +7,10 @@
   « Votre créneau est réservé » ; le jour choisi, vers 8 h, le lien part (24 h pour régler). Payé :
   le RDV est confirmé comme d'habitude. Pas réglé : le RDV est retiré de l'agenda, et l'atelier est
   prévenu (notification et e-mail). Une tâche tourne chaque heure pour ça.
+- **Créneaux affichés avec leur fin** : « 8 h 00 – 15 h 00 » pour 6 h (page du devis du client et
+  « Nouveau RDV »), « 15 h 00 → mar. 9, 9 h 00 » quand la prestation continue le lendemain. En ligne,
+  une prestation qui tient dans une journée n'est proposée qu'aux heures où elle se termine le jour
+  même ; plus longue qu'une journée, elle continue sur les jours suivants (avant : aucun créneau).
 - **Confirmations identiques pour tous** : plus de « Suite à notre échange sur Instagram » ni de
   « Nouveau rendez-vous pris par un autre moyen » ; « Comme convenu, je vous réserve… », « Votre
   rendez-vous est confirmé », « Nouveau rendez-vous ».

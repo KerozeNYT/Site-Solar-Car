@@ -16,6 +16,13 @@ const dayLabel = (date) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 const hourLabel = (t) => t.replace(/^0/, '').replace(':', ' h ');
+/** a start and its end: « 8 h 00 – 15 h 00 », or « 15 h 00 → mar. 9, 9 h 00 » (a long job) */
+const spanLabel = (date, time, ends) => {
+  const e = ends?.[time];
+  if (!e) return hourLabel(time);
+  const [ed, et] = e.split(' ');
+  return ed === date ? `${hourLabel(time)} – ${hourLabel(et)}` : `${hourLabel(time)} → ${new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${ed}T12:00:00Z`))}, ${hourLabel(et)}`;
+};
 const addDays = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
 export function startQuoteAccept(box) {
@@ -131,13 +138,13 @@ export function startQuoteAccept(box) {
           g.append(el('p', null, dayLabel(d.date)));
           const l = el('div', 'times__list');
           for (const time of d.times) {
-            const b = el('button', 'times__btn', hourLabel(time));
+            const b = el('button', 'times__btn', spanLabel(d.date, time, d.ends));
             b.type = 'button';
             b.addEventListener('click', () => {
               for (const x of list.querySelectorAll('.times__btn.is-on')) x.classList.remove('is-on');
               b.classList.add('is-on');
               chosen = { date: d.date, time };
-              $('[data-qa-chosen]').textContent = `${dayLabel(d.date)} à ${hourLabel(time)}`;
+              $('[data-qa-chosen]').textContent = `${dayLabel(d.date)}, ${spanLabel(d.date, time, d.ends)}`;
               // within the 14 days of withdrawal: the client asks for it to be done that day
               early.hidden = Date.parse(`${d.date}T12:00:00Z`) - Date.now() >= 14 * 86400000;
               pay.hidden = false;

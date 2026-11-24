@@ -1627,3 +1627,24 @@ test('« Acompte plus tard »: the slot kept, the client told; the link sent on 
   // once only
   assert.deepEqual(await plannedDeposits(env, at(addDays(payOn, 1), '12:23')), { sent: 0, freed: 0 });
 });
+
+test('a quote of 6 h booked online: only the starts where 6 h fit (8 h → 15 h, 10 h → 17 h), each with its end; a job of 16 h goes on over the next day', async () => {
+  const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
+  const q = await ask({ firstName: 'Thomas', lastName: 'Dechrome', email: 'thomas.dechrome@example.com', phone: '0698700990', services: 'Déchromage' });
+  await go(`/atelier/devis/${q.id}/offre`, { method: 'POST', form: { montant: '350', prestation: 'Déchromage', duree: '360', acompte: '30' } });
+  const t = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
+  const sl = await (await site(`/api/devis/creneaux?n=${q.id}&t=${t}&from=${addDays(day, 84)}`)).json();
+  const days = sl.slots.filter((d) => d.times.length);
+  assert.ok(days.length);
+  for (const d of days) {
+    for (const tm of d.times) assert.ok(['08:00', '10:00'].includes(tm), tm);
+    if (d.times.includes('08:00')) assert.equal(d.ends['08:00'], `${d.date} 15:00`);
+  }
+  // 16 h: two days of blocks
+  await go(`/atelier/devis/${q.id}/offre`, { method: 'POST', form: { montant: '900', prestation: 'Covering', duree: '960', acompte: '' } });
+  const sl2 = await (await site(`/api/devis/creneaux?n=${q.id}&t=${t}&from=${addDays(day, 84)}`)).json();
+  const d2 = sl2.slots.find((d) => d.times.includes('08:00'));
+  assert.ok(d2, 'a start at 8 h');
+  assert.notEqual(d2.ends['08:00'].slice(0, 10), d2.date);
+  assert.equal(d2.ends['08:00'].slice(11), '17:00');
+});

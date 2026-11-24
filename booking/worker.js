@@ -120,13 +120,26 @@ export async function busyFor(env, fromMs, toMs, except = '') {
 }
 
 /** free start times of one or more days, for a job of `minutes` */
-async function slotsFor(env, from, days, minutes, now) {
+async function slotsFor(env, from, days, minutes, now, rules = R) {
   const fromMs = zonedToUtc(from, '00:00', R.timeZone);
-  const toMs = zonedToUtc(addDays(from, days), '00:00', R.timeZone);
+  // (a long job goes on over the next days: their agenda read too)
+  const toMs = zonedToUtc(addDays(from, days + (rules.spill || minutes > 480 ? Math.ceil(minutes / 480) + 4 : 0)), '00:00', R.timeZone);
   await releaseStaleHolds(env, fromMs, toMs, now);
   const busy = await busyFor(env, fromMs, toMs);
-  return freeStarts({ from, days, minutes, busy, now, rules: R });
+  return freeStarts({ from, days, minutes, busy, now, rules });
 }
+/** a quote's job (its length set by the workshop): as online, in one day when it fits (6 h: 8 h → 15 h,
+ *  10 h → 17 h); longer than a day, it goes on over the next working days, block after block */
+const quoteRules = R;
+/** each start's end (« 08:00 » → « 2026-12-07 15:00 »): shown as « 8 h 00 – 15 h 00 » */
+const endsOf = (day, minutes, rules) =>
+  Object.fromEntries(
+    day.times.map((t) => {
+      const sp = jobSpan(day.date, t, minutes, rules);
+      const z = sp ? utcToZoned(sp.end, R.timeZone) : null;
+      return [t, z ? `${z.date} ${z.time}` : ''];
+    })
+  );
 
 /** slots held by a payment that never came (missed webhook): freed, or confirmed if paid */
 async function releaseStaleHolds(env, fromMs, toMs, now) {
@@ -453,11 +466,14 @@ export async function atelierSlots(env, date, minutes, now, days = 1) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { error: 'Date à choisir' };
   const n = Math.max(1, Math.min(31, Math.round(Number(days) || 1)));
   const fromMs = zonedToUtc(date, '00:00', R.timeZone);
-  const toMs = zonedToUtc(addDays(date, n), '00:00', R.timeZone);
+  const m = Math.max(15, Number(minutes) || 60);
+  // (a long job goes on over the next days: their agenda read too)
+  const toMs = zonedToUtc(addDays(date, n + Math.ceil(m / 480) + 4), '00:00', R.timeZone);
   await releaseStaleHolds(env, fromMs, toMs, now).catch(() => {});
   const busy = await busyFor(env, fromMs, toMs);
-  const out = freeStarts({ from: date, days: n, minutes: Math.max(15, Number(minutes) || 60), busy, now, rules: atelierRules });
-  return { from: date, days: out, times: out.find((x) => x.date === date)?.times || [] };
+  const out = freeStarts({ from: date, days: n, minutes: m, busy, now, rules: atelierRules }).map((d) => ({ ...d, ends: endsOf(d, m, atelierRules) }));
+  const one = out.find((x) => x.date === date);
+  return { from: date, days: out, times: one?.times || [], ends: one?.ends || {} };
 }
 
 /**
@@ -1145,7 +1161,7 @@ async function quoteSlots(req, env, url, now) {
   const first = today(now);
   let from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : first;
   if (from < first) from = first;
-  const slots = await slotsFor(env, from, 28, info.minutes, now);
+  const slots = (await slotsFor(env, from, 28, info.minutes, now, quoteRules)).map((d) => ({ ...d, ends: endsOf(d, info.minutes, quoteRules) }));
   return json({ ok: true, from, minutes: info.minutes, slots }, 200, h);
 }
 
@@ -1164,7 +1180,7 @@ async function quoteBook(req, env, now) {
   const { date, time } = b;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{2}:\d{2}$/.test(time || '')) return json({ ok: false, error: 'Choisissez un créneau.' }, 400, h);
   // a slot of the site's own rules (notice, opening hours), still free
-  const free = await slotsFor(env, date, 1, info.minutes, now);
+  const free = await slotsFor(env, date, 1, info.minutes, now, quoteRules);
   if (!(free.find((d) => d.date === date)?.times || []).includes(time)) return json({ ok: false, error: 'Ce créneau vient d’être pris : choisissez-en un autre.', taken: true }, 409, h);
   if (zonedToUtc(date, time, R.timeZone) - now < 14 * DAY && !b.consent?.early) return json({ ok: false, error: 'Cochez la demande de réalisation avant la fin du délai de rétractation.' }, 400, h);
   const { quote: r } = await db(env, 'quote/get', { id: info.n });
