@@ -1646,6 +1646,53 @@ p {
   color: var(--text);
   max-width: 18ch;
 }
+/* the place, inside the heading of a service page: a small line of its own under the title */
+.h1-place {
+  display: block;
+  margin-top: 0.75em;
+  max-width: none;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-weight: 700;
+  font-size: clamp(0.78rem, 0.7rem + 0.3vw, 0.95rem);
+  line-height: 1.4;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+/* what reassures, under the buttons of a service page */
+.hero-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 1.1em 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--on-dark);
+}
+.hero-proof li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.hero-proof li::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background:
+    linear-gradient(135deg, transparent 43%, var(--bg) 43%, var(--bg) 57%, transparent 57%) no-repeat 3px 5px / 5px 5px,
+    linear-gradient(45deg, transparent 43%, var(--bg) 43%, var(--bg) 57%, transparent 57%) no-repeat 5px 3px / 8px 8px,
+    var(--accent);
+}
+.hero-proof a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .service-hero .lead {
   color: var(--on-dark);
 }
@@ -1744,6 +1791,118 @@ p {
   font-style: normal;
   font-weight: 700;
   color: var(--gold-700);
+}
+/* town pages: the trip, its text beside its map (one under the other on a phone) */
+.zone-trip {
+  display: grid;
+  gap: clamp(24px, 4vw, 48px);
+  align-items: start;
+}
+@media (min-width: 980px) {
+  .zone-trip {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+.zone-trip__text > p:first-child {
+  margin-top: 0;
+}
+/* the map of the trip (src/templates/pages.js, routeMap): an SVG drawn at build time */
+.route-map {
+  margin: 0;
+}
+.route-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8);
+}
+.route-map figcaption {
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: var(--on-dark-muted);
+}
+.rm-bg {
+  fill: #0d0f13;
+}
+.rm-river {
+  fill: none;
+  stroke: #2b4a6b;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rm-river--loire {
+  stroke: #36608c;
+  stroke-width: 11;
+}
+.rm-river-label {
+  fill: #6f97c2;
+  font: italic 600 24px var(--font);
+  letter-spacing: 0.08em;
+}
+.rm-town circle {
+  fill: #4b4d55;
+}
+.rm-town text {
+  fill: #9a978f;
+  font: 500 21px var(--font);
+}
+.rm-route-glow {
+  fill: none;
+  stroke: rgba(var(--accent-rgb), 0.28);
+  stroke-width: 18;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rm-route {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rm-start circle {
+  fill: #f3f0ea;
+  stroke: #0d0f13;
+  stroke-width: 4;
+}
+.rm-end circle {
+  fill: var(--accent);
+  stroke: #0d0f13;
+  stroke-width: 4;
+}
+.rm-end .rm-end__dot {
+  fill: #0d0f13;
+  stroke: none;
+}
+.rm-start text,
+.rm-end text {
+  fill: #f3f0ea;
+  font: 700 26px var(--font);
+  paint-order: stroke;
+  stroke: #0d0f13;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.rm-end text {
+  fill: var(--accent);
+}
+.rm-town text,
+.rm-river-label {
+  paint-order: stroke;
+  stroke: #0d0f13;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.rm-scale path {
+  stroke: #9a978f;
+  stroke-width: 3;
+}
+.rm-scale text {
+  fill: #9a978f;
+  font: 500 19px var(--font-mono);
 }
 .route-steps {
   counter-reset: step;

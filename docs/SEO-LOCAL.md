@@ -76,6 +76,18 @@ Porsche — est un bon sujet).
 - Instagram et TikTok : lien vers le site dans la bio, et vers la page de la prestation dans
   les publications quand c'est possible.
 
+## 5 bis. Pages des communes (`content/zones.js`)
+
+- 24 pages « Vitres teintées <commune> » avec le vrai trajet et sa carte, 14 communes listées sur
+  `/zones-intervention/`. Ajouter une commune : `TOWNS` dans `scripts/map/towns.py`, relancer
+  `python scripts/map/towns.py`, puis une entrée dans `PAGES` avec **ses propres mots** (accroche,
+  trajet, section, une ou deux questions), jamais une copie d'une autre page.
+- Une commune éloignée dit dès la première phrase que l'atelier est à Vouvray, avec le temps de
+  route (Angers, Blois, Loches) : c'est ce qui la distingue d'une page satellite.
+- Après une mise en ligne : Search Console, « Sitemaps » → renvoyer `sitemap.xml` ; « Inspection
+  de l'URL » → demander l'indexation des pages les plus importantes (Tours, Blois, Amboise,
+  Joué-lès-Tours, Angers).
+
 ## 6. Suivi (une fois par mois)
 
 - Search Console : requêtes et pages qui montent, erreurs d'indexation, rapport « Signaux Web

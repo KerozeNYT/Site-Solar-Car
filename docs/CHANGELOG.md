@@ -15,6 +15,64 @@
   rien (pas de lien de paiement).
 - **Copie de chaque e-mail envoyé** à un client ou un partenaire, dans la boîte de l'atelier.
 - L'événement Google n'indique plus « Nous a connus » ni « Pris par … » : « Rendez-vous pris le … ».
+## Audit SEO complet et corrections (24 novembre 2026)
+
+- **Audit** : 51 adresses explorées depuis l'accueil (toutes à 2 clics au plus), aucun titre ni
+  description en double, un seul H1 par page, canonical, langue, images avec texte alternatif,
+  redirections http → https et sans www → www en place. Lighthouse (mobile) sur 5 pages clés :
+  performance 95 à 100, accessibilité 100, bonnes pratiques 96, SEO 100.
+- **Cloudflare** : « Email Address Obfuscation » coupé (il réécrivait les adresses e-mail en un
+  lien `/cdn-cgi/l/email-protection` qui répond 404 aux robots) ; « Early Hints » activé.
+- **Pages trop courtes étoffées** : feux arrière teintés (700 → 1 550 mots :
+  `content/sections/feux-arriere-teintes.js`) et rénovation de phares (470 → 1 060 mots :
+  `content/sections/renovation-phares.js`), avec questions en plus ; chiffres lus dans la grille
+  de prix et les règles de réservation.
+- **5 communes de plus** avec leur page : Notre-Dame-d'Oé, Véretz, Saint-Martin-le-Beau, Esvres,
+  Langeais (29 pages en tout).
+- **Données structurées** : la zone desservie de l'entreprise reprend toutes les communes à moins
+  d'une heure (25 lieux).
+- Titres et descriptions trop longs raccourcis (carte cadeau, réservation, Premium) ; « total
+  covering » et « wrapping » nommés sur la page covering.
+
+## Pages locales : 24 communes (dont Blois et Angers), trajet réel et carte sur chaque page (23 novembre 2026)
+
+- **16 pages de plus** (24 en tout) : Rochecorbon, Vernou-sur-Brenne, Parçay-Meslay, Monnaie,
+  La Riche, Nazelles-Négron, Fondettes, Château-Renault, Luynes, Ballan-Miré, Montbazon, Veigné,
+  Bléré, Loches, Blois et Angers ; 14 communes de plus listées sur `/zones-intervention/` (distance,
+  temps). Chaque page : titre et grand titre « Vitres teintées <commune> », grille de prix, trajet
+  réel avec ses étapes et une **carte dessinée du trajet** (rivières, communes voisines), un texte
+  et des questions propres à la commune, prestations, réalisations, avis Google, communes voisines.
+- **Trajets** (`scripts/map/towns.py`) : réseau routier OpenStreetMap (Overture) étendu d'Angers à
+  Blois ; temps de trajet sans bouchons, tracé simplifié pour la carte, rivières de la zone
+  (`content/zones-rivers.js`) ; les étapes affichées sont les huit plus longs tronçons nommés.
+- **Honnêteté** : Angers, Blois et Loches disent dès la première phrase que l'atelier n'est pas
+  chez eux, avec le vrai temps de route ; aucune page ne laisse croire à une adresse ailleurs qu'à
+  Vouvray (pages satellites et pratique trompeuse évitées).
+- **Pages différentes** : texte, questions, trajet et carte propres à chaque commune ; le bloc
+  « Ce qui est compris » seulement sur Tours et les communes éloignées ; ressemblance moyenne entre
+  deux pages 32 %, environ un tiers du texte de chaque page n'existe sur aucune autre.
+- Pied de page : les dix plus grandes communes à moins d'une heure ; `/zones-intervention/` avec
+  le temps de trajet.
+
+## Référencement : page « vitres teintées Tours » renforcée, ville dans les titres (23 novembre 2026)
+
+Plan validé par l'atelier après l'analyse des concurrents (SolarShield, à Trélazé près d'Angers,
+ressort sur « vitres teintées Tours » avec une page dédiée et 214 avis Google).
+
+- **Page Tours** (`/vitres-teintees-tours/`, `content/zones.js` → `FOCUS`) : devenue une vraie page
+  « vitres teintées Tours » (plus de 1 000 mots, contre 480) : titre et grand titre sur cette
+  recherche, grille de prix par type de voiture, ce qui est compris (film nano-céramique garanti à
+  vie, 2 h, 4 créneaux par jour, acompte de 30 %), avis Google, quatre questions de plus, bouton
+  « Réserver un créneau ». Tous les chiffres viennent de `content/pricing.js` et
+  `content/booking.js`. Texte propre à cette page : une autre ville aura le sien, jamais une copie.
+- **Pages de prestation** : « près de Tours » dans le grand titre (une petite ligne sous le titre),
+  et une ligne de confiance sous les boutons (garantie à vie, prix affichés, réservation en ligne,
+  distance depuis Tours, lien vers les avis Google ; jamais de note affichée par le site).
+- **Page vitres teintées** : sous la grille de prix, les liens vers les pages des communes
+  (« Vitres teintées Tours » en premier).
+- Reste du plan : `docs/SEO-LOCAL.md` (fiche Google, avis, annuaires : côté atelier) ; pages par
+  réalisation et par modèle, prix « à partir de » du detailing, du covering et du ciel étoilé,
+  guides de prix, communes en plus (dont Blois) : à faire avec les éléments de l'atelier.
 
 ## Audit de l'atelier, 3e lot (23 novembre 2026)
 
