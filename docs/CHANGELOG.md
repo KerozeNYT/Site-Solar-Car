@@ -1,5 +1,9 @@
 # Journal des changements
 
+## 24 novembre 2026 — Tableau de bord : toucher une heure vide
+
+- Dans « La journée », toucher une heure (même vide) ouvre un petit panneau : « Nouveau RDV à 14 h 00 » (le formulaire s’ouvre avec le jour et l’heure déjà remplis) ou une note à cette heure (Note, Commande, Dépôt ; 14 h, 14 h 15, 14 h 30 ou 14 h 45). Échap ou un clic à côté le ferme.
+
 ## 24 novembre 2026 — Gmail lu toutes les minutes, en arrière-plan
 
 - Gmail est lu toutes les minutes par le serveur, même application fermée : les réponses des clients et celles écrites depuis Gmail arrivent dans leur devis (et la notification part) sans rien ouvrir.

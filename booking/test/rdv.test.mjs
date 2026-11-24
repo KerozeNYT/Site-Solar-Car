@@ -1753,6 +1753,12 @@ test('the office screen (« Tableau de bord »): notes with an hour in the day (
   assert.match(p, /todo__i--note is-done/);
   await go(`/atelier/ecran/note/${todo.id}/supprimer`, { method: 'POST', form: { date: d } });
   assert.ok(!cal[CAR].some((e) => e.id === todo.id));
+  // an empty hour tapped: a new appointment or a note at that hour
+  assert.match(p, /<a class="tl__slot" href="#heure-14"/);
+  assert.match(p, new RegExp(`<div class="notepop" id="heure-14"[^]*?href="/atelier/rdv/nouveau\\?date=${d}&amp;heure=14:00"[^]*?<option value="14:30">14 h 30</option>`));
+  const form14 = await (await go(`/atelier/rdv/nouveau?date=${d}&heure=14:00`)).text();
+  assert.match(form14, new RegExp(`name="date" type="date" min="[^"]+" value="${d}"`));
+  assert.match(form14, /name="heure" type="time" step="900" value="14:00"/);
   // nothing left to do: no « À faire » card at all
   await go(`/atelier/ecran/note/${order.id}/supprimer`, { method: 'POST', form: { date: d } });
   p = await (await go(`/atelier/ecran?date=${d}`)).text();
