@@ -211,6 +211,9 @@ const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.t
 /** sign-in: past 10 wrong codes in 24 hours, no code is sent nor checked until the day has passed
  *  (a script guessing the 6 digits gets nowhere); the devices already signed in stay signed in */
 const LOGIN_FAILS = 10;
+/** 24 November 2026, after the security update logged every device out at once: the counters of
+ *  codes asked and wrong codes start again from here (the codes asked before are not counted) */
+const LOGIN_RESET = 1795555428919;
 const LOCKED = 'Trop de codes faux aujourd’hui : la connexion est bloquée 24 h par sécurité. Vos appareils déjà connectés restent connectés.';
 /** the workshop's own addresses: its replies (from its Gmail) are passed on to the client */
 const ownerAddresses = (env) =>
@@ -978,9 +981,11 @@ export class Atelier {
 
   // ---------------------------------------------------------------- the discussions
   /** the request with its client */
-  /** the wrong sign-in codes typed in the last 24 hours (every code together) */
+  /** the wrong sign-in codes typed in the last 24 hours (every code together), since the last
+   *  sign-in that worked (the workshop's own typos never pile up into a lock) */
   loginFails(now) {
-    return this.one('SELECT COALESCE(SUM(attempts), 0) AS n FROM logins WHERE created > ?', now - DAY).n;
+    const last = this.one('SELECT MAX(created) AS t FROM logins WHERE used = 1 AND attempts < 5 AND hash <> \'\'').t || 0;
+    return this.one('SELECT COALESCE(SUM(attempts), 0) AS n FROM logins WHERE created > ? AND created >= ?', Math.max(now - DAY, LOGIN_RESET), last).n;
   }
   request(id) {
     return this.one('SELECT r.*, c.first, c.last, c.email, c.phone, c.company AS client_company, c.ctype AS client_type FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.id = ?', Number(id) || 0);
@@ -1904,8 +1909,9 @@ export class Atelier {
       // ------------------------------------------------ sign-in codes
       case 'login/new': {
         if (this.loginFails(now) >= LOGIN_FAILS) return { ok: false, error: LOCKED };
-        const recent = this.one('SELECT COUNT(*) AS n FROM logins WHERE created > ?', now - 3600000).n;
-        if (recent >= 6) return { ok: false, error: 'Trop de codes demandés : réessayez dans une heure.' };
+        // five codes a quarter of an hour (the wrong guesses are capped by the day's lock anyway)
+        const recent = this.one('SELECT COUNT(*) AS n FROM logins WHERE created > ?', Math.max(now - 15 * 60000, LOGIN_RESET)).n;
+        if (recent >= 5) return { ok: false, error: 'Trop de codes demandés : réessayez dans un quart d’heure.' };
         this.run('INSERT INTO logins (hash, created, expires) VALUES (?, ?, ?)', String(b.hash), now, now + 10 * 60000);
         return { ok: true };
       }
@@ -1942,7 +1948,9 @@ export class Atelier {
         return { ok: true, mail: b.kind !== 'faux' || wrongBefore === 0 };
       }
       case 'login/check': {
-        const r = this.one('SELECT * FROM logins WHERE used = 0 AND expires > ? ORDER BY created DESC LIMIT 1', now);
+        // every code still valid counts (asked from the computer, then from the phone: both work)
+        const valid = this.all('SELECT * FROM logins WHERE used = 0 AND expires > ? ORDER BY created DESC LIMIT 5', now);
+        const r = valid.find((x) => x.hash === String(b.hash) && x.attempts < 5) || valid[0];
         if (!r) return { ok: false, error: 'Code expiré : demandez-en un nouveau.' };
         const fails = this.loginFails(now);
         if (fails >= LOGIN_FAILS) return { ok: false, error: LOCKED };
@@ -1952,7 +1960,8 @@ export class Atelier {
           // the tenth wrong code of the day: locked, and the workshop told (once)
           return fails + 1 >= LOGIN_FAILS ? { ok: false, error: LOCKED, alert: true } : { ok: false, error: 'Code incorrect.' };
         }
-        this.run('UPDATE logins SET used = 1 WHERE id = ?', r.id);
+        // signed in: the other codes of the moment are spent too
+        this.run('UPDATE logins SET used = 1 WHERE used = 0');
         this.run('DELETE FROM logins WHERE created < ?', now - 7 * DAY);
         return { ok: true };
       }

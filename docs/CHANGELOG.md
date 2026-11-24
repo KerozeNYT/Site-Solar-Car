@@ -9,6 +9,7 @@
 
 - Chaque connexion est un appareil enregistré : page « Sécurité » (Plus d’outils) avec les appareils connectés (appareil, navigateur, lieu approximatif, opérateur, adresse IP, connecté le, actif il y a…), « Déconnecter » un appareil ou tous les autres ; « Se déconnecter » met vraiment fin à la session (même cookie copié). Après cette mise à jour, chaque appareil se reconnecte une fois.
 - Alertes : l’e-mail du code dit qui l’a demandé (appareil, lieu, IP, heure) ; nouvel appareil connecté → e-mail + notification ; code faux → notification (et e-mail au premier essai d’une adresse IP par quart d’heure) ; connexion d’un appareil connu → notification.
+- Code de connexion : tout code reçu depuis moins de 10 minutes marche (demandé sur l’ordinateur puis sur le téléphone : les deux marchent) ; 5 codes au plus par quart d’heure ; les codes faux se recomptent à zéro après une connexion réussie ; compteurs remis à zéro le 24 novembre au soir.
 - Plus de 10 codes faux en 24 h : la connexion est bloquée 24 h (aucun code envoyé ni vérifié), alerte envoyée ; les appareils déjà connectés le restent.
 - Relais Gmail : seul le verdict d’authentification écrit par Cloudflare en tête du message compte ; un « dkim=pass » écrit par l’expéditeur lui-même n’est jamais cru (un faux e-mail « de l’atelier » ne part jamais au client).
 - Formulaire de devis du site : l’accusé de réception ne reprend plus le texte ni les liens du visiteur, un seul par adresse et par jour, aucun au-delà de 30 demandes en une heure.

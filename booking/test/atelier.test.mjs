@@ -294,3 +294,15 @@ test('security: who asks a code (device, place, IP in its e-mail), a new device 
   const refused = await go('/atelier/connexion/code', { method: 'POST', headers: { ...ua, cookie: '' } });
   assert.match(where(refused).searchParams.get('err'), /bloquée 24 h/);
 });
+
+test('a code asked from the computer, then one from the phone: both work (not only the last one)', async () => {
+  const later = Date.now() + 3 * DAY;
+  const { db: d } = await import('../store.js');
+  const h = async (c) => (await import('node:crypto')).createHmac('sha256', env.ATELIER_SECRET).update(`login:${c}`).digest('hex');
+  await d(env, 'login/new', { now: later, hash: await h('111111') });
+  await d(env, 'login/new', { now: later + 1000, hash: await h('222222') });
+  // the first code, typed after the second one was asked: accepted
+  assert.equal((await d(env, 'login/check', { now: later + 2000, hash: await h('111111') })).ok, true);
+  // signed in: the other one is spent
+  assert.equal((await d(env, 'login/check', { now: later + 3000, hash: await h('222222') })).ok, false);
+});
