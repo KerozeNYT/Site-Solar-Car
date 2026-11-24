@@ -394,7 +394,9 @@ export async function atelier(req, env, url, now) {
   }
   // the pages of the quotes, the home and the live updates: Gmail read first (once a minute at
   // most, 4 s at most)
-  if (req.method === 'GET' && (path === '/atelier' || path === '/atelier/live' || path.startsWith('/atelier/devis'))) await Promise.race([gmailSync(env, now).catch(() => null), new Promise((ok) => setTimeout(ok, 4000))]);
+  // Gmail is read every minute in the background (booking/worker.js); a page only reads it itself
+  // when that has not happened for 5 minutes
+  if (req.method === 'GET' && (path === '/atelier' || path.startsWith('/atelier/devis'))) await Promise.race([gmailSync(env, now, { staleAfter: 5 * 60000 }).catch(() => null), new Promise((ok) => setTimeout(ok, 4000))]);
   if (path === '/atelier/live' && req.method === 'GET') {
     const r = await db(env, 'live', { now, limit: 12 });
     return new Response(JSON.stringify({ ...r, at: now }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
@@ -790,7 +792,7 @@ async function quotesPage(env, url, now) {
   if (relancer) r.quotes = r.quotes.filter((q) => q.remind);
   // Gmail: connected (read at each visit, « Actualiser » to read now) or to connect
   const gmailBox = gm.connected
-    ? `<section class="card gmail"><p><b>${ico('mail')} Gmail connecté</b>${gm.email ? ` · ${esc(gm.email)}` : ''} · lu ${esc(when(gm.lastSync || now, now))}${gm.error ? ` · <span class="err">${esc(gm.error)}</span>` : ''}</p><p class="hint">Vos réponses écrites depuis Gmail et les réponses des clients arrivent dans leur devis, et le statut suit.</p><div class="btns"><form method="post" action="/atelier/gmail/sync"><button class="small">Actualiser</button></form><form method="post" action="/atelier/gmail/deconnexion"><button class="ghost small">Déconnecter</button></form></div></section>`
+    ? `<section class="card gmail"><p><b>${ico('mail')} Gmail connecté</b>${gm.email ? ` · ${esc(gm.email)}` : ''} · lu ${esc(when(gm.lastSync || now, now))}${gm.error ? ` · <span class="err">${esc(gm.error)}</span>` : ''}</p><p class="hint">Lu tout seul chaque minute : vos réponses écrites depuis Gmail et celles des clients arrivent dans leur devis, et le statut suit.</p><div class="btns"><form method="post" action="/atelier/gmail/sync"><button class="small">${ico('mail')} Lire Gmail maintenant</button></form><form method="post" action="/atelier/gmail/deconnexion"><button class="ghost small">Déconnecter</button></form></div></section>`
     : gm.unset
       ? ''
       : `<section class="card gmail"><p><b>${ico('mail')} Connecter votre Gmail</b></p><p class="hint">Pour que vos réponses envoyées depuis Gmail (et celles des clients) arrivent ici, et que le statut passe tout seul à « Devis envoyé ». Seuls les e-mails échangés avec vos clients en attente de devis sont lus.</p>${gm.unset ? '<p class="hint">Bientôt disponible : la connexion Gmail reste à activer côté serveur.</p>' : '<a class="btn small" href="/atelier/gmail/connexion">Connecter Gmail</a>'}</section>`;

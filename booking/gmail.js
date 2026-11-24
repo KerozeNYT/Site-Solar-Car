@@ -126,15 +126,22 @@ export function textOf(m) {
  */
 const MAX_OPEN = 10;
 const GROUP = 12;
-export async function gmailSync(env, now = Date.now(), { force = false } = {}) {
+export async function gmailSync(env, now = Date.now(), { force = false, maxOpen = MAX_OPEN, staleAfter = 60000 } = {}) {
   if (!gmailReady(env)) return { off: true };
   const g = (await db(env, 'setting/get', { key: 'gmail' })).value;
   if (!g?.refresh) return { off: true };
-  if (!force && g.lastSync && now - g.lastSync < 60000) return { skipped: true };
+  if (!force && g.lastSync && now - g.lastSync < staleAfter) return { skipped: true };
   await db(env, 'setting/set', { key: 'gmail', value: { ...g, lastSync: now } });
   const seen = new Set(Array.isArray(g.seen) ? g.seen : []);
   try {
-    const access = (await token(env, { grant_type: 'refresh_token', refresh_token: g.refresh })).access_token;
+    // the access token kept for its hour (one call to Google less each minute)
+    let access = g.access && g.accessUntil > now + 60000 ? g.access : '';
+    if (!access) {
+      const t = await token(env, { grant_type: 'refresh_token', refresh_token: g.refresh });
+      access = t.access_token;
+      g.access = access;
+      g.accessUntil = now + (Number(t.expires_in) || 3600) * 1000;
+    }
     const { requests } = await db(env, 'gmail/open', { now });
     // the clients (an address, its open quotes, the latest first)
     const byEmail = new Map();
@@ -166,7 +173,7 @@ export async function gmailSync(env, now = Date.now(), { force = false } = {}) {
         const list = await gget(access, `/messages?${new URLSearchParams({ q, maxResults: '40' })}`);
         for (const { id } of list.messages || []) {
           if (known.has(`gmail:${id}`) || seen.has(id)) continue;
-          if (opened >= MAX_OPEN) {
+          if (opened >= maxOpen) {
             more = true;
             break groups;
           }
@@ -195,7 +202,9 @@ export async function gmailSync(env, now = Date.now(), { force = false } = {}) {
     // a revoked access: shown in the space, to connect again; Cloudflare's limit of calls: tried
     // again on the next visit, without alarming anyone
     const limit = /too many subrequests/i.test(err.message);
-    await db(env, 'setting/set', { key: 'gmail', value: err.revoked ? null : { ...g, lastSync: now, seen: [...seen].slice(-1500), error: limit ? '' : err.message.slice(0, 200) } });
+    // (a refused access token: asked again next time)
+    const stale = /^Gmail 401/.test(err.message) ? { access: '', accessUntil: 0 } : {};
+    await db(env, 'setting/set', { key: 'gmail', value: err.revoked ? null : { ...g, ...stale, lastSync: now, seen: [...seen].slice(-1500), error: limit || stale.accessUntil === 0 ? '' : err.message.slice(0, 200) } });
     return { error: err.message };
   }
 }

@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 24 novembre 2026 — Gmail lu toutes les minutes, en arrière-plan
+
+- Gmail est lu toutes les minutes par le serveur, même application fermée : les réponses des clients et celles écrites depuis Gmail arrivent dans leur devis (et la notification part) sans rien ouvrir.
+- Les pages ne patientent plus pour Gmail (plus rapides) ; elles ne le lisent elles-mêmes que si la lecture automatique n’a pas eu lieu depuis 5 minutes.
+- Bouton « Lire Gmail maintenant » dans la carte Gmail de la page Devis.
+- Les liens d’acompte programmés partent toujours à l’heure pile (à :23).
+- Aucun coût : c’est compris dans l’offre gratuite de Cloudflare.
+
 ## 24 novembre 2026 — Relance de devis en un clic
 
 - Un devis envoyé sans nouvelles depuis 7 jours passe « À relancer » (le nombre dans le filtre et dans « À traiter »), et une notification le dit le matin (une fois par devis).

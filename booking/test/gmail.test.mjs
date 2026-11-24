@@ -159,6 +159,24 @@ test('many open quotes: Gmail searched twelve clients at a time, ten e-mails ope
   }
 });
 
+test('every minute, in the background: Gmail read (a few e-mails at a time), its access token kept for the hour', async () => {
+  const t0 = Date.now() + 400000;
+  put('bg1', { from: 'Client3 Test <client3@example.com>', to: CAR, labels: ['INBOX'], at: t0, msgid: '<bg1@example.com>', text: 'Toujours partant !' });
+  const before = tokens.length;
+  const jobs = [];
+  await worker.scheduled({ cron: '* * * * *', scheduledTime: t0 + 1000 }, env, { waitUntil: (p) => jobs.push(p) });
+  await Promise.all(jobs);
+  const q = (await db(env, 'quotes/list', {})).quotes.find((x) => x.email === 'client3@example.com');
+  assert.ok((await db(env, 'quote/get', { id: q.id })).messages.some((m) => m.text === 'Toujours partant !'));
+  // the next minute: no new token asked
+  const after = tokens.length;
+  jobs.length = 0;
+  await worker.scheduled({ cron: '* * * * *', scheduledTime: t0 + 61000 }, env, { waitUntil: (p) => jobs.push(p) });
+  await Promise.all(jobs);
+  assert.equal(tokens.length, after);
+  assert.ok(after - before <= 1);
+});
+
 test('the text of an e-mail: the HTML when there is no text part, the quoted lines left out', () => {
   assert.equal(textOf({ payload: { mimeType: 'text/html', body: { data: b64('<p>Bonjour<br>À jeudi &amp; merci</p><blockquote>x</blockquote>') } } }), 'Bonjour\nÀ jeudi & merci\nx');
   assert.equal(textOf({ snippet: 'Juste un extrait', payload: { mimeType: 'multipart/mixed', parts: [] } }), 'Juste un extrait');

@@ -887,7 +887,9 @@ export async function atelierReview(env, session, now) {
  * Stripe page made (24 h) and e-mailed to the client, the slot held as for any payment link; 24 h
  * after, unpaid: the slot freed (its blocks too) and the workshop told. Returns { sent, freed }.
  */
-export const PLANNED_CRON = '23 * * * *';
+/** every minute: Gmail read in the background (the quotes' e-mails); at :23 of each hour, the deposit
+ *  links planned (one trigger for both: Cloudflare allows few) */
+export const PLANNED_CRON = '* * * * *';
 export async function plannedDeposits(env, now) {
   const at = utcToZoned(now, R.timeZone);
   const { due, overdue } = await db(env, 'links/planned', { today: at.date, now });
@@ -1650,7 +1652,10 @@ export default {
     }
     // every hour: the deposit links due this morning sent, the ones unpaid 24 h after freed
     if (controller.cron === PLANNED_CRON) {
-      if (env.ATELIER) ctx.waitUntil(plannedDeposits(env, controller.scheduledTime).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
+      if (!env.ATELIER) return;
+      const t = controller.scheduledTime;
+      ctx.waitUntil(gmailSync(env, t, { force: true, maxOpen: 4 }).then((r) => r.imported && console.log('[gmail] minute', JSON.stringify(r))).catch((err) => console.error('[gmail] minute', err)));
+      if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
       return;
     }
     if (controller.cron === '0 16 * * *') {
