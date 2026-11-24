@@ -496,7 +496,11 @@ export async function sendQuoteMails(env, q) {
     attachments: q.files.map((f) => ({ filename: f.filename, content: f.content })),
   });
   const sent = { client: false };
-  if (env.MAIL_CLIENTS !== '1') return sent;
+  if (env.MAIL_CLIENTS !== '1' || q.ack === false) return sent;
+  // the acknowledgment never carries a link or a long text typed by the visitor (no relay for spam)
+  const hello = /^[\p{L}' -]{1,30}$/u.test(String(c.firstName || '').trim()) ? ` ${String(c.firstName).trim()}` : '';
+  const noLink = (v) => String(v || '').replace(/(https?:\/\/|www\.)\S+/gi, '…').replace(/\S+\.(com|net|org|io|ru|xyz|top|info|biz|link|click|shop)\b\S*/gi, '…');
+  const asked = request.map(([k, v]) => [k, noLink(v)]);
   try {
     await send(env, {
       to: [c.email],
@@ -504,14 +508,12 @@ export async function sendQuoteMails(env, q) {
       subject: clientSubject(q),
       html: shell(
         'Nous avons bien reçu votre demande',
-        `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#111">Bonjour ${esc(c.firstName)},<br>merci pour votre demande de devis. Nous l’étudions et revenons vers vous rapidement avec un devis détaillé, par e-mail ou par téléphone.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">${rows([...request.map(([k, v]) => [k, v ? para(v) : '']), ['Pièces jointes', esc(received)]])}</table>
-<p style="margin:18px 0 6px;font-size:13px;color:#6b6b6b">Votre message</p>
-<p style="margin:0;padding:12px 14px;background:#faf8f4;border-radius:10px;font-size:15px;line-height:1.5;color:#111">${para(q.message)}</p>
+        `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#111">Bonjour${esc(hello)},<br>merci pour votre demande de devis. Nous l’étudions et revenons vers vous rapidement avec un devis détaillé, par e-mail ou par téléphone.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">${rows([...asked.map(([k, v]) => [k, v ? para(v) : '']), ['Pièces jointes', esc(received)]])}</table>
 <p style="margin:18px 0 0;font-size:14px;line-height:1.5;color:#111">Une précision, une photo à ajouter ? Répondez simplement à cet e-mail. Pour une question urgente : <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${esc(B.phone)}</a>.</p>
 <p style="margin:18px 0 0;font-size:15px;line-height:1.5;color:#111">À très bientôt,<br><strong>${esc(B.name)}</strong></p>`
       ),
-      text: `Bonjour ${c.firstName},\n\nmerci pour votre demande de devis. Nous l’étudions et revenons vers vous rapidement avec un devis détaillé, par e-mail ou par téléphone.\n\n${plain([...request, ['Pièces jointes', received]])}\n\nVotre message :\n${q.message}\n\nUne précision, une photo à ajouter ? Répondez simplement à cet e-mail. Pour une question urgente : ${B.phone}.\n\nÀ très bientôt,\n${B.name}\n`,
+      text: `Bonjour${hello},\n\nmerci pour votre demande de devis. Nous l’étudions et revenons vers vous rapidement avec un devis détaillé, par e-mail ou par téléphone.\n\n${plain([...asked, ['Pièces jointes', received]])}\n\nUne précision, une photo à ajouter ? Répondez simplement à cet e-mail. Pour une question urgente : ${B.phone}.\n\nÀ très bientôt,\n${B.name}\n`,
     });
     sent.client = true;
   } catch (err) {
@@ -581,7 +583,7 @@ export async function notifyWorkshop(env, r, kind, x = {}) {
     .filter(Boolean);
   if (!to.length) return null;
   const files = x.files || [];
-  const open = `${serverUrl()}/atelier/devis/${r?.id}`;
+  const open = `${String(env.ATELIER_URL || 'https://atelier.solarcar37.fr').replace(/\/$/, '')}/atelier/devis/${r?.id}`;
   const button = (label) => `<p style="margin:18px 0 0"><a href="${esc(open)}" style="display:inline-block;background:#0b0c0f;color:#e9cd82;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px">${esc(label)}</a></p>`;
   if (kind === 'unknown') {
     const s = x.sender || {};

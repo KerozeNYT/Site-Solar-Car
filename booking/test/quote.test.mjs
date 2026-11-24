@@ -98,7 +98,8 @@ test('the same request sent again: « received », no second e-mail; a different
   assert.equal(mails.length, 0);
   assert.equal((await requests('petit')).length, 1);
   await send(request({ message: 'Et le pare-brise aussi ?' }));
-  assert.equal(mails.length, 2);
+  // (a second request the same day: to the workshop; the acknowledgment went out once already)
+  assert.equal(mails.length, 1);
   assert.equal((await requests('petit')).length, 2);
 });
 

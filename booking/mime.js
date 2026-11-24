@@ -53,6 +53,14 @@ export function decodeWords(value) {
 }
 
 /** headers of a part: lower-case name → list of values (unfolded, raw) */
+/** the first « Authentication-Results » or « ARC-Authentication-Results » of a header, in its order */
+function topAuth(text) {
+  for (const line of text.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) {
+    const m = line.match(/^(?:arc-)?authentication-results\s*:\s*(.*)$/i);
+    if (m) return m[1].trim();
+  }
+  return '';
+}
 function readHeaders(text) {
   const out = {};
   for (const line of text.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) {
@@ -225,6 +233,9 @@ export function parseMail(raw) {
     inReplyTo: idsOf(h['in-reply-to']?.[0]),
     references: idsOf((h.references || []).join(' ')),
     auth: [...(h['authentication-results'] || []), ...(h['arc-authentication-results'] || [])],
+    // the topmost authentication line: the one the receiving server (Cloudflare) wrote above the
+    // message; every other one may have been written by the sender himself
+    authTop: topAuth(cut < 0 ? all : all.slice(0, cut)),
     autoReply: /^(auto-|yes)/i.test(h['auto-submitted']?.[0] || '') || /^(bulk|junk|list|auto_reply)$/i.test(h.precedence?.[0] || '') || !!h['x-autoreply'] || !!h['x-autorespond'],
     text,
     html,

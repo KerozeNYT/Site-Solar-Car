@@ -208,6 +208,10 @@ const MAX_FILE = 1.9 * 1024 * 1024;
 /** bytes → a value for a BLOB column */
 const blob = (u8) => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
+/** sign-in: past 10 wrong codes in 24 hours, no code is sent nor checked until the day has passed
+ *  (a script guessing the 6 digits gets nowhere); the devices already signed in stay signed in */
+const LOGIN_FAILS = 10;
+const LOCKED = 'Trop de codes faux aujourd’hui : la connexion est bloquée 24 h par sécurité. Vos appareils déjà connectés restent connectés.';
 /** the workshop's own addresses: its replies (from its Gmail) are passed on to the client */
 const ownerAddresses = (env) =>
   String(env.ATELIER_EMAILS || env.NOTIFY_TO || '')
@@ -289,6 +293,10 @@ export class Atelier {
       if (!have.has(col)) x(`ALTER TABLE requests ADD COLUMN ${col} ${def}`);
     x(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL, at INTEGER NOT NULL, dir TEXT NOT NULL, via TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '[]', msgid TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS messages_request ON messages (request_id)');
+    // the workshop's devices signed in (each session one row: its browser, its place, revocable),
+    // and the sign-in events (a code asked, a wrong code, a sign-in, a lock), with where they came from
+    x(`CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, created INTEGER NOT NULL, last_seen INTEGER NOT NULL, label TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '', revoked INTEGER NOT NULL DEFAULT 0)`);
+    x(`CREATE TABLE IF NOT EXISTS login_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS messages_msgid ON messages (msgid)');
     x(`CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, data BLOB)`);
     x('CREATE INDEX IF NOT EXISTS files_request ON files (request_id)');
@@ -945,7 +953,11 @@ export class Atelier {
     const subject = quoteSubject({ id: requestId, vehicle: clip(customer.vehicle, 80), services });
     this.run('UPDATE requests SET token = ?, subject = ?, status = ?, status_at = ? WHERE id = ?', hex(16), subject, 'nouveau', now, requestId);
     this.addMessage(requestId, { at: now, dir: 'in', via: 'site', text: stored, files: files.map((f) => ({ filename: f.filename, type: f.type, bytes: bytesOf(f.content) })) });
-    const q = { id: requestId, at: now, c: customer, vehicle: customer.vehicle, services, wish, code, source: customer.source, message, files };
+    // the acknowledgment to the visitor: once a day for an address, and none at all past 30 requests
+    // in an hour (a script sending the form with other people's addresses gets nothing out)
+    const mine = this.one('SELECT COUNT(*) AS n FROM requests r JOIN clients c ON c.id = r.client_id WHERE c.email = ? AND r.at > ? AND r.id <> ?', email.toLowerCase(), now - DAY, requestId).n;
+    const hour = this.one('SELECT COUNT(*) AS n FROM requests WHERE at > ?', now - 3600000).n;
+    const q = { id: requestId, at: now, c: customer, vehicle: customer.vehicle, services, wish, code, source: customer.source, message, files, ack: !mine && hour <= 30 };
     try {
       let sent;
       try {
@@ -966,6 +978,10 @@ export class Atelier {
 
   // ---------------------------------------------------------------- the discussions
   /** the request with its client */
+  /** the wrong sign-in codes typed in the last 24 hours (every code together) */
+  loginFails(now) {
+    return this.one('SELECT COALESCE(SUM(attempts), 0) AS n FROM logins WHERE created > ?', now - DAY).n;
+  }
   request(id) {
     return this.one('SELECT r.*, c.first, c.last, c.email, c.phone, c.company AS client_company, c.ctype AS client_type FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.id = ?', Number(id) || 0);
   }
@@ -1223,14 +1239,16 @@ export class Atelier {
     return last ? this.request(last.id) : null;
   }
 
-  /** POST mail/in (x-now, x-mail-from, x-auth; the raw e-mail): a reply to a quote discussion.
+  /** POST mail/in (x-now, x-mail-from; the raw e-mail): a reply to a quote discussion.
    *  From the workshop's Gmail: passed on to the client (« Devis envoyé »). From the client: kept,
    *  and told to the workshop by e-mail. { ok } or { ok: false, reject } (the sender is told) */
   async mailIn(req) {
     const now = Number(req.headers.get('x-now')) || Date.now();
     const m = parseMail(new Uint8Array(await req.arrayBuffer()));
     const from = m.from || String(req.headers.get('x-mail-from') || '').toLowerCase();
-    const auth = [...m.auth, ...decodeURIComponent(req.headers.get('x-auth') || '').split('\n')].filter(Boolean);
+    // only the verdict Cloudflare wrote on top of the message (« mx.cloudflare.net »): a header the
+    // sender wrote himself (a forged « dkim=pass ») is never believed
+    const auth = /^(i=\d+\s*;\s*)?mx\.cloudflare\.net\b/i.test(m.authTop || '') ? [m.authTop] : [];
     // never machines (out-of-office, bounces), never this site's own addresses: no loop
     if (m.autoReply || !from || /@(.+\.)?solarcar37\.fr$/i.test(from) || /^(mailer-daemon|postmaster|no-?reply)/i.test(from)) return { ok: true, ignored: 'auto' };
     const owner = ownerAddresses(this.env).includes(from);
@@ -1885,18 +1903,54 @@ export class Atelier {
       }
       // ------------------------------------------------ sign-in codes
       case 'login/new': {
+        if (this.loginFails(now) >= LOGIN_FAILS) return { ok: false, error: LOCKED };
         const recent = this.one('SELECT COUNT(*) AS n FROM logins WHERE created > ?', now - 3600000).n;
         if (recent >= 6) return { ok: false, error: 'Trop de codes demandés : réessayez dans une heure.' };
         this.run('INSERT INTO logins (hash, created, expires) VALUES (?, ?, ?)', String(b.hash), now, now + 10 * 60000);
         return { ok: true };
       }
+      // ------------------------------------------------ the devices signed in, the sign-in events
+      case 'device/add': {
+        const id = hex(16);
+        const seen = this.one('SELECT COUNT(*) AS n FROM devices WHERE label = ?', clip(b.label, 80)).n;
+        this.run('INSERT INTO devices (id, created, last_seen, label, ua, ip, place) VALUES (?, ?, ?, ?, ?, ?, ?)', id, now, now, clip(b.label, 80), clip(b.ua, 300), clip(b.ip, 64), clip(b.place, 120));
+        return { id, known: seen > 0 };
+      }
+      case 'device/check': {
+        const d = this.one('SELECT id, revoked, last_seen FROM devices WHERE id = ?', String(b.id || ''));
+        if (!d || d.revoked) return { ok: false };
+        if (now - d.last_seen > 5 * 60000) this.run('UPDATE devices SET last_seen = ?, ip = COALESCE(NULLIF(?, \'\'), ip), place = COALESCE(NULLIF(?, \'\'), place) WHERE id = ?', now, clip(b.ip, 64), clip(b.place, 120), d.id);
+        return { ok: true };
+      }
+      case 'device/list':
+        return {
+          devices: this.all('SELECT * FROM devices WHERE revoked = 0 AND last_seen > ? ORDER BY last_seen DESC', now - 31 * DAY),
+          events: this.all('SELECT * FROM login_events ORDER BY at DESC, id DESC LIMIT 40'),
+          fails: this.loginFails(now),
+        };
+      case 'device/revoke': {
+        if (b.all) this.run('UPDATE devices SET revoked = 1 WHERE id <> ?', String(b.keep || ''));
+        else this.run('UPDATE devices SET revoked = 1 WHERE id = ?', String(b.id || ''));
+        return { ok: true };
+      }
+      case 'login/event': {
+        this.run('INSERT INTO login_events (at, kind, label, ip, place, device) VALUES (?, ?, ?, ?, ?, ?)', now, clip(b.kind, 20), clip(b.label, 80), clip(b.ip, 64), clip(b.place, 120), clip(b.device, 40));
+        this.run('DELETE FROM login_events WHERE at < ?', now - 180 * DAY);
+        // the alerts by e-mail, a few: the first wrong code of a quarter of an hour from an address
+        // (then the push only)
+        const wrongBefore = b.kind === 'faux' ? this.one("SELECT COUNT(*) AS n FROM login_events WHERE kind = 'faux' AND ip = ? AND at > ? AND id < last_insert_rowid()", clip(b.ip, 64), now - 15 * 60000).n : 0;
+        return { ok: true, mail: b.kind !== 'faux' || wrongBefore === 0 };
+      }
       case 'login/check': {
         const r = this.one('SELECT * FROM logins WHERE used = 0 AND expires > ? ORDER BY created DESC LIMIT 1', now);
         if (!r) return { ok: false, error: 'Code expiré : demandez-en un nouveau.' };
+        const fails = this.loginFails(now);
+        if (fails >= LOGIN_FAILS) return { ok: false, error: LOCKED };
         if (r.attempts >= 5) return { ok: false, error: 'Trop d’essais : demandez un nouveau code.' };
         if (r.hash !== String(b.hash)) {
           this.run('UPDATE logins SET attempts = attempts + 1 WHERE id = ?', r.id);
-          return { ok: false, error: 'Code incorrect.' };
+          // the tenth wrong code of the day: locked, and the workshop told (once)
+          return fails + 1 >= LOGIN_FAILS ? { ok: false, error: LOCKED, alert: true } : { ok: false, error: 'Code incorrect.' };
         }
         this.run('UPDATE logins SET used = 1 WHERE id = ?', r.id);
         this.run('DELETE FROM logins WHERE created < ?', now - 7 * DAY);

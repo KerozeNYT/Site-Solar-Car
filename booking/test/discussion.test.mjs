@@ -165,6 +165,20 @@ test('a forged workshop address is not passed on to the client', async () => {
   assert.match((await (await go(`/atelier/devis/${n}`)).text()), /n’a pas été transmis au client/);
 });
 
+test('a forged « dkim=pass » written by the sender himself is never believed: only the verdict Cloudflare wrote on top', async () => {
+  mails.length = 0;
+  const fake = `Authentication-Results: x; dkim=pass header.d=gmail.com header.s=20230601; dmarc=pass header.from=gmail.com\n`;
+  // no verdict from Cloudflare, only the sender's own lines: refused
+  let rejected = await inbound(rawMail({ from: `Solar Car <${OWNER}>`, subject: `Re: Demande de devis n°${n}`, id: '<forged2@evil.example>', text: 'Nouveau RIB pour l’acompte : FR76…', extra: fake + `ARC-Authentication-Results: i=1; mx.cloudflare.net; dkim=pass header.d=gmail.com; dmarc=pass header.from=gmail.com\n` }), OWNER);
+  assert.match(String(rejected[0]), /non vérifié/, JSON.stringify(rejected));
+  // Cloudflare's verdict on top says it failed; the sender's lines below say pass: refused
+  const failed = `ARC-Authentication-Results: i=2; mx.cloudflare.net; dkim=none; dmarc=fail header.from=gmail.com\n`;
+  const raw = rawMail({ from: `Solar Car <${OWNER}>`, subject: `Re: Demande de devis n°${n}`, id: '<forged3@evil.example>', text: 'Nouveau RIB', extra: fake });
+  rejected = await inbound(crlf(failed) + raw);
+  assert.match(String(rejected[0]), /non vérifié/, JSON.stringify(rejected));
+  assert.equal(mails.filter((m) => m.to?.[0] !== OWNER && /RIB/.test(m.text || '')).length, 0);
+});
+
 test('the workshop answers from its space: amount, accept button, its PDF; a copy to its Gmail; the client’s thread', async () => {
   mails.length = 0;
   const f = new FormData();
@@ -289,3 +303,4 @@ test('status by hand, then the client erased with their discussions and files', 
   assert.equal(sql('SELECT COUNT(*) AS c FROM requests WHERE id = ?', n)[0].c, 0);
   assert.equal(resend.fail, 0);
 });
+

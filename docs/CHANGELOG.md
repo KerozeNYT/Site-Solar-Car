@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 24 novembre 2026 — Sécurité de l’espace atelier
+
+- Chaque connexion est un appareil enregistré : page « Sécurité » (Plus d’outils) avec les appareils connectés (appareil, navigateur, lieu approximatif, opérateur, adresse IP, connecté le, actif il y a…), « Déconnecter » un appareil ou tous les autres ; « Se déconnecter » met vraiment fin à la session (même cookie copié). Après cette mise à jour, chaque appareil se reconnecte une fois.
+- Alertes : l’e-mail du code dit qui l’a demandé (appareil, lieu, IP, heure) ; nouvel appareil connecté → e-mail + notification ; code faux → notification (et e-mail au premier essai d’une adresse IP par quart d’heure) ; connexion d’un appareil connu → notification.
+- Plus de 10 codes faux en 24 h : la connexion est bloquée 24 h (aucun code envoyé ni vérifié), alerte envoyée ; les appareils déjà connectés le restent.
+- Relais Gmail : seul le verdict d’authentification écrit par Cloudflare en tête du message compte ; un « dkim=pass » écrit par l’expéditeur lui-même n’est jamais cru (un faux e-mail « de l’atelier » ne part jamais au client).
+- Formulaire de devis du site : l’accusé de réception ne reprend plus le texte ni les liens du visiteur, un seul par adresse et par jour, aucun au-delà de 30 demandes en une heure.
+- L’espace atelier ne répond que sur atelier.solarcar37.fr (l’adresse technique workers.dev y renvoie) ; HTTPS imposé (HSTS).
+
 ## 24 novembre 2026 — Message des devis dans le style de Nicolas, mots importants en gras
 
 - Le message prérempli du devis suit le style de Nicolas : « Bonjour Monsieur Martin, Merci pour votre message et votre demande concernant votre Mini Countryman de 2023. Pour la pose de film teinté sur l’ensemble de la partie arrière… le tarif est de 280 € TTC. » ; « nous » ; plus de puces ; chaque prestation dans ses mots avec son prix (feux, phares, covering, déchromage, detailing, ciel étoilé, pare-brise, ligne libre) ; total si plusieurs ; film nano-céramique, choix de la teinte, forfait complet proposé quand seul l’arrière est demandé, « Nos films sont garantis à vie. » ; temps à l’atelier ; acompte et réservation en ligne ; « Bien cordialement », Nicolas MALAGA, SOLAR CAR 37, téléphone.

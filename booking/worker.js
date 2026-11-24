@@ -1238,11 +1238,7 @@ async function quoteMail(message, env) {
   if (!env.ATELIER) return message.setReject('Adresse indisponible.');
   if (message.rawSize > 25 * 1024 * 1024) return message.setReject('Message trop volumineux : 25 Mo au plus.');
   const raw = await new Response(message.raw).arrayBuffer();
-  const auth = ['authentication-results', 'arc-authentication-results']
-    .map((k) => message.headers.get(k))
-    .filter(Boolean)
-    .join('\n');
-  const res = await env.ATELIER.get(env.ATELIER.idFromName('solarcar37')).fetch('https://atelier/mail/in', { method: 'POST', headers: { 'x-now': String(Date.now()), 'x-mail-from': message.from || '', 'x-auth': encodeURIComponent(auth) }, body: raw });
+  const res = await env.ATELIER.get(env.ATELIER.idFromName('solarcar37')).fetch('https://atelier/mail/in', { method: 'POST', headers: { 'x-now': String(Date.now()), 'x-mail-from': message.from || '' }, body: raw });
   const out = res.ok ? await res.json() : { ok: false, reject: 'Erreur temporaire : réessayez plus tard.' };
   if (!out.ok && out.reject) message.setReject(out.reject);
   if (out.relayed === 'workshop') await notify(env, { title: `Message de ${out.who}`, body: out.text || 'Pièce jointe', url: `/atelier/devis/${out.n}`, tag: `devis-${out.n}` });
@@ -1691,7 +1687,15 @@ export default {
       // a quote accepted online: the client chooses its slot and pays the deposit
       if (url.pathname === '/api/devis/creneaux' && req.method === 'GET') return await quoteSlots(req, env, url, now);
       if (url.pathname === '/api/devis/reserver' && req.method === 'POST') return await quoteBook(req, env, now);
-      if (url.pathname === '/atelier' || url.pathname.startsWith('/atelier/')) return await atelier(req, env, url, now);
+      if (url.pathname === '/atelier' || url.pathname.startsWith('/atelier/')) {
+        // the workshop's space lives on its own address only (its protections are set there): from
+        // the technical address (workers.dev), a GET goes there, anything else is refused
+        if (url.hostname.endsWith('.workers.dev')) {
+          if (req.method !== 'GET') return new Response('Utilisez https://atelier.solarcar37.fr', { status: 403 });
+          return Response.redirect(`https://atelier.solarcar37.fr${url.pathname}${url.search}`, 301);
+        }
+        return await atelier(req, env, url, now);
+      }
       // the partners' own space (booking/pro-space.js)
       if (url.pathname === '/pro' || url.pathname.startsWith('/pro/')) return await proSpace(req, env, url, now);
       // atelier.solarcar37.fr: the workshop's space only (its address bar shows /atelier…)

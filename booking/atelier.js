@@ -64,6 +64,8 @@ const HEADERS = {
   // forms, which the origin check below would refuse
   'referrer-policy': 'same-origin',
   'x-content-type-options': 'nosniff',
+  // always HTTPS for this address, even typed without it (a hostile Wi-Fi cannot show a fake page)
+  'strict-transport-security': 'max-age=31536000',
   // one script, from this server (booking/atelier-look.js): the garage, the live updates
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://recherche-entreprises.api.gouv.fr; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
@@ -87,14 +89,58 @@ function same(a, b) {
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
+/** the session of this browser: its device (signed in the cookie), still allowed in the database
+ *  (« Déconnecter » on the security page ends it at once); the device's id, or '' */
 async function sessionOk(req, env, now) {
-  const m = (req.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d+)\\.([0-9a-f]{64})`));
-  if (!m || Number(m[1]) < now) return false;
-  return same(m[2], await hmac(env.ATELIER_SECRET, `session:${m[1]}`));
+  const m = (req.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d+)\\.([0-9a-f]{32})\\.([0-9a-f]{64})`));
+  if (!m || Number(m[1]) < now) return '';
+  if (!same(m[3], await hmac(env.ATELIER_SECRET, `session:${m[1]}:${m[2]}`))) return '';
+  const who = visitor(req);
+  return (await db(env, 'device/check', { id: m[2], now, ip: who.ip, place: who.place })).ok ? m[2] : '';
 }
-async function sessionCookie(env, now) {
+async function sessionCookie(env, now, device) {
   const exp = now + SESSION_DAYS * DAY;
-  return `${COOKIE}=${exp}.${await hmac(env.ATELIER_SECRET, `session:${exp}`)}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Strict`;
+  return `${COOKIE}=${exp}.${device}.${await hmac(env.ATELIER_SECRET, `session:${exp}:${device}`)}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Strict`;
+}
+/** who is at the door: the device (« iPhone · Safari »), the place and the operator (Cloudflare's
+ *  guess from the address, approximate), the IP address */
+function uaLabel(ua) {
+  const u = String(ua || '');
+  const os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Android (téléphone)' : 'Android (tablette)') : /Windows/.test(u) ? 'Windows' : /Macintosh|Mac OS X/.test(u) ? 'Mac' : /CrOS/.test(u) ? 'Chromebook' : /Linux/.test(u) ? 'Linux' : 'Appareil inconnu';
+  const br = /curl|python|wget|node-fetch|undici|Go-http|okhttp|java\//i.test(u) || !u ? 'programme automatique' : /EdgA?\/|EdgiOS/.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /OPR\/|Opera/.test(u) ? 'Opera' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'navigateur inconnu';
+  return `${os} · ${br}`;
+}
+function visitor(req) {
+  const cf = req.cf || {};
+  const where = [cf.city, cf.region, cf.country].filter(Boolean).join(', ');
+  return {
+    ip: req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || '',
+    place: [where, cf.asOrganization].filter(Boolean).join(' · '),
+    label: uaLabel(req.headers.get('user-agent')),
+    ua: String(req.headers.get('user-agent') || '').slice(0, 300),
+  };
+}
+const whenLong = (ms) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: R.timeZone }).format(new Date(ms)).replace(':', ' h ');
+/** the facts of an attempt, for an alert: device, place, operator, IP, time */
+const visitorRows = (who, now) => [
+  ['Appareil', who.label],
+  ['Lieu (approximatif)', who.place || 'inconnu'],
+  ['Adresse IP', who.ip || 'inconnue'],
+  ['Heure', whenLong(now)],
+];
+/** an alert about the space: a push to the phones, an e-mail to the workshop (unless told not to) */
+async function securityAlert(env, now, { title, lead, who, mail = true }) {
+  await notify(env, { title, body: `${who.label} — ${who.place || 'lieu inconnu'} — IP ${who.ip || '?'}`, url: '/atelier/securite', tag: `secu-${now}` }, now).catch(() => {});
+  const to = (env.ATELIER_EMAILS || env.NOTIFY_TO || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (!mail || !to.length || !env.RESEND_API_KEY) return;
+  const rows = visitorRows(who, now);
+  const url = `${String(env.ATELIER_URL || 'https://atelier.solarcar37.fr').replace(/\/$/, '')}/atelier/securite`;
+  await send(env, {
+    to,
+    subject: title,
+    html: mailShell(title, `<p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:#111">${esc(lead)}</p><table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 16px">${rows.map(([k, v]) => `<tr><td style="padding:4px 14px 4px 0;color:#6b6b6b;white-space:nowrap">${esc(k)}</td><td style="padding:4px 0;color:#111"><b>${esc(v)}</b></td></tr>`).join('')}</table><p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#111">Ce n’est pas vous ? Personne ne peut entrer sans le code envoyé à cette adresse : ne le donnez à personne. Depuis la page Sécurité, vous voyez les appareils connectés et vous pouvez les déconnecter.</p><p style="margin:0"><a href="${esc(url)}" style="display:inline-block;background:#0b0c0f;color:#e9cd82;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px">Ouvrir la page Sécurité</a></p>`),
+    text: `${lead}\n\n${rows.map(([k, v]) => `${k} : ${v}`).join('\n')}\n\nCe n’est pas vous ? Personne ne peut entrer sans le code envoyé à cette adresse. Page Sécurité : ${url}\n`,
+  }).catch((err) => console.error('[secu] alert', err.message));
 }
 const redirect = (to, extra = {}) => new Response(null, { status: 303, headers: { location: to, 'cache-control': 'no-store', ...extra } });
 /** back to a page with its message (?ok=, ?err=), before its anchor (#cadeaux) */
@@ -171,7 +217,7 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
-const UNDER_PLUS = new Set(['/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set(['/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -249,16 +295,19 @@ ${
   );
 }
 
-async function sendLoginCode(env, now) {
+async function sendLoginCode(env, now, who = { label: '', place: '', ip: '' }) {
   const to = (env.ATELIER_EMAILS || env.NOTIFY_TO || '').split(',').map((x) => x.trim()).filter(Boolean);
   if (!to.length || !env.RESEND_API_KEY) return { ok: false, error: 'Envoi d’e-mail non configuré.' };
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
   const r = await db(env, 'login/new', { now, hash: await hmac(env.ATELIER_SECRET, `login:${code}`) });
+  await db(env, 'login/event', { now, kind: r.ok ? 'code' : 'refus', ...who }).catch(() => {});
   if (!r.ok) return r;
+  // the code's e-mail says who asked for it: it is the alert of an attempt too
+  const asker = `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:13px;margin:0 0 14px">${visitorRows(who, now).map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#6b6b6b;white-space:nowrap">${esc(k)}</td><td style="padding:3px 0;color:#111">${esc(v)}</td></tr>`).join('')}</table><p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#6b6b6b">Demandé depuis cet appareil. Ce n’est pas vous ? Ne donnez ce code à personne : sans lui, personne n’entre.</p>`;
   await send(env, {
     to,
     subject: `Code de connexion à l’espace atelier : ${code}`,
-    html: mailShell('Connexion à l’espace atelier', `<p style="margin:0 0 12px;font-size:15px;color:#111">Votre code, valable 10 minutes :</p><p style="margin:0 0 16px;font:800 32px/1.2 'Courier New',monospace;letter-spacing:.2em;color:#111">${code}</p><p style="margin:0;font-size:13px;color:#6b6b6b">Vous n’avez pas demandé ce code ? Ignorez cet e-mail : personne ne peut se connecter sans lui.</p>`),
+    html: mailShell('Connexion à l’espace atelier', `<p style="margin:0 0 12px;font-size:15px;color:#111">Votre code, valable 10 minutes :</p><p style="margin:0 0 16px;font:800 32px/1.2 'Courier New',monospace;letter-spacing:.2em;color:#111">${code}</p>${asker}<p style="margin:0;font-size:13px;color:#6b6b6b">Vous n’avez pas demandé ce code ? Ignorez cet e-mail : personne ne peut se connecter sans lui.</p>`),
   });
   return { ok: true };
 }
@@ -292,17 +341,33 @@ export async function atelier(req, env, url, now) {
 
   if (path === '/atelier/connexion' && req.method === 'GET') return loginPage(url, url.searchParams.has('envoye'));
   if (path === '/atelier/connexion/code' && req.method === 'POST') {
-    const r = await sendLoginCode(env, now).catch((err) => ({ ok: false, error: `Envoi impossible : ${err.message}` }));
+    const r = await sendLoginCode(env, now, visitor(req)).catch((err) => ({ ok: false, error: `Envoi impossible : ${err.message}` }));
     return r.ok ? back('/atelier/connexion', { envoye: '1' }) : back('/atelier/connexion', { err: r.error });
   }
   if (path === '/atelier/connexion' && req.method === 'POST') {
     const f = await req.formData();
     const code = String(f.get('code') || '').replace(/\D/g, '');
     const r = code.length === 6 ? await db(env, 'login/check', { now, hash: await hmac(env.ATELIER_SECRET, `login:${code}`) }) : { ok: false, error: 'Le code fait 6 chiffres.' };
-    if (!r.ok) return back('/atelier/connexion', { envoye: '1', err: r.error });
-    return redirect('/atelier', { 'set-cookie': await sessionCookie(env, now) });
+    const who = visitor(req);
+    if (!r.ok) {
+      if (code.length === 6 && r.error !== 'Code expiré : demandez-en un nouveau.') {
+        const kind = r.alert ? 'blocage' : r.error === 'Code incorrect.' ? 'faux' : 'refus';
+        const ev = await db(env, 'login/event', { now, kind, ...who }).catch(() => ({ mail: false }));
+        if (kind === 'blocage') await securityAlert(env, now, { title: 'Connexion à l’espace atelier bloquée 24 h', lead: '10 codes faux ont été tapés aujourd’hui : la connexion est bloquée pendant 24 h par sécurité. Vos appareils déjà connectés restent connectés. Le dernier essai venait de :', who });
+        else if (kind === 'faux') await securityAlert(env, now, { title: 'Code faux tapé sur l’espace atelier', lead: 'Quelqu’un vient de taper un code faux sur la page de connexion de l’espace atelier, depuis :', who, mail: ev.mail });
+      }
+      return back('/atelier/connexion', { envoye: '1', err: r.error });
+    }
+    const dev = await db(env, 'device/add', { now, ...who });
+    await db(env, 'login/event', { now, kind: 'connexion', device: dev.id, ...who }).catch(() => {});
+    await securityAlert(env, now, dev.known ? { title: 'Connexion à l’espace atelier', lead: 'Une connexion à l’espace atelier vient d’avoir lieu, depuis un appareil déjà connu :', who, mail: false } : { title: `Nouvel appareil connecté à l’espace atelier : ${who.label}`, lead: 'Un nouvel appareil vient de se connecter à l’espace atelier :', who });
+    return redirect('/atelier', { 'set-cookie': await sessionCookie(env, now, dev.id) });
   }
-  if (path === '/atelier/deconnexion') return redirect('/atelier/connexion', { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict` });
+  if (path === '/atelier/deconnexion') {
+    const m = (req.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d+)\\.([0-9a-f]{32})\\.([0-9a-f]{64})`));
+    if (m && same(m[3], await hmac(env.ATELIER_SECRET, `session:${m[1]}:${m[2]}`))) await db(env, 'device/revoke', { id: m[2] });
+    return redirect('/atelier/connexion', { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict` });
+  }
 
   // Google's answer to « Connecter Gmail »: checked by its signed state (the browser comes back from
   // Google without the session cookie, kept « Strict »), then a page that goes on to the space
@@ -313,7 +378,8 @@ export async function atelier(req, env, url, now) {
   }
 
   // (the live updates are told plainly: the page then says « Session expirée »)
-  if (!(await sessionOk(req, env, now))) return req.method === 'GET' && path !== '/atelier/live' ? redirect('/atelier/connexion') : new Response('Session expirée : reconnectez-vous.', { status: 401, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  const device = await sessionOk(req, env, now);
+  if (!device) return req.method === 'GET' && path !== '/atelier/live' ? redirect('/atelier/connexion') : new Response('Session expirée : reconnectez-vous.', { status: 401, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
 
   // Gmail: connect (a link: a form could not lead to Google, the pages only post to themselves),
   // read now, forget
@@ -422,6 +488,15 @@ export async function atelier(req, env, url, now) {
   if (fm && req.method === 'GET') return fileGet(env, Number(fm[1]));
   if (path === '/atelier' && req.method === 'GET') return home(env, url, now);
   if (path === '/atelier/plus' && req.method === 'GET') return morePage(env, url, now);
+  // who is signed in, where from; the sign-in attempts; « Déconnecter »
+  if (path === '/atelier/securite' && req.method === 'GET') return securityPage(env, url, now, device);
+  if (path === '/atelier/securite' && req.method === 'POST') {
+    const f = await req.formData();
+    const id = String(f.get('appareil') || '');
+    if (f.get('tous') === '1') await db(env, 'device/revoke', { all: true, keep: device });
+    else if (/^[0-9a-f]{32}$/.test(id) && id !== device) await db(env, 'device/revoke', { id });
+    return back('/atelier/securite', { ok: f.get('tous') === '1' ? 'Tous les autres appareils sont déconnectés.' : 'Appareil déconnecté.' });
+  }
   if (path === '/atelier/stripe' && req.method === 'GET') return stripePage(env, url, now);
   // the social networks: the calendar (Metricool), what to film today, the ideas, the settings
   if (path === '/atelier/reseaux' && req.method === 'GET') return socialPage(env, url, now);
@@ -1690,6 +1765,22 @@ ${monthHtml}
 }
 
 // ---------------------------------------------------------------- Plus (the other places, the settings)
+/** « Sécurité »: the devices signed in (this one, the others: « Déconnecter »), the last sign-in
+ *  attempts with where they came from, the wrong codes of the day */
+const EVENT = { code: ['Code demandé', 'var(--blue)'], faux: ['Code faux', 'var(--amber)'], blocage: ['Connexion bloquée', 'var(--err)'], refus: ['Refusé', 'var(--dim)'], connexion: ['Connexion', 'var(--ok)'] };
+async function securityPage(env, url, now, device) {
+  const r = await db(env, 'device/list', { now });
+  const dev = (d) => `<li class="secu__d"><div><b>${esc(d.label || 'Appareil')}</b>${d.id === device ? ' <span class="tag tag--ok">cet appareil</span>' : ''}<span class="dim">${esc(d.place || 'lieu inconnu')} · IP ${esc(d.ip || '?')}</span><span class="dim">Connecté le ${esc(whenLong(d.created))} · actif ${esc(when(d.last_seen, now))}</span></div>${d.id === device ? '' : `<form method="post" action="/atelier/securite"><input type="hidden" name="appareil" value="${esc(d.id)}"><button class="small ghost danger" data-confirm="Déconnecter cet appareil ?">Déconnecter</button></form>`}</li>`;
+  const ev = (e) => `<li class="secu__e" style="--c:${EVENT[e.kind]?.[1] || 'var(--dim)'}"><i></i><div><b>${esc(EVENT[e.kind]?.[0] || e.kind)}</b> <span class="dim">${esc(whenLong(e.at))}</span><span class="dim">${esc([e.label, e.place, e.ip && `IP ${e.ip}`].filter(Boolean).join(' · '))}</span></div></li>`;
+  const others = r.devices.filter((d) => d.id !== device).length;
+  const body = `<h1>Sécu<em>rité</em></h1><p class="lead">Qui est connecté à l’espace atelier, et d’où. À chaque nouvel appareil, à chaque code faux, vous recevez une alerte (notification et e-mail).</p>
+${r.fails ? `<p class="msg ${r.fails >= 10 ? 'msg--err' : 'msg--warn'}">${ico('bolt')} ${r.fails} code${r.fails > 1 ? 's' : ''} faux en 24 h${r.fails >= 10 ? ' : la connexion est bloquée jusqu’à demain (vos appareils connectés le restent).' : ' (blocage à 10).'}</p>` : ''}
+<section class="card"><h2>${ico('user')} Appareils connectés <span class="dim">(${r.devices.length})</span></h2><ul class="secu">${r.devices.map(dev).join('') || '<li class="empty">Aucun.</li>'}</ul>${others ? `<form method="post" action="/atelier/securite" style="margin-top:12px"><input type="hidden" name="tous" value="1"><button class="small danger" data-confirm="Déconnecter tous les autres appareils ? Ils devront redemander un code.">Déconnecter tous les autres appareils</button></form>` : ''}<p class="hint" style="margin:10px 0 0">Le lieu et l’opérateur sont devinés à partir de l’adresse IP : approximatifs (un téléphone en 4G peut apparaître à Paris).</p></section>
+<section class="card"><h2>${ico('clock')} Dernières tentatives</h2><ul class="secu">${r.events.map(ev).join('') || '<li class="empty">Rien pour le moment.</li>'}</ul></section>
+<section class="card"><h2>${ico('check')} Les bons réflexes</h2><ul class="hint" style="margin:0;padding-left:18px;line-height:1.6"><li>Le code de connexion arrive sur ${esc((env.ATELIER_EMAILS || env.NOTIFY_TO || '').split(',')[0] || 'votre boîte')} : protégez cette boîte avec la validation en deux étapes (application ou clé, pas le SMS).</li><li>Un téléphone perdu : « Déconnecter » ici, tout de suite.</li><li>Un verrouillage (code, Face ID) sur chaque appareil connecté : une connexion dure 30 jours.</li></ul></section>`;
+  return page('Sécurité', '/atelier/securite', body, url, { now });
+}
+
 async function morePage(env, url, now) {
   const [{ delays: d }, keys, { subs }] = await Promise.all([db(env, 'quotes/delays', { now }), vapidKeys(env), db(env, 'push/list')]);
   const tile = (href, icon, title, text) => `<a class="tile" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><span>${esc(text)}</span></span></a>`;
@@ -1713,6 +1804,7 @@ ${group('Visibilité', [
 ])}
 ${group('Outils', [
   tile('/atelier/agenda', 'cal', 'Agenda', 'La semaine et le mois en couleurs'),
+  tile('/atelier/securite', 'bolt', 'Sécurité', 'Appareils connectés, tentatives de connexion, alertes'),
   tile('/atelier/ecran', 'screen', 'Tableau de bord', 'La journée d’un coup d’œil, sur l’écran du bureau'),
   tile('/atelier/clients.csv', 'download', 'Exporter les clients', 'Un fichier pour Excel'),
   tile('/atelier/deconnexion', 'out', 'Se déconnecter', 'Sur cet appareil'),

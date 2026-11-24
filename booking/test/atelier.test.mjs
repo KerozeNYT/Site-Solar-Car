@@ -257,3 +257,40 @@ test('the online agenda reaches about six months ahead; the deposit not refunded
   assert.match(R.lateRule, /Ça arrive à tout le monde : passez-nous simplement un coup de fil ou un message, et on s’organise\. Sans nouvelles de votre part au-delà de 15 minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous, et l’acompte sera conservé\./);
   assert.deepEqual([R.moveHours, R.lateMinutes], [72, 15]);
 });
+
+test('security: who asks a code (device, place, IP in its e-mail), a new device told, a wrong code told; « Sécurité » lists the devices and disconnects them; 10 wrong codes lock the sign-in', async () => {
+  const ua = { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', 'cf-connecting-ip': '203.0.113.7' };
+  mails.length = 0;
+  await go('/atelier/connexion/code', { method: 'POST', headers: { ...ua, cookie: '' } });
+  const codeMail = mails.at(-1);
+  assert.match(codeMail.html, /iPhone · Safari/);
+  assert.match(codeMail.html, /203\.0\.113\.7/);
+  const code = codeMail.subject.match(/(\d{6})$/)[1];
+  // a wrong code first: told (e-mail with where it came from)
+  await go('/atelier/connexion', { method: 'POST', form: { code: code === '000000' ? '111111' : '000000' }, headers: { ...ua, cookie: '' } });
+  assert.ok(mails.some((m) => m.subject === 'Code faux tapé sur l’espace atelier' && /203\.0\.113\.7/.test(m.text)));
+  // signed in from a new device: told
+  const ok = await go('/atelier/connexion', { method: 'POST', form: { code }, headers: { ...ua, cookie: '' } });
+  const phone = ok.headers.get('set-cookie').split(';')[0];
+  assert.ok(mails.some((m) => m.subject === 'Nouvel appareil connecté à l’espace atelier : iPhone · Safari'));
+  const page = await (await go('/atelier/securite', { headers: { cookie: phone } })).text();
+  assert.match(page, /iPhone · Safari<\/b> <span class="tag tag--ok">cet appareil/);
+  assert.match(page, /Code faux/);
+  assert.match(page, /IP 203\.0\.113\.7/);
+  // from the phone, every other device disconnected: the first session ends
+  assert.equal((await go('/atelier', { headers: { cookie } })).status, 200);
+  await go('/atelier/securite', { method: 'POST', form: { tous: '1' }, headers: { cookie: phone } });
+  assert.equal(where(await go('/atelier', { headers: { cookie } })).pathname, '/atelier/connexion');
+  assert.equal((await go('/atelier', { headers: { cookie: phone } })).status, 200);
+  // « Se déconnecter » ends the phone's session itself, even with its cookie copied
+  await go('/atelier/deconnexion', { headers: { cookie: phone } });
+  assert.equal(where(await go('/atelier', { headers: { cookie: phone } })).pathname, '/atelier/connexion');
+  // guessing: 10 wrong codes in a day lock the sign-in (no code sent, none checked), and the workshop is told
+  for (let i = 0; i < 4; i++) {
+    await go('/atelier/connexion/code', { method: 'POST', headers: { ...ua, cookie: '' } });
+    for (let k = 0; k < 3; k++) await go('/atelier/connexion', { method: 'POST', form: { code: String(100000 + i * 10 + k) }, headers: { ...ua, cookie: '' } });
+  }
+  assert.ok(mails.some((m) => m.subject === 'Connexion à l’espace atelier bloquée 24 h'));
+  const refused = await go('/atelier/connexion/code', { method: 'POST', headers: { ...ua, cookie: '' } });
+  assert.match(where(refused).searchParams.get('err'), /bloquée 24 h/);
+});
