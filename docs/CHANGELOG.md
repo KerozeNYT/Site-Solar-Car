@@ -1,5 +1,16 @@
 # Journal des changements
 
+## Acompte plus tard ; les mêmes mots de confirmation pour tous (24 novembre 2026 — en attente de validation)
+
+- **Nouveau RDV → « Envoyer le lien d'acompte plus tard »** (date convenue avec le client) : le créneau
+  est bloqué tout de suite (« ⏳ Acompte le 1 déc. » dans l'agenda), le client reçoit un e-mail
+  « Votre créneau est réservé » ; le jour choisi, vers 8 h, le lien part (24 h pour régler). Payé :
+  le RDV est confirmé comme d'habitude. Pas réglé : le RDV est retiré de l'agenda, et l'atelier est
+  prévenu (notification et e-mail). Une tâche tourne chaque heure pour ça.
+- **Confirmations identiques pour tous** : plus de « Suite à notre échange sur Instagram » ni de
+  « Nouveau rendez-vous pris par un autre moyen » ; « Comme convenu, je vous réserve… », « Votre
+  rendez-vous est confirmé », « Nouveau rendez-vous ».
+
 ## L'agenda rempli par demi-journées ; « Enregistrer sans envoyer » ; copie de chaque e-mail (24 novembre 2026)
 
 - **Durée = le temps de travail à l'atelier**, en heures (jusqu'à 40 h ; plus de « 2 jours, 3 jours ») :

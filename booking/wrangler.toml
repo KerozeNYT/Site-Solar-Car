@@ -64,7 +64,7 @@ renamed_classes = [{ from = "Parrainage", to = "Atelier" }]
 # at 16:00 UTC (17:00 or 18:00 in Paris), the clients' reminders and news (booking/worker.js,
 # dailyMails: nothing is sent while MAIL_CLIENTS is "0")
 [triggers]
-crons = ["0 7 * * *", "17 8 * * 2", "0 16 * * *"]
+crons = ["0 7 * * *", "17 8 * * 2", "0 16 * * *", "23 * * * *"]
 
 # the fonts of the statistics page (booking/stats-fonts.js), uploaded as binary modules
 [[rules]]

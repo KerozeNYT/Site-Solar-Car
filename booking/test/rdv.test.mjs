@@ -90,7 +90,7 @@ test('signed in; the form, its price and the free slots of the day', async () =>
   assert.match(price.html, /349\s€/);
   assert.match(price.html, /104,70\s€/);
   // the word for the client, drafted from the form
-  assert.match(price.draft, /^Bonjour Kevin,\n\nSuite à notre appel téléphonique, je vous réserve comme convenu le jeudi \d+ \S+ à 8 h 00 pour votre Audi A3 Sportback \(2021\) : vitres teintées \(complet\) et rénovation de phares, soit 349\s€ au total\./);
+  assert.match(price.draft, /^Bonjour Kevin,\n\nComme convenu, je vous réserve le jeudi \d+ \S+ à 8 h 00 pour votre Audi A3 Sportback \(2021\) : vitres teintées \(complet\) et rénovation de phares, soit 349\s€ au total\./);
   assert.match(price.draft, /régler l’acompte de 104,70\s€ avec le bouton ci-dessous ; le reste, 244,30\s€, se règle à l’atelier/);
   assert.match(price.draft, /La teinte se choisit ensemble à l’atelier[^]*À très vite,\nNicolas$/);
   // a month of free slots at once, as on the site
@@ -148,7 +148,7 @@ test('a payment link: the slot held, the client e-mailed; paid: confirmed in the
   assert.match(hold.summary, /^RDV Vitres teintées Complet \+ Rénovation de phares — Kevin Durand/);
   // taken on the phone, said in the calendar and in the workshop's e-mail
   assert.match(hold.description, /^Rendez-vous pris le /m);
-  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris par téléphone · acompte payé en ligne/);
+  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous · acompte payé en ligne/);
   const [b] = sql('SELECT * FROM bookings');
   assert.deepEqual([b.total, b.paid], [349, 104.7]);
   assert.deepEqual(mails.map((x) => x.subject.split(' — ')[0]).sort(), ['Nouveau RDV', `Votre rendez-vous du ${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))} à 8 h 00 est confirmé`].sort());
@@ -280,10 +280,10 @@ test('paid on the spot: written in the calendar at once; a code that covers ever
   // taken at the counter: said so, and the workshop gets its « Nouveau RDV »
   assert.match(ev.description, /^Rendez-vous pris le /m);
   assert.equal(link.canal, 'atelier');
-  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris à l’atelier</);
+  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous</);
   assert.match(await (await go('/atelier/rdv')).text(), /Marc Durand<\/b><\/a><small>Audi A3 Sportback \(2021\) · pris à l’atelier/);
   // the word for the client follows
-  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'atelier' }) })).json()).draft, /^Bonjour Kevin,\n\nSuite à votre venue à l’atelier, je vous réserve comme convenu le /);
+  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'atelier' }) })).json()).draft, /^Bonjour Kevin,\n\nComme convenu, je vous réserve le /);
   assert.equal(sql('SELECT paid, mode FROM bookings WHERE session = ?', link.session)[0].mode, 'none');
   // no e-mail address: nothing sent to the client, the workshop only told by the space
   assert.equal(mails.filter((m) => m.to[0] !== CAR).length, 0);
@@ -300,22 +300,22 @@ test('how it was taken: said each time (no default), an e-mail exchange followed
   assert.match(none, /Cochez comment le rendez-vous a été pris/);
   // the drafted word after an e-mail exchange
   const draft = (await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'mail' }) })).json()).draft;
-  assert.match(draft, /^Bonjour Kevin,\n\nSuite à notre échange par e-mail, je vous réserve comme convenu le /);
+  assert.match(draft, /^Bonjour Kevin,\n\nComme convenu, je vous réserve le /);
   // a link sent after an e-mail, then paid: « pris par e-mail » for the workshop, the calendar, the client
   mails.length = 0;
   const res = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ canal: 'mail', note: '', heure: '13:00', date: addDays(day, 2), prenom: 'Mathieu', nom: 'Desmoulins', email: 'mathieu@example.com', tel: '06 48 48 48 48' }) });
   const id = where(res).pathname.split('/').pop();
   const link = sql('SELECT * FROM links WHERE id = ?', Number(id))[0];
   assert.equal(link.canal, 'mail');
-  assert.match(mails.find((x) => x.to[0] === 'mathieu@example.com').html, /suite à notre échange par e-mail, voici votre rendez-vous à l’atelier/);
+  assert.match(mails.find((x) => x.to[0] === 'mathieu@example.com').html, /voici votre rendez-vous à l’atelier/);
   // a booking at a distance: the 14-day withdrawal said, with the booking terms
   assert.match(mails.find((x) => x.to[0] === 'mathieu@example.com').html, /droit de rétractation de 14 jours/);
   mails.length = 0;
   const s = sessions.get(link.session);
   Object.assign(s, { status: 'complete', payment_status: 'paid' });
   assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
-  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris par e-mail · acompte payé en ligne/);
-  assert.match(mails.find((x) => x.to[0] === 'mathieu@example.com').html, /suite à notre échange par e-mail, votre acompte de 104,70 € est bien reçu : votre rendez-vous est confirmé/);
+  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous · acompte payé en ligne/);
+  assert.match(mails.find((x) => x.to[0] === 'mathieu@example.com').html, /votre acompte de 104,70 € est bien reçu : votre rendez-vous est confirmé/);
   const ev = cal[CAR].find((e) => e.id === link.event);
   assert.match(ev.description, /^Rendez-vous pris le /m);
   // ticked wrong: corrected on its page (and in the calendar)
@@ -342,9 +342,9 @@ test('a deposit paid by card at the workshop (its terminal): confirmed at once, 
   const ev = cal[CAR].find((e) => e.id === link.event);
   assert.equal(ev.extendedProperties.private.solarcarHold, '0');
   assert.match(ev.description, /Acompte réglé au TPE \(CB à l’atelier\) : 100\s€ — reste à régler : 249\s€/);
-  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris à l’atelier · acompte réglé au TPE/);
+  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous · acompte réglé au TPE/);
   const client = mails.find((x) => x.to[0] === 'lea@example.com').html;
-  assert.match(client, /suite à votre venue à l’atelier, votre rendez-vous est confirmé/);
+  assert.match(client, /votre rendez-vous est confirmé/);
   assert.match(client, /Acompte réglé à l’atelier<\/td><td[^>]*><span[^>]*>100\s€/);
   assert.match(client, /À régler à l’atelier<\/td><td[^>]*><span[^>]*>249\s€/);
   const page = await (await go(`/atelier/rdv/lien/${id}`)).text();
@@ -738,16 +738,16 @@ test('taken on a social network: Instagram, Facebook, TikTok or another; its wor
   for (const id of ['instagram', 'facebook', 'tiktok', 'autre']) assert.match(page, new RegExp(`name="canal" value="${id}"`));
   assert.match(page, /name="canal_autre"/);
   // the word for the client follows the network
-  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'instagram' }) })).json()).draft, /^Bonjour Kevin,\n\nSuite à notre échange sur Instagram, je vous réserve comme convenu le /);
-  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'autre' }) })).json()).draft, /^Bonjour Kevin,\n\nSuite à notre échange, je vous réserve comme convenu le /);
+  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'instagram' }) })).json()).draft, /^Bonjour Kevin,\n\nComme convenu, je vous réserve le /);
+  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ canal: 'autre' }) })).json()).draft, /^Bonjour Kevin,\n\nComme convenu, je vous réserve le /);
   const dd = addDays(day, 6);
   const made = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ mode: 'none', canal: 'instagram', note: '', date: dd, heure: '08:00', force: '1', prenom: 'Chloé', nom: 'Petit', email: 'chloe@example.com', tel: '06 81 81 81 81', x_preset: '' }) });
   assert.equal(made.status, 303);
   const link = sql("SELECT * FROM links WHERE canal = 'instagram'")[0];
   assert.ok(link);
   assert.match(cal[CAR].find((e) => e.id === link.event).description, /^Rendez-vous pris le /m);
-  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous pris via Instagram/);
-  assert.match(mails.find((x) => x.to[0] === 'chloe@example.com').html, /suite à notre échange sur Instagram/);
+  assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous/);
+  assert.doesNotMatch(mails.find((x) => x.to[0] === 'chloe@example.com').html, /Instagram/);
   // every appointment confirmed by e-mail: on time, 15 minutes at most without warning
   assert.match(mails.find((x) => x.to[0] === 'chloe@example.com').html, /Un petit mot sur l’horaire : votre créneau vous est réservé[^<]*au-delà de 15 minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous\. Merci de votre compréhension !/);
   assert.equal(sql("SELECT source FROM clients WHERE email = 'chloe@example.com'")[0].source, 'Instagram');
@@ -1244,7 +1244,7 @@ test('a quote accepted online: its lines, the free slots for its length, the slo
   const bk = sql('SELECT total, paid, items FROM bookings WHERE session = ?', link.session)[0];
   assert.deepEqual([bk.total, bk.paid], [360, 108]);
   assert.match(bk.items, /Vitres teintées — Complet/);
-  assert.match(mails.find((m) => m.to[0] === 'romane@example.com').html, /suite à votre devis/i);
+  assert.match(mails.find((m) => m.to[0] === 'romane@example.com').html, /votre acompte de [\d,]+\s€ est bien reçu/);
   const after = await (await site(`/api/devis?n=${q.id}&t=${token}`)).json();
   assert.deepEqual([after.booked, after.bookable], [true, false]);
   assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).error, /déjà son rendez-vous/);
@@ -1566,4 +1566,64 @@ test('« Enregistrer sans envoyer »: the appointment in the calendar, nothing t
   assert.ok((m.bcc || []).includes(env.NOTIFY_TO.toLowerCase()));
   // the workshop's own e-mail: never copied to itself
   assert.ok(!(mails.find((x) => x.to.includes(env.NOTIFY_TO))?.bcc || []).length);
+});
+
+test('« Acompte plus tard »: the slot kept, the client told; the link sent on the day agreed (from 8 h), 24 h to pay; paid: confirmed; unpaid: the slot freed and the workshop told', async () => {
+  const { plannedDeposits } = await import('../worker.js');
+  let rdv = addDays(day, 70);
+  while ([0, 6].includes(new Date(`${rdv}T12:00:00Z`).getUTCDay())) rdv = addDays(rdv, 1);
+  const payOn = addDays(rdv, -10);
+  const page = await (await go('/atelier/rdv/nouveau')).text();
+  assert.match(page, /name="plus_tard" value="1"/);
+  assert.match(page, /name="lien_le" type="date"/);
+  // the link must leave before the day of the appointment
+  const bad = await (await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv, heure: '08:00', email: 'bardin@example.com', tel: '06 12 98 76 54', prenom: 'Marc', nom: 'Bardin', plaque: 'mb-123-mb', plus_tard: '1', lien_le: rdv }) })).text();
+  assert.match(bad, /doit partir avant le jour du rendez-vous/);
+  mails.length = 0;
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv, heure: '08:00', email: 'bardin@example.com', tel: '06 12 98 76 54', prenom: 'Marc', nom: 'Bardin', plaque: 'mb-123-mb', plus_tard: '1', lien_le: payOn, note: '' }) });
+  assert.equal(r.status, 303);
+  assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Le lien d’acompte partira le .* au matin ; le client a reçu l’e-mail de réservation/);
+  const booked = mails.find((m) => m.to[0] === 'bardin@example.com');
+  assert.match(booked.subject, /est réservé$/);
+  assert.match(booked.html, /vous sera envoyé par e-mail le \S+ \d+ \S+ : il sera à régler sous 24 h/);
+  let link = sql("SELECT * FROM links WHERE send_on = ? AND status = 'planifie'", payOn)[0];
+  assert.ok(link);
+  assert.equal(link.due, 104.7);
+  const ev = cal[CAR].find((e) => e.id === link.event);
+  assert.match(ev.summary, /^⏳ Acompte le /);
+  assert.equal(ev.extendedProperties.private.solarcarHold, '2');
+  assert.match(await (await go(`/atelier/rdv/lien/${link.id}`)).text(), /Le lien d’acompte \(104,70\s€\) partira par e-mail le/);
+  // the day before: nothing; that day at 7 h: nothing yet; at 9 h: sent
+  const at = (d, t) => zonedToUtc(d, t, TZ);
+  assert.deepEqual(await plannedDeposits(env, at(addDays(payOn, -1), '09:00')), { sent: 0, freed: 0 });
+  assert.deepEqual(await plannedDeposits(env, at(payOn, '07:23')), { sent: 0, freed: 0 });
+  mails.length = 0;
+  assert.deepEqual(await plannedDeposits(env, at(payOn, '09:23')), { sent: 1, freed: 0 });
+  link = sql('SELECT * FROM links WHERE id = ?', link.id)[0];
+  assert.equal(link.status, 'attente');
+  assert.match(link.session, /^cs_/);
+  assert.equal(sessions.get(link.session).amount_total, 10470);
+  assert.match(mails.find((m) => m.to[0] === 'bardin@example.com').html, /Régler 104,70\s€ et confirmer/);
+  assert.equal(cal[CAR].find((e) => e.id === link.event).extendedProperties.private.solarcarHold, '1');
+  // paid: the appointment confirmed, nothing freed
+  const s = sessions.get(link.session);
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
+  assert.equal(sql('SELECT status FROM links WHERE id = ?', link.id)[0].status, 'paye');
+  assert.deepEqual(await plannedDeposits(env, at(addDays(payOn, 2), '09:23')), { sent: 0, freed: 0 });
+  assert.equal(cal[CAR].find((e) => e.id === link.event).extendedProperties.private.solarcarHold, '0');
+
+  // another one, never paid: freed 24 h after, the workshop told
+  const rdv2 = addDays(rdv, 1);
+  await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ date: rdv2, heure: '08:00', email: 'oubli@example.com', tel: '06 12 98 76 55', prenom: 'Olga', nom: 'Oubli', plaque: 'oo-123-oo', plus_tard: '1', lien_le: payOn, note: '' }) });
+  const l2 = sql("SELECT * FROM links WHERE send_on = ? AND status = 'planifie'", payOn)[0];
+  await plannedDeposits(env, at(payOn, '10:23'));
+  mails.length = 0;
+  assert.deepEqual(await plannedDeposits(env, at(addDays(payOn, 1), '11:23')), { sent: 0, freed: 1 });
+  assert.equal(cal[CAR].filter((e) => e.id === l2.event || e.extendedProperties?.private?.suiteOf === l2.event).length, 0);
+  assert.equal(sql('SELECT status, released FROM links WHERE id = ?', l2.id)[0].status, 'expire');
+  assert.match(mails.find((m) => m.to.includes(env.NOTIFY_TO)).subject, /^RDV retiré — Olga Oubli/);
+  assert.equal(mails.filter((m) => m.to[0] === 'oubli@example.com').length, 0);
+  // once only
+  assert.deepEqual(await plannedDeposits(env, at(addDays(payOn, 1), '12:23')), { sent: 0, freed: 0 });
 });

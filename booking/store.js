@@ -298,6 +298,10 @@ export class Atelier {
     x('CREATE INDEX IF NOT EXISTS links_session ON links (session)');
     // how it was taken (added later): 'telephone' or 'atelier'
     if (!this.all("SELECT name FROM pragma_table_info('links')").some((c) => c.name === 'canal')) x("ALTER TABLE links ADD COLUMN canal TEXT NOT NULL DEFAULT ''");
+    // a deposit asked later (24 November 2026): the day its link goes, what it will be made of, its
+    // slot freed once (unpaid 24 h after)
+    for (const [col, def] of [['send_on', "TEXT NOT NULL DEFAULT ''"], ['plan', "TEXT NOT NULL DEFAULT ''"], ['released', 'INTEGER NOT NULL DEFAULT 0']])
+      if (!this.all("SELECT name FROM pragma_table_info('links')").some((c) => c.name === col)) x(`ALTER TABLE links ADD COLUMN ${col} ${def}`);
     // the professionals the workshop works with (garages, dealers…): their card, their logo (PNG or
     // JPEG, for the partnership file, booking/pro-sheet.js), their discount
     x(`CREATE TABLE IF NOT EXISTS pros (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL DEFAULT '', siret TEXT NOT NULL DEFAULT '', legal TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', activity TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', discount REAL NOT NULL DEFAULT 10, logo BLOB, logo_type TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL DEFAULT 0)`);
@@ -1903,6 +1907,7 @@ export class Atelier {
           clip(b.session, 120), clientId, clip(b.event, 200), clip(b.date, 10), clip(b.time, 5), Number(b.minutes) || 0, JSON.stringify(b.items || []).slice(0, 2000), Number(b.total) || 0, Number(b.due) || 0, clip(b.mode, 10), clip(b.url, 1000), Number(b.expires) || 0, clip(b.status, 12) || 'attente', clip(b.customer?.vehicle, 80), now, canal
         );
         const linkId = this.one('SELECT last_insert_rowid() AS id').id;
+        if (b.plan) this.run('UPDATE links SET send_on = ?, plan = ? WHERE id = ?', clip(b.sendOn, 10), String(b.plan).slice(0, 20000), linkId);
         // the quote it answers: « Lien de paiement envoyé » (or « Validé », paid on the spot)
         const link = this.one('SELECT * FROM links WHERE id = ?', linkId);
         const quotes = this.quotesFor(link, Number(b.request) || 0);
@@ -2249,9 +2254,21 @@ export class Atelier {
         this.sweepLinks(now);
         return { links: this.all('SELECT l.*, c.first, c.last, c.email, c.phone, c.company FROM links l LEFT JOIN clients c ON c.id = l.client_id ORDER BY l.created DESC LIMIT ?', Math.min(200, Number(b.limit) || 50)) };
       }
+      // the deposits asked later: the links to send today, the ones unpaid 24 h after
+      case 'links/planned':
+        return {
+          due: this.all("SELECT l.*, c.first, c.last, c.email FROM links l LEFT JOIN clients c ON c.id = l.client_id WHERE l.status = 'planifie' AND l.send_on <> '' AND l.send_on <= ?", clip(b.today, 10)),
+          overdue: this.all("SELECT l.*, c.first, c.last, c.email FROM links l LEFT JOIN clients c ON c.id = l.client_id WHERE l.plan <> '' AND l.released = 0 AND l.status IN ('attente', 'expire') AND l.expires > 0 AND l.expires < ?", Number(b.now) || 0),
+        };
+      case 'link/sent':
+        this.run("UPDATE links SET session = ?, url = ?, expires = ?, status = 'attente' WHERE id = ? AND status = 'planifie'", clip(b.session, 120), clip(b.url, 1000), Number(b.expires) || 0, Number(b.id) || 0);
+        return { ok: true };
+      case 'link/released':
+        this.run("UPDATE links SET released = 1, status = CASE WHEN status = 'paye' THEN status ELSE 'expire' END WHERE id = ?", Number(b.id) || 0);
+        return { ok: true };
       case 'link/status':
         // expired (Stripe's notice) or cancelled at the workshop: the quote back to « Devis envoyé »
-        this.endLinks(this.all("SELECT * FROM links WHERE (id = ? OR (session = ? AND session <> '')) AND status = 'attente'", Number(b.id) || 0, clip(b.session, 120)), clip(b.status, 12), now);
+        this.endLinks(this.all("SELECT * FROM links WHERE (id = ? OR (session = ? AND session <> '')) AND status IN ('attente', 'planifie')", Number(b.id) || 0, clip(b.session, 120)), clip(b.status, 12), now);
         return { ok: true };
       // ------------------------------------------------ the workshop's devices (notifications)
       case 'push/add': {

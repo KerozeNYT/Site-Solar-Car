@@ -336,7 +336,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 /* the payment link's life, or the amount paid at the card terminal: after the payment chosen */
 html.js #rdv:has([name=mode][value=tpe]:checked) .linkbox,html.js #rdv:has([name=mode][value=none]:checked) .linkbox{display:none}
 html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
-.depbox{margin:4px 0 6px}html.js #rdv:not(:has([name=mode][value=deposit]:checked)) .depbox{display:none}html.js #rdv:not(:has([name=acompte_choix][value=montant]:checked)) .depbox__amount{display:none}.depbox__amount{max-width:260px}
+.depbox{margin:4px 0 6px}html.js #rdv:not(:has([name=mode][value=deposit]:checked)) .depbox{display:none}html.js #rdv:not(:has([name=acompte_choix][value=montant]:checked)) .depbox__amount{display:none}html.js #rdv:not(:has([name=plus_tard]:checked)) .laterbox{display:none}.laterbox{max-width:320px;margin:0 0 10px}.depbox__amount{max-width:260px}
 /* the professionals: their cards, their logo on white */
 .prolist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
 .pro{display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;border:1px solid var(--line-2);background:rgba(0,0,0,.28);color:inherit;text-decoration:none;min-width:0}

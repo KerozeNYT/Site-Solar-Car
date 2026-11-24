@@ -469,6 +469,7 @@ export async function atelier(req, env, url, now) {
     const unpriced = b.extra.find((x) => x.price === null);
     const r = unpriced ? { error: `Tapez le prix convenu pour « ${unpriced.label} ».` } : b.depositChosen && !(b.deposit >= 1) ? { error: 'Tapez le montant de l’acompte demandé (au moins 1 €), ou choisissez 30 %.' } : await atelierBooking(env, b, now).catch((err) => (console.error('[atelier] booking', err), { error: `Le rendez-vous n’a pas pu être créé : ${err.message}` }));
     if (r.error) return bookingForm(env, url, now, kept, r.error);
+    if (r.planned) return back(`/atelier/rdv/lien/${r.id}`, { ok: `Créneau bloqué dans l’agenda. Le lien d’acompte partira le ${dayLabel(r.planned, { weekday: 'long', day: 'numeric', month: 'long' })} au matin${r.mailed ? ' ; le client a reçu l’e-mail de réservation' : ''}.` });
     return back(`/atelier/rdv/lien/${r.id}`, { ok: r.confirmed ? `Rendez-vous inscrit dans l’agenda${b.quiet ? ' : rien n’a été envoyé au client.' : b.customer.email ? ', confirmation envoyée au client.' : '.'}` : r.mailed ? `Lien de paiement envoyé à ${b.customer.email}. Le créneau est bloqué dans l’agenda.` : 'Lien créé, mais l’e-mail n’est pas parti : envoyez-le par SMS ou WhatsApp ci-dessous.' });
   }
   if (path === '/atelier/rdv/prix' && req.method === 'POST') {
@@ -1645,7 +1646,7 @@ ${payments.length ? `<p class="dim" style="margin:-6px 0 14px">${payments.some((
 }
 
 // ---------------------------------------------------------------- Nouveau RDV (taken on the phone)
-const LINK_STATUS = { attente: ['tag--warn', 'En attente du paiement'], paye: ['tag--ok', 'Payé · confirmé'], confirme: ['tag--ok', 'Confirmé · à régler sur place'], expire: ['tag--off', 'Lien expiré'], annule: ['tag--off', 'Annulé'] };
+const LINK_STATUS = { planifie: ['tag--warn', 'Acompte plus tard'], attente: ['tag--warn', 'En attente du paiement'], paye: ['tag--ok', 'Payé · confirmé'], confirme: ['tag--ok', 'Confirmé · à régler sur place'], expire: ['tag--off', 'Lien expiré'], annule: ['tag--off', 'Annulé'] };
 const linkTag = (s, mode) => `<span class="tag ${LINK_STATUS[s]?.[0] || 'tag--off'}">${esc(s === 'confirme' && mode === 'tpe' ? 'Confirmé · acompte réglé au TPE' : LINK_STATUS[s]?.[1] || s)}</span>`;
 /** « pris par téléphone », « pris par e-mail », « pris à l’atelier » (nothing for the site's) */
 const takenLow = (canal) => (CANALS[canal] ? `pris ${CANALS[canal]}` : '');
@@ -1702,6 +1703,8 @@ function bookingOf(f) {
     request: Number(g('devis')) || 0,
     // « Enregistrer sans envoyer »: in the calendar, nothing to the client
     quiet: f.get('envoi') === 'non',
+    // the deposit asked later, on a day agreed with the client
+    payOn: (g('mode') || 'deposit') === 'deposit' && f.get('plus_tard') && f.get('envoi') !== 'non' ? g('lien_le') : '',
   };
 }
 
@@ -1747,8 +1750,8 @@ function draftNote(b, p) {
         ? `Pour confirmer ce rendez-vous, il vous suffit de régler les ${eur(p.due)} avec le bouton ci-dessous.`
         : `Pour confirmer ce rendez-vous, il vous suffit de régler l’acompte de ${eur(p.due)} avec le bouton ci-dessous ; le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.`;
   const shade = p.items.some((i) => /teint|pare-brise/i.test(i.label)) ? '\n\nLa teinte se choisit ensemble à l’atelier, le jour du rendez-vous.' : '';
-  const lead = canalLead[b.canal];
-  const opening = lead ? `${lead}, ${when ? `je vous réserve comme convenu ${when}` : 'voici comme convenu votre rendez-vous'}` : `Comme convenu, ${when ? `je vous réserve ${when}` : 'voici votre rendez-vous'}`;
+  // (the same words whatever the way it was taken)
+  const opening = `Comme convenu, ${when ? `je vous réserve ${when}` : 'voici votre rendez-vous'}`;
   return `Bonjour ${b.customer.firstName || ''},\n\n${opening} pour ${car} : ${list}, soit ${eur(p.total)} au total${p.discount ? ` (remise de ${eur(p.discount)} comprise)` : ''}.\n\n${pay}${shade}\n\nÀ très vite,\n${(B.owner || '').split(' ')[0]}`;
 }
 
@@ -1843,7 +1846,9 @@ ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Aj
 <section class="card"><h2>${ico('card')} Paiement</h2>
 <div class="seg seg--4" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte en ligne', '30 % ou montant au choix'], ['full', 'Totalité', 'lien Stripe par e-mail'], ['tpe', 'Acompte au TPE', 'déjà réglé en CB'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div class="depbox"><p class="seg__q">Montant de l’acompte</p><div class="seg seg--2" role="radiogroup" aria-label="Montant de l’acompte">${[['pct', `${Math.round(R.depositRate * 100)} % du total`, price?.deposit ? `soit ${eur(price.deposit)}` : 'calculé tout seul'], ['montant', 'Montant au choix', 'vous tapez la somme']].map(([id, label, hint]) => `<label><input type="radio" name="acompte_choix" value="${id}"${(f.get('acompte_choix') || 'pct') === id ? ' checked' : ''}><span><b>${esc(label)}</b><small${id === 'pct' ? ' data-dep30' : ''}>${esc(hint)}</small></span></label>`).join('')}</div>
-<div class="depbox__amount"><label for="r-acompte">Acompte demandé (€)</label><input id="r-acompte" name="acompte" inputmode="decimal" value="${v('acompte')}" placeholder="ex. 100"></div></div>
+<div class="depbox__amount"><label for="r-acompte">Acompte demandé (€)</label><input id="r-acompte" name="acompte" inputmode="decimal" value="${v('acompte')}" placeholder="ex. 100"></div>
+<div class="checks"><label><input type="checkbox" name="plus_tard" value="1"${f.get('plus_tard') ? ' checked' : ''}> Envoyer le lien d’acompte plus tard (date convenue avec le client)</label></div>
+<div class="laterbox"><label for="r-lien">Le lien part le (au matin)</label><input id="r-lien" name="lien_le" type="date" min="${addDays(today, 1)}" value="${v('lien_le')}"><p class="hint" style="margin:4px 0 0">Le créneau est bloqué dès maintenant ; le client reçoit un e-mail de réservation, puis le lien ce jour-là, à régler sous 24 h (sinon le RDV est retiré et vous êtes prévenu).</p></div></div>
 <div class="row"><div><label for="r-code">Code promo ou parrainage</label><input id="r-code" name="code" value="${v('code')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"></div>
 <div><label for="r-remise">Remise (cas exceptionnel)</label><div class="remise"><input id="r-remise" name="remise" inputmode="decimal" value="${v('remise')}" placeholder="facultatif"><select name="remise_type" aria-label="Remise en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('remise_type') || 'percent')}</select></div></div></div>
 <div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><label for="r-tpe">Montant encaissé au TPE (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div></div>
@@ -1875,7 +1880,10 @@ async function linkPage(env, url, id, now) {
 <div class="btns"><button type="button" class="small" data-copy="${esc(l.url)}">Copier le lien</button>${l.phone ? `<a class="btn ghost small" href="sms:${esc(tel(l.phone))}?&body=${encodeURIComponent(msg)}">${ico('chat')} SMS</a><a class="btn ghost small" href="https://wa.me/${esc(intl)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
 <p class="hint">Valable jusqu’au ${esc(dateOf(l.expires))} à ${esc(hour(paris(l.expires).time))} (<time data-until="${l.expires}">bientôt</time>). Ensuite le créneau se libère tout seul.</p></section>
 <form class="card" method="post" action="/atelier/rdv/lien/${l.id}/annuler"><details><summary class="danger-link">${ico('trash')} Annuler ce lien</summary><p class="hint">Le lien ne marche plus et le créneau est libéré dans l’agenda.</p><div class="checks"><label><input type="checkbox" name="confirme" value="1" required> Je confirme</label></div><button class="danger small">Annuler le lien</button></details></form>`
-      : '';
+      : l.status === 'planifie'
+        ? `<section class="card"><h2>${ico('clock')} Acompte plus tard</h2><p style="margin:0 0 10px">Le créneau est bloqué dans l’agenda. Le lien d’acompte (${eur(l.due)}) partira par e-mail le <b>${esc(dayLabel(l.send_on, { weekday: 'long', day: 'numeric', month: 'long' }))}</b>, vers 8 h ; sans règlement dans les 24 h, le rendez-vous est retiré et vous êtes prévenu.</p></section>
+<form class="card" method="post" action="/atelier/rdv/lien/${l.id}/annuler"><details><summary class="danger-link">${ico('trash')} Annuler ce rendez-vous</summary><p class="hint">Le lien ne partira pas et le créneau est libéré dans l’agenda.</p><div class="checks"><label><input type="checkbox" name="confirme" value="1" required> Je confirme</label></div><button class="danger small">Annuler</button></details></form>`
+        : '';
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
 <div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(l))}</span><div><h1>${esc(l.company ? `${who} · ${l.company}` : who)}</h1><span class="dim">${esc([l.vehicle, takenLow(l.canal)].filter(Boolean).join(' · '))}</span></div><span class="right">${linkTag(l.status, l.mode)}</span></div>
 <div class="grid"><section class="card"><h2>${ico('cal')} ${esc(when)}</h2><ul class="recap">${items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>

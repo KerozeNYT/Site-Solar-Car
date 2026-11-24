@@ -55,7 +55,7 @@ import { bookingRules as R, quote, amountDue, depositName, formatDuration, howHe
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
-import { sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendFollowUpMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder } from './mail.js';
+import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendFollowUpMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder } from './mail.js';
 import { giftCard as G, premium as P, giftAmount } from '../content/offers.js';
 import { record, hitFromPage, heardRows } from './stats.js';
 import { statsPage } from './stats-page.js';
@@ -555,6 +555,48 @@ export async function atelierBooking(env, b, now) {
     return { ok: true, id: link.id, confirmed: true, session: id, total: q.total, minutes: q.minutes, end: span.end };
   }
 
+  const what = q.items.map((i) => i.label).join(' + ');
+  const when = longDate(date, time);
+  const site = String(env.SITE_URL || B.siteUrl).replace(/\/$/, '');
+  /** the Stripe page of the deposit (or the whole), its slot's event given */
+  const pageFor = (eventId) => ({
+    mode: 'payment',
+    locale: 'fr',
+    customer_email: c.email,
+    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : depositName(q, due).replace(/^a/, 'A')} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${mode === 'full' ? '' : `, reste ${euros(q.total - due)} à régler à l’atelier`}.` } } }],
+    payment_intent_data: { description: `SOLAR CAR 37 — ${what} — ${when}`.slice(0, 250), receipt_email: c.email },
+    success_url: `${site}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${site}/`,
+    metadata: { event: eventId, date, time, mode, origin: 'atelier', config: configText, extra: extraText, customer: customerJson(c), canal, ...(q.discount ? { discount: String(q.discount) } : {}), ...(code ? { code, codeKind } : {}), ...(remise ? { remise: String(remise) } : {}) },
+  });
+
+  // the deposit asked later (a date agreed with the client): the slot kept now, the link sent that
+  // morning (plannedDeposits, every hour), 24 h to pay, else the slot freed and the workshop told
+  if (b.payOn) {
+    const today = utcToZoned(now, R.timeZone).date;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.payOn) || b.payOn <= today) return { error: 'Choisissez le jour d’envoi du lien d’acompte (demain au plus tôt).' };
+    if (b.payOn >= date) return { error: 'Le lien d’acompte doit partir avant le jour du rendez-vous.' };
+    if (!c.email) return { error: 'Il faut l’e-mail du client pour lui envoyer le lien d’acompte.' };
+    const id = `plan-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const on = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${b.payOn}T12:00:00Z`));
+    const body = { summary: `⏳ Acompte le ${on} — ${titleOf(q, c)}`, description: `${eventText(q, c, { date, time, mode, code, codeKind, remise, canal })}\n\nLien d’acompte envoyé le ${b.payOn.split('-').reverse().join('/')} au matin : sans règlement sous 24 h, le créneau est libéré.`, colorId: '5' };
+    const ev = await insertEvent(env, env.CALENDAR_WRITE, {
+      ...body,
+      start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
+      end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
+      extendedProperties: { private: { solarcarHold: '2', session: id, atelier: '1', payOn: b.payOn } },
+    });
+    await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
+    const plan = JSON.stringify({ page: pageFor(ev.id), q: { items: q.items, total: q.total, minutes: q.minutes, discount: q.discount || 0 }, c, start: span.start, end: span.end, code, codeKind, remise, canal, title: titleOf(q, c) });
+    const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, status: 'planifie', sendOn: b.payOn, plan, canal, customer: c, request: b.request });
+    const mailed = b.quiet
+      ? false
+      : await sendDepositLater(env, { q, c, date, time, start: span.start, end: span.end, due, mode, payOn: b.payOn, note, code, codeKind, remise })
+          .then(() => true)
+          .catch((err) => (console.error('[mail] deposit later', err.message), false));
+    return { ok: true, id: link.id, planned: b.payOn, mailed };
+  }
+
   // a payment link: the slot held while the client pays (Stripe: 30 minutes to 24 hours)
   const hours = Math.max(1, Math.min(24, Math.round(Number(b.hours) || 24)));
   const expires = now + hours * 3600000 - 60000;
@@ -565,22 +607,9 @@ export async function atelierBooking(env, b, now) {
     end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
     extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), atelier: '1' } },
   });
-  const what = q.items.map((i) => i.label).join(' + ');
-  const when = longDate(date, time);
-  const site = String(env.SITE_URL || B.siteUrl).replace(/\/$/, '');
   let session;
   try {
-    session = await createSession(env, {
-      mode: 'payment',
-      locale: 'fr',
-      customer_email: c.email,
-      line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : depositName(q, due).replace(/^a/, 'A')} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${mode === 'full' ? '' : `, reste ${euros(q.total - due)} à régler à l’atelier`}.` } } }],
-      payment_intent_data: { description: `SOLAR CAR 37 — ${what} — ${when}`.slice(0, 250), receipt_email: c.email },
-      expires_at: Math.floor(expires / 1000),
-      success_url: `${site}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${site}/`,
-      metadata: { event: hold.id, date, time, mode, origin: 'atelier', config: configText, extra: extraText, customer: customerJson(c), canal, ...(q.discount ? { discount: String(q.discount) } : {}), ...(code ? { code, codeKind } : {}), ...(remise ? { remise: String(remise) } : {}) },
-    });
+    session = await createSession(env, { ...pageFor(hold.id), expires_at: Math.floor(expires / 1000) });
   } catch (err) {
     await deleteEvent(env, env.CALENDAR_WRITE, hold.id).catch(() => {});
     console.error('[atelier] stripe', err.message);
@@ -834,12 +863,68 @@ export async function atelierReview(env, session, now) {
   return { ok: true };
 }
 
+/**
+ * The deposits asked later (« Acompte plus tard »), every hour: on the day agreed, from 8 h, the
+ * Stripe page made (24 h) and e-mailed to the client, the slot held as for any payment link; 24 h
+ * after, unpaid: the slot freed (its blocks too) and the workshop told. Returns { sent, freed }.
+ */
+export const PLANNED_CRON = '23 * * * *';
+export async function plannedDeposits(env, now) {
+  const at = utcToZoned(now, R.timeZone);
+  const { due, overdue } = await db(env, 'links/planned', { today: at.date, now });
+  let sent = 0;
+  let freed = 0;
+  for (const l of at.time >= '08:00' ? due : []) {
+    let plan;
+    try {
+      plan = JSON.parse(l.plan);
+    } catch {
+      continue;
+    }
+    const expires = now + 24 * 3600000 - 60000;
+    const s = await createSession(env, { ...plan.page, expires_at: Math.floor(expires / 1000) }).catch((err) => (console.error('[deposit] stripe', err.message), null));
+    if (!s) continue;
+    const ev = l.event ? await getEvent(env, env.CALENDAR_WRITE, l.event).catch(() => null) : null;
+    if (ev && ev.status !== 'cancelled') {
+      await patchEvent(env, env.CALENDAR_WRITE, ev.id, { summary: `⏳ Paiement en cours — ${plan.title || ''}`, colorId: '8', extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: s.id, atelier: '1' } } }).catch(() => {});
+      await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary: `⏳ Paiement en cours — ${plan.title || ''}`, colorId: '8' });
+    }
+    await db(env, 'link/sent', { id: l.id, session: s.id, url: s.url, expires });
+    const ok = await sendPaymentLink(env, { q: plan.q, c: plan.c, date: l.date, time: l.time, start: plan.start, end: plan.end, due: l.due, mode: l.mode, url: s.url, expires, note: '', code: plan.code, codeKind: plan.codeKind, remise: plan.remise, canal: plan.canal })
+      .then(() => true)
+      .catch((err) => (console.error('[mail] planned link', err.message), false));
+    await notify(env, { title: ok ? 'Lien d’acompte envoyé' : 'Lien d’acompte : e-mail non parti', body: `${[l.first, l.last].filter(Boolean).join(' ')} — ${euros(l.due)} à régler sous 24 h`, url: `/atelier/rdv/lien/${l.id}`, tag: `lien-${l.id}` }, now).catch(() => {});
+    sent += 1;
+  }
+  for (const l of overdue) {
+    const s = /^cs_/.test(l.session) ? await getSession(env, l.session).catch(() => null) : null;
+    if (s?.payment_status === 'paid') {
+      await confirm(env, s).catch(() => {});
+      await db(env, 'link/released', { id: l.id });
+      continue;
+    }
+    if (s?.status === 'open') await expireSession(env, l.session).catch(() => {});
+    if (l.event) {
+      await deleteEvent(env, env.CALENDAR_WRITE, l.event).catch(() => {});
+      await dropSuites(env, env.CALENDAR_WRITE, l.event);
+    }
+    await db(env, 'link/released', { id: l.id });
+    const who = [l.first, l.last].filter(Boolean).join(' ') || 'Le client';
+    const when = longDate(l.date, l.time);
+    await notify(env, { title: 'RDV retiré : acompte non réglé', body: `${who} — ${when}. Le créneau est libéré.`, url: `/atelier/rdv/lien/${l.id}`, tag: `lien-${l.id}` }, now).catch(() => {});
+    if (env.NOTIFY_TO && env.RESEND_API_KEY)
+      await send(env, { to: env.NOTIFY_TO.split(',').map((x) => x.trim()), subject: `RDV retiré — ${who} — ${when}`, text: `${who} n’a pas réglé l’acompte (${euros(l.due)}) dans les 24 h : le rendez-vous du ${when} est retiré de l’agenda et le créneau est libéré.\n\nLe lien : ${String(env.WORKER_URL || '').replace(/\/$/, '')}/atelier/rdv/lien/${l.id}\n` }).catch((err) => console.error('[mail] freed', err.message));
+    freed += 1;
+  }
+  return { sent, freed };
+}
+
 /** a link the workshop takes back: the payment page closed, the slot freed */
 export async function atelierCancel(env, id) {
   const { link } = await db(env, 'link/get', { id });
   if (!link) return { error: 'Lien introuvable.' };
-  if (link.status !== 'attente') return { error: 'Ce lien n’est plus en attente.' };
-  if (link.session) {
+  if (link.status !== 'attente' && link.status !== 'planifie') return { error: 'Ce lien n’est plus en attente.' };
+  if (link.session && /^cs_/.test(link.session)) {
     const sess = await getSession(env, link.session).catch(() => null);
     if (sess?.payment_status === 'paid') return { error: 'Le client vient de payer : le rendez-vous est confirmé.' };
     if (sess?.status === 'open') await expireSession(env, link.session).catch(() => {});
@@ -1534,6 +1619,11 @@ export default {
   async scheduled(controller, env, ctx) {
     if (controller.cron === FICHE_CRON) {
       ctx.waitUntil(runFiche(env, controller.scheduledTime).then((r) => console.log('[fiche] weekly', JSON.stringify(r))).catch((err) => console.error('[fiche] weekly', err)));
+      return;
+    }
+    // every hour: the deposit links due this morning sent, the ones unpaid 24 h after freed
+    if (controller.cron === PLANNED_CRON) {
+      if (env.ATELIER) ctx.waitUntil(plannedDeposits(env, controller.scheduledTime).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
       return;
     }
     if (controller.cron === '0 16 * * *') {

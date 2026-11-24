@@ -149,10 +149,10 @@ const button = (href, label) => `<a href="${esc(href)}" style="display:inline-bl
 /** the first words of the confirmation: the site's booking; or one taken by the workshop, after
  *  the way it was taken (« suite à notre échange par e-mail, votre acompte de 117 € est bien reçu ») */
 function confirmWords(b, paid) {
-  const lead = leadOf(b.canal);
-  if (!lead) return 'merci pour votre réservation : votre créneau vous est réservé à l’atelier.';
-  if (b.mode === 'deposit' || b.mode === 'full') return `${lead}, votre ${b.mode === 'full' ? 'règlement' : 'acompte'} de ${euros(paid)} est bien reçu : votre rendez-vous est confirmé, le créneau vous est réservé à l’atelier.`;
-  return `${lead}, votre rendez-vous est confirmé : le créneau vous est réservé à l’atelier.`;
+  // (the same words whatever the way it was taken, 24 November 2026)
+  if (!b.canal) return 'merci pour votre réservation : votre créneau vous est réservé à l’atelier.';
+  if (b.mode === 'deposit' || b.mode === 'full') return `votre ${b.mode === 'full' ? 'règlement' : 'acompte'} de ${euros(paid)} est bien reçu : votre rendez-vous est confirmé, le créneau vous est réservé à l’atelier.`;
+  return 'votre rendez-vous est confirmé : le créneau vous est réservé à l’atelier.';
 }
 
 export async function sendBookingMails(env, b) {
@@ -171,7 +171,7 @@ export async function sendBookingMails(env, b) {
         html: shell(
           // « réservé en ligne » (the site, a gift card, a Premium member), « pris par e-mail · acompte
           // payé en ligne », « pris à l’atelier · acompte réglé au TPE » (the space)
-          CANALS[b.canal] ? `Nouveau rendez-vous pris ${CANALS[b.canal]}${b.mode === 'none' ? '' : b.mode === 'tpe' ? ' · acompte réglé au TPE' : ` · ${b.mode === 'full' ? 'payé' : 'acompte payé'} en ligne`}` : `Nouveau rendez-vous réservé en ligne${b.gift?.amount ? ' · carte cadeau' : ''}${b.member ? ' · membre Premium' : ''}`,
+          CANALS[b.canal] ? `Nouveau rendez-vous${b.mode === 'none' ? '' : b.mode === 'tpe' ? ' · acompte réglé au TPE' : ` · ${b.mode === 'full' ? 'payé' : 'acompte payé'} en ligne`}` : `Nouveau rendez-vous réservé en ligne${b.gift?.amount ? ' · carte cadeau' : ''}${b.member ? ' · membre Premium' : ''}`,
           `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">${rows([
             ['Quand', whenHtml(date, time, end)],
             ['Client', esc(`${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''}`)],
@@ -244,7 +244,7 @@ export async function sendPaymentLink(env, b) {
     subject: `Votre rendez-vous du ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)} : confirmez-le en ligne`,
     html: card(
       { badge: [mode === 'full' ? 'En attente de votre règlement' : 'En attente de votre acompte', 'wait'], kicker: 'Votre rendez-vous', ...bandWhen(date, time, end) },
-      `${intro(note ? esc(note) : `Bonjour ${esc(c.firstName)},\n${leadOf(b.canal) || 'comme convenu'}, voici votre rendez-vous à l’atelier. Il est confirmé dès que ${what} est réglé en ligne.`)}
+      `${intro(note ? esc(note) : `Bonjour ${esc(c.firstName)},\nvoici votre rendez-vous à l’atelier. Il est confirmé dès que ${what} est réglé en ligne.`)}
 ${action(url, `Régler ${euros(due)} et confirmer`)}
 ${small(`Paiement sécurisé par Stripe. Le créneau vous est gardé jusqu’au ${esc(until)} ; passé ce délai, il est libéré : rappelez-nous au ${tel()}.`)}
 ${services(q.items)}
@@ -253,6 +253,31 @@ ${practical(c)}
 ${small(`${esc(R.depositRule)} (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>)`)}
 ${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}
 ${small(`Réservation à distance : vous disposez d’un droit de rétractation de 14 jours à compter de votre paiement (articles L221-18 et suivants du Code de la consommation) ; en payant, vous demandez que la prestation soit réalisée à la date choisie. Détails et formulaire dans nos <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>.`)}`
+    ),
+  });
+}
+
+/**
+ * An appointment booked now, its deposit asked later (a date agreed with the client): the slot is
+ * kept for them, the link comes on that day, to pay within 24 h. b: { q, c, date, time, end, due,
+ * mode, payOn ('YYYY-MM-DD'), note }
+ */
+export async function sendDepositLater(env, b) {
+  if (!env.RESEND_API_KEY) throw new Error('mail not set');
+  const { q, c, date, time, end, due, mode, payOn, note } = b;
+  const on = capFr(dayLabel(payOn).replace(/ \d{4}$/, '')).replace(/^./, (x) => x.toLowerCase());
+  const what = mode === 'full' ? 'le lien de règlement' : 'le lien de l’acompte';
+  await send(env, {
+    to: [c.email],
+    reply_to: B.email,
+    subject: `Votre créneau du ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)} est réservé`,
+    html: card(
+      { badge: ['Créneau réservé', 'wait'], kicker: 'Votre rendez-vous', ...bandWhen(date, time, end) },
+      `${intro(note ? esc(note) : `Bonjour ${esc(c.firstName)},\nvotre créneau est réservé à l’atelier. Comme convenu, ${what} (${euros(due)}) vous sera envoyé par e-mail le ${esc(on)} : il sera à régler sous 24 h pour confirmer le rendez-vous.`)}
+${services(q.items)}
+${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], [mode === 'full' ? 'À régler en ligne' : 'Acompte en ligne', euros(due)], ['À régler à l’atelier', goldStrong(q.total - due > 0 ? euros(q.total - due) : 'rien'), true]], vatNote)}
+${practical(c)}
+${small(`Sans règlement dans les 24 h suivant l’envoi du lien, le créneau est libéré. Une question, un empêchement ? Appelez-nous au ${tel()}.`)}`
     ),
   });
 }
