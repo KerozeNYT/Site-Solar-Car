@@ -3367,7 +3367,8 @@ async function screenPage(env, url, now) {
       const kind = noteKind(x.event);
       const cls = x.b ? `stage--${esc(x.b.stage || 'attendu')}` : kind ? `tl__b--${kind}` : 'tl__b--agenda';
       const href = x.b ? bookingHref(x.b.session) : `/atelier/ecran?date=${date}`;
-      return `<a class="tl__b ${cls}" href="${href}" style="top:${top.toFixed(2)}%;height:${h.toFixed(2)}%"><b>${esc(hour(x.at.time))} · ${esc(label(x))}</b><small>${esc(x.b ? [x.b.vehicle, x.part].filter(Boolean).join(' · ') : kind ? NOTE_KINDS[kind][0] : 'Agenda')}</small></a>`;
+      const ks = x.b ? kindsOf(x) : [];
+      return `<a class="tl__b ${cls}${ks.length ? ' has-k' : ''}" href="${href}"${ks.length ? ` title="${esc(kindNames(ks))}"` : ''} style="top:${top.toFixed(2)}%;height:${h.toFixed(2)}%">${ks.length ? kindBar(ks) : ''}<b>${esc(hour(x.at.time))} · ${esc(label(x))}</b><small>${esc(x.b ? [x.b.vehicle, x.part].filter(Boolean).join(' · ') : kind ? NOTE_KINDS[kind][0] : 'Agenda')}</small></a>`;
     })
     .join('');
   // the things to do: the notes of the day without an hour, ticked when done
@@ -3469,14 +3470,30 @@ async function screenNotePost(req, env, now, id, what) {
 }
 
 // ---------------------------------------------------------------- the agenda, week and month (21 November 2026)
-// A block a car, coloured by what is done: window tint (gold), lights (red), headlights (blue), a
-// car dropped off (grey), anything else (violet), an event of the calendar alone (slate).
-const KINDS = { vitres: 'Vitres teintées', feux: 'Feux', phares: 'Phares', depot: 'Dépôt', autre: 'Autre prestation', agenda: 'Agenda' };
-const kindOf = (x) => {
-  if (!x.b) return DROP_OFF.test(x.event.summary || '') ? 'depot' : 'agenda';
-  const t = itemsOf(x.b).map((i) => i.label).join(' ').toLowerCase();
-  return /vitres|pare-brise/.test(t) ? 'vitres' : /feux/.test(t) ? 'feux' : /phares/.test(t) ? 'phares' : 'autre';
+// A block a car, coloured by what is done, one colour a service (a booking of several shows them
+// all): window tint (gold), lights (red), headlights (blue), covering (teal), detailing (green),
+// starry sky (pink), anything else (violet), a car dropped off (grey), the calendar alone (slate).
+const KINDS = { vitres: 'Vitres teintées', feux: 'Feux', phares: 'Phares', covering: 'Covering', detailing: 'Detailing', ciel: 'Ciel étoilé', autre: 'Autre prestation', depot: 'Dépôt', agenda: 'Agenda' };
+const KIND_RE = [
+  ['vitres', /vitres?\b|pare-brise|film solaire/],
+  ['feux', /feux|catadioptre/],
+  ['phares', /phares/],
+  ['covering', /covering|déchrom|dechrom|wrapping/],
+  ['detailing', /detailing|polissage|lavage|nettoyage|céramique carrosserie/],
+  ['ciel', /\bciel\b/],
+];
+/** the kinds of a block, in the order of the legend: its services' (else « autre »), a drop-off, the calendar */
+const kindsOf = (x) => {
+  if (!x.b && DROP_OFF.test(x.event?.summary || '')) return ['depot'];
+  const t = (x.b ? itemsOf(x.b).map((i) => `${i.label || ''} ${i.detail || ''}`).join(' ') : `${x.event?.summary || ''} ${x.event?.description || ''}`).toLowerCase();
+  const out = KIND_RE.filter(([, re]) => re.test(t)).map(([k]) => k);
+  return out.length ? out : [x.b ? 'autre' : 'agenda'];
 };
+const kindOf = (x) => kindsOf(x)[0];
+/** the colours of a block's services, side by side (its left edge), and the dots of a chip */
+const kindBar = (ks) => `<span class="kbar" aria-hidden="true">${ks.map((k) => `<i class="kind--${k}"></i>`).join('')}</span>`;
+const kindDots = (ks) => ks.map((k) => `<i class="kind--${k}"></i>`).join('');
+const kindNames = (ks) => ks.map((k) => KINDS[k]).join(' + ');
 const mondayOf = (date) => addDays(date, -((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7));
 
 async function agendaPage(env, url, now) {
@@ -3499,7 +3516,7 @@ async function agendaPage(env, url, now) {
         const mine = evs.filter((x) => x.at.date === d);
         return `<a class="mcell${d.slice(0, 7) !== first.slice(0, 7) ? ' is-out' : ''}${d === today ? ' is-today' : ''}" href="/atelier/ecran?date=${d}"><b>${Number(d.slice(8))}</b>${mine
           .slice(0, 4)
-          .map((x) => `<span class="chip kind--${kindOf(x)}"><i></i>${esc(hour(x.at.time))} ${esc(who(x))}</span>`)
+          .map((x) => `<span class="chip" title="${esc(kindNames(kindsOf(x)))}"><span class="chip__k">${kindDots(kindsOf(x))}</span>${esc(hour(x.at.time))} ${esc(who(x))}</span>`)
           .join('')}${mine.length > 4 ? `<small>+${mine.length - 4}</small>` : ''}</a>`;
       })
       .join('');
@@ -3525,7 +3542,8 @@ ${legend}<div class="mgrid">${['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'].
         .map((x) => {
           const a = mins(x.at.time) - h0 * 60;
           const z = x.end.date > d ? span : mins(x.end.time) - h0 * 60;
-          return `<a class="wblock kind--${kindOf(x)}${x.b?.stage === 'rendu' ? ' is-done' : ''}" href="${href(x)}" style="top:${((a / span) * 100).toFixed(2)}%;height:${(Math.max(18, z - a) / span) * 100}%"><b>${esc(hour(x.at.time))} ${esc(who(x))}</b><small>${esc(x.b?.vehicle || KINDS[kindOf(x)])}</small></a>`;
+          const ks = kindsOf(x);
+          return `<a class="wblock kind--${ks[0]}${x.b?.stage === 'rendu' ? ' is-done' : ''}" href="${href(x)}" title="${esc(kindNames(ks))}" style="top:${((a / span) * 100).toFixed(2)}%;height:${(Math.max(18, z - a) / span) * 100}%">${kindBar(ks)}<b>${esc(hour(x.at.time))} ${esc(who(x))}</b><small>${esc(x.b?.vehicle || kindNames(ks))}</small>${ks.length > 1 ? `<span class="wblock__k">${kindDots(ks)}</span>` : ''}</a>`;
         })
         .join('');
       return `<div class="wcol${d === today ? ' is-today' : ''}"><a class="whead" href="/atelier/ecran?date=${d}"><span>${esc(dayLabel(d, { weekday: 'short' }))}</span><b>${Number(d.slice(8))}</b></a><div class="wbody">${blocks}${d === today ? `<i class="wnow" style="top:${(((mins(paris(now).time) - h0 * 60) / span) * 100).toFixed(2)}%"></i>` : ''}</div></div>`;

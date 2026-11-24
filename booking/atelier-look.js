@@ -424,7 +424,8 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 @media (hover:hover){.qswipe__acts{display:none}}
 .pulltip{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));z-index:70;padding:8px 14px;border-radius:999px;background:rgba(18,19,24,.94);border:1px solid var(--line-2);color:var(--text-2);font-size:13px;font-weight:650;transform:translate(-50%,0)}.pulltip.is-ready{color:var(--gold-2);border-color:rgba(var(--gold-rgb),.6)}
 /* the agenda: colours by service; week as columns, month as a grid */
-.kind--vitres{--k:#e3c27a}.kind--feux{--k:#ff6b6b}.kind--phares{--k:#6aa8ff}.kind--depot{--k:#9aa0a6}.kind--autre{--k:#b48cff}.kind--agenda{--k:#7d8794}
+.kind--vitres{--k:#e3c27a}.kind--feux{--k:#ff6b6b}.kind--phares{--k:#6aa8ff}.kind--covering{--k:#3fd0b6}.kind--detailing{--k:#8fd65e}.kind--ciel{--k:#ff8fd8}.kind--depot{--k:#9aa0a6}.kind--autre{--k:#b48cff}.kind--agenda{--k:#7d8794}
+.kbar{position:absolute;left:0;top:0;bottom:0;width:5px;display:flex;flex-direction:column}.kbar i{flex:1;background:var(--k)}.wblock:has(.kbar){border-left:0;padding-left:10px}.wblock__k,.chip__k{display:inline-flex;gap:3px;flex:none}.wblock__k{display:flex;margin-top:3px}.wblock__k i{width:9px;height:9px;border-radius:50%;background:var(--k)}.tl__b.has-k{padding-left:16px}
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 14px;font-size:12px;color:var(--text-2)}.kind{display:inline-flex;align-items:center;gap:6px}.kind i{width:10px;height:10px;border-radius:3px;background:var(--k)}
 .wscroll{overflow-x:auto;margin:0 -2px;padding-bottom:6px}.week2{display:grid;grid-template-columns:48px repeat(7,minmax(118px,1fr));gap:6px;min-width:900px}
 /* on a phone: three days on screen, swiped day by day, from today (the hours stay on the left) */
@@ -435,7 +436,7 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .wnow{position:absolute;left:0;right:0;height:2px;background:var(--gold-2);box-shadow:0 0 10px var(--gold-2)}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.mhead{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);text-align:center;padding:4px 0}
 .mcell{display:flex;flex-direction:column;gap:3px;min-height:104px;padding:7px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--line);color:var(--text);text-decoration:none;overflow:hidden}.mcell b{font-size:14px}.mcell.is-out{opacity:.35}.mcell.is-today{border-color:rgba(var(--gold-rgb),.6);box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.3)}.mcell:hover{border-color:rgba(var(--gold-rgb),.45)}
-.chip{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--k)}.mcell small{color:var(--dim);font-size:11px}
+.chip{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--k)}.chip__k{gap:2px}.mcell small{color:var(--dim);font-size:11px}
 @media (max-width:640px){.mcell{min-height:64px;padding:5px}.chip{font-size:0;gap:0}.chip i{width:8px;height:8px}.mcell{flex-direction:row;flex-wrap:wrap;align-content:flex-start}.mcell b{width:100%}}
 /* the office screen: no rail, no dock; the clock, the day, the cars */
 @media (min-width:1001px){body[data-screen] .rail,body[data-screen] .top,body[data-screen] .dock{display:none}body[data-screen] .shell{display:block}body[data-screen] main{max-width:none;padding:26px 30px 30px}}

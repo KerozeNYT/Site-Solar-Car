@@ -169,6 +169,7 @@ async function fillDemo() {
   const quarter = Math.floor(now / (15 * 60000)) * 15 * 60000;
   await book('cs_demo_now', quarter - 45 * 60000, 150, [{ label: 'Vitres teintées — Complet', price: 320 }], { firstName: 'Nathan', lastName: 'Girard', email: 'nathan@example.com', phone: '06 98 76 54 32', vehicle: 'Peugeot 3008' });
   await book('cs_demo_next', zonedToUtc(addDays(day, 1), '09:00', TZ), 120, [{ label: 'Vitres teintées — 3/4 arrière', price: 270 }, { label: 'Feux teintés — Feux arrière', price: 120 }], { firstName: 'Emma', lastName: 'Fontaine', email: 'emma@example.com', phone: '06 55 44 33 22', vehicle: 'BMW Série 3' });
+  await book('cs_demo_multi', zonedToUtc(addDays(day, 3), '08:00', TZ), 420, [{ label: 'Vitres teintées — 3/4 arrière', price: 220 }, { label: 'Feux teintés — Feux arrière', price: 120 }, { label: 'Covering', price: 350 }, { label: 'Feux teintés — Catadioptres et feux stop', price: 60 }], { firstName: 'Florent', lastName: 'Démo', email: 'florent@example.com', phone: '06 11 22 33 44', vehicle: 'BMW Série 1' });
   cal[CAR].push({ id: 'hold_demo', status: 'confirmed', summary: '⏳ Paiement en cours — Feux teintés Avant et arrière — Paul Martin', ...slot(zonedToUtc(addDays(day, 2), '14:00', TZ), 120), extendedProperties: { private: { solarcarHold: '1' } } });
   // SOLAR CAR Premium and gift cards (docs/CARTES.md): members at several levels, a gift waiting,
   // cards sold on the site and at the counter

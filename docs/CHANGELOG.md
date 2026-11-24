@@ -1,5 +1,10 @@
 # Journal des changements
 
+## 24 novembre 2026 — Agenda : une couleur par prestation
+
+- Un RDV à plusieurs prestations montre toutes ses couleurs (barre à gauche + pastilles) dans l’agenda semaine, le mois et le tableau de bord : doré vitres teintées, rouge feux, bleu phares, turquoise covering, vert detailing, rose ciel étoilé, violet autre.
+- Les événements ajoutés à la main dans Google Agenda prennent aussi la couleur de ce qui est écrit dedans.
+
 ## Le tableau de bord remplace « Ma journée » (24 novembre 2026)
 
 - **« Tableau de bord »** (l'écran du bureau, « Bureau » dans la barre du bas) : toute la journée sur
