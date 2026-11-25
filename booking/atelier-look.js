@@ -64,7 +64,7 @@ a{color:var(--gold-2)}
 
 /* ---------------------------------------------------------------- the frame: a rail on a wide screen, a dock on a phone */
 .shell{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);min-height:100vh}
-.rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;padding:22px 16px 18px;border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(9,10,13,.78),rgba(9,10,13,.55));-webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2);z-index:5}
+.rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;padding:22px 16px 18px;border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(9,10,13,.9),rgba(9,10,13,.74));z-index:5}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);flex:none}
 .brand img{height:42px;width:auto;display:block}
 .brand__tag{font:italic 400 24px/1 var(--serif);color:var(--gold);padding-left:12px;border-left:1px solid var(--line-2)}
@@ -102,8 +102,77 @@ a{color:var(--gold-2)}
 .newbtn .ico{stroke-width:2.2}
 .top,.dock{display:none}
 main{width:100%;max-width:1240px;margin:0 auto;padding:30px clamp(18px,3vw,44px) 80px;min-width:0}
-main>*{animation:fadein .18s ease-out both}@keyframes fadein{from{opacity:0}}
+/* the first page shown: its blocks come up one after the other */
+main>*{animation:first-in .5s var(--ease) both}
+main>:nth-child(2){animation-delay:40ms}main>:nth-child(3){animation-delay:80ms}main>:nth-child(4){animation-delay:120ms}main>:nth-child(5){animation-delay:160ms}main>:nth-child(n+6){animation-delay:200ms}
+@keyframes first-in{from{opacity:0;transform:translate3d(0,14px,0)}}@keyframes fadein{from{opacity:0}}
 .no-rise main>*{animation:none}
+main:focus{outline:0}
+
+/* ---------------------------------------------------------------- pages without reloading (the script: « pages without reloading »)
+   The page that leaves: a copy in a layer over the screen, moved away in depth (.leaving); the
+   page that arrives: its blocks in view, one after the other (.nv, their rank in --i); the kind of
+   movement in data-nv: in (deeper), out (back), left / right (a tab of the dock), up / down (a tab
+   of the rail), same (in place). Only transforms and opacity: the graphics card does it all. */
+.leaving{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none;perspective:1000px;perspective-origin:50% 45%;contain:strict}
+.leaving main{animation:lv-same .16s ease-out both;will-change:transform,opacity;backface-visibility:hidden}
+.leaving main>*,.leaving .nv{animation:none!important}
+.leaving--in main{animation:lv-in .36s cubic-bezier(.3,0,.7,.55) both}
+.leaving--out main{animation:lv-out .34s cubic-bezier(.3,0,.7,.55) both}
+.leaving--left main{animation:lv-left .36s cubic-bezier(.3,0,.7,.55) both}
+.leaving--right main{animation:lv-right .36s cubic-bezier(.3,0,.7,.55) both}
+.leaving--up main{animation:lv-up .36s cubic-bezier(.3,0,.7,.55) both}
+.leaving--down main{animation:lv-down .36s cubic-bezier(.3,0,.7,.55) both}
+@keyframes lv-same{to{opacity:0}}
+/* deeper: the page falls back into the room; back: it tips towards the viewer and drops */
+@keyframes lv-in{58%{opacity:0}to{opacity:0;transform:translate3d(0,-2%,-460px) rotateX(9deg)}}
+@keyframes lv-out{58%{opacity:0}to{opacity:0;transform:translate3d(0,9%,140px) rotateX(-13deg)}}
+/* another tab of the dock: the page swings away like a panel of a carousel */
+@keyframes lv-left{58%{opacity:0}to{opacity:0;transform:translate3d(36%,0,-280px) rotateY(-40deg)}}
+@keyframes lv-right{58%{opacity:0}to{opacity:0;transform:translate3d(-36%,0,-280px) rotateY(40deg)}}
+/* another tab of the rail: up or down, and back */
+@keyframes lv-up{58%{opacity:0}to{opacity:0;transform:translate3d(0,12%,-260px) rotateX(-16deg)}}
+@keyframes lv-down{58%{opacity:0}to{opacity:0;transform:translate3d(0,-12%,-260px) rotateX(16deg)}}
+/* (a block arriving from the side must not widen the page: on a phone the whole screen would zoom out) */
+main[data-nv]{overflow-x:clip}
+main[data-nv] .nv{animation:nv-in .54s var(--ease) both;animation-delay:calc(50ms + var(--i,0)*26ms);will-change:transform,opacity;backface-visibility:hidden;transform-origin:50% 0}
+main[data-nv=out] .nv{animation-name:nv-out;transform-origin:50% 100%}
+main[data-nv=left] .nv{animation-name:nv-left;transform-origin:50% 50%}
+main[data-nv=right] .nv{animation-name:nv-right;transform-origin:50% 50%}
+main[data-nv=up] .nv{animation-name:nv-up;transform-origin:50% 100%}
+main[data-nv=down] .nv{animation-name:nv-down}
+main[data-nv=same] .nv{animation:nv-same .3s var(--ease) both;animation-delay:calc(var(--i,0)*14ms)}
+/* each block flips up into place, one after the other (deeper), or comes forward from the back of the room (back) */
+@keyframes nv-in{from{opacity:0;transform:perspective(900px) translate3d(0,46px,-40px) rotateX(-26deg)}45%{opacity:1}}
+@keyframes nv-out{from{opacity:0;transform:perspective(900px) translate3d(0,-22px,-120px) rotateX(16deg)}45%{opacity:1}}
+@keyframes nv-left{from{opacity:0;transform:perspective(900px) translate3d(-40%,0,-140px) rotateY(40deg)}45%{opacity:1}}
+@keyframes nv-right{from{opacity:0;transform:perspective(900px) translate3d(40%,0,-140px) rotateY(-40deg)}45%{opacity:1}}
+@keyframes nv-up{from{opacity:0;transform:perspective(900px) translate3d(0,-44px,-40px) rotateX(24deg)}45%{opacity:1}}
+@keyframes nv-down{from{opacity:0;transform:perspective(900px) translate3d(0,50px,-40px) rotateX(-26deg)}45%{opacity:1}}
+@keyframes nv-same{from{opacity:0;transform:translate3d(0,8px,0)}}
+/* what is touched answers at once (its own light, not the grey flash of the browser) */
+html{-webkit-tap-highlight-color:transparent}
+a.q,a.fig,a.tile,a.hit,a.st,.chips a,.todo__t,.dayb,.slot{transition:transform .18s var(--ease),border-color .3s,background-color .2s,box-shadow .3s}
+a.q:active,a.fig:active,a.tile:active,a.hit:active,a.st:active,.chips a:active,.dayb:active,.slot:active{transform:scale(.975)}
+/* a computer: the garage shifts a little with the pointer, and a warm light follows it on the floor */
+.amb__room{transition:opacity 1.6s ease,transform 1.1s cubic-bezier(.2,.75,.2,1)}
+.amb__light{position:absolute;left:0;top:0;width:720px;height:720px;margin:-360px 0 0 -360px;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle,rgba(var(--gold-rgb),.2),rgba(var(--gold-rgb),.06) 42%,transparent 68%);transition:transform .32s cubic-bezier(.2,.75,.2,1),opacity .8s;will-change:transform}
+.amb__light.is-on{opacity:1}
+/* the thin line at the top while a page is on its way (when it takes a moment) */
+.navline{position:fixed;left:0;right:0;top:0;height:2px;z-index:90;pointer-events:none;opacity:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,rgba(var(--gold-rgb),0),var(--gold) 40%,var(--gold-2));box-shadow:0 0 14px rgba(var(--gold-rgb),.9)}
+.navline.is-on{opacity:1;animation:navline 2.6s cubic-bezier(.1,.7,.2,1) forwards}
+.navline.is-done{transform:scaleX(1);opacity:0;transition:transform .16s ease-out,opacity .28s .1s}
+@keyframes navline{to{transform:scaleX(.84)}}
+[aria-busy=true]{opacity:.7;pointer-events:none}
+/* the tab of the page shown: one marker, slid from the tab left to the tab touched */
+.has-marker .rail .nav{position:relative}
+.has-marker .rail .nav::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--h,42px);border-radius:14px;background:linear-gradient(90deg,rgba(var(--gold-rgb),.17),rgba(var(--gold-rgb),.03));box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.2);transform:translate3d(0,var(--y,0),0);transition:transform .46s cubic-bezier(.3,1.3,.4,1),height .3s,opacity .25s;opacity:0;pointer-events:none}
+.has-marker .rail .nav::after{content:'';position:absolute;left:-16px;top:9px;width:3px;height:calc(var(--h,42px) - 18px);border-radius:0 3px 3px 0;background:var(--gold);box-shadow:0 0 14px rgba(var(--gold-rgb),.9);transform:translate3d(0,var(--y,0),0);transition:transform .46s cubic-bezier(.3,1.3,.4,1),opacity .25s;opacity:0;pointer-events:none}
+.has-marker .rail .nav.has-at::before,.has-marker .rail .nav.has-at::after{opacity:1}
+.has-marker .rail .nav a[aria-current]{background:none;box-shadow:none}
+.has-marker .rail .nav a[aria-current]::before{display:none}
+.nav a .ico,.dock a .ico{transition:transform .3s var(--ease)}
+.nav a:active .ico,.dock a:active .ico{transform:scale(.86)}
 @keyframes rise{from{opacity:0;transform:translate3d(0,14px,0)}}
 
 @media (max-width:1000px){
@@ -118,6 +187,11 @@ main>*{animation:fadein .18s ease-out both}@keyframes fadein{from{opacity:0}}
   .dock{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;display:grid;grid-template-columns:repeat(5,1fr);padding:6px;border-radius:24px;background:rgba(12,13,17,.82);-webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3);border:1px solid var(--line-2);box-shadow:0 20px 50px -18px rgba(0,0,0,.95)}
   .dock a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0 5px;color:var(--dim);text-decoration:none;font-size:10.5px;font-weight:650;position:relative;border-radius:18px;transition:color .2s,background .2s}
   .dock a[aria-current]{color:var(--gold-2);background:rgba(var(--gold-rgb),.1)}
+  .has-marker .dock::before{content:'';position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/5);border-radius:18px;background:rgba(var(--gold-rgb),.11);box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.2),0 0 22px -6px rgba(var(--gold-rgb),.5);transform:translate3d(calc(var(--at,0)*100%),0,0);transition:transform .48s cubic-bezier(.3,1.35,.4,1),opacity .25s;opacity:0;pointer-events:none}
+  .has-marker .dock.has-at::before{opacity:1}
+  .has-marker .dock a[aria-current]{background:none}
+  .dock a[aria-current] .ico{animation:tab-pop .45s var(--ease)}
+  @keyframes tab-pop{40%{transform:translate3d(0,-3px,0) scale(1.14)}}
   .dock a[aria-current] .ico{stroke:var(--gold)}
   .dock .badge{position:absolute;top:1px;left:calc(50% + 4px);min-width:18px;height:18px;font-size:10.5px}
 }
@@ -135,10 +209,10 @@ h3::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--li
 .err{color:var(--err)}
 
 /* ---------------------------------------------------------------- panels */
-.card{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012)),var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:22px;margin:0 0 18px;-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 30px 60px -45px rgba(0,0,0,.95)}
+.card{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012)),var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:22px;margin:0 0 18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 30px 60px -45px rgba(0,0,0,.95)}
 .grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin:0 0 18px}.grid>.card{margin:0}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:0 0 18px}
-.fig{position:relative;display:block;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.012)),var(--glass);border:1px solid var(--line);border-radius:20px;padding:16px 18px;text-decoration:none;color:inherit;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .35s var(--ease),border-color .3s}
+.fig{position:relative;display:block;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.012)),var(--glass);border:1px solid var(--line);border-radius:20px;padding:16px 18px;text-decoration:none;color:inherit;transition:transform .35s var(--ease),border-color .3s}
 .fig b{display:block;font-size:28px;font-weight:650;color:var(--gold-2);line-height:1.2;letter-spacing:-.02em}
 .fig span{color:var(--dim);font-size:13px}
 a.fig:hover{border-color:rgba(var(--gold-rgb),.45);transform:translateY(-2px)}
@@ -166,7 +240,7 @@ button.small,.btn.small{padding:7px 14px;font-size:13px}
 @media (pointer:coarse){button.small,.btn.small{min-height:44px;padding:9px 16px;font-size:14px}.slot{min-height:44px;padding:11px 16px;font-size:14px}}
 .danger-link{cursor:pointer;color:var(--err);font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:8px}.danger-link::-webkit-details-marker{display:none}details[open] .danger-link{margin-bottom:8px}
 .gmail p{margin:0 0 6px}.gmail p b{display:inline-flex;align-items:center;gap:8px}.gmail .btns form{margin:0}
-.msg{position:relative;display:block;padding:13px 16px;border-radius:16px;margin:0 0 18px;font-weight:600;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.msg{position:relative;display:block;padding:13px 16px;border-radius:16px;margin:0 0 18px;font-weight:600;}
 /* (the text flows as one paragraph, links and amounts inline; the icon in the margin) */
 .msg:has(>.ico:first-child){padding-left:46px}.msg>.ico:first-child{position:absolute;left:16px;top:14px;width:18px;height:18px}
 body[data-screen],html:has(body[data-screen]){overflow-x:hidden}
@@ -196,14 +270,14 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .theme{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;vertical-align:1px}.theme--classique{background:var(--gold-soft);color:var(--gold-2)}.theme--noel{background:#b3121b;color:#fff}.theme--neon{background:linear-gradient(90deg,#ff2e88,#ff8a3d);color:#14001f}
 .big{font:800 26px/1.2 var(--mono);letter-spacing:.12em;color:var(--gold-2)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
-.chips a{display:inline-flex;align-items:center;gap:8px;padding:8px 15px;border-radius:999px;border:1px solid var(--line-2);background:rgba(0,0,0,.25);color:var(--text-2);text-decoration:none;font-size:13.5px;font-weight:600;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:border-color .2s,color .2s}
+.chips a{display:inline-flex;align-items:center;gap:8px;padding:8px 15px;border-radius:999px;border:1px solid var(--line-2);background:rgba(0,0,0,.25);color:var(--text-2);text-decoration:none;font-size:13.5px;font-weight:600;transition:border-color .2s,color .2s}
 .chips a:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
 .chips a[aria-current]{background:var(--gold-soft);border-color:rgba(var(--gold-rgb),.5);color:var(--gold-2)}
 .chips b{font-weight:700;color:var(--dim)}.chips i{width:7px;height:7px;border-radius:50%;background:var(--c,var(--dim))}
 
 /* ---------------------------------------------------------------- the quotes */
 .qlist{display:grid;gap:10px}
-.q{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:2px 16px;align-items:start;padding:16px 18px 16px 20px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.01)),var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);text-decoration:none;color:inherit;overflow:hidden;transition:transform .3s var(--ease),border-color .25s}
+.q{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:2px 16px;align-items:start;padding:16px 18px 16px 20px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.01)),var(--glass);text-decoration:none;color:inherit;overflow:hidden;transition:transform .3s var(--ease),border-color .25s}
 .q::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c,transparent)}
 .q:hover{border-color:rgba(var(--gold-rgb),.45);transform:translateY(-1px)}
 .q__n{font:italic 400 24px/1.1 var(--serif);color:var(--gold);min-width:52px}
@@ -219,7 +293,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .avatar--s{width:36px;height:36px;font-size:12.5px}
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}.dgrid>aside .card:last-child{margin:0}
 .thread{display:flex;flex-direction:column;gap:14px;margin:0 0 18px}
-.b{max-width:min(640px,88%);padding:13px 16px;border-radius:22px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.b{max-width:min(640px,88%);padding:13px 16px;border-radius:22px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;}
 .b--in{align-self:flex-start;background:rgba(28,29,35,.82);border:1px solid var(--line);border-bottom-left-radius:7px}
 .b--out{align-self:flex-end;background:linear-gradient(180deg,rgba(241,220,162,.17),rgba(227,194,122,.08)),rgba(20,18,12,.6);border:1px solid rgba(var(--gold-rgb),.38);border-bottom-right-radius:7px}
 .b__meta{display:block;font-size:12px;color:var(--dim);margin-top:8px;white-space:normal}.b--out .b__meta{text-align:right}
@@ -236,7 +310,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .hello h1{font-size:clamp(34px,4.6vw,54px);margin:0 0 6px}
 .hello__date{color:var(--text-2);font-size:15px;margin:0 0 18px}
 .hello__sum{display:flex;flex-wrap:wrap;gap:8px;margin:0}
-.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:13.5px;font-weight:650;text-decoration:none;color:var(--c,var(--text));background:color-mix(in srgb,var(--c,#fff) 11%,rgba(0,0,0,.35));border:1px solid color-mix(in srgb,var(--c,#fff) 26%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:13.5px;font-weight:650;text-decoration:none;color:var(--c,var(--text));background:color-mix(in srgb,var(--c,#fff) 11%,rgba(0,0,0,.35));border:1px solid color-mix(in srgb,var(--c,#fff) 26%,transparent);}
 .pill i{width:7px;height:7px;border-radius:50%;background:var(--c,var(--ok));box-shadow:0 0 10px var(--c,var(--ok))}
 .pill--calm{--c:var(--ok)}
 .now{display:flex;flex-direction:column;justify-content:space-between;gap:14px;margin:0;overflow:hidden}
@@ -251,7 +325,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .bar{height:6px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--gold),var(--gold-2));box-shadow:0 0 16px rgba(var(--gold-rgb),.7);transition:width 1s var(--ease)}
 .pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 18px}
-.st{position:relative;display:flex;flex-direction:column;gap:6px;padding:16px 16px 15px;border-radius:20px;text-decoration:none;color:inherit;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .35s var(--ease),border-color .3s,box-shadow .3s}
+.st{position:relative;display:flex;flex-direction:column;gap:6px;padding:16px 16px 15px;border-radius:20px;text-decoration:none;color:inherit;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--glass);border:1px solid var(--line);transition:transform .35s var(--ease),border-color .3s,box-shadow .3s}
 .st::before{content:'';position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:.5}
 .st:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--c) 50%,transparent)}
 .st__k{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;color:var(--text-2)}
@@ -296,7 +370,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .day__none{color:rgba(255,255,255,.18);font-size:12px;margin:auto 0}
 .month{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 18px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:0 0 18px}
-.tile{display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:20px;text-decoration:none;color:inherit;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .35s var(--ease),border-color .3s}
+.tile{display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:20px;text-decoration:none;color:inherit;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--glass);border:1px solid var(--line);transition:transform .35s var(--ease),border-color .3s}
 .tile:hover{transform:translateY(-2px);border-color:rgba(var(--gold-rgb),.45)}
 .tile .ico{width:22px;height:22px;color:var(--gold);margin-top:2px}
 .tile b{display:block;font-weight:650}.tile span{display:block;color:var(--dim);font-size:13px;margin-top:2px}
@@ -608,8 +682,11 @@ body[data-screen] .scr__tlcard{display:flex;flex-direction:column}body[data-scre
   .pipe{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 18px;padding:2px 16px 6px;scrollbar-width:none}.pipe::-webkit-scrollbar{display:none}.st{flex:0 0 42%;scroll-snap-align:start}
   .week{margin:0 -17px;padding:0 17px 4px}.day{flex:0 0 64%}
   .toasts{left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));width:auto}}
-/* phones: no blur behind the panels over the moving garage (the GPU and the battery), a denser glass instead */
-@media (max-width:1000px){.card,.fig,.q,.st,.tile,.chips a,.b,.pill{-webkit-backdrop-filter:none;backdrop-filter:none}:root{--glass:rgba(15,16,20,.84)}.b--in{background:rgba(28,29,35,.94)}}
+/* no blur behind the panels (26 November 2026): each one blurred the moving garage again at every
+   frame of a scroll, 15 frames a second on a computer; a denser smoked glass instead, on every
+   screen. Only the frame keeps a blur (the top bar and the dock of a phone, the menus, the toasts) */
+:root{--glass:rgba(15,16,20,.82)}.b--in{background:rgba(28,29,35,.94)}
+@media (max-width:1000px){:root{--glass:rgba(15,16,20,.86)}}
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 `;
 
@@ -619,6 +696,18 @@ export const JS = String.raw`(function () {
   d.documentElement.classList.add('js');
   var reduce = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var idle = function (fn) { return 'requestIdleCallback' in w ? w.requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200); };
+
+  // ------------------------------------------------------------ a page set up: the first one, then
+  // each page brought without reloading (« pages without reloading », below). onPage(fn): what a
+  // page needs (its forms, its pads…), looked for again in each new page; every(fn, ms): a clock
+  // of the page, stopped when the page leaves
+  var PAGE = [], clocks = [];
+  function onPage(fn) { PAGE.push(fn); }
+  function every(fn, ms) { clocks.push(setInterval(fn, ms)); }
+  function setupPage(fresh) {
+    clocks.forEach(clearInterval); clocks = [];
+    PAGE.forEach(function (fn) { try { fn(fresh !== false); } catch (e) { if (w.console) console.error(e); } });
+  }
 
   // ------------------------------------------------------------ the garage (as src/js/ambient.js)
   function drawGarage(c) {
@@ -884,7 +973,7 @@ export const JS = String.raw`(function () {
     } catch (e) {}
   }
   // the office screen: full screen, the sound, the clock, the line of « now » on the day
-  (function () {
+  onPage(function () {
     var full = d.querySelector('[data-fullscreen]'), son = d.querySelector('[data-son]');
     if (full) full.addEventListener('click', function () { var el = d.documentElement; if (d.fullscreenElement) d.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen(); });
     if (son) {
@@ -902,8 +991,8 @@ export const JS = String.raw`(function () {
         if (line) { line.style.top = Math.max(0, Math.min(100, p * 100)) + '%'; line.hidden = p < 0 || p > 1; }
       }
     }
-    if (clock || tl) { tick(); setInterval(tick, 15000); }
-  })();
+    if (clock || tl) { tick(); every(tick, 15000); }
+  });
   function toast(e) {
     var t = { demande: ['Nouvelle demande de devis', 'var(--blue)'], 'in': ['Message de ' + (e.first || 'un client'), 'var(--violet)'], rdv: ['Rendez-vous réservé et payé', 'var(--ok)'], note: ['Devis n°' + e.request, 'var(--ok)'] }[e.kind];
     if (!t || (e.kind === 'note' && !/accept/i.test(e.text || ''))) return;
@@ -948,6 +1037,7 @@ export const JS = String.raw`(function () {
         main.innerHTML = m.innerHTML;
         w.scrollTo(0, y);
         boot(main, false);
+        setupPage(false);
         pending = false;
       })
       .catch(function () {});
@@ -961,6 +1051,8 @@ export const JS = String.raw`(function () {
     for (var i = 0; i < ev.length; i++) if (ev[i].at > max) max = ev[i].at;
     if (s > 0) ev.filter(function (e) { return e.at > s; }).slice(0, 3).reverse().forEach(toast);
     if (max > s && s !== -1) setSeen(max);
+    // something happened: the pages kept for a quick return are no longer true
+    if (V !== null && j.v !== V) forget();
     if (V !== null && j.v !== V && d.body.hasAttribute('data-refresh')) refresh(false);
     V = j.v;
   }
@@ -1176,7 +1268,7 @@ export const JS = String.raw`(function () {
   // « Trouver la société »: the public directory read from this browser (the server's shared
   // addresses are rate-limited there); a SIRET fills the card, a name lists the companies; when the
   // browser cannot reach it, the form goes to the server as before
-  (function () {
+  onPage(function () {
     var f = d.querySelector('form[data-annuaire]');
     if (!f || !window.fetch) return;
     var LEGAL = JSON.parse(f.getAttribute('data-legal') || '{}'), NAF = JSON.parse(f.getAttribute('data-naf') || '{}');
@@ -1239,10 +1331,10 @@ export const JS = String.raw`(function () {
         if (byNumber) fill(cs[0]); else list(cs, q);
       }).catch(function () { out.textContent = 'Recherche par le serveur…'; f.submit(); });
     });
-  })();
+  });
   // the signature pads (an agreement countersigned, a check-in signed by the client, the workshop's
   // signature for the certificates): drawn with a finger or the mouse; « pad--opt » may stay empty
-  Array.prototype.forEach.call(d.querySelectorAll('canvas.pad'), function (cv) {
+  onPage(function () { Array.prototype.forEach.call(d.querySelectorAll('canvas.pad'), function (cv) {
     var x = null, w = 0, h = 0, dirty = false, last = null;
     function setup() {
       if (x || !cv.clientWidth) return;
@@ -1255,9 +1347,9 @@ export const JS = String.raw`(function () {
     var fold = cv.closest('details');
     if (fold) fold.addEventListener('toggle', setup);
     function at(e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
-    cv.addEventListener('pointerdown', function (e) { setup(); last = at(e); e.preventDefault(); });
+    cv.addEventListener('pointerdown', function (e) { setup(); last = at(e); try { cv.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); });
     cv.addEventListener('pointermove', function (e) { if (!last || !x) return; var q = at(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(q[0], q[1]); x.stroke(); last = q; dirty = true; e.preventDefault(); });
-    ['pointerup', 'pointercancel'].forEach(function (k) { window.addEventListener(k, function () { last = null; }); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (k) { cv.addEventListener(k, function () { last = null; }); });
     var f = cv.closest('form'), clr = cv.parentNode.querySelector('[data-clear]') || f.querySelector('[data-clear]');
     if (clr) clr.addEventListener('click', function () { if (x) x.clearRect(0, 0, w, h); dirty = false; });
     f.addEventListener('submit', function (e) {
@@ -1266,10 +1358,10 @@ export const JS = String.raw`(function () {
       if (cv.classList.contains('pad--opt')) return;
       e.preventDefault(); alert('Signez dans le cadre blanc.');
     });
-  });
+  }); });
   // photos: made lighter in the browser before they leave (1600 px, JPEG): a phone's photo of
   // 4 MB goes as 300 KB
-  Array.prototype.forEach.call(d.querySelectorAll('input[type=file][data-compress]'), function (inp) {
+  onPage(function () { Array.prototype.forEach.call(d.querySelectorAll('input[type=file][data-compress]'), function (inp) {
     if (!window.DataTransfer || !window.createImageBitmap) return;
     var busy = false;
     inp.addEventListener('change', function () {
@@ -1293,11 +1385,11 @@ export const JS = String.raw`(function () {
         inp.files = dt.files;
       }).finally(function () { busy = false; Array.prototype.forEach.call(btns, function (b) { b.disabled = false; }); });
     });
-  });
+  }); });
   // gestures on a phone: a quote card slid to the left shows its statuses; the page pulled down
   // from its top is reloaded
   if ('ontouchstart' in window) {
-    Array.prototype.forEach.call(d.querySelectorAll('[data-swipe]'), function (row) {
+    onPage(function () { Array.prototype.forEach.call(d.querySelectorAll('[data-swipe]'), function (row) {
       var card = row.querySelector('.q'), acts = row.querySelector('.qswipe__acts'), x0 = 0, y0 = 0, dx = 0, on = false, open = false, lock = '';
       if (!card || !acts) return;
       function set(v, anim) { card.style.transition = anim ? 'transform .25s' : 'none'; card.style.transform = v ? 'translateX(' + v + 'px)' : ''; }
@@ -1319,7 +1411,7 @@ export const JS = String.raw`(function () {
         set(open ? -acts.offsetWidth : 0, true);
       });
       card.addEventListener('click', function (e) { if (open || lock === 'x') { e.preventDefault(); if (open && lock !== 'x') { open = false; set(0, true); } } });
-    });
+    }); });
     (function () {
       var y0 = -1, pull = 0, tip = null;
       d.addEventListener('touchstart', function (e) { y0 = window.scrollY <= 0 && !e.target.closest('input,textarea,select,canvas,[data-swipe]') ? e.touches[0].clientY : -1; pull = 0; }, { passive: true });
@@ -1334,13 +1426,13 @@ export const JS = String.raw`(function () {
       }, { passive: true });
       d.addEventListener('touchend', function () {
         if (y0 < 0) return;
-        if (tip) { if (pull > 120) { tip.textContent = '↻ Actualisation…'; location.reload(); } else { tip.remove(); tip = null; } }
+        if (tip) { if (pull > 120) { tip.textContent = '↻ Actualisation…'; var gone = tip; tip = null; setTimeout(function () { gone.remove(); }, 900); reload(); } else { tip.remove(); tip = null; } }
         y0 = -1;
       });
     })();
   }
   // a quote written: a service of the catalogue fills its line; the lines and the total follow
-  (function () {
+  onPage(function () {
     var form = d.querySelector('[data-devis]');
     if (!form) return;
     var cat = {};
@@ -1399,7 +1491,7 @@ export const JS = String.raw`(function () {
     };
     form.addEventListener('change', rewrite);
     form.addEventListener('input', rewrite);
-  })();
+  });
   // a note opened on the screen: Échap closes it
   d.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && /^#(note|heure)-/.test(location.hash)) location.hash = 'ferme';
@@ -1424,7 +1516,7 @@ export const JS = String.raw`(function () {
   // the import of a client file: a column changed, the preview follows
   d.addEventListener('change', function (e) {
     var s = e.target.closest && e.target.closest('[data-autosubmit]');
-    if (s && s.form) s.form.submit();
+    if (s && s.form) { if (s.form.requestSubmit) s.form.requestSubmit(); else s.form.submit(); }
   });
   // the client card: « + Ajouter un autre véhicule » opens the form of its cars, ready to type
   d.addEventListener('click', function (e) {
@@ -1437,7 +1529,7 @@ export const JS = String.raw`(function () {
     setTimeout(function () { var i = box.querySelector('input'); if (i) i.focus({ preventScroll: true }); }, 350);
   });
   // « Dépôt de véhicule »: a client of the file, its name, phone and car filled in
-  (function () {
+  onPage(function () {
     var q = d.querySelector('[data-depotpick]'), out = d.querySelector('[data-depotres]'), t;
     if (!q || !out) return;
     function set(id, v) { var el = d.getElementById(id); if (el && v != null) el.value = v; }
@@ -1470,13 +1562,13 @@ export const JS = String.raw`(function () {
         }).catch(function () {});
       }, 220);
     });
-  })();
+  });
   // the week on a phone: today's column first on screen
-  (function () {
+  onPage(function () {
     var sc = d.querySelector('.wscroll'), t = sc && sc.querySelector('.wcol.is-today');
     if (!sc || !t || innerWidth > 640) return;
     sc.scrollLeft = t.offsetLeft - 46;
-  })();
+  });
   // a link to a folded section (« Déplacer », « Annuler »): opened, then shown
   function openAt(id) {
     var t = id && d.getElementById(id);
@@ -1490,7 +1582,7 @@ export const JS = String.raw`(function () {
     e.preventDefault();
     openAt(a.getAttribute('href').slice(1));
   });
-  if (location.hash) openAt(location.hash.slice(1));
+  onPage(function (fresh) { if (fresh && location.hash) openAt(location.hash.slice(1)); });
   // the quote's editor: one line, the next one on demand
   d.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-addline]');
@@ -1508,7 +1600,7 @@ export const JS = String.raw`(function () {
     if (!d.querySelector('.xrow[data-xhidden]')) a.hidden = true;
   });
   // « Rendez-vous pris… »: the last one chosen on this device, ready (téléphone, Instagram…)
-  (function () {
+  onPage(function () {
     var f = d.getElementById('rdv');
     if (!f || f.querySelector('input[name=canal]:checked')) return;
     var last = '';
@@ -1519,10 +1611,10 @@ export const JS = String.raw`(function () {
       var c = f.querySelector('input[name=canal]:checked');
       try { if (c) localStorage.setItem('sc-canal', c.value); } catch (e) {}
     });
-  })();
+  });
   // « Nouveau RDV »: an existing client picked, the form filled (and the price redrawn); a pro
   // opens the form filled with its card and its code
-  (function () {
+  onPage(function () {
     var q = d.querySelector('[data-clientpick]'), out = d.querySelector('[data-pickres]'), t;
     if (!q || !out) return;
     function set(id, v) { var el = d.getElementById(id); if (el && v != null) el.value = v; }
@@ -1589,9 +1681,9 @@ export const JS = String.raw`(function () {
       }, 200);
     });
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var first = out.querySelector('.hit'); if (first) first.click(); } });
-  })();
+  });
   // the certificate: the whole rear in one go
-  (function () {
+  onPage(function () {
     var rear = d.querySelector('[data-rear]');
     if (rear) rear.addEventListener('change', function () { if (!rear.value) return; Array.prototype.forEach.call(d.querySelectorAll('[data-rearwin]'), function (s) { s.value = rear.value; }); });
     // the tint certificate: the law at the front as the shades change (the waiver shown, its box
@@ -1617,9 +1709,9 @@ export const JS = String.raw`(function () {
       cf.addEventListener('change', law);
       cf.addEventListener('input', function (e) { if (e.target.hasAttribute('data-measure')) law(); });
     }
-  })();
+  });
   // moving an appointment: the free start times of the day chosen, one tap to take one
-  (function () {
+  onPage(function () {
     var f = d.querySelector('form[data-move]');
     if (!f) return;
     var out = f.querySelector('[data-move-slots]'), date = f.elements.date, time = f.elements.heure;
@@ -1641,9 +1733,9 @@ export const JS = String.raw`(function () {
     date.addEventListener('change', load);
     var fold = f.closest('details');
     if (fold) fold.addEventListener('toggle', function () { if (fold.open && !out.childNodes.length) load(); });
-  })();
+  });
   // the search: results as you type; « / » opens it from any page of a computer
-  (function () {
+  onPage(function () {
     var q = d.querySelector('[data-search]'), out = d.querySelector('[data-search-out]'), t;
     if (q && out) q.addEventListener('input', function () {
       clearTimeout(t);
@@ -1665,19 +1757,19 @@ export const JS = String.raw`(function () {
             });
             out.appendChild(box);
           });
-          history.replaceState(null, '', '/atelier/recherche?q=' + encodeURIComponent(v));
+          history.replaceState(history.state, '', '/atelier/recherche?q=' + encodeURIComponent(v));
         }).catch(function () {});
       }, 180);
     });
-    d.addEventListener('keydown', function (e) {
-      var el = e.target;
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable) return;
-      e.preventDefault();
-      if (q) q.focus(); else location.href = '/atelier/recherche';
-    });
-  })();
+  });
+  d.addEventListener('keydown', function (e) {
+    var el = e.target, q = d.querySelector('[data-search]');
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable) return;
+    e.preventDefault();
+    if (q) q.focus(); else go('/atelier/recherche');
+  });
   // « Ajouter une prestation » to an appointment: the preset fills the line, the price after discount shown
-  (function () {
+  onPage(function () {
     var form = d.getElementById('ajout');
     if (!form) return;
     var presets = JSON.parse(form.getAttribute('data-presets') || '{}');
@@ -1698,7 +1790,7 @@ export const JS = String.raw`(function () {
       (o.label ? form.elements.prix : form.elements.label).focus();
       show();
     });
-  })();
+  });
   // a link to copy (the payment link of an appointment)
   d.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-copy]');
@@ -1763,19 +1855,20 @@ export const JS = String.raw`(function () {
 
   // ------------------------------------------------------------ start
   function boot(root, first) { countUp(root, first); tick(); }
-  backdrop();
-  boot(d, true);
-  rdvForm();
-  pushSetup();
-  setInterval(tick, 20000);
+  onPage(rdvForm);
+  onPage(pushSetup);
   // a message shown once: not again when the page is redrawn or reloaded
-  if (/[?&](ok|err)=/.test(location.search) && w.history.replaceState) {
+  onPage(function () {
+    if (!/[?&](ok|err)=/.test(location.search) || !w.history.replaceState) return;
     var u = new URL(location.href);
     u.searchParams.delete('ok'); u.searchParams.delete('err');
-    history.replaceState(null, '', u.pathname + u.search + u.hash);
+    history.replaceState(history.state, '', u.pathname + u.search + u.hash);
     var flash = d.querySelector('.msg--ok');
-    if (flash) setTimeout(function () { flash.style.transition = 'opacity .6s'; flash.style.opacity = '0'; setTimeout(function () { flash.remove(); }, 700); }, 6000);
-  }
+    if (flash) setTimeout(function () { if (!flash.isConnected) return; flash.style.transition = 'opacity .6s'; flash.style.opacity = '0'; setTimeout(function () { flash.remove(); }, 700); }, 6000);
+  });
+  backdrop();
+  boot(d, true);
+  setInterval(tick, 20000);
   // menus: closed by a click elsewhere or Escape
   d.addEventListener('click', function (e) { Array.prototype.forEach.call(d.querySelectorAll('details.pop[open]'), function (x) { if (!x.contains(e.target)) x.open = false; }); });
   d.addEventListener('keydown', function (e) { if (e.key === 'Escape') Array.prototype.forEach.call(d.querySelectorAll('details.pop[open]'), function (x) { x.open = false; }); });
@@ -1787,6 +1880,413 @@ export const JS = String.raw`(function () {
     d.addEventListener('visibilitychange', function () { if (!d.hidden) poll(true); });
     d.addEventListener('focusout', function () { if (pending) setTimeout(function () { if (pending && !editing()) refresh(false); }, 400); });
   }
+  // ------------------------------------------------------------ pages without reloading
+  // (26 November 2026) A link or a form of the space no longer loads a whole new document: the
+  // page asked for is fetched (as soon as the finger touches the link), its <main> takes the place
+  // of the one shown, with a movement in depth; the frame (the rail, the top bar, the dock, the
+  // garage behind) never leaves the screen. A page seen a moment ago is shown at once on return,
+  // then brought up to date behind. Anything unusual (a file, another kind of page, a new version
+  // of the space, an old browser) falls back to a plain load: every page still works without this.
+  // Switched off on a device with localStorage « sc-nav » = « off ».
+  var go = function (url) { location.href = url; }, reload = function () { location.reload(); }, forget = function () {};
+  // « Affichage sur cet appareil » (Plus d'outils): the pages chained, or loaded one by one
+  var navOff = function () { try { return localStorage.getItem('sc-nav') === 'off'; } catch (e) { return false; } };
+  onPage(function () {
+    var st = d.querySelector('[data-navstate]'), b = d.querySelector('[data-navswitch]');
+    if (!st || !b) return;
+    st.textContent = navOff() ? 'Pages enchaînées et transitions 3D : désactivées sur cet appareil.' : 'Pages enchaînées et transitions 3D : activées.';
+    b.textContent = navOff() ? 'Réactiver sur cet appareil' : 'Désactiver sur cet appareil';
+    b.onclick = function () { try { if (navOff()) localStorage.removeItem('sc-nav'); else localStorage.setItem('sc-nav', 'off'); } catch (e) {} location.reload(); };
+  });
+  (function () {
+    var main = d.querySelector('main'), root = d.documentElement;
+    if (!main || !d.body.hasAttribute('data-live') || !w.history || !history.pushState || !w.DOMParser || !w.fetch || !w.URL || !w.FormData) return;
+    try { if (localStorage.getItem('sc-nav') === 'off') return; } catch (e) {}
+    var touch = 'ontouchstart' in w;
+    // (a block arriving from the side is clipped by its page; a browser that cannot: no sideways move)
+    var sideways = !!(w.CSS && CSS.supports && CSS.supports('overflow-x', 'clip'));
+    var KEEP = 4 * 60000, EARLY = 20000;
+    var kept = {}, early = {}, ys = {}, turn = 0, bar = null, barT = 0;
+    var keyOf = function (u) { return u.pathname + u.search; };
+    var here = function () { return location.pathname + location.search; };
+    var shown = here();
+    var index = (history.state && history.state.i) || 0;
+    function assetsOf(doc) {
+      var l = doc.querySelector('link[rel=stylesheet][href*="/atelier/app.css"]'), s = doc.querySelector('script[src*="/atelier/app.js"]');
+      return (l ? l.getAttribute('href') : '') + '|' + (s ? s.getAttribute('src') : '');
+    }
+    var ASSETS = assetsOf(d);
+    try { history.scrollRestoration = 'manual'; } catch (e) {}
+    history.replaceState({ nav: 1, i: index }, '');
+
+    // a page of the space this script can bring (not a file, the sign-in, the statistics' own page)
+    function inside(href) {
+      var u;
+      try { u = new URL(href, location.href); } catch (e) { return null; }
+      if (u.origin !== location.origin || !/^\/atelier(\/|$)/.test(u.pathname)) return null;
+      if (/^\/atelier\/(connexion|deconnexion|stats|sw\.js|app\.|discret\.js|manifest|gmail\/connexion|fichier\/|icone|logo)/.test(u.pathname)) return null;
+      if (/\.(pdf|csv|png|jpe?g|webp|zip|xlsx?|json|txt)$/i.test(u.pathname) || /\/(photo|logo|pdf|export|email|apercu-email)(\/|$)/.test(u.pathname)) return null;
+      return u;
+    }
+    function hard(url) { if (url === location.href) location.reload(); else location.href = url; }
+
+    // the thin line at the top while a page is on its way (only when it takes a moment)
+    function busy(on) {
+      clearTimeout(barT);
+      if (on) {
+        barT = setTimeout(function () {
+          if (!bar) { bar = d.createElement('div'); bar.className = 'navline'; bar.setAttribute('aria-hidden', 'true'); d.body.appendChild(bar); }
+          bar.className = 'navline is-on';
+        }, 130);
+      } else if (bar && bar.className !== 'navline') {
+        bar.className = 'navline is-done';
+        barT = setTimeout(function () { if (bar) bar.className = 'navline'; }, 420);
+      }
+    }
+
+    function ask(url, init) {
+      return fetch(url, init || { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+        if (r.status === 401) return { gone: true };
+        if (!/text\/html/.test(r.headers.get('content-type') || '')) return { other: true, url: r.url, status: r.status, ok: r.ok };
+        return r.text().then(function (html) { return { html: html, url: r.url, status: r.status, ok: r.ok }; });
+      });
+    }
+    // asked for a little early (the finger is on the link): the answer is there at the click
+    function prepare(u) {
+      var k = keyOf(u), e = early[k];
+      if (e && Date.now() - e.at < EARLY) return e.p;
+      var p = ask(u.pathname + u.search);
+      early[k] = { p: p, at: Date.now() };
+      p.catch(function () { delete early[k]; });
+      return p;
+    }
+
+    // the tabs of the frame: the one of the page shown, its marker slid to it
+    function tabs(doc) {
+      Array.prototype.forEach.call(d.querySelectorAll('.nav a, .dock a'), function (a) {
+        var b = doc.querySelector((a.closest('.dock') ? '.dock' : '.nav') + ' a[href="' + a.getAttribute('href') + '"]');
+        if (b && b.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      marker();
+    }
+    function marker() {
+      var dock = d.querySelector('.dock'), nav = d.querySelector('.rail .nav'), a, i;
+      if (dock) {
+        a = dock.querySelector('a[aria-current]');
+        i = a ? Array.prototype.indexOf.call(dock.children, a) : -1;
+        dock.style.setProperty('--at', String(Math.max(0, i)));
+        dock.classList.toggle('has-at', i >= 0);
+      }
+      if (nav) {
+        a = nav.querySelector('a[aria-current]');
+        if (a) { nav.style.setProperty('--y', a.offsetTop + 'px'); nav.style.setProperty('--h', a.offsetHeight + 'px'); }
+        nav.classList.toggle('has-at', !!a);
+      }
+      root.classList.add('has-marker');
+    }
+    // the tab touched lights up at once (its page follows)
+    function press(a) {
+      var box = a.closest('.dock, .nav');
+      if (!box) return;
+      Array.prototype.forEach.call(box.querySelectorAll('a[aria-current]'), function (x) { x.removeAttribute('aria-current'); });
+      a.setAttribute('aria-current', 'page');
+      marker();
+    }
+    function tabIndex(sel) {
+      var box = d.querySelector(sel), a = box && box.querySelector('a[aria-current]');
+      return a ? Array.prototype.indexOf.call(box.querySelectorAll('a'), a) : -1;
+    }
+
+    // how the page arrives: beside (another tab), deeper, back, or in place
+    function kindOf(u, from) {
+      var cur = location.pathname, to = u.pathname;
+      if (from && from.closest && from.closest('.dock, .rail .nav')) {
+        var box = from.closest('.dock, .nav'), list = box.querySelectorAll('a'), was = box.querySelector('a[aria-current]');
+        var a = Array.prototype.indexOf.call(list, was), b = Array.prototype.indexOf.call(list, from);
+        if (a < 0 || a === b) return to === cur ? 'same' : 'in';
+        return box.classList.contains('dock') && sideways ? (b > a ? 'right' : 'left') : (b > a ? 'down' : 'up');
+      }
+      if (from && from.classList && from.classList.contains('crumb')) return 'out';
+      if (to === cur) return 'same';
+      if (cur.indexOf(to + '/') === 0) return 'out';
+      return 'in';
+    }
+
+    // the page that leaves: a copy of it, as it was seen, in a layer over the new one, moved away
+    function leave(kind) {
+      var r = main.getBoundingClientRect();
+      if (!r.width) return;
+      var ghost = d.createElement('div'), copy = main.cloneNode(true);
+      ghost.className = 'leaving leaving--' + kind;
+      ghost.setAttribute('aria-hidden', 'true');
+      copy.removeAttribute('id'); copy.removeAttribute('data-nv'); copy.removeAttribute('tabindex');
+      copy.style.cssText = 'position:absolute;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;max-width:none;margin:0;min-height:' + r.height + 'px;transform-origin:50% ' + Math.round(w.innerHeight * 0.45 - r.top) + 'px';
+      room(kind);
+      Array.prototype.forEach.call(copy.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+      ghost.appendChild(copy);
+      d.body.appendChild(ghost);
+      var done = function () { ghost.remove(); };
+      ghost.addEventListener('animationend', function (e) { if (e.target === copy) done(); });
+      setTimeout(done, 700);
+    }
+    // the garage follows: a step forward when the page goes deeper, back, or aside
+    var roomA = null;
+    function room(kind) {
+      var el = d.querySelector('.amb__room');
+      if (!el || !el.animate || kind === 'same' || kind === 'none') return;
+      var mid = { 'in': 'scale(1.07)', out: 'scale(.955)', left: 'translate3d(2.2%,0,0) scale(1.03)', right: 'translate3d(-2.2%,0,0) scale(1.03)', up: 'translate3d(0,1.6%,0) scale(1.03)', down: 'translate3d(0,-1.6%,0) scale(1.03)' }[kind];
+      if (!mid) return;
+      if (roomA) roomA.cancel();
+      roomA = el.animate([{ transform: 'none' }, { transform: mid, offset: 0.4 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.2,.75,.2,1)' });
+    }
+    // the page that arrives: its blocks in view, one after the other
+    function arrive(kind) {
+      var list = [], top = w.innerHeight;
+      var take = function (el, depth) {
+        if (list.length >= 16 || el.nodeType !== 1) return;
+        var cs = el.classList;
+        if (depth < 3 && cs && (cs.contains('scr') || cs.contains('scr__grid') || cs.contains('scr__side') || cs.contains('grid') || cs.contains('figs') || cs.contains('rdvgrid') || cs.contains('home'))) { Array.prototype.forEach.call(el.children, function (c) { take(c, depth + 1); }); return; }
+        var r = el.getBoundingClientRect();
+        if (r.height && r.top < top && r.bottom > 0) list.push(el);
+      };
+      Array.prototype.forEach.call(main.children, function (c) { take(c, 0); });
+      main.setAttribute('data-nv', kind);
+      list.forEach(function (el, i) { el.style.setProperty('--i', String(Math.min(i, 9))); el.classList.add('nv'); });
+      setTimeout(function () {
+        list.forEach(function (el) { el.classList.remove('nv'); el.style.removeProperty('--i'); });
+        if (main.getAttribute('data-nv') === kind) main.removeAttribute('data-nv');
+      }, 1150);
+    }
+
+    // the content of a page put in place of the one shown ({ html, url }); false when it cannot be
+    function put(res, o) {
+      var u = inside(res.url), doc = res.html ? new DOMParser().parseFromString(res.html, 'text/html') : null;
+      var m = doc && doc.querySelector('main');
+      if (!u || !m || !doc.body.hasAttribute('data-live') || assetsOf(doc) !== ASSETS) return false;
+      var kind = reduce || d.hidden ? 'none' : o.kind || 'same';
+      if (kind !== 'none' && !o.quiet) leave(kind);
+      clocks.forEach(clearInterval); clocks = [];
+      Array.prototype.forEach.call(d.querySelectorAll('details.pop[open]'), function (x) { x.open = false; });
+      var pill = d.querySelector('.fresh');
+      if (pill) pill.remove();
+      pending = false;
+      var frag = d.createDocumentFragment();
+      while (m.firstChild) frag.appendChild(d.adoptNode(m.firstChild));
+      main.textContent = '';
+      main.appendChild(frag);
+      var n = d.querySelector('[data-badge]'), nb = doc.querySelector('[data-badge]');
+      if (nb) Array.prototype.forEach.call(d.querySelectorAll('[data-badge]'), function (el) { el.textContent = nb.textContent; el.hidden = nb.hasAttribute('hidden'); });
+      d.title = (n && !n.hidden && Number(n.textContent) ? '(' + n.textContent + ') ' : '') + doc.title;
+      ['data-refresh', 'data-screen'].forEach(function (k) { if (doc.body.hasAttribute(k)) d.body.setAttribute(k, ''); else d.body.removeAttribute(k); });
+      var season = doc.documentElement.getAttribute('data-saison');
+      if (season) root.setAttribute('data-saison', season); else root.removeAttribute('data-saison');
+      d.body.classList.add('no-rise');
+      tabs(doc);
+      return { u: u, kind: kind };
+    }
+    // a page shown: res { html, url }, o { push, kind, y, quiet (the same page redrawn) }
+    function show(res, o) {
+      if (res.gone) { location.href = '/atelier/connexion'; return false; }
+      if (res.other) { hard(res.url); return false; }
+      var was = w.scrollY;
+      var done = put(res, o);
+      if (!done) { hard(res.url); return false; }
+      var u = done.u, k = keyOf(u);
+      if (!o.quiet) {
+        if (o.push && k !== shown) { ys[index] = was; index++; history.pushState({ nav: 1, i: index }, '', k + u.hash); }
+        else if (o.push !== null) history.replaceState({ nav: 1, i: index }, '', k + u.hash);
+        shown = k;
+        w.scrollTo(0, o.y || 0);
+      } else w.scrollTo(0, was);
+      boot(main, !o.quiet);
+      setupPage(!o.quiet);
+      if (!o.quiet && done.kind !== 'none') arrive(done.kind);
+      if (!o.quiet && u.hash) { var t = d.getElementById(u.hash.slice(1)); if (t) { try { location.replace(u.hash); } catch (e) {} } }
+      if (!o.quiet) { main.setAttribute('tabindex', '-1'); try { main.focus({ preventScroll: true }); } catch (e) {} }
+      // kept for a quick return (a page with a message of its own, or an error, is not)
+      if (!o.kept && !/[?&](ok|err)=/.test(u.search) && res.ok !== false) {
+        kept[k] = { html: res.html, at: Date.now() };
+        var ks = Object.keys(kept);
+        if (ks.length > 30) delete kept[ks.sort(function (x, y) { return kept[x].at - kept[y].at; })[0]];
+      }
+      return true;
+    }
+    function body(html) { var a = html.indexOf('<main'), b = html.lastIndexOf('</main>'); return a < 0 || b < 0 ? html : html.slice(a, b); }
+
+    // to a page: shown at once when it was seen a moment ago (then brought up to date), else as
+    // soon as it comes
+    function navigate(u, o) {
+      var k = keyOf(u), my = ++turn, old = kept[k], now = Date.now();
+      var e = early[k], net = e && now - e.at < EARLY ? e.p : ask(k);
+      delete early[k];
+      // (a page where one writes — a quote, an appointment, a certificate — is never shown from memory)
+      var first = old && now - old.at < KEEP && !o.fresh && !/<textarea|id="rdv"|data-devis|data-cert|class="pad/.test(old.html);
+      if (first) first = show({ html: old.html, url: location.origin + k + u.hash }, { push: o.push, kind: o.kind, y: o.y, kept: true });
+      if (!first) busy(true);
+      net.then(function (res) {
+        if (my !== turn) return;
+        busy(false);
+        if (!first) return show(res, o);
+        // shown from memory: the fresh one takes its place, quietly, when something changed
+        if (res.html && body(res.html) !== body(old.html)) {
+          kept[k] = { html: res.html, at: Date.now() };
+          if (!editing()) show(res, { quiet: true });
+        } else if (res.html && kept[k]) kept[k].at = Date.now();
+        else if (res.gone || res.other) show(res, o);
+      }).catch(function () {
+        if (my !== turn) return;
+        busy(false);
+        if (!first) hard(u.href);
+      });
+    }
+    go = function (url) { var u = inside(url); if (u) navigate(u, { push: true, kind: 'in' }); else location.href = url; };
+    reload = function () {
+      var my = ++turn;
+      busy(true);
+      ask(here()).then(function (res) { if (my !== turn) return; busy(false); if (res.html) show(res, { quiet: true }); else show(res, {}); }).catch(function () { busy(false); });
+    };
+    forget = function () { kept = {}; early = {}; };
+
+    // the links
+    d.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.target || a.hasAttribute('download') || a.hasAttribute('data-plain')) return;
+      var href = a.getAttribute('href');
+      if (!href || href.charAt(0) === '#') return;
+      var u = inside(a.href);
+      if (!u) return;
+      // the same page, another anchor: the browser's own
+      if (keyOf(u) === here() && u.hash) return;
+      e.preventDefault();
+      var kind = kindOf(u, a);
+      press(a);
+      if (a.blur) a.blur();
+      navigate(u, { push: true, kind: kind });
+    });
+    // asked for as soon as the link is pressed (a mouse), or touched without sliding (a finger: a
+    // discussion is not asked for early, reading it marks it read)
+    function aim(e) {
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.target || a.hasAttribute('download') || a.hasAttribute('data-plain')) return null;
+      var href = a.getAttribute('href'), u = href && href.charAt(0) !== '#' ? inside(a.href) : null;
+      return u && keyOf(u) !== here() ? u : null;
+    }
+    var tt = 0, aimed = null;
+    d.addEventListener('mousedown', function (e) { if (e.button) return; var u = aim(e); if (u) prepare(u); }, { passive: true });
+    if (touch) {
+      d.addEventListener('touchstart', function (e) {
+        var u = aim(e);
+        clearTimeout(tt);
+        aimed = null;
+        if (!u || /^\/atelier\/devis\/\d+$/.test(u.pathname)) return;
+        aimed = u;
+        tt = setTimeout(function () { aimed = null; prepare(u); }, 70);
+      }, { passive: true });
+      // the finger slides: a scroll, nothing asked; lifted at once: a tap, asked now (the click follows)
+      d.addEventListener('touchmove', function () { clearTimeout(tt); aimed = null; }, { passive: true });
+      d.addEventListener('touchend', function () { clearTimeout(tt); if (aimed) prepare(aimed); aimed = null; }, { passive: true });
+    } else {
+      var ht = 0;
+      d.addEventListener('mouseover', function (e) {
+        var a = e.target.closest && e.target.closest('.nav a, .crumb');
+        clearTimeout(ht);
+        if (!a) return;
+        var u = inside(a.href);
+        if (u && keyOf(u) !== here()) ht = setTimeout(function () { prepare(u); }, 90);
+      }, { passive: true });
+    }
+
+    // the forms: sent from here, the page that answers put in place (its message with it)
+    function fail(f, text) {
+      f.removeAttribute('data-sent');
+      var p = d.createElement('p');
+      p.className = 'msg msg--err';
+      p.setAttribute('role', 'alert');
+      p.textContent = text;
+      main.insertBefore(p, main.firstChild);
+      w.scrollTo(0, 0);
+    }
+    // (the button that sends a form counts — « Espèces », « Prêt » —: an older browser does not
+    // say which one, so the last one pressed is remembered; not known for sure: a plain send)
+    var knows = w.SubmitEvent && 'submitter' in w.SubmitEvent.prototype, pressed = null, pressedAt = 0;
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button, input[type=submit], input[type=image]');
+      if (b && b.form && (b.type || 'submit') === 'submit') { pressed = b; pressedAt = Date.now(); }
+    }, true);
+    d.addEventListener('submit', function (e) {
+      var f = e.target, sub = knows ? e.submitter || null : pressed && pressed.form === f && Date.now() - pressedAt < 1500 ? pressed : null;
+      if (!knows && !sub && f && f.querySelector && f.querySelector('button[name], input[type=submit][name]')) return;
+      if (e.defaultPrevented || !f || f.tagName !== 'FORM' || f.getAttribute('target') || f.hasAttribute('data-plain') || (sub && sub.getAttribute('formtarget'))) return;
+      var u = inside((sub && sub.getAttribute('formaction')) || f.getAttribute('action') || location.href);
+      if (!u) return;
+      var method = ((sub && sub.getAttribute('formmethod')) || f.getAttribute('method') || 'get').toLowerCase();
+      var data = new FormData(f);
+      if (sub && sub.name) data.append(sub.name, sub.value);
+      e.preventDefault();
+      if (method !== 'post') {
+        u.search = new URLSearchParams(data).toString();
+        f.removeAttribute('data-sent');
+        return navigate(u, { push: true, kind: 'same', fresh: true });
+      }
+      var multi = (f.getAttribute('enctype') || '').toLowerCase() === 'multipart/form-data';
+      var my = ++turn, from = location.pathname;
+      busy(true);
+      if (sub) sub.setAttribute('aria-busy', 'true');
+      ask(u.pathname + u.search, { method: 'POST', body: multi ? data : new URLSearchParams(data), credentials: 'same-origin' }).then(function (res) {
+        busy(false);
+        if (sub) sub.removeAttribute('aria-busy');
+        forget();
+        if (res.gone) { location.href = '/atelier/connexion'; return; }
+        if (my !== turn) return;
+        if (res.other) return res.ok ? hard(res.url) : fail(f, 'L’envoi n’a pas abouti (erreur ' + res.status + ') : réessayez.');
+        var to = inside(res.url);
+        if (!to || !/<main[\s>]/.test(res.html) || !/data-live/.test(res.html)) return res.ok ? hard(res.url) : fail(f, (res.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) || 'L’envoi n’a pas abouti') + ' (erreur ' + res.status + ').');
+        var kind = to.pathname === from ? 'same' : from.indexOf(to.pathname + '/') === 0 ? 'out' : 'in';
+        show(res, { push: keyOf(to) !== here() && to.pathname !== from, kind: kind });
+        poll(true);
+      }).catch(function () {
+        busy(false);
+        if (sub) sub.removeAttribute('aria-busy');
+        fail(f, 'Connexion perdue : rien n’a été envoyé, réessayez.');
+      });
+    });
+
+    // back and forward
+    w.addEventListener('popstate', function (e) {
+      if (here() === shown) return;
+      var u = inside(location.href);
+      if (!u) return location.reload();
+      var to = e.state && typeof e.state.i === 'number' ? e.state.i : 0;
+      ys[index] = w.scrollY;
+      var kind = touch ? 'none' : to < index ? 'out' : 'in';
+      index = to;
+      navigate(u, { push: null, kind: kind, y: ys[to] || 0 });
+    });
+    w.addEventListener('pageshow', function (e) { if (e.persisted) reload(); });
+    // a computer (a mouse): the garage shifts a little with the pointer, the light of the pointer
+    // follows it over the panels
+    if (!touch && !reduce && w.matchMedia && w.matchMedia('(hover: hover)').matches) {
+      var px = 0, light = null;
+      d.addEventListener('pointermove', function (e) {
+        var now = Date.now();
+        if (now - px < 60) return;
+        px = now;
+        var amb = d.querySelector('.amb'), el = amb && amb.querySelector('.amb__room');
+        if (!amb) return;
+        if (!light) { light = d.createElement('div'); light.className = 'amb__light'; amb.insertBefore(light, amb.querySelector('.amb__veil')); }
+        light.style.transform = 'translate3d(' + e.clientX + 'px,' + e.clientY + 'px,0)';
+        light.classList.add('is-on');
+        if (el) el.style.transform = 'translate3d(' + ((0.5 - e.clientX / w.innerWidth) * 22).toFixed(1) + 'px,' + ((0.5 - e.clientY / w.innerHeight) * 14).toFixed(1) + 'px,0) scale(1.03)';
+      }, { passive: true });
+      d.addEventListener('pointerleave', function () { if (light) light.classList.remove('is-on'); });
+    }
+    w.addEventListener('resize', function () { marker(); }, { passive: true });
+    marker();
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(marker);
+  })();
+  // the first page: all it needs (every onPage above is known by now)
+  setupPage();
 })();
 `;
 

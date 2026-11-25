@@ -69,7 +69,9 @@ const HEADERS = {
   // always HTTPS for this address, even typed without it (a hostile Wi-Fi cannot show a fake page)
   'strict-transport-security': 'max-age=31536000',
   // one script, from this server (booking/atelier-look.js): the garage, the live updates
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://recherche-entreprises.api.gouv.fr; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  // (frame-src 'self': the preview of a certificate shows the space's own PDF; on every page, since
+  // a page brought without reloading keeps the rules of the first one loaded)
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://recherche-entreprises.api.gouv.fr; manifest-src 'self'; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
 
 /** the looks of a band (src/styles/main.css, .promo-band--…) */
@@ -279,8 +281,7 @@ function page(title, active, body, url, opts = {}) {
     }
 <main>${ok ? `<p class="msg msg--ok" role="status">${ico('check')}${esc(ok)}</p>` : ''}${err ? `<p class="msg msg--err" role="alert">${esc(err)}</p>` : ''}${body}</main></div></div>
 ${signed ? `<nav class="dock" aria-label="Espace atelier">${DOCK.map((t) => link(t, true)).join('')}</nav>` : ''}</body></html>`,
-    // a page that shows one of the space's own PDFs (the preview of a certificate): framed from here only
-    { headers: opts.frames ? { ...HEADERS, 'content-security-policy': HEADERS['content-security-policy'].replace("default-src 'none';", "default-src 'none'; frame-src 'self';") } : HEADERS }
+    { headers: HEADERS }
   );
 }
 
@@ -1931,6 +1932,10 @@ ${group('Outils', [
 <div class="btns"><button type="button" data-push-on>${ico('bell')} Activer sur cet appareil</button><button type="button" class="ghost" data-push-test hidden>Envoyer un essai</button><button type="button" class="ghost" data-push-off hidden>Désactiver ici</button></div>
 <p class="hint"><b>iPhone</b> : ouvrez l’espace dans Safari, Partager → « Sur l’écran d’accueil », puis ouvrez-le depuis son icône et touchez « Activer » (iOS 16.4 ou plus récent). <b>Ordinateur</b> : touchez « Activer » et acceptez dans le navigateur.</p>
 <p class="dim" style="margin:10px 0 0">${subs.length ? `${subs.length} appareil${subs.length > 1 ? 's' : ''} abonné${subs.length > 1 ? 's' : ''} : ${esc(subs.map((x) => x.label || 'appareil').join(', '))}.` : 'Aucun appareil abonné pour le moment.'}</p></section>
+<section class="card" id="affichage"><h2>${ico('bolt')} Affichage sur cet appareil</h2>
+<p class="dim" style="margin:-6px 0 14px">Les pages s’enchaînent sans se recharger, avec un mouvement en profondeur. En cas de souci sur cet appareil, coupez-le ici : les pages se chargent alors une à une, comme avant.</p>
+<p class="push__state" data-navstate>Pages enchaînées et transitions 3D : activées.</p>
+<div class="btns"><button type="button" class="ghost" data-navswitch>Désactiver sur cet appareil</button></div></section>
 <form class="card" method="post" action="/atelier/reglages" id="reglages"><h2>${ico('gear')} Suivi des devis</h2>
 <p class="dim" style="margin:-6px 0 16px">Comptés depuis votre dernier message, quand le client n’a pas répondu. Un devis passé en « Sans suite » revient tout seul en « Réponse reçue » si le client écrit.</p>
 <div class="row"><div><label for="r-relance">« À relancer » après (jours)</label><input id="r-relance" name="relance" type="number" min="0" max="120" step="1" value="${d.remind}"></div><div><label for="r-close">« Sans suite » après (jours, 0 = jamais)</label><input id="r-close" name="sans_suite" type="number" min="0" max="120" step="1" value="${d.close}"></div></div>
@@ -3705,7 +3710,7 @@ async function docPreview(env, url, b, doc, now) {
 <p class="mailprev__row"><span>À</span><b>${esc(to || 'pas d’adresse e-mail')}</b></p><p class="mailprev__row"><span>Objet</span><b>${esc(mail.title)}</b></p>
 <p class="mailprev__txt">Bonjour ${esc(mail.c.firstName || '')},<br>${esc(mail.text)}</p><p class="dim" style="margin:6px 0 12px">Pièce jointe : ${esc(mail.files[0].filename)} · <a href="${href}/${doc}/email" target="_blank" rel="noopener">voir l’e-mail tel quel</a></p>
 ${to ? `<form method="post" action="${href}/envoyer"><input type="hidden" name="doc" value="${doc}"><button data-confirm="Envoyer le certificat à ${esc(to)} ?">${ico('send')} Envoyer au client</button></form>` : '<p class="msg msg--err">Ajoutez l’adresse e-mail du client (dans le certificat) pour l’envoyer.</p>'}</section>`;
-  return page('Aperçu du certificat', '/atelier/rdv', body, url, { now, frames: true });
+  return page('Aperçu du certificat', '/atelier/rdv', body, url, { now });
 }
 
 /** the certificate's e-mail exactly as it leaves (nothing sent), in its own tab */
