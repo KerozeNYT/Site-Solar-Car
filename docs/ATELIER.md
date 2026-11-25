@@ -42,7 +42,7 @@ Instrument Serif, des chiffres qui défilent à l'ouverture.
   export) et l'état « En direct ».
 - **Téléphone** : une barre en bas (Accueil, Devis, RDV, Clients, Plus), le **+** en haut à droite.
   « Ajouter à l'écran d'accueil » (Safari : bouton Partager ; Chrome : menu ⋮) l'installe comme une
-  application. Pas de flou derrière les panneaux sur téléphone (batterie).
+  application. Pas de flou derrière les panneaux (voir « Fluidité »).
 - **Icône** (choisie le 17 novembre 2026) : le blason dans un engrenage noir sur fond or, pour la
   distinguer au premier coup d'œil des autres applications au blason sur fond noir (le CRM).
   Fabriquée par `node scripts/logo-atelier.mjs` (proposition B, `design/logo/atelier/`), copiée dans
@@ -58,6 +58,37 @@ Instrument Serif, des chiffres qui défilent à l'ouverture.
   Toutes les pages marchent sans le script. Les images de marque viennent de `public/img/brand/`
   (copies dans `booking/assets/`).
 - Essai avec des exemples : `DEMO=1 npm run booking:dev`, puis http://localhost:8787/atelier.
+
+## Fluidité (26 novembre 2026)
+
+- **Pages enchaînées** (`booking/atelier-look.js`, « pages without reloading ») : un lien ou un
+  formulaire de l'espace ne charge plus un nouveau document. La page est demandée (dès que le doigt
+  touche le lien), son `<main>` remplace celui affiché ; le cadre (rail, barre du haut, dock) et le
+  garage ne bougent pas. Une page vue il y a moins de 4 minutes revient aussitôt, puis est mise à
+  jour derrière (jamais une page où l'on écrit : devis, RDV, certificat). Retour arrière et position
+  de défilement gérés. Tout ce qui sort de l'ordinaire retombe sur un chargement normal : fichier
+  (PDF, CSV, photo), connexion, page des statistiques, nouvelle version de l'espace (empreinte de
+  `app.css` / `app.js` différente), navigateur ancien.
+- **Ce qu'une page installe** : dans le script, `onPage(fn)` (formulaires, cadres de signature,
+  recherche…) est relancé à chaque page affichée ; `every(fn, ms)` est une horloge arrêtée quand la
+  page part ; le reste (écoutes sur le document) n'est installé qu'une fois.
+- **Transitions** : la page qui part est une copie dans un calque fixe (`.leaving`), déplacée en
+  profondeur ; les blocs visibles de la nouvelle arrivent l'un après l'autre (`.nv`, rang dans
+  `--i`). Sens dans `data-nv` : `in` (plus profond), `out` (retour), `left` / `right` (onglet du
+  dock), `up` / `down` (onglet du rail), `same` (sur place). Uniquement `transform` et `opacity`.
+  Coupées si le système demande moins d'animations.
+- **Réglage par appareil** : Plus d'outils → « Affichage sur cet appareil » (ou
+  `localStorage « sc-nav » = « off »`) : les pages se chargent une à une, comme avant.
+- **Pas de flou derrière les panneaux** (tous écrans) : chacun recalculait le flou du garage animé à
+  chaque image d'un défilement. Seuls la barre du haut, le dock, les menus et les toasts en gardent.
+- **Base de données** : les lectures demandées ensemble (`Promise.all`) partent en un seul voyage
+  (`db()` de `booking/store.js`, route `batch`). La base tourne à Ashburn (États-Unis), 95 ms de
+  Paris ; `booking/move.js` sait la copier vers une instance de l'Union européenne (Francfort,
+  17 ms mesurés) : copie ligne à ligne, relue et comparée à l'arrivée, compteurs d'identifiants
+  conservés, l'ancienne gardée intacte et répondant « déplacée ». Une base en service ne reçoit
+  jamais de copie. Étapes par `/api/deplacer` (clé `MOVE_KEY` donnée au seul déploiement qui
+  déplace) : `start`, `step` jusqu'à `done`, `finish` ; puis `ATELIER_BASE = "eu"` dans
+  `booking/wrangler.toml`.
 
 ## Notifications sur le téléphone et l'ordinateur
 

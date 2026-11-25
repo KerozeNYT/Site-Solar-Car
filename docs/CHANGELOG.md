@@ -1,5 +1,20 @@
 # Journal des changements
 
+## 26 novembre 2026 — Atelier : pages enchaînées, transitions 3D, défilement fluide
+
+- **Cause principale des lenteurs trouvée** : la base de l’atelier (Durable Object) tourne à Ashburn (États-Unis), à 95 ms de Paris pour chaque lecture, et une page en faisait 5 à 10. De quoi la déplacer à Francfort (17 ms, Union européenne) est prêt et testé (`booking/move.js` : copie ligne à ligne, relue et comparée, l’ancienne gardée intacte) ; le déplacement lui-même attend l’accord de l’atelier.
+- **Moins d’allers-retours** : les lectures demandées ensemble partent en un seul voyage ; le compteur de l’onglet Devis arrive avec la session ; Gmail n’est plus lu par les pages (il l’est chaque minute) ; le jeton Google Agenda est gardé dans la base. `/atelier/live` : 193 → 100 ms.
+- **Défilement** : plus de flou calculé derrière chaque panneau (15 images par seconde sur ordinateur et tablette en paysage) ; un verre fumé plus dense à la place, même aspect.
+- **Pages enchaînées** : un lien ou un formulaire ne recharge plus toute la page ; le contenu demandé remplace celui affiché, le cadre (rail, barre, dock) et le garage restent en place. La page est demandée dès que le doigt touche le lien ; une page vue il y a un instant revient aussitôt puis se met à jour derrière. Réglable par appareil : Plus d’outils → « Affichage sur cet appareil ».
+- **Transitions 3D** : la page qui part recule dans le garage ou pivote comme un panneau, la nouvelle arrive bloc par bloc, en relief ; le sens suit le geste (onglet voisin, plus profond, retour). Le marqueur de l’onglet glisse d’un onglet à l’autre ; le garage fait un pas avec la page ; sur ordinateur une lumière chaude suit la souris.
+
+## 25 novembre 2026 — RDV sans prestation, certificats de pose, espèces comptées deux fois
+
+- **RDV sans prestation** (Nouveau → « RDV sans prestation », ou une heure vide du tableau de bord) : date, heure, durée, objet, client ; dans l’agenda, créneau bloqué, sans prix ni paiement, rien n’est envoyé au client.
+- **Certificat de pose vitres teintées** refait : prérempli d’après le RDV, teintes par groupes (3/4 arrière d’un coup, avant, arrière, custodes, lunette, pare-brise dont irisé), « conforme » à 70 % à l’avant, sinon « non conforme » avec le rappel de la loi et une décharge cochée et signée par le client ; fiche technique Solarscreen BELUGA ; aperçu (PDF et e-mail) avant l’envoi.
+- **Certificat de pose feux teintés** : proposé quand le RDV comprend des feux ; non conforme pour la voie publique, décharge signée.
+- **Espèces comptées deux fois** : un même encaissement (même moyen, même montant, dans les 10 minutes) ne compte qu’une fois ; un encaissement noté par erreur se retire d’un geste ; le doublon existant a été retiré.
+
 ## 25 novembre 2026 — Devis envoyés : la date de la relance sous chaque devis
 
 - Sous chaque devis envoyé (liste des devis), tant que la relance n’est pas due : « Relance le mardi 1 décembre à 14 h 32 (J+7) : le message sera prêt, vous confirmez l’envoi. » Le jour venu, les boutons « Voir la relance » et « Envoyer la relance » prennent sa place.
