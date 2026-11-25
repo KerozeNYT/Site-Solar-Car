@@ -4,6 +4,8 @@
  * on Cloudflare Workers and Node 20+.
  *   env.GOOGLE_SERVICE_ACCOUNT: the JSON key of the service account (secret)
  */
+import { db } from './store.js';
+
 const API = 'https://www.googleapis.com/calendar/v3';
 const SCOPE = 'https://www.googleapis.com/auth/calendar';
 
@@ -21,11 +23,30 @@ async function signingKey(pem) {
 
 let cached = null; // { token, exp } (the calendar)
 const tokens = {}; // other scopes (the Drive)
+let asking = null; // the calendar's token being asked for (several readers at once: one request)
+const KEPT = 'google:jeton';
 
-/** an access token for the service account (kept until a minute before it expires) */
+/**
+ * An access token for the service account (kept until a minute before it expires). The calendar's
+ * one is kept in the workshop's database too: a server just started (they come and go) takes it
+ * from there, 20 ms, instead of asking Google again, 200 ms (26 November 2026).
+ */
 export async function accessToken(env, scope = SCOPE) {
   const kept = scope === SCOPE ? cached : tokens[scope];
   if (kept && kept.exp > Date.now() + 60000) return kept.token;
+  if (scope !== SCOPE) return freshToken(env, scope);
+  asking ||= (async () => {
+    if (env.ATELIER) {
+      const saved = await db(env, 'setting/get', { key: KEPT }).then((r) => r.value).catch(() => null);
+      if (saved?.token && saved.exp > Date.now() + 120000) return (cached = saved).token;
+    }
+    const token = await freshToken(env, scope);
+    if (env.ATELIER) db(env, 'setting/set', { key: KEPT, value: cached }).catch(() => {});
+    return token;
+  })().finally(() => (asking = null));
+  return asking;
+}
+async function freshToken(env, scope) {
   const sa = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT);
   const now = Math.floor(Date.now() / 1000);
   const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
@@ -171,5 +192,6 @@ export async function listEvents(env, calendar, fromMs, toMs) {
 /** for tests: forget the cached token */
 export const resetToken = () => {
   cached = null;
+  asking = null;
   for (const k of Object.keys(tokens)) delete tokens[k];
 };

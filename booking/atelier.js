@@ -93,12 +93,16 @@ function same(a, b) {
 }
 /** the session of this browser: its device (signed in the cookie), still allowed in the database
  *  (« Déconnecter » on the security page ends it at once); the device's id, or '' */
-async function sessionOk(req, env, now) {
+/** the device of a valid session ('' otherwise); `badge` (an object): given the count of the
+ *  « Devis » tab, read in the same journey to the database */
+async function sessionOk(req, env, now, badge) {
   const m = (req.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d+)\\.([0-9a-f]{32})\\.([0-9a-f]{64})`));
   if (!m || Number(m[1]) < now) return '';
   if (!same(m[3], await hmac(env.ATELIER_SECRET, `session:${m[1]}:${m[2]}`))) return '';
   const who = visitor(req);
-  return (await db(env, 'device/check', { id: m[2], now, ip: who.ip, place: who.place })).ok ? m[2] : '';
+  const r = await db(env, 'device/check', { id: m[2], now, ip: who.ip, place: who.place, badge: !!badge });
+  if (badge && r.ok) badge.n = r.n;
+  return r.ok ? m[2] : '';
 }
 async function sessionCookie(env, now, device) {
   const exp = now + SESSION_DAYS * DAY;
@@ -382,7 +386,16 @@ export async function atelier(req, env, url, now) {
   }
 
   // (the live updates are told plainly: the page then says « Session expirée »)
-  const device = await sessionOk(req, env, now);
+  // the live updates, every half minute on each screen: the session and the news asked together
+  // (told plainly when the session is over: the page then says « Session expirée »)
+  if (path === '/atelier/live' && req.method === 'GET') {
+    const [ok, r] = await Promise.all([sessionOk(req, env, now), db(env, 'live', { now, limit: 12 }).catch(() => null)]);
+    if (!ok || !r) return new Response(ok ? 'Indisponible.' : 'Session expirée : reconnectez-vous.', { status: ok ? 503 : 401, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+    return new Response(JSON.stringify({ ...r, at: now }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  }
+  // (a page: the count of the « Devis » tab comes with the session, in one journey)
+  const tab = req.method === 'GET' && path !== '/atelier/live' ? {} : null;
+  const device = await sessionOk(req, env, now, tab);
   if (!device) return req.method === 'GET' && path !== '/atelier/live' ? redirect('/atelier/connexion') : new Response('Session expirée : reconnectez-vous.', { status: 401, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
 
   // Gmail: connect (a link: a form could not lead to Google, the pages only post to themselves),
@@ -396,15 +409,9 @@ export async function atelier(req, env, url, now) {
     await gmailDisconnect(env);
     return back('/atelier/devis', { ok: 'Gmail déconnecté. (Pour retirer aussi l’accès chez Google : myaccount.google.com → Sécurité → Applications tierces.)' });
   }
-  // the pages of the quotes, the home and the live updates: Gmail read first (once a minute at
-  // most, 4 s at most)
-  // Gmail is read every minute in the background (booking/worker.js); a page only reads it itself
-  // when that has not happened for 5 minutes
-  if (req.method === 'GET' && (path === '/atelier' || path.startsWith('/atelier/devis'))) await Promise.race([gmailSync(env, now, { staleAfter: 5 * 60000 }).catch(() => null), new Promise((ok) => setTimeout(ok, 4000))]);
-  if (path === '/atelier/live' && req.method === 'GET') {
-    const r = await db(env, 'live', { now, limit: 12 });
-    return new Response(JSON.stringify({ ...r, at: now }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
-  }
+  // Gmail is read every minute in the background (booking/worker.js), never by a page (a page
+  // waited for it: one journey more to the database, 4 s at worst); « Lire Gmail maintenant » reads
+  // it on demand
   // notifications on this device: subscribed, tried, stopped (booking/push.js)
   if (path.startsWith('/atelier/push/') && req.method === 'POST') {
     const b = await req.json().catch(() => ({}));
@@ -426,8 +433,9 @@ export async function atelier(req, env, url, now) {
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
   const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre|relance))?$/);
-  if (dm && req.method === 'GET' && !dm[2]) await db(env, 'quote/seen', { id: Number(dm[1]) });
-  if (req.method === 'GET') url.badge = (await db(env, 'quotes/badge')).n;
+  // (a discussion opened: read, then counted, in one journey; else the count came with the session)
+  if (dm && req.method === 'GET' && !dm[2]) url.badge = (await Promise.all([db(env, 'quote/seen', { id: Number(dm[1]) }), db(env, 'quotes/badge')]))[1].n;
+  else if (req.method === 'GET') url.badge = tab?.n ?? (await db(env, 'quotes/badge')).n;
   if (path === '/atelier/devis' && req.method === 'GET') return quotesPage(env, url, now);
   // a quote written from scratch: the client (found in the file, or new), then the editor
   if (path === '/atelier/devis/nouveau' && req.method === 'GET') return newDevisPage(env, url, now);
@@ -823,7 +831,7 @@ async function quotesPage(env, url, now) {
   // « à relancer »: the quotes sent, without news from the client for a while
   const relancer = want === 'relancer';
   const st = relancer ? 'envoye' : Object.hasOwn(QUOTE_STATUS, want) ? want : '';
-  const [r, gm] = await Promise.all([db(env, 'quotes/list', { status: st, now }), gmailReady(env) ? gmailState(env) : { connected: false, unset: true }]);
+  const [r, gm, lv] = await Promise.all([db(env, 'quotes/list', { status: st, now }), gmailReady(env) ? gmailState(env) : { connected: false, unset: true }, relancer ? null : db(env, 'live', { now, limit: 0 })]);
   if (relancer) r.quotes = r.quotes.filter((q) => q.remind);
   // Gmail: connected (read at each visit, « Actualiser » to read now) or to connect
   const gmailBox = gm.connected
@@ -832,7 +840,7 @@ async function quotesPage(env, url, now) {
       ? ''
       : `<section class="card gmail"><p><b>${ico('mail')} Connecter votre Gmail</b></p><p class="hint">Pour que vos réponses envoyées depuis Gmail (et celles des clients) arrivent ici, et que le statut passe tout seul à « Devis envoyé ». Seuls les e-mails échangés avec vos clients en attente de devis sont lus.</p>${gm.unset ? '<p class="hint">Bientôt disponible : la connexion Gmail reste à activer côté serveur.</p>' : '<a class="btn small" href="/atelier/gmail/connexion">Connecter Gmail</a>'}</section>`;
   const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
-  const remindN = relancer ? r.quotes.length : (await db(env, 'live', { now, limit: 0 })).remind;
+  const remindN = relancer ? r.quotes.length : lv.remind;
   const chip = (k, label, n) => `<a href="/atelier/devis${k ? `?statut=${k}` : ''}"${k === (relancer ? 'relancer' : st) ? ' aria-current="page"' : ''} style="--c:${STATUS_C[k] || 'var(--dim)'}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
   const card = (q) => `<a class="q q--${q.remind ? 'remind' : esc(q.status)}${q.unread ? ' q--unread' : ''}" href="/atelier/devis/${q.id}${q.status === 'nouveau' && !q.written ? '/rediger' : ''}"><span class="q__n">n°${q.id}</span>
 <span><span class="q__who">${q.unread ? '<span class="dot" aria-label="Nouveau message"></span>' : ''}${esc(q.company ? `${q.company} · ${name(q)}` : name(q))}</span><span class="q__what">${esc([q.vehicle, q.services].filter(Boolean).join(' · ') || 'Demande de devis')}</span></span>
@@ -902,7 +910,7 @@ function offerCard(r, offer, link) {
 }
 
 async function quotePage(env, url, id, now) {
-  const { quote: r, messages, link } = await db(env, 'quote/get', { id });
+  const [{ quote: r, messages, link }, { delays: dl }] = await Promise.all([db(env, 'quote/get', { id }), db(env, 'quotes/delays', { now })]);
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
   const who = name(r);
   const bubble = (m) => {
@@ -912,8 +920,7 @@ async function quotePage(env, url, id, now) {
     return `<div class="b b--${out ? 'out' : 'in'}">${esc(m.text)}${filesHtml(m.files)}<span class="b__meta">${esc(by)} · ${esc(when(m.at, now))}${VIA[m.via] ? ` · ${esc(VIA[m.via])}` : ''}</span></div>`;
   };
   const relay = !!String(env.QUOTE_REPLY || '').trim();
-  // waiting for the client for a while: a reminder ready to send
-  const { delays: dl } = await db(env, 'quotes/delays', { now });
+  // waiting for the client for a while: a reminder ready to send (dl, read above)
   const talk = messages.filter((m) => m.dir === 'in' || m.dir === 'out');
   const quiet = Math.max(r.status_at || 0, talk.length ? talk.at(-1).at : 0);
   const days = Math.floor((now - quiet) / DAY);
@@ -1554,9 +1561,10 @@ async function fileGet(env, id) {
  *  booked here or online, and the ones written straight into Google Calendar (never a slot only
  *  held while a client pays, never an all-day event) */
 async function calendarBookings(env, from, to) {
-  const events = await listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null);
+  // (the calendar and the appointments of the file asked together: Google answers in 200 ms)
+  const [events, list] = await Promise.all([listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null), db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })]);
   if (!events) return null;
-  const listed = (await db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })).bookings;
+  const listed = list.bookings;
   const known = Object.fromEntries(listed.map((b) => [b.session, b]));
   const byEvent = Object.fromEntries(listed.filter((b) => b.event).map((b) => [b.event, b]));
   return events
@@ -1616,6 +1624,7 @@ function spread(start, end) {
 }
 
 /** once: the bookings made before the client file existed, read back from the calendar and Stripe */
+let BACKFILLED = false;
 async function backfill(env, now) {
   if ((await db(env, 'setting/get', { key: 'backfilled' })).value) return;
   const today = paris(now).date;
@@ -1670,10 +1679,9 @@ function apptRow(x, { withDate = true } = {}) {
  * when the calendar cannot be read.
  */
 async function agenda(env, from, to) {
-  const events = await listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null);
+  const [events, list] = await Promise.all([listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null), db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })]);
   if (!events) return null;
-  const sessions = events.map((e) => e.extendedProperties?.private?.session || e.extendedProperties?.private?.suiteOf).filter(Boolean);
-  const listed = sessions.length ? (await db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })).bookings : [];
+  const listed = list.bookings;
   const known = Object.fromEntries(listed.map((b) => [b.session, b]));
   const byEvent = Object.fromEntries(listed.filter((b) => b.event).map((b) => [b.event, b]));
   return events
@@ -1936,17 +1944,24 @@ const bookingHref = (session) => `/atelier/rdv/r/${encodeURIComponent(session)}`
 async function bookingPage(env, url, session, now) {
   const { booking: b } = await db(env, 'booking/get', { session });
   if (!b) return page('Rendez-vous', '/atelier/rdv', '<h1>Rendez-vous introuvable</h1><p><a href="/atelier/rdv">Retour aux rendez-vous</a></p>', url);
-  // a member: the badge, the level, the gifts to hand over at this appointment
-  const mem = (await db(env, 'member/of', { email: b.email, clientId: b.client_id, now })).member;
-  // the level this appointment will open, counted on its day: its gift to have ready
-  const coming = b.member && !b.counted ? (await db(env, 'member/next-level', { session: b.session })).tier : null;
   const items = itemsOf(b);
   const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
   const who = name(b);
-  // a client sent by a partner (its code); the partners with credit to spend on this one
-  const sent = b.code_kind === 'apport' ? await db(env, 'pro/by-ref', { code: b.code, session: b.session }) : null;
+  // all that hangs on the appointment, read in one journey: a member (the badge, the level, the
+  // gifts to hand over), the level this appointment will open (counted on its day: its gift to
+  // have ready), a client sent by a partner (its code), the partners with credit to spend on this
+  // one, the tools of the day (its photos)
+  const [memR, comingR, sent, creditsR, tools] = await Promise.all([
+    db(env, 'member/of', { email: b.email, clientId: b.client_id, now }),
+    b.member && !b.counted ? db(env, 'member/next-level', { session: b.session }) : null,
+    b.code_kind === 'apport' ? db(env, 'pro/by-ref', { code: b.code, session: b.session }) : null,
+    due > 0 ? db(env, 'pros/credits', { now }) : null,
+    rdvTools(env, b, now),
+  ]);
+  const mem = memR.member;
+  const coming = comingR ? comingR.tier : null;
   const whoCo = b.company ? `${who} · ${b.company}` : who;
-  const credits = due > 0 ? (await db(env, 'pros/credits', { now })).pros || [] : [];
+  const credits = creditsR ? creditsR.pros || [] : [];
   const when = `${cap(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${hour(b.time)}`;
   const opt = (list, empty) => `<option value="">${esc(empty)}</option>${list.map((x) => `<option value="${esc(x.id)}">${esc(x.label || 'Autre (à écrire)')}</option>`).join('')}`;
   const lines = items
@@ -1963,7 +1978,7 @@ async function bookingPage(env, url, session, now) {
 ${mem ? giftsDue(mem, `/atelier/rdv/r/${encodeURIComponent(b.session)}`) : ''}
 ${coming ? `<div class="giftdue" style="--c:${esc(tierById(coming.id).color)}"><div><b>${ico('gift')} Cadeau à prévoir pour ce RDV · ${lvl(coming.id)}</b><small>${esc(coming.gift)} · sa ${ordinal(coming.visits)} prestation en tant que membre : le niveau s’ouvre le jour du RDV.</small></div></div>` : ''}
 ${b.member && b.counted < 0 ? '<p class="dim">Ce RDV n’a pas compté pour les niveaux Premium (retiré de l’agenda avant son jour, ou sous le montant minimum).</p>' : ''}
-${await rdvTools(env, b, now)}
+${tools}
 <div class="grid"><section class="card"><h2>${ico('cal')} ${esc(when)}</h2>
 <ul class="recap recap--edit">${lines}</ul>
 ${b.discount ? `<div class="recap__due"><span>Remises</span><b>−${eur(b.discount)}</b></div>` : ''}
@@ -2347,12 +2362,21 @@ ${share ? `<div>${share}</div>` : `<section class="card"><h2>${ico('check')} ${e
 
 // ---------------------------------------------------------------- Rendez-vous
 async function appointments(env, url, now) {
-  await backfill(env, now).catch((err) => console.error('[atelier] backfill', err.message));
+  // (once done, known for good: not asked again by this server)
+  if (!BACKFILLED) {
+    await backfill(env, now).catch((err) => console.error('[atelier] backfill', err.message));
+    BACKFILLED = true;
+  }
   const today = paris(now).date;
-  const [next, past, links] = await Promise.all([calendarBookings(env, today, addDays(today, R.horizonDays + 1)), db(env, 'bookings/list', { from: addDays(today, -730), to: addDays(today, -1), desc: true, limit: 150 }), db(env, 'links/list', { now, limit: 30 })]);
+  const [next, past, links, soon] = await Promise.all([
+    calendarBookings(env, today, addDays(today, R.horizonDays + 1)),
+    db(env, 'bookings/list', { from: addDays(today, -730), to: addDays(today, -1), desc: true, limit: 150 }),
+    db(env, 'links/list', { now, limit: 30 }),
+    db(env, 'bookings/list', { from: today, to: addDays(today, 90), limit: 200 }),
+  ]);
   // online bookings to come that are no longer in the calendar: cancelled by the workshop
   const shown = new Set((next || []).map((x) => x.b?.session).filter(Boolean));
-  const gone = next ? (await db(env, 'bookings/list', { from: today, to: addDays(today, 90), limit: 200 })).bookings.filter((b) => !shown.has(b.session)) : [];
+  const gone = next ? soon.bookings.filter((b) => !shown.has(b.session)) : [];
   const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.filter((x) => !x.suite && (!x.part || /^jour 1\//.test(x.part))).map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
   const pastRow = (b) => `<tr><td><a href="${bookingHref(b.session)}"><b>${esc(dayLabel(b.date, { day: 'numeric', month: 'short', year: '2-digit' }))}</b><small>${esc(hour(b.time))}</small></a></td><td><a href="/atelier/clients/${b.client_id}">${esc(name(b))}</a>${b.member ? ` ${PREMIUM_TAG}` : ''}${b.live ? '' : ' <span class="tag tag--off">test</span>'}</td><td class="hide-s">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${b.code ? `<small>code <span class="code">${esc(b.code)}</span></small>` : ''}</td><td class="n">${eur(b.total)}<small>payé ${eur(b.paid)}</small></td></tr>`;
   // the links sent lately: waiting first, then the last ones settled (two weeks)

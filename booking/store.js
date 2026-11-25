@@ -142,10 +142,39 @@ export async function atelierFetch(env, path, init) {
   return res;
 }
 /** one call to the database: POST /<path> with a JSON body, answered in JSON */
-export async function db(env, path, body = {}) {
+async function call(env, path, body) {
   const res = await atelierFetch(env, path, { method: 'POST', body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`atelier ${path} ${res.status} ${(await res.text()).slice(0, 200)}`);
   return res.json();
+}
+// The requests asked for together (a page reading five things at once: Promise.all) leave in one
+// journey to the database, in their order, each with its own answer or error (26 November 2026:
+// a journey is 17 to 95 ms, a page made several). The ones handled apart by the database (files,
+// forms with photos, e-mails: Atelier.handle) always travel alone.
+const ALONE = /^(quote\/(submit|reply|accept)|mail\/in|rdv\/file|pro\/logo|file\/raw|clients\/import\/parse|where|move\/|batch)/;
+const waiting = new WeakMap();
+export function db(env, path, body = {}) {
+  if (ALONE.test(path) || !env || typeof env !== 'object') return call(env, path, body);
+  return new Promise((ok, ko) => {
+    let q = waiting.get(env);
+    if (!q) {
+      waiting.set(env, (q = []));
+      queueMicrotask(() => {
+        waiting.delete(env);
+        leave(env, q);
+      });
+    }
+    q.push({ path, body, ok, ko });
+  });
+}
+async function leave(env, q) {
+  if (q.length === 1) return call(env, q[0].path, q[0].body).then(q[0].ok, q[0].ko);
+  try {
+    const out = await call(env, 'batch', { calls: q.map((c) => [c.path, c.body]) });
+    q.forEach((c, i) => (out[i] && 'v' in out[i] ? c.ok(out[i].v) : c.ko(new Error(`atelier ${c.path} ${out[i]?.e || 'sans réponse'}`))));
+  } catch (err) {
+    q.forEach((c) => c.ko(err));
+  }
 }
 
 // ---------------------------------------------------------------- shortcuts used by the server
@@ -994,6 +1023,21 @@ export class Atelier {
       return f ? new Response(f.data, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name) } }) : new Response('not found', { status: 404 });
     }
     const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+    // several requests in one journey (store.js db): each answered in its turn, { v } or { e }
+    if (path === 'batch') {
+      const out = [];
+      for (const [p, body] of Array.isArray(b.calls) ? b.calls.slice(0, 40) : []) {
+        try {
+          const at = Number(body?.now) || Date.now();
+          this.seed(at);
+          const v = ALONE.test(String(p)) ? undefined : this.route(String(p), body || {}, at);
+          out.push(v === undefined ? { e: '404 not found' } : { v });
+        } catch (err) {
+          out.push({ e: `500 ${String(err?.message || err).slice(0, 200)}` });
+        }
+      }
+      return Response.json(out);
+    }
     if (path === 'quote/accept') return Response.json(await this.quoteAccept(b, Number(b.now) || Date.now()));
     // a client file: unzipped and read here (the platform's inflate is asynchronous)
     if (path === 'clients/import/parse') {
@@ -2082,7 +2126,8 @@ export class Atelier {
         const d = this.one('SELECT id, revoked, last_seen FROM devices WHERE id = ?', String(b.id || ''));
         if (!d || d.revoked) return { ok: false };
         if (now - d.last_seen > 5 * 60000) this.run('UPDATE devices SET last_seen = ?, ip = COALESCE(NULLIF(?, \'\'), ip), place = COALESCE(NULLIF(?, \'\'), place) WHERE id = ?', now, clip(b.ip, 64), clip(b.place, 120), d.id);
-        return { ok: true };
+        // (the count of the « Devis » tab with it: one journey less for every page)
+        return b.badge ? { ok: true, n: this.route('quotes/badge', {}, now).n } : { ok: true };
       }
       case 'device/list':
         return {
