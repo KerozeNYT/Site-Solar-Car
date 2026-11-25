@@ -1,5 +1,9 @@
 # Journal des changements
 
+## 25 novembre 2026 — Devis envoyés : la date de la relance sous chaque devis
+
+- Sous chaque devis envoyé (liste des devis), tant que la relance n’est pas due : « Relance le mardi 1 décembre à 14 h 32 (J+7) : le message sera prêt, vous confirmez l’envoi. » Le jour venu, les boutons « Voir la relance » et « Envoyer la relance » prennent sa place.
+
 ## 24 novembre 2026 — « Virement instantané » depuis l’appli
 
 - Plus d’outils → Paiements Stripe : une carte « Virement instantané » montre ce qui peut partir tout de suite vers le compte bancaire (le solde « instant_available » de Stripe), avec un montant modifiable et le bouton « Virer maintenant » (confirmation demandée). L’argent arrive en général en moins de 30 minutes, même le week-end ; Stripe prend environ 1 %. Un double clic ne fait qu’un virement.

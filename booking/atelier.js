@@ -846,7 +846,7 @@ ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}$
     .map(([k, v]) => chip(k, v, r.counts[k] || 0))
     .join('')}${remindN || relancer ? chip('relancer', 'À relancer', remindN) : ''}</nav>
 ${gmailBox}
-${r.quotes.length ? `<div class="qlist">${r.quotes.map((q) => `${swipe(q)}${q.remind ? relanceActs(q, 'liste') : ''}`).join('')}</div>` : `<section class="card"><p class="empty">${st ? 'Aucune demande ici pour le moment.' : 'Les demandes de devis envoyées depuis le site arriveront ici.'}</p></section>`}`;
+${r.quotes.length ? `<div class="qlist">${r.quotes.map((q) => `${swipe(q)}${q.remind ? relanceActs(q, 'liste') : relanceNext(q, d, now)}`).join('')}</div>` : `<section class="card"><p class="empty">${st ? 'Aucune demande ici pour le moment.' : 'Les demandes de devis envoyées depuis le site arriveront ici.'}</p></section>`}`;
   return page('Devis', '/atelier/devis', body, url, { refresh: true, now });
 }
 
@@ -1206,6 +1206,15 @@ async function sendRelance(env, r, now) {
   const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'x-request': String(r.id), 'x-now': String(now) }, body: fd });
   return res.ok ? res.json() : { ok: false, error: 'Erreur du serveur : réessayez.' };
 }
+/** under a quote sent, until its follow-up is due: when it will be (J+7, the day and the hour);
+ *  the message is ready then, the workshop sends it itself */
+const relanceNext = (q, d, now) => {
+  if (q.status !== 'envoye' || !d.remind || !q.email || !q.quiet) return '';
+  const at = Number(q.quiet) + d.remind * DAY;
+  if (at <= now) return '';
+  const p = paris(at);
+  return `<p class="qrel-next">${ico('clock')} Relance le ${esc(dayLabel(p.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${esc(hour(p.time))} (J+${d.remind}) : le message sera prêt, vous confirmez l’envoi.</p>`;
+};
 /** the two buttons of a quote to follow up: see the e-mail first, or send it */
 const relanceActs = (q, back) =>
   q.email
