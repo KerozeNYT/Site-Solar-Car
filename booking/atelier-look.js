@@ -405,6 +405,7 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 0}.stage{padding:10px 6px;border-radius:12px;border:1px solid var(--line-2);background:rgba(0,0,0,.3);color:var(--text-2);font:inherit;font-weight:650;font-size:13px;cursor:pointer}.stage.is-on{background:linear-gradient(180deg,var(--gold-2),var(--gold));color:#141006;border-color:transparent;box-shadow:0 6px 20px -8px rgba(var(--gold-rgb),.7)}
 .stagebar .stages{margin:0}
 /* the papers and the photos of an appointment */
+.paylist{list-style:none;margin:0;padding:0}.paylist li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;color:var(--dim);font-size:14px}.paylist__x{padding:4px 8px;min-height:0}.paylist__x svg{width:14px;height:14px}
 .docs{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}.docs small{display:block;color:var(--dim);font-size:12px}.docs .btns{margin:0}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0 10px}.thumbs>p{grid-column:1/-1;margin:0}.thumb{position:relative;margin:0;aspect-ratio:1;border-radius:12px;overflow:hidden;background:rgba(0,0,0,.35)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb form{position:absolute;right:4px;top:4px}.thumb button{padding:4px 6px;background:rgba(0,0,0,.55)}
 .photoform{display:grid;gap:10px;margin-top:12px}
@@ -1393,6 +1394,18 @@ export const JS = String.raw`(function () {
   // a note opened on the screen: Échap closes it
   d.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && /^#(note|heure)-/.test(location.hash)) location.hash = 'ferme';
+  });
+  // a form sent once: a second tap while the page loads (« Espèces » twice…) does nothing; the
+  // forms that send themselves (fetch) are left alone (their handler stopped the default first)
+  d.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || !f || String(f.method).toLowerCase() !== 'post' || f.target === '_blank') return;
+    if (f.getAttribute('data-sent')) return e.preventDefault();
+    f.setAttribute('data-sent', '1');
+    setTimeout(function () { f.removeAttribute('data-sent'); }, 8000);
+  });
+  window.addEventListener('pageshow', function () {
+    d.querySelectorAll('form[data-sent]').forEach(function (f) { f.removeAttribute('data-sent'); });
   });
   // a button that acts at once (« Envoyer le devis »): asked once more
   d.addEventListener('click', function (e) {

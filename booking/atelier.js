@@ -633,7 +633,7 @@ export async function atelier(req, env, url, now) {
     return back('/atelier', { ok: 'Objectif du mois enregistré.' });
   }
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
-  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|avis|envoyer)$/);
+  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|feux|feux\.pdf|feux\/apercu|avis|envoyer)$/);
   if (rd) return rdvDay(req, env, url, rd[1], rd[2], now);
   const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer|\/google)?$/);
   if (rf && req.method === 'GET' && !rf[3]) {
@@ -3445,7 +3445,7 @@ async function rdvTools(env, b, now) {
       ? `<form method="post" action="${href}/encaisser"><div class="row"><div><label for="e-amount">Montant (€)</label><input id="e-amount" name="montant" inputmode="decimal" value="${esc(String(due).replace('.', ','))}" required></div><div><label for="e-how">Moyen de paiement</label><select id="e-how" name="moyen">${Object.entries(HOW).filter(([k]) => !['stripe', 'autre'].includes(k)).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div></div>
 <div class="checks"><label><input type="checkbox" name="rendu" value="1" checked> Véhicule rendu au client</label></div><button>${ico('euro')} Encaisser</button></form>`
       : '<p class="ok" style="margin:0 0 8px"><b>Tout est réglé.</b></p>'
-  }${pays.length ? `<p class="dim" style="margin:12px 0 0">Encaissé : ${pays.map((p) => `${eur(p.amount)} ${esc((HOW[p.how] || (String(p.ref).startsWith('cs_') ? HOW.stripe : '')).toLowerCase())} le ${esc(dateOf(p.at))}`).join(' · ')}</p>` : ''}</section>
+  }${pays.length ? `<p class="dim" style="margin:12px 0 4px">Encaissé :</p><ul class="paylist">${pays.map((p) => `<li><span>${eur(p.amount)} ${esc((HOW[p.how] || (String(p.ref).startsWith('cs_') ? HOW.stripe : '')).toLowerCase())} le ${esc(dateOf(p.at))}</span>${['tpe', 'especes', 'virement', 'cheque'].includes(p.how) ? `<form method="post" action="${href}/encaissement-retirer" class="inline"><input type="hidden" name="ref" value="${esc(p.ref)}"><button class="ghost small paylist__x" data-confirm="Retirer cet encaissement de ${esc(eur(p.amount))} (${esc(HOW[p.how].toLowerCase())}) ? Seulement s’il a été noté par erreur ou compté deux fois." aria-label="Retirer cet encaissement">${ico('trash')}</button></form>` : ''}</li>`).join('')}</ul>` : ''}</section>
 <section class="card" id="photos"><h2>${ico('camera')} Papiers et photos</h2>
 <div class="docs"><div><b>État des lieux</b><small>${ci ? `fait le ${esc(dateOf(ci.at))}${ci.checks?.length ? ` · ${ci.checks.length} point${ci.checks.length > 1 ? 's' : ''} noté${ci.checks.length > 1 ? 's' : ''}` : ' · rien à signaler'}` : 'à faire à l’arrivée du véhicule'}</small></div><div class="btns"><a class="btn ${ci ? 'ghost ' : ''}small" href="${href}/etat">${ci ? 'Refaire' : 'Faire l’état des lieux'}</a>${ci ? `<a class="btn ghost small" href="${href}/etat.pdf" target="_blank">PDF</a>${b.email ? `<form method="post" action="${href}/envoyer" class="inline"><input type="hidden" name="doc" value="etat"><button class="ghost small">${ico('send')} Au client</button></form>` : ''}` : ''}</div></div>
 ${tinted(b) ? `<div class="docs"><div><b>Certificat de pose</b><small>${cert ? `fait le ${esc(dateOf(cert.at))}` : 'à remplir en fin de prestation (teinte de chaque vitre)'}</small></div><div class="btns"><a class="btn ${cert ? 'ghost ' : ''}small" href="${href}/certificat">${cert ? 'Modifier' : 'Faire le certificat'}</a>${cert ? `<a class="btn ghost small" href="${href}/certificat.pdf" target="_blank">PDF</a>${b.email ? `<form method="post" action="${href}/envoyer" class="inline"><input type="hidden" name="doc" value="certificat"><button class="ghost small">${ico('send')} Au client</button></form>` : ''}` : ''}</div></div>` : ''}
@@ -3491,6 +3491,13 @@ async function rdvDay(req, env, url, session, what, now) {
     const left = Math.max(0, Math.round((r.booking?.total - r.booking?.paid) * 100) / 100);
     const dest = /^\/atelier(\/(journee|ecran)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
     return redirect(`${dest}${dest.includes('?') ? '&' : '?'}${new URLSearchParams(r.ok ? { ok: `${eur(Number(g('montant').replace(',', '.')) || 0)} encaissés · ${HOW[g('moyen')] || 'autre'} — ${left > 0 ? `reste ${eur(left)}` : 'tout est réglé'}.` } : { err: r.error })}`);
+  }
+  if (what === 'encaissement-retirer' && POST) {
+    const r = await db(env, 'booking/payment/remove', { session, ref: g('ref') });
+    if (!r.ok) return back(href, { err: r.error });
+    await refreshEvent(env, r.booking).catch(() => {});
+    const left = Math.max(0, Math.round((r.booking.total - r.booking.paid) * 100) / 100);
+    return back(href, { ok: `Encaissement retiré : ${eur(r.removed.amount)} (${(HOW[r.removed.how] || '').toLowerCase()}). ${left > 0 ? `Reste à régler : ${eur(left)}.` : 'Tout est réglé.'}` });
   }
   if (what === 'deplacer' && POST) {
     const r = await atelierMove(env, session, { date: g('date'), time: g('heure'), force: !!f.get('force'), mail: !!f.get('prevenir'), note: g('note') }, now);

@@ -1558,6 +1558,21 @@ test('« Ma journée »: an appointment written straight into Google Calendar sh
   assert.match(to.searchParams.get('ok'), /349\s€ encaissés · Espèces — tout est réglé/);
   const after = sql('SELECT paid, stage FROM bookings WHERE session = ?', bk.session)[0];
   assert.deepEqual([after.paid, after.stage], [349, 'rendu']);
+  // « Espèces » tapped twice (the form sent again): counted once (25 November 2026)
+  await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaisser`, { method: 'POST', form: { montant: '349', moyen: 'especes', retour: `/atelier/ecran?date=${d}` } });
+  let row = sql('SELECT paid, payments FROM bookings WHERE session = ?', bk.session)[0];
+  assert.equal(row.paid, 349);
+  assert.equal(JSON.parse(row.payments).length, 1);
+  // a payment noted by mistake: taken back from the appointment's page (the button, then the route)
+  assert.match(await (await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}`)).text(), /action="[^"]+\/encaissement-retirer"[^]*?data-confirm="Retirer cet encaissement de 349\s€ \(espèces\)/);
+  const ref = JSON.parse(row.payments)[0].ref;
+  const back = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaissement-retirer`, { method: 'POST', form: { ref } });
+  assert.match(where(back).searchParams.get('ok'), /Encaissement retiré : 349\s€ \(espèces\)\. Reste à régler : 349\s€/);
+  row = sql('SELECT paid, payments FROM bookings WHERE session = ?', bk.session)[0];
+  assert.deepEqual([row.paid, row.payments], [0, '[]']);
+  // an online payment cannot be taken back this way
+  const no = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaissement-retirer`, { method: 'POST', form: { ref: 'cs_test_x' } });
+  assert.match(where(no).searchParams.get('err'), /seuls ceux notés à l’atelier/);
   // a return address elsewhere: refused (the appointment's page)
   const r2 = await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/encaisser`, { method: 'POST', form: { montant: '1', moyen: 'especes', retour: 'https://evil.example' } });
   assert.match(r2.headers.get('location'), /^\/atelier\/rdv\/r\//);
@@ -1856,4 +1871,19 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   assert.equal(m.attachments.length, 1);
   assert.match(m.html, /J’accepte et je choisis mon créneau/);
   assert.ok(!(await db(env, 'quotes/list', { status: 'envoye', now: Date.now() })).quotes.find((x) => x.id === q.id).remind);
+});
+
+test('the cash counted twice before the guard: the copy taken off while the booking is overpaid, never a payment that differs', async () => {
+  const { withoutDoubles } = await import('../store.js');
+  const t = Date.parse('2026-11-25T10:00:00Z');
+  const row = { total: 400, paid: 610, payments: JSON.stringify([{ ref: 'especes-1', how: 'especes', amount: 210, at: t }, { ref: 'especes-2', how: 'especes', amount: 210, at: t + 1500 }]) };
+  const r = withoutDoubles({ ...row, paid: 400 + 210 });
+  assert.equal(r.paid, 400);
+  assert.deepEqual(r.pays.map((p) => p.ref), ['especes-1']);
+  assert.deepEqual(r.off.map((p) => p.ref), ['especes-2']);
+  // paid as it should (no excess), or two different payments: nothing touched
+  assert.equal(withoutDoubles({ ...row, paid: 400, total: 610 }), null);
+  assert.equal(withoutDoubles({ total: 300, paid: 400, payments: JSON.stringify([{ ref: 'tpe-1', how: 'tpe', amount: 200, at: t }, { ref: 'especes-1', how: 'especes', amount: 200, at: t }]) }), null);
+  // an online payment is never taken off
+  assert.equal(withoutDoubles({ total: 100, paid: 200, payments: JSON.stringify([{ ref: 'cs_1', amount: 100, at: t }, { ref: 'cs_2', amount: 100, at: t }]) }), null);
 });

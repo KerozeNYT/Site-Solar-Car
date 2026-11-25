@@ -71,6 +71,30 @@ export function cardCode(prefix) {
 /** « j***@gmail.com » */
 export const maskEmail = (e) => String(e || '').replace(/^(.)[^@]*(@.*)$/, '$1***$2');
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+/** the ways of payment taken at the workshop (by hand, in the space): the ones that can be taken back */
+const MANUAL_PAY = ['tpe', 'especes', 'virement', 'cheque'];
+/** a payment by hand counted twice on a booking now paid beyond its total: the copies taken off,
+ *  the latest first, while it stays overpaid. Returns the payments left, the total paid, the ones
+ *  taken off (25 November 2026: cash counted twice) */
+export function withoutDoubles(row) {
+  let pays = [];
+  try {
+    pays = JSON.parse(row.payments || '[]');
+  } catch {
+    return null;
+  }
+  let paid = round2(row.paid);
+  const off = [];
+  for (let i = pays.length - 1; i > 0 && paid > round2(row.total) + 0.01; i--) {
+    const p = pays[i];
+    if (!MANUAL_PAY.includes(p.how)) continue;
+    const twin = pays.slice(0, i).some((q) => q.how === p.how && round2(q.amount) === round2(p.amount) && Math.abs((Number(p.at) || 0) - (Number(q.at) || 0)) < 24 * 3600000);
+    if (!twin) continue;
+    off.push(...pays.splice(i, 1));
+    paid = round2(paid - p.amount);
+  }
+  return off.length ? { pays, paid, off } : null;
+}
 /** a professional's formulas: 'both' (the default), 'revente' (its own −10 % code), 'apport'
  *  (the code it gives its clients: −5 % for them, 5 % credited to it) or 'none' (a company that
  *  brings its own car and is invoiced: the public price, no code, no partner space) */
@@ -408,6 +432,18 @@ export class Atelier {
     try {
       x('ALTER TABLE rdv_files ADD COLUMN google_at INTEGER NOT NULL DEFAULT 0');
     } catch {}
+    // once: the payments by hand counted twice before the guard of addPayment (25 November 2026)
+    if (!this.one("SELECT value FROM settings WHERE key = 'fix:paiements-doubles'")) {
+      const fixed = [];
+      for (const row of this.all("SELECT session, paid, total, payments FROM bookings WHERE payments <> '[]' AND payments <> '' AND paid > total + 0.01")) {
+        const r = withoutDoubles(row);
+        if (!r) continue;
+        this.run('UPDATE bookings SET paid = ?, payments = ? WHERE session = ?', r.paid, JSON.stringify(r.pays), row.session);
+        fixed.push({ session: row.session, off: r.off });
+      }
+      if (fixed.length) console.log('[fix] paiements comptés deux fois', JSON.stringify(fixed));
+      this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:paiements-doubles', ?)", JSON.stringify({ at: Date.now(), fixed }).slice(0, 20000));
+    }
   }
 
   all(q, ...b) {
@@ -678,6 +714,9 @@ export class Atelier {
     })();
     if (payments.some((p) => p.ref === ref)) return { ok: true, again: true, booking: row };
     const sum = round2(amount);
+    // the same payment taken twice at the workshop (a double tap on « Espèces », the form sent
+    // again): the same way, the same amount, within 10 minutes, counted once (25 November 2026)
+    if (MANUAL_PAY.includes(how) && payments.some((p) => p.how === how && round2(p.amount) === sum && Math.abs(now - (Number(p.at) || 0)) < 10 * 60000)) return { ok: true, again: true, booking: row };
     payments.push({ ref: clip(ref, 120), amount: sum, at: now, ...(how ? { how: clip(how, 12) } : {}) });
     this.run('UPDATE bookings SET paid = ?, payments = ? WHERE session = ?', round2(row.paid + sum), JSON.stringify(payments), row.session);
     this.creditFor(row.session, now);
@@ -1667,6 +1706,20 @@ export class Atelier {
       // a deposit paid for the services added (Stripe, booking/worker.js): added once to what is paid
       case 'booking/payment':
         return this.addPayment(b.session, Number(b.amount) || 0, String(b.ref ?? ''), b.how, now);
+      // a payment by hand taken back (entered by mistake, counted twice): what is paid follows
+      case 'booking/payment/remove': {
+        const row = this.one('SELECT * FROM bookings WHERE session = ?', clip(b.session, 120));
+        if (!row) return { ok: false, error: 'Rendez-vous introuvable.' };
+        let pays = [];
+        try {
+          pays = JSON.parse(row.payments || '[]');
+        } catch {}
+        const i = pays.findIndex((p) => p.ref === String(b.ref ?? '') && MANUAL_PAY.includes(p.how));
+        if (i < 0) return { ok: false, error: 'Encaissement introuvable : seuls ceux notés à l’atelier peuvent être retirés.' };
+        const [p] = pays.splice(i, 1);
+        this.run('UPDATE bookings SET paid = ?, payments = ? WHERE session = ?', Math.max(0, round2(row.paid - p.amount)), JSON.stringify(pays), row.session);
+        return { ok: true, removed: p, booking: this.bookingRow(row.session) };
+      }
       // ------------------------------------------------ the day of an appointment (« Ma journée »)
       case 'booking/stage': {
         if (!['', 'arrive', 'encours', 'pret', 'rendu'].includes(b.stage)) return { ok: false, error: 'Étape inconnue.' };
