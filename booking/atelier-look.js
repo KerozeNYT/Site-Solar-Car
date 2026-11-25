@@ -412,6 +412,15 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .fold>summary{list-style:none;cursor:pointer}.fold>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0}.fold[open]>summary{margin-bottom:14px}
 .checks--grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}.radios label{display:block}
 .certgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;margin-top:8px}
+.certg label .tag{margin-left:4px;vertical-align:1px}.certg--front select{border-color:rgba(233,205,130,.35)}.certg__iris{margin-top:2px}
+.confbox{display:grid;gap:4px;margin:14px 0 6px;padding:12px 14px;border-radius:12px;border:1px solid;font-size:14px;line-height:1.45;transition:background-color .2s,border-color .2s}.confbox b{font-size:15px}.confbox span{color:var(--dim)}
+.confbox.is-ok{background:rgba(80,200,140,.08);border-color:rgba(80,200,140,.35)}.confbox.is-ok b{color:#6fd6a0}.confbox.is-bad{background:rgba(255,99,82,.08);border-color:rgba(255,99,82,.4)}.confbox.is-bad b{color:#ff8a7a}
+.waiver{border-color:rgba(255,99,82,.35)}.waiver h3{margin:14px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}.waiver__l{margin:0;padding-left:18px;color:var(--dim);font-size:13.5px;line-height:1.5}.waiver__l li{margin:0 0 5px}.waiver__l--risk li::marker{color:#ff8a7a}
+.waiver__ok{display:flex;gap:10px;align-items:flex-start;margin:14px 0 12px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:14px}.waiver__ok input{margin-top:3px;width:18px;height:18px;flex:none}
+.pdfopen,.pdfopen__h{display:none}@media (max-width:760px){.pdfview{display:none!important}.pdfopen{display:inline-flex;width:100%;justify-content:center;margin:4px 0 6px}.pdfopen__h{display:block;margin:0 0 12px}}
+.pdfview{margin:0 0 12px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#fff;height:min(78vh,960px)}.pdfview iframe{display:block;width:100%;height:100%;border:0}
+.mailprev__row{display:flex;gap:10px;margin:0 0 6px;font-size:14px}.mailprev__row span{min-width:52px;color:var(--dim)}.mailprev__txt{margin:10px 0 4px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:14px;line-height:1.55}
+.okc{color:#6fd6a0}.badc{color:#ff8a7a}
 .now__day{align-self:flex-start;margin-top:12px}
 /* « Client existant » of « Nouveau RDV » */
 .pickbox{position:relative}.pickbox input{padding-left:42px}.pickbox .ico{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--gold-2)}
@@ -1249,10 +1258,10 @@ export const JS = String.raw`(function () {
     cv.addEventListener('pointerdown', function (e) { setup(); last = at(e); e.preventDefault(); });
     cv.addEventListener('pointermove', function (e) { if (!last || !x) return; var q = at(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(q[0], q[1]); x.stroke(); last = q; dirty = true; e.preventDefault(); });
     ['pointerup', 'pointercancel'].forEach(function (k) { window.addEventListener(k, function () { last = null; }); });
-    var f = cv.closest('form'), clr = f.querySelector('[data-clear]');
+    var f = cv.closest('form'), clr = cv.parentNode.querySelector('[data-clear]') || f.querySelector('[data-clear]');
     if (clr) clr.addEventListener('click', function () { if (x) x.clearRect(0, 0, w, h); dirty = false; });
     f.addEventListener('submit', function (e) {
-      var out = f.querySelector('[name=image]');
+      var out = f.querySelector('[name=' + (cv.getAttribute('data-out') || 'image') + ']');
       if (dirty) { out.value = cv.toDataURL('image/png'); return; }
       if (cv.classList.contains('pad--opt')) return;
       e.preventDefault(); alert('Signez dans le cadre blanc.');
@@ -1584,6 +1593,29 @@ export const JS = String.raw`(function () {
   (function () {
     var rear = d.querySelector('[data-rear]');
     if (rear) rear.addEventListener('change', function () { if (!rear.value) return; Array.prototype.forEach.call(d.querySelectorAll('[data-rearwin]'), function (s) { s.value = rear.value; }); });
+    // the tint certificate: the law at the front as the shades change (the waiver shown, its box
+    // required), the colour of an iridescent windscreen
+    var cf = d.querySelector('[data-cert]');
+    if (cf) {
+      var min = Number(cf.getAttribute('data-min')) || 70;
+      var vlt = function (v) { return !v ? null : v === 'athermique' ? 70 : v === 'irise' ? 76 : Number(v); };
+      var law = function () {
+        var front = Array.prototype.map.call(cf.querySelectorAll('[data-front]'), function (s) { return vlt(s.value); }).filter(function (n) { return n != null; });
+        var m = String((cf.querySelector('[data-measure]') || {}).value || '').replace(',', '.').trim();
+        var low = front.some(function (n) { return n < min; }) || (front.length && m !== '' && Number(m) < min);
+        var box = cf.querySelector('[data-conf]'), wv = cf.querySelector('[data-waiver]'), ack = cf.querySelector('[data-ack]'), ws = cf.querySelector('[data-windshield]'), ir = cf.querySelector('[data-iris]');
+        if (box) {
+          box.className = 'confbox ' + (low ? 'is-bad' : 'is-ok');
+          box.querySelector('[data-conf-t]').textContent = !front.length ? 'Avant non teinté : conforme' : low ? 'Non conforme à l’avant' : 'Conforme à l’avant';
+          box.querySelector('[data-conf-s]').textContent = low ? 'Sous le seuil légal de ' + min + ' % : la décharge ci-dessous est à lire et à faire accepter au client avant la pose.' : 'Pare-brise et vitres avant : ' + min + ' % de lumière au minimum, vitre et film ensemble (R316-3). À l’arrière, la teinte est libre.';
+        }
+        if (wv) wv.hidden = !low;
+        if (ack) ack.required = !!low;
+        if (ws && ir) ir.hidden = ws.value !== 'irise';
+      };
+      cf.addEventListener('change', law);
+      cf.addEventListener('input', function (e) { if (e.target.hasAttribute('data-measure')) law(); });
+    }
   })();
   // moving an appointment: the free start times of the day chosen, one tap to take one
   (function () {

@@ -407,6 +407,8 @@ export class Atelier {
       ['stage_at', 'INTEGER NOT NULL DEFAULT 0'],
       ['checkin', "TEXT NOT NULL DEFAULT ''"],
       ['cert', "TEXT NOT NULL DEFAULT ''"],
+      // the certificate of tinted lights (25 November 2026)
+      ['cert_feux', "TEXT NOT NULL DEFAULT ''"],
       ['cancelled', 'INTEGER NOT NULL DEFAULT 0'],
       ['cancel_note', "TEXT NOT NULL DEFAULT ''"],
       ['review_at', 'INTEGER NOT NULL DEFAULT 0'],
@@ -1743,7 +1745,7 @@ export class Atelier {
         this.run('UPDATE bookings SET checkin = ? WHERE session = ?', JSON.stringify(b.data || {}).slice(0, 300000), clip(b.session, 120));
         return { ok: true, booking: this.bookingRow(b.session) };
       case 'booking/cert':
-        this.run('UPDATE bookings SET cert = ? WHERE session = ?', JSON.stringify(b.cert || {}).slice(0, 300000), clip(b.session, 120));
+        this.run(`UPDATE bookings SET ${b.kind === 'feux' ? 'cert_feux' : 'cert'} = ? WHERE session = ?`, JSON.stringify(b.cert || {}).slice(0, 600000), clip(b.session, 120));
         return { ok: true, booking: this.bookingRow(b.session) };
       // a line added to the notes of a client's card (a deposit carried over…)
       case 'client/note': {

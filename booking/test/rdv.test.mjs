@@ -594,6 +594,59 @@ test('« Ma journée »: the stages (« prêt » e-mailed), the rest taken, the 
   assert.equal(cm.attachments[0].filename, 'Certificat de pose SOLAR CAR 37.pdf');
   assert.equal(Buffer.from(cm.attachments[0].content, 'base64').slice(0, 5).toString(), '%PDF-');
   assert.deepEqual(JSON.parse(sql('SELECT cert FROM bookings WHERE session = ?', s)[0].cert).shades.lunette, '15');
+  // the form by groups, filled from the appointment (client, car); the front darker than the law:
+  // saved, but the waiver must be accepted; then the preview (the PDF, the e-mail), nothing sent
+  let fp = await (await go(`${href}/certificat`)).text();
+  assert.match(fp, /name="c_email" type="email" value="hugo@example\.com"/);
+  assert.match(fp, /name="marque" value="Peugeot"/);
+  assert.match(fp, /name="g_avant" data-front[^>]*>[^]*?<option value="70" selected>70 % · conforme/);
+  assert.match(fp, /<option value="15">15 % · non conforme/);
+  assert.match(fp, /data-waiver hidden/);
+  mails.length = 0;
+  const dark = { c_nom: 'Hugo Leroy', c_tel: '06 71 71 71 71', c_email: 'hugo@example.com', marque: 'Peugeot', modele: '308', annee: '2021', plaque: 'ab-123-cd', g_avant: '15', g_arriere: '5', g_custodes: '5', g_lunette: '5', g_pare_brise: 'irise', iris: 'bleu-violet', mesure: '', notes: '', suite: 'voir' };
+  let r = await go(`${href}/certificat`, { method: 'POST', form: dark });
+  assert.match(where(r).searchParams.get('err'), /l’avant n’est pas conforme : faites lire la décharge/);
+  let c = JSON.parse(sql('SELECT cert FROM bookings WHERE session = ?', s)[0].cert);
+  assert.deepEqual([c.shades.avant_g, c.shades.avant_d, c.shades.custode_d, c.shades.pare_brise, c.iris, c.vehicle, c.ackAt], ['15', '15', '5', 'irise', 'bleu-violet', 'Peugeot 308', 0]);
+  fp = await (await go(`${href}/certificat`)).text();
+  assert.match(fp, /class="confbox is-bad"/);
+  assert.doesNotMatch(fp, /data-waiver hidden/);
+  assert.match(fp, /135 €/);
+  r = await go(`${href}/certificat`, { method: 'POST', form: { ...dark, ack: '1', client_image: sig } });
+  assert.equal(where(r).pathname, `${href}/certificat/apercu`);
+  c = JSON.parse(sql('SELECT cert FROM bookings WHERE session = ?', s)[0].cert);
+  assert.ok(c.ackAt > 0 && c.clientSign.startsWith('data:image/png'));
+  const prev = await go(`${href}/certificat/apercu`);
+  assert.match(prev.headers.get('content-security-policy'), /frame-src 'self'/);
+  const pv = await prev.text();
+  assert.match(pv, /<iframe src="[^"]+\/certificat\.pdf/);
+  assert.match(pv, /non conforme<\/b>, décharge incluse \(acceptée par le client\)/);
+  assert.match(pv, /la décharge de responsabilité pour l’avant/);
+  assert.match(pv, /name="doc" value="certificat"[^]*?data-confirm="Envoyer le certificat à hugo@example\.com \?"/);
+  assert.match(await (await go(`${href}/certificat/email`)).text(), /Votre certificat de pose/);
+  assert.equal(mails.length, 0);
+  const pdf3 = Buffer.from(await (await go(`${href}/certificat.pdf`)).arrayBuffer());
+  assert.equal(pdf3.slice(0, 5).toString(), '%PDF-');
+  // « Papiers et photos »: its state, the preview; no lights booked: no lights' certificate
+  const rp = await (await go(href)).text();
+  assert.match(rp, /Certificat de pose — vitres teintées<\/b><small>fait le [^<]* · non conforme, décharge/);
+  assert.match(rp, /href="[^"]+\/certificat\/apercu"/);
+  assert.doesNotMatch(rp, /feux teintés<\/b>/);
+  // sent from the preview
+  const sent = await go(`${href}/envoyer`, { method: 'POST', form: { doc: 'certificat' } });
+  assert.match(where(sent).searchParams.get('ok'), /Certificat envoyé à hugo@example\.com/);
+  // the lights: never compliant, the waiver accepted first
+  r = await go(`${href}/feux`, { method: 'POST', form: { c_nom: 'Hugo Leroy', c_email: 'hugo@example.com', marque: 'Peugeot', modele: '308', l_avant: '', l_arriere: '80', film: 'covering', suite: 'voir' } });
+  assert.match(where(r).searchParams.get('err'), /les feux teintés ne sont pas conformes/);
+  r = await go(`${href}/feux`, { method: 'POST', form: { c_nom: 'Hugo Leroy', c_email: 'hugo@example.com', marque: 'Peugeot', modele: '308', l_avant: '', l_arriere: '80', film: 'covering', ack: '1', suite: 'voir' } });
+  assert.equal(where(r).pathname, `${href}/feux/apercu`);
+  assert.match(await (await go(`${href}/feux/apercu`)).text(), /Feux teintés · <b class="badc">non conforme<\/b>/);
+  const lp = Buffer.from(await (await go(`${href}/feux.pdf`)).arrayBuffer());
+  assert.equal(lp.slice(0, 5).toString(), '%PDF-');
+  mails.length = 0;
+  const lsent = await go(`${href}/envoyer`, { method: 'POST', form: { doc: 'feux' } });
+  assert.match(where(lsent).searchParams.get('ok'), /Certificat envoyé à hugo@example\.com/);
+  assert.equal(mails.find((m) => m.to[0] === 'hugo@example.com').attachments[0].filename, 'Certificat de pose feux teintés SOLAR CAR 37.pdf');
   // a photo after
   const ap = new FormData();
   ap.set('moment', 'apres');

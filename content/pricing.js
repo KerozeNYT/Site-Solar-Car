@@ -182,6 +182,29 @@ export const priceText = {
 export const tintFilm = {
   name: 'Film solaire nanocéramique',
   range: 'gamme Beluga',
+  // the film fitted (the tint certificate, booking/rdv-docs.js): its maker, its range
+  brand: 'Solarscreen',
+  product: 'BELUGA',
+  family: 'Nano Ceramic Premium',
+  // in the words of the trade, for the certificate
+  tech: [
+    'Film polyester multicouche à particules nanocéramiques, sans métal : aucune gêne pour le téléphone, le GPS, le télépéage ou la radio.',
+    'Rejet infrarouge (IRR) de 85 % quelle que soit la teinte : la chaleur du soleil reste dehors, et jusqu’à 67 % de l’énergie solaire totale rejetée (TSER).',
+    'Rayons UV bloqués à plus de 99 % : la peau, les sièges et le tableau de bord sont protégés.',
+    'Aspect neutre, faible réflexion, teinte stable dans le temps ; posé à la forme exacte de chaque vitre.',
+  ],
+  // the shades: the maker's reference and performance (Solarscreen Beluga datasheets, as given by
+  // its distributors, November 2026): vlt the visible light let through, tser the total solar
+  // energy rejected, uv the UV blocked, ir the infrared rejected (%)
+  specs: {
+    70: { ref: '230 C', vlt: 70, tser: 43, uv: '99', ir: 85 },
+    50: { ref: '250 C', vlt: 54, tser: 50, uv: '> 99', ir: 85 },
+    35: { ref: '265 C', vlt: 40, tser: 54, uv: '> 99', ir: 85 },
+    25: { ref: '275 C', vlt: 24, tser: 60, uv: '> 99', ir: 85 },
+    15: { ref: '285 C', vlt: 16, tser: 63, uv: '> 99', ir: 85 },
+    5: { ref: '295 C', vlt: 5, tser: 67, uv: '99', ir: 85 },
+  },
+  specsNote: 'Valeurs indicatives de la fiche technique du fabricant, pour le film seul : sur le véhicule, elles varient avec le vitrage d’origine (verre teinté d’usine, épaisseur).',
   features: [
     'Particules nanocéramiques : une part importante du rayonnement infrarouge (la chaleur du soleil) est filtrée, sans assombrir davantage le vitrage.',
     'Sans métal : aucune gêne pour le téléphone, le GPS, le télépéage ou la radio.',
