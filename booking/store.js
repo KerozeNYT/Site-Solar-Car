@@ -22,6 +22,7 @@
  * Each call is one request to the object, run on its own: a code checked and used, a client found
  * or added, can never be done twice at the same time.
  */
+import { flagsOf, mover, reopen, give, receive } from './move.js';
 import { bookingRules as R, referralCode, howHeardText, CANALS, quoteDeposit } from '../content/booking.js';
 import { promoSeeds, bannerSeeds } from '../content/promos.js';
 import { business as B, services as SERVICES } from '../content/site.js';
@@ -113,12 +114,36 @@ const jsonList = (s) => {
   }
 };
 
-const stub = (env) => env.ATELIER.get(env.ATELIER.idFromName('solarcar37'));
-/** a raw request to the database (files, multipart): booking/atelier.js */
-export const atelierFetch = (env, path, init) => stub(env).fetch(`https://atelier/${path}`, init);
+// Where the database runs. The first instance was made in the United States (Ashburn: the first
+// request to it came from there), 95 ms from the workshop (Paris) for every read. The one of Europe
+// ('eu': kept in the European Union, placed in western Europe: Frankfurt, 17 ms, the nearest place
+// that hosts such a database, measured from Paris on 26 November 2026) takes its copy
+// (booking/move.js). env.ATELIER_BASE names the one in use; while it is not set, an instance that
+// answers « moved » (410) is followed once and remembered.
+let movedTo = '';
+export function atelierStub(env, base) {
+  const b = base ?? (env.ATELIER_BASE || movedTo || '');
+  if (b === 'eu') {
+    const ns = env.ATELIER.jurisdiction('eu');
+    return ns.get(ns.idFromName('solarcar37'), { locationHint: 'weur' });
+  }
+  return env.ATELIER.get(env.ATELIER.idFromName('solarcar37'));
+}
+/** a raw request to the database (files, multipart): booking/atelier.js; its body can be sent twice
+ *  (text, bytes, a form: never a stream) */
+export async function atelierFetch(env, path, init) {
+  const url = `https://atelier/${path}`;
+  let res = await atelierStub(env).fetch(url, init);
+  const to = res.status === 410 ? res.headers.get('x-moved') : '';
+  if (to && !env.ATELIER_BASE && to !== movedTo) {
+    movedTo = to;
+    res = await atelierStub(env).fetch(url, init);
+  }
+  return res;
+}
 /** one call to the database: POST /<path> with a JSON body, answered in JSON */
 export async function db(env, path, body = {}) {
-  const res = await stub(env).fetch(`https://atelier/${path}`, { method: 'POST', body: JSON.stringify(body) });
+  const res = await atelierFetch(env, path, { method: 'POST', body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`atelier ${path} ${res.status} ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }
@@ -278,6 +303,11 @@ export class Atelier {
     // env: the server's settings and secrets (the e-mails of a quote request, quote/submit)
     this.env = env || {};
     this.sql = state.storage.sql;
+    // the database moved to another instance (booking/move.js): its markers, the move under way
+    this.flags = flagsOf(this.sql);
+    this.movedTo = this.flags.flag('to');
+    this.mv = mover();
+    this.busy = 0;
     const x = (q) => this.sql.exec(q);
     x(`CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, owner TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', origin TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, used_by TEXT NOT NULL DEFAULT '', used_ref TEXT NOT NULL DEFAULT '', used_where TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS codes_origin ON codes (origin)');
@@ -892,6 +922,56 @@ export class Atelier {
   // ---------------------------------------------------------------- requests
   async fetch(req) {
     const path = new URL(req.url).pathname.slice(1);
+    if (path === 'where' || path.startsWith('move/')) return this.moving(req, path);
+    // while the database is copied to its new instance (seconds), the requests wait at the door;
+    // a door left closed (the copy stopped half-way) opens by itself
+    if (this.mv.on) {
+      const left = this.mv.until - Date.now();
+      if (left > 0) {
+        let timer;
+        await Promise.race([this.mv.wait, new Promise((ok) => (timer = setTimeout(ok, left)))]);
+        clearTimeout(timer);
+      }
+      if (this.mv.on && Date.now() >= this.mv.until) reopen(this.mv);
+    }
+    // moved: the caller sends its request to the new instance (store.js atelierFetch)
+    if (this.movedTo) return new Response(JSON.stringify({ moved: this.movedTo }), { status: 410, headers: { 'content-type': 'application/json', 'x-moved': this.movedTo } });
+    this.busy++;
+    try {
+      return await this.handle(req, path);
+    } finally {
+      this.busy--;
+    }
+  }
+
+  /** the move of the database (booking/move.js): where it runs, how much it holds, its steps */
+  async moving(req, path) {
+    if (path === 'where') {
+      const t = await fetch('https://www.cloudflare.com/cdn-cgi/trace').then((r) => r.text()).catch(() => '');
+      return Response.json({ colo: (t.match(/colo=(\w+)/) || [])[1] || '', loc: (t.match(/loc=(\w+)/) || [])[1] || '', moved: this.movedTo });
+    }
+    const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+    // (this instance receives a copy: only while it holds nothing of its own)
+    const blank = () => !['clients', 'bookings', 'requests', 'messages'].some((t) => this.one(`SELECT 1 AS x FROM ${t} LIMIT 1`));
+    const got = await receive(this.sql, path, b, { ...this.flags, blank });
+    if (got) return Response.json(got);
+    if (path === 'move/start') {
+      // nothing half-done when the door closes (a quote being received, an e-mail being read)
+      for (let i = 0; this.busy > 0 && i < 100; i++) await new Promise((ok) => setTimeout(ok, 100));
+      if (this.busy > 0) return Response.json({ ok: false, error: 'La base est occupée : réessayez dans un instant.' });
+      this.mv.to = 'eu';
+    }
+    const to = this.mv.to || 'eu';
+    const send = (p, body) =>
+      atelierStub(this.env, to)
+        .fetch(`https://atelier/${p}`, { method: 'POST', body: JSON.stringify(body) })
+        .then(async (r) => (r.ok ? r.json() : { ok: false, error: `${r.status} ${(await r.text()).slice(0, 200)}` }));
+    const out = await give(this.sql, path, b, this.mv, { ...this.flags, name: to, send });
+    if (out?.ok && out.moved) this.movedTo = out.moved;
+    return out ? Response.json(out) : new Response('not found', { status: 404 });
+  }
+
+  async handle(req, path) {
     // a quote request from the site's form: its photos are heavy, read and sent from here
     if (path === 'quote/submit') return Response.json(await this.quote(req));
     // the workshop's answer written in its space (multipart, with files)

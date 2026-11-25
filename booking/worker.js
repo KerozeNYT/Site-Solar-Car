@@ -61,7 +61,7 @@ import { record, hitFromPage, heardRows } from './stats.js';
 import { statsPage } from './stats-page.js';
 import { sendMonthly, monthRoute } from './stats-report.js';
 import { ficheRoute, runFiche, FICHE_CRON } from './fiche-google.js';
-import { db, referralFor, checkCode, redeemReferral } from './store.js';
+import { db, referralFor, checkCode, redeemReferral, atelierFetch, atelierStub } from './store.js';
 import { atelier, monthlyBackup } from './atelier.js';
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
@@ -1138,7 +1138,7 @@ async function quoteRequest(req, env, now) {
   // from another site, or no database: nothing done
   if (!h['access-control-allow-origin'] || !env.ATELIER) return native ? failed(403) : new Response(null, { status: 204, headers: h });
   if (Number(req.headers.get('content-length')) > 15 * 1024 * 1024) return native ? failed(413) : json({ ok: false, error: 'Pièces jointes trop lourdes : 10 Mo maximum au total.' }, 413, h);
-  const res = await env.ATELIER.get(env.ATELIER.idFromName('solarcar37')).fetch('https://atelier/quote/submit', { method: 'POST', headers: { 'content-type': type, 'x-now': String(now) }, body: await req.arrayBuffer() });
+  const res = await atelierFetch(env, 'quote/submit', { method: 'POST', headers: { 'content-type': type, 'x-now': String(now) }, body: await req.arrayBuffer() });
   const out = res.ok ? await res.json() : { ok: false, status: 502, error: 'L’envoi n’a pas abouti.' };
   // the workshop's phone and computers told at once
   if (out.ok && out.n) await notify(env, { title: `Nouvelle demande de devis n°${out.n}`, body: [out.who, out.services].filter(Boolean).join(' — '), url: `/atelier/devis/${out.n}/rediger`, tag: `devis-${out.n}` }, now);
@@ -1240,7 +1240,7 @@ async function quoteMail(message, env) {
   if (!env.ATELIER) return message.setReject('Adresse indisponible.');
   if (message.rawSize > 25 * 1024 * 1024) return message.setReject('Message trop volumineux : 25 Mo au plus.');
   const raw = await new Response(message.raw).arrayBuffer();
-  const res = await env.ATELIER.get(env.ATELIER.idFromName('solarcar37')).fetch('https://atelier/mail/in', { method: 'POST', headers: { 'x-now': String(Date.now()), 'x-mail-from': message.from || '' }, body: raw });
+  const res = await atelierFetch(env, 'mail/in', { method: 'POST', headers: { 'x-now': String(Date.now()), 'x-mail-from': message.from || '' }, body: raw });
   const out = res.ok ? await res.json() : { ok: false, reject: 'Erreur temporaire : réessayez plus tard.' };
   if (!out.ok && out.reject) message.setReject(out.reject);
   if (out.relayed === 'workshop') await notify(env, { title: `Message de ${out.who}`, body: out.text || 'Pièce jointe', url: `/atelier/devis/${out.n}`, tag: `devis-${out.n}` });
@@ -1680,6 +1680,30 @@ export default {
     const url = new URL(req.url);
     const now = Date.now();
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
+    // the database moved to another region (booking/move.js): its steps, only with the key given
+    // to the deployment that does it (no key: this address does not exist)
+    if (url.pathname === '/api/deplacer' && req.method === 'POST') {
+      if (!env.MOVE_KEY || req.headers.get('x-move-key') !== env.MOVE_KEY) return new Response('Not found', { status: 404 });
+      const b = await req.json().catch(() => ({}));
+      const to = 'eu';
+      const call = async (base, path, body) => {
+        const t0 = Date.now();
+        const r = await atelierStub(env, base).fetch(`https://atelier/${path}`, { method: 'POST', body: JSON.stringify(body || {}) });
+        const text = await r.text();
+        let out;
+        try {
+          out = JSON.parse(text);
+        } catch {
+          out = { status: r.status, text: text.slice(0, 300) };
+        }
+        return { ...out, ms: Date.now() - t0 };
+      };
+      let out = { ok: false, error: 'Étape inconnue.' };
+      if (b.do === 'state') out = { worker: req.cf?.colo, old: { where: await call('', 'where'), ...(await call('', 'move/census')) }, new: { where: await call(to, 'where'), ...(await call(to, 'move/census')) } };
+      else if (b.do === 'plan') out = await call(b.base === 'new' ? to : '', 'move/plan');
+      else if (['start', 'step', 'finish', 'abort'].includes(b.do)) out = await call('', `move/${b.do}`, { ...b, to });
+      return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     try {
       if (req.method === 'GET' && url.pathname === '/api/slots') return await slots(req, env, url, now);
       if (req.method === 'POST' && url.pathname === '/api/checkout') return await checkout(req, env, now);
