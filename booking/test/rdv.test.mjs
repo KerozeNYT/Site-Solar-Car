@@ -704,6 +704,31 @@ test('a car dropped off: in the calendar as « Dépôt », free time, blocking n
   assert.equal(sql("SELECT vehicle FROM bookings ORDER BY created DESC LIMIT 1")[0].vehicle, 'Peugeot 3008 (2022)');
 });
 
+test('an appointment with no service (« Yann vendredi 16 h 30, son projet covering »): in the calendar, the slot blocked, nothing sent', async () => {
+  let dd = addDays(day, 8);
+  while (new Date(`${dd}T12:00:00Z`).getUTCDay() !== 5) dd = addDays(dd, 1);
+  const pg = await (await go(`/atelier/rencontre?date=${dd}&heure=16:30`)).text();
+  assert.match(pg, /RDV <em>sans prestation<\/em>/);
+  assert.match(pg, /name="heure" type="time" step="900" value="16:30"/);
+  assert.match(await (await go(`/atelier/rdv/nouveau?date=${dd}&heure=16:00`)).text(), /href="\/atelier\/rencontre\?date=[^"]+heure=16:00">RDV sans prestation/);
+  mails.length = 0;
+  assert.match(where(await go('/atelier/rencontre', { method: 'POST', form: { date: dd, heure: '16:30', duree: '60', client: 'Yann', objet: '' } })).searchParams.get('err'), /objet du rendez-vous/);
+  const res = await go('/atelier/rencontre', { method: 'POST', form: { date: dd, heure: '16:30', duree: '60', objet: 'discussion projet covering', client: 'Yann Lefèvre', tel: '06 12 12 12 12', email: 'yann@example.com', vehicule: 'Audi A3', plaque: '', note: 'Noir satiné' } });
+  assert.match(where(res).searchParams.get('ok'), /RDV noté le vendredi .* à 16 h 30 \(1 h\) avec Yann Lefèvre : le créneau est bloqué, rien n’a été envoyé au client/);
+  const ev = cal[CAR].find((e) => e.summary === 'RDV Discussion projet covering — Yann Lefèvre');
+  assert.ok(ev);
+  assert.notEqual(ev.transparency, 'transparent');
+  assert.equal(Date.parse(ev.end.dateTime) - Date.parse(ev.start.dateTime), 3600000);
+  assert.match(ev.description, /Téléphone : 06 12 12 12 12[^]*Objet : discussion projet covering[^]*Noir satiné/);
+  assert.equal(mails.length, 0);
+  // on the day: the client and what it is about; the slot is no longer offered online
+  const scr = await (await go(`/atelier/ecran?date=${dd}`)).text();
+  assert.match(scr, /Yann Lefèvre/);
+  assert.match(scr, /Discussion projet covering/);
+  const slots = await (await worker.fetch(new Request(`${SELF}/api/slots?date=${dd}&minutes=60`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json().catch(() => null);
+  if (slots?.slots) assert.ok(!slots.slots.some((x) => (x.time || x) === '16:30'));
+});
+
 test('the client file: the type, several vehicles, a selection (pros, no news, sorted) and its export', async () => {
   const id = sql("SELECT id FROM clients WHERE email = 'ines@example.com'")[0].id;
   await go('/atelier/clients', { method: 'POST', form: { id: String(id), firstName: 'Inès', lastName: 'Morel', email: 'ines@example.com', phone: '06 10 10 10 10', vehicles: 'Peugeot 3008 (2022)', plate: '', source: '', notes: '', type: 'pro' } });

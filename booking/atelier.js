@@ -225,6 +225,7 @@ const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
   ['/atelier/devis/nouveau', 'doc', 'Nouveau devis', 'Rédigé ici, en PDF, envoyé au client'],
   ['/atelier/clients/nouveau', 'user', 'Nouveau client', 'Venu par téléphone ou à l’atelier'],
+  ['/atelier/rencontre', 'chat', 'RDV sans prestation', 'Une discussion, un projet : bloqué dans l’agenda'],
   ['/atelier/depot', 'car', 'Dépôt de véhicule', 'Noté dans l’agenda sans bloquer de créneau'],
   ['/atelier/reseaux/contenu/nouveau', 'video', 'Idée de vidéo', 'Dans le calendrier des réseaux'],
 ];
@@ -627,6 +628,7 @@ export async function atelier(req, env, url, now) {
   const nm = path.match(/^\/atelier\/ecran\/note\/([A-Za-z0-9_-]{4,200})\/(fait|supprimer|modifier)$/);
   if (nm && req.method === 'POST') return screenNotePost(req, env, now, nm[1], nm[2]);
   if (path === '/atelier/depot') return depotPage(req, env, url, now);
+  if (path === '/atelier/rencontre') return meetPage(req, env, url, now);
   if (path === '/atelier/ecran' && req.method === 'GET') return screenPage(env, url, now);
   if (path === '/atelier/agenda' && req.method === 'GET') return agendaPage(env, url, now);
   if (path === '/atelier/recherche' && req.method === 'GET') return searchPage(env, url, now);
@@ -2252,7 +2254,7 @@ async function bookingForm(env, url, now, values = null, error = '') {
   const price = b ? await bookingPrice(env, b, now) : null;
   const today = paris(now).date;
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
-<h1>Nouveau <em>rendez-vous</em></h1><p class="lead">Le client reçoit le récapitulatif et, s’il y a un acompte, le lien de paiement : le RDV se confirme tout seul quand il a payé.</p>
+<h1>Nouveau <em>rendez-vous</em></h1><p class="lead">Le client reçoit le récapitulatif et, s’il y a un acompte, le lien de paiement : le RDV se confirme tout seul quand il a payé. Pas de prestation (une discussion, un projet) ? <a href="/atelier/rencontre${url.searchParams.get('date') ? `?date=${esc(url.searchParams.get('date'))}${url.searchParams.get('heure') ? `&amp;heure=${esc(url.searchParams.get('heure'))}` : ''}` : ''}">RDV sans prestation</a>.</p>
 ${devis ? `<p class="msg msg--link">${ico('send')} Pour le <a href="/atelier/devis/${esc(devis)}">devis n°${esc(devis)}</a> : il passera en « ${esc(QUOTE_STATUS.lien)} », puis en « ${esc(QUOTE_STATUS.valide)} » quand le client aura payé.</p>` : ''}${error ? `<p class="msg msg--err" role="alert">${esc(error)}</p>` : ''}
 <form method="post" action="/atelier/rdv/nouveau" id="rdv" class="rdvgrid" novalidate data-presets="${esc(JSON.stringify(Object.fromEntries(atelierExtras.map((x) => [x.id, { label: x.label, price: x.price, minutes: x.minutes }]))))}" data-prices="${esc(JSON.stringify(Object.fromEntries(bookableVehicles.map((x) => [x.id, Object.fromEntries(tintFormulas.map((t) => [t.id, t.price(x.cat)]))]))))}" data-minutes="${price?.minutes || 0}">
 ${devis ? `<input type="hidden" name="devis" value="${esc(devis)}">` : ''}<div>
@@ -3841,6 +3843,54 @@ async function searchPage(env, url, now) {
 }
 
 
+// ---------------------------------------------------------------- an appointment with no service (25 November 2026)
+// A client comes to talk about a project (« Yann, vendredi 16 h 30, son projet covering »): written
+// in the calendar as « RDV Discussion projet covering — Yann », busy (it blocks the slot online), coloured by what it is about;
+// no price, no payment, nothing sent to the client.
+const MEET_LENGTHS = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h']];
+async function meetPage(req, env, url, now) {
+  const today = paris(now).date;
+  if (req.method === 'POST') {
+    const f = await req.formData();
+    const g = (k) => String(f.get(k) ?? '').trim();
+    const date = ymd(g('date')) ? g('date') : today;
+    const time = /^\d{2}:\d{2}$/.test(g('heure')) ? g('heure') : '';
+    const minutes = MEET_LENGTHS.some(([m]) => String(m) === g('duree')) ? Number(g('duree')) : 30;
+    const who = g('client').slice(0, 80);
+    const what = g('objet').slice(0, 120);
+    const car = [g('vehicule'), g('plaque').toUpperCase()].filter(Boolean).join(' · ').slice(0, 100);
+    if (!time) return back('/atelier/rencontre', { err: 'Indiquez l’heure du rendez-vous.' });
+    if (!who) return back('/atelier/rencontre', { err: 'Indiquez le client.' });
+    if (!what) return back('/atelier/rencontre', { err: 'Indiquez l’objet du rendez-vous (ex. discussion projet covering).' });
+    const start = zonedToUtcAt(date, time);
+    await insertEvent(env, env.CALENDAR_WRITE, {
+      summary: `RDV ${what.charAt(0).toUpperCase()}${what.slice(1)} — ${who}`,
+      description: [`Client : ${who}`, g('tel') && `Téléphone : ${g('tel')}`, g('email') && `E-mail : ${g('email').slice(0, 120)}`, car && `Véhicule : ${car}`, `Objet : ${what}`, g('note') && `\n${g('note').slice(0, 800)}`, '\nRendez-vous sans prestation, noté depuis l’espace atelier (créneau bloqué).'].filter(Boolean).join('\n'),
+      colorId: '7',
+      start: { dateTime: new Date(start).toISOString(), timeZone: R.timeZone },
+      end: { dateTime: new Date(start + minutes * 60000).toISOString(), timeZone: R.timeZone },
+      extendedProperties: { private: { atelierMeet: '1' } },
+    });
+    const len = MEET_LENGTHS.find(([m]) => m === minutes)[1];
+    return redirect(`/atelier/ecran?${new URLSearchParams({ date, ok: `RDV noté le ${dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })} à ${hour(time)} (${len}) avec ${who} : le créneau est bloqué, rien n’a été envoyé au client.` })}`);
+  }
+  const date = ymd(url.searchParams.get('date')) ? url.searchParams.get('date') : today;
+  const at = /^\d{2}:\d{2}$/.test(url.searchParams.get('heure') || '') ? url.searchParams.get('heure') : '';
+  const body = `<a class="crumb" href="/atelier/ecran?date=${date}">${ico('back')} Tableau de bord</a>
+<h1>RDV <em>sans prestation</em></h1><p class="lead">Un client vient discuter d’un projet, voir un échantillon, faire un devis sur place : le rendez-vous est dans l’agenda et le créneau bloqué, sans prix ni paiement. Rien n’est envoyé au client.</p>
+<form class="card" method="post" action="/atelier/rencontre" style="max-width:640px">
+<div class="row"><div><label for="p-date">Date</label><input id="p-date" name="date" type="date" value="${date}" required></div><div><label for="p-heure">Heure</label><input id="p-heure" name="heure" type="time" step="900" value="${at}" required></div></div>
+<label for="p-duree">Durée</label><select id="p-duree" name="duree">${MEET_LENGTHS.map(([m, l]) => `<option value="${m}"${m === 30 ? ' selected' : ''}>${l}</option>`).join('')}</select>
+<label for="p-objet">Objet</label><input id="p-objet" name="objet" required maxlength="120" placeholder="ex. Discussion projet covering" autocomplete="off">
+<div class="clientpick"><label for="p-find">Client du fichier</label><div class="pickbox"><input id="p-find" data-depotpick placeholder="Nom, téléphone ou plaque…" autocomplete="off" enterkeyhint="search">${ico('search')}</div><div class="pickres" data-depotres></div><p class="hint" style="margin:6px 0 14px">Touchez le client : son nom, son téléphone, son e-mail et sa voiture se remplissent. Un nouveau client : tapez-le ci-dessous.</p></div>
+<div class="row"><div><label for="p-client">Client</label><input id="p-client" name="client" required autocomplete="off" placeholder="Prénom Nom"></div><div><label for="p-tel">Téléphone</label><input id="p-tel" name="tel" type="tel" inputmode="tel" autocomplete="off" placeholder="facultatif"></div></div>
+<label for="p-mail">E-mail (facultatif)</label><input id="p-mail" name="email" type="email" autocomplete="off">
+<div class="row"><div><label for="p-veh">Véhicule</label><input id="p-veh" name="vehicule" autocomplete="off" placeholder="facultatif"></div><div><label for="p-plaque">Immatriculation</label><input id="p-plaque" name="plaque" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"></div></div>
+<label for="p-note">Note (facultatif)</label><textarea id="p-note" name="note" style="min-height:70px" placeholder="ex. covering noir satiné, il apporte des photos"></textarea>
+<button>${ico('cal')} Noter le rendez-vous</button></form>`;
+  return page('RDV sans prestation', '/atelier/ecran', body, url, { now });
+}
+
 // ---------------------------------------------------------------- a car dropped off (21 November 2026)
 // Written in the calendar as « Dépôt — … », free time (transparent): it never blocks a slot
 // (worker.js busyFor, DROP_OFF), and « Ma journée » shows it apart.
@@ -3975,7 +4025,7 @@ async function screenPage(env, url, now) {
       const hh = String(h).padStart(2, '0');
       return `<div class="notepop" id="heure-${h}" role="dialog" aria-modal="true" aria-label="${h} h"><a class="notepop__bg" href="#ferme" aria-label="Fermer" tabindex="-1"></a><div class="card notepop__card notepop__card--hour">
 <p class="notepop__k"><span>${esc(cap(dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })))} · ${h} h</span><a class="notepop__x" href="#ferme" aria-label="Fermer">×</a></p>
-<a class="btn" href="/atelier/rdv/nouveau?date=${date}&amp;heure=${hh}:00">${ico('cal')} Nouveau RDV à ${h} h 00</a>
+<div class="btns" style="margin:0"><a class="btn" href="/atelier/rdv/nouveau?date=${date}&amp;heure=${hh}:00">${ico('cal')} Nouveau RDV à ${h} h 00</a><a class="btn ghost" href="/atelier/rencontre?date=${date}&amp;heure=${hh}:00">${ico('chat')} Sans prestation</a></div>
 <form method="post" action="/atelier/ecran/note" class="notef" style="margin-top:14px"><input type="hidden" name="date" value="${date}">
 <div class="seg seg--3" role="radiogroup" aria-label="Type">${Object.entries(NOTE_KINDS).map(([k, [l]], i) => `<label><input type="radio" name="type" value="${k}"${i ? '' : ' checked'}><span class="notef__k notef__k--${k}"><b>${esc(l)}</b></span></label>`).join('')}</div>
 <input name="texte" required maxlength="300" placeholder="ex. Rendre la Clio de M. Bardin" aria-label="Note">

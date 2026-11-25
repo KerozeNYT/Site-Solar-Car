@@ -1457,6 +1457,7 @@ export const JS = String.raw`(function () {
               var car = c.cars[0] || {};
               set('p-client', [c.first, c.last].filter(Boolean).join(' '));
               set('p-tel', c.phone || '');
+              set('p-mail', c.email || '');
               set('p-veh', [car.make, car.model].filter(Boolean).join(' ') || car.label || '');
               set('p-plaque', car.plate || c.plate || '');
               out.textContent = '';
