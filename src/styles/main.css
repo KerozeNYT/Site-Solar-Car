@@ -7612,6 +7612,10 @@ html[data-saison='noel'] .site-footer {
 .offer-recipient {
   margin: 12px 0 0;
 }
+/* the day and the time of the sending: side by side, phones included (short fields) */
+.form__row--2.offer-when {
+  grid-template-columns: 1.2fr 1fr;
+}
 .offer__pay {
   width: 100%;
   min-height: 56px;

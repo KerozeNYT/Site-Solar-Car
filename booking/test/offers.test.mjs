@@ -5,9 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createHmac } from 'node:crypto';
-import worker, { morningMails, giftDue, countLevels } from '../worker.js';
+import worker, { morningMails, sendDueGifts, giftDue, countLevels, PLANNED_CRON } from '../worker.js';
 import { Atelier, monthsAfter } from '../store.js';
-import { utcToZoned, addDays } from '../schedule.js';
+import { utcToZoned, zonedToUtc, addDays } from '../schedule.js';
 import { quote } from '../../content/booking.js';
 import { premium as P, tierOf, nextTier, giftAmount, isGiftCode, isPremiumCode } from '../../content/offers.js';
 import { installFakes } from './fakes.mjs';
@@ -129,27 +129,69 @@ test('a gift card bought: checked, paid on Stripe, written once, e-mailed, shown
   assert.deepEqual([check.ok, check.kind, check.balance], [true, 'cadeau', 100]);
 });
 
-test('a gift card sent on a chosen day: the morning job e-mails its recipient, then tells the buyer', async () => {
+test('a gift card sent on a chosen day, at 8:00 when no time is given: the job of every minute e-mails its recipient, then tells the buyer', async () => {
   const later = addDays(today, 3);
   await call('/api/cadeau/checkout', { method: 'POST', body: order({ amount: 50, look: 'or', delivery: 'destinataire', to: { name: 'Paul', email: 'paul@example.com' }, sendOn: later }) });
+  assert.equal([...sessions.values()].at(-1).metadata.sendTime, '08:00');
   mails.length = 0;
   const s = await pay();
   assert.ok(!mails.some((x) => x.to[0] === 'paul@example.com'));
-  assert.match(mails.find((x) => x.to[0] === 'marc@example.com').html, /partira par e-mail à <b>Paul<\/b>/);
-  // not yet
-  assert.equal((await morningMails(env, Date.now())).gifts, 0);
-  const then = Date.parse(`${later}T06:00:00Z`);
-  const r = await morningMails(env, then);
+  assert.match(mails.find((x) => x.to[0] === 'marc@example.com').html, /partira par e-mail à <b>Paul<\/b>.* à <b>8 h<\/b>/s);
+  // not yet: today, then 7:59 on the day (Paris)
+  assert.equal((await sendDueGifts(env, Date.now())).gifts, 0);
+  const at = (date, time) => zonedToUtc(date, time, TZ);
+  assert.equal((await sendDueGifts(env, at(later, '07:59'))).gifts, 0);
+  // the morning job sends no card any more
+  assert.equal((await morningMails(env, at(later, '08:00'))).gifts, undefined);
+  const r = await sendDueGifts(env, at(later, '08:00'));
   assert.equal(r.gifts, 1);
   const sent = mails.find((x) => x.to[0] === 'paul@example.com');
   assert.match(sent.subject, /Marc et Julie vous offre une carte cadeau/);
   assert.match(sent.html, /reservation\/\?cadeau=CADEAU-/);
   assert.match(mails.at(-1).subject, /bien arrivée chez Paul/);
   // once
-  assert.equal((await morningMails(env, then + 3600000)).gifts, 0);
+  assert.equal((await sendDueGifts(env, at(later, '09:00'))).gifts, 0);
   const g = (await (await call(`/api/cadeau?session=${s.id}`)).json()).card;
   assert.equal(g.sent, true);
+  assert.equal(g.sendTime, '08:00');
   assert.equal(g.toEmail, 'p***@example.com');
+});
+
+test('a gift card sent at the time chosen by the buyer, to the minute (the job of every minute)', async () => {
+  const later = addDays(today, 5);
+  const at = (time) => zonedToUtc(later, time, TZ);
+  // a time that does not exist is refused
+  const bad = await call('/api/cadeau/checkout', { method: 'POST', body: order({ delivery: 'destinataire', to: { name: 'Inès', email: 'ines@example.com' }, sendOn: later, sendTime: '25:00' }) });
+  assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).field, 'sendTime');
+  await call('/api/cadeau/checkout', { method: 'POST', body: order({ delivery: 'destinataire', to: { name: 'Inès', email: 'ines@example.com' }, sendOn: later, sendTime: '19:30' }) });
+  assert.equal([...sessions.values()].at(-1).metadata.sendTime, '19:30');
+  mails.length = 0;
+  const s = await pay();
+  assert.match(mails.find((x) => x.to[0] === 'marc@example.com').html, / à <b>19 h 30<\/b>/);
+  assert.equal(sql('SELECT send_time FROM gifts WHERE session = ?', s.id)[0].send_time, '19:30');
+  // through the server's job of every minute (booking/wrangler.toml)
+  const minute = async (t) => {
+    const jobs = [];
+    await worker.scheduled({ cron: PLANNED_CRON, scheduledTime: t }, env, { waitUntil: (p) => jobs.push(p) });
+    await Promise.all(jobs);
+    return mails.filter((x) => x.to[0] === 'ines@example.com').length;
+  };
+  assert.equal(await minute(at('08:00')), 0);
+  assert.equal(await minute(at('19:29')), 0);
+  assert.equal(await minute(at('19:30')), 1);
+  assert.equal(await minute(at('19:31')), 1);
+  // the workshop's list says when
+  assert.equal((await (await call(`/api/cadeau?session=${s.id}`)).json()).card.sendTime, '19:30');
+});
+
+test('a gift card for today at a time already past: it leaves once paid', async () => {
+  await call('/api/cadeau/checkout', { method: 'POST', body: order({ delivery: 'destinataire', to: { name: 'Hugo', email: 'hugo@example.com' }, sendOn: today, sendTime: '00:00' }) });
+  mails.length = 0;
+  const s = await pay();
+  assert.equal(mails.filter((x) => x.to[0] === 'hugo@example.com').length, 1);
+  assert.ok(sql('SELECT sent FROM gifts WHERE session = ?', s.id)[0].sent > 0);
+  assert.equal((await sendDueGifts(env, Date.now())).gifts, 0);
 });
 
 test('booking with a gift card that covers the deposit: confirmed at once, no payment page', async () => {

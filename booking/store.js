@@ -29,7 +29,7 @@ import { bookingRules as R, referralCode, howHeardText, CANALS, quoteDeposit } f
 import { promoSeeds, bannerSeeds } from '../content/promos.js';
 import { business as B, services as SERVICES } from '../content/site.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
-import { giftCard as G, premium as P, tierOf, nextTier, isGiftCode, isPremiumCode, GIFT_PREFIX, PREMIUM_PREFIX } from '../content/offers.js';
+import { giftCard as G, premium as P, tierOf, nextTier, isGiftCode, isPremiumCode, GIFT_PREFIX, PREMIUM_PREFIX, giftTime } from '../content/offers.js';
 import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject } from './mail.js';
 import { parseMail, freshText, htmlToText, bytesOf } from './mime.js';
 import { readTable } from './xlsx.js';
@@ -446,6 +446,9 @@ export class Atelier {
     // ---- the gift cards and SOLAR CAR Premium (content/offers.js, docs/CARTES.md)
     x(`CREATE TABLE IF NOT EXISTS gifts (code TEXT PRIMARY KEY, token TEXT NOT NULL, amount REAL NOT NULL, balance REAL NOT NULL, look TEXT NOT NULL DEFAULT 'or', to_name TEXT NOT NULL DEFAULT '', to_email TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', delivery TEXT NOT NULL DEFAULT 'moi', send_on TEXT NOT NULL DEFAULT '', sent INTEGER NOT NULL DEFAULT 0, buyer_first TEXT NOT NULL DEFAULT '', buyer_last TEXT NOT NULL DEFAULT '', buyer_email TEXT NOT NULL DEFAULT '', buyer_phone TEXT NOT NULL DEFAULT '', client_id INTEGER NOT NULL DEFAULT 0, session TEXT NOT NULL DEFAULT '', paid REAL NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'site', note TEXT NOT NULL DEFAULT '', live INTEGER NOT NULL DEFAULT 1, uses TEXT NOT NULL DEFAULT '[]', created INTEGER NOT NULL, expires INTEGER NOT NULL)`);
     x('CREATE INDEX IF NOT EXISTS gifts_session ON gifts (session)');
+    // the time of the day it goes to its recipient (26 November 2026, « 19:30 », Paris); empty:
+    // the cards chosen before, sent at G.sendTime
+    if (!this.all("SELECT name FROM pragma_table_info('gifts')").some((c) => c.name === 'send_time')) x("ALTER TABLE gifts ADD COLUMN send_time TEXT NOT NULL DEFAULT ''");
     x('CREATE TABLE IF NOT EXISTS gift_holds (ref TEXT PRIMARY KEY, code TEXT NOT NULL, amount REAL NOT NULL, expires INTEGER NOT NULL)');
     x(`CREATE TABLE IF NOT EXISTS members (number TEXT PRIMARY KEY, token TEXT NOT NULL, client_id INTEGER NOT NULL DEFAULT 0, first TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', since INTEGER NOT NULL, starts INTEGER NOT NULL, expires INTEGER NOT NULL, news INTEGER NOT NULL DEFAULT 1, gifts TEXT NOT NULL DEFAULT '[]', reminded INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'site', live INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`);
     x('CREATE INDEX IF NOT EXISTS members_email ON members (email)');
@@ -883,7 +886,7 @@ export class Atelier {
   publicCard(g, now) {
     const status = g.expires < now ? 'expiree' : g.balance < 0.01 ? 'epuisee' : 'active';
     const site = String(this.env.SITE_URL || B.siteUrl).replace(/\/$/, '');
-    return { code: g.code, token: g.token, amount: g.amount, balance: round2(g.balance), look: g.look, toName: g.to_name, sender: g.sender, message: g.message, delivery: g.delivery, toEmail: maskEmail(g.to_email), sendOn: g.send_on, sent: !!g.sent, created: g.created, expires: g.expires, status, viewUrl: `${site}/carte-cadeau/voir/?c=${encodeURIComponent(g.code)}&t=${g.token}` };
+    return { code: g.code, token: g.token, amount: g.amount, balance: round2(g.balance), look: g.look, toName: g.to_name, sender: g.sender, message: g.message, delivery: g.delivery, toEmail: maskEmail(g.to_email), sendOn: g.send_on, sendTime: g.delivery === 'destinataire' ? g.send_time || G.sendTime : '', sent: !!g.sent, created: g.created, expires: g.expires, status, viewUrl: `${site}/carte-cadeau/voir/?c=${encodeURIComponent(g.code)}&t=${g.token}` };
   }
   /** a card used (once for each `ref`: a booking confirmed twice is counted once); its hold goes */
   giftUse(b, now) {
@@ -2682,10 +2685,11 @@ export class Atelier {
         const look = G.looks.some((l) => l.id === b.look) ? b.look : G.looks[0].id;
         const delivery = b.delivery === 'destinataire' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clip(b.toEmail, 120)) ? 'destinataire' : 'moi';
         const sendOn = delivery === 'destinataire' && /^\d{4}-\d{2}-\d{2}$/.test(String(b.sendOn || '')) ? String(b.sendOn) : '';
+        const sendTime = delivery === 'destinataire' ? giftTime(b.sendTime) || G.sendTime : '';
         this.run(
-          'INSERT INTO gifts (code, token, amount, balance, look, to_name, to_email, sender, message, delivery, send_on, buyer_first, buyer_last, buyer_email, buyer_phone, client_id, session, paid, source, note, live, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO gifts (code, token, amount, balance, look, to_name, to_email, sender, message, delivery, send_on, send_time, buyer_first, buyer_last, buyer_email, buyer_phone, client_id, session, paid, source, note, live, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           code, hex(12), amount, amount, look, clip(b.toName, 60), delivery === 'destinataire' ? clip(b.toEmail, 120).toLowerCase() : '', clip(b.sender, 80), String(b.message || '').replace(/\r\n?/g, '\n').trim().slice(0, G.messageMax),
-          delivery, sendOn, clip(buyer.firstName, 60), clip(buyer.lastName, 60), clip(buyer.email, 120).toLowerCase(), clip(buyer.phone, 30), clientId, session, round2(b.paid ?? amount), clip(b.source, 20) || 'site', clip(b.note, 200), b.live === false ? 0 : 1, now, monthsAfter(now, G.months)
+          delivery, sendOn, sendTime, clip(buyer.firstName, 60), clip(buyer.lastName, 60), clip(buyer.email, 120).toLowerCase(), clip(buyer.phone, 30), clientId, session, round2(b.paid ?? amount), clip(b.source, 20) || 'site', clip(b.note, 200), b.live === false ? 0 : 1, now, monthsAfter(now, G.months)
         );
         const row = this.one('SELECT * FROM gifts WHERE code = ?', code);
         return { ok: true, card: this.publicCard(row, now), row };
@@ -2725,9 +2729,17 @@ export class Atelier {
           outstanding: round2(live.filter((g) => g.expires >= now).reduce((a, g) => a + g.balance, 0)),
         };
       }
-      // the cards to e-mail to their recipient today (the morning job, booking/worker.js)
-      case 'gifts/due':
-        return { gifts: this.all("SELECT * FROM gifts WHERE delivery = 'destinataire' AND sent = 0 AND to_email <> '' AND send_on <= ? ORDER BY created", String(b.date || '')) };
+      // the cards to e-mail to their recipient now (the job of every minute, booking/worker.js):
+      // a day past, or today once their time has come (Paris; « 08:00 » for the cards without one)
+      case 'gifts/due': {
+        const { date, time } = b.date ? { date: String(b.date), time: giftTime(b.time) || '23:59' } : utcToZoned(now, R.timeZone);
+        return {
+          gifts: this.all(
+            "SELECT * FROM gifts WHERE delivery = 'destinataire' AND sent = 0 AND to_email <> '' AND (send_on < ? OR (send_on = ? AND (CASE WHEN send_time = '' THEN ? ELSE send_time END) <= ?)) ORDER BY created",
+            date, date, G.sendTime, time
+          ),
+        };
+      }
       case 'gift/sent':
         this.run('UPDATE gifts SET sent = ? WHERE code = ?', now, referralCode(b.code));
         return { ok: true };

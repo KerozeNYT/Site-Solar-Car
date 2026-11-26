@@ -190,7 +190,7 @@ async function fillDemo() {
   }
   // the gifts of the lower levels already handed over (the last one waits)
   for (const m of (await db(env, 'members/list', { now })).members) for (const g of m.pending.slice(0, -1)) await db(env, 'member/gift', { number: m.number, tier: g.tier, given: true, now });
-  await db(env, 'gift/create', { now: now - 3 * D, session: 'cs_demo_gift_1', amount: 150, look: 'noel', toName: 'Chloé', sender: 'Papa et Maman', message: 'Pour ta première voiture ! Joyeux Noël.', delivery: 'destinataire', toEmail: 'chloe@example.com', sendOn: addDays(day, 37), buyer: { firstName: 'Philippe', lastName: 'Durand', email: 'philippe@example.com' } });
+  await db(env, 'gift/create', { now: now - 3 * D, session: 'cs_demo_gift_1', amount: 150, look: 'noel', toName: 'Chloé', sender: 'Papa et Maman', message: 'Pour ta première voiture ! Joyeux Noël.', delivery: 'destinataire', toEmail: 'chloe@example.com', sendOn: addDays(day, 37), sendTime: '19:30', buyer: { firstName: 'Philippe', lastName: 'Durand', email: 'philippe@example.com' } });
   await db(env, 'gift/create', { now: now - 9 * D, session: 'cs_demo_gift_2', amount: 100, look: 'or', toName: 'Julien', sender: 'Les collègues', delivery: 'moi', buyer: { firstName: 'Anaïs', lastName: 'Morel', email: 'anais@example.com' } });
   const sold = await db(env, 'gift/create', { now: now - 20 * D, amount: 250, paid: 250, look: 'carbone', toName: 'Karim', sender: 'Sofia', delivery: 'moi', buyer: { firstName: 'Sofia', lastName: 'Haddad', email: 'sofia@example.com' }, source: 'atelier', note: 'payée par carte au comptoir' });
   await db(env, 'gift/use', { now: now - 6 * D, code: sold.row.code, amount: 120, ref: 'demo-use', by: 'Karim', where: 'à l’atelier' });

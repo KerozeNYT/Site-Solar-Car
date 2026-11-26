@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 26 novembre 2026 — Carte cadeau : l'heure d'envoi au choix
+
+- « Envoyée au destinataire » : à côté du jour, un champ « Heure d’envoi » (8:00 proposé). Au réveil, à minuit pile le jour de Noël, pendant le repas : la carte part à la minute choisie (heure de Paris).
+- Le serveur regarde chaque minute (plus seulement le matin) ; aujourd’hui à une heure déjà passée, elle part dès le paiement.
+- L’heure apparaît partout : e-mail de l’acheteur (« le mercredi 24 décembre à 19 h 30 »), page de remerciement, description du paiement, notification de vente et liste des cartes dans l’atelier (« envoi à … prévu le 24/12 à 19 h 30 »).
+- Les cartes déjà vendues sans heure partent à 8 h, comme avant.
+
 ## 26 novembre 2026 — Atelier : pages enchaînées, transitions 3D, défilement fluide
 
 - **Cause principale des lenteurs trouvée, et corrigée** : la base de l’atelier (Durable Object) tournait à Ashburn (États-Unis), à 95 ms de Paris pour chaque lecture, et une page en faisait 5 à 10. Elle a été déplacée à Francfort (17 ms, Union européenne) le 26 novembre au matin, avec l’accord de l’atelier (`booking/move.js`) : 882 lignes dans 24 tables, 3,9 Mo, copiées ligne à ligne, chaque morceau relu et comparé à l’arrivée ; comptes, octets par table et compteurs d’identifiants identiques des deux côtés. L’ancienne base est gardée intacte (elle répond « déplacée »).

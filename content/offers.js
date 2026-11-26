@@ -24,8 +24,10 @@ export const giftCard = {
     { id: 'carbone', label: 'Carbone', text: 'Tissage carbone et chrome' },
     { id: 'noel', label: 'Noël', text: 'Rouge velours et or, pour les fêtes' },
   ],
-  // sent to the recipient on the chosen day at about 8:00 (Paris), up to `sendDays` days ahead
+  // sent to the recipient on the chosen day, up to `sendDays` days ahead, at the time chosen
+  // (Paris, to the minute: the server looks every minute), `sendTime` unless the buyer changes it
   sendDays: 366,
+  sendTime: '08:00',
   // a gift message: at most this many characters
   messageMax: 220,
 };
@@ -86,3 +88,12 @@ export const GIFT_PREFIX = 'CADEAU';
 export const PREMIUM_PREFIX = 'PREMIUM';
 export const isGiftCode = (code) => /^CADEAU-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(String(code || ''));
 export const isPremiumCode = (code) => /^PREMIUM-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(String(code || ''));
+
+/** a sending time as written in the form (« 19:30 »), or null */
+export const giftTime = (t) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || '')) ? String(t) : null);
+
+/** « 08:00 » → « 8 h », « 19:30 » → « 19 h 30 » */
+export const giftTimeText = (t) => {
+  const [h, m] = String(giftTime(t) || giftCard.sendTime).split(':');
+  return `${Number(h)} h${m === '00' ? '' : ` ${m}`}`;
+};

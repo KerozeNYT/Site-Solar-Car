@@ -27,7 +27,7 @@ import { tint, tintOnQuote, tintFilm } from '../content/pricing.js';
 import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
-import { giftCard as G, premium as P, offerEuros } from '../content/offers.js';
+import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
 import { business as B } from '../content/site.js';
 import { report, totalsOf } from './stats.js';
 import { db, referralFor, redeemReferral, checkCode, dayStart, atelierFetch, QUOTE_STATUS, hasPlan } from './store.js';
@@ -3310,7 +3310,7 @@ async function premiumPage(env, url, now) {
         )
         .join('')}</tbody></table>`
     : '<p class="empty">Pas encore de membre : la page SOLAR CAR Premium du site les accueille, ou ajoutez-en un ci-dessous.</p>';
-  const delivery = (g) => (g.delivery === 'destinataire' ? (g.sent ? `envoyée à ${esc(g.to_email)} le ${esc(dateOf(g.sent))}` : `envoi prévu le ${esc(g.send_on.split('-').reverse().join('/'))} à ${esc(g.to_email)}`) : 'remise à l’acheteur');
+  const delivery = (g) => (g.delivery === 'destinataire' ? (g.sent ? `envoyée à ${esc(g.to_email)} le ${esc(dateOf(g.sent))}` : `envoi à ${esc(g.to_email)} prévu le ${esc(g.send_on.split('-').reverse().join('/'))} à ${esc(giftTimeText(g.send_time))}`) : 'remise à l’acheteur');
   const giftRows = gl.gifts.length
     ? `<table><thead><tr><th>Carte</th><th>Solde</th><th class="hide-s">De → pour</th></tr></thead><tbody>${gl.gifts
         .map(
