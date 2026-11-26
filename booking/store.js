@@ -1718,6 +1718,8 @@ export class Atelier {
         try {
           d = r.devis ? JSON.parse(r.devis) : null;
         } catch {}
+        // a new quote being written: the client keeps the one sent before until the new one leaves
+        if (d && !d.sent && d.prev?.sent) d = { ...d, ...d.prev };
         const written = !!(d?.sent && Array.isArray(d.lines) && d.lines.length);
         // a price agreed without a quote written: its one line, its length, its deposit
         const offer = !written && d?.offer?.unit > 0 ? d.offer : null;

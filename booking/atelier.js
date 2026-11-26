@@ -434,7 +434,7 @@ export async function atelier(req, env, url, now) {
   }
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
-  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre|relance))?$/);
+  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre|relance|refaire))?$/);
   // (a discussion opened: read, then counted, in one journey; else the count came with the session)
   if (dm && req.method === 'GET' && !dm[2]) url.badge = (await Promise.all([db(env, 'quote/seen', { id: Number(dm[1]) }), db(env, 'quotes/badge')]))[1].n;
   else if (req.method === 'GET') url.badge = tab?.n ?? (await db(env, 'quotes/badge')).n;
@@ -492,13 +492,34 @@ export async function atelier(req, env, url, now) {
       const q = new URLSearchParams(out.ok ? { ok: `Relance envoyée à ${r.first || name(r)}.` } : { err: out.error || 'La relance n’est pas partie.' });
       return redirect(`${to}${to.includes('?') ? '&' : '?'}${q}`);
     }
-    const d = jsonOf(r.devis, null);
+    const d = sentOf(jsonOf(r.devis, null));
     const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
     const written = !!d?.lines?.length;
     await sendToClient(box, { ...r, amount: written ? devisSums(d).total : r.amount, email: r.email || 'client@exemple.fr' }, { text: relanceMessage(r, d, now), files: written ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: r.status !== 'valide' ? `${siteUrl(env)}/devis/?n=${r.id}&t=${r.token}` : '', bookable: r.status !== 'valide' && (written || d?.offer?.unit > 0) });
     const m = box.CAPTURE[0];
     const send = r.email ? `<form method="post" action="/atelier/devis/${id}/relance" style="display:inline;margin:0 0 0 10px"><button style="font:700 14px Arial,sans-serif;background:#0b0c0f;color:#e9cd82;border:0;border-radius:999px;padding:9px 16px;cursor:pointer">Envoyer la relance à ${esc(r.first || name(r))}</button></form>` : '';
     return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de la relance</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu de la relance</b> — rien n’a été envoyé.${send}</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">À : <b style="color:#111">${esc(r.email || '—')}</b> · Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; form-action 'self'", 'x-frame-options': 'DENY' } });
+  }
+  // the client got it wrong (or the quote must start again): a blank quote, a new number; the one
+  // sent stays the client's (its link, its reminder) until the new one leaves
+  if (dm && req.method === 'POST' && dm[2] === 'refaire') {
+    const id = Number(dm[1]);
+    const { quote: r } = await db(env, 'quote/get', { id });
+    if (!r) return back('/atelier/devis', { err: 'Demande introuvable.' });
+    const before = jsonOf(r.devis, null) || {};
+    const sent = before.sent ? before : before.prev?.sent ? before.prev : null;
+    const version = before.sent ? (Number(before.version) || 1) + 1 : Number(before.version) || 1;
+    const keep = Object.fromEntries(['vehicle', 'plate', 'kind', 'company', 'siret', 'addr', 'address', 'atelier', 'accept'].filter((k) => before[k] !== undefined).map((k) => [k, before[k]]));
+    const fresh = {
+      ...keep,
+      blank: true,
+      version,
+      number: before.sent ? `${devisNumber(r, now)}-${version}` : before.number || '',
+      ...(sent ? { prev: { number: sent.number, sent: sent.sent, total: sent.total, vehicle: sent.vehicle, lines: sent.lines, remise: sent.remise, remiseType: sent.remiseType, acompte: sent.acompte, acompteType: sent.acompteType, minutes: sent.minutes, kind: sent.kind, company: sent.company, message: sent.message, accept: sent.accept } } : {}),
+    };
+    if (!fresh.number) delete fresh.number;
+    await db(env, 'quote/devis-save', { id, devis: fresh });
+    return back(`/atelier/devis/${id}/rediger`, { ok: sent ? `Nouveau devis${fresh.number ? ` ${fresh.number}` : ''}, vierge : ${sent.number || 'l’ancien devis'} reste valable pour le client jusqu’à l’envoi de celui-ci.` : 'Devis vidé : choisissez les prestations.' });
   }
   if (dm && req.method === 'GET' && dm[2] === 'pdf') {
     const { quote: r } = await db(env, 'quote/get', { id: Number(dm[1]) });
@@ -927,11 +948,16 @@ async function quotePage(env, url, id, now) {
   const quiet = Math.max(r.status_at || 0, talk.length ? talk.at(-1).at : 0);
   const days = Math.floor((now - quiet) / DAY);
   const remind = r.status === 'envoye' && dl.remind && now - quiet > dl.remind * DAY;
-  const draft = remind ? relanceMessage(r, jsonOf(r.devis, null), now) : `Bonjour ${r.first || ''},\n\n`;
+  const draft = remind ? relanceMessage(r, sentOf(jsonOf(r.devis, null)), now) : `Bonjour ${r.first || ''},\n\n`;
   const remindBox = remind ? `<section class="msg msg--warn relbox"><p style="margin:0 0 10px">${ico('clock')} Sans nouvelles de ${esc(r.first || 'ce client')} depuis ${days} jours : la relance est prête.${dl.close ? ` Sans réponse, la demande passera en « Sans suite » dans ${Math.max(1, dl.close - days)} jour${dl.close - days > 1 ? 's' : ''}.` : ''}</p>${relanceActs(r, 'fiche')}<p class="hint" style="margin:8px 0 0">Pour l’écrire autrement : le message est aussi dans « Répondre », plus bas, à modifier avant l’envoi.</p></section>` : '';
   const written = jsonOf(r.devis, null);
   const offer = !written?.sent && written?.offer?.unit > 0 ? written.offer : null;
-  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : written ? 'Le devis est commencé : reprenez-le, puis envoyez-le.' : 'Prérempli d’après la demande (véhicule, prestations, prix, temps de travail) : vérifiez, puis envoyez.'}</p></div><a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Faire le devis'}</a></section>`;
+  const redo = written?.sent && !written?.prev
+    ? `<form method="post" action="/atelier/devis/${r.id}/refaire" class="inline"><button class="ghost small" data-confirm="Refaire le devis de zéro ? Un devis vierge s’ouvre (nouveau numéro) ; ${esc(written.number || 'le devis envoyé')} reste valable pour ${esc(r.first || 'le client')} jusqu’à l’envoi du nouveau.">${ico('plus')} Refaire le devis</button></form>`
+    : written && !written.sent && written.lines?.length
+      ? `<form method="post" action="/atelier/devis/${r.id}/refaire" class="inline"><button class="ghost small" data-confirm="Vider ce devis et repartir de zéro ?">Repartir de zéro</button></form>`
+      : '';
+  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : written?.prev ? 'Nouveau devis en cours' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : written?.prev ? `${esc(written.number || '')} remplacera ${esc(written.prev.number || 'le devis')} (${eur(written.prev.total || 0)}, envoyé le ${esc(dateOf(written.prev.sent))}), qui reste valable pour le client d’ici là.` : written ? 'Le devis est commencé : reprenez-le, puis envoyez-le.' : 'Prérempli d’après la demande (véhicule, prestations, prix, temps de travail) : vérifiez, puis envoyez.'}</p></div><div class="btns" style="margin:0">${redo}<a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Faire le devis'}</a></div></section>`;
   // no quote sent yet: the quote first; a plain message, folded
   const fold = (form) => (written?.sent || remind || r.status === 'reponse' ? form : `<details class="qfold"><summary>${ico('send')} Écrire un simple message à ${esc(r.first || who)} (sans devis)</summary>${form}</details>`);
   const composer = r.email
@@ -1206,7 +1232,7 @@ const dateLong = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', mont
 /** the follow-up of quote r, sent (its quote PDF again when written here): { ok } or { ok: false, error } */
 async function sendRelance(env, r, now) {
   if (!r.email) return { ok: false, error: 'Ce client n’a pas d’adresse e-mail.' };
-  const d = jsonOf(r.devis, null);
+  const d = sentOf(jsonOf(r.devis, null));
   const fd = new FormData();
   fd.set('message', relanceMessage(r, d, now));
   if (r.status !== 'valide') fd.set('accepter', '1');
@@ -1268,6 +1294,8 @@ function devisSums(d) {
 }
 /** the deposit as written on the quote: « 30 %, soit 120 € », or « 150 € » */
 const depositText = (s) => (s.depositPct != null ? `${String(s.depositPct).replace('.', ',')} %, soit ${eur(s.deposit)}` : eur(s.deposit));
+/** the quote the client has (a new one being written: the one sent before, until the new one leaves) */
+const sentOf = (d) => (d && !d.sent && d.prev?.sent ? { ...d, ...d.prev, prev: undefined } : d);
 const devisNumber = (r, now) => `D-${paris(now).date.slice(0, 7).replace('-', '')}-${String(r.id).padStart(4, '0')}`;
 /** the PDF of a quote (booking/devis.js), in the workshop's colours */
 async function devisFile(r, d, now) {
@@ -1420,9 +1448,9 @@ async function devisEditor(env, url, id, now) {
   const ask = messages.find((m) => m.dir === 'in') || null;
   // a first quote: written from the request (the car's category, the services asked, their price
   // and time from the catalogue), else what was asked as it is
-  const guess = !saved.lines?.length && !here ? devisGuess(r, ask?.text || r.message) : null;
+  const guess = !saved.lines?.length && !here && !saved.blank ? devisGuess(r, ask?.text || r.message) : null;
   if (guess?.lines.length) d.lines = guess.lines;
-  else if (!saved.lines?.length && !here && r.services) d.lines = [{ preset: '', label: String(r.services).slice(0, 120), detail: '', qty: 1, unit: Number(r.amount) > 0 ? Number(r.amount) : '', minutes: 0 }];
+  else if (!saved.lines?.length && !here && !saved.blank && r.services) d.lines = [{ preset: '', label: String(r.services).slice(0, 120), detail: '', qty: 1, unit: Number(r.amount) > 0 ? Number(r.amount) : '', minutes: 0 }];
   // the message: written for him from the lines (kept as he changed it)
   if (!d.message) d.message = d.msgAuto = devisMessage(r, { ...d, atelier: d.atelier || here });
   const who = name(r);
@@ -1440,7 +1468,11 @@ async function devisEditor(env, url, id, now) {
   const a = d.addr || splitAddr(d.address);
   const vals = { societe: d.company, siret: d.siret, adresse: a.street, complement: a.extra, cp: a.zip, ville: a.city };
   const efield = (n, label, attrs = '') => `<div><label for="r-${n}">${label}</label><input id="r-${n}" name="${n}" value="${esc(vals[n] || '')}" ${attrs}></div>`;
-  const sent = d.sent ? `<p class="msg msg--ok">${ico('check')} ${esc(d.number || '')} envoyé le ${esc(dateOf(d.sent))} (${eur(d.total || 0)}). Vous pouvez le modifier et le renvoyer : le client reçoit la nouvelle version.</p>` : '';
+  const sent = d.sent
+    ? `<p class="msg msg--ok">${ico('check')} ${esc(d.number || '')} envoyé le ${esc(dateOf(d.sent))} (${eur(d.total || 0)}). Vous pouvez le modifier et le renvoyer : le client reçoit la nouvelle version. Ou <button form="d-refaire" class="linkbtn" data-confirm="Refaire le devis de zéro ? Un devis vierge s’ouvre (nouveau numéro) ; ${esc(d.number || 'le devis envoyé')} reste valable pour le client jusqu’à l’envoi du nouveau.">refaire le devis de zéro</button>.</p><form id="d-refaire" method="post" action="/atelier/devis/${r.id}/refaire" hidden></form>`
+    : d.prev
+      ? `<p class="msg msg--warn">${ico('doc')} Nouveau devis, vierge : il remplacera ${esc(d.prev.number || 'le devis envoyé')} (${eur(d.prev.total || 0)}, envoyé le ${esc(dateOf(d.prev.sent))}), qui reste valable pour ${esc(r.first || 'le client')} jusqu’à l’envoi de celui-ci. Le client et le véhicule sont gardés : choisissez les prestations.</p>`
+      : '';
   // the request, above the quote: what the client wrote, its car, its photos
   const askFacts = [r.vehicle, !here && r.services, r.wish && `souhaité : ${r.wish}`, `${when(r.at, now)}`].filter(Boolean);
   const askCard = here
@@ -1494,7 +1526,7 @@ async function devisPost(req, env, id, now) {
   }
   const sums = devisSums(d);
   // a quote begun here: in the list of quotes, the services written on it
-  if (d.lines?.length && (!r.services || r.services === 'Devis rédigé à l’atelier')) await db(env, 'quote/services', { id, services: d.lines.map((l) => l.label).join(' + ').slice(0, 300) });
+  if (d.lines?.length && (!r.services || r.services === 'Devis rédigé à l’atelier' || (d.blank && (action === 'envoyer' || action === 'confirmer')))) await db(env, 'quote/services', { id, services: d.lines.map((l) => l.label).join(' + ').slice(0, 300) });
   if (action !== 'garder' && sums.total >= 1 && sums.deposit < 1) {
     await db(env, 'quote/devis-save', { id, devis: d });
     return back2({ err: 'L’acompte doit être d’au moins 1 € : il se paie en ligne quand le client réserve depuis le devis.' });
@@ -1532,7 +1564,8 @@ async function devisPost(req, env, id, now) {
       await db(env, 'quote/devis-save', { id, devis: d });
       return back2({ err: out.error });
     }
-    await db(env, 'quote/devis-save', { id, devis: { ...d, sent: now, total: sums.total } });
+    // (the quote replaced: no longer the client's; the new one is no longer « blank »)
+    await db(env, 'quote/devis-save', { id, devis: { ...d, sent: now, total: sums.total, prev: undefined, blank: undefined, replaced: d.prev ? [...(d.replaced || []), { number: d.prev.number, total: d.prev.total, sent: d.prev.sent }] : d.replaced } });
     return back(`/atelier/devis/${id}`, { ok: `Devis ${d.number} envoyé à ${r.first || 'votre client'} (${eur(sums.total)}).` });
   }
   await db(env, 'quote/devis-save', { id, devis: d });

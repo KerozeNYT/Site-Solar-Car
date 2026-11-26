@@ -1067,6 +1067,50 @@ test('a client file imported (Excel): its columns recognised, the known clients 
   assert.deepEqual(readCsv('﻿Prénom;Nom;Notes\r\nLéa;"Dupont; fils";"dit ""bonjour"""\r\n'), [['Prénom', 'Nom', 'Notes'], ['Léa', 'Dupont; fils', 'dit "bonjour"']]);
 });
 
+test('the client got it wrong: « Refaire le devis » opens a blank one (new number), the one sent stays the client’s until the new one leaves', async () => {
+  const q = await ask({ firstName: 'Keyrian', lastName: 'Vitulin', email: 'keyrian@example.com', phone: '0698799441', services: 'Feux teintés' });
+  const pub = async () => {
+    const t = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
+    return (await worker.fetch(new Request(`${SELF}/api/devis?n=${q.id}&t=${t}`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json();
+  };
+  // the first quote: the rear lights, sent
+  const first = [['l_preset', ''], ['l_label', 'Feux teintés — Feux arrière'], ['l_detail', 'Covering'], ['l_qty', '1'], ['l_unit', '120'], ['vehicule', 'Peugeot 208'], ['plaque', 'ab-208-cd'], ['remise_type', 'percent'], ['remise', ''], ['message', 'Bonjour Keyrian,\n\nVoici votre devis.'], ['accepter', '1']];
+  let r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...first, ['action', 'envoyer']] });
+  assert.match(where(r).searchParams.get('ok'), /envoyé à Keyrian \(120\s€\)/);
+  const one = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.match(one.number, /^D-\d{6}-\d{4}$/);
+  // the discussion: « Refaire le devis », asked once more
+  let page = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(page, /action="\/atelier\/devis\/\d+\/refaire"[^]*?data-confirm="Refaire le devis de zéro \?[^"]*reste valable pour Keyrian/);
+  r = await go(`/atelier/devis/${q.id}/refaire`, { method: 'POST', form: {} });
+  assert.equal(where(r).pathname, `/atelier/devis/${q.id}/rediger`);
+  assert.match(where(r).searchParams.get('ok'), new RegExp(`Nouveau devis ${one.number}-2, vierge : ${one.number} reste valable`));
+  const two = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.deepEqual([two.number, two.blank, two.sent, two.vehicle, two.plate, two.prev.number], [`${one.number}-2`, true, undefined, 'Peugeot 208', 'AB-208-CD', one.number]);
+  // the editor: blank (not filled again from the request), the car kept, the quote it replaces said
+  const ed = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+  assert.match(ed, /Nouveau devis, vierge : il remplacera/);
+  assert.match(ed, /name="modele" value="208"/);
+  assert.doesNotMatch(ed, /name="l_label" value="Feux teintés/);
+  // meanwhile, the client's link still shows the quote sent
+  let p = await pub();
+  assert.deepEqual([p.number, p.total], [one.number, 120]);
+  page = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(page, /Nouveau devis en cours<\/h2>[^]*?remplacera/);
+  // the new one: the rear windows, sent; the request's services follow it, the client's link too
+  const second = [['l_preset', ''], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '220'], ['vehicule', 'Peugeot 208'], ['plaque', 'ab-208-cd'], ['remise_type', 'percent'], ['remise', ''], ['message', 'Bonjour Keyrian,\n\nVoici le devis corrigé.'], ['accepter', '1']];
+  r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...second, ['action', 'envoyer']] });
+  assert.match(where(r).searchParams.get('ok'), new RegExp(`Devis ${one.number}-2 envoyé à Keyrian \\(220\\s€\\)`));
+  const three = JSON.parse(sql('SELECT devis, services FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.deepEqual([three.prev, three.blank, three.replaced[0].number], [undefined, undefined, one.number]);
+  assert.equal(sql('SELECT services FROM requests WHERE id = ?', q.id)[0].services, 'Vitres teintées — 3/4 arrière');
+  p = await pub();
+  assert.deepEqual([p.number, p.total], [`${one.number}-2`, 220]);
+  // and again: -3
+  await go(`/atelier/devis/${q.id}/refaire`, { method: 'POST', form: {} });
+  assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).number, `${one.number}-3`);
+});
+
 test('a quote written in the space: the catalogue prices, a discount, its PDF, sent to the client with « J’accepte ce devis »; from a client card too', async () => {
   const q = await ask({ firstName: 'Sarah', lastName: 'Lemoine', email: 'sarah@example.com', phone: '0698700099' });
   assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Rédiger le devis/);
