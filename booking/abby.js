@@ -43,11 +43,21 @@ export async function keysState(env) {
   return out;
 }
 
+/** a key as pasted, tidied: the spaces and line breaks a copy adds (a phone wraps a long key),
+ *  invisible characters, quotes around it, « Bearer » before it, taken away */
+export const cleanKey = (key) =>
+  String(key || '')
+    .replace(/[\s\u200b-\u200d\u2060\ufeff]+/g, '')
+    .replace(/^bearer(?=["'«»“”‘’`A-Za-z0-9])/i, '')
+    .replace(/^["'«»“”‘’`]+|["'«»“”‘’`]+$/g, '');
+
 /** a key pasted in the space, kept (or taken away with an empty one) */
 export async function saveKey(env, name, key, now = Date.now()) {
   if (!KEYS[name]) return { ok: false, error: 'Clé inconnue.' };
-  const k = String(key || '').trim();
-  if (k && (!/^\S{16,400}$/.test(k))) return { ok: false, error: 'Cette clé n’a pas la bonne forme : copiez-la en entier, sans espace.' };
+  const k = cleanKey(key);
+  if (k && k.length < 16) return { ok: false, error: `Cette clé est trop courte (${k.length} caractères) : copiez-la en entier.` };
+  if (k && k.length > 8000) return { ok: false, error: 'Ce texte est bien trop long pour une clé : copiez seulement la clé.' };
+  if (k && /[^\x21-\x7e]/.test(k)) return { ok: false, error: 'Cette clé contient des caractères inattendus (accents, symboles) : copiez-la à nouveau, depuis Abby.' };
   await db(env, 'setting/set', { key: SETTING(name), value: k ? { key: k, at: now } : null });
   forgetKeys();
   return { ok: true };

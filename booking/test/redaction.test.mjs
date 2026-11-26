@@ -286,11 +286,17 @@ test('« Connexions »: the keys of Abby and Claude pasted in the space, never s
     assert.match(p, /Pas encore de clé : dans Abby, Paramètres &gt; Intégrations/);
     assert.match(p, /Pas encore de clé : sur console.anthropic.com/);
     assert.match(await (await go('/atelier/plus')).text(), /href="\/atelier\/connexions"/);
-    // a key with a space: refused
-    let r = await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: 'abby cle fausse 123456' } });
-    assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('err'), /pas la bonne forme/);
+    // too short, or accented: refused, said why
+    let r = await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: 'abc123' } });
+    assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('err'), /trop courte \(6 caractères\)/);
+    r = await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: 'clé-avec-accent-123456789' } });
+    assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('err'), /caractères inattendus/);
+    // a long key cut by line breaks and spaces (a phone's copy), in quotes, « Bearer » before: tidied
+    const { cleanKey } = await import('../abby.js');
+    assert.equal(cleanKey(' Bearer "abby-cle-de-\n test-\u200b123456789" '), 'abby-cle-de-test-123456789');
+    assert.equal(cleanKey(`eyJ${'a'.repeat(900)}\r\n.${'b'.repeat(300)}`).length, 1204);
     // Abby: the key kept, tried: the company, its SIRET, the user
-    r = await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: '  abby-cle-de-test-123456789 ' } });
+    r = await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: '  abby-cle-de-\ntest-123456789 ' } });
     assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Clé enregistrée/);
     p = await (await go('/atelier/connexions')).text();
     assert.match(p, /Connecté à Abby : <b>SOLAR CAR 37<\/b>, SIRET 890 162 761 00039, compte de Nicolas MALAGA/);
