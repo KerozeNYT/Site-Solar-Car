@@ -505,6 +505,8 @@ export class Atelier {
       ['invoice', "TEXT NOT NULL DEFAULT ''"],
       // set aside from the Google reviews to ask for (« Pas pour lui », 27 November 2026): its day
       ['review_skip', 'INTEGER NOT NULL DEFAULT 0'],
+      // the last update e-mailed to the client (« Prévenir le client »): { at, key } of what it said
+      ['notified', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -2081,6 +2083,9 @@ export class Atelier {
       }
       case 'booking/review':
         this.run('UPDATE bookings SET review_at = ? WHERE session = ?', now, clip(b.session, 120));
+        return { ok: true };
+      case 'booking/notified':
+        this.run('UPDATE bookings SET notified = ? WHERE session = ?', JSON.stringify({ at: now, key: String(b.key || '').slice(0, 4000) }), clip(b.session, 120));
         return { ok: true };
       case 'booking/review-skip':
         this.run('UPDATE bookings SET review_skip = ? WHERE session = ?', b.undo ? 0 : now, clip(b.session, 120));

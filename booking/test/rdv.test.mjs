@@ -189,6 +189,14 @@ test('an appointment changed at the workshop: services added, then the client to
   assert.match(await (await go(href)).text(), /name="montant" inputmode="decimal" value="18"/);
   // a preview first: to the workshop only, no payment page made
   const before = sessions.size;
+  // « Voir l’e-mail avant l’envoi »: the client's e-mail in its own tab, nothing sent, no payment page
+  res = await go(`${href}/maj`, { method: 'POST', form: { acompte: '1', montant: '18', duree: '24', note: 'Bonjour Kevin, comme vu ensemble : la lame et les catadioptres.', envoi: 'voir' } });
+  const seen = await res.text();
+  assert.match(seen, /Aperçu, rien n’est parti\.<\/b> À : kevin@example\.com/);
+  assert.match(seen, /Bonjour Kevin, comme vu ensemble/);
+  assert.doesNotMatch(seen, /\[Aperçu\]/);
+  assert.equal(mails.length, 0);
+  assert.equal(sessions.size, before);
   res = await go(`${href}/maj`, { method: 'POST', form: { acompte: '1', montant: '18', duree: '24', note: 'Bonjour Kevin, comme vu ensemble : la lame et les catadioptres.', envoi: 'apercu' } });
   assert.match(where(res).searchParams.get('ok'), /Aperçu envoyé à contact\.solarcar37@gmail\.com : rien n’est parti au client/);
   assert.deepEqual(mails.map((x) => x.to), [[CAR]]);
@@ -218,7 +226,10 @@ test('an appointment changed at the workshop: services added, then the client to
   await hook({ type: 'checkout.session.completed', data: { object: sup } });
   assert.equal(sql('SELECT paid FROM bookings WHERE session = ?', b.session)[0].paid, 122.7);
   assert.match(cal[CAR].find((e) => e.id === b.event).description, /déjà réglé : 122,70 € — reste à régler : 286,30 €/);
-  assert.match(await (await go(href)).text(), /Acomptes reçus depuis : 18\s€/);
+  // the client told: « Prévenir le client » waits for the next change
+  let page = await (await go(href)).text();
+  assert.match(page, /Le client a reçu le récapitulatif à jour le/);
+  assert.doesNotMatch(page, /Envoyer la mise à jour au client/);
   // the blade taken off again: the total and the calendar follow
   const items = JSON.parse(sql('SELECT items FROM bookings WHERE session = ?', b.session)[0].items);
   const blade = items.findIndex((i) => i.label === 'Lame avant noir brillant');
@@ -226,6 +237,10 @@ test('an appointment changed at the workshop: services added, then the client to
   assert.match(where(res).searchParams.get('ok'), /Prestation retirée : reste à régler à l’atelier 256,30\s€/);
   assert.equal(Date.parse(cal[CAR].find((e) => e.id === b.event).end.dateTime), end0);
   assert.doesNotMatch(cal[CAR].find((e) => e.id === b.event).description, /Lame avant/);
+  // something changed since the client was told: the card is back, with what was paid since
+  page = await (await go(href)).text();
+  assert.match(page, /Envoyer la mise à jour au client/);
+  assert.match(page, /Acomptes reçus depuis : 18\s€/);
   // a service booked online is never taken off from here
   assert.match(where(await go(`${href}/retirer`, { method: 'POST', form: { ligne: '0' } })).searchParams.get('err'), /Seules les prestations ajoutées/);
   // the thank-you page of the deposit

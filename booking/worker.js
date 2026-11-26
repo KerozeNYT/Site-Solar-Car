@@ -739,7 +739,7 @@ const hourText = (t) => String(t || '').replace(/^0/, '').replace(':', ' h ');
 export async function atelierBookingNotify(env, session, opts, now) {
   const { booking: bk } = await db(env, 'booking/get', { session });
   if (!bk) return { ok: false, error: 'Rendez-vous introuvable.' };
-  if (!opts.preview && !bk.email) return { ok: false, error: 'Ce client n’a pas d’adresse e-mail : prévenez-le par téléphone.' };
+  if (!opts.preview && !opts.dry && !bk.email) return { ok: false, error: 'Ce client n’a pas d’adresse e-mail : prévenez-le par téléphone.' };
   const items = itemsOfBooking(bk);
   const due = Math.max(0, Math.round((bk.total - bk.paid) * 100) / 100);
   const deposit = Math.round(Math.min(due, Math.max(0, Number(opts.deposit) || 0)) * 100) / 100;
@@ -747,8 +747,9 @@ export async function atelierBookingNotify(env, session, opts, now) {
   const hours = Math.max(1, Math.min(24, Math.round(Number(opts.hours) || 24)));
   const expires = now + hours * 3600000 - 60000;
   let pay = null;
-  if (deposit && opts.preview) pay = { url: String(env.SITE_URL || B.siteUrl), amount: deposit, expires };
-  if (deposit && !opts.preview) {
+  // (a preview, or the e-mail only shown: no payment page made, a link that goes nowhere)
+  if (deposit && (opts.preview || opts.dry)) pay = { url: String(env.SITE_URL || B.siteUrl), amount: deposit, expires };
+  if (deposit && !opts.preview && !opts.dry) {
     const when = longDate(bk.date, bk.time);
     const s = await createSession(env, {
       mode: 'payment',

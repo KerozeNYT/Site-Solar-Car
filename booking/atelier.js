@@ -2321,8 +2321,22 @@ async function bookingChangePost(req, env, session, action, now) {
     const preview = g('envoi') === 'apercu' ? String(env.ATELIER_EMAILS || env.NOTIFY_TO || '').split(',').map((x) => x.trim()).filter(Boolean) : null;
     const deposit = f.get('acompte') ? Number(g('montant').replace(/\s/g, '').replace(',', '.')) || 0 : 0;
     if (f.get('acompte') && !(deposit > 0)) return back(bookingHref(session), { err: 'Indiquez le montant de l’acompte.' });
+    // « Voir l’e-mail »: the e-mail exactly as the client would get it, in its own tab; nothing
+    // sent, no payment page made
+    if (g('envoi') === 'voir') {
+      const box = Object.assign(Object.create(env), { CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' });
+      const r = await atelierBookingNotify(box, session, { deposit, hours: g('duree'), note: g('note'), dry: true }, now);
+      const m = box.CAPTURE[0];
+      if (!r.ok || !m) return back(bookingHref(session), { err: r.error || 'L’aperçu n’a pas pu être fait.' });
+      return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc((m.to || []).join(', ') || 'pas d’adresse e-mail')}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(m.subject || '')}</b>${deposit ? ' · le bouton de paiement de l’acompte sera actif dans l’e-mail envoyé' : ''}</p></div>${m.html || ''}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     const r = await atelierBookingNotify(env, session, { deposit, hours: g('duree'), note: g('note'), preview }, now);
     if (!r.ok) return back(bookingHref(session), { err: r.error });
+    // what the client was told: the card waits for the next change
+    if (!preview) {
+      const { booking: nb } = await db(env, 'booking/get', { session });
+      if (nb) await db(env, 'booking/notified', { session, key: updateKey(nb), now });
+    }
     return back(bookingHref(session), { ok: preview ? `Aperçu envoyé à ${preview.join(', ')} : rien n’est parti au client.` : `Mise à jour envoyée au client${deposit ? `, avec l’acompte de ${eur(deposit)} à régler en ligne` : ''}.` });
   }
   const r = await atelierBookingChange(env, session, change, now);
@@ -2376,7 +2390,14 @@ function paidRows(b, items) {
   return out.join('');
 }
 
+/** what an update tells the client: the services and their prices, the total */
+const updateKey = (b) => JSON.stringify([itemsOf(b).map((i) => [i.label, Number(i.price) || 0]), Number(b.total) || 0]);
+/** « Prévenir le client » (27 November 2026): only when the appointment changed since the client was
+ *  last told (services added or taken off, the total); the e-mail seen before it leaves */
 function notifyCard(b, items, due) {
+  const told = jsonOf(b.notified, null);
+  const changed = told ? told.key !== updateKey(b) : items.some((i) => i.added);
+  if (!changed) return told ? `<p class="dim" id="prevenir" style="margin:0">${ico('check')} Le client a reçu le récapitulatif à jour le ${esc(dateOf(told.at))}.</p>` : '';
   const added = items.filter((i) => i.added);
   const addedTotal = Math.round(added.reduce((a, i) => a + (Number(i.price) || 0), 0) * 100) / 100;
   const suggest = addedTotal ? Math.min(due, Math.round(addedTotal * R.depositRate * 100) / 100) : 0;
@@ -2393,7 +2414,7 @@ ${payments.length ? `<p class="dim" style="margin:-6px 0 14px">${payments.some((
 <div class="checks"><label><input type="checkbox" name="acompte" value="1"> Demander un acompte en ligne (facultatif, à vous de voir)</label></div>
 <div class="row"><div><label for="m-montant">Montant de l’acompte (€)</label><input id="m-montant" name="montant" inputmode="decimal" value="${suggest ? esc(String(suggest).replace('.', ',')) : ''}" placeholder="${suggest ? '' : 'ex. 20'}"></div><div><label for="m-duree">Lien valable</label><select id="m-duree" name="duree"><option value="24">24 heures</option><option value="6">6 heures</option><option value="2">2 heures</option></select></div></div>
 <label for="m-note">Mot pour le client (facultatif, en tête de l’e-mail)</label><textarea id="m-note" name="note" style="min-height:90px" placeholder="Bonjour ${esc(b.first || '')}, comme vu ensemble, j’ai ajouté…"></textarea>
-<div class="btns"><button class="ghost" name="envoi" value="apercu">${ico('mail')} M’envoyer un aperçu</button><button name="envoi" value="client"${b.email ? '' : ' disabled'}>${ico('send')} Envoyer la mise à jour au client</button></div>
+<div class="btns"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail avant l’envoi</button><button name="envoi" value="client"${b.email ? ` data-confirm="${esc(`Envoyer la mise à jour à ${b.first || 'ce client'} (${b.email}) ?`)}"` : ' disabled'}>${ico('send')} Envoyer la mise à jour au client</button></div>
 <p class="hint">Proposé : 30 % des prestations ajoutées. Payé, l’acompte s’ajoute tout seul au « déjà réglé » et vous recevez une notification.</p></form>`;
 }
 
