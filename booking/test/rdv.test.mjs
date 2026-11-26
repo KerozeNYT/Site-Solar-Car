@@ -1356,6 +1356,13 @@ test('a quote accepted online: its lines, the free slots for its length, the slo
   const sl = await (await site(`/api/devis/creneaux?n=${q.id}&t=${token}`)).json();
   assert.ok(sl.ok);
   const firstDay = sl.slots.find((d) => d.times.length);
+  // one month at a time for the page's calendar (`days`), within bounds
+  const month = await (await site(`/api/devis/creneaux?n=${q.id}&t=${token}&from=${sl.from}&days=31`)).json();
+  assert.ok(month.slots.every((d) => d.date >= sl.from && d.date <= addDays(sl.from, 30)));
+  assert.ok(month.slots.length >= sl.slots.length);
+  const one = await (await site(`/api/devis/creneaux?n=${q.id}&t=${token}&from=${firstDay.date}&days=1`)).json();
+  assert.deepEqual(one.slots.map((d) => d.date), [firstDay.date]);
+  assert.ok((await (await site(`/api/devis/creneaux?n=${q.id}&t=${token}&from=${sl.from}&days=900`)).json()).slots.every((d) => d.date <= addDays(sl.from, 41)));
   // a wrong token, no terms, a taken time: refused
   assert.equal((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: 'x'.repeat(32), date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).ok, false);
   assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: {} }) })).json()).error, /conditions de réservation/);

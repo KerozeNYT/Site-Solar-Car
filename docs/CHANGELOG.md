@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 26 novembre 2026 — Choisir son créneau dans un calendrier
+
+- Page du devis (le client choisit son rendez-vous) : la longue liste de jours et d’heures est remplacée par un calendrier du mois, comme sur la page de réservation. Les jours libres se touchent ; les jours complets, fermés ou passés sont grisés. Un jour touché → ses créneaux (« 8 h 00 – 10 h 00 », « 13 h 00 – 15 h 00 »…), le matin et l’après-midi séparés. Flèches pour le mois suivant ; à l’ouverture, le premier mois qui a un jour libre.
+- Application atelier, nouveau RDV (« Créneaux libres de l’agenda ») : la bande de jours devient le même calendrier du mois, avec le nombre de créneaux libres sous chaque jour.
+- Page de réservation du site : elle était déjà en calendrier, rien ne change.
+- Serveur : les créneaux d’un devis se demandent pour un mois entier (jusqu’à 42 jours d’un coup).
+- Page du devis : les deux cases à cocher (conditions, délai de rétractation) sont l’une sous l’autre.
+
 ## 26 novembre 2026 — Carte cadeau : l'heure d'envoi au choix
 
 - « Envoyée au destinataire » : à côté du jour, un champ « Heure d’envoi » (8:00 proposé). Au réveil, à minuit pile le jour de Noël, pendant le repas : la carte part à la minute choisie (heure de Paris).

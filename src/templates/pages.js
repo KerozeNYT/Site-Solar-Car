@@ -2369,8 +2369,15 @@ export function quoteAcceptPage(ctx) {
       <div class="booking-done__card qa-slots" data-qa-slots hidden>
         <h2>Choisissez votre rendez-vous</h2>
         <p class="dim" data-qa-slots-lead>Chargement des créneaux libres…</p>
-        <div data-qa-days></div>
-        <p><button class="link-btn" type="button" data-qa-more hidden>Voir d’autres dates</button></p>
+        <div class="cal" data-qa-cal>
+          <div class="cal__head"><button type="button" class="cal__nav" data-cal-prev aria-label="Mois précédent">‹</button><p class="cal__month" data-cal-month aria-live="polite"></p><button type="button" class="cal__nav" data-cal-next aria-label="Mois suivant">›</button></div>
+          <div class="cal__grid" data-cal-grid role="grid"></div>
+          <p class="cal__status" data-cal-status role="status"></p>
+        </div>
+        <div class="times" data-qa-times hidden>
+          <p class="booking__label" data-qa-times-title></p>
+          <div class="times__groups" data-qa-times-list></div>
+        </div>
         <div data-qa-pay hidden>
           <p class="qa-chosen" data-qa-chosen></p>
           <label class="check"><input type="checkbox" data-qa-terms> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${ctx.booking?.bookingRules?.moveHours || 72} h avant ; en cas de retard, je préviens l’atelier.</span></label>
