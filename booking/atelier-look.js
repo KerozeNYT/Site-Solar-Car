@@ -339,6 +339,8 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .st--new{--c:var(--blue)}.st--reply{--c:var(--violet)}.st--sent{--c:var(--gold)}.st--remind{--c:var(--amber)}.st--won{--c:var(--ok)}
 .two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;margin:0 0 18px;align-items:start}.two>.card{margin:0}
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.revrow{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:6px;border-radius:18px;background:rgba(0,0,0,.14);border:1px solid var(--line)}.revrow>a{flex:1 1 240px;min-width:0;background:none;border:0;padding:6px}.revrow>a:hover{transform:none;background:none}.revrow__b{margin:0 4px 0 auto;flex:0 0 auto;gap:6px}
+@media (max-width:560px){.revrow__b{width:100%;margin:0}.revrow__b form{flex:1}.revrow__b button{width:100%}}
 .todo a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 12px;border-radius:16px;text-decoration:none;color:inherit;background:rgba(0,0,0,.22);border:1px solid var(--line);transition:border-color .25s,background .25s,transform .3s var(--ease)}
 .todo a:hover{border-color:rgba(var(--gold-rgb),.42);background:rgba(var(--gold-rgb),.05);transform:translateX(3px)}
 .todo b{display:block;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

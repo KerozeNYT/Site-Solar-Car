@@ -503,6 +503,8 @@ export class Atelier {
       ['review_at', 'INTEGER NOT NULL DEFAULT 0'],
       // its invoice in Abby (27 November 2026): { id, state, number, total, at, … } (JSON)
       ['invoice', "TEXT NOT NULL DEFAULT ''"],
+      // set aside from the Google reviews to ask for (« Pas pour lui », 27 November 2026): its day
+      ['review_skip', 'INTEGER NOT NULL DEFAULT 0'],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -2080,6 +2082,19 @@ export class Atelier {
       case 'booking/review':
         this.run('UPDATE bookings SET review_at = ? WHERE session = ?', now, clip(b.session, 120));
         return { ok: true };
+      case 'booking/review-skip':
+        this.run('UPDATE bookings SET review_skip = ? WHERE session = ?', b.undo ? 0 : now, clip(b.session, 120));
+        return { ok: true };
+      // the Google reviews to ask for, by hand: appointments honoured a week ago or more (up to two
+      // months back), with an e-mail, not asked yet, not set aside (27 November 2026)
+      case 'reviews/due':
+        return {
+          due: this.all(
+            "SELECT b.session, b.date, b.time, b.vehicle, b.stage, b.client_id, c.first, c.last, c.email FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.cancelled = 0 AND b.review_at = 0 AND b.review_skip = 0 AND b.live = 1 AND c.email <> '' AND b.date <= ? AND b.date >= ? ORDER BY b.date DESC, b.time DESC LIMIT 30",
+            clip(b.upto, 10),
+            clip(b.from, 10)
+          ),
+        };
       // photos: b.data in base64 (JPEG or PNG, 1.8 MB at most once compressed by the page)
       case 'rdv/file/add': {
         const type = /^image\/(jpeg|png|webp)$/.test(String(b.type)) ? String(b.type) : '';

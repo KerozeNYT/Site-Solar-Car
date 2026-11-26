@@ -689,7 +689,7 @@ export async function atelier(req, env, url, now) {
     return back('/atelier', { ok: 'Objectif du mois enregistré.' });
   }
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
-  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|envoyer|facture|facture\/brouillon|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
+  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|envoyer|facture|facture\/brouillon|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
   if (rd) return rdvDay(req, rd[2].startsWith('facture') ? await withKeys(env) : env, url, rd[1], rd[2], now);
   const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer|\/google)?$/);
   if (rf && req.method === 'GET' && !rf[3]) {
@@ -1967,7 +1967,7 @@ const FEED = {
 async function home(env, url, now) {
   const today = paris(now).date;
   const from = `${today.slice(0, 8)}01`;
-  const [sum, events, band, visits, list, act, gifts] = await Promise.all([
+  const [sum, events, band, visits, list, act, gifts, rv] = await Promise.all([
     db(env, 'summary', { from, to: today, now }),
     agenda(env, today, addDays(today, 6)),
     db(env, 'banner/get'),
@@ -1979,7 +1979,9 @@ async function home(env, url, now) {
     db(env, 'quotes/list', { now }),
     db(env, 'activity', { limit: 9, now }),
     db(env, 'members/pending').catch(() => ({ n: 0 })),
+    db(env, 'reviews/due', { upto: addDays(today, -7), from: addDays(today, -60) }).catch(() => ({ due: [] })),
   ]);
+  const reviews = rv?.due || [];
   const month = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
   const qf = sum.quotes;
   const remind = list.quotes.filter((q) => q.remind);
@@ -1994,6 +1996,7 @@ async function home(env, url, now) {
     remind.length && ['var(--amber)', `${remind.length} à relancer`, '/atelier/devis?statut=relancer'],
     todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/ecran'],
     gifts.n && ['#e9cd82', `${gifts.n} cadeau${gifts.n > 1 ? 'x' : ''} Premium à remettre`, '/atelier/premium#a-remettre'],
+    reviews.length && ['#f5b301', `${reviews.length} avis Google à demander`, '/atelier#avis'],
   ].filter(Boolean);
   const hello = `<div class="hello"><h1>Bonjour <em>${esc((B.owner || '').split(' ')[0] || '')}</em></h1>
 <p class="hello__date">${esc(cap(dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })))} · ${sum.totalClients} client${sum.totalClients > 1 ? 's' : ''} dans le fichier</p>
@@ -2043,6 +2046,21 @@ async function home(env, url, now) {
     })
     .join('');
   const feedHtml = `<section class="card"><h2>${ico('bolt')} En direct <span class="live" data-live-label style="margin-left:auto"><i></i><span>En direct</span></span></h2>${feed ? `<ul class="feed">${feed}</ul>` : '<p class="empty">Les demandes, les messages et les paiements s’afficheront ici au fil de l’eau.</p>'}</section>`;
+
+  // the Google reviews to ask for (27 November 2026): honoured a week ago or more, asked by hand
+  // when the client was happy (« Envoyer la demande »), else set aside (« Pas pour lui »)
+  const ago = (d) => {
+    const n = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86400000);
+    return n >= 14 ? `il y a ${Math.floor(n / 7)} semaines` : `il y a ${n} jours`;
+  };
+  const reviewsHtml = reviews.length
+    ? `<section class="card" id="avis"><h2>${ico('star')} Avis Google à demander <span class="dim" style="margin-left:auto;font-weight:500">${reviews.length}</span></h2><p class="dim" style="margin:-6px 0 12px">Rendez-vous honorés il y a une semaine ou plus. Client content : envoyez-lui la demande d’avis. Sinon, écartez-le.</p><ul class="todo">${reviews
+        .slice(0, 8)
+        .map(
+          (x) => `<li class="revrow"><a href="${bookingHref(x.session)}"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(name(x))}</b><span class="dim">${esc([x.vehicle, `${dayLabel(x.date, { day: 'numeric', month: 'long' })} · ${ago(x.date)}`].filter(Boolean).join(' · '))}</span></span></a><span class="btns revrow__b"><form method="post" action="${bookingHref(x.session)}/avis" class="inline"><input type="hidden" name="retour" value="/atelier"><button class="small" data-confirm="${esc(`Envoyer la demande d’avis Google à ${x.first || name(x)} (${x.email}) ?`)}">${ico('star')} Envoyer la demande</button></form><form method="post" action="${bookingHref(x.session)}/avis-ignorer" class="inline"><input type="hidden" name="retour" value="/atelier"><button class="ghost small">Pas pour lui</button></form></span></li>`
+        )
+        .join('')}</ul>${reviews.length > 8 ? `<p class="dim" style="margin:12px 0 0">Et ${reviews.length - 8} autre${reviews.length - 8 > 1 ? 's' : ''}.</p>` : ''}</section>`
+    : '';
 
   // the next seven days
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i))
@@ -2095,6 +2113,7 @@ ${moneyCard}
 ${socialCard}
 ${pipe}
 <div class="two">${todoHtml}${feedHtml}</div>
+${reviewsHtml}
 ${weekHtml}
 ${monthHtml}
 <div class="grid"><section class="card"><h2>${ico('tag')} Bandeau du site</h2>${b ? `<div class="band"><span class="theme theme--${esc(b.theme)}">${esc(THEMES[b.theme] || '')}</span> <b>${esc(b.title)}</b><br>${esc(b.text)}</div>` : ''}<p class="dim">${esc(bandNow)}${sum.promoUses.length ? ` Ce mois-ci : ${sum.promoUses.map((p) => `${esc(p.code)} utilisé ${p.n} fois`).join(', ')}.` : ''}</p><a class="btn ghost small" href="/atelier/codes">Bandeaux et codes</a></section>
@@ -3817,7 +3836,7 @@ ${b.paid > 0 ? `<p class="dim" style="margin:0 0 10px">Déjà réglé : <b>${eur
 <button class="danger">${ico('trash')} Annuler le rendez-vous</button><p class="hint">Le rendez-vous est retiré de l’agenda Google.</p></form></details>
 </div>
 ${b.date <= paris(now).date || b.invoice ? invoiceCard(b) : ''}
-${b.stage === 'rendu' || b.date < paris(now).date ? `<section class="card"><h2>${ico('star')} Avis Google</h2>${b.review_at ? `<p class="ok" style="margin:0">Demandé le ${esc(dateOf(b.review_at))}.</p>` : b.email ? `<p class="dim" style="margin:-6px 0 12px">Une semaine après, le client reçoit « Tout se passe bien ? ». S’il est content, envoyez-lui la demande d’avis.</p><form method="post" action="${href}/avis"><button class="small">${ico('star')} Demander un avis Google</button></form>` : '<p class="dim" style="margin:0">Pas d’e-mail pour ce client.</p>'}</section>` : ''}`;
+${b.stage === 'rendu' || b.date < paris(now).date ? `<section class="card"><h2>${ico('star')} Avis Google</h2>${b.review_at ? `<p class="ok" style="margin:0">Demandé le ${esc(dateOf(b.review_at))}.</p>` : b.email ? `<p class="dim" style="margin:-6px 0 12px">${b.review_skip ? `Écarté des avis à demander le ${esc(dateOf(b.review_skip))}.` : 'Une semaine après le rendez-vous, il apparaît sur l’accueil dans « Avis Google à demander » : c’est vous qui envoyez, si le client était content.'}</p><div class="btns"><form method="post" action="${href}/avis" class="inline"><button class="small" data-confirm="${esc(`Envoyer la demande d’avis Google à ${b.first || 'ce client'} (${b.email}) ?`)}">${ico('star')} Demander un avis Google</button></form>${b.review_skip ? `<form method="post" action="${href}/avis-ignorer" class="inline"><input type="hidden" name="annuler" value="1"><button class="ghost small">Remettre dans la liste</button></form>` : ''}</div>` : '<p class="dim" style="margin:0">Pas d’e-mail pour ce client.</p>'}</section>` : ''}`;
 }
 
 // ---------------------------------------------------------------- the invoice (Abby, 27 November 2026)
@@ -4014,6 +4033,12 @@ async function rdvDay(req, env, url, session, what, now) {
     if (!f.get('confirme')) return back(href, { err: 'Cochez « Je confirme l’annulation ».' });
     const r = await atelierCancelBooking(env, session, { deposit: g('acompte'), mail: !!f.get('prevenir'), note: g('note') }, now);
     return back(href, r.ok ? { ok: `Rendez-vous annulé${r.refunded ? `, ${eur(r.refunded)} remboursés en ligne` : ''}${r.mailed ? ', client prévenu' : ''}.` } : { err: r.error });
+  }
+  if (what === 'avis-ignorer' && POST) {
+    await db(env, 'booking/review-skip', { session, now, undo: !!f.get('annuler') });
+    const dest = /^\/atelier(\/(journee|ecran)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
+    const msg = f.get('annuler') ? `${b.first || 'Ce client'} revient dans les avis à demander.` : `${b.first || 'Ce client'} est retiré des avis à demander.`;
+    return redirect(`${dest}${dest.includes('?') ? '&' : '?'}${new URLSearchParams({ ok: msg })}${dest === '/atelier' ? '#avis' : ''}`);
   }
   if (what === 'avis' && POST) {
     const r = await atelierReview(env, session, now);
