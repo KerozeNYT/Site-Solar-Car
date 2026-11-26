@@ -82,13 +82,18 @@ Instrument Serif, des chiffres qui défilent à l'ouverture.
 - **Pas de flou derrière les panneaux** (tous écrans) : chacun recalculait le flou du garage animé à
   chaque image d'un défilement. Seuls la barre du haut, le dock, les menus et les toasts en gardent.
 - **Base de données** : les lectures demandées ensemble (`Promise.all`) partent en un seul voyage
-  (`db()` de `booking/store.js`, route `batch`). La base tourne à Ashburn (États-Unis), 95 ms de
-  Paris ; `booking/move.js` sait la copier vers une instance de l'Union européenne (Francfort,
-  17 ms mesurés) : copie ligne à ligne, relue et comparée à l'arrivée, compteurs d'identifiants
-  conservés, l'ancienne gardée intacte et répondant « déplacée ». Une base en service ne reçoit
-  jamais de copie. Étapes par `/api/deplacer` (clé `MOVE_KEY` donnée au seul déploiement qui
-  déplace) : `start`, `step` jusqu'à `done`, `finish` ; puis `ATELIER_BASE = "eu"` dans
-  `booking/wrangler.toml`.
+  (`db()` de `booking/store.js`, route `batch`).
+- **Où tourne la base** : à Francfort depuis le 26 novembre 2026 (instance « eu » : gardée dans
+  l'Union européenne, 17 ms de Paris ; `ATELIER_BASE = "eu"` dans `booking/wrangler.toml`). La
+  première instance, créée à Ashburn (États-Unis, 95 ms), est gardée telle quelle : elle répond
+  « déplacée » (410) et ne sert plus. Cloudflare n'héberge pas ce type de base à Paris (mesuré :
+  Francfort 17 ms, Londres 20 ms, Prague 26 ms).
+- **Déplacer une base** (`booking/move.js`, utilisable de nouveau) : copie ligne à ligne vers une
+  nouvelle instance, chaque morceau relu et comparé à l'arrivée, compteurs d'identifiants
+  conservés ; pendant la copie (quelques secondes) les requêtes attendent à la porte, puis sont
+  envoyées à la nouvelle. Une base en service ne reçoit jamais de copie. Étapes par
+  `/api/deplacer` (clé `MOVE_KEY` donnée au seul déploiement qui déplace, adresse inexistante
+  sinon) : `state`, `start`, `step` jusqu'à `done`, `finish`.
 
 ## Notifications sur le téléphone et l'ordinateur
 

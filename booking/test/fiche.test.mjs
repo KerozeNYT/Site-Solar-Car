@@ -205,8 +205,9 @@ test('weekly photo: sent by its address, once a week, in the queue order, with a
     assert.equal(r.status, 303);
     assert.equal(r.headers.get('location'), `/fiche-google?cle=${KEY}`);
     assert.deepEqual(env.FICHE.state().sent.map((s) => s.id), [first.id, second.id]);
-    // the next Tuesday
-    const done = await runFiche(env, T0 + 7 * DAY);
+    // the next Tuesday (a week after the photo sent by the button, which was noted at the real time
+    // of the test: counted from whichever is later, so that the test does not depend on its day)
+    const done = await runFiche(env, Math.max(T0, Date.now()) + 7 * DAY);
     assert.equal(done.id, third.id);
     assert.equal(done.left, g.manifest.photos.length - 3);
     assert.equal(g.uploads.length, 0);
