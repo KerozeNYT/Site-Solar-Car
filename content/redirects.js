@@ -26,6 +26,13 @@ export const redirects = [
   // August 2026): cleaning is no longer offered, the closest service is the detailing
   { from: '/nettoyage-auto', to: '/detailing-carrosserie/' },
   { from: '/covering-et-dechromage', to: '/covering-dechromage/' },
+  // more addresses of the old site still known to Google (Search Console, 404 seen from 19 to 21
+  // November 2026): covering and « stickage publicitaire », ambient lighting, the headliner fabric
+  // (the closest service is the starlight headliner)
+  { from: '/covering', to: '/covering-dechromage/' },
+  { from: '/stickage-publicitaire', to: '/covering-dechromage/' },
+  { from: '/eclairage-d-ambiance-interieur', to: '/ciel-etoile/' },
+  { from: '/changement-tissus-ciel-de-toit', to: '/ciel-etoile/' },
   // same pages, now with a trailing slash
   { from: '/vitres-teintees', to: '/vitres-teintees/' },
   { from: '/contact', to: '/contact/' },

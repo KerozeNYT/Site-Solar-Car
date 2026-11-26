@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 26 novembre 2026 — Search Console : 4 anciennes adresses redirigées
+
+- Relevé du 26 novembre (rapport du 23) : 56 pages indexées, les 53 pages importantes du plan du site toutes « sur Google ».
+- Quatre adresses de l’ancien site renvoyaient une erreur 404 : elles mènent maintenant à la bonne page (redirection 301, qui transmet leur ancienneté) : /covering et /stickage-publicitaire → covering et déchromage ; /eclairage-d-ambiance-interieur et /changement-tissus-ciel-de-toit → ciel étoilé.
+- « Exclue par la balise noindex » : seulement l’espace atelier (atelier.solarcar37.fr), privé, volontairement exclu. Rien à corriger.
+- Les autres 404 (/cdn-cgi/l/email-protection, « /* ») et les adresses « bloquées par robots.txt » (/design/, ancienne /mentions-legales) sont normales ou anciennes : elles sortiront seules du rapport.
+
 ## 26 novembre 2026 — Calendrier : changer de mois sans attendre
 
 - Réservation en ligne et page du devis : les deux mois suivants sont chargés en avance, pendant que le client regarde le mois affiché. En passant de décembre à janvier, les jours libres apparaissent tout de suite (moins d’un dixième de seconde au lieu d’environ une seconde).
