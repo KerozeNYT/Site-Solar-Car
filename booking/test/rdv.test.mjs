@@ -1143,7 +1143,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   const preview = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
   assert.match(preview, /Rien n’est encore parti/);
   assert.match(preview, /À sarah@example\.com/);
-  assert.match(preview, /Bonjour Sarah,<br><br>Voici votre devis\./);
+  assert.match(preview, /<p>Bonjour Sarah,<\/p><p>Voici votre devis\./);
   assert.match(preview, /J’accepte et je choisis mon créneau/);
   assert.match(preview, /<b>Vitres teintées — Complet<\/b>/);
   assert.match(preview, /TOTAL NET<\/span><b>360\s€<\/b>/);

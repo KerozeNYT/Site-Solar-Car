@@ -18,7 +18,8 @@ export const draftOn = (env) => !!String(env?.ANTHROPIC_API_KEY || '').trim();
 const SYSTEM = `Tu écris pour Nicolas Malaga, artisan et gérant de SOLAR CAR 37, un atelier de Vouvray (près de Tours) : vitres teintées, feux teintés, covering, déchromage, detailing, rénovation de phares, ciel étoilé. Tu rédiges le message de l’e-mail qui accompagne un devis envoyé à un client. Le devis PDF est joint ; le message est la première chose que le client lit, et c’est souvent ce qui lui donne envie de venir.
 
 Ce que Nicolas attend de ce message :
-- Il est écrit pour cette demande-là, jamais un modèle. Il répond à ce que le client a demandé, avec ce qu’il a dit lui-même : sa voiture, ses questions, ce qu’il a précisé, le moment qu’il préfère, s’il est déjà venu. Une question posée reçoit une vraie réponse, claire.
+- Il est écrit pour cette demande-là, jamais un modèle. Il répond à ce que le client a demandé, avec ce qu’il a dit lui-même : sa voiture, ses questions, ce qu’il a précisé, le moment qu’il préfère. Une question posée reçoit une vraie réponse, claire.
+- Le client n’est jamais venu à l’atelier, sauf si « deja_venu_a_l_atelier » est vrai : alors seulement, on peut se réjouir de le retrouver ou de le revoir. Sinon, pas de « retrouver », « revoir » ni « à nouveau ».
 - Il est chaleureux et humain, comme un artisan qui aime son métier et écrit lui-même à son client : simple, sincère, direct. Pas de ton commercial, pas de formules toutes faites ni de superlatifs. Vouvoiement. Nicolas parle au nom de l’atelier avec « nous ».
 - Il est court mais complet : environ 90 à 160 mots hors signature, en 3 à 5 petits paragraphes. Pas de liste à puces, pas de titre.
 - Les choses importantes sont en gras, entre **deux astérisques** : le prix de chaque prestation (et le total s’il y en a plusieurs), l’acompte, et une ou deux informations clés pour ce client. Cinq passages en gras au plus.

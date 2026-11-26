@@ -156,13 +156,13 @@ async function call(env, path, body) {
 // the message of Louis Trinquier's quote (n°27), written for his request (see the constructor)
 const LOUIS_27 = `Bonjour Louis,
 
-Merci pour votre message, et ravis de vous retrouver ! 😊 Pour votre Audi A4 break, la teinte complète, c’est-à-dire toutes les vitres latérales et la lunette arrière (hors pare-brise), est à **330 €**.
+Merci pour votre message ! 😊 Pour votre Audi A4 break, la teinte complète, c’est-à-dire toutes les vitres latérales et la lunette arrière (hors pare-brise), est à **330 €**.
 
 Nous posons un film nanocéramique Beluga, qui garde la chaleur dehors quelle que soit la teinte et bloque plus de 99 % des UV ; il est **garanti à vie**. Côté teintes, vous avez le choix entre 5 % (le plus foncé), 15 %, 25 %, 35 %, 50 % et 70 % (le plus clair) : le pourcentage, c’est la lumière qui passe. À l’avant, la loi impose d’en laisser passer au moins 70 %, film compris : nous en parlerons ensemble pour trouver le bon rendu.
 
 Comptez environ **2 h à l’atelier**. Le devis est joint, valable un mois : vous choisissez votre créneau en ligne avec le bouton ci-dessous (un après-midi si vous préférez), avec un acompte de **99 €** ; le solde se règle sur place, le jour du rendez-vous.
 
-Au plaisir de vous revoir à l’atelier !
+Au plaisir de vous accueillir à l’atelier !
 
 Bien cordialement,
 
@@ -544,6 +544,37 @@ export class Atelier {
       if (r) this.run('UPDATE requests SET draft = ? WHERE id = 27', JSON.stringify({ key: 'demande', message: LOUIS_27, at: Date.now() }));
       if (q) console.log('[fix] message du devis 27', r ? 'prérempli' : `non prérempli (devis déjà enregistré : ${q.written}, brouillon : ${q.draft ? 'oui' : 'non'})`);
       this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:brouillon-27', ?)", JSON.stringify({ at: Date.now(), done: !!r }));
+    }
+    // once: Louis Trinquier never came to the workshop (« Déjà client » ticked by mistake): « vous
+    // revoir » becomes « vous accueillir » in his quote not sent yet (27 November 2026)
+    if (!this.one("SELECT value FROM settings WHERE key = 'fix:devis-27-revoir'")) {
+      const q = this.one("SELECT r.devis, r.draft FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.id = 27 AND lower(c.last) = 'trinquier'");
+      const fix = (t) => String(t || '').replace(/Au plaisir de vous revoir à l[’']atelier/g, 'Au plaisir de vous accueillir à l’atelier').replace(/,? et ravis? de vous retrouver/g, '');
+      const changed = [];
+      if (q) {
+        let d = null;
+        try {
+          d = q.devis ? JSON.parse(q.devis) : null;
+        } catch {}
+        if (d && !d.sent) {
+          const before = JSON.stringify(d);
+          for (const k of ['message', 'msgAuto']) if (typeof d[k] === 'string') d[k] = fix(d[k]);
+          if (JSON.stringify(d) !== before) {
+            this.run('UPDATE requests SET devis = ? WHERE id = 27', JSON.stringify(d));
+            changed.push('devis');
+          }
+        }
+        let g = null;
+        try {
+          g = q.draft ? JSON.parse(q.draft) : null;
+        } catch {}
+        if (g?.message && fix(g.message) !== g.message) {
+          this.run('UPDATE requests SET draft = ? WHERE id = 27', JSON.stringify({ ...g, message: fix(g.message) }));
+          changed.push('brouillon');
+        }
+        console.log('[fix] devis 27 « revoir »', changed.length ? `corrigé (${changed.join(', ')})` : `rien à corriger${d?.sent ? ' (déjà envoyé)' : ''}`);
+      }
+      this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:devis-27-revoir', ?)", JSON.stringify({ at: Date.now(), changed }));
     }
   }
 
@@ -1804,7 +1835,10 @@ export class Atelier {
         // a request made before the discussions: its message as the first one
         if (!messages.length) messages = [{ id: 0, at: r.at, dir: 'in', via: 'site', text: r.message, files: [] }];
         const link = r.link ? this.one('SELECT id, status, mode, due, total, date, time, expires FROM links WHERE id = ?', r.link) : null;
-        return { quote: this.ready(r), messages, link };
+        // already came to the workshop, as the file says (an appointment, another quote validated, a
+        // client since): « Déjà client » ticked on the form is not enough
+        const came = r.client_id ? this.one("SELECT (SELECT COUNT(*) FROM bookings WHERE client_id = c.id) + (SELECT COUNT(*) FROM requests WHERE client_id = c.id AND status = 'valide' AND id <> ?) + (c.client_since > 0) AS n FROM clients c WHERE c.id = ?", r.id, r.client_id)?.n || 0 : 0;
+        return { quote: { ...this.ready(r), came }, messages, link };
       }
       // the morning: the quotes newly « à relancer » (sent, no news for `remind` days), told once
       case 'quotes/remind-due': {

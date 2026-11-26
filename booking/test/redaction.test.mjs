@@ -104,7 +104,13 @@ test('what Claude writes from: the client’s words, the price of each line, the
   const d = { vehicle: r.vehicle, lines: g.lines, accept: true, remiseType: 'percent', remise: '', acompteType: 'percent', acompte: '', minutes: '' };
   const f = devisFacts(r, d, [{ dir: 'in', at: Date.now(), text: LOUIS }]);
   assert.equal(f.salutation, 'Bonjour Louis,');
-  assert.equal(f.client.nous_a_connus, 'Déjà client');
+  // « Déjà client » ticked, but no appointment nor quote validated in the file: never came
+  assert.equal(f.client.deja_venu_a_l_atelier, false);
+  assert.equal(f.client.nous_a_connus, undefined);
+  assert.equal(devisFacts({ ...r, source: 'Google, Déjà client' }, d, []).client.nous_a_connus, 'Google');
+  const known = devisFacts({ ...r, came: 2 }, d, []);
+  assert.equal(known.client.deja_venu_a_l_atelier, true);
+  assert.equal(known.client.nous_a_connus, 'Déjà client');
   assert.equal(f.vehicule, 'Audi A4 break B9.4 de 2020');
   assert.match(f.demande.message_du_client, /différentes teintes disponibles/);
   assert.equal(f.demande.moment_souhaite, 'Après-midi (13 h – 17 h)');
@@ -142,6 +148,8 @@ test('a request from the site: its message written for the client meanwhile, in 
   assert.match(c.headers['anthropic-beta'], /server-side-fallback-2026-07-01/);
   assert.equal(c.body.output_config.effort, 'medium');
   assert.match(c.body.system, /exactement un smiley/);
+  assert.match(c.body.system, /jamais venu à l’atelier, sauf si « deja_venu_a_l_atelier » est vrai/);
+  assert.match(c.body.messages[0].content, /"deja_venu_a_l_atelier": false/);
   assert.match(c.body.system, /\*\*deux astérisques\*\*/);
   assert.match(c.body.messages[0].content, /"salutation": "Bonjour Louis,"/);
   assert.match(c.body.messages[0].content, /différentes teintes disponibles/);
@@ -181,6 +189,11 @@ test('a request from the site: its message written for the client meanwhile, in 
   p = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
   assert.equal(textarea(p), m);
 
+  // « Voir avant l’envoi »: the e-mail in bold, as the client gets it (no stars)
+  const pv = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
+  const mail = pv.slice(pv.indexOf('mailprev__body'), pv.indexOf('mailprev__file'));
+  assert.match(mail, /<strong>330 €<\/strong>/);
+  assert.doesNotMatch(mail, /\*\*/);
   // « Rédiger le message pour moi »: a new one, whatever is kept
   const g = formOf(p);
   g.set('action', 'message');
