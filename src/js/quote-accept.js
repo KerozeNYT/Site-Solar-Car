@@ -179,22 +179,57 @@ export function startQuoteAccept(box) {
         ? `Une journée de travail ou plus (${workLabel(info.minutes)}) : vous déposez le véhicule à 8 h le matin. Touchez un jour libre du calendrier : la restitution s’affiche, et le créneau vous est réservé pendant le paiement.`
         : 'Touchez un jour libre du calendrier, puis une heure d’arrivée : le créneau vous est réservé pendant le paiement.';
 
+    // the months already asked for, kept a few minutes (the slot is checked again when booked);
+    // the next two asked for in advance, so that turning a page shows its free days at once
+    const months = new Map();
+    const KEEP = 3 * 60000;
+    const monthSlots = (m) => {
+      const had = months.get(m);
+      if (had && Date.now() - had.at < KEEP) return had;
+      const [y, mo] = m.split('-').map(Number);
+      const inMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      const from = `${m}-01` < first ? first : `${m}-01`;
+      const entry = { at: Date.now(), data: null };
+      entry.promise = fetch(`${api}/api/devis/creneaux?n=${n}&t=${t}&from=${from}&days=${inMonth - Number(from.slice(8)) + 1}`)
+        .then((res) => res.json())
+        .then((j) => {
+          if (!j.ok) throw new Error(j.error);
+          entry.data = Object.fromEntries((j.slots || []).filter((d) => d.times?.length).map((d) => [d.date, d]));
+          return entry.data;
+        })
+        .catch((err) => {
+          if (months.get(m) === entry) months.delete(m);
+          throw err;
+        });
+      months.set(m, entry);
+      return entry;
+    };
+    const prefetch = (m) => {
+      let chain = Promise.resolve();
+      for (let i = 0, x = m; i < 2; i++) {
+        x = nextMonth(x);
+        if (x > last.slice(0, 7)) break;
+        const k = x;
+        chain = chain.then(() => monthSlots(k).promise.catch(() => {}));
+      }
+    };
+
     const load = async (m, advance) => {
       month = m;
       const id = ++request;
       const [y, mo] = m.split('-').map(Number);
-      const inMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-      const from = `${m}-01` < first ? first : `${m}-01`;
       $('[data-cal-month]').textContent = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 15)));
-      monthData = {};
-      render();
-      status.textContent = 'Recherche des créneaux libres…';
+      const entry = monthSlots(m);
+      // already there: drawn at once, no « Recherche… » in between
+      if (!entry.data) {
+        monthData = {};
+        render();
+        status.textContent = 'Recherche des créneaux libres…';
+      }
       try {
-        const res = await fetch(`${api}/api/devis/creneaux?n=${n}&t=${t}&from=${from}&days=${inMonth - Number(from.slice(8)) + 1}`);
-        const j = await res.json();
-        if (!j.ok) throw new Error(j.error);
+        const data = entry.data || (await entry.promise);
         if (id !== request) return;
-        monthData = Object.fromEntries((j.slots || []).filter((d) => d.times?.length).map((d) => [d.date, d]));
+        monthData = data;
       } catch (err) {
         if (id !== request) return;
         status.textContent = err.message || 'Les créneaux n’ont pas pu être chargés : réessayez, ou appelez-nous.';
@@ -205,6 +240,7 @@ export function startQuoteAccept(box) {
       if (advance && !days.length && m < last.slice(0, 7)) return load(nextMonth(m), true);
       render();
       status.textContent = days.length ? `${days.length} jour${days.length > 1 ? 's' : ''} avec des créneaux libres ce mois-ci. Les jours grisés sont complets ou fermés.` : 'Aucun créneau libre ce mois-ci : voyez le mois suivant, ou appelez-nous.';
+      prefetch(m);
     };
 
     function render() {
@@ -288,6 +324,11 @@ export function startQuoteAccept(box) {
       try {
         const res = await fetch(`${api}/api/devis/reserver`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ n: Number(n), t, date: chosen.date, time: chosen.time, consent: { terms: true, early: !early.hidden && earlyBox.checked } }) });
         const j = await res.json();
+        if (j.taken) {
+          // taken meanwhile: that month asked for again, without the slot
+          months.delete(chosen.date.slice(0, 7));
+          load(chosen.date.slice(0, 7), false);
+        }
         if (!j.ok || !j.url) throw new Error(j.error || 'La réservation n’a pas abouti.');
         location.href = j.url;
       } catch (err) {

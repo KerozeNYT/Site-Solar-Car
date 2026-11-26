@@ -7,6 +7,17 @@
 - Réécrit quand les prestations changent (tant qu’il n’a pas été touché) ; « Rédiger le message pour moi » en donne un nouveau.
 - Jamais envoyé seul ; un message dont les prix ont changé depuis n’est pas envoyé tel quel. Sans clé (secret `ANTHROPIC_API_KEY`) ou en cas de panne : le message écrit depuis les lignes, comme avant.
 - Demande n°27 (Louis Trinquier, Audi A4 break) : son message est déjà prérempli.
+## 26 novembre 2026 — Search Console : 4 anciennes adresses redirigées
+
+- Relevé du 26 novembre (rapport du 23) : 56 pages indexées, les 53 pages importantes du plan du site toutes « sur Google ».
+- Quatre adresses de l’ancien site renvoyaient une erreur 404 : elles mènent maintenant à la bonne page (redirection 301, qui transmet leur ancienneté) : /covering et /stickage-publicitaire → covering et déchromage ; /eclairage-d-ambiance-interieur et /changement-tissus-ciel-de-toit → ciel étoilé.
+- « Exclue par la balise noindex » : seulement l’espace atelier (atelier.solarcar37.fr), privé, volontairement exclu. Rien à corriger.
+- Les autres 404 (/cdn-cgi/l/email-protection, « /* ») et les adresses « bloquées par robots.txt » (/design/, ancienne /mentions-legales) sont normales ou anciennes : elles sortiront seules du rapport.
+
+## 26 novembre 2026 — Calendrier : changer de mois sans attendre
+
+- Réservation en ligne et page du devis : les deux mois suivants sont chargés en avance, pendant que le client regarde le mois affiché. En passant de décembre à janvier, les jours libres apparaissent tout de suite (moins d’un dixième de seconde au lieu d’environ une seconde).
+- Un mois déjà vu se réaffiche aussitôt (gardé 3 minutes) ; le créneau est de toute façon revérifié au moment de réserver, et s’il vient d’être pris, le mois est rechargé sans lui.
 
 ## 26 novembre 2026 — Choisir son créneau dans un calendrier
 
