@@ -46,7 +46,8 @@ import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
 import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
-import { draftOn, writeDraft } from './redaction.js';
+import { draftOn, writeDraft, checkDraftKey } from './redaction.js';
+import { withKeys, keysState, saveKey, abbyMe } from './abby.js';
 
 const COOKIE = 'sc37_atelier';
 const SESSION_DAYS = 30;
@@ -227,7 +228,7 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
-const UNDER_PLUS = new Set(['/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set(['/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -436,6 +437,8 @@ export async function atelier(req, env, url, now) {
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
   const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre|relance|refaire))?$/);
+  // (the keys of Claude and Abby pasted in « Connexions »: for the quotes written here)
+  if (dm && dm[2]) env = await withKeys(env);
   // (a discussion opened: read, then counted, in one journey; else the count came with the session)
   if (dm && req.method === 'GET' && !dm[2]) url.badge = (await Promise.all([db(env, 'quote/seen', { id: Number(dm[1]) }), db(env, 'quotes/badge')]))[1].n;
   else if (req.method === 'GET') url.badge = tab?.n ?? (await db(env, 'quotes/badge')).n;
@@ -554,6 +557,15 @@ export async function atelier(req, env, url, now) {
   if (fm && req.method === 'GET') return fileGet(env, Number(fm[1]));
   if (path === '/atelier' && req.method === 'GET') return home(env, url, now);
   if (path === '/atelier/plus' && req.method === 'GET') return morePage(env, url, now);
+  // the services the space works with (Abby, Claude): their keys pasted here, checked
+  if (path === '/atelier/connexions' && req.method === 'GET') return connexionsPage(await withKeys(env), url, now);
+  if (path === '/atelier/connexions' && req.method === 'POST') {
+    const f = await req.formData();
+    const name = String(f.get('service') || '');
+    const r = await saveKey(env, name, f.get('retirer') ? '' : f.get('cle'), now);
+    if (!r.ok) return back(`/atelier/connexions#${name}`, { err: r.error });
+    return back(`/atelier/connexions#${name}`, { ok: f.get('retirer') ? 'Clé retirée.' : 'Clé enregistrée : elle est testée ci-dessous.' });
+  }
   // who is signed in, where from; the sign-in attempts; « Déconnecter »
   if (path === '/atelier/securite' && req.method === 'GET') return securityPage(env, url, now, device);
   if (path === '/atelier/securite' && req.method === 'POST') {
@@ -1332,6 +1344,7 @@ async function draftFor(env, r, d, messages, opts = {}) {
 /** a request just arrived from the site: its message written for the client in the background,
  *  ready when the workshop opens the quote (booking/worker.js, /api/demande) */
 export async function prepareDraft(env, id) {
+  env = await withKeys(env);
   if (!draftOn(env)) return { ok: false };
   const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
   if (!r || jsonOf(r.draft, null)?.message) return { ok: false };
@@ -2106,6 +2119,33 @@ ${r.fails ? `<p class="msg ${r.fails >= 10 ? 'msg--err' : 'msg--warn'}">${ico('b
   return page('Sécurité', '/atelier/securite', body, url, { now });
 }
 
+/** « Connexions » (27 November 2026): the keys of Abby (the quotes and invoices) and of Claude (the
+ *  messages of the quotes), pasted here and kept in the workshop's database, never shown again (only
+ *  their end); each one tried at once: Abby says which company the key opens, its SIRET compared */
+async function connexionsPage(env, url, now) {
+  const st = await keysState(env);
+  const [me, claude] = await Promise.all([env.ABBY_API_KEY ? abbyMe(env) : null, env.ANTHROPIC_API_KEY ? checkDraftKey(env) : null]);
+  const ours = String(B.siret || '').replace(/\s/g, '');
+  const where = (k) => (k ? `<p class="dim" style="margin:0 0 10px">Clé enregistrée ${k.from === 'cloudflare' ? 'dans Cloudflare' : 'ici'}, finissant par <b>…${esc(k.end)}</b>${k.at ? `, le ${esc(dateOf(k.at))}` : ''}.</p>` : '');
+  const form = (name, label, placeholder, k) => `<form method="post" action="/atelier/connexions" class="keyform"><input type="hidden" name="service" value="${name}"><label for="k-${name}">${k ? 'Remplacer la clé' : label}</label><input id="k-${name}" name="cle" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-noemoji placeholder="${esc(placeholder)}" required><div class="btns"><button>${ico('check')} Enregistrer la clé</button></div></form>${k?.from === 'atelier' ? `<form method="post" action="/atelier/connexions" class="inline"><input type="hidden" name="service" value="${name}"><input type="hidden" name="retirer" value="1"><button class="ghost small" data-confirm="Retirer cette clé ?">Retirer la clé</button></form>` : ''}`;
+  const EI = { ACTIVE: 'active', PENDING: 'en cours', AWAITING_SIE: 'en attente de l’administration', INACTIVE: 'inactive', REVOKED: 'révoquée' };
+  const abbyState = !me
+    ? '<p class="msg">Pas encore de clé : dans Abby, Paramètres &gt; Intégrations &gt; créer une clé (formule Plus), puis collez-la ici.</p>'
+    : !me.ok
+      ? `<p class="msg msg--err" role="alert">${esc(me.error)}</p>`
+      : `<p class="msg msg--ok" role="status">${ico('check')}Connecté à Abby : <b>${esc(me.company.name || 'votre compte')}</b>${me.company.siret ? `, SIRET ${esc(me.company.siret.replace(/(\d{3})(\d{3})(\d{3})(\d{5})/, '$1 $2 $3 $4'))}` : ''}${me.user ? `, compte de ${esc(me.user)}` : ''}.</p>${me.company.siret && ours && me.company.siret !== ours ? `<p class="msg msg--err" role="alert">Ce SIRET n’est pas celui de l’atelier (${esc(B.siret)}, imprimé sur vos devis). Vérifiez-le dans Abby (Paramètres &gt; Entreprise) avant de facturer : une facture au mauvais SIRET est une facture fausse.</p>` : ''}${me.company.test ? '<p class="msg msg--warn">Le compte Abby est en mode test.</p>' : ''}<p class="dim" style="margin:0 0 10px">Facturation électronique : ${me.einvoicing.directory ? `annuaire ${esc(EI[me.einvoicing.directory] || me.einvoicing.directory)}` : me.einvoicing.registration ? `inscription ${esc(EI[me.einvoicing.registration] || me.einvoicing.registration)}` : 'pas encore inscrite (dans Abby : Choisir ma plateforme agréée)'}.</p>`;
+  const claudeState = !claude
+    ? '<p class="msg">Pas encore de clé : sur console.anthropic.com, API Keys &gt; Create Key (avec un peu de crédit), puis collez-la ici. Sans elle, le message des devis est écrit depuis les lignes.</p>'
+    : claude.ok
+      ? `<p class="msg msg--ok" role="status">${ico('check')}Clé valable : les messages des devis sont écrits pour chaque client.</p>`
+      : `<p class="msg msg--err" role="alert">${esc(claude.error)}</p>`;
+  const body = `<a class="crumb" href="/atelier/plus">${ico('back')} Plus d’outils</a><h1><em>Connexions</em></h1><p class="lead">Les clés des services de l’atelier. Collées ici, elles sont gardées dans la base de l’atelier et ne s’affichent plus jamais (seulement leurs 4 derniers caractères).</p>
+<section class="card" id="abby"><h2>${ico('doc')} Abby · devis et factures</h2>${where(st.abby)}${abbyState}${st.abby?.from === 'cloudflare' ? '' : form('abby', 'Clé API Abby', 'Collez la clé créée dans Abby', st.abby)}</section>
+<section class="card" id="anthropic"><h2>${ico('chat')} Claude · messages des devis</h2>${where(st.anthropic)}${claudeState}${st.anthropic?.from === 'cloudflare' ? '' : form('anthropic', 'Clé API Claude (Anthropic)', 'sk-ant-…', st.anthropic)}</section>
+<p class="hint">Une clé collée ici ne passe que par la connexion sécurisée de l’atelier. Ne l’envoyez jamais par e-mail ni par message.</p>`;
+  return page('Connexions', '/atelier/connexions', body, url, { now });
+}
+
 async function morePage(env, url, now) {
   const [{ delays: d }, keys, { subs }] = await Promise.all([db(env, 'quotes/delays', { now }), vapidKeys(env), db(env, 'push/list')]);
   const tile = (href, icon, title, text) => `<a class="tile" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><span>${esc(text)}</span></span></a>`;
@@ -2129,6 +2169,7 @@ ${group('Visibilité', [
 ])}
 ${group('Outils', [
   tile('/atelier/agenda', 'cal', 'Agenda', 'La semaine et le mois en couleurs'),
+  tile('/atelier/connexions', 'gear', 'Connexions', 'Abby (devis et factures), Claude (messages des devis)'),
   tile('/atelier/securite', 'bolt', 'Sécurité', 'Appareils connectés, tentatives de connexion, alertes'),
   tile('/atelier/ecran', 'screen', 'Tableau de bord', 'La journée d’un coup d’œil, sur l’écran du bureau'),
   tile('/atelier/clients.csv', 'download', 'Exporter les clients', 'Un fichier pour Excel'),

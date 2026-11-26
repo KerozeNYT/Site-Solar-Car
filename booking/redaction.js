@@ -99,3 +99,18 @@ export async function writeDraft(env, facts, opts = {}) {
     return null;
   }
 }
+
+/** the key works (a free call: the model's card): { ok } or { ok: false, error } */
+export async function checkDraftKey(env, opts = {}) {
+  if (!draftOn(env)) return { ok: false, error: 'Pas de clé Claude.' };
+  const client = new Anthropic({ apiKey: String(env.ANTHROPIC_API_KEY).trim(), authToken: null, baseURL: 'https://api.anthropic.com', timeout: 15000, maxRetries: 0, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
+  try {
+    await client.models.retrieve(DRAFT_MODEL);
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) return { ok: false, error: 'Anthropic refuse cette clé.' };
+    if (err instanceof Anthropic.PermissionDeniedError) return { ok: false, error: 'Cette clé n’a pas accès au modèle (crédit ou droits).' };
+    if (err instanceof Anthropic.APIError) return { ok: false, error: `Anthropic a répondu ${err.status}.` };
+    return { ok: false, error: 'Anthropic injoignable.' };
+  }
+}
