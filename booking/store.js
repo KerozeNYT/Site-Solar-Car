@@ -22,6 +22,8 @@
  * Each call is one request to the object, run on its own: a code checked and used, a client found
  * or added, can never be done twice at the same time.
  */
+import { listAllEvents, spanOf, versionOf } from './google.js';
+import { CAL_BACK, CAL_AHEAD } from './calendar-span.js';
 import { flagsOf, mover, reopen, give, receive } from './move.js';
 import { bookingRules as R, referralCode, howHeardText, CANALS, quoteDeposit } from '../content/booking.js';
 import { promoSeeds, bannerSeeds } from '../content/promos.js';
@@ -151,7 +153,7 @@ async function call(env, path, body) {
 // journey to the database, in their order, each with its own answer or error (26 November 2026:
 // a journey is 17 to 95 ms, a page made several). The ones handled apart by the database (files,
 // forms with photos, e-mails: Atelier.handle) always travel alone.
-const ALONE = /^(quote\/(submit|reply|accept)|mail\/in|rdv\/file|pro\/logo|file\/raw|clients\/import\/parse|where|move\/|batch)/;
+const ALONE = /^(quote\/(submit|reply|accept)|mail\/in|rdv\/file|pro\/logo|file\/raw|clients\/import\/parse|where|move\/|batch|cal\/refresh)/;
 const waiting = new WeakMap();
 export function db(env, path, body = {}) {
   if (ALONE.test(path) || !env || typeof env !== 'object') return call(env, path, body);
@@ -346,6 +348,12 @@ export class Atelier {
     } catch {}
     x(`CREATE TABLE IF NOT EXISTS promos (code TEXT PRIMARY KEY, label TEXT NOT NULL DEFAULT '', percent REAL NOT NULL DEFAULT 0, amount REAL NOT NULL DEFAULT 0, services TEXT NOT NULL DEFAULT '', max_uses INTEGER NOT NULL DEFAULT 0, uses INTEGER NOT NULL DEFAULT 0, starts INTEGER NOT NULL, expires INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`);
     x('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    // the workshop's agenda kept here (booking/calendar-cache.js, 26 November 2026): an event of
+    // Google Calendar a row, its instants (t0, t1), its version; wrote: written by the space after
+    // the last listing; gone: deleted by the space (kept a moment, so that an older listing does not
+    // bring it back)
+    x("CREATE TABLE IF NOT EXISTS cal_events (id TEXT PRIMARY KEY, t0 INTEGER NOT NULL, t1 INTEGER NOT NULL, etag TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT '', wrote INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0)");
+    x('CREATE INDEX IF NOT EXISTS cal_events_t0 ON cal_events (t0)');
     x(`CREATE TABLE IF NOT EXISTS banners (id TEXT PRIMARY KEY, theme TEXT NOT NULL DEFAULT 'classique', title TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, cta TEXT NOT NULL DEFAULT 'Réserver', code TEXT NOT NULL DEFAULT '', starts INTEGER NOT NULL, expires INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`);
     x(`CREATE TABLE IF NOT EXISTS clients (id INTEGER PRIMARY KEY AUTOINCREMENT, first TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', vehicles TEXT NOT NULL DEFAULT '', plate TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', origin TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, last_seen INTEGER NOT NULL)`);
     x('CREATE INDEX IF NOT EXISTS clients_email ON clients (email)');
@@ -515,6 +523,67 @@ export class Atelier {
   }
   run(q, ...b) {
     this.sql.exec(q, ...b);
+  }
+  /** the window listed from Google given to the copy (booking/calendar-cache.js): only what changed
+   *  is written; what the space wrote after the listing (wrote, gone) is newer and stays as it is */
+  calApply(b, now) {
+    const listed = Number(b.listed) || now;
+    const from = Number(b.from) || 0;
+    const to = Number(b.to) || 0;
+    // (every event compared each time: what Google says of the whole list is not relied upon)
+    const have = new Map(this.all('SELECT id, etag, wrote, gone FROM cal_events').map((r) => [r.id, r]));
+    const seen = new Set();
+    let put = 0;
+    let removed = 0;
+    for (const e of Array.isArray(b.events) ? b.events : []) {
+      const id = clip(e.id, 300);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const row = have.get(id);
+      if (row && (row.wrote > listed || row.gone > listed)) continue;
+      if (row && row.etag === String(e.etag || '') && !row.gone && !row.wrote) continue;
+      this.run(
+        'INSERT INTO cal_events (id, t0, t1, etag, pos, data, wrote, gone) VALUES (?, ?, ?, ?, ?, ?, 0, 0) ON CONFLICT (id) DO UPDATE SET t0 = excluded.t0, t1 = excluded.t1, etag = excluded.etag, pos = excluded.pos, data = excluded.data, wrote = 0, gone = 0',
+        id,
+        Number(e.t0) || 0,
+        Number(e.t1) || 0,
+        String(e.etag || ''),
+        Number(e.pos) || 0,
+        typeof e.data === 'string' ? e.data : JSON.stringify(e.event || {})
+      );
+      put++;
+    }
+    for (const [id, row] of have) {
+      if (seen.has(id) || row.wrote > listed) continue;
+      this.run('DELETE FROM cal_events WHERE id = ?', id);
+      if (!row.gone) removed++;
+    }
+    this.set('cal:sync', { at: Number(b.now) || now, from, to, etag: String(b.etag || '') });
+    if (put + removed) this.set('cal:rev', now);
+    return { ok: true, put, removed, n: seen.size };
+  }
+  /** the copy refreshed from here (the minute's cron only wakes this database up: the listing and
+   *  its reading cost the worker nothing, whose time is short on the free plan) */
+  async calRefresh(b) {
+    const env = this.env;
+    if (!env.CALENDAR_WRITE || !env.GOOGLE_SERVICE_ACCOUNT || env.CAL_CACHE === 'off') return { off: true };
+    // (Google's token kept in this instance's memory: not asked of this database through itself)
+    const g = new Proxy(env, { get: (t, k) => (k === 'ATELIER' ? undefined : t[k]) });
+    const now = Number(b.now) || Date.now();
+    const today = utcToZoned(now, R.timeZone).date;
+    const from = zonedToUtc(addDays(today, -CAL_BACK), '00:00', R.timeZone);
+    const to = zonedToUtc(addDays(today, CAL_AHEAD), '00:00', R.timeZone);
+    const listed = Date.now();
+    const r = await listAllEvents(g, env.CALENDAR_WRITE, from, to);
+    // a listing cut short is never taken (the events beyond it would look deleted)
+    if (!r.complete) return { ok: false, why: 'listing incomplete' };
+    const events = [];
+    r.items.forEach((e, pos) => {
+      if (!e?.id) return;
+      const [t0, t1] = spanOf(e, R.timeZone);
+      if (Number.isFinite(t0)) events.push({ id: e.id, t0, t1, etag: versionOf(e), pos, event: e });
+    });
+    return this.calApply({ from, to, listed, now: Date.now(), etag: r.etag, events }, Date.now());
   }
   setting(key, fallback = null) {
     const r = this.one('SELECT value FROM settings WHERE key = ?', key);
@@ -1023,6 +1092,8 @@ export class Atelier {
       return f ? new Response(f.data, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name) } }) : new Response('not found', { status: 404 });
     }
     const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+    // the agenda's copy refreshed from Google (booking/calendar-cache.js)
+    if (path === 'cal/refresh') return Response.json(await this.calRefresh(b).catch((err) => ({ ok: false, error: String(err.message || err).slice(0, 200) })));
     // several requests in one journey (store.js db): each answered in its turn, { v } or { e }
     if (path === 'batch') {
       const out = [];
@@ -1723,7 +1794,7 @@ export class Atelier {
           now,
           remind * DAY
         );
-        const v = this.one(`SELECT (SELECT COALESCE(MAX(id), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(id), 0) FROM messages) || '.' || (SELECT COUNT(*) FROM requests) || '.' || (SELECT COUNT(*) FROM bookings) || '.' || (SELECT COALESCE(SUM(unread), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(status_at), 0) FROM requests) || '.' || (SELECT COUNT(*) FROM clients) || '.' || (SELECT COUNT(*) FROM links) || '.' || (SELECT COUNT(*) FROM links WHERE status = 'attente') AS v`).v;
+        const v = this.one(`SELECT (SELECT COALESCE(MAX(id), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(id), 0) FROM messages) || '.' || (SELECT COUNT(*) FROM requests) || '.' || (SELECT COUNT(*) FROM bookings) || '.' || (SELECT COALESCE(SUM(unread), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(status_at), 0) FROM requests) || '.' || (SELECT COUNT(*) FROM clients) || '.' || (SELECT COUNT(*) FROM links) || '.' || (SELECT COUNT(*) FROM links WHERE status = 'attente') || '.' || COALESCE((SELECT value FROM settings WHERE key = 'cal:rev'), '') AS v`).v;
         return {
           v,
           closed,
@@ -1830,6 +1901,48 @@ export class Atelier {
         return { ok: true, removed, booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', row.session) };
       }
       // a deposit paid for the services added (Stripe, booking/worker.js): added once to what is paid
+      // ------------------------------------------------ the agenda kept here (booking/calendar-cache.js)
+      // the window listed from Google: only what changed is written; what the space wrote after the
+      // listing (wrote, gone) is newer and stays as it is
+      case 'cal/sync':
+        return this.calApply(b, now);
+      // the events between two instants, when the copy covers them and is fresh ({ miss } otherwise)
+      case 'cal/list': {
+        const meta = this.setting('cal:sync');
+        const from = Number(b.from) || 0;
+        const to = Number(b.to) || 0;
+        if (!meta) return { miss: 'aucune copie' };
+        if (now - meta.at > (Number(b.fresh) || 5 * 60000)) return { miss: 'copie ancienne' };
+        if (from < meta.from || to > meta.to) return { miss: 'hors de la copie' };
+        return { items: this.all('SELECT data FROM cal_events WHERE gone = 0 AND t0 < ? AND (t1 > ? OR (t1 = t0 AND t0 >= ?)) ORDER BY t0, pos, id', to, from, from).map((r) => JSON.parse(r.data)) };
+      }
+      // an event written by the space (insert, change): in the copy at once
+      case 'cal/put': {
+        if (!this.setting('cal:sync')) return { ok: false, why: 'aucune copie' };
+        const e = b.event || {};
+        const id = clip(e.id, 300);
+        if (!id) return { ok: false };
+        this.run(
+          'INSERT INTO cal_events (id, t0, t1, etag, pos, data, wrote, gone) VALUES (?, ?, ?, ?, 1000000, ?, ?, 0) ON CONFLICT (id) DO UPDATE SET t0 = excluded.t0, t1 = excluded.t1, etag = excluded.etag, data = excluded.data, wrote = excluded.wrote, gone = 0',
+          id,
+          Number(b.t0) || 0,
+          Number(b.t1) || 0,
+          String(b.etag || ''),
+          JSON.stringify(e),
+          now
+        );
+        this.set('cal:rev', now);
+        return { ok: true };
+      }
+      // an event deleted by the space: gone from the copy at once
+      case 'cal/gone': {
+        if (!this.setting('cal:sync')) return { ok: false, why: 'aucune copie' };
+        const id = clip(b.id, 300);
+        if (!id) return { ok: false };
+        this.run("INSERT INTO cal_events (id, t0, t1, gone) VALUES (?, 0, 0, ?) ON CONFLICT (id) DO UPDATE SET gone = excluded.gone, wrote = 0", id, now);
+        this.set('cal:rev', now);
+        return { ok: true };
+      }
       case 'booking/payment':
         return this.addPayment(b.session, Number(b.amount) || 0, String(b.ref ?? ''), b.how, now);
       // a payment by hand taken back (entered by mistake, counted twice): what is paid follows

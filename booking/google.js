@@ -5,6 +5,7 @@
  *   env.GOOGLE_SERVICE_ACCOUNT: the JSON key of the service account (secret)
  */
 import { db } from './store.js';
+import { zonedToUtc } from './schedule.js';
 
 const API = 'https://www.googleapis.com/calendar/v3';
 const SCOPE = 'https://www.googleapis.com/auth/calendar';
@@ -91,10 +92,58 @@ async function call(env, method, path, body) {
     headers: { authorization: `Bearer ${await accessToken(env)}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (res.status === 204) return null;
-  const j = await res.json().catch(() => null);
+  const j = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new Error(`google ${method} ${path.split('?')[0]} ${res.status} ${j?.error?.message || ''}`);
+  if (method !== 'GET') await mirror(env, method, path, j);
   return j;
+}
+
+// ---------------------------------------------------------------- the agenda kept in the database
+// (booking/calendar-cache.js) Every event written to the workshop's calendar from here — a note, a
+// booking, its blocks, a move, a deletion — is written to the copy kept in the database at once,
+// so that the pages read from the copy show it straight away.
+
+/** the instants an event covers [start, end] (an all-day event: its days, in the workshop's time) */
+export function spanOf(e, timeZone = 'Europe/Paris') {
+  const at = (t) => (t?.dateTime ? Date.parse(t.dateTime) : t?.date ? zonedToUtc(t.date, '00:00', timeZone) : NaN);
+  const a = at(e?.start);
+  const z = at(e?.end);
+  return [a, Number.isFinite(z) ? Math.max(a, z) : a];
+}
+/** the version of an event (Google's etag; else its whole text, folded) */
+export function versionOf(e) {
+  if (e?.etag) return e.etag;
+  let h = 5381;
+  const t = JSON.stringify(e);
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return `h${(h >>> 0).toString(36)}`;
+}
+async function mirror(env, method, path, j) {
+  const m = path.match(/^\/calendars\/([^/?]+)\/events(?:\/([^/?]+))?(?:\?|$)/);
+  if (!m || !env.ATELIER || !env.CALENDAR_WRITE || env.CAL_CACHE === 'off' || decodeURIComponent(m[1]) !== env.CALENDAR_WRITE) return;
+  const id = m[2] ? decodeURIComponent(m[2]) : '';
+  if (['quickAdd', 'import', 'watch'].includes(id)) return;
+  const now = Date.now();
+  const gone = method === 'DELETE' || j?.status === 'cancelled';
+  const ev = !gone && j?.id && (j.start?.dateTime || j.start?.date) ? j : null;
+  if (!gone && !ev) return;
+  const [t0, t1] = ev ? spanOf(ev) : [0, 0];
+  await db(env, gone ? 'cal/gone' : 'cal/put', gone ? { id: id || j?.id, now } : { event: ev, t0, t1, etag: versionOf(ev), now }).catch((err) => console.error('[agenda] copie', err.message));
+}
+
+/** every event of a calendar between two instants, all the pages of the answer: { items, complete } */
+export async function listAllEvents(env, calendar, fromMs, toMs, maxPages = 8) {
+  const items = [];
+  let token = '';
+  let list = null;
+  for (let n = 0; n < maxPages; n++) {
+    const q = new URLSearchParams({ timeMin: new Date(fromMs).toISOString(), timeMax: new Date(toMs).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250', ...(token ? { pageToken: token } : {}) });
+    list = await call(env, 'GET', `/calendars/${enc(calendar)}/events?${q}`);
+    items.push(...(list?.items || []));
+    token = list?.nextPageToken || '';
+    if (!token) return { items, complete: true, etag: list?.etag || '' };
+  }
+  return { items, complete: false, etag: '' };
 }
 
 /** busy intervals [[startMs, endMs]] of several calendars between two instants */

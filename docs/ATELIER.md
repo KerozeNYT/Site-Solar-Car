@@ -83,6 +83,18 @@ Instrument Serif, des chiffres qui défilent à l'ouverture.
   chaque image d'un défilement. Seuls la barre du haut, le dock, les menus et les toasts en gardent.
 - **Base de données** : les lectures demandées ensemble (`Promise.all`) partent en un seul voyage
   (`db()` de `booking/store.js`, route `batch`).
+- **L'agenda gardé dans la base** (`booking/calendar-cache.js`, 26 novembre 2026) : l'accueil, le
+  tableau de bord, les rendez-vous et l'agenda lisent une copie de Google Agenda gardée dans la
+  base (20 ms) au lieu de demander Google à chaque page (300 à 400 ms). La copie est refaite chaque
+  minute par la base elle-même (la tâche de chaque minute la réveille : `cal/refresh`, la liste de
+  Google lue et comparée là-bas, rien de lourd pour le serveur dont le temps est compté sur l'offre
+  gratuite) : un changement fait directement dans Google Agenda apparaît en moins d'une minute, et
+  les écrans ouverts se redessinent. Ce que l'espace écrit dans l'agenda (note, RDV, blocs,
+  déplacement, suppression) est écrit dans la copie au même moment (`mirror` de
+  `booking/google.js`) : visible tout de suite. Copie : 40 jours en arrière, 200 en avant ; un jour
+  hors de la copie, ou une copie de plus de 5 minutes, et la page demande Google comme avant. Les
+  créneaux libres (réservation en ligne, Nouveau RDV) sont toujours demandés à Google. Coupure :
+  `CAL_CACHE = "off"`.
 - **Où tourne la base** : à Francfort depuis le 26 novembre 2026 (instance « eu » : gardée dans
   l'Union européenne, 17 ms de Paris ; `ATELIER_BASE = "eu"` dans `booking/wrangler.toml`). La
   première instance, créée à Ashburn (États-Unis, 95 ms), est gardée telle quelle : elle répond

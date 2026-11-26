@@ -62,6 +62,7 @@ import { statsPage } from './stats-page.js';
 import { sendMonthly, monthRoute } from './stats-report.js';
 import { ficheRoute, runFiche, FICHE_CRON } from './fiche-google.js';
 import { db, referralFor, checkCode, redeemReferral, atelierFetch, atelierStub } from './store.js';
+import { calendarSync } from './calendar-cache.js';
 import { atelier, monthlyBackup } from './atelier.js';
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
@@ -1655,6 +1656,8 @@ export default {
       if (!env.ATELIER) return;
       const t = controller.scheduledTime;
       ctx.waitUntil(gmailSync(env, t, { force: true, maxOpen: 4 }).then((r) => r.imported && console.log('[gmail] minute', JSON.stringify(r))).catch((err) => console.error('[gmail] minute', err)));
+      // the agenda's copy in the database (booking/calendar-cache.js)
+      ctx.waitUntil(calendarSync(env, t).then((r) => (r.put || r.removed) && console.log('[agenda] minute', JSON.stringify(r))).catch((err) => console.error('[agenda] minute', err.message)));
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
       return;
     }

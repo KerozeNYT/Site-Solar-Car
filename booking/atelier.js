@@ -37,6 +37,7 @@ import { SLOTS, PER_DAY, FORMATS, STATUSES, CATEGORIES, IDEAS, TRENDS, SHOTS } f
 import { gmailReady, gmailState, gmailSync, consentUrl, callback as gmailCallback, disconnect as gmailDisconnect } from './gmail.js';
 import { bookedEvents, listEvents, insertEvent, getEvent, patchEvent, deleteEvent, driveFiles, serviceEmail } from './google.js';
 import { publishPhoto } from './fiche-google.js';
+import { calEvents } from './calendar-cache.js';
 import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount, instantPayout } from './stripe.js';
 import { sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer } from './mail.js';
 import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
@@ -1563,7 +1564,7 @@ async function fileGet(env, id) {
  *  held while a client pays, never an all-day event) */
 async function calendarBookings(env, from, to) {
   // (the calendar and the appointments of the file asked together: Google answers in 200 ms)
-  const [events, list] = await Promise.all([listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null), db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })]);
+  const [events, list] = await Promise.all([calEvents(env, dayStart(from), dayStart(addDays(to, 1))).catch(() => null), db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })]);
   if (!events) return null;
   const listed = list.bookings;
   const known = Object.fromEntries(listed.map((b) => [b.session, b]));
@@ -1680,7 +1681,7 @@ function apptRow(x, { withDate = true } = {}) {
  * when the calendar cannot be read.
  */
 async function agenda(env, from, to) {
-  const [events, list] = await Promise.all([listEvents(env, env.CALENDAR_WRITE, dayStart(from), dayStart(addDays(to, 1))).catch(() => null), db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })]);
+  const [events, list] = await Promise.all([calEvents(env, dayStart(from), dayStart(addDays(to, 1))).catch(() => null), db(env, 'bookings/list', { from: addDays(from, -62), to: addDays(to, 62), limit: 500 })]);
   if (!events) return null;
   const listed = list.bookings;
   const known = Object.fromEntries(listed.map((b) => [b.session, b]));
@@ -4010,7 +4011,7 @@ async function screenPage(env, url, now) {
   const tomorrow = nextWorkday(date);
   const [events, raw, list, cash, ahead, links] = await Promise.all([
     calendarBookings(env, date, date),
-    listEvents(env, env.CALENDAR_WRITE, dayStart(date), dayStart(addDays(date, 1))).catch(() => []),
+    calEvents(env, dayStart(date), dayStart(addDays(date, 1))).catch(() => []),
     db(env, 'quotes/list', { now }),
     db(env, 'day/cash', { from: dayStart(date), to: dayStart(addDays(date, 1)) }),
     calendarBookings(env, tomorrow, tomorrow),
