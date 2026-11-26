@@ -14,8 +14,10 @@ un cadeau change à un seul endroit.
 - **Valable 12 mois** à partir de l'achat, sur **toutes les prestations**, en **une ou plusieurs
   fois** (le solde reste sur la carte). Ni remboursable, ni échangeable contre de l'argent.
 - **Envoi** : l'acheteur la reçoit tout de suite par e-mail (à imprimer ou à transférer), ou la
-  fait envoyer au destinataire **le jour de son choix** (jusqu'à un an plus tard), vers 8 h. Il est
-  prévenu quand elle est arrivée.
+  fait envoyer au destinataire **le jour et à l'heure de son choix** (jusqu'à un an plus tard ;
+  8 h proposé par défaut, heure de Paris). Le serveur regarde chaque minute : la carte part à la
+  minute choisie, ou dès le paiement si c'est aujourd'hui à une heure déjà passée. Il est prévenu
+  quand elle est arrivée.
 - **Code** : `CADEAU-XXXX-XXXX`. Chaque carte a aussi sa page (`/carte-cadeau/voir/?c=…&t=…`, la
   clé `t` est secrète) : carte en 3D, solde, impression, « Réserver avec cette carte ».
 

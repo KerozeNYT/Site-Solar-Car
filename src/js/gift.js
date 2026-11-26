@@ -1,4 +1,4 @@
-import { giftCard, giftAmount } from '../../content/offers.js';
+import { giftCard, giftAmount, giftTime, giftTimeText } from '../../content/offers.js';
 import { mountCard, longDate, euros, siteBase, keep, copyText } from './card3d.js';
 
 /**
@@ -111,6 +111,7 @@ export function startGift(root) {
     const email = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     if (toThem && !email.test(val('toEmail'))) return fail('Indiquez l’e-mail du destinataire.', field('toEmail'));
     if (toThem && !(val('sendOn') >= today && val('sendOn') <= dateInput.max)) return fail('Choisissez le jour d’envoi : aujourd’hui ou plus tard.', dateInput);
+    if (toThem && !giftTime(val('sendTime'))) return fail('Choisissez l’heure d’envoi (par exemple 8:00 ou 19:30).', field('sendTime'));
     for (const n of ['firstName', 'lastName', 'email']) {
       const el = field(n);
       if (!el.value.trim() || !el.checkValidity()) return fail(`${el.labels[0].textContent.replace('*', '').trim()} : à compléter.`, el);
@@ -133,6 +134,7 @@ export function startGift(root) {
           message: val('message').slice(0, giftCard.messageMax),
           delivery: toThem ? 'destinataire' : 'moi',
           sendOn: toThem ? val('sendOn') : today,
+          sendTime: toThem ? giftTime(val('sendTime')) : '',
           consent: { terms: true },
           back: location.origin + location.pathname,
         }),
@@ -231,7 +233,7 @@ export async function startGiftDone(root) {
     c.delivery === 'destinataire'
       ? c.sent
         ? `Elle vient de partir par e-mail à ${c.toEmail}. Vous en avez une copie dans votre boîte e-mail, avec le reçu.`
-        : `Elle partira par e-mail à ${c.toEmail} le ${dayText(c.sendOn)}, vers 8 h. En attendant, vous en avez une copie dans votre boîte e-mail, avec le reçu.`
+        : `Elle partira par e-mail à ${c.toEmail} le ${dayText(c.sendOn)} à ${giftTimeText(c.sendTime)}. En attendant, vous en avez une copie dans votre boîte e-mail, avec le reçu.`
       : 'Imprimez-la ou transférez l’e-mail : le destinataire n’a plus qu’à réserver avec le code, en ligne ou à l’atelier.';
   if (c.viewUrl) $('[data-done-view]').href = c.viewUrl;
   else $('[data-done-view]').hidden = true;

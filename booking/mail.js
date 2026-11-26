@@ -10,7 +10,7 @@
 import { business as B } from '../content/site.js';
 import { bookingRules as R, formatDuration, discountLines, CANALS, canalLead, depositName } from '../content/booking.js';
 import { vatNote } from '../content/pricing.js';
-import { premium as P } from '../content/offers.js';
+import { premium as P, giftTimeText } from '../content/offers.js';
 
 const euros = (n) => `${n.toFixed(2).replace('.', ',').replace(',00', '')} €`;
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -689,14 +689,14 @@ export async function sendGiftBuyer(env, g, card) {
     html: luxShell(
       later ? 'Votre cadeau est prêt' : 'Merci pour ce beau cadeau',
       `${lp(`Bonjour ${esc(g.buyer_first)},`)}
-${lp(later ? `merci d’avoir choisi ${esc(B.name)} pour faire plaisir. Votre carte cadeau partira par e-mail à <b>${esc(to)}</b> (${esc(maskAddress(g.to_email))}) le <b>${esc(longDay(g.send_on))}</b>, vers 8 h. Vous recevrez un petit mot dès qu’elle sera arrivée.` : g.delivery === 'destinataire' ? `merci d’avoir choisi ${esc(B.name)} pour faire plaisir. Votre carte cadeau vient de partir par e-mail à <b>${esc(to)}</b> (${esc(maskAddress(g.to_email))}). La voici aussi pour vous, si vous voulez l’imprimer.` : `merci d’avoir choisi ${esc(B.name)} pour faire plaisir. Voici votre carte : imprimez-la, glissez-la dans une enveloppe ou transférez cet e-mail, elle est prête à offrir.`)}
+${lp(later ? `merci d’avoir choisi ${esc(B.name)} pour faire plaisir. Votre carte cadeau partira par e-mail à <b>${esc(to)}</b> (${esc(maskAddress(g.to_email))}) le <b>${esc(longDay(g.send_on))}</b> à <b>${esc(giftTimeText(g.send_time))}</b>. Vous recevrez un petit mot dès qu’elle sera arrivée.` : g.delivery === 'destinataire' ? `merci d’avoir choisi ${esc(B.name)} pour faire plaisir. Votre carte cadeau vient de partir par e-mail à <b>${esc(to)}</b> (${esc(maskAddress(g.to_email))}). La voici aussi pour vous, si vous voulez l’imprimer.` : `merci d’avoir choisi ${esc(B.name)} pour faire plaisir. Voici votre carte : imprimez-la, glissez-la dans une enveloppe ou transférez cet e-mail, elle est prête à offrir.`)}
 ${giftCardHtml(env, g)}
 ${g.message ? `<p style="margin:18px 0 0;padding:14px 16px;border-left:2px solid ${GOLD};background:#141519;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:16px;line-height:1.55;color:${INK};white-space:pre-wrap">« ${esc(g.message)} »</p>` : ''}
 <p style="margin:22px 0 0">${goldButton(card.viewUrl, 'Voir la carte en 3D et l’imprimer')}</p>
 ${giftHow(env, g)}
 ${lp(`Une question, une envie particulière pour ${esc(to)} ? Répondez simplement à cet e-mail, ou appelez-nous au <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:${GOLD}">${esc(B.phone)}</a>.`, 'margin-top:8px;font-size:14px;color:#cfc9bc')}
 ${lp(`À très bientôt,<br><b>${esc((B.owner || '').split(' ')[0] || B.name)}</b> — ${esc(B.name)}`)}`,
-      { preheader: later ? `Elle partira le ${longDay(g.send_on)} : vous pouvez déjà la voir.` : `${euros(g.amount)} à offrir, valable jusqu’au ${fullDate(g.expires)}.`, kicker: 'Carte cadeau', foot: `Carte n° ${esc(g.code)} · ${euros(g.amount)} · valable jusqu’au ${esc(fullDate(g.expires))} · non remboursable, ni échangeable contre de l’argent.` }
+      { preheader: later ? `Elle partira le ${longDay(g.send_on)} à ${giftTimeText(g.send_time)} : vous pouvez déjà la voir.` : `${euros(g.amount)} à offrir, valable jusqu’au ${fullDate(g.expires)}.`, kicker: 'Carte cadeau', foot: `Carte n° ${esc(g.code)} · ${euros(g.amount)} · valable jusqu’au ${esc(fullDate(g.expires))} · non remboursable, ni échangeable contre de l’argent.` }
     ),
   });
 }

@@ -56,7 +56,7 @@ import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
 import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendFollowUpMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder } from './mail.js';
-import { giftCard as G, premium as P, giftAmount } from '../content/offers.js';
+import { giftCard as G, premium as P, giftAmount, giftTime, giftTimeText } from '../content/offers.js';
 import { record, hitFromPage, heardRows } from './stats.js';
 import { statsPage } from './stats-page.js';
 import { sendMonthly, monthRoute } from './stats-report.js';
@@ -1385,12 +1385,16 @@ async function giftCheckout(req, env, now) {
   const delivery = b.delivery === 'destinataire' ? 'destinataire' : 'moi';
   let toEmail = '';
   let sendOn = '';
+  let sendTime = '';
   if (delivery === 'destinataire') {
     toEmail = clean(b.to?.email, 120).toLowerCase();
     if (!EMAIL.test(toEmail)) return json({ error: 'L’adresse e-mail du destinataire est à vérifier.', field: 'toEmail' }, 400, h);
     const t = today(now);
     sendOn = String(b.sendOn || t);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(sendOn) || sendOn < t || sendOn > addDays(t, G.sendDays)) return json({ error: 'Choisissez le jour d’envoi : aujourd’hui ou plus tard, dans l’année.', field: 'sendOn' }, 400, h);
+    // the time of the day (Paris); today at a time already past: it leaves once paid
+    sendTime = b.sendTime ? giftTime(b.sendTime) : G.sendTime;
+    if (!sendTime) return json({ error: 'Choisissez l’heure d’envoi (par exemple 8:00 ou 19:30).', field: 'sendTime' }, 400, h);
   }
   if (!b.consent?.terms) return json({ error: 'Acceptez les conditions des cartes cadeaux pour continuer.', field: 'terms' }, 400, h);
   const back = backOf(env, b.back, /\/carte-cadeau(\/.*)?$/);
@@ -1399,13 +1403,19 @@ async function giftCheckout(req, env, now) {
     mode: 'payment',
     locale: 'fr',
     customer_email: from.email,
-    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(amount * 100), product_data: { name: `Carte cadeau ${B.name} — ${euros(amount)}`, description: `${toName ? `Pour ${toName}. ` : ''}Valable ${G.months} mois sur toutes les prestations de l’atelier, en une ou plusieurs fois. ${delivery === 'destinataire' ? `Envoyée par e-mail le ${sendOn.split('-').reverse().join('/')}.` : 'Envoyée à votre adresse, à imprimer ou transférer.'}`.slice(0, 500) } } }],
+    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(amount * 100), product_data: { name: `Carte cadeau ${B.name} — ${euros(amount)}`, description: `${toName ? `Pour ${toName}. ` : ''}Valable ${G.months} mois sur toutes les prestations de l’atelier, en une ou plusieurs fois. ${delivery === 'destinataire' ? `Envoyée par e-mail le ${sendOn.split('-').reverse().join('/')} à ${giftTimeText(sendTime)}.` : 'Envoyée à votre adresse, à imprimer ou transférer.'}`.slice(0, 500) } } }],
     payment_intent_data: { description: `${B.name} — carte cadeau ${euros(amount)}`, receipt_email: from.email },
     success_url: `${back}/carte-cadeau/merci/?session={CHECKOUT_SESSION_ID}`,
     cancel_url: `${back}/carte-cadeau/?annule=1`,
-    metadata: { kind: 'cadeau', amount: String(amount), look, toName, toEmail, sender, message, delivery, sendOn, buyer: JSON.stringify(from) },
+    metadata: { kind: 'cadeau', amount: String(amount), look, toName, toEmail, sender, message, delivery, sendOn, sendTime, buyer: JSON.stringify(from) },
   });
   return json({ url: session.url }, 200, h);
+}
+
+/** a card to its recipient: its day past, or today once its time has come (Paris) */
+export function giftIsDue(g, now) {
+  const { date, time } = utcToZoned(now, R.timeZone);
+  return g.send_on < date || (g.send_on === date && (giftTime(g.send_time) || G.sendTime) <= time);
 }
 
 /** a gift card paid (the webhook, or the thank-you page if it comes first): written once, e-mailed */
@@ -1416,12 +1426,12 @@ async function giftPaid(env, s, now = Date.now()) {
     buyer = JSON.parse(m.buyer || '{}');
   } catch {}
   const paid = (s.amount_total || 0) / 100;
-  const r = await db(env, 'gift/create', { now, session: s.id, amount: round2(m.amount) || paid, paid, look: m.look, toName: m.toName, toEmail: m.toEmail, sender: m.sender, message: m.message, delivery: m.delivery, sendOn: m.sendOn, buyer, source: 'site', live: s.livemode !== false });
+  const r = await db(env, 'gift/create', { now, session: s.id, amount: round2(m.amount) || paid, paid, look: m.look, toName: m.toName, toEmail: m.toEmail, sender: m.sender, message: m.message, delivery: m.delivery, sendOn: m.sendOn, sendTime: m.sendTime, buyer, source: 'site', live: s.livemode !== false });
   if (!r.ok || r.again) return r;
   const g = { ...r.row };
   if (env.MAIL_CLIENTS === '1' && env.RESEND_API_KEY) {
-    // to its recipient today when that is the day chosen
-    if (g.delivery === 'destinataire' && g.send_on <= today(now)) {
+    // to its recipient at once when its day and time have come (else the job of every minute)
+    if (g.delivery === 'destinataire' && giftIsDue(g, now)) {
       const ok = await sendGiftRecipient(env, g, r.card)
         .then(() => true)
         .catch((err) => (console.error('[mail] gift recipient', err.message), false));
@@ -1432,7 +1442,7 @@ async function giftPaid(env, s, now = Date.now()) {
     }
     if (g.buyer_email) await sendGiftBuyer(env, g, r.card).catch((err) => console.error('[mail] gift buyer', err.message));
   }
-  await notify(env, { title: `Carte cadeau vendue · ${euros(g.amount)}`, body: `${[g.buyer_first, g.buyer_last].filter(Boolean).join(' ')}${g.to_name ? ` pour ${g.to_name}` : ''}${g.delivery === 'destinataire' ? ` · envoi le ${g.send_on.split('-').reverse().join('/')}` : ''}`, url: '/atelier/premium#cadeaux', tag: `cadeau-${g.code}` });
+  await notify(env, { title: `Carte cadeau vendue · ${euros(g.amount)}`, body: `${[g.buyer_first, g.buyer_last].filter(Boolean).join(' ')}${g.to_name ? ` pour ${g.to_name}` : ''}${g.delivery === 'destinataire' ? ` · envoi le ${g.send_on.split('-').reverse().join('/')} à ${giftTimeText(g.send_time)}` : ''}`, url: '/atelier/premium#cadeaux', tag: `cadeau-${g.code}` });
   return r;
 }
 
@@ -1604,14 +1614,12 @@ export async function remindQuotes(env, now = Date.now()) {
   return { told: quotes.length };
 }
 
-export async function morningMails(env, now = Date.now()) {
-  const out = { gifts: 0, reminders: 0 };
-  if (!env.ATELIER) return out;
-  out.relances = await remindQuotes(env, now).catch((err) => (console.error('[relance]', err.message), null));
-  // the members' appointments of the day: their levels (the e-mail only when switched on)
-  out.levels = await countLevels(env, now).catch((err) => (console.error('[niveaux]', err.message), null));
-  if (env.MAIL_CLIENTS !== '1' || !env.RESEND_API_KEY) return { ...out, off: true };
-  for (const g of (await db(env, 'gifts/due', { date: today(now), now })).gifts) {
+/** every minute: the gift cards whose day and time have come, e-mailed to their recipient (once
+ *  each), then a word to the buyer */
+export async function sendDueGifts(env, now = Date.now()) {
+  const out = { gifts: 0 };
+  if (!env.ATELIER || env.MAIL_CLIENTS !== '1' || !env.RESEND_API_KEY) return out;
+  for (const g of (await db(env, 'gifts/due', { now })).gifts) {
     try {
       const card = (await db(env, 'gift/public', { code: g.code, t: g.token, now })).card;
       await sendGiftRecipient(env, g, card);
@@ -1622,6 +1630,16 @@ export async function morningMails(env, now = Date.now()) {
       console.error('[mail] gift', g.code, err.message);
     }
   }
+  return out;
+}
+
+export async function morningMails(env, now = Date.now()) {
+  const out = { reminders: 0 };
+  if (!env.ATELIER) return out;
+  out.relances = await remindQuotes(env, now).catch((err) => (console.error('[relance]', err.message), null));
+  // the members' appointments of the day: their levels (the e-mail only when switched on)
+  out.levels = await countLevels(env, now).catch((err) => (console.error('[niveaux]', err.message), null));
+  if (env.MAIL_CLIENTS !== '1' || !env.RESEND_API_KEY) return { ...out, off: true };
   for (const m of (await db(env, 'members/expiring', { now, days: P.remindDays })).members) {
     try {
       const pub = (await db(env, 'member/public', { number: m.number, t: m.token, now, today: today(now) })).member;
@@ -1658,6 +1676,8 @@ export default {
       ctx.waitUntil(gmailSync(env, t, { force: true, maxOpen: 4 }).then((r) => r.imported && console.log('[gmail] minute', JSON.stringify(r))).catch((err) => console.error('[gmail] minute', err)));
       // the agenda's copy in the database (booking/calendar-cache.js)
       ctx.waitUntil(calendarSync(env, t).then((r) => (r.put || r.removed) && console.log('[agenda] minute', JSON.stringify(r))).catch((err) => console.error('[agenda] minute', err.message)));
+      // the gift cards whose day and time have come (the time chosen by the buyer, to the minute)
+      ctx.waitUntil(sendDueGifts(env, t).then((r) => r.gifts && console.log('[mail] gifts', JSON.stringify(r))).catch((err) => console.error('[mail] gifts', err)));
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
       return;
     }
@@ -1671,7 +1691,7 @@ export default {
       );
       return;
     }
-    // every morning at 7:00 UTC: the gift cards of the day and the Premium reminders; the 1st of
+    // every morning at 7:00 UTC: the Premium reminders (the gift cards go every minute); the 1st of
     // the month, the statistics e-mail too (one cron for both: booking/wrangler.toml)
     if (controller.cron === '0 7 * * *') ctx.waitUntil(morningMails(env, controller.scheduledTime).then((r) => console.log('[mail] morning', JSON.stringify(r))).catch((err) => console.error('[mail] morning', err)));
     // the 1st of the month: the book of receipts of the month past and a backup, e-mailed
