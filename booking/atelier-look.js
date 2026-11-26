@@ -152,8 +152,8 @@ main[data-nv=same] .nv{animation:nv-same .3s var(--ease) both;animation-delay:ca
 @keyframes nv-same{from{opacity:0;transform:translate3d(0,8px,0)}}
 /* what is touched answers at once (its own light, not the grey flash of the browser) */
 html{-webkit-tap-highlight-color:transparent}
-a.q,a.fig,a.tile,a.hit,a.st,.chips a,.todo__t,.dayb,.slot{transition:transform .18s var(--ease),border-color .3s,background-color .2s,box-shadow .3s}
-a.q:active,a.fig:active,a.tile:active,a.hit:active,a.st:active,.chips a:active,.dayb:active,.slot:active{transform:scale(.975)}
+a.q,a.fig,a.tile,a.hit,a.st,.chips a,.todo__t,.dayb,.calb,.slot{transition:transform .18s var(--ease),border-color .3s,background-color .2s,box-shadow .3s}
+a.q:active,a.fig:active,a.tile:active,a.hit:active,a.st:active,.chips a:active,.dayb:active,button.calb:active,.slot:active{transform:scale(.975)}
 /* a computer: the garage shifts a little with the pointer, and a warm light follows it on the floor */
 .amb__room{transition:opacity 1.6s ease,transform 1.1s cubic-bezier(.2,.75,.2,1)}
 .amb__light{position:absolute;left:0;top:0;width:720px;height:720px;margin:-360px 0 0 -360px;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle,rgba(var(--gold-rgb),.2),rgba(var(--gold-rgb),.06) 42%,transparent 68%);transition:transform .32s cubic-bezier(.2,.75,.2,1),opacity .8s;will-change:transform}
@@ -577,6 +577,18 @@ html.js .slotbox:has([name=creneau][value=libre]:checked) .pick{display:none}
 .dayb.is-on{background:linear-gradient(180deg,rgba(var(--gold-rgb),.24),rgba(var(--gold-rgb),.07));box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.65),0 10px 24px -16px rgba(var(--gold-rgb),.9)}
 .dayb.is-on b{color:var(--gold-2)}
 .pick__day{margin:14px 0 4px;font-weight:650;font-size:15px}
+.calm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;max-width:460px}
+.calm__dow{font-size:11.5px;font-weight:650;color:var(--dim);padding:2px 0}
+.calb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;aspect-ratio:1;max-height:58px;min-height:40px;padding:0;border-radius:14px;font-size:15px;font-variant-numeric:tabular-nums}
+span.calb{color:var(--dim);opacity:.4}
+button.calb{background:rgba(0,0,0,.32);color:var(--text);box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.45);font-weight:650}
+button.calb:hover{box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.8);filter:none}
+button.calb b{font-weight:650;line-height:1.1}
+button.calb i{font-style:normal;font-size:9.5px;font-weight:600;color:var(--ok);line-height:1;white-space:nowrap}
+button.calb.is-on{background:linear-gradient(180deg,var(--gold-2),var(--gold));color:#0a0a0b;box-shadow:0 8px 20px -10px rgba(var(--gold-rgb),.9)}
+button.calb.is-on i{color:#0a0a0b}
+.calm__status{margin:8px 0 0;font-size:12.5px}
+@media (max-width:400px){button.calb i{display:none}}
 .pick h4{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:12px 0 8px;font-weight:700}
 .picked{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:11px 14px;border-radius:14px;background:rgba(127,212,155,.1);border:1px solid rgba(127,212,155,.3);color:var(--ok);font-weight:650;font-size:14px}
 @media (max-width:1000px){.rdvgrid{grid-template-columns:minmax(0,1fr)}.rdvgrid>aside{position:static}}
@@ -1119,12 +1131,18 @@ export const JS = String.raw`(function () {
         })
         .catch(function () { say('Agenda indisponible : tapez l’heure vous-même.'); });
     }
-    // the agenda's free slots over the days to come, as on the site's booking page
+    // the agenda's free slots as a calendar, one month at a time (as on the site's booking page):
+    // the days with a free slot to touch, the others greyed (past, closed or full), then that day's
+    // times under the calendar
     var pick = d.getElementById('pick'), today = pick ? pick.getAttribute('data-today') : '';
-    var SPAN = 30, pFrom = today, pKey = '', pDays = [], pSel = '', pScroll = 0;
+    var pMonth = today.slice(0, 7), pKey = '', pDays = [], pSel = '', pReq = 0;
     var fmt = function (date, o) { return new Date(date + 'T12:00:00Z').toLocaleDateString('fr-FR', Object.assign({ timeZone: 'UTC' }, o)); };
-    var addD = function (date, n) { var x = new Date(date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-    var hm = function (tm) { return tm.replace(/^0/, '').replace(':', '\u00a0h\u00a0'); };
+    var hm = function (tm) { return tm.replace(/^0/, '').replace(':', ' h '); };
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var monthAdd = function (m, n) { var y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)) - 1 + n; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return y + '-' + p2(mo + 1); };
+    var inMonth = function (m) { return new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate(); };
+    // how far the calendar looks ahead by itself for a first free day (months)
+    var AHEAD = 6;
     // a start and its end (« 8 h 00 – 15 h 00 », or « → mar. 9 h 00 » the next day)
     var span = function (date, tm, ends) {
       var e = ends && ends[tm];
@@ -1134,25 +1152,32 @@ export const JS = String.raw`(function () {
     };
     var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
     function pickSay(text) { pick.innerHTML = ''; var p = d.createElement('p'); p.className = 'dim'; p.textContent = text; pick.appendChild(p); }
-    function loadDays(force) {
+    // a date already in the form (an appointment moved, a form sent back): its month first
+    if (pick && el('date').value && el('date').value >= today) pMonth = el('date').value.slice(0, 7);
+    function loadDays(force, advance) {
       if (!pick) return;
       var m = Number(form.getAttribute('data-minutes')) || 0;
       if (!m) { pKey = ''; pickSay('Choisissez d’abord les prestations : les créneaux libres dépendent de la durée.'); return; }
-      var key = pFrom + '/' + m;
+      var key = pMonth + '/' + m;
       if (key === pKey && !force) return;
       pKey = key;
-      pickSay('Lecture de vos agendas…');
-      fetch('/atelier/creneaux?from=' + pFrom + '&days=' + SPAN + '&minutes=' + m, { credentials: 'same-origin', cache: 'no-store' })
+      var id = ++pReq, from = pMonth + '-01' < today ? today : pMonth + '-01';
+      var n = inMonth(pMonth) - Number(from.slice(8)) + 1;
+      pDays = null;
+      renderPick();
+      fetch('/atelier/creneaux?from=' + from + '&days=' + n + '&minutes=' + m, { credentials: 'same-origin', cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (j) {
+          if (id !== pReq) return;
           if (j.error) return pickSay(j.error);
-          pDays = j.days || [];
+          pDays = (j.days || []).filter(function (x) { return x.times && x.times.length; });
+          // the first month with a free day, when the calendar opens
+          if (advance !== false && !pDays.length && pMonth < monthAdd(today.slice(0, 7), AHEAD)) { pMonth = monthAdd(pMonth, 1); return loadDays(true, true); }
           var has = function (date) { return pDays.some(function (x) { return x.date === date; }); };
-          if (!has(pSel)) pSel = has(el('date').value) ? el('date').value : pDays.length ? pDays[0].date : '';
-          pScroll = 0;
+          if (!has(pSel)) pSel = has(el('date').value) ? el('date').value : '';
           renderPick();
         })
-        .catch(function () { pickSay('Agenda indisponible : passez en « Date et heure au choix ».'); });
+        .catch(function () { if (id === pReq) pickSay('Agenda indisponible : passez en « Date et heure au choix ».'); });
     }
     function button(text, cls, label) {
       var b = d.createElement('button');
@@ -1163,58 +1188,66 @@ export const JS = String.raw`(function () {
       return b;
     }
     function renderPick() {
-      var old = pick.querySelector('.days');
-      if (old) pScroll = old.scrollLeft;
       pick.innerHTML = '';
       var nav = d.createElement('div');
       nav.className = 'pick__nav';
-      var prev = button('‹', 'ghost', 'Jours précédents'), next = button('›', 'ghost', 'Jours suivants');
-      prev.disabled = pFrom <= today;
-      prev.onclick = function () { pFrom = addD(pFrom, -SPAN); if (pFrom < today) pFrom = today; loadDays(); };
-      next.onclick = function () { pFrom = addD(pFrom, SPAN); loadDays(); };
+      var prev = button('‹', 'ghost', 'Mois précédent'), next = button('›', 'ghost', 'Mois suivant');
+      prev.disabled = pMonth <= today.slice(0, 7);
+      prev.onclick = function () { pMonth = monthAdd(pMonth, -1); loadDays(false, false); };
+      next.onclick = function () { pMonth = monthAdd(pMonth, 1); loadDays(false, false); };
       var lab = d.createElement('b');
-      lab.textContent = 'Du ' + fmt(pFrom, { day: 'numeric', month: 'long' }) + ' au ' + fmt(addD(pFrom, SPAN - 1), { day: 'numeric', month: 'long' });
+      lab.textContent = cap(fmt(pMonth + '-15', { month: 'long', year: 'numeric' }));
       nav.appendChild(prev); nav.appendChild(lab); nav.appendChild(next);
       pick.appendChild(nav);
-      if (!pDays.length) {
-        var none = d.createElement('p');
-        none.className = 'dim';
-        none.textContent = 'Aucun créneau libre sur ces jours pour cette durée : voyez les jours suivants, ou passez en « Date et heure au choix ».';
-        pick.appendChild(none);
-      } else {
-        var strip = d.createElement('div');
-        strip.className = 'days';
-        pDays.forEach(function (x) {
-          var b = button('', 'dayb' + (x.date === pSel ? ' is-on' : ''));
-          var parts = [['small', cap(fmt(x.date, { weekday: 'short' }).replace('.', ''))], ['b', String(Number(x.date.slice(8)))], ['small', fmt(x.date, { month: 'short' }).replace('.', '')], ['i', x.times.length + ' créneau' + (x.times.length > 1 ? 'x' : '')]];
-          parts.forEach(function (pt) { var e = d.createElement(pt[0]); e.textContent = pt[1]; b.appendChild(e); });
-          b.onclick = function () { pSel = x.date; renderPick(); };
-          strip.appendChild(b);
-        });
-        pick.appendChild(strip);
-        strip.scrollLeft = pScroll;
-        var day = pDays.filter(function (x) { return x.date === pSel; })[0];
-        if (day) {
-          var title = d.createElement('p');
-          title.className = 'pick__day';
-          title.textContent = cap(fmt(day.date, { weekday: 'long', day: 'numeric', month: 'long' }));
-          pick.appendChild(title);
-          [['Matin', function (t) { return t < '12:00'; }], ['Après-midi', function (t) { return t >= '12:00'; }]].forEach(function (g) {
-            var ts = day.times.filter(g[1]);
-            if (!ts.length) return;
-            var h = d.createElement('h4');
-            h.textContent = g[0];
-            pick.appendChild(h);
-            var box = d.createElement('div');
-            box.className = 'slots__list';
-            ts.forEach(function (tm) {
-              var s = button(span(day.date, tm, day.ends), 'slot' + (el('date').value === day.date && el('heure').value === tm ? ' is-on' : ''));
-              s.onclick = function () { el('date').value = day.date; el('heure').value = tm; lastSlots = ''; renderPick(); clearTimeout(t); t = setTimeout(price, 50); };
-              box.appendChild(s);
-            });
-            pick.appendChild(box);
-          });
+      var grid = d.createElement('div');
+      grid.className = 'calm';
+      ['L', 'M', 'M', 'J', 'V', 'S', 'D'].forEach(function (x) { var s = d.createElement('span'); s.className = 'calm__dow'; s.textContent = x; grid.appendChild(s); });
+      var lead = (new Date(Date.UTC(Number(pMonth.slice(0, 4)), Number(pMonth.slice(5, 7)) - 1, 1)).getUTCDay() + 6) % 7;
+      for (var i = 0; i < lead; i++) grid.appendChild(d.createElement('span'));
+      var byDate = {};
+      (pDays || []).forEach(function (x) { byDate[x.date] = x; });
+      for (var dd = 1; dd <= inMonth(pMonth); dd++) {
+        var date = pMonth + '-' + p2(dd), x = byDate[date];
+        if (x) {
+          var b = button('', 'calb' + (date === pSel ? ' is-on' : ''), cap(fmt(date, { weekday: 'long', day: 'numeric', month: 'long' })) + ', ' + x.times.length + ' créneau' + (x.times.length > 1 ? 'x' : ''));
+          var num = d.createElement('b'); num.textContent = String(dd);
+          var cnt = d.createElement('i'); cnt.textContent = x.times.length > 1 ? x.times.length + ' libres' : '1 libre';
+          b.appendChild(num); b.appendChild(cnt);
+          b.onclick = (function (dt) { return function () { pSel = dt; renderPick(); var t2 = pick.querySelector('.pick__day'); if (t2 && t2.scrollIntoView) t2.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }; })(date);
+          grid.appendChild(b);
+        } else {
+          var off = d.createElement('span');
+          off.className = 'calb is-off';
+          off.textContent = String(dd);
+          grid.appendChild(off);
         }
+      }
+      pick.appendChild(grid);
+      var info = d.createElement('p');
+      info.className = 'dim calm__status';
+      info.textContent = pDays === null ? 'Lecture de vos agendas…' : pDays.length ? pDays.length + ' jour' + (pDays.length > 1 ? 's' : '') + ' avec des créneaux libres pour cette durée. Les jours grisés sont complets ou fermés.' : 'Aucun créneau libre ce mois-ci pour cette durée : voyez le mois suivant, ou passez en « Date et heure au choix ».';
+      pick.appendChild(info);
+      var day = byDate[pSel];
+      if (day) {
+        var title = d.createElement('p');
+        title.className = 'pick__day';
+        title.textContent = cap(fmt(day.date, { weekday: 'long', day: 'numeric', month: 'long' }));
+        pick.appendChild(title);
+        [['Matin', function (t) { return t < '12:00'; }], ['Après-midi', function (t) { return t >= '12:00'; }]].forEach(function (g) {
+          var ts = day.times.filter(g[1]);
+          if (!ts.length) return;
+          var h = d.createElement('h4');
+          h.textContent = g[0];
+          pick.appendChild(h);
+          var box = d.createElement('div');
+          box.className = 'slots__list';
+          ts.forEach(function (tm) {
+            var s = button(span(day.date, tm, day.ends), 'slot' + (el('date').value === day.date && el('heure').value === tm ? ' is-on' : ''));
+            s.onclick = function () { el('date').value = day.date; el('heure').value = tm; lastSlots = ''; renderPick(); clearTimeout(t); t = setTimeout(price, 50); };
+            box.appendChild(s);
+          });
+          pick.appendChild(box);
+        });
       }
       if (el('date').value && el('heure').value) {
         var ok = d.createElement('p');
@@ -1258,7 +1291,7 @@ export const JS = String.raw`(function () {
       }
       if (x.name === 'vt_vehicule') relabel();
       if (x.name === 'heure') { mark(); clearTimeout(t); t = setTimeout(price, 120); return; }
-      if (x.name === 'creneau') { if (x.value === 'agenda') { if (pDays.length) renderPick(); else loadDays(true); } return; }
+      if (x.name === 'creneau') { if (x.value === 'agenda') { if (pDays && pDays.length) renderPick(); else loadDays(true); } return; }
       clearTimeout(t); t = setTimeout(price, 120);
     });
     form.addEventListener('input', function (e) {

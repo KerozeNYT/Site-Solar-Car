@@ -5877,6 +5877,9 @@ button.cal__day.is-on {
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 6px;
 }
+.times__list--spans {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
 .times__btn {
   padding: 9px 6px;
   border-radius: 10px;
@@ -5896,7 +5899,8 @@ button.cal__day.is-on {
   color: var(--on-accent);
 }
 /* payment */
-.form .check {
+.form .check,
+.qa-slots .check {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 10px;

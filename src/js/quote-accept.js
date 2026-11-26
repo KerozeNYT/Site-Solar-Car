@@ -4,6 +4,7 @@
 // its length, the booking terms, and the deposit paid on Stripe (the appointment confirmed once
 // paid); or accepted only (the workshop calls back). Booking server: GET /api/devis,
 // GET /api/devis/creneaux, POST /api/devis/reserver, POST /api/devis/accepter.
+import { bookingRules } from '../../content/booking.js';
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -39,6 +40,18 @@ const workLabel = (m) => {
   return `${h}, sur ${Math.ceil(m / DAY)} jours`;
 };
 const addDays = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+/** today in Paris (YYYY-MM-DD) */
+const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const nextMonth = (m) => {
+  const [y, mo] = m.split('-').map(Number);
+  return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+};
+const prevMonth = (m) => {
+  const [y, mo] = m.split('-').map(Number);
+  return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`;
+};
+/** how far ahead an appointment can be taken (content/booking.js, bookingRules.horizonDays) */
+const HORIZON = bookingRules.horizonDays;
 
 export function startQuoteAccept(box) {
   const api = box.dataset.api;
@@ -137,63 +150,134 @@ export function startQuoteAccept(box) {
     })
     .catch(() => done('Votre devis', 'Le devis n’a pas pu être chargé pour le moment : réessayez dans un instant, ou appelez-nous.'));
 
-  // the free slots for the quote's length, four weeks at a time; then the terms and the payment
+  // the free slots for the quote's length, as a calendar: one month at a time, the days with a
+  // free slot to touch (the others greyed: past, closed or full), then that day's times; then the
+  // terms and the payment
   function slotsBox(info) {
     const wrap = $('[data-qa-slots]');
-    const list = $('[data-qa-days]');
-    const more = $('[data-qa-more]');
     const pay = $('[data-qa-pay]');
     const msg = $('[data-qa-msg]');
     const go = $('[data-qa-go]');
     const early = $('[data-qa-early]');
+    const grid = $('[data-cal-grid]');
+    const status = $('[data-cal-status]');
+    const prev = $('[data-cal-prev]');
+    const next = $('[data-cal-next]');
+    const timesBox = $('[data-qa-times]');
     let chosen = null;
-    let next = '';
+    let picked = ''; // the day shown under the calendar
+    let month = parisDay().slice(0, 7);
+    let monthData = {}; // { 'YYYY-MM-DD': { times, ends } }
+    let request = 0;
+    const first = parisDay();
+    const last = addDays(first, HORIZON);
     wrap.hidden = false;
     wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
     go.textContent = `Payer l’acompte de ${euros(info.deposit)}`;
-    const load = async (from) => {
-      more.hidden = true;
-      $('[data-qa-slots-lead]').textContent = 'Chargement des créneaux libres…';
+    $('[data-qa-slots-lead]').textContent =
+      info.minutes >= DAY
+        ? `Une journée de travail ou plus (${workLabel(info.minutes)}) : vous déposez le véhicule à 8 h le matin. Touchez un jour libre du calendrier : la restitution s’affiche, et le créneau vous est réservé pendant le paiement.`
+        : 'Touchez un jour libre du calendrier, puis une heure d’arrivée : le créneau vous est réservé pendant le paiement.';
+
+    const load = async (m, advance) => {
+      month = m;
+      const id = ++request;
+      const [y, mo] = m.split('-').map(Number);
+      const inMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      const from = `${m}-01` < first ? first : `${m}-01`;
+      $('[data-cal-month]').textContent = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 15)));
+      monthData = {};
+      render();
+      status.textContent = 'Recherche des créneaux libres…';
       try {
-        const res = await fetch(`${api}/api/devis/creneaux?n=${n}&t=${t}${from ? `&from=${from}` : ''}`);
+        const res = await fetch(`${api}/api/devis/creneaux?n=${n}&t=${t}&from=${from}&days=${inMonth - Number(from.slice(8)) + 1}`);
         const j = await res.json();
         if (!j.ok) throw new Error(j.error);
-        const days = (j.slots || []).filter((d) => d.times?.length);
-        $('[data-qa-slots-lead]').textContent = !days.length
-          ? 'Pas de créneau libre sur ces dates : voyez les suivantes, ou appelez-nous.'
-          : info.minutes >= DAY
-            ? `Une journée de travail ou plus (${workLabel(info.minutes)}) : vous déposez le véhicule à 8 h le matin. Touchez un jour : la restitution s’affiche, et le créneau vous est réservé pendant le paiement.`
-            : 'Touchez une heure d’arrivée : le créneau vous est réservé pendant le paiement.';
-        for (const d of days) {
-          const g = el('div', 'times__group');
-          g.append(el('p', null, dayLabel(d.date)));
-          const l = el('div', 'times__list');
-          for (const time of d.times) {
-            const b = el('button', 'times__btn', spanLabel(d.date, time, d.ends));
-            b.type = 'button';
-            b.addEventListener('click', () => {
-              for (const x of list.querySelectorAll('.times__btn.is-on')) x.classList.remove('is-on');
-              b.classList.add('is-on');
-              chosen = { date: d.date, time };
-              $('[data-qa-chosen]').textContent = handOver(d.date, time, d.ends);
-              // within the 14 days of withdrawal: the client asks for it to be done that day
-              early.hidden = Date.parse(`${d.date}T12:00:00Z`) - Date.now() >= 14 * 86400000;
-              pay.hidden = false;
-              msg.textContent = '';
-              pay.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            });
-            l.append(b);
-          }
-          g.append(l);
-          list.append(g);
-        }
-        next = addDays(j.from, 28);
-        more.hidden = false;
+        if (id !== request) return;
+        monthData = Object.fromEntries((j.slots || []).filter((d) => d.times?.length).map((d) => [d.date, d]));
       } catch (err) {
-        $('[data-qa-slots-lead]').textContent = err.message || 'Les créneaux n’ont pas pu être chargés : réessayez, ou appelez-nous.';
+        if (id !== request) return;
+        status.textContent = err.message || 'Les créneaux n’ont pas pu être chargés : réessayez, ou appelez-nous.';
+        return;
       }
+      const days = Object.keys(monthData);
+      // the first month with a free day
+      if (advance && !days.length && m < last.slice(0, 7)) return load(nextMonth(m), true);
+      render();
+      status.textContent = days.length ? `${days.length} jour${days.length > 1 ? 's' : ''} avec des créneaux libres ce mois-ci. Les jours grisés sont complets ou fermés.` : 'Aucun créneau libre ce mois-ci : voyez le mois suivant, ou appelez-nous.';
     };
-    more.addEventListener('click', () => load(next));
+
+    function render() {
+      const [y, mo] = month.split('-').map(Number);
+      const lead = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 6) % 7;
+      const inMonth = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      const cells = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x, i) => `<span class="cal__dow" aria-hidden="true" title="${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][i]}">${x}</span>`);
+      for (let i = 0; i < lead; i++) cells.push('<span></span>');
+      for (let d = 1; d <= inMonth; d++) {
+        const date = `${month}-${String(d).padStart(2, '0')}`;
+        const day = monthData[date];
+        const on = picked === date;
+        cells.push(
+          day
+            ? `<button type="button" class="cal__day${on ? ' is-on' : ''}" data-date="${date}" aria-pressed="${on}" aria-label="${dayLabel(date)}, ${day.times.length} créneau${day.times.length > 1 ? 'x' : ''}">${d}</button>`
+            : `<span class="cal__day is-off" aria-hidden="true">${d}</span>`
+        );
+      }
+      grid.innerHTML = cells.join('');
+      prev.disabled = month <= first.slice(0, 7);
+      next.disabled = month >= last.slice(0, 7);
+    }
+
+    function showDay(date, scroll = true) {
+      const day = monthData[date];
+      if (!day) return;
+      picked = date;
+      render();
+      timesBox.hidden = false;
+      $('[data-qa-times-title]').textContent = info.minutes >= DAY ? `Le ${dayLabel(date).toLowerCase()}` : `Heure d’arrivée le ${dayLabel(date).toLowerCase()}`;
+      const list = $('[data-qa-times-list]');
+      list.textContent = '';
+      for (const [label, keep] of [
+        ['Matin', (x) => x < '12:00'],
+        ['Après-midi', (x) => x >= '12:00'],
+      ]) {
+        const ts = day.times.filter(keep);
+        if (!ts.length) continue;
+        const g = el('div', 'times__group');
+        g.append(el('p', null, label));
+        const l = el('div', 'times__list times__list--spans');
+        for (const time of ts) {
+          const on = chosen?.date === date && chosen?.time === time;
+          const b = el('button', `times__btn${on ? ' is-on' : ''}`, spanLabel(date, time, day.ends));
+          b.type = 'button';
+          b.setAttribute('aria-pressed', String(on));
+          b.addEventListener('click', () => {
+            for (const x of list.querySelectorAll('.times__btn')) {
+              x.classList.toggle('is-on', x === b);
+              x.setAttribute('aria-pressed', String(x === b));
+            }
+            chosen = { date, time };
+            $('[data-qa-chosen]').textContent = handOver(date, time, day.ends);
+            // within the 14 days of withdrawal: the client asks for it to be done that day
+            early.hidden = Date.parse(`${date}T12:00:00Z`) - Date.now() >= 14 * 86400000;
+            pay.hidden = false;
+            msg.textContent = '';
+            pay.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+          l.append(b);
+        }
+        g.append(l);
+        list.append(g);
+      }
+      if (scroll) timesBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    grid.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-date]');
+      if (b) showDay(b.dataset.date);
+    });
+    prev.addEventListener('click', () => load(prevMonth(month), false));
+    next.addEventListener('click', () => load(nextMonth(month), false));
     go.addEventListener('click', async () => {
       if (!chosen) return;
       if (!$('[data-qa-terms]').checked) return (msg.textContent = 'Cochez les conditions de réservation pour continuer.');
@@ -212,6 +296,6 @@ export function startQuoteAccept(box) {
         msg.textContent = `${err.message} Réessayez, ou appelez-nous.`;
       }
     });
-    load('');
+    load(month, true);
   }
 }

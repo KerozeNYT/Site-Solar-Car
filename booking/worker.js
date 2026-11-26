@@ -1158,7 +1158,8 @@ async function quotePublic(req, env, url) {
   return json(r, r.ok ? 200 : 404, h);
 }
 
-/** GET /api/devis/creneaux?n=&t=&from=: the free slots for a quote written and sent (its length) */
+/** GET /api/devis/creneaux?n=&t=&from=&days=: the free slots for a quote written and sent (its
+ *  length), `days` days from `from` (28 by default; the page asks for one month at a time) */
 async function quoteSlots(req, env, url, now) {
   const h = cors(req, env);
   if (!env.ATELIER) return json({ ok: false, error: 'Réservation indisponible pour le moment.' }, 200, h);
@@ -1167,7 +1168,8 @@ async function quoteSlots(req, env, url, now) {
   const first = today(now);
   let from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : first;
   if (from < first) from = first;
-  const slots = (await slotsFor(env, from, 28, info.minutes, now, quoteRules(info.minutes))).map((d) => ({ ...d, ends: endsOf(d, info.minutes, quoteRules(info.minutes)) }));
+  const days = Math.max(1, Math.min(42, Math.round(Number(url.searchParams.get('days')) || 28)));
+  const slots = (await slotsFor(env, from, days, info.minutes, now, quoteRules(info.minutes))).map((d) => ({ ...d, ends: endsOf(d, info.minutes, quoteRules(info.minutes)) }));
   return json({ ok: true, from, minutes: info.minutes, slots }, 200, h);
 }
 
