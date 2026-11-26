@@ -304,7 +304,12 @@ export async function proSheetPdf(pro, opts = {}) {
     rows.push(['2 vitres avant seules', 'Tout véhicule', tint.frontOnly]);
     rows.push(['2 vitres avant + 2 custodes', 'Tout véhicule', tint.frontQuarters]);
     for (const f of tint.windshield.films.filter((x) => x.vlt >= glazing.frontMin)) rows.push([`Pare-brise — film ${f.label.toLowerCase()}`, f.iridescent ? 'Reflets colorés selon l’angle, transmission conforme à vérifier sur le véhicule' : 'Film clair qui filtre une partie de la chaleur', f.price]);
-    rows.push(['Tesla Model 3, Peugeot RCZ, toits vitrés', 'Forfait spécifique', null]);
+    // the Tesla Model 3 (its rear window runs into the glass roof): up to the factory tint, or whole
+    rows.push([`Tesla Model 3 — ${rear.label}`, 'Lunette jusqu’à la teinte d’origine', rear.price('berline')]);
+    rows.push([`Tesla Model 3 — ${full.label}`, 'Lunette jusqu’à la teinte d’origine', full.price('berline')]);
+    rows.push([`Tesla Model 3 — ${rear.label}`, 'Lunette entière, jusqu’au toit', rear.price('berline') + tint.wholeRearWindow]);
+    rows.push([`Tesla Model 3 — ${full.label}`, 'Lunette entière, jusqu’au toit', full.price('berline') + tint.wholeRearWindow]);
+    rows.push(['Peugeot RCZ, toits vitrés', 'Forfait spécifique', null]);
     table(rows, { first: 'Véhicule et formule', cont: 'Vitres teintées (suite)' });
 
     // the shades and the film

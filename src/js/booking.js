@@ -1,4 +1,4 @@
-import { bookingRules as R, quote, amountDue, formatDuration, formatEuros, withDiscount, referralCode, discountFor } from '../../content/booking.js';
+import { bookingRules as R, quote, amountDue, formatDuration, formatEuros, withDiscount, referralCode, discountFor, bookableVehicles, holdsRearWindow } from '../../content/booking.js';
 import { jobSpan, utcToZoned } from '../../booking/schedule.js';
 import { deadlineText, runCountdown } from './countdown.js';
 import { isGiftCode } from '../../content/offers.js';
@@ -63,6 +63,8 @@ export function startBooking(root) {
     const c = {};
     if (svc.includes('tint')) {
       c.tint = { vehicle: value('vehicle'), formula: value('formula') };
+      // a rear window that runs into the roof (Tesla Model 3): up to the factory tint, or whole
+      if (wholeRear(c.tint.vehicle) && holdsRearWindow(c.tint.formula)) c.tint.rearWindow = value('rearWindow') || 'mi';
       if (value('windshield')) {
         c.tint.windshield = value('windshield');
         if (c.tint.windshield === 'irise') c.tint.color = value('color');
@@ -71,6 +73,8 @@ export function startBooking(root) {
     if (svc.includes('lights')) c.lights = { pairs: value('pairs') };
     return c;
   }
+
+  const wholeRear = (id) => !!bookableVehicles.find((v) => v.id === id)?.wholeRear;
 
   function refresh() {
     const svc = checked('svc');
@@ -81,8 +85,9 @@ export function startBooking(root) {
     $('[data-iridescent]').hidden = value('windshield') !== 'irise';
     // the price of each package for the chosen vehicle
     const vehicle = value('vehicle');
+    $('[data-rearwindow]').hidden = !(wholeRear(vehicle) && holdsRearWindow(formula));
     for (const el of $$('[data-formula-price]')) {
-      const q = vehicle ? quote({ tint: { vehicle, formula: el.dataset.formulaPrice } }) : null;
+      const q = vehicle ? quote({ tint: { vehicle, formula: el.dataset.formulaPrice, rearWindow: value('rearWindow') } }) : null;
       el.textContent = q && !q.error ? formatEuros(q.items[0].price) : '';
     }
     const c = config();
@@ -588,6 +593,7 @@ export function startBooking(root) {
   const t = saved?.c?.tint;
   setRadio('vehicle', t?.vehicle || p.get('vehicule'));
   setRadio('formula', t?.formula || p.get('formule'));
+  setRadio('rearWindow', t?.rearWindow || p.get('lunette'));
   if (t?.windshield) setRadio('windshield', t.windshield);
   if (t?.color) setRadio('color', t.color);
   const l = saved?.c?.lights;

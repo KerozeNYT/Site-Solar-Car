@@ -58,13 +58,15 @@ const vehicleRows = [
   { label: 'Break', example: 'Audi A6 Avant', cat: 'break' },
   { label: 'Monospace', example: 'Renault Espace', cat: 'suv' },
   { label: 'SUV', example: 'BMW X5', cat: 'suv' },
-  { label: 'Tesla Model 3', example: null, cat: null },
+  // the Tesla Model 3: the « berline » price, its rear window up to the factory tint or whole
+  { label: '[Tesla Model 3](/vitres-teintees-tesla-model-3/), lunette jusqu’à la teinte d’origine', example: null, cat: 'berline' },
+  { label: '[Tesla Model 3](/vitres-teintees-tesla-model-3/), lunette entière', example: null, cat: 'berline', whole: true },
   { label: 'Utilitaire', example: 'Volkswagen Transporter', cat: 'utilitaire' },
 ];
 
-const priceRow = ({ label, example, cat }) =>
+const priceRow = ({ label, example, cat, whole }) =>
   cat
-    ? [`${label} (ex. ${example})`, eur(tint.rearPackage[cat]), eur(tint.frontOnly), eur(tint.rearPackage[cat] + tint.frontWithRear)]
+    ? [example ? `${label} (ex. ${example})` : label, eur(tint.rearPackage[cat] + (whole ? tint.wholeRearWindow : 0)), eur(tint.frontOnly), eur(tint.rearPackage[cat] + tint.frontWithRear + (whole ? tint.wholeRearWindow : 0))]
     : [`${label} (forfait spécifique)`, 'Sur devis', 'Sur devis', 'Sur devis'];
 
 // ------------------------------------------------------------------------- shades

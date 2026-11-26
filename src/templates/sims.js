@@ -171,7 +171,8 @@ export function simTintSimple(ctx, pictures) {
   const { tint, tintVehicles } = ctx.pricing;
   const cars = tintVehicles.filter((v) => pictures.cars[v.id]);
   const price = (v) => (v.quote ? null : { rear: tint.rearPackage[v.cat], front: tint.frontOnly, all: tint.rearPackage[v.cat] + tint.frontWithRear });
-  const data = cars.map((v) => ({ id: v.id, label: v.label, example: v.example, price: price(v), ...pictures.cars[v.id] }));
+  // a rear window that runs into the roof (Tesla Model 3): the price up to the factory tint, and what the whole one adds
+  const data = cars.map((v) => ({ id: v.id, label: v.label, example: v.example, price: price(v), whole: v.wholeRear ? tint.wholeRearWindow : 0, ...pictures.cars[v.id] }));
   const first = cars[0];
   const size0 = pictures.cars[first.id];
   const img = (id, angle, win, w) => `/img/vitres/${id}-${angle}-${WINDOW_FILES[win]}-${w}.webp`;
@@ -258,6 +259,7 @@ export function tintPriceTable(ctx) {
               `<tr><th scope="row">${esc(v.label)}${v.examples ? `<small>${esc(v.examples)}</small>` : ''}</th><td class="num">${fmt(tint.rearPackage[v.id])}</td><td class="num">${fmt(tint.rearPackage[v.id] + tint.frontWithRear)}</td></tr>`
           )
           .join('')}
+        <tr><th scope="row"><a href="/vitres-teintees-tesla-model-3/">Tesla Model 3</a><small>lunette jusqu’à la teinte d’origine · lunette entière</small></th><td class="num">${fmt(tint.rearPackage.berline)} · ${fmt(tint.rearPackage.berline + tint.wholeRearWindow)}</td><td class="num">${fmt(tint.rearPackage.berline + tint.frontWithRear)} · ${fmt(tint.rearPackage.berline + tint.frontWithRear + tint.wholeRearWindow)}</td></tr>
       </tbody>
     </table>
     <p class="price-note">Vitres avant seules (sans forfait arrière) : <strong>${fmt(tint.frontOnly)}</strong>. Avec le forfait 3/4 arrière, les vitres avant ajoutent <strong>${fmt(tint.frontWithRear)}</strong>. Toutes les teintes au même prix : ${tint.shades.join(' %, ')} % de transmission lumineuse.</p>

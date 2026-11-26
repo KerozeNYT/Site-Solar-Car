@@ -932,7 +932,7 @@ function richSections(ctx, s) {
           <ul class="checklist">${p.includes.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>
           ${p.forWho ? `<p class="package__for"><strong>Pour qui :</strong> ${inline(p.forWho)}</p>` : ''}
           <p class="cov-offer__price"><span>Tarif</span> <strong>${esc(p.price || 'Sur devis')}</strong></p>
-          <a class="btn btn--ghost btn--sm" href="/contact/?prestation=${s.slug}&amp;forfait=${p.id}">Demander un devis</a>
+          ${p.href ? `<a class="btn btn--primary btn--sm" href="${esc(p.href)}">${esc(p.cta || 'Réserver')}</a>` : `<a class="btn btn--ghost btn--sm" href="/contact/?prestation=${s.slug}&amp;forfait=${p.id}">Demander un devis</a>`}
         </li>`
           )
           .join('')}</ul>${note}</div>`;
@@ -1102,6 +1102,62 @@ export function servicePage(ctx, s) {
       preload: hero
         ? heroPreload(hero)
         : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`,
+    },
+    body
+  );
+}
+
+// ------------------------------------------------------------------------- a car model
+/** /vitres-teintees-<model>/ (content/models.js): the model's packages and prices, the law, the
+ *  work, as the long-form sections of a service page; booked online like any window tint */
+export function modelPage(ctx, m) {
+  const b = ctx.business;
+  const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
+  const img = (w) => `/img/vitres/${m.image.id}-${w}.webp`;
+  const book = m.offers[0].href;
+  const online = !!ctx.booking?.bookingRules.api;
+  const serviceLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: `Vitres teintées ${m.name}`,
+    serviceType: 'Vitres teintées',
+    description: m.seo.description,
+    provider: { '@id': abs(b, '/#entreprise') },
+    areaServed: [{ '@type': 'City', name: b.address?.city }, { '@type': 'City', name: 'Tours' }, { '@type': 'AdministrativeArea', name: `${b.department} (${b.departmentCode})` }],
+    url: abs(b, `/${m.slug}/`),
+    image: abs(b, img(1600)),
+    offers: m.offers.map((o) => ({ '@type': 'Offer', name: o.name, price: String(o.price), priceCurrency: 'EUR', url: abs(b, online ? o.href : `/${m.slug}/`) })),
+  };
+  const proof = ['Film nano-céramique garanti à vie', 'Prix affichés', online && 'Réservation en ligne', tours && `À ${kmFr(tours.roadKm)} km de Tours`].filter(Boolean);
+  const body = `
+  <article class="service">
+    <header class="service-hero">
+      <div class="service-hero__media"><img src="${img(1600)}" srcset="${img(960)} 960w, ${img(1600)} 1600w" sizes="100vw" width="${m.image.w}" height="${m.image.h}" alt="${esc(m.image.alt)}" fetchpriority="high" decoding="async"><p class="service-hero__credit">Rendu 3D indicatif</p></div>
+      <div class="container service-hero__copy">
+        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/vitres-teintees/">Vitres teintées</a></li><li aria-current="page">${esc(m.name)}</li></ol></nav>
+        <p class="kicker">${esc(m.kicker)} · ${esc(placeLabel(b))}</p>
+        <h1>${rich(m.h1)}${h1Place(m)}</h1>
+        <p class="lead">${esc(m.lead)}</p>
+        <div class="ctas">${online ? `<a class="btn btn--primary" href="${esc(book)}">Prendre RDV</a>` : `<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>`}<a class="btn btn--ghost" href="#${m.sections[0].id}" data-scroll>Voir les deux forfaits</a></div>
+        <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}<li><a href="${esc(placeLinks(b).maps)}" target="_blank" rel="noopener">Nos avis Google</a></li></ul>
+      </div>
+    </header>
+    ${richSections(ctx, m)}
+    ${realisationsBlock(ctx, { service: 'vitres-teintees', title: 'Vitres teintées : nos réalisations' })}
+    ${faqBlock(m.faq)}
+  </article>
+  ${visitBlock(ctx, { title: `Vitres teintées ${m.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
+  ${ctaBand(ctx)}`;
+  return page(
+    ctx,
+    {
+      title: m.seo.title,
+      description: m.seo.description,
+      path: `/${m.slug}/`,
+      image: `/img/vitres/${m.image.id}-og.jpg`,
+      bodyClass: 'page-service',
+      extra: [ld(serviceLd), ld(faqLd(m.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Vitres teintées', path: '/vitres-teintees/' }, { name: m.name, path: `/${m.slug}/` }]))].join('\n'),
+      preload: `<link rel="preload" as="image" href="${img(1600)}" imagesrcset="${img(960)} 960w, ${img(1600)} 1600w" imagesizes="100vw" fetchpriority="high">`,
     },
     body
   );
@@ -2060,7 +2116,7 @@ export function zonePage(ctx, z) {
         <tbody>${P.vehicleTypes
           .filter((v) => P.tint.rearPackage[v.id])
           .map((v) => `<tr><th scope="row">${esc(v.label)}${v.examples ? `<small>${esc(v.examples)}</small>` : ''}</th><td class="num">${eur(P.tint.rearPackage[v.id])}</td><td class="num">${eur(P.tint.rearPackage[v.id] + P.tint.frontWithRear)}</td></tr>`)
-          .join('')}</tbody>
+          .join('')}<tr><th scope="row"><a href="/vitres-teintees-tesla-model-3/">Tesla Model 3</a><small>lunette jusqu’à la teinte d’origine · entière</small></th><td class="num">${eur(P.tint.rearPackage.berline)} · ${eur(P.tint.rearPackage.berline + P.tint.wholeRearWindow)}</td><td class="num">${eur(P.tint.rearPackage.berline + P.tint.frontWithRear)} · ${eur(P.tint.rearPackage.berline + P.tint.frontWithRear + P.tint.wholeRearWindow)}</td></tr></tbody>
       </table>
       <p class="price-note">« 3/4 arrière » : vitres latérales arrière et lunette. « Toutes les vitres » : avec les deux vitres avant, hors pare-brise. Prix indicatifs (${esc(vatNote)}), les mêmes d’où que vous veniez, confirmés à la réservation. <a href="/vitres-teintees/">Toutes les options : pare-brise, vitres avant seules, teintes</a>.</p>
     </div>
@@ -2215,7 +2271,7 @@ const BOOKING_INTRO = 'Vitres teintées et feux teintés : choisissez votre pres
 /** The booking page: a form that works step by step (the script fills prices and free slots). */
 export function reservationPage(ctx) {
   const b = ctx.business;
-  const { bookingRules: R, tintFormulas, bookableVehicles, lightsBooking, windshieldFilms, windshieldColors } = ctx.booking;
+  const { bookingRules: R, tintFormulas, bookableVehicles, rearWindows, lightsBooking, windshieldFilms, windshieldColors } = ctx.booking;
   const open = !!R.api;
   const radio = (name, value, label, extra = '', checked = false) =>
     `<label class="pick"><input type="radio" name="${name}" value="${esc(String(value))}"${checked ? ' checked' : ''}><span class="pick__body">${label}${extra}</span></label>`;
@@ -2243,6 +2299,11 @@ export function reservationPage(ctx) {
             <p class="form__hint">${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
             <p class="booking__label">Formule</p>
             <div class="picks picks--formulas">${tintFormulas.map((f) => radio('formula', f.id, `<b>${esc(f.label)}</b><small>${esc(f.text)}</small>`, `<span class="pick__meta"><span data-formula-price="${f.id}"></span></span>`)).join('')}</div>
+            <div data-rearwindow hidden>
+              <p class="booking__label">Lunette arrière de la Tesla Model 3</p>
+              <div class="picks picks--formulas">${rearWindows.map((r, i) => radio('rearWindow', r.id, `<b>${esc(r.label)}</b><small>${esc(r.text)}</small>`, `<span class="pick__meta">${r.extra ? `+${r.extra} €` : 'inclus'}</span>`, i === 0)).join('')}</div>
+              <p class="form__hint">La lunette de la Model 3 remonte jusqu’au toit vitré : on la teinte jusqu’à la bande foncée d’origine (créneau de 2 h), ou en entier (la journée : dépôt à 8 h, restitution à 17 h). <a href="/vitres-teintees-tesla-model-3/">Les deux forfaits en détail</a>.</p>
+            </div>
             <p class="form__hint">La teinte se choisit avec vous à l’atelier, le jour du rendez-vous, en comparant les films sur votre voiture.</p>
             <p class="form__hint" data-front-note hidden>Vitres avant : film clair, qui laisse au vitrage complet au moins 70 % de lumière comme l’impose la loi (<a href="/vitres-teintees/#loi-vitres-teintees">ce que dit la loi</a>).</p>
             <p class="booking__label">Pare-brise <span class="optional">(en option, dans le même créneau)</span></p>

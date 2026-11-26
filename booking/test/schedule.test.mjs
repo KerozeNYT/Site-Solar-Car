@@ -72,7 +72,19 @@ test('prices and durations of the bookable services', () => {
   assert.equal(amountDue(q, 'full'), 440);
   assert.equal(quote({ tint: { vehicle: 'citadine', formula: 'front-quarters' } }).total, 150);
   assert.equal(quote({ tint: { vehicle: 'suv', formula: 'rear', windshield: 'irise', color: 'rouge' } }).minutes, 120);
-  assert.ok(quote({ tint: { vehicle: 'tesla', formula: 'rear' } }).error);
+  // the Tesla Model 3 (26 November 2026): the « berline » packages, its rear window up to the
+  // factory tint (the default) or whole (+100 €); the front windows alone are not concerned
+  const tesla = (formula, rearWindow) => quote({ tint: { vehicle: 'tesla', formula, rearWindow } });
+  assert.deepEqual([tesla('rear').total, tesla('full').total, tesla('rear', 'entiere').total, tesla('full', 'entiere').total], [270, 320, 370, 420]);
+  assert.equal(tesla('front', 'entiere').total, 100);
+  assert.match(tesla('full', 'entiere').items[0].detail, /Tesla Model 3, lunette entière/);
+  assert.match(tesla('rear').items[0].detail, /lunette jusqu’à la teinte d’origine/);
+  assert.equal(quote({ tint: { vehicle: 'berline', formula: 'full', rearWindow: 'entiere' } }).total, 320);
+  assert.equal(tesla('rear', 'n-importe').total, 270);
+  // its time: 2 h up to the factory tint, the whole day (8:00-17:00) with the whole rear window
+  assert.deepEqual([tesla('full').minutes, tesla('rear', 'entiere').minutes, tesla('full', 'entiere').minutes, tesla('front', 'entiere').minutes], [120, 480, 480, 120]);
+  // a car whose package is on quote (Peugeot RCZ, glass roofs) is not in the online list
+  assert.ok(quote({ tint: { vehicle: 'rcz', formula: 'rear' } }).error);
   assert.ok(quote({ tint: { vehicle: 'berline' } }).error);
   assert.ok(quote({}).error);
   assert.equal(quote({ lights: { pairs: 'both' } }).deposit, 72);

@@ -642,6 +642,7 @@ html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.
 .now__act{margin-top:12px}.now__act .stages{margin:0}
 .xrow[data-xhidden]{display:none}[data-addrow]{margin:2px 0 4px}
 html.js #rdv:has(select[name=pb_film] option[value=""]:checked) .pbcolor{visibility:hidden}
+html.js #rdv:not(:has(select[name=vt_vehicule] option[value=tesla]:checked)) .rwrow,html.js #rdv:has(select[name=vt_formule] option[value=""]:checked) .rwrow,html.js #rdv:has(select[name=vt_formule] option[value=front]:checked) .rwrow,html.js #rdv:has(select[name=vt_formule] option[value=front-quarters]:checked) .rwrow{display:none}
 #rdv-client.is-picked .kindbox,#rdv-client.is-picked>.row{display:none}.picked-client__edit{margin-top:10px}
 .rdvbar{display:none}
 @media (max-width:1000px){html.js .rdvbar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 18px;border-radius:20px;background:rgba(12,13,16,.92);border:1px solid rgba(var(--gold-rgb),.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 18px 40px -18px rgba(0,0,0,.9)}.rdvbar span{display:flex;flex-direction:column;line-height:1.15}.rdvbar small{font-size:11px;color:var(--dim)}.rdvbar b{font-size:19px;color:var(--gold-2)}.rdvbar button{min-height:46px}#rdv{padding-bottom:80px}}

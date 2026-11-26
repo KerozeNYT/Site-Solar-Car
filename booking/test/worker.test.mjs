@@ -68,6 +68,11 @@ test('slots: busy in SOLAR HOME 37 or PERSO blocks the workshop', async () => {
   resetToken();
   // four starts a day: 8, 10, 13 and 15 h
   assert.deepEqual(await slotsOf(), ['08:00', '10:00', '13:00', '15:00']);
+  // a Tesla Model 3 with its whole rear window takes the day: dropped off at 8:00 only, with
+  // tinted lights too (the next morning's first hour); its rear window up to the factory tint, 2 h
+  assert.deepEqual(await slotsOf({ tint: { vehicle: 'tesla', formula: 'full', rearWindow: 'entiere' } }), ['08:00']);
+  assert.deepEqual(await slotsOf({ tint: { vehicle: 'tesla', formula: 'rear', rearWindow: 'entiere' }, lights: { pairs: 'rear' } }), ['08:00']);
+  assert.deepEqual(await slotsOf({ tint: { vehicle: 'tesla', formula: 'full' } }), ['08:00', '10:00', '13:00', '15:00']);
   cal[HOME].push({ id: 'h1', status: 'confirmed', start: { dateTime: new Date(zonedToUtc(day, '09:00', TZ)).toISOString() }, end: { dateTime: new Date(zonedToUtc(day, '09:30', TZ)).toISOString() } });
   cal[PERSO].push({ id: 'p1', status: 'confirmed', start: { dateTime: new Date(zonedToUtc(day, '16:00', TZ)).toISOString() }, end: { dateTime: new Date(zonedToUtc(day, '16:30', TZ)).toISOString() } });
   // 8-10 h overlaps 9:00 (SOLAR HOME), 15-17 h overlaps 16:00 (PERSO)
@@ -171,7 +176,7 @@ test('refusals: other site, missing consent, bad details, unbookable', async () 
   assert.equal((await call('/api/checkout', { method: 'POST', body: base, headers: { origin: 'https://evil.example' } })).status, 403);
   assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, consent: {} } })).status, 400);
   assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, customer: { ...customer, email: 'x' } } })).status, 400);
-  assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, config: { tint: { vehicle: 'tesla', formula: 'rear' } } } })).status, 400);
+  assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, config: { tint: { vehicle: 'rcz', formula: 'rear' } } } })).status, 400);
   assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, back: 'https://evil.example/reservation/' } })).status, 400);
   // within 14 days: the early start must be asked for
   const r = await call('/api/checkout', { method: 'POST', body: { ...base, date: near, time: '08:00' } });

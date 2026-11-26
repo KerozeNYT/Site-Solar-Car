@@ -28,6 +28,7 @@ export async function renderSite(out, assets) {
     bookingRules: { ...B.bookingRules, api: process.env.BOOKING_API ?? B.bookingRules.api },
     tintFormulas: B.tintFormulas,
     bookableVehicles: B.bookableVehicles,
+    rearWindows: B.rearWindows,
     lightsBooking: B.lightsBooking,
     windshieldMinutes: B.windshieldMinutes,
     howHeard: B.howHeard,
@@ -37,6 +38,7 @@ export async function renderSite(out, assets) {
   const vehicles = (await load('content/vehicles.js')).default;
   const { guides, guidesPage } = await load('content/guides.js');
   const { zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase } = await load('content/zones.js');
+  const { models } = await load('content/models.js');
   const { realisations: allJobs, realisationsPage } = await load('content/realisations.js');
   // a job photo is published only once scripts/photos.mjs has written its web versions; a job
   // without any published photo (or before / after) is left out
@@ -94,6 +96,8 @@ export async function renderSite(out, assets) {
     ...(realisations.length ? [['realisations/index.html', T.realisationsPage(ctx)]] : []),
     ['zones-intervention/index.html', T.zonesIndexPage(ctx)],
     ...zones.map((z) => [`${z.slug}/index.html`, T.zonePage(ctx, z)]),
+    // one page for a car model with its own packages (content/models.js)
+    ...models.map((m) => [`${m.slug}/index.html`, T.modelPage(ctx, m)]),
   ];
   const today = new Date().toISOString().slice(0, 10);
   // sitemap <lastmod> = the day a page's main content last changed, not the build date:
@@ -126,6 +130,7 @@ export async function renderSite(out, assets) {
   const urls = [
     ['/', '1.0', 'hero'],
     ...site.services.map((s) => [`/${s.slug}/`, '0.9', s.still]),
+    ...models.map((m) => [`/${m.slug}/`, '0.8', null]),
     ['/atelier-vouvray/', '0.8', 'final'],
     ['/contact/', '0.8', null],
     // online booking, once its server is deployed (content/booking.js `api`)
