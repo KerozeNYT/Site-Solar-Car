@@ -86,6 +86,14 @@ export const tintFormulas = [
     price: () => tint.frontQuarters,
   },
 ];
+/** the rear window of a car whose rear glass runs into the roof (Tesla Model 3, `wholeRear` in
+ *  content/pricing.js): tinted up to the factory tint line, or whole; for the packages that hold
+ *  the rear window (3/4 arrière, Complet) */
+export const rearWindows = [
+  { id: 'mi', label: 'Jusqu’à la teinte d’origine', short: 'lunette jusqu’à la teinte d’origine', text: 'La lunette teintée jusqu’à la bande foncée d’usine, environ la moitié', extra: 0 },
+  { id: 'entiere', label: 'Lunette entière', short: 'lunette entière', text: 'Toute la grande lunette, jusqu’au toit', extra: tint.wholeRearWindow },
+];
+export const holdsRearWindow = (formula) => formula === 'rear' || formula === 'full';
 // the windshield film on its own (booked by the workshop, booking/atelier.js): one slot too
 export const windshieldMinutes = 120;
 // tinted lights: smoked vinyl only online (the tinted PPF is priced on quote)
@@ -105,7 +113,8 @@ export const bookableVehicles = tintVehicles.filter((v) => !v.quote && tint.rear
 
 /**
  * Price and duration of a configuration:
- *   { tint?: { vehicle, formula, windshield?, color? }, lights?: { pairs } }
+ *   { tint?: { vehicle, formula, rearWindow?, windshield?, color? }, lights?: { pairs } }
+ * (rearWindow: 'mi' or 'entiere', for a car with a `wholeRear` choice; 'mi' when not given)
  * The shade (of the windows or of the lights) is chosen with the workshop on the day.
  * Returns { items: [{ label, detail, price }], total, minutes (window tint: bookingRules.jobMinutes;
  * tinted lights: 1 h a pair, added), deposit } (EUR, minutes) or { error } when the configuration
@@ -119,11 +128,13 @@ export function quote(config = {}) {
     const formula = tintFormulas.find((f) => f.id === c.formula);
     if (!vehicle) return { error: 'Véhicule à choisir' };
     if (!formula) return { error: 'Formule à choisir' };
+    // a rear window that runs into the roof: up to the factory tint line, or whole
+    const rw = vehicle.wholeRear && holdsRearWindow(formula.id) ? rearWindows.find((r) => r.id === c.rearWindow) || rearWindows[0] : null;
     items.push({
       kind: 'tint',
       label: `Vitres teintées — ${formula.label}`,
-      detail: `${vehicle.label}, teinte choisie à l’atelier`,
-      price: formula.price(vehicle.cat),
+      detail: `${vehicle.label}${rw ? `, ${rw.short}` : ''}, teinte choisie à l’atelier`,
+      price: formula.price(vehicle.cat) + (rw?.extra || 0),
     });
     if (c.windshield) {
       const film = tint.windshield.films.find((f) => f.id === c.windshield);

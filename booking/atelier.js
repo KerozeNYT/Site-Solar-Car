@@ -21,7 +21,7 @@
  * of this server (booking/atelier-look.js) draws the garage and keeps the pages live, and the
  * pages work without it.
  */
-import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit } from '../content/booking.js';
+import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview } from './worker.js';
@@ -1022,6 +1022,11 @@ const catalog = () => {
     for (const v of bookableVehicles) {
       const q = quote({ tint: { vehicle: v.id, formula: t.id } });
       if (!q.error && q.items[0]) out.push({ id: `vt-${t.id}-${v.id}`, group: 'Vitres teintées', label: q.items[0].label, detail: q.items[0].detail, unit: q.items[0].price, minutes: q.minutes });
+      // a rear window that runs into the roof (Tesla Model 3): the whole one, its own line
+      if (v.wholeRear && holdsRearWindow(t.id)) {
+        const w = quote({ tint: { vehicle: v.id, formula: t.id, rearWindow: 'entiere' } });
+        if (!w.error && w.items[0]) out.push({ id: `vt-${t.id}-${v.id}-entiere`, group: 'Vitres teintées', label: w.items[0].label, detail: w.items[0].detail, unit: w.items[0].price, minutes: w.minutes });
+      }
     }
   for (const f of tint.windshield.films) out.push({ id: `pb-${f.id}`, group: 'Pare-brise', label: `Pare-brise — ${f.label}`, detail: '', unit: f.price, minutes: windshieldMinutes });
   for (const p of lightsBooking.pairs) {
@@ -2345,7 +2350,7 @@ function bookingOf(f) {
   const vehicle = [g('marque'), g('modele') || g('vehicule'), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ');
   const config = {};
   const extra = [];
-  if (g('vt_formule')) config.tint = { vehicle: g('vt_vehicule'), formula: g('vt_formule'), ...(g('pb_film') ? { windshield: g('pb_film'), color: g('pb_couleur') } : {}) };
+  if (g('vt_formule')) config.tint = { vehicle: g('vt_vehicule'), formula: g('vt_formule'), ...(g('vt_lunette') === 'entiere' ? { rearWindow: 'entiere' } : {}), ...(g('pb_film') ? { windshield: g('pb_film'), color: g('pb_couleur') } : {}) };
   else if (g('pb_film')) {
     // the windshield alone: a line of its own (online it comes with a package)
     const film = tint.windshield.films.find((x) => x.id === g('pb_film'));
@@ -2545,6 +2550,7 @@ ${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le de
 <p class="dim" style="margin:-4px 0 10px">${esc(tintOnQuote.join(', '))} : forfait spécifique, à mettre en « Autre prestation » avec le prix convenu.</p>
 <div class="row"><div><label for="r-vt_vehicule">Catégorie du véhicule</label><select id="r-vt_vehicule" name="vt_vehicule">${opt(bookableVehicles.map((x) => [x.id, `${x.label} — ${(x.models || [x.example]).join(', ')}`]), cat)}</select></div>
 <div><label for="r-vt_formule">Formule</label><select id="r-vt_formule" name="vt_formule">${opt(tintFormulas.map((x) => [x.id, `${x.label} · ${eur(x.price(vehicleCat))}`]), f.get('vt_formule') || '', '— Pas de vitres —')}</select></div></div>
+<div class="row rwrow"><div><label for="r-vt_lunette">Lunette arrière (Tesla Model 3)</label><select id="r-vt_lunette" name="vt_lunette">${opt(rearWindows.map((x) => [x.id, `${x.label} · ${x.extra ? `+${eur(x.extra)}` : 'inclus'}`]), f.get('vt_lunette') || 'mi')}</select></div><div></div></div>
 <div class="row"><div><label for="r-pb_film">Pare-brise</label><select id="r-pb_film" name="pb_film">${opt(tint.windshield.films.map((x) => [x.id, `${x.label} · ${eur(x.price)}`]), f.get('pb_film') || '', '— Pas de pare-brise —')}</select></div>
 <div class="pbcolor"><label for="r-pb_couleur">Couleur du film irisé</label><select id="r-pb_couleur" name="pb_couleur">${opt(tint.windshield.colors.map((x) => [x.id, x.label]), f.get('pb_couleur') || '')}</select></div></div>
 <h3>Feux teintés (vinyle fumé)</h3>

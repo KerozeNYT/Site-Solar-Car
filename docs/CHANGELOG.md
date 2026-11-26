@@ -1,5 +1,15 @@
 # Journal des changements
 
+## 26 novembre 2026 — Tesla Model 3 : deux forfaits, partout, et une page dédiée
+
+- Prix (fournis par l’atelier) : forfait 1, lunette teintée jusqu’à la bande foncée d’origine (environ la moitié) : 270 € l’arrière, 320 € avec les vitres avant ; forfait 2, lunette entière : 370 € l’arrière, 420 € complet. Vitres avant seules 100 €, avant + custodes 150 € (comme les autres véhicules).
+- Réservation en ligne : « Tesla Model 3 » dans la liste des véhicules, avec le choix « Lunette arrière » (jusqu’à la teinte d’origine, inclus / entière, +100 €) pour les formules 3/4 arrière et Complet.
+- Simulateur photo et grilles de prix (page vitres teintées, 3D, 28 pages de communes) : la Tesla a ses prix, avec un lien vers sa page.
+- Application atelier : nouveau RDV (choix de la lunette, affiché seulement pour la Tesla), catalogue des devis (lignes « lunette entière »), et une demande « Tesla Model 3 » reconnue comme telle.
+- Espace pro : « 3/4 arrière, lunette entière » et « Complet, lunette entière » dans la liste ; la fiche tarifs PDF des pros a ses 4 lignes Tesla.
+- Nouvelle page /vitres-teintees-tesla-model-3/ : les deux forfaits (bouton de réservation sur chacun), le tableau des prix, les vitres avant et la loi, la pose, l’atelier près de Tours, 5 questions ; données structurées (4 offres, FAQ, fil d’Ariane) ; dans le plan du site.
+- Restent sur devis : Peugeot RCZ et toits vitrés.
+
 ## 26 novembre 2026 — Devis : un message écrit pour chaque client
 
 - Le message du devis est écrit par Claude pour la demande du client : ses mots, ses questions (par exemple les teintes disponibles), sa voiture, le moment qu’il préfère, s’il est déjà client ; chaleureux, court mais complet, les points importants en gras, un smiley, la signature.

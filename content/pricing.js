@@ -39,14 +39,15 @@ export const tintVehicles = [
   { id: 'break', label: 'Break', example: 'Audi A6 Avant', cat: 'break', models: ['Audi A6 Avant', 'Peugeot 308 SW', 'BMW Série 3 Touring'] },
   { id: 'monospace', label: 'Monospace', example: 'Renault Espace', cat: 'suv', models: ['Renault Espace', 'Volkswagen Touran', 'Citroën Grand C4 SpaceTourer'] },
   { id: 'suv', label: 'SUV', example: 'BMW X5', cat: 'suv', models: ['BMW X5', 'Peugeot 3008', 'Volkswagen Tiguan'] },
-  // a specific package (large glass roof): to price with the workshop
-  { id: 'tesla', label: 'Tesla Model 3', example: 'forfait spécifique', quote: true },
+  // its own packages (26 November 2026): the « berline » price with the rear window tinted up to
+  // the factory tint line (about half of it), or the whole rear window (`wholeRear`: tint.wholeRearWindow)
+  { id: 'tesla', label: 'Tesla Model 3', example: 'lunette jusqu’au toit', cat: 'berline', models: ['Tesla Model 3'], wholeRear: true },
   { id: 'utilitaire', label: 'Utilitaire', example: 'Volkswagen Transporter', cat: 'utilitaire', models: ['Volkswagen Transporter', 'Renault Trafic', 'Mercedes Vito'] },
 ];
 
 /** cars whose window tint is a package of its own, priced on quote (never booked online): named
  *  under the categories of the booking page and of the workshop's « Nouveau RDV » */
-export const tintOnQuote = ['Peugeot RCZ', 'Tesla Model 3 et toit vitré'];
+export const tintOnQuote = ['Peugeot RCZ', 'toits vitrés'];
 
 export const tint = {
   validated: true,
@@ -60,6 +61,11 @@ export const tint = {
   frontWithRear: 50,
   // the two front side windows and the two small rear quarter windows (custodes), any vehicle
   frontQuarters: 150,
+  // Tesla Model 3 (its large rear window runs up into the glass roof): the « berline » packages
+  // tint the rear window up to the factory tint line, about half of it (270 € the rear, 320 €
+  // complete); the whole rear window adds this (370 € the rear, 420 € complete). As supplied by
+  // SOLAR CAR 37 on 26 November 2026.
+  wholeRearWindow: 100,
   shades: [5, 15, 25, 35, 50, 70], // % of visible light transmitted
   // windshield film, priced on its own line. Road status comes from content/regulation.js
   // (the 70 % threshold applies to glass + film, so no film is "compliant" by its own %).

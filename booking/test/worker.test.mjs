@@ -171,7 +171,7 @@ test('refusals: other site, missing consent, bad details, unbookable', async () 
   assert.equal((await call('/api/checkout', { method: 'POST', body: base, headers: { origin: 'https://evil.example' } })).status, 403);
   assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, consent: {} } })).status, 400);
   assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, customer: { ...customer, email: 'x' } } })).status, 400);
-  assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, config: { tint: { vehicle: 'tesla', formula: 'rear' } } } })).status, 400);
+  assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, config: { tint: { vehicle: 'rcz', formula: 'rear' } } } })).status, 400);
   assert.equal((await call('/api/checkout', { method: 'POST', body: { ...base, back: 'https://evil.example/reservation/' } })).status, 400);
   // within 14 days: the early start must be asked for
   const r = await call('/api/checkout', { method: 'POST', body: { ...base, date: near, time: '08:00' } });

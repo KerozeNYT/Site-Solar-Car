@@ -88,6 +88,12 @@ test('signed in; the form, its price and the free slots of the day', async () =>
   const price = await (await go('/atelier/rdv/prix', { method: 'POST', form: form() })).json();
   assert.equal(price.minutes, 210);
   assert.match(price.html, /349\s€/);
+  // a Tesla Model 3, complete, its rear window whole: 420 € (+ headlights 79 €); the choice is on
+  // the form, shown only for that car
+  assert.match(page, /name="vt_lunette"/);
+  const tesla = await (await go('/atelier/rdv/prix', { method: 'POST', form: form({ vt_vehicule: 'tesla', vt_formule: 'full', vt_lunette: 'entiere' }) })).json();
+  assert.match(tesla.html, /Tesla Model 3, lunette entière/);
+  assert.match(tesla.html, /499\s€/);
   assert.match(price.html, /104,70\s€/);
   // the word for the client, drafted from the form
   assert.match(price.draft, /^Bonjour Kevin,\n\nComme convenu, je vous réserve le jeudi \d+ \S+ à 8 h 00 pour votre Audi A3 Sportback \(2021\) : vitres teintées \(complet\) et rénovation de phares, soit 349\s€ au total\./);

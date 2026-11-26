@@ -17,6 +17,7 @@ import { glazing } from '../content/regulation.js';
 import { db, atelierFetch, hasPlan } from './store.js';
 import { proSheetPdf } from './pro-sheet.js';
 import { quote, withExtra, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, formatDuration } from '../content/booking.js';
+import { tint as T } from '../content/pricing.js';
 import { utcToZoned } from './schedule.js';
 import { atelierBooking, atelierSlots, refreshEvent } from './worker.js';
 import { send, card as mailCard, shell as mailShell } from './mail.js';
@@ -359,7 +360,8 @@ const carsOf = (f) =>
 function pricedCar(c) {
   const cat = bookableVehicles.find((v) => v.id === c.cat) || bookableVehicles[0];
   const config = {};
-  if (c.vt) config.tint = { vehicle: cat.id, formula: c.vt };
+  // « rear-entiere », « full-entiere »: the whole rear window of a Tesla Model 3
+  if (c.vt) config.tint = { vehicle: cat.id, formula: c.vt.replace(/-entiere$/, ''), ...(/-entiere$/.test(c.vt) ? { rearWindow: 'entiere' } : {}) };
   if (c.feux) config.lights = { pairs: c.feux };
   const ph = PHARES.find((x) => x.id === c.phares);
   const extra = ph ? [{ kind: 'other', label: ph.label, price: ph.price, minutes: ph.minutes }] : [];
@@ -482,7 +484,7 @@ async function proBook(req, env, url, s, now) {
   // 1. the cars and the services
   const opt = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const carForm = (i) => `<div class="row2"><div><label for="cat${i}">Catégorie</label><select id="cat${i}" name="cat${i}">${opt(bookableVehicles.map((v) => [v.id, `${v.label} — ${(v.models || [v.example]).slice(0, 2).join(', ')}`]), 'citadine')}</select></div><div><label for="modele${i}">Modèle (facultatif)</label><input id="modele${i}" name="modele${i}" placeholder="ex. Peugeot 3008" autocomplete="off"></div></div>
-<div class="row2"><div><label for="vt${i}">Vitres teintées</label><select id="vt${i}" name="vt${i}">${opt([['', 'Non'], ...tintFormulas.filter((x) => ['rear', 'full'].includes(x.id)).map((x) => [x.id, x.label])], '')}</select></div><div><label for="feux${i}">Feux teintés</label><select id="feux${i}" name="feux${i}">${opt([['', 'Non'], ...lightsBooking.pairs.map((x) => [x.id, x.label])], '')}</select></div></div>
+<div class="row2"><div><label for="vt${i}">Vitres teintées</label><select id="vt${i}" name="vt${i}">${opt([['', 'Non'], ...tintFormulas.filter((x) => ['rear', 'full'].includes(x.id)).map((x) => [x.id, x.label]), ...tintFormulas.filter((x) => ['rear', 'full'].includes(x.id)).map((x) => [`${x.id}-entiere`, `${x.label}, lunette entière (Tesla Model 3, +${T.wholeRearWindow} €)`])], '')}</select></div><div><label for="feux${i}">Feux teintés</label><select id="feux${i}" name="feux${i}">${opt([['', 'Non'], ...lightsBooking.pairs.map((x) => [x.id, x.label])], '')}</select></div></div>
 <div class="row2"><div><label for="phares${i}">Rénovation de phares</label><select id="phares${i}" name="phares${i}">${opt([['', 'Non'], ...PHARES.map((x) => [x.id, x.label])], '')}</select></div><div><label for="plaque${i}">Immatriculation (facultatif)</label><input id="plaque${i}" name="plaque${i}" autocomplete="off" style="text-transform:uppercase"></div></div>`;
   const body = `${top(pro)}${msg(url)}<p class="dim" style="margin:0">Réserver</p><h1>Vos véhicules</h1><p class="lead">Jusqu’à ${MAXCARS} véhicules à la suite. ${rev ? `Ce mois-ci : ${month.n} véhicule${month.n > 1 ? 's' : ''} confirmé${month.n > 1 ? 's' : ''}, remise -${pctAt(0)} %.` : 'Au prix public.'}${credit > 0 ? ` Votre crédit (${eur(credit)}) pourra s’y déduire.` : ''}</p>
 <form method="post" action="/pro/reserver"><input type="hidden" name="action" value="creneaux">
