@@ -92,3 +92,104 @@ export async function abbyMe(env) {
     einvoicing: { directory: e.directoryLineStatus || null, registration: e.registrationStatus || null, mandate: e.mandatStatus || null },
   };
 }
+
+// ---------------------------------------------------------------- the invoices (27 November 2026)
+const cents = (n) => Math.round((Number(n) || 0) * 100);
+const said = (r, what) => r.data?.message ? `${what} : ${Array.isArray(r.data.message) ? r.data.message.join(', ') : r.data.message}` : `${what} (Abby a répondu ${r.status || 'rien'}).`;
+
+/** the client in Abby: the one linked to the card, else the one with the same e-mail, else made
+ *  now (a first invoice); { ok, id, made } */
+export async function abbyContact(env, c) {
+  if (c.abbyId) return { ok: true, id: c.abbyId };
+  const email = String(c.email || '').trim().toLowerCase();
+  if (email) {
+    const found = await abby(env, 'GET', `/contacts?${new URLSearchParams({ search: email, limit: '20' })}`);
+    const hit = (found.data?.docs || []).find((x) => (x.emails || []).some((e) => String(e).toLowerCase() === email));
+    if (hit?.id) return { ok: true, id: hit.id };
+  }
+  const first = String(c.first || '').trim();
+  const last = String(c.last || '').trim();
+  const body = {
+    firstname: (first || last || c.company || 'Client').slice(0, 80),
+    lastname: (last || (first ? '' : c.company) || first || 'Client').slice(0, 80) || '-',
+    ...(email ? { emails: [email] } : {}),
+    ...(c.phone ? { phone: String(c.phone).replace(/\s+/g, '') } : {}),
+    ...(c.company ? { jobTitle: String(c.company).slice(0, 80) } : {}),
+  };
+  const r = await abby(env, 'POST', '/contact', body);
+  return r.ok && r.data?.id ? { ok: true, id: r.data.id, made: true } : { ok: false, error: said(r, 'Le client n’a pas pu être créé dans Abby') };
+}
+
+/** an invoice's content written into a draft of Abby: its lines (in cents, net, no VAT: franchise),
+ *  its discount, its notes, the ways it was paid */
+async function fillDraft(env, id, inv) {
+  const lines = inv.lines.map((l) => ({
+    designation: String(l.label).slice(0, 250),
+    ...(l.detail ? { description: String(l.detail).slice(0, 1000) } : {}),
+    unitPrice: cents(l.unit),
+    quantity: Number(l.qty) || 1,
+    quantityUnit: 'fixed_rate',
+    type: 'commercial_or_craft_services',
+    vatCode: 'FR_00HT',
+  }));
+  const l = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/lines`, { lines, ...(inv.discount > 0 ? { discount: { mode: 'AMOUNT', amount: cents(inv.discount) } } : {}) });
+  if (!l.ok) return { ok: false, error: said(l, 'Les lignes n’ont pas pu être écrites dans Abby') };
+  const g = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/general-informations`, {
+    ...(inv.header ? { headerNote: inv.header } : {}),
+    ...(inv.footer ? { footerNote: inv.footer } : {}),
+    ...(inv.methods?.length ? { paymentMethods: inv.methods } : {}),
+  });
+  if (!g.ok) return { ok: false, error: said(g, 'Les informations de la facture n’ont pas pu être écrites dans Abby') };
+  return { ok: true, invoice: g.data };
+}
+
+/** a draft invoice in Abby for this client (made, or the one already there written again) */
+export async function abbyDraft(env, contactId, inv, draftId = '') {
+  let id = draftId;
+  if (!id) {
+    const r = await abby(env, 'POST', `/v2/billing/invoice/${contactId}`);
+    if (!r.ok || !r.data?.id) return { ok: false, error: said(r, 'Le brouillon de facture n’a pas pu être créé dans Abby') };
+    id = r.data.id;
+  }
+  const f = await fillDraft(env, id, inv);
+  if (!f.ok) return { ...f, id };
+  const t = f.invoice?.total || {};
+  return { ok: true, id, total: (t.amountWithTaxAfterDiscount ?? t.amountWithoutTaxAfterDiscount ?? null) != null ? (t.amountWithTaxAfterDiscount ?? t.amountWithoutTaxAfterDiscount) / 100 : null, warnings: (f.invoice?.warnings || []).map((w) => w.message || w.code).filter(Boolean) };
+}
+
+/** the draft made final: its number, for good (it can no longer be changed, only cancelled by a credit note) */
+export async function abbyFinalize(env, id) {
+  const r = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/finalize`);
+  if (!r.ok) return { ok: false, error: said(r, 'La facture n’a pas pu être validée dans Abby') };
+  return { ok: true, number: r.data?.number || '', state: r.data?.state || 'finalized' };
+}
+
+/** what was paid, written on the invoice in Abby (it becomes « payée » when it is all) */
+export async function abbyPaid(env, id, payments) {
+  if (!payments.length) return { ok: true };
+  const r = await abby(env, 'POST', `/v2/accounting-billing/invoice/${id}/reconciliate`, {
+    payments: payments.map((p) => ({ amount: cents(p.amount), receivedAt: new Date(p.at || Date.now()).toISOString(), method: p.method, ...(p.other ? { otherMethod: p.other } : {}) })),
+  });
+  return r.ok ? { ok: true } : { ok: false, error: said(r, 'Les paiements n’ont pas pu être notés dans Abby') };
+}
+
+/** the invoice's PDF, as Abby makes it */
+export async function abbyPdf(env, id) {
+  const key = String(env.ABBY_API_KEY || '').trim();
+  if (!key) return null;
+  const res = await fetch(`${ABBY_API}/v2/billing/${id}/download`, { headers: { authorization: `Bearer ${key}`, accept: 'application/pdf' }, signal: AbortSignal.timeout(25000) }).catch(() => null);
+  if (!res?.ok) {
+    console.error('[abby] pdf', res?.status);
+    return null;
+  }
+  const type = res.headers.get('content-type') || '';
+  // (a link to the file rather than the file: followed)
+  if (/json/.test(type)) {
+    const j = await res.json().catch(() => null);
+    const url = j?.url || j?.link || j?.data?.url;
+    if (!url) return null;
+    const f = await fetch(url, { signal: AbortSignal.timeout(25000) }).catch(() => null);
+    return f?.ok ? new Uint8Array(await f.arrayBuffer()) : null;
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}

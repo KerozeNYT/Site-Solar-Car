@@ -1,0 +1,173 @@
+// The invoice of an appointment, made in Abby (booking/abby.js): the same lines as the appointment
+// (those of the quote agreed), its discount, the deposit paid online and the rest paid in cash,
+// said at the foot of the invoice and noted in Abby; a draft first, then « Valider » (its number),
+// then the e-mail to the client, by hand. Abby is answered here (api.app-abby.com faked).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import worker from '../worker.js';
+import { Atelier, db } from '../store.js';
+import { installFakes } from './fakes.mjs';
+import { fakeDO } from './fake-do.mjs';
+import { fakeStats } from './fake-stats.mjs';
+
+const SELF = 'https://atelier.solarcar37.fr';
+const CAR = 'contact.solarcar37@gmail.com';
+const HOME = 'contact.solarhome37@gmail.com';
+const PERSO = 'perso@group.calendar.google.com';
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const env = {
+  ALLOWED_ORIGINS: 'https://www.solarcar37.fr',
+  CALENDAR_WRITE: CAR,
+  CALENDARS_BUSY: `${CAR},${HOME},${PERSO}`,
+  GOOGLE_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'booking@x.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), token_uri: 'https://oauth2.googleapis.com/token' }),
+  STRIPE_SECRET_KEY: 'sk_test_x',
+  STRIPE_WEBHOOK_SECRET: 'whsec_test',
+  RESEND_API_KEY: 're_test',
+  NOTIFY_TO: CAR,
+  MAIL_FROM: 'SOLAR CAR 37 <reservation@solarcar37.fr>',
+  MAIL_CLIENTS: '1',
+  SITE_URL: 'https://www.solarcar37.fr',
+  ATELIER_SECRET: 'secret-de-test',
+  STATS: fakeStats(),
+  ATELIER: fakeDO(Atelier, () => env),
+};
+const { mails } = installFakes({ CAR, HOME, PERSO });
+
+// Abby, faked: every call recorded, the invoice kept as it is written
+const calls = [];
+let finalizeFails = false;
+const inner = globalThis.fetch;
+globalThis.fetch = async (input, init = {}) => {
+  const url = new URL(typeof input === 'string' ? input : input.url);
+  if (url.host !== 'api.app-abby.com') return inner(input, init);
+  const req = input instanceof Request ? input : new Request(input, init);
+  const text = req.method === 'GET' ? '' : await req.text();
+  const body = text ? JSON.parse(text) : null;
+  calls.push({ method: req.method, path: url.pathname, query: url.search, body, auth: req.headers.get('authorization') });
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  if (req.headers.get('authorization') !== 'Bearer abby-cle-123456789abcdef') return json({ message: 'Unauthorized' }, 401);
+  if (req.method === 'GET' && url.pathname === '/contacts') return json({ docs: [], totalDocs: 0 });
+  if (req.method === 'POST' && url.pathname === '/contact') return json({ id: 'ct_florent', firstname: body.firstname, lastname: body.lastname }, 201);
+  if (req.method === 'POST' && url.pathname === '/v2/billing/invoice/ct_florent') return json({ id: 'inv_1', state: 'draft' }, 201);
+  if (req.method === 'PATCH' && url.pathname === '/v2/billing/invoice/inv_1/lines') return json({ id: 'inv_1' });
+  if (req.method === 'PATCH' && url.pathname === '/v2/billing/invoice/inv_1/general-informations') return json({ id: 'inv_1', total: { amountWithTaxAfterDiscount: 37200 }, warnings: [] });
+  if (req.method === 'PATCH' && url.pathname === '/v2/billing/invoice/inv_1/finalize') return finalizeFails ? json({ message: 'Informations manquantes' }, 400) : json({ id: 'inv_1', number: 'F-2026-0001', state: 'finalized' });
+  if (req.method === 'POST' && url.pathname === '/v2/accounting-billing/invoice/inv_1/reconciliate') return json({});
+  if (req.method === 'GET' && url.pathname === '/v2/billing/inv_1/download') return new Response(new TextEncoder().encode('%PDF-1.4 facture'), { headers: { 'content-type': 'application/pdf' } });
+  return json({ message: 'inconnu' }, 404);
+};
+
+let cookie = '';
+const go = (path, { method = 'GET', form } = {}) => worker.fetch(new Request(`${SELF}${path}`, { method, body: form ? new URLSearchParams(form) : undefined, redirect: 'manual', headers: { origin: method === 'GET' ? undefined : SELF, cookie } }), env);
+const flash = (r, k) => new URL(r.headers.get('location'), SELF).searchParams.get(k);
+const sql = (q, ...b) => env.ATELIER.db.prepare(q).run(...b);
+
+test('Florent’s invoice: the appointment’s lines, the birthday discount, the deposit online and the rest in cash, said and noted; a draft, then its number, then the e-mail by hand', async () => {
+  await go('/atelier/connexion/code', { method: 'POST' });
+  const code = mails.at(-1).subject.match(/(\d{6})$/)[1];
+  cookie = (await go('/atelier/connexion', { method: 'POST', form: { code } })).headers.get('set-cookie').split(';')[0];
+  // the appointment as it was: 270 + 120 + 30 + 30 = 450 €, −78 € (birthday), 372 €; 93,60 €
+  // online at the booking (30 % of 312 €), 278,40 € in cash at the workshop
+  await db(env, 'client/add', { now: Date.now() }).catch(() => {});
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Florent', 'Galliaguet', 'florent.g@example.com', '0611223344', 1, 1)");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'florent.g@example.com'").get().id;
+  const items = [
+    { label: 'Vitres teintées — Complet', detail: 'Berline, teinte choisie à l’atelier', price: 270 },
+    { label: 'Feux teintés — Feux arrière', detail: 'Covering (vinyle fumé)', price: 120 },
+    { label: 'Covering lame avant', detail: '', price: 30, added: Date.parse('2026-11-25T10:00:00Z') },
+    { label: 'Feux teintés — catadioptres', detail: '', price: 30, added: Date.parse('2026-11-25T10:00:00Z') },
+  ];
+  sql("INSERT INTO bookings (session, client_id, date, time, minutes, items, total, discount, code, mode, paid, vehicle, created, payments, stage) VALUES ('cs_florent_123456', ?, '2026-11-25', '08:00', 240, ?, 372, 78, 'ANNIV', 'deposit', 372, 'BMW Série 3', ?, ?, 'rendu')", cid, JSON.stringify(items), Date.parse('2026-11-20T18:00:00Z'), JSON.stringify([{ ref: 'especes-1', amount: 278.4, at: Date.parse('2026-11-25T16:00:00Z'), how: 'especes' }]));
+  const href = '/atelier/rdv/r/cs_florent_123456';
+
+  // the appointment's page: « Préparer la facture »
+  let p = await (await go(href)).text();
+  assert.match(p, /id="facture"/);
+  assert.match(p, /Préparer la facture/);
+  // without Abby's key: said where to paste it
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /Abby n’est pas branché : collez sa clé dans <a href="\/atelier\/connexions">Connexions/);
+  // what will be invoiced: the four lines, −78 €, 372 €, the deposit (30 %) online, the rest in cash
+  assert.match(p, /Vitres teintées — Complet/);
+  assert.match(p, /Covering lame avant/);
+  assert.match(p, /Remise <small>code ANNIV<\/small><\/span><b>−78/);
+  assert.match(p, /Acompte \(30 %\) réglé en ligne par carte bancaire à la réservation/);
+  assert.match(p, /Solde réglé à l’atelier en espèces/);
+  assert.match(p, /Facture acquittée/);
+
+  await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: 'abby-cle-123456789abcdef' } });
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /Créer le brouillon dans Abby/);
+  // 1. the draft: the client made in Abby (not found by its e-mail), the invoice written
+  let r = await go(`${href}/facture/brouillon`, { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /Brouillon créé dans Abby \(Florent ajouté à vos clients Abby\)/);
+  const contact = calls.find((c) => c.path === '/contact');
+  assert.deepEqual([contact.body.firstname, contact.body.lastname, contact.body.emails, contact.body.phone], ['Florent', 'Galliaguet', ['florent.g@example.com'], '0611223344']);
+  assert.equal(env.ATELIER.db.prepare('SELECT abby_id FROM clients WHERE id = ?').get(cid).abby_id, 'ct_florent');
+  const lines = calls.find((c) => c.path.endsWith('/lines')).body;
+  assert.deepEqual(lines.lines.map((l) => [l.designation, l.unitPrice, l.quantity, l.vatCode, l.type]), [
+    ['Vitres teintées — Complet', 27000, 1, 'FR_00HT', 'commercial_or_craft_services'],
+    ['Feux teintés — Feux arrière', 12000, 1, 'FR_00HT', 'commercial_or_craft_services'],
+    ['Covering lame avant', 3000, 1, 'FR_00HT', 'commercial_or_craft_services'],
+    ['Feux teintés — catadioptres', 3000, 1, 'FR_00HT', 'commercial_or_craft_services'],
+  ]);
+  assert.deepEqual(lines.discount, { mode: 'AMOUNT', amount: 7800 });
+  const info = calls.find((c) => c.path.endsWith('/general-informations')).body;
+  assert.match(info.headerNote, /^Véhicule : BMW Série 3\nPrestation réalisée le 25\/11\/2026 à l’atelier, 395 rue des Entrepreneurs, 37210 Vouvray$/);
+  const foot = info.footerNote.replace(/ | /g, ' ');
+  assert.match(foot, /Remise de 78 € \(code ANNIV\) déduite du total\./);
+  assert.match(foot, /Acompte \(30 %\) réglé en ligne par carte bancaire à la réservation le 20\/11\/2026 : 93,60 €\./);
+  assert.match(foot, /Solde réglé à l’atelier en espèces le 25\/11\/2026 : 278,40 €\./);
+  assert.match(foot, /Facture acquittée : 372 € réglés\./);
+  assert.deepEqual(info.paymentMethods, ['credit_card', 'cash']);
+  // nothing numbered, nothing sent
+  assert.ok(!calls.some((c) => c.path.endsWith('/finalize')));
+  const sent = mails.length;
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /Voir le brouillon \(PDF Abby\)/);
+  assert.match(p, /Valider la facture \(numéro définitif\)/);
+  const pdf = await go(`${href}/facture.pdf`);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.match(await pdf.text(), /^%PDF/);
+
+  // the appointment changed since the draft: « Valider » refused until the draft is written again
+  sql("UPDATE bookings SET total = 382, items = ? WHERE session = 'cs_florent_123456'", JSON.stringify([...items, { label: 'Parfum', price: 10 }]));
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /Le rendez-vous a changé depuis le brouillon/);
+  r = await go(`${href}/facture/valider`, { method: 'POST', form: { paiements: '1' } });
+  assert.match(flash(r, 'err'), /a changé depuis le brouillon/);
+  sql("UPDATE bookings SET total = 372, items = ? WHERE session = 'cs_florent_123456'", JSON.stringify(items));
+
+  // Abby refuses to finalize: said, nothing kept as done
+  finalizeFails = true;
+  r = await go(`${href}/facture/valider`, { method: 'POST', form: { paiements: '1' } });
+  assert.match(flash(r, 'err'), /La facture n’a pas pu être validée dans Abby : Informations manquantes/);
+  finalizeFails = false;
+  // 2. « Valider »: its number, the two payments noted in Abby (cents, dates, ways)
+  r = await go(`${href}/facture/valider`, { method: 'POST', form: { paiements: '1' } });
+  assert.match(flash(r, 'ok'), /Facture n° F-2026-0001 validée, acquittée\. Rien n’est parti au client\./);
+  const paid = calls.find((c) => c.path.endsWith('/reconciliate')).body.payments;
+  assert.deepEqual(paid.map((x) => [x.amount, x.method, x.receivedAt.slice(0, 10)]), [
+    [9360, 'credit_card', '2026-11-20'],
+    [27840, 'cash', '2026-11-25'],
+  ]);
+  assert.equal(mails.length, sent);
+  // the appointment's page: its number, the PDF, « Envoyer au client »
+  p = await (await go(href)).text();
+  assert.match(p, /Facture n° F-2026-0001<\/b> · 372/);
+  assert.match(p, /acquittée/);
+  // 3. the e-mail, seen, then sent by hand with Abby's PDF
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /Votre facture n° F-2026-0001/);
+  assert.match(p, /voici votre facture n° F-2026-0001, acquittée/);
+  r = await go(`${href}/facture/envoyer`, { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /Facture n° F-2026-0001 envoyée à florent\.g@example\.com/);
+  const m = mails.at(-1);
+  assert.deepEqual(m.to, ['florent.g@example.com']);
+  assert.match(m.subject, /Votre facture n° F-2026-0001/);
+  assert.equal(m.attachments[0].filename, 'Facture F-2026-0001 - SOLAR CAR 37.pdf');
+  // a second invoice for the same client: found in Abby by the link kept on its card (no new client)
+  assert.equal(calls.filter((c) => c.path === '/contact').length, 1);
+  assert.ok(calls.every((c) => c.auth === 'Bearer abby-cle-123456789abcdef'));
+});

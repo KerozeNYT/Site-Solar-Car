@@ -501,6 +501,8 @@ export class Atelier {
       ['cancelled', 'INTEGER NOT NULL DEFAULT 0'],
       ['cancel_note', "TEXT NOT NULL DEFAULT ''"],
       ['review_at', 'INTEGER NOT NULL DEFAULT 0'],
+      // its invoice in Abby (27 November 2026): { id, state, number, total, at, … } (JSON)
+      ['invoice', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -510,6 +512,8 @@ export class Atelier {
     if (!ccols.has('vehicles_old')) x("ALTER TABLE clients ADD COLUMN vehicles_old TEXT NOT NULL DEFAULT '[]'");
     // the company of a professional client (its contact's own name kept apart, 22 November 2026)
     if (!ccols.has('company')) x("ALTER TABLE clients ADD COLUMN company TEXT NOT NULL DEFAULT ''");
+    // the same client in Abby, the invoicing software (made with a first invoice, 27 November 2026)
+    if (!ccols.has('abby_id')) x("ALTER TABLE clients ADD COLUMN abby_id TEXT NOT NULL DEFAULT ''");
     // a client said so by the workshop (a file imported, « Passer en client »): its day, else 0
     if (!ccols.has('client_since')) {
       x('ALTER TABLE clients ADD COLUMN client_since INTEGER NOT NULL DEFAULT 0');
@@ -1941,7 +1945,15 @@ export class Atelier {
       }
       // ------------------------------------------------ one appointment, changed in the space
       case 'booking/get':
-        return { booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate, c.company, c.vehicles AS client_vehicles FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(b.session, 120)) };
+        return { booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate, c.company, c.vehicles AS client_vehicles, c.abby_id AS client_abby FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(b.session, 120)) };
+      // its invoice in Abby, as it stands
+      case 'booking/invoice':
+        this.run('UPDATE bookings SET invoice = ? WHERE session = ?', b.invoice ? JSON.stringify(b.invoice).slice(0, 8000) : '', clip(b.session, 120));
+        return { ok: true };
+      // a client linked to its card in Abby
+      case 'client/abby':
+        this.run('UPDATE clients SET abby_id = ? WHERE id = ?', clip(b.abby, 80), Number(b.id) || 0);
+        return { ok: true };
       // services added at the workshop (or taken off again): the total follows, what is paid stays
       case 'booking/lines': {
         const row = this.one('SELECT * FROM bookings WHERE session = ?', clip(b.session, 120));
