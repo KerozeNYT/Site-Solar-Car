@@ -20,8 +20,13 @@ const RULE = hex('#e6e1d8');
 
 // the standard fonts write WinAnsi only: the other characters made plain (« 1 234 € », « − 20 € »)
 const WIN = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ');
+// the smileys (the fonts have none): left out, with the space before them, rather than « ? »
+// (© ® ™, also « pictographic », are kept: the fonts have them)
+const SMILEY = /\s?(?:\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}])(?:[\u{1F3FB}-\u{1F3FF}\uFE0E\uFE0F\u20E3]|\u200D\p{Extended_Pictographic})*/gu;
 export const plain = (t) =>
   String(t ?? '')
+    .replace(SMILEY, (m) => (m.trim().codePointAt(0) < 0x2190 ? m : ''))
+    .replace(/[\u200D\uFE0E\uFE0F\u20E3]/g, '')
     .replace(/[   ]/g, ' ')
     .replace(/−/g, '-')
     .replace(/[←-⇿]/g, '>')

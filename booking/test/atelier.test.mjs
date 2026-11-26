@@ -306,3 +306,11 @@ test('a code asked from the computer, then one from the phone: both work (not on
   // signed in: the other one is spent
   assert.equal((await d(env, 'login/check', { now: later + 3000, hash: await h('222222') })).ok, false);
 });
+
+test('the smileys written in a field are left out of the PDFs (their fonts have none), never shown as « ? »', async () => {
+  const { plain } = await import('../devis.js');
+  assert.equal(plain('Merci 😊 à bientôt 🚗✨'), 'Merci à bientôt');
+  assert.equal(plain('Fête 🇫🇷 ! 1️⃣ étape, famille 👨‍👩‍👧 ok'), 'Fête ! 1 étape, famille ok');
+  // what the fonts do have stays
+  assert.equal(plain('Solarscreen® BELUGA™ © 1 234 € − 20 €'), 'Solarscreen® BELUGA™ © 1 234 € - 20 €');
+});

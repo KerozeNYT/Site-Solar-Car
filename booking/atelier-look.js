@@ -479,6 +479,13 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 .stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 0}.stage{padding:10px 6px;border-radius:12px;border:1px solid var(--line-2);background:rgba(0,0,0,.3);color:var(--text-2);font:inherit;font-weight:650;font-size:13px;cursor:pointer}.stage.is-on{background:linear-gradient(180deg,var(--gold-2),var(--gold));color:#141006;border-color:transparent;box-shadow:0 6px 20px -8px rgba(var(--gold-rgb),.7)}
 .stagebar .stages{margin:0}
 /* the papers and the photos of an appointment */
+textarea:not([data-noemoji]):not([readonly]){padding-bottom:46px}input[data-emoji]{padding-right:50px}
+.emo-fab{position:absolute;z-index:85;width:34px;height:34px;min-height:0;padding:0;margin:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;background:rgba(255,255,255,.07);border:1px solid var(--line-2);box-shadow:none;color:inherit;transition:transform .15s var(--ease),background-color .2s,border-color .2s}
+.emo-fab:hover,.emo-fab:focus-visible{background:rgba(var(--gold-rgb),.16);border-color:rgba(var(--gold-rgb),.45);transform:scale(1.07)}
+.emo-pop{position:absolute;z-index:86;width:min(332px,calc(100vw - 16px));max-height:236px;overflow-y:auto;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;padding:8px;border-radius:16px;background:rgba(18,19,24,.97);border:1px solid var(--line-2);box-shadow:0 24px 60px -18px rgba(0,0,0,.9);animation:pop-in .18s var(--ease);overscroll-behavior:contain}
+.emo-pop__e{all:unset;display:flex;align-items:center;justify-content:center;height:38px;border-radius:10px;font-size:22px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.emo-pop__e:hover,.emo-pop__e:focus-visible{background:rgba(var(--gold-rgb),.16)}
+.emo-pop__e.is-recent{background:rgba(255,255,255,.045)}
 .linkbtn{display:inline;padding:0;margin:0;border:0;background:none;box-shadow:none;color:var(--gold-2);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:0;border-radius:0}.linkbtn:hover{color:var(--gold);transform:none}
 .paylist{list-style:none;margin:0;padding:0}.paylist li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;color:var(--dim);font-size:14px}.paylist__x{padding:4px 8px;min-height:0}.paylist__x svg{width:14px;height:14px}
 .docs{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}.docs small{display:block;color:var(--dim);font-size:12px}.docs .btns{margin:0}
@@ -1497,6 +1504,114 @@ export const JS = String.raw`(function () {
   d.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && /^#(note|heure)-/.test(location.hash)) location.hash = 'ferme';
   });
+  // smileys (26 November 2026): in every field where one writes to a client or for oneself (the
+  // messages, the notes, the captions, the subject of an appointment), a 😊 in its corner while it
+  // is being written; touched, a grid of smileys, the latest used first; one touched goes where
+  // the cursor is, the field keeps the focus (the phone's keyboard stays open). Not in the fields
+  // printed only on a PDF (data-noemoji: its fonts have no smileys, they are left out there).
+  (function () {
+    var LIST = ['😊', '🙂', '😉', '😁', '😄', '😅', '😂', '🤩', '😍', '🥰', '😎', '🤔', '😮', '🙏', '👍', '👌', '🤝', '💪', '👏', '🙌', '👋', '✌️', '✨', '🔥', '⭐', '🌟', '💯', '✅', '❌', '⚠️', '❗', '❓', '📅', '⏰', '🕗', '📍', '📞', '📧', '💬', '📸', '🎬', '🚗', '🚙', '🏎️', '🚐', '🛻', '🏍️', '🔧', '🛠️', '🧽', '💧', '🖤', '🤍', '❤️', '💛', '🧡', '💙', '🎁', '🎉', '🎄', '❄️', '☀️', '🌙', '💶', '💳', '🧾', '🏆', '🤞'];
+    var KEY = 'sc-emo', fab = null, pop = null, field = null, hideT = 0;
+    var ok = function (el) { return !!el && !el.readOnly && !el.disabled && !el.hasAttribute('data-noemoji') && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.hasAttribute('data-emoji'))); };
+    var recent = function () { try { return JSON.parse(localStorage.getItem(KEY) || '[]').filter(function (x) { return LIST.indexOf(x) >= 0; }).slice(0, 8); } catch (e) { return []; } };
+    var remember = function (x) { try { var r = recent().filter(function (y) { return y !== x; }); r.unshift(x); localStorage.setItem(KEY, JSON.stringify(r.slice(0, 8))); } catch (e) {} };
+    function hide() {
+      if (fab) fab.hidden = true;
+      if (pop) pop.hidden = true;
+      field = null;
+    }
+    function place() {
+      if (!field || !fab) return;
+      if (!field.isConnected) return hide();
+      var r = field.getBoundingClientRect();
+      if (!r.width) return hide();
+      var ta = field.tagName === 'TEXTAREA';
+      fab.style.top = (r.top + w.scrollY + (ta ? r.height - 40 : (r.height - 34) / 2)) + 'px';
+      fab.style.left = (r.left + w.scrollX + r.width - 41) + 'px';
+      if (!pop.hidden) {
+        var ph = pop.offsetHeight, pw = pop.offsetWidth;
+        var below = r.bottom + 8 + ph < w.innerHeight || r.top - 8 - ph < 0;
+        pop.style.top = ((below ? r.bottom + 8 : r.top - 8 - ph) + w.scrollY) + 'px';
+        pop.style.left = (Math.max(8, Math.min(w.innerWidth - pw - 8, r.right - pw)) + w.scrollX) + 'px';
+      }
+    }
+    function insert(t) {
+      var el = field;
+      if (!el) return;
+      if (el.maxLength > 0 && el.value.length + t.length > el.maxLength) return;
+      var a = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+      var b = typeof el.selectionEnd === 'number' ? el.selectionEnd : a;
+      el.value = el.value.slice(0, a) + t + el.value.slice(b);
+      try { el.setSelectionRange(a + t.length, a + t.length); } catch (e) {}
+      if (d.activeElement !== el) { try { el.focus({ preventScroll: true }); } catch (e) {} }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      remember(t);
+    }
+    function draw() {
+      pop.textContent = '';
+      var r = recent();
+      r.concat(LIST.filter(function (x) { return r.indexOf(x) < 0; })).forEach(function (x, i) {
+        var b = d.createElement('button');
+        b.type = 'button';
+        b.className = 'emo-pop__e' + (i < r.length ? ' is-recent' : '');
+        b.textContent = x;
+        b.setAttribute('aria-label', 'Insérer ' + x);
+        pop.appendChild(b);
+      });
+    }
+    function make() {
+      fab = d.createElement('button');
+      fab.type = 'button';
+      fab.className = 'emo-fab';
+      fab.hidden = true;
+      fab.textContent = '😊';
+      fab.title = 'Ajouter un smiley';
+      fab.setAttribute('aria-label', 'Ajouter un smiley');
+      pop = d.createElement('div');
+      pop.className = 'emo-pop';
+      pop.hidden = true;
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', 'Smileys');
+      d.body.appendChild(fab);
+      d.body.appendChild(pop);
+      // pressed without taking the focus from the field: the cursor stays where it was
+      [fab, pop].forEach(function (el) {
+        el.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+        el.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      });
+      fab.addEventListener('click', function () {
+        if (pop.hidden) { draw(); pop.hidden = false; place(); } else pop.hidden = true;
+      });
+      pop.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('.emo-pop__e');
+        if (b) insert(b.textContent);
+      });
+    }
+    d.addEventListener('focusin', function (e) {
+      var el = e.target;
+      if (fab && (el === fab || pop.contains(el))) return;
+      if (!ok(el)) return;
+      clearTimeout(hideT);
+      if (!fab) make();
+      if (field !== el) pop.hidden = true;
+      field = el;
+      fab.hidden = false;
+      place();
+    });
+    d.addEventListener('focusout', function (e) {
+      if (e.target !== field) return;
+      var to = e.relatedTarget;
+      if (to && fab && (to === fab || pop.contains(to))) return;
+      clearTimeout(hideT);
+      hideT = setTimeout(function () { if (field && d.activeElement !== field) hide(); }, 160);
+    });
+    d.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && pop && !pop.hidden) { pop.hidden = true; e.stopPropagation(); }
+    }, true);
+    d.addEventListener('input', function (e) { if (e.target === field) place(); });
+    w.addEventListener('scroll', place, { passive: true });
+    w.addEventListener('resize', place, { passive: true });
+  })();
   // a form sent once: a second tap while the page loads (« Espèces » twice…) does nothing; the
   // forms that send themselves (fetch) are left alone (their handler stopped the default first)
   d.addEventListener('submit', function (e) {

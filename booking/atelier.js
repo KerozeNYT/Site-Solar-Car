@@ -1499,7 +1499,7 @@ ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le
 <div class="dsum" data-dsum><span>Total</span><b data-dtotal>${eur(s.total)}</b><small data-dgross>${s.off ? `${eur(s.gross)} − ${eur(s.off)} de remise` : ''}</small></div>
 <div class="row3 dacompte"><div><label for="d-at">Acompte à la réservation</label><select id="d-at" name="acompte_type"><option value="percent"${d.acompteType !== 'amount' ? ' selected' : ''}>en %</option><option value="amount"${d.acompteType === 'amount' ? ' selected' : ''}>en €</option></select></div><div><label for="d-a">Valeur</label><input id="d-a" name="acompte" value="${esc(d.acompte)}" inputmode="decimal" placeholder="${Math.round(R.depositRate * 100)}"></div><div class="dacompte__res"><span>Le client règle</span><b data-ddep>${eur(s.deposit)}</b><small data-drest>reste ${eur(Math.round((s.total - s.deposit) * 100) / 100)} à l’atelier</small></div></div>
 <p class="hint" style="margin:-6px 0 14px">Vide : ${Math.round(R.depositRate * 100)} % comme d’habitude. C’est ce que le client paie en ligne en réservant son créneau depuis le devis.</p>
-<label for="d-note">Remarque sur le devis (facultatif)</label><textarea id="d-note" name="note" style="min-height:70px" placeholder="ex. Teinte 20 % sur la lunette arrière, déchromage des baguettes compris.">${esc(d.note)}</textarea></section>
+<label for="d-note">Remarque sur le devis (facultatif)</label><textarea id="d-note" name="note" data-noemoji style="min-height:70px" placeholder="ex. Teinte 20 % sur la lunette arrière, déchromage des baguettes compris.">${esc(d.note)}</textarea></section>
 <section class="card"><h2>${ico('send')} Le message au client</h2>
 <div class="msghead"><label for="d-msg">Message (le devis PDF est joint)</label><button name="action" value="message" class="ghost small">${ico('send')} Rédiger le message pour moi</button></div>
 <textarea id="d-msg" name="message" style="min-height:320px" data-dmsg="/atelier/devis/${r.id}/message">${esc(d.message)}</textarea><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}">
@@ -2767,7 +2767,7 @@ ${pros.length ? `<div class="prolist">${pros.map(card).join('')}</div>` : '<sect
 <p class="seg__q" style="margin-top:6px">Formule Apporteur (clients envoyés avec le code client du pro)</p>
 <div class="row3">${n('refClient', 'Remise du client (%)', 'inputmode="decimal"')}${n('refCredit', 'Crédit du pro (% du prix avant remise)', 'inputmode="decimal"')}${n('refMonths', 'Crédit valable (mois)', 'inputmode="numeric"')}</div>
 ${n('film', 'Film des vitres teintées (marque, gamme)', 'placeholder="ex. nanocéramique …"')}
-<label for="t-filmSpecs">Fiche technique du film (une ligne par point : rejet UV, rejet de chaleur, garantie…)</label><textarea id="t-filmSpecs" name="filmSpecs" style="min-height:96px" placeholder="Rejet des UV : 99 %&#10;Garantie : …">${esc(T.filmSpecs || '')}</textarea>
+<label for="t-filmSpecs">Fiche technique du film (une ligne par point : rejet UV, rejet de chaleur, garantie…)</label><textarea id="t-filmSpecs" name="filmSpecs" data-noemoji style="min-height:96px" placeholder="Rejet des UV : 99 %&#10;Garantie : …">${esc(T.filmSpecs || '')}</textarea>
 <button class="small">Enregistrer</button></form>`;
   return page('Pros', '/atelier/pros', body, url, { now });
 }
@@ -3765,7 +3765,7 @@ async function checkinPage(env, url, b, now) {
 <form method="post" action="${href}/etat" enctype="multipart/form-data" class="checkin">
 <section class="card"><h2>${ico('car')} Le véhicule</h2><div class="row"><div><label for="c-plaque">Immatriculation</label><input id="c-plaque" name="plaque" value="${esc(ci.plate || b.plate || '')}" style="text-transform:uppercase" autocomplete="off"></div><div><label for="c-km">Kilométrage</label><input id="c-km" name="km" inputmode="numeric" value="${esc(ci.km || '')}" placeholder="facultatif"></div></div></section>
 <section class="card"><h2>${ico('search')} Ce qu’on constate</h2><p class="dim" style="margin:-6px 0 12px">Cochez ce qui est déjà abîmé à l’arrivée. Rien de coché : « rien à signaler ».</p><div class="checks checks--grid">${CHECKS.map(([k, l]) => `<label><input type="checkbox" name="points" value="${k}"${(ci.checks || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div>
-<label for="c-notes">Remarques</label><textarea id="c-notes" name="notes" style="min-height:80px" placeholder="ex. rayure sur la vitre arrière gauche, côté bas">${esc(ci.notes || '')}</textarea></section>
+<label for="c-notes">Remarques</label><textarea id="c-notes" name="notes" data-noemoji style="min-height:80px" placeholder="ex. rayure sur la vitre arrière gauche, côté bas">${esc(ci.notes || '')}</textarea></section>
 <section class="card"><h2>${ico('camera')} Photos à l’arrivée</h2><input type="file" name="photos" accept="image/*" multiple data-compress aria-label="Photos à l’arrivée"><p class="hint">Les quatre côtés, les vitres, les optiques, et chaque défaut de près. Elles sont rangées sur le rendez-vous (« Avant ») et dans le bon de dépôt.</p></section>
 <section class="card"><h2>${ico('check')} Signature du client</h2><label for="c-sign">Nom du client</label><input id="c-sign" name="signataire" value="${esc(ci.signName || name(b))}"><label>Le client signe dans le cadre</label><canvas class="pad" aria-label="Cadre de signature"></canvas><input type="hidden" name="image"><div class="btns"><button>${ico('check')} Enregistrer l’état des lieux</button><button type="button" class="ghost" data-clear>Effacer la signature</button></div><p class="hint">« Le client reconnaît l’état du véhicule décrit ci-dessus au moment du dépôt. »</p></section>
 </form>`;
@@ -3849,7 +3849,7 @@ ${whoCard(b, cert)}
 ${confBox}
 <label for="t-mesure">Mesure à l’avant, vitre et film ensemble (facultatif, en %)</label><input id="t-mesure" name="mesure" inputmode="decimal" value="${esc(cert.measure ?? '')}" placeholder="ex. 71" data-measure style="max-width:160px">
 <p class="hint">Au transmissiomètre, film posé : la mesure figure sur le certificat et fait foi (un film à 70 % sur un verre d’origine déjà teinté peut descendre sous 70 %).</p>
-<label for="t-notes">Remarques (facultatif)</label><textarea id="t-notes" name="notes" style="min-height:60px">${esc(cert.notes || '')}</textarea></section>
+<label for="t-notes">Remarques (facultatif)</label><textarea id="t-notes" name="notes" data-noemoji style="min-height:60px">${esc(cert.notes || '')}</textarea></section>
 ${waiverCard(GLAZING_WAIVER, cert, conf.ok, 'À lire avec le client avant la pose. Elle figure sur le certificat (page 2), avec sa signature.')}
 ${signCard(sign)}
 ${certButtons}
@@ -3880,7 +3880,7 @@ ${whoCard(b, cert)}
     .map(([v, m]) => `<option value="${v}"${film === v ? ' selected' : ''}>${esc(m.label)}</option>`)
     .join('')}</select></div></div>
 <div class="confbox is-bad"><b>Non conforme pour la voie publique</b><span>Les feux sont homologués : un film en change la couleur et l’intensité. La décharge ci-dessous est à faire accepter au client.</span></div>
-<label for="t-notes">Remarques (facultatif)</label><textarea id="t-notes" name="notes" style="min-height:60px" placeholder="ex. 3e feu stop teinté aussi">${esc(cert.notes || '')}</textarea></section>
+<label for="t-notes">Remarques (facultatif)</label><textarea id="t-notes" name="notes" data-noemoji style="min-height:60px" placeholder="ex. 3e feu stop teinté aussi">${esc(cert.notes || '')}</textarea></section>
 ${waiverCard(LIGHTS_WAIVER, cert, false, 'À lire avec le client avant la pose. Elle figure sur le certificat, avec sa signature.')}
 ${signCard(sign)}
 ${certButtons}
@@ -3944,7 +3944,7 @@ async function meetPage(req, env, url, now) {
 <form class="card" method="post" action="/atelier/rencontre" style="max-width:640px">
 <div class="row"><div><label for="p-date">Date</label><input id="p-date" name="date" type="date" value="${date}" required></div><div><label for="p-heure">Heure</label><input id="p-heure" name="heure" type="time" step="900" value="${at}" required></div></div>
 <label for="p-duree">Durée</label><select id="p-duree" name="duree">${MEET_LENGTHS.map(([m, l]) => `<option value="${m}"${m === 30 ? ' selected' : ''}>${l}</option>`).join('')}</select>
-<label for="p-objet">Objet</label><input id="p-objet" name="objet" required maxlength="120" placeholder="ex. Discussion projet covering" autocomplete="off">
+<label for="p-objet">Objet</label><input id="p-objet" name="objet" data-emoji required maxlength="120" placeholder="ex. Discussion projet covering" autocomplete="off">
 <div class="clientpick"><label for="p-find">Client du fichier</label><div class="pickbox"><input id="p-find" data-depotpick placeholder="Nom, téléphone ou plaque…" autocomplete="off" enterkeyhint="search">${ico('search')}</div><div class="pickres" data-depotres></div><p class="hint" style="margin:6px 0 14px">Touchez le client : son nom, son téléphone, son e-mail et sa voiture se remplissent. Un nouveau client : tapez-le ci-dessous.</p></div>
 <div class="row"><div><label for="p-client">Client</label><input id="p-client" name="client" required autocomplete="off" placeholder="Prénom Nom"></div><div><label for="p-tel">Téléphone</label><input id="p-tel" name="tel" type="tel" inputmode="tel" autocomplete="off" placeholder="facultatif"></div></div>
 <label for="p-mail">E-mail (facultatif)</label><input id="p-mail" name="email" type="email" autocomplete="off">
@@ -4091,7 +4091,7 @@ async function screenPage(env, url, now) {
 <div class="btns" style="margin:0"><a class="btn" href="/atelier/rdv/nouveau?date=${date}&amp;heure=${hh}:00">${ico('cal')} Nouveau RDV à ${h} h 00</a><a class="btn ghost" href="/atelier/rencontre?date=${date}&amp;heure=${hh}:00">${ico('chat')} Sans prestation</a></div>
 <form method="post" action="/atelier/ecran/note" class="notef" style="margin-top:14px"><input type="hidden" name="date" value="${date}">
 <div class="seg seg--3" role="radiogroup" aria-label="Type">${Object.entries(NOTE_KINDS).map(([k, [l]], i) => `<label><input type="radio" name="type" value="${k}"${i ? '' : ' checked'}><span class="notef__k notef__k--${k}"><b>${esc(l)}</b></span></label>`).join('')}</div>
-<input name="texte" required maxlength="300" placeholder="ex. Rendre la Clio de M. Bardin" aria-label="Note">
+<input name="texte" data-emoji required maxlength="300" placeholder="ex. Rendre la Clio de M. Bardin" aria-label="Note">
 <div class="row"><div><label>Heure<select name="heure">${['00', '15', '30', '45'].map((m) => `<option value="${hh}:${m}">${h} h ${m}</option>`).join('')}</select></label></div><div style="align-self:end"><button class="small">${ico('check')} Ajouter la note</button></div></div></form></div></div>`;
     })
     .join('');
@@ -4108,7 +4108,7 @@ async function screenPage(env, url, now) {
     : '';
   const noteForm = `<details class="addbox scr__add"><summary class="btn small">${ico('plus')} Note</summary><form method="post" action="/atelier/ecran/note" class="notef"><input type="hidden" name="date" value="${date}">
 <div class="seg seg--3" role="radiogroup" aria-label="Type">${Object.entries(NOTE_KINDS).map(([k, [l]], i) => `<label><input type="radio" name="type" value="${k}"${i ? '' : ' checked'}><span class="notef__k notef__k--${k}"><b>${esc(l)}</b></span></label>`).join('')}</div>
-<input name="texte" required maxlength="300" placeholder="ex. Commander le film Beluga 15 %" aria-label="Note">
+<input name="texte" data-emoji required maxlength="300" placeholder="ex. Commander le film Beluga 15 %" aria-label="Note">
 <div class="row"><div><label for="n-h">Heure (facultatif)</label><input id="n-h" name="heure" type="time" step="900"></div><div style="align-self:end"><button class="small">${ico('check')} Ajouter</button></div></div>
 <p class="hint" style="margin:0">Avec une heure : dans l’agenda du jour. Sans heure : dans « À faire ». Aussi dans Google Agenda, sans bloquer de créneau.</p></form></details>`;
   const q = list.quotes;
