@@ -2022,7 +2022,7 @@ ${tools}
 <ul class="recap recap--edit">${lines}</ul>
 ${b.discount ? `<div class="recap__due"><span>Remises</span><b>−${eur(b.discount)}</b></div>` : ''}
 <div class="recap__tot"><span>Total</span><b>${eur(b.total)}</b></div>
-<div class="recap__due"><span>Déjà réglé${b.mode === 'none' ? '' : b.mode === 'tpe' ? ' (acompte au TPE)' : ' en ligne'}${b.gift ? ` <small>dont carte cadeau <span class="code">${esc(b.gift)}</span> ${eur(b.gift_amount)}</small>` : ''}</span><b>${eur(b.paid)}</b></div>
+${paidRows(b, items)}
 <div class="recap__tot recap__left"><span>Reste à régler à l’atelier</span><b>${eur(due)}</b></div>
 ${due > 0 ? `<form method="post" action="${bookingHref(b.session)}/cadeau" class="row" style="margin-top:14px;align-items:end"><div><label for="g-code">Régler avec une carte cadeau</label><input id="g-code" name="code" required autocomplete="off" placeholder="CADEAU-XXXX-XXXX" style="text-transform:uppercase"></div><div><label for="g-montant">Montant (€)</label><input id="g-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('gift')} Déduire</button></div></form>` : ''}
 ${credits.length ? `<form method="post" action="${bookingHref(b.session)}/credit" class="row" style="margin-top:14px;align-items:end"><div><label for="k-pro">Régler avec le crédit d’un partenaire</label><select id="k-pro" name="pro" required><option value="">— Partenaire —</option>${credits.map((p) => `<option value="${p.id}">${esc(p.name)} · ${eur(p.credit)}</option>`).join('')}</select></div><div><label for="k-montant">Montant (€)</label><input id="k-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('briefcase')} Déduire</button></div></form>` : ''}
@@ -2097,6 +2097,50 @@ async function bookingChangePost(req, env, session, action, now) {
 }
 
 /** « Prévenir le client »: the new recap by e-mail, a deposit for the services added if wanted */
+/**
+ * What was paid, line by line (26 November 2026: « Déjà réglé en ligne 372 € » mixed the deposit
+ * paid online with what was paid at the workshop): the deposit of the booking (online, or at the
+ * terminal when the appointment was taken), with its rate when it is the usual one; a gift card;
+ * then each payment, its way and its day.
+ */
+function paidRows(b, items) {
+  const pays = jsonOf(b.payments, []) || [];
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const later = r2(pays.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+  const gift = r2(b.gift_amount);
+  const first = r2((Number(b.paid) || 0) - later - gift);
+  // the rate of a deposit, said when it is the usual one, on what was booked then (before the
+  // services added at the workshop; the discount counted or not)
+  const booked = items.filter((i) => !i.added);
+  const gross = r2(booked.reduce((a, i) => a + (Number(i.price) || 0), 0));
+  const rate = (amount) => ([gross, r2(gross - (Number(b.discount) || 0))].some((t) => t > 0 && Math.abs(r2(t * R.depositRate) - amount) < 0.02) ? ` (${Math.round(R.depositRate * 100)} %)` : '');
+  const row = (label, amount, small = '') => `<div class="recap__due"><span>${label}${small ? ` <small>${small}</small>` : ''}</span><b>${eur(amount)}</b></div>`;
+  const out = [];
+  if (first > 0.004) {
+    const what = b.mode === 'full' ? 'Réglé en ligne à la réservation' : b.mode === 'none' || b.mode === 'tpe' ? 'Déjà réglé' : `Acompte réglé en ligne${rate(first)}`;
+    out.push(row(what, first, b.created ? `le ${esc(dateOf(b.created))}` : ''));
+  }
+  if (gift > 0.004) out.push(row(`Carte cadeau <span class="code">${esc(b.gift || '')}</span>`, gift));
+  for (const p of pays) {
+    const ref = String(p.ref || '');
+    const label =
+      ref === 'tpe'
+        ? `Acompte réglé au TPE à la réservation${rate(r2(p.amount))}`
+        : p.how === 'credit'
+          ? 'Crédit partenaire'
+          : /^cadeau:/.test(ref)
+            ? 'Carte cadeau'
+            : HOW[p.how] && !['stripe', 'autre', 'atelier'].includes(p.how)
+              ? `Réglé à l’atelier · ${esc(HOW[p.how].toLowerCase())}`
+              : ref.startsWith('cs_')
+                ? 'Acompte des ajouts, réglé en ligne'
+                : 'Réglé';
+    out.push(row(label, p.amount, p.at ? `le ${esc(dateOf(p.at))}` : ''));
+  }
+  if (!out.length) out.push(row('Déjà réglé', 0));
+  return out.join('');
+}
+
 function notifyCard(b, items, due) {
   const added = items.filter((i) => i.added);
   const addedTotal = Math.round(added.reduce((a, i) => a + (Number(i.price) || 0), 0) * 100) / 100;

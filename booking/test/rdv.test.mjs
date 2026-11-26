@@ -569,6 +569,11 @@ test('« Ma journée »: the stages (« prêt » e-mailed), the rest taken, the 
   let [bk] = sql('SELECT * FROM bookings WHERE session = ?', s);
   assert.deepEqual([bk.paid, bk.stage], [270, 'rendu']);
   assert.equal(JSON.parse(bk.payments).filter((p) => p.how === 'tpe').length, 2);
+  // what was paid, line by line: the deposit taken at the terminal (30 %), then the rest at the workshop
+  const recap = (await (await go(href)).text()).replace(/\s+/g, ' ');
+  assert.match(recap, /Acompte réglé au TPE à la réservation \(30 %\) <small>le [^<]+<\/small><\/span><b>81\s€<\/b>/);
+  assert.match(recap, /Réglé à l’atelier · carte \(tpe\) <small>le [^<]+<\/small><\/span><b>189\s€<\/b>/);
+  assert.doesNotMatch(recap, /Déjà réglé en ligne/);
   // the check-in: the points, a photo, the client's signature; the PDF
   const sig = `data:image/png;base64,${(await import('node:fs')).readFileSync(new URL('../assets/icone-180.png', import.meta.url)).toString('base64')}`;
   const jpg = (await import('node:fs')).readFileSync(new URL('../assets/teinte-50.jpg', import.meta.url));
@@ -1739,6 +1744,32 @@ test('a car still being worked on stays « en ce moment » past its hour, until 
   // only the stage the car is at is in gold
   const { CSS } = await import('../atelier-look.js');
   assert.doesNotMatch(CSS, /\.stage--next\{background/);
+});
+
+test('what was paid, line by line: the 30 % deposit paid online (on what was booked), the rest in cash at the workshop', async () => {
+  // booked online: complete tint 270 € + rear lights 120 € = 390 €, 78 € off (the birthday code),
+  // 30 % of 312 € paid online (93,60 €); then the front blade and the reflectors + brake light added
+  // (30 € each): 450 € − 78 € = 372 €, the rest (278,40 €) in cash
+  const d = addDays(day, 72);
+  const ev = { id: 'ev-anniv', status: 'confirmed', summary: 'RDV Vitres teintées — Complet — Alex Anniv', start: { dateTime: new Date(zonedToUtc(d, '08:00', TZ)).toISOString() }, end: { dateTime: new Date(zonedToUtc(d, '10:00', TZ)).toISOString() }, extendedProperties: { private: { solarcarHold: '0', session: 'cs_anniv' } } };
+  cal[CAR].push(ev);
+  await db(env, 'booking/add', { session: 'cs_anniv', event: 'ev-anniv', date: d, time: '08:00', minutes: 120, items: [{ label: 'Vitres teintées — Complet', detail: 'Citadine', price: 270 }, { label: 'Feux teintés — Feux arrière', price: 120 }], total: 312, discount: 78, paid: 93.6, mode: 'deposit', customer: { firstName: 'Alex', lastName: 'Anniv', email: 'anniv@example.com', phone: '06 24 68 13 57' } });
+  const href = '/atelier/rdv/r/cs_anniv';
+  await go(`${href}/ajout`, { method: 'POST', form: { label: 'Covering - Lame AV', prix: '30' } });
+  await go(`${href}/ajout`, { method: 'POST', form: { label: 'Feux teintés — Catadioptres + Feu stop', prix: '30' } });
+  let bk = sql("SELECT total, paid FROM bookings WHERE session = 'cs_anniv'")[0];
+  assert.deepEqual([bk.total, bk.paid], [372, 93.6]);
+  // the rest, 278,40 €, in cash
+  await go(`${href}/encaisser`, { method: 'POST', form: { montant: '278,40', moyen: 'especes' } });
+  bk = sql("SELECT total, paid FROM bookings WHERE session = 'cs_anniv'")[0];
+  assert.deepEqual([bk.total, bk.paid], [372, 372]);
+  const page = (await (await go(href)).text()).replace(/\s+/g, ' ');
+  assert.match(page, /Remises<\/span><b>−78\s€<\/b>/);
+  assert.match(page, /Total<\/span><b>372\s€<\/b>/);
+  assert.match(page, /Acompte réglé en ligne \(30 %\) <small>le [^<]+<\/small><\/span><b>93,60\s€<\/b>/);
+  assert.match(page, /Réglé à l’atelier · espèces <small>le [^<]+<\/small><\/span><b>278,40\s€<\/b>/);
+  assert.match(page, /Reste à régler à l’atelier<\/span><b>0\s€<\/b>/);
+  assert.doesNotMatch(page, /Déjà réglé en ligne/);
 });
 
 test('« Enregistrer sans envoyer »: the appointment in the calendar, nothing to the client (no payment link); every e-mail to a client copied to the workshop', async () => {
