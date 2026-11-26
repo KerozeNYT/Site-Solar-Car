@@ -1700,6 +1700,40 @@ test('« Ma journée »: an appointment written straight into Google Calendar sh
   assert.match(r2.headers.get('location'), /^\/atelier\/rdv\/r\//);
 });
 
+test('a car still being worked on stays « en ce moment » past its hour, until « Prêt »; the next stage is not shown in gold', async () => {
+  const today = utcToZoned(Date.now(), TZ).date;
+  const dayStartMs = zonedToUtc(today, '00:00', TZ);
+  const start = Math.max(dayStartMs + 60000, Date.now() - 2 * 3600000);
+  const end = Math.min(start + 3600000, Date.now() - 60000);
+  if (end <= start) return; // (the first minutes of the day: nothing can have ended yet)
+  const d = addDays(day, 70);
+  const f = form({ date: d, heure: '09:00', email: 'overrun@example.com', tel: '06 13 57 91 13', prenom: 'Bruno', nom: 'Retard', mode: 'none', note: '', force: '1' });
+  assert.equal((await go('/atelier/rdv/nouveau', { method: 'POST', form: f })).status, 303);
+  const bk = sql("SELECT * FROM bookings WHERE date = ? AND time = '09:00'", d).at(-1);
+  // moved by hand to today, an hour that is over
+  const ev = cal[CAR].find((e) => e.id === bk.event);
+  ev.start = { dateTime: new Date(start).toISOString() };
+  ev.end = { dateTime: new Date(end).toISOString() };
+  const at = utcToZoned(start, TZ);
+  sql('UPDATE bookings SET date = ?, time = ? WHERE session = ?', at.date, at.time, bk.session);
+  // not marked: its hour is over, it is not « en ce moment »
+  let p = await (await go('/atelier/ecran')).text();
+  assert.doesNotMatch(p, /En ce moment<\/span>\s*<p class="scr__who"><a[^>]*>Bruno Retard/);
+  // « En cours »: it stays, said to be over its hour
+  await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/etape`, { method: 'POST', form: { etape: 'encours' } });
+  p = await (await go('/atelier/ecran')).text();
+  assert.match(p, /En ce moment<\/span>\s*<p class="scr__who"><a[^>]*>Bruno Retard/);
+  assert.match(p, /toujours en cours/);
+  assert.match(await (await go('/atelier')).text(), /En ce moment[^]*?Bruno Retard[^]*?toujours en cours/);
+  // « Prêt »: done
+  await go(`/atelier/rdv/r/${encodeURIComponent(bk.session)}/etape`, { method: 'POST', form: { etape: 'pret' } });
+  p = await (await go('/atelier/ecran')).text();
+  assert.doesNotMatch(p, /toujours en cours/);
+  // only the stage the car is at is in gold
+  const { CSS } = await import('../atelier-look.js');
+  assert.doesNotMatch(CSS, /\.stage--next\{background/);
+});
+
 test('« Enregistrer sans envoyer »: the appointment in the calendar, nothing to the client (no payment link); every e-mail to a client copied to the workshop', async () => {
   const d = addDays(day, 63);
   mails.length = 0;

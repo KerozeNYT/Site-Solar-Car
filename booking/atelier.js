@@ -1813,11 +1813,11 @@ async function home(env, url, now) {
 <p class="hello__sum">${pills.length ? pills.map(([c, t, href]) => `<a class="pill" href="${href}" style="--c:${c}"><i></i>${esc(t)}</a>`).join('') : '<span class="pill pill--calm"><i></i>Tout est à jour</span>'}</p></div>`;
 
   // the appointment of the moment, else the next one
-  const cur = timed.find((x) => x.start <= now && now < x.end);
+  const cur = nowOf(timed.filter((x) => x.date === today), now, (x) => x.start, (x) => x.end);
   const next = timed.find((x) => x.start > now);
   const what = (x) => `${esc(x.title)}${x.who ? `<small>${x.b ? `<a href="${bookingHref(x.b.session)}">${esc(x.who)}</a>` : esc(x.who)}${x.b?.vehicle ? ` · ${esc(x.b.vehicle)}` : ''}</small>` : ''}`;
   const nowCard = cur
-    ? `<section class="card now"><span class="now__k"><i></i>En ce moment</span><p class="now__t">${what(cur)}</p><div><div class="now__when"><span>${esc(hour(cur.time))} – ${esc(hour(cur.endTime))}</span><span>fin <time data-until="${cur.end}">${esc(hour(cur.endTime))}</time></span></div><div class="bar" style="margin-top:10px"><i data-span="${cur.start}-${cur.end}" style="width:${Math.round(((now - cur.start) / (cur.end - cur.start)) * 100)}%"></i></div>${cur.b && cur.b.total - cur.b.paid > 0 ? `<p class="dim" style="margin:10px 0 0">Reste à encaisser : <b style="color:var(--gold-2)">${eur(cur.b.total - cur.b.paid)}</b></p>` : ''}${cur.b ? `<div class="now__act">${stageForm(cur.b, '/atelier')}${cur.b.total - cur.b.paid > 0 ? quickPay(cur.b, Math.round((cur.b.total - cur.b.paid) * 100) / 100, '/atelier') : ''}</div>` : ''}</div></section>`
+    ? `<section class="card now"><span class="now__k"><i></i>En ce moment</span><p class="now__t">${what(cur)}</p><div><div class="now__when"><span>${esc(hour(cur.time))} – ${esc(hour(cur.endTime))}</span>${now >= cur.end ? `<span class="scr__over">prévu jusqu’à ${esc(hour(cur.endTime))} · toujours en cours</span>` : `<span>fin <time data-until="${cur.end}">${esc(hour(cur.endTime))}</time></span>`}</div>${now >= cur.end ? '<div class="bar is-over" style="margin-top:10px"><i style="width:100%"></i></div>' : `<div class="bar" style="margin-top:10px"><i data-span="${cur.start}-${cur.end}" style="width:${Math.round(((now - cur.start) / (cur.end - cur.start)) * 100)}%"></i></div>`}${cur.b && cur.b.total - cur.b.paid > 0 ? `<p class="dim" style="margin:10px 0 0">Reste à encaisser : <b style="color:var(--gold-2)">${eur(cur.b.total - cur.b.paid)}</b></p>` : ''}${cur.b ? `<div class="now__act">${stageForm(cur.b, '/atelier')}${cur.b.total - cur.b.paid > 0 ? quickPay(cur.b, Math.round((cur.b.total - cur.b.paid) * 100) / 100, '/atelier') : ''}</div>` : ''}</div></section>`
     : next
       ? `<section class="card now"><span class="now__k"><i></i>Prochain rendez-vous</span><p class="now__t">${what(next)}</p><div class="now__when"><span>${esc(dayLabel(next.date, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(hour(next.time))}</span><b data-until="${next.start}">${esc(next.date === today ? 'aujourd’hui' : 'bientôt')}</b></div><a class="btn ghost small now__day" href="/atelier/ecran?date=${esc(next.date)}">${ico('sun')} Voir la journée</a></section>`
       : `<section class="card now"><span class="now__k"><i></i>Agenda</span><p class="now__t">${events === null ? 'Agenda indisponible pour le moment.' : 'Aucun rendez-vous dans les 7 prochains jours.'}<small>Les RDV de l’agenda SOLAR CAR 37 s’affichent ici.</small></p><a class="btn ghost small" href="/atelier/rdv" style="align-self:flex-start">${ico('cal')} Rendez-vous</a></section>`;
@@ -3493,6 +3493,17 @@ const ymd = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 
 /** a certificate in « Papiers et photos »: to fill, else its state, « Modifier », « Aperçu et envoi » */
 const certRow = (href, doc, title, c, sub) => `<div class="docs"><div><b>${esc(title)}</b><small>${c ? `fait le ${esc(dateOf(c.at))} · ${esc(sub)}` : esc(sub)}</small></div><div class="btns"><a class="btn ${c ? 'ghost ' : ''}small" href="${href}/${doc}">${c ? 'Modifier' : 'Faire le certificat'}</a>${c ? `<a class="btn small" href="${href}/${doc}/apercu">${ico('eye')} Aperçu et envoi</a>` : ''}</div></div>`;
+/** a car at the workshop, not finished: « Arrivé » or « En cours » (only « Prêt » or « Rendu » end it,
+ *  whatever the hour: the workshop decides, 26 November 2026) */
+const atWork = (b) => !!b && !b.cancelled && ['arrive', 'encours'].includes(b.stage);
+/** the appointment of the moment among today's: the one of this hour if its car is being worked on,
+ *  else a car still being worked on past its hour, else the one of this hour */
+function nowOf(list, now, start, end) {
+  const timed = list.find((x) => start(x) <= now && now < end(x));
+  if (timed && atWork(timed.b)) return timed;
+  const over = list.filter((x) => atWork(x.b) && start(x) <= now).sort((a, z) => start(z) - start(a))[0];
+  return over || timed || null;
+}
 /** the stage buttons of an appointment (« Prêt » tells the client by e-mail) */
 const stageForm = (b, back = '') => `<form method="post" action="${bookingHref(b.session)}/etape" class="stages">${back ? `<input type="hidden" name="retour" value="${esc(back)}">` : ''}${STAGES.map(([k, label], i) => `<button name="etape" value="${k}" class="stage${b.stage === k ? ' is-on' : ''}${i === STAGES.findIndex(([x]) => x === b.stage) + 1 ? ' stage--next' : ''}"${b.stage === k ? ' aria-pressed="true"' : ''}>${esc(label)}</button>`).join('')}</form>`;
 /** « Encaisser » in one gesture, from the day's card: the rest, its way of payment, and the car
@@ -4060,7 +4071,7 @@ async function screenPage(env, url, now) {
   const to = h1 >= 24 ? zonedToUtcAt(addDays(date, 1), '00:00') : zonedToUtcAt(date, `${String(h1).padStart(2, '0')}:00`);
   const pos = (t) => Math.max(0, Math.min(100, ((t - from) / (to - from)) * 100));
   const cars = evs.filter((x) => x.b);
-  const cur = isToday ? cars.find((x) => ms0(x) <= now && now < ms1(x)) : null;
+  const cur = isToday ? nowOf(cars, now, ms0, ms1) : null;
   const next = isToday ? cars.find((x) => ms0(x) > now) : cars[0];
   const label = (x) => (x.b ? name(x.b) : String(x.event.summary || 'Rendez-vous').replace(/^(📝|📦|🚗)\s*/, ''));
   const hours = Array.from({ length: h1 - h0 }, (_, i) => h0 + i);
@@ -4127,8 +4138,8 @@ async function screenPage(env, url, now) {
     return `<section class="card scr__car${kind === 'cur' ? ' is-cur' : ''}${solo ? ' scr__car--solo' : ''}"><span class="now__k"><i></i>${kind === 'cur' ? 'En ce moment' : isToday ? 'Prochain client' : 'Premier client'}</span>
 <p class="scr__who"><a href="${href}">${esc(name(b))}</a>${b.company ? ` <small class="dayrdv__co">${esc(b.company)}</small>` : ''}</p><p class="scr__veh">${esc(b.vehicle || '')}${b.phone ? ` · <a href="tel:${esc(tel(b.phone))}">${esc(b.phone)}</a>` : ''}</p>
 <p class="dim">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${x.part ? ` · ${esc(x.part)}` : ''}</p>
-<div class="scr__when"><span>${esc(hour(x.at.time))} – ${esc(hour(x.end.time))}</span>${kind === 'cur' ? `<span>fin <time data-until="${ms1(x)}">${esc(hour(x.end.time))}</time></span>` : isToday ? `<b><time data-until="${ms0(x)}">bientôt</time></b>` : ''}</div>
-${kind === 'cur' ? `<div class="bar"><i data-span="${ms0(x)}-${ms1(x)}" style="width:${Math.round(((now - ms0(x)) / (ms1(x) - ms0(x))) * 100)}%"></i></div>` : ''}
+<div class="scr__when"><span>${esc(hour(x.at.time))} – ${esc(hour(x.end.time))}</span>${kind === 'cur' && now >= ms1(x) ? `<span class="scr__over">prévu jusqu’à ${esc(hour(x.end.time))} · toujours en cours</span>` : kind === 'cur' ? `<span>fin <time data-until="${ms1(x)}">${esc(hour(x.end.time))}</time></span>` : isToday ? `<b><time data-until="${ms0(x)}">bientôt</time></b>` : ''}</div>
+${kind === 'cur' ? (now >= ms1(x) ? '<div class="bar is-over"><i style="width:100%"></i></div>' : `<div class="bar"><i data-span="${ms0(x)}-${ms1(x)}" style="width:${Math.round(((now - ms0(x)) / (ms1(x) - ms0(x))) * 100)}%"></i></div>`) : ''}
 <div class="scr__acts">${stageForm(b, `/atelier/ecran?date=${date}`)}${due ? quickPay(b, due, `/atelier/ecran?date=${date}`) : '<p class="scr__due ok">Tout est réglé</p>'}
 <div class="btns scr__docs"><a class="btn ghost small" href="${href}/etat">${ico('doc')} État des lieux</a><a class="btn ghost small" href="${href}#photos">${ico('camera')} Photos</a></div></div></section>`;
   };

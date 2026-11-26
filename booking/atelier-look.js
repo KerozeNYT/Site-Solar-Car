@@ -619,7 +619,8 @@ html.js .slotbox:has([name=creneau][value=libre]:checked) .pick{display:none}
 html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.5s forwards}@keyframes discretShow{to{visibility:visible}}
 .offerbox{margin:6px 0 16px;padding:14px 16px 4px;border:1px solid rgba(var(--gold-rgb),.35);border-radius:16px;background:rgba(var(--gold-rgb),.05)}.offerbox legend{display:flex;align-items:center;gap:8px;padding:0 6px;font-weight:700;color:var(--gold-2)}.offerbox legend .ico{width:16px;height:16px}
 .offercard__ok{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;color:var(--text)}.offercard__ok .ico{flex:none;width:18px;height:18px;color:var(--ok);margin-top:2px}.offercard details summary{cursor:pointer;margin:4px 0 10px}.offercard form+form{margin-top:10px}
-.stage--next{background:linear-gradient(180deg,var(--gold-2),var(--gold))!important;color:#0a0a0b!important;border-color:transparent!important;font-weight:800}
+/* (the next stage is no longer shown in gold: only the stage the car is at, 26 November 2026) */
+.scr__over{color:var(--amber);font-weight:650}.bar.is-over i{background:linear-gradient(90deg,var(--amber),#ffcf9a)!important}
 .quickpay{margin-top:12px}.quickpay>summary{list-style:none;cursor:pointer}.quickpay>summary::-webkit-details-marker{display:none}.quickpay[open]>summary{display:none}
 .quickpay__f{padding:14px;border-radius:16px;border:1px solid rgba(var(--gold-rgb),.45);background:rgba(var(--gold-rgb),.06)}.quickpay__how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}.quickpay__how button{min-height:52px;font-size:15px}
 .now__act{margin-top:12px}.now__act .stages{margin:0}
