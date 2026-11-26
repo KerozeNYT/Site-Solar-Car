@@ -303,7 +303,8 @@ async function slots(req, env, url, now) {
   let from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : first;
   if (from < first) from = first;
   const days = Math.min(42, Math.max(1, Number(url.searchParams.get('days')) || 31));
-  const out = await slotsFor(env, from, days, q.minutes, now);
+  // a whole day of work or more (a Tesla Model 3 with its whole rear window): dropped off at 8:00
+  const out = await slotsFor(env, from, days, q.minutes, now, quoteRules(q.minutes));
   return json({ from, days, minutes: q.minutes, total: q.total, deposit: q.deposit, slots: out }, 200, cors(req, env));
 }
 
@@ -360,7 +361,7 @@ async function checkout(req, env, now) {
   })();
   if (!back) return json({ error: 'Adresse de retour refusée' }, 400, h);
   // still free? (another visitor may have taken it meanwhile)
-  const free = await slotsFor(env, date, 1, q.minutes, now);
+  const free = await slotsFor(env, date, 1, q.minutes, now, quoteRules(q.minutes));
   if (!span || !free[0]?.times.includes(time)) return json({ error: 'Ce créneau vient d’être pris : choisissez-en un autre.', taken: true }, 409, h);
 
   // the gift card covers what is due now: the appointment is confirmed at once, no payment page
@@ -474,7 +475,10 @@ export async function atelierSlots(env, date, minutes, now, days = 1) {
   const toMs = zonedToUtc(addDays(date, n + Math.ceil(m / 480) + 4), '00:00', R.timeZone);
   await releaseStaleHolds(env, fromMs, toMs, now).catch(() => {});
   const busy = await busyFor(env, fromMs, toMs);
-  const out = freeStarts({ from: date, days: n, minutes: m, busy, now, rules: atelierRules }).map((d) => ({ ...d, ends: endsOf(d, m, atelierRules) }));
+  // a whole day of work or more (a Tesla Model 3 with its whole rear window, a covering): from 8:00,
+  // as on the site and the quotes (any other start: « Date et heure au choix »)
+  const rules = m >= DAY_MINUTES ? { ...atelierRules, starts: [R.periods[0][0]], fill: 0 } : atelierRules;
+  const out = freeStarts({ from: date, days: n, minutes: m, busy, now, rules }).map((d) => ({ ...d, ends: endsOf(d, m, rules) }));
   const one = out.find((x) => x.date === date);
   return { from: date, days: out, times: one?.times || [], ends: one?.ends || {} };
 }

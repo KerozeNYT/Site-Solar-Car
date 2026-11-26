@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 26 novembre 2026 — Tesla Model 3 : la lunette entière prend la journée
+
+- Forfait 1 (lunette jusqu’à la teinte d’origine), arrière ou complet : un créneau de 2 h, comme les autres véhicules.
+- Forfait 2 (lunette entière), arrière ou complet : la journée complète bloquée dans l’agenda (8 h – 17 h). En ligne, seul le départ à 8 h est proposé ; avec des feux teintés en plus, la première heure du lendemain matin s’ajoute.
+- Application atelier, « Créneaux libres de l’agenda » : une prestation d’une journée ou plus ne propose que 8 h, comme le site et les devis (toute autre heure reste possible avec « Date et heure au choix »).
+- Page Tesla, page de réservation : la durée de chaque forfait est écrite (2 h ; la journée, dépôt à 8 h, restitution à 17 h).
+
 ## 26 novembre 2026 — Tesla Model 3 : deux forfaits, partout, et une page dédiée
 
 - Prix (fournis par l’atelier) : forfait 1, lunette teintée jusqu’à la bande foncée d’origine (environ la moitié) : 270 € l’arrière, 320 € avec les vitres avant ; forfait 2, lunette entière : 370 € l’arrière, 420 € complet. Vitres avant seules 100 €, avant + custodes 150 € (comme les autres véhicules).

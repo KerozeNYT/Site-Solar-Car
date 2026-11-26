@@ -140,6 +140,9 @@ test('a payment link: the slot held, the client e-mailed; paid: confirmed in the
   // the client is in the file already; the slot is no longer offered
   assert.equal(sql("SELECT plate FROM clients WHERE email = 'kevin@example.com'")[0].plate, 'GH-123-JK');
   assert.ok(!(await (await go(`/atelier/creneaux?date=${day}&minutes=60`)).json()).times.includes('08:00'));
+  // a whole day (a Tesla Model 3 with its whole rear window): from 8:00 only, ending at 17:00
+  const wholeDay = await (await go(`/atelier/creneaux?from=${addDays(day, 1)}&days=7&minutes=480`)).json();
+  assert.ok(wholeDay.days.length && wholeDay.days.every((d) => d.times.join() === '08:00' && d.ends['08:00'] === `${d.date} 17:00`));
   // the page of the link: copy, SMS, WhatsApp
   const page = await (await go(to.pathname)).text();
   assert.match(page, /En attente du paiement/);

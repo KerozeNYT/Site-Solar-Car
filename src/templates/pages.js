@@ -2302,7 +2302,7 @@ export function reservationPage(ctx) {
             <div data-rearwindow hidden>
               <p class="booking__label">Lunette arrière de la Tesla Model 3</p>
               <div class="picks picks--formulas">${rearWindows.map((r, i) => radio('rearWindow', r.id, `<b>${esc(r.label)}</b><small>${esc(r.text)}</small>`, `<span class="pick__meta">${r.extra ? `+${r.extra} €` : 'inclus'}</span>`, i === 0)).join('')}</div>
-              <p class="form__hint">La lunette de la Model 3 remonte jusqu’au toit vitré : on la teinte jusqu’à la bande foncée d’origine, ou en entier (<a href="/vitres-teintees-tesla-model-3/">les deux forfaits en détail</a>).</p>
+              <p class="form__hint">La lunette de la Model 3 remonte jusqu’au toit vitré : on la teinte jusqu’à la bande foncée d’origine (créneau de 2 h), ou en entier (la journée : dépôt à 8 h, restitution à 17 h). <a href="/vitres-teintees-tesla-model-3/">Les deux forfaits en détail</a>.</p>
             </div>
             <p class="form__hint">La teinte se choisit avec vous à l’atelier, le jour du rendez-vous, en comparant les films sur votre voiture.</p>
             <p class="form__hint" data-front-note hidden>Vitres avant : film clair, qui laisse au vitrage complet au moins 70 % de lumière comme l’impose la loi (<a href="/vitres-teintees/#loi-vitres-teintees">ce que dit la loi</a>).</p>

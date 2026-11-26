@@ -81,6 +81,8 @@ test('prices and durations of the bookable services', () => {
   assert.match(tesla('rear').items[0].detail, /lunette jusqu’à la teinte d’origine/);
   assert.equal(quote({ tint: { vehicle: 'berline', formula: 'full', rearWindow: 'entiere' } }).total, 320);
   assert.equal(tesla('rear', 'n-importe').total, 270);
+  // its time: 2 h up to the factory tint, the whole day (8:00-17:00) with the whole rear window
+  assert.deepEqual([tesla('full').minutes, tesla('rear', 'entiere').minutes, tesla('full', 'entiere').minutes, tesla('front', 'entiere').minutes], [120, 480, 480, 120]);
   // a car whose package is on quote (Peugeot RCZ, glass roofs) is not in the online list
   assert.ok(quote({ tint: { vehicle: 'rcz', formula: 'rear' } }).error);
   assert.ok(quote({ tint: { vehicle: 'berline' } }).error);

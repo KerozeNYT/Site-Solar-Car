@@ -89,9 +89,12 @@ export const tintFormulas = [
 /** the rear window of a car whose rear glass runs into the roof (Tesla Model 3, `wholeRear` in
  *  content/pricing.js): tinted up to the factory tint line, or whole; for the packages that hold
  *  the rear window (3/4 arrière, Complet) */
+// `minutes`: the job's time at the workshop, instead of bookingRules.jobMinutes: the whole rear
+// window takes the whole day, the car dropped off at 8:00 (SOLAR CAR 37, 26 November 2026)
+const workDay = bookingRules.periods.reduce((s, [a, b]) => s + (Number(b.slice(0, 2)) * 60 + Number(b.slice(3))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3))), 0);
 export const rearWindows = [
   { id: 'mi', label: 'Jusqu’à la teinte d’origine', short: 'lunette jusqu’à la teinte d’origine', text: 'La lunette teintée jusqu’à la bande foncée d’usine, environ la moitié', extra: 0 },
-  { id: 'entiere', label: 'Lunette entière', short: 'lunette entière', text: 'Toute la grande lunette, jusqu’au toit', extra: tint.wholeRearWindow },
+  { id: 'entiere', label: 'Lunette entière', short: 'lunette entière', text: 'Toute la grande lunette, jusqu’au toit ; la voiture reste la journée', extra: tint.wholeRearWindow, minutes: workDay },
 ];
 export const holdsRearWindow = (formula) => formula === 'rear' || formula === 'full';
 // the windshield film on its own (booked by the workshop, booking/atelier.js): one slot too
@@ -122,6 +125,8 @@ export const bookableVehicles = tintVehicles.filter((v) => !v.quote && tint.rear
  */
 export function quote(config = {}) {
   const items = [];
+  // the window tint's time: one slot, or the whole day for a whole rear window (rearWindows)
+  let tintMinutes = 0;
   if (config.tint) {
     const c = config.tint;
     const vehicle = bookableVehicles.find((v) => v.id === c.vehicle);
@@ -136,6 +141,7 @@ export function quote(config = {}) {
       detail: `${vehicle.label}${rw ? `, ${rw.short}` : ''}, teinte choisie à l’atelier`,
       price: formula.price(vehicle.cat) + (rw?.extra || 0),
     });
+    tintMinutes = rw?.minutes || bookingRules.jobMinutes;
     if (c.windshield) {
       const film = tint.windshield.films.find((f) => f.id === c.windshield);
       if (!film) return { error: 'Film de pare-brise inconnu' };
@@ -158,7 +164,7 @@ export function quote(config = {}) {
   if (!items.length) return { error: 'Prestation à choisir' };
   const total = items.reduce((a, i) => a + i.price, 0);
   const pairs = config.lights ? lightsBooking.pairs.find((p) => p.id === config.lights.pairs).count : 0;
-  const minutes = (config.tint ? bookingRules.jobMinutes : 0) + lightsBooking.minutesPerPair * pairs;
+  const minutes = tintMinutes + lightsBooking.minutesPerPair * pairs;
   return { items, total, minutes, deposit: Math.round(total * bookingRules.depositRate * 100) / 100 };
 }
 
