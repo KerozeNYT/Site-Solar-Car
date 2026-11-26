@@ -183,22 +183,63 @@ export function startBooking(root) {
   let monthData = null; // { 'YYYY-MM-DD': [times] }
   let request = 0;
 
-  async function loadMonth(m, autoAdvance = true) {
+  // the months already asked for, kept a few minutes (the server checks the slot again when it is
+  // booked): { 'minutes|YYYY-MM': { at, promise } }. The next months are asked for in advance, so
+  // that turning a page of the calendar shows its free days at once.
+  const months = new Map();
+  const KEEP = 3 * 60000;
+  const AHEAD = 2;
+  function monthSlots(m, fresh = false) {
+    const key = `${lastKey}|${m}`;
+    const had = months.get(key);
+    if (had && !fresh && Date.now() - had.at < KEEP) return had.promise;
+    const [y, mo] = m.split('-').map(Number);
+    const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    const from = `${m}-01` < firstAllowed ? firstAllowed : `${m}-01`;
+    const count = days - Number(from.slice(8)) + 1;
+    const entry = { at: Date.now(), done: false, data: null };
+    entry.promise = fetch(`${api}/api/slots?config=${encodeURIComponent(JSON.stringify(config()))}&from=${from}&days=${count}`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        entry.done = true;
+        entry.data = data;
+        return data;
+      })
+      .catch((err) => {
+        if (months.get(key) === entry) months.delete(key);
+        throw err;
+      });
+    months.set(key, entry);
+    return entry.promise;
+  }
+  /** the next months asked for quietly, one after the other */
+  function prefetch(m) {
+    let next = m;
+    let chain = Promise.resolve();
+    for (let i = 0; i < AHEAD; i++) {
+      next = nextMonth(next);
+      if (next > lastAllowed.slice(0, 7)) break;
+      const n = next;
+      chain = chain.then(() => monthSlots(n).catch(() => {}));
+    }
+  }
+
+  async function loadMonth(m, autoAdvance = true, fresh = false) {
     month = m;
     const id = ++request;
     const [y, mo] = m.split('-').map(Number);
-    const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-    let from = `${m}-01`;
-    if (from < firstAllowed) from = firstAllowed;
-    const count = days - Number(from.slice(8)) + 1;
-    $('[data-cal-status]').textContent = 'Recherche des créneaux libres…';
     $('[data-cal-month]').textContent = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 15)));
-    renderGrid(null);
+    // already there: drawn at once, no « Recherche… » in between
+    const had = months.get(`${lastKey}|${m}`);
+    const ready = !fresh && had?.done && Date.now() - had.at < KEEP;
+    if (!ready) {
+      $('[data-cal-status]').textContent = 'Recherche des créneaux libres…';
+      renderGrid(null);
+    }
     let data;
     try {
-      const res = await fetch(`${api}/api/slots?config=${encodeURIComponent(JSON.stringify(config()))}&from=${from}&days=${count}`);
-      data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      data = ready ? had.data : await monthSlots(m, fresh);
     } catch (err) {
       if (id !== request) return;
       $('[data-cal-status]').textContent = `Les créneaux ne peuvent pas être affichés pour le moment (${err.message || 'connexion'}). Réessayez dans un instant, ou appelez l’atelier.`;
@@ -211,6 +252,7 @@ export function startBooking(root) {
     renderGrid(monthData);
     const n = data.slots.length;
     $('[data-cal-status]').textContent = n ? `${n} jour${n > 1 ? 's' : ''} avec des créneaux libres ce mois-ci.` : 'Aucun créneau libre ce mois-ci.';
+    prefetch(m);
   }
   const nextMonth = (m) => {
     const [y, mo] = m.split('-').map(Number);
@@ -506,7 +548,7 @@ export function startBooking(root) {
       if (res.ok && j.url) return location.assign(j.url);
       if (res.status === 409) {
         setSlot(null);
-        loadMonth(month, false);
+        loadMonth(month, false, true);
       }
       // the gift card is no longer valid (spent meanwhile, expired): dropped, the price as it is
       if (j.gift) {

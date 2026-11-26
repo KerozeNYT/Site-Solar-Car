@@ -1,5 +1,10 @@
 # Journal des changements
 
+## 26 novembre 2026 — Calendrier : changer de mois sans attendre
+
+- Réservation en ligne et page du devis : les deux mois suivants sont chargés en avance, pendant que le client regarde le mois affiché. En passant de décembre à janvier, les jours libres apparaissent tout de suite (moins d’un dixième de seconde au lieu d’environ une seconde).
+- Un mois déjà vu se réaffiche aussitôt (gardé 3 minutes) ; le créneau est de toute façon revérifié au moment de réserver, et s’il vient d’être pris, le mois est rechargé sans lui.
+
 ## 26 novembre 2026 — Choisir son créneau dans un calendrier
 
 - Page du devis (le client choisit son rendez-vous) : la longue liste de jours et d’heures est remplacée par un calendrier du mois, comme sur la page de réservation. Les jours libres se touchent ; les jours complets, fermés ou passés sont grisés. Un jour touché → ses créneaux (« 8 h 00 – 10 h 00 », « 13 h 00 – 15 h 00 »…), le matin et l’après-midi séparés. Flèches pour le mois suivant ; à l’ouverture, le premier mois qui a un jour libre.
