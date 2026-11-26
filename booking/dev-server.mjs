@@ -44,6 +44,23 @@ const env = {
   SITE_URL: 'http://localhost:4190',
 };
 const { cal, sessions, mails } = installFakes({ CAR, HOME, PERSO }, { checkoutUrl: (id) => `${SELF}/fake-checkout/${id}` });
+// DEV_DRAFT=1: the quote messages « written by Claude », faked here (a few seconds, the facts sent
+// turned into a short message): the editor's drafting seen without a key, nothing leaves
+if (process.env.DEV_DRAFT) {
+  env.ANTHROPIC_API_KEY = 'sk-ant-dev';
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.host !== 'api.anthropic.com') return inner(input, init);
+    const req = input instanceof Request ? input : new Request(input, init);
+    const body = JSON.parse(await req.text());
+    const f = JSON.parse(body.messages[0].content.slice(body.messages[0].content.indexOf('{')));
+    const lines = f.devis.lignes.map((l) => `${l.ce_que_c_est || l.prestation} : **${l.prix}**`).join(', ');
+    const text = `${f.salutation}\n\nMerci pour votre demande pour votre ${f.vehicule} ! 😊 Voici ce que nous vous proposons : ${lines}.\n\n${f.devis.temps_a_l_atelier || ''} Le devis est joint, valable un mois${f.devis.acompte_a_la_reservation ? ` ; acompte de **${f.devis.acompte_a_la_reservation}** à la réservation` : ''}.\n\nAu plaisir de vous voir à l’atelier !\n\nBien cordialement,`;
+    await new Promise((r) => setTimeout(r, 2500));
+    return new Response(JSON.stringify({ id: 'msg_dev', type: 'message', role: 'assistant', model: body.model, content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }), { headers: { 'content-type': 'application/json' } });
+  };
+}
 
 // some busy hours over the next weeks
 const TZ = 'Europe/Paris';

@@ -445,6 +445,10 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 @media (max-width:640px){.paper{padding:16px;font-size:12px}.paper__who{grid-template-columns:1fr}.paper__lines th:nth-child(3),.paper__lines td:nth-child(3){display:none}.paper__head b{font-size:20px}}
 .dayrdv__co{font-size:13px;font-weight:600;color:var(--gold-2);text-transform:none;letter-spacing:0}
 .msghead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 6px}.msghead label{margin:0}
+.dmsgbox{position:relative}.dmsgbox textarea{transition:opacity .3s ease}.dmsgbox textarea.is-writing{opacity:.55}
+.dmsgst{margin:-4px 0 12px;font-size:13px;color:var(--dim)}.dmsgst.is-busy{color:var(--gold);animation:dmsg-pulse 1.4s ease-in-out infinite}.dmsgst.is-done{color:var(--gold)}.dmsgst.is-warn{color:var(--amber)}
+@keyframes dmsg-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.dmsgst.is-busy{animation:none}}
 .row.addr__city{grid-template-columns:minmax(90px,130px) minmax(0,1fr)}
 .monthnav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}.monthnav b{font-size:17px;min-width:150px;text-align:center}.recettes td.neg{color:var(--red,#ff8a80)}.recettes tfoot td{border-top:1px solid var(--line-2);padding-top:12px}.show-s{display:none}
 @media (max-width:640px){.recettes .show-s{display:block}}
@@ -1517,22 +1521,50 @@ export const JS = String.raw`(function () {
     });
     form.addEventListener('input', sum);
     sum();
-    // the message, while untouched: written again from the lines, the time, the deposit
-    var msg = form.querySelector('[data-dmsg]'), auto = form.querySelector('[name=msg_auto]'), mt;
+    // the message, while untouched: written again from the lines, the time, the deposit — by Claude
+    // for the client when the workshop has its key (data-dai: a few seconds, said under the
+    // message), else from the lines at once. Written for the client and not ready yet when the page
+    // opened (data-dpending): asked for at once. Typed into meanwhile: what comes back is dropped.
+    var msg = form.querySelector('[data-dmsg]'), auto = form.querySelector('[name=msg_auto]'), aiIn = form.querySelector('[name=msg_ai]'), st = form.querySelector('[data-dmsgst]'), mt, seq = 0;
+    var ai = !!msg && msg.hasAttribute('data-dai'), whoFor = msg ? msg.getAttribute('data-dwho') || 'le client' : '';
     var same = function () { return msg && auto && msg.value.replace(/\r/g, '').trim() === auto.value.replace(/\r/g, '').trim(); };
-    var rewrite = function (e) {
-      if (!same() || (e && e.target === msg)) return;
+    var say = function (t, kind) {
+      if (!st) return;
+      st.textContent = t || '';
+      st.hidden = !t;
+      st.className = 'dmsgst' + (kind ? ' is-' + kind : '');
+    };
+    // (the fields the message does not speak of: no new message for them)
+    var speaks = function (el) { return !el || !el.name || /^(l_|remise|acompte|duree|civilite|accepter)/.test(el.name); };
+    var rewrite = function (e, now) {
+      if (!msg || !same() || (e && (e.target === msg || !speaks(e.target)))) return;
       clearTimeout(mt);
       mt = setTimeout(function () {
+        var n = ++seq;
+        if (ai) {
+          say('✍️ Rédaction du message pour ' + whoFor + '…', 'busy');
+          msg.classList.add('is-writing');
+        }
         fetch(msg.getAttribute('data-dmsg'), { method: 'POST', body: new FormData(form), credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
-          if (!j || !j.ok || !same()) return;
+          if (n !== seq) return;
+          msg.classList.remove('is-writing');
+          if (j && j.stale) return say('Les prestations ont changé : relisez le message, les prix y sont cités.', 'warn');
+          if (!j || !j.ok) return say('');
+          if (!same()) return say(ai ? 'Vous avez modifié le message : il est gardé tel quel.' : '');
           msg.value = j.message;
           auto.value = j.message;
-        }).catch(function () {});
-      }, 450);
+          if (aiIn) aiIn.value = j.ai || '';
+          say(j.ai ? '✨ Message écrit pour ' + whoFor + ', d’après sa demande : relisez-le, ajustez si besoin.' : '', 'done');
+        }).catch(function () {
+          if (n !== seq) return;
+          msg.classList.remove('is-writing');
+          say('');
+        });
+      }, now ? 0 : ai ? 1200 : 450);
     };
     form.addEventListener('change', rewrite);
     form.addEventListener('input', rewrite);
+    if (msg && msg.hasAttribute('data-dpending')) rewrite(null, true);
   });
   // a note opened on the screen: Échap closes it
   d.addEventListener('keydown', function (e) {

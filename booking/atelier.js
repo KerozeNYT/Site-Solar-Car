@@ -22,7 +22,7 @@
  * pages work without it.
  */
 import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit } from '../content/booking.js';
-import { tint, tintOnQuote, tintFilm } from '../content/pricing.js';
+import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS } from './rdv-docs.js';
@@ -46,6 +46,7 @@ import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
 import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
+import { draftOn, writeDraft } from './redaction.js';
 
 const COOKIE = 'sc37_atelier';
 const SESSION_DAYS = 30;
@@ -462,9 +463,17 @@ export async function atelier(req, env, url, now) {
   if (dm && req.method === 'GET' && dm[2] === 'rediger') return devisEditor(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'rediger') return devisPost(req, env, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'message') {
-    const { quote: r } = await db(env, 'quote/get', { id: Number(dm[1]) });
-    const before = jsonOf(r?.devis, null) || {};
-    const out = r ? { ok: true, message: devisMessage(r, { ...before, ...devisRead(await req.formData()), atelier: before.atelier }) } : { ok: false };
+    const { quote: r, messages = [] } = await db(env, 'quote/get', { id: Number(dm[1]) });
+    let out = { ok: false };
+    if (r) {
+      const before = jsonOf(r.devis, null) || {};
+      const d = { ...before, ...devisRead(await req.formData()), atelier: before.atelier };
+      // written for the client by Claude (the first one, or the figures changed); not possible: the
+      // message written from the lines, unless the one there was written for the client (kept:
+      // the editor says to adjust it)
+      const got = await draftFor(env, r, d, messages, { effort: d.msgAi ? 'low' : 'medium', timeout: 40000 });
+      out = got ? { ok: true, message: got.message, ai: got.key } : d.msgAi ? { ok: false, stale: true } : { ok: true, message: devisMessage(r, d), ai: '' };
+    }
     return new Response(JSON.stringify(out), { status: r ? 200 : 404, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   }
   // before it leaves: the quote as the client will see it (the e-mail, the paper)
@@ -1121,7 +1130,7 @@ function devisRead(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
   const addr = addrRead(g);
-  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), accept: !!f.get('accepter') };
+  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: !!f.get('accepter') };
 }
 /** the message of a quote, written as the workshop writes to its clients (24 November 2026):
  *  plain sentences, « nous », no bullet points; each service in its own words with its price
@@ -1205,6 +1214,124 @@ export function devisMessage(r, d) {
   out.push('Nous restons à votre disposition pour toute information complémentaire ou pour convenir d’un rendez-vous.');
   out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
   return out.join('\n\n');
+}
+
+/** the quote's figures its message speaks of (the lines, the discount, the deposit, the time,
+ *  the booking button, the greeting): a message written by Claude is written again when one changes */
+export function devisKey(d) {
+  const lines = (d.lines || []).map((l) => [l.preset || '', String(l.label || '').trim(), String(l.detail || '').trim(), Number(l.qty) || 1, Number(l.unit) || 0]);
+  const t = JSON.stringify([lines, d.remiseType === 'amount' ? '€' : '%', String(d.remise ?? '').trim(), d.acompteType === 'amount' ? '€' : '%', String(d.acompte ?? '').trim(), String(d.minutes ?? '').trim(), d.accept !== false, d.civ || '']);
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
+  return `k${h.toString(36)}${t.length.toString(36)}`;
+}
+
+/** what Claude writes the message of a quote from (booking/redaction.js): the client and their
+ *  words, the exchanges since, the quote's lines and figures, what is true of each service (the
+ *  film, its guarantee, the rule at the front) — nothing it should invent */
+export function devisFacts(r, d, messages = []) {
+  const cp = carParts(d.vehicle || r.vehicle || '');
+  const car = [cp.make, cp.model].filter(Boolean).join(' ');
+  const here = d.atelier || r.services === 'Devis rédigé à l’atelier';
+  const cat = Object.fromEntries(catalog().map((x) => [x.id, x]));
+  const lines = d.lines || [];
+  const s = lines.length ? devisSums(d) : null;
+  const clip = (t, n) => String(t || '').replace(/\r\n?/g, '\n').trim().slice(0, n);
+  const ask = messages.find((m) => m.dir === 'in') || null;
+  const notes = new Set();
+  let tint = false;
+  let front = false;
+  let rearOf = '';
+  const said = lines.map((l) => {
+    const qty = Math.round((Number(l.qty) || 1) * 100) / 100;
+    const total = Math.round(qty * (Number(l.unit) || 0) * 100) / 100;
+    const byLabel = !l.preset && tintFormulas.find((f) => String(l.label).toLowerCase() === `vitres teintées — ${f.label.toLowerCase()}`);
+    const id = l.preset || (byLabel ? `vt-${byLabel.id}-` : '');
+    const m = id.match(/^vt-(rear|full|front-quarters|front)-(.*)$/);
+    let what = '';
+    if (m) {
+      tint = true;
+      if (m[1] === 'rear') rearOf = m[2];
+      else front = true;
+      what = { rear: 'film teinté sur l’ensemble de la partie arrière : vitres des portes arrière, custodes et lunette arrière', full: 'film teinté sur toutes les vitres latérales et la lunette arrière (forfait complet, hors pare-brise)', front: 'film teinté sur les deux vitres avant', 'front-quarters': 'film teinté sur les deux vitres avant et les deux custodes' }[m[1]];
+    } else if (id.startsWith('pb-')) {
+      tint = true;
+      front = true;
+      what = `film ${String(l.label).replace(/^Pare-brise — /, '').toLowerCase()} sur le pare-brise : il coupe une bonne partie de la chaleur et des UV sans gêner la visibilité`;
+    } else if (id.startsWith('feux-')) {
+      what = `film fumé sur ${{ rear: 'les feux arrière', front: 'les feux avant', both: 'les feux avant et arrière' }[id.slice(5)] || 'les feux'}, découpé à la forme exacte de chaque optique`;
+      notes.add(`Feux teintés : film fumé ${lights.shades.map((x) => x.label.replace(/^Fumé /, '')).join(' ou ')} au choix, pour un rendu net et soigné.`);
+    } else if (id === 'x-phares' || id === 'x-phares-ceramique') what = `rénovation des phares : polissage pour retirer le jaunissement, puis protection ${id === 'x-phares-ceramique' ? 'par un traitement céramique, pour qu’ils restent clairs bien plus longtemps' : 'contre les UV'} ; ils retrouvent leur transparence et la visibilité la nuit`;
+    else if (id === 'x-covering') what = 'covering : le film protège la peinture d’origine et se retire proprement le jour où le client le souhaite';
+    else if (id === 'x-dechromage') what = 'déchromage : les éléments chromés recouverts d’un film, noir brillant ou mat au choix';
+    else if (id.startsWith('x-detailing-')) what = `detailing, formule ${String(l.label).replace(/^Detailing — /, '')} : tout est fait à la main, avec des produits de qualité`;
+    else if (id === 'x-ciel') what = 'ciel étoilé : chaque fibre posée à la main, pour un effet magique le soir';
+    return { prestation: l.label, ...(l.detail ? { detail: l.detail } : {}), ...(what ? { ce_que_c_est: what } : {}), ...(qty !== 1 ? { quantite: String(qty).replace('.', ','), prix_unitaire: eur(l.unit) } : {}), prix: total > 0 ? eur(total) : 'à préciser (pas encore chiffré)' };
+  });
+  if (tint) {
+    notes.add(`Film posé : ${tintFilm.brand} ${tintFilm.product}, nanocéramique (${tintFilm.family}), sans métal (aucune gêne pour le téléphone, le GPS ou le télépéage). Il rejette 85 % des infrarouges quelle que soit la teinte (la chaleur reste dehors) et bloque plus de 99 % des UV.`);
+    notes.add(`Teintes disponibles (pourcentage de lumière qui passe) : ${Object.keys(tintFilm.specs).map(Number).sort((a, b) => a - b).map((v) => `${v} %`).join(', ')} ; 5 % est le plus foncé, 70 % le plus clair. Nous conseillons le client, mais le choix de la teinte lui revient.`);
+    notes.add('Vitres arrière et lunette : aucune limite légale (véhicule avec deux rétroviseurs extérieurs).');
+    if (front) notes.add(`À l’avant (vitres avant${lines.some((l) => /^pb-/.test(l.preset || '')) ? ', pare-brise' : ''}) : la loi impose de laisser passer au moins ${glazing.frontMin} % de la lumière, vitre et film compris. Ne promets pas qu’une teinte est conforme.`);
+    notes.add('Films garantis à vie : film et pose.');
+    const full = rearOf && !front ? cat[`vt-full-${rearOf}`] : null;
+    if (full && !lines.some((l) => /^vt-full-/.test(l.preset || ''))) notes.add(`Option à proposer en une phrase : les vitres avant en plus, soit le forfait complet hors pare-brise, à ${eur(full.unit)} au total au lieu du forfait arrière.`);
+  }
+  const minutes = devisMinutes(d);
+  const talk = messages.filter((m) => (m.dir === 'in' || m.dir === 'out') && m !== ask && String(m.text || '').trim()).slice(-6);
+  return {
+    salutation: d.civ && r.last ? `Bonjour ${d.civ} ${r.last},` : `Bonjour ${r.first || ''},`.replace(' ,', ','),
+    client: { prenom: r.first || '', nom: r.last || '', ...(d.kind === 'pro' && d.company ? { societe: d.company } : {}), ...(r.source ? { nous_a_connus: r.source } : {}) },
+    vehicule: car ? `${car}${cp.year ? ` de ${cp.year}` : ''}` : d.vehicle || r.vehicle || '',
+    ...(here
+      ? { contexte: 'Devis préparé après un échange avec le client (à l’atelier ou au téléphone) : le remercier de sa confiance et de cet échange.' }
+      : { demande: { prestations_cochees: r.services || '', ...(r.wish ? { moment_souhaite: r.wish } : {}), message_du_client: clip(ask?.text || r.message, 2500) || '(pas de message)' } }),
+    ...(talk.length ? { echanges_depuis: talk.map((m) => ({ de: m.dir === 'in' ? 'client' : 'atelier', le: paris(m.at).date, texte: clip(m.text, 1200) })) } : {}),
+    ...(d.prev?.number ? { remplace: `Ce devis remplace le ${d.prev.number} envoyé avant (la demande a été corrigée).` } : {}),
+    devis: {
+      lignes: said,
+      ...(s?.off ? { remise: eur(s.off), total_avant_remise: eur(s.gross) } : {}),
+      ...(s && s.total > 0 ? { total: eur(s.total) } : {}),
+      ...(s && s.total > 0 && s.deposit > 0 ? { acompte_a_la_reservation: s.depositPct != null ? `${String(s.depositPct).replace('.', ',')} %, soit ${eur(s.deposit)}` : eur(s.deposit), solde_a_l_atelier: eur(Math.round((s.total - s.deposit) * 100) / 100) } : {}),
+      ...(minutes ? { temps_a_l_atelier: stayText(minutes) } : {}),
+      validite: 'un mois',
+      bouton_de_reservation: d.accept !== false,
+      empechement: `prévenir au moins ${R.moveHours} h avant : l’acompte est conservé pour une nouvelle date`,
+      ...(d.note ? { remarque_sur_le_devis: clip(d.note, 600) } : {}),
+    },
+    a_savoir: [...notes],
+    atelier: `${B.name}, ${B.address?.city || 'Vouvray'}`,
+  };
+}
+
+const signature = () => [B.owner, B.name, B.phone].filter(Boolean).join('\n');
+/** every line of the quote has its price: the message can be written (it cites them) */
+const priced = (d) => !!d.lines?.length && d.lines.every((l) => Number(l.unit) > 0);
+
+/** the message written by Claude for this quote: the one kept for its figures (requests.draft),
+ *  else written now and kept; null when it cannot be (no key, no line, the call failed).
+ *  opts: { force (a new one), effort, timeout, first (the quote as guessed from the request) } */
+async function draftFor(env, r, d, messages, opts = {}) {
+  const key = devisKey(d);
+  const kept = jsonOf(r.draft, null);
+  if (!opts.force && kept?.message && (kept.key === key || (kept.key === 'demande' && opts.first))) return { message: kept.message, key };
+  if (!draftOn(env) || !priced(d)) return null;
+  const message = await writeDraft(env, devisFacts(r, d, messages), { effort: opts.effort, timeout: opts.timeout, signature: signature() });
+  if (!message) return null;
+  await db(env, 'quote/draft-save', { id: r.id, draft: { key, message, at: Date.now() } });
+  return { message, key };
+}
+
+/** a request just arrived from the site: its message written for the client in the background,
+ *  ready when the workshop opens the quote (booking/worker.js, /api/demande) */
+export async function prepareDraft(env, id) {
+  if (!draftOn(env)) return { ok: false };
+  const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
+  if (!r || jsonOf(r.draft, null)?.message) return { ok: false };
+  const { d, first } = editorState(r, messages);
+  if (!first || !priced(d)) return { ok: false };
+  const got = await draftFor(env, r, d, messages, { timeout: 25000 });
+  return { ok: !!got };
 }
 
 /** the follow-up of a quote sent, without news for a week (24 November 2026): in the workshop's
@@ -1422,9 +1549,10 @@ async function newDevisPost(req, env, now) {
   return redirect(`/atelier/devis/${r.requestId}/rediger`);
 }
 
-async function devisEditor(env, url, id, now) {
-  const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
-  if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
+/** the quote as the editor opens it: the one saved, else written from the request (the car's
+ *  category, the services asked, their price and time from the catalogue); `first`: nothing saved
+ *  yet, the quote as guessed from the request */
+function editorState(r, messages) {
   const saved = jsonOf(r.devis, null) || {};
   const here = saved.atelier || r.services === 'Devis rédigé à l’atelier';
   const d = {
@@ -1451,8 +1579,29 @@ async function devisEditor(env, url, id, now) {
   const guess = !saved.lines?.length && !here && !saved.blank ? devisGuess(r, ask?.text || r.message) : null;
   if (guess?.lines.length) d.lines = guess.lines;
   else if (!saved.lines?.length && !here && !saved.blank && r.services) d.lines = [{ preset: '', label: String(r.services).slice(0, 120), detail: '', qty: 1, unit: Number(r.amount) > 0 ? Number(r.amount) : '', minutes: 0 }];
-  // the message: written for him from the lines (kept as he changed it)
-  if (!d.message) d.message = d.msgAuto = devisMessage(r, { ...d, atelier: d.atelier || here });
+  const first = !saved.lines?.length && !saved.message && !saved.blank;
+  return { saved, here, d, ask, guess, first };
+}
+
+async function devisEditor(env, url, id, now) {
+  const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
+  if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
+  const { saved, here, d, ask, guess, first } = editorState(r, messages);
+  // the message: written for the client by Claude (kept for these figures), else from the lines;
+  // kept as he changed it. Not ready yet: the page asks for it once open (data-dpending)
+  let pending = false;
+  if (!d.message) {
+    const kept = jsonOf(r.draft, null);
+    const key = devisKey(d);
+    if (kept?.message && (kept.key === key || (kept.key === 'demande' && first))) {
+      d.message = d.msgAuto = kept.message;
+      d.msgAi = key;
+    } else {
+      d.message = d.msgAuto = devisMessage(r, { ...d, atelier: d.atelier || here });
+      d.msgAi = '';
+      pending = draftOn(env) && priced(d);
+    }
+  }
   const who = name(r);
   const cat = catalog();
   const groups = [...new Set(cat.map((x) => x.group))];
@@ -1502,8 +1651,8 @@ ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le
 <label for="d-note">Remarque sur le devis (facultatif)</label><textarea id="d-note" name="note" data-noemoji style="min-height:70px" placeholder="ex. Teinte 20 % sur la lunette arrière, déchromage des baguettes compris.">${esc(d.note)}</textarea></section>
 <section class="card"><h2>${ico('send')} Le message au client</h2>
 <div class="msghead"><label for="d-msg">Message (le devis PDF est joint)</label><button name="action" value="message" class="ghost small">${ico('send')} Rédiger le message pour moi</button></div>
-<textarea id="d-msg" name="message" style="min-height:320px" data-dmsg="/atelier/devis/${r.id}/message">${esc(d.message)}</textarea><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}">
-<p class="hint" style="margin:-6px 0 12px">Écrit à partir des prestations, du temps de travail et de l’acompte : tant que vous n’y touchez pas, il suit vos changements. Relisez, ajustez.</p>
+<div class="dmsgbox"><textarea id="d-msg" name="message" style="min-height:320px" data-dmsg="/atelier/devis/${r.id}/message"${draftOn(env) ? ` data-dai data-dwho="${esc(r.first || 'le client')}"` : ''}${pending ? ' data-dpending' : ''}>${esc(d.message)}</textarea><p class="dmsgst" data-dmsgst role="status" aria-live="polite"${pending ? '' : ' hidden'}>${pending ? `✍️ Rédaction du message pour ${esc(r.first || 'le client')}…` : ''}</p></div><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}"><input type="hidden" name="msg_ai" value="${esc(d.msgAi || '')}">
+<p class="hint" style="margin:-6px 0 12px">${draftOn(env) ? `Écrit pour ${esc(r.first || 'le client')}, d’après sa demande et le devis : les points importants en gras (**comme ceci**), un smiley. Tant que vous n’y touchez pas, il se réécrit quand les prestations changent. Relisez, ajustez.` : 'Écrit à partir des prestations, du temps de travail et de l’acompte : tant que vous n’y touchez pas, il suit vos changements. Relisez, ajustez. Les mots entre **deux étoiles** partent en gras.'}</p>
 <div class="checks"><label><input type="checkbox" name="accepter" value="1"${d.accept !== false ? ' checked' : ''}> Ajouter le bouton « J’accepte ce devis »</label></div>
 <div class="btns dsend">${r.email ? `<button name="action" value="envoyer" data-confirm="${esc(`Envoyer le devis à ${r.first || who} (${r.email}) ?`)}">${ico('send')} Envoyer le devis à ${esc(r.first || 'le client')}</button>` : ''}<button name="action" value="apercu"${r.email ? ' class="ghost"' : ''}>${ico('search')} ${r.email ? 'Voir avant l’envoi' : 'Voir le devis'}</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} PDF</button></div>
 <p class="hint">${r.email ? `« Envoyer » part tout de suite (le devis PDF joint, les boutons « J’accepte ») ; « Voir avant l’envoi » montre d’abord le devis et l’e-mail tels que ${esc(r.first || 'le client')} les recevra.` : 'Ce client n’a pas d’e-mail : voyez le devis, puis le PDF pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
@@ -1512,7 +1661,7 @@ ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le
 
 async function devisPost(req, env, id, now) {
   const f = await req.formData();
-  const { quote: r } = await db(env, 'quote/get', { id });
+  const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
   if (!r) return back('/atelier/devis', { err: 'Demande introuvable.' });
   const before = jsonOf(r.devis, null) || {};
   const action = String(f.get('action') || 'garder');
@@ -1536,13 +1685,31 @@ async function devisPost(req, env, id, now) {
     const pdf = await devisFile(r, d, now);
     return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Devis ${d.number} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
   }
+  // « Rédiger le message pour moi »: a new one, written for the client (else from the lines)
   if (action === 'message') {
-    d.message = d.msgAuto = devisMessage(r, d);
+    const got = await draftFor(env, r, d, messages, { force: true, timeout: 40000 });
+    d.message = d.msgAuto = got ? got.message : devisMessage(r, d);
+    d.msgAi = got ? got.key : '';
     await db(env, 'quote/devis-save', { id, devis: d });
-    return back(`/atelier/devis/${id}/rediger#d-msg`, { ok: 'Message rédigé à partir des prestations : relisez-le, ajustez si besoin.' });
+    return back(`/atelier/devis/${id}/rediger#d-msg`, { ok: got ? `Message rédigé pour ${r.first || 'le client'}, d’après sa demande : relisez-le, ajustez si besoin.` : 'Message rédigé à partir des prestations : relisez-le, ajustez si besoin.' });
   }
-  // the message he did not touch: written again from the lines as they are now
-  if (action !== 'confirmer' && (!d.message || (d.msgAuto && d.message === d.msgAuto))) d.message = d.msgAuto = devisMessage(r, d);
+  // the message he did not touch: kept when written for the client for these figures, else written
+  // again (for the client, else from the lines as they are now)
+  if (action !== 'confirmer' && (!d.message || (d.msgAuto && d.message === d.msgAuto)) && !(d.msgAi && d.message && d.msgAi === devisKey(d))) {
+    const got = await draftFor(env, r, d, messages, { effort: 'low', timeout: 40000 });
+    if (got) {
+      d.message = d.msgAuto = got.message;
+      d.msgAi = got.key;
+    } else if (!d.msgAi || !d.message) {
+      d.message = d.msgAuto = devisMessage(r, d);
+      d.msgAi = '';
+    }
+  }
+  // written for the client before the prices changed, and not written again: not sent as it is
+  if ((action === 'envoyer' || action === 'confirmer') && d.msgAi && d.message && d.message === d.msgAuto && d.msgAi !== devisKey(d)) {
+    await db(env, 'quote/devis-save', { id, devis: d });
+    return back(`/atelier/devis/${id}/rediger#d-msg`, { err: 'Les prestations ont changé depuis la rédaction du message : relisez-le (les prix y sont cités), ou touchez « Rédiger le message pour moi ».' });
+  }
   if (action === 'apercu') {
     await db(env, 'quote/devis-save', { id, devis: d });
     return redirect(`/atelier/devis/${id}/apercu`);

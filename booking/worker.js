@@ -63,7 +63,7 @@ import { sendMonthly, monthRoute } from './stats-report.js';
 import { ficheRoute, runFiche, FICHE_CRON } from './fiche-google.js';
 import { db, referralFor, checkCode, redeemReferral, atelierFetch, atelierStub } from './store.js';
 import { calendarSync } from './calendar-cache.js';
-import { atelier, monthlyBackup } from './atelier.js';
+import { atelier, monthlyBackup, prepareDraft } from './atelier.js';
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
 import { proSpace } from './pro-space.js';
@@ -1126,7 +1126,7 @@ async function promoBand(req, env, url, now) {
  *  workshop's database (booking/store.js, quote/submit; its photos are too heavy for this worker's
  *  share of computing time). From the site's script: JSON in, { ok, … } out. The form posted
  *  without JavaScript: the thank-you page, or a short page saying it did not go through. */
-async function quoteRequest(req, env, now) {
+async function quoteRequest(req, env, now, ctx) {
   const h = cors(req, env);
   const type = req.headers.get('content-type') || '';
   const native = /multipart\/form-data|application\/x-www-form-urlencoded/i.test(type);
@@ -1143,6 +1143,8 @@ async function quoteRequest(req, env, now) {
   const out = res.ok ? await res.json() : { ok: false, status: 502, error: 'L’envoi n’a pas abouti.' };
   // the workshop's phone and computers told at once
   if (out.ok && out.n) await notify(env, { title: `Nouvelle demande de devis n°${out.n}`, body: [out.who, out.services].filter(Boolean).join(' — '), url: `/atelier/devis/${out.n}/rediger`, tag: `devis-${out.n}` }, now);
+  // its message written for the client meanwhile (booking/redaction.js), ready when the quote opens
+  if (out.ok && out.n && ctx?.waitUntil) ctx.waitUntil(prepareDraft(env, out.n).catch((err) => console.error('[redaction] demande', err?.message || err)));
   if (native) return out.ok ? Response.redirect(`${site}/contact/merci/`, 303) : failed(out.status || 502, out.status === 400 || out.status === 413 ? out.error : '');
   // a copy sent by an older page of the site: written, silently
   if (out.silent) return new Response(null, { status: 204, headers: h });
@@ -1736,7 +1738,7 @@ export default {
       if (req.method === 'GET' && url.pathname === '/api/booking') return await booking(req, env, url);
       if (req.method === 'GET' && (url.pathname === '/api/code' || url.pathname === '/api/referral')) return await codeCheck(req, env, url, now);
       if (req.method === 'GET' && url.pathname === '/api/promo') return await promoBand(req, env, url, now);
-      if (req.method === 'POST' && url.pathname === '/api/demande') return await quoteRequest(req, env, now);
+      if (req.method === 'POST' && url.pathname === '/api/demande') return await quoteRequest(req, env, now, ctx);
       // the gift card and SOLAR CAR Premium (content/offers.js, docs/CARTES.md)
       if (req.method === 'POST' && url.pathname === '/api/cadeau/checkout') return await giftCheckout(req, env, now);
       if (req.method === 'GET' && url.pathname === '/api/cadeau') return await giftGet(req, env, url, now);

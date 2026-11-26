@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 26 novembre 2026 — Devis : un message écrit pour chaque client
+
+- Le message du devis est écrit par Claude pour la demande du client : ses mots, ses questions (par exemple les teintes disponibles), sa voiture, le moment qu’il préfère, s’il est déjà client ; chaleureux, court mais complet, les points importants en gras, un smiley, la signature.
+- Écrit dès que la demande arrive du site, prêt quand le devis s’ouvre ; sinon « ✍️ Rédaction du message pour … » sous le champ, quelques secondes.
+- Réécrit quand les prestations changent (tant qu’il n’a pas été touché) ; « Rédiger le message pour moi » en donne un nouveau.
+- Jamais envoyé seul ; un message dont les prix ont changé depuis n’est pas envoyé tel quel. Sans clé (secret `ANTHROPIC_API_KEY`) ou en cas de panne : le message écrit depuis les lignes, comme avant.
+- Demande n°27 (Louis Trinquier, Audi A4 break) : son message est déjà prérempli.
+
 ## 26 novembre 2026 — Choisir son créneau dans un calendrier
 
 - Page du devis (le client choisit son rendez-vous) : la longue liste de jours et d’heures est remplacée par un calendrier du mois, comme sur la page de réservation. Les jours libres se touchent ; les jours complets, fermés ou passés sont grisés. Un jour touché → ses créneaux (« 8 h 00 – 10 h 00 », « 13 h 00 – 15 h 00 »…), le matin et l’après-midi séparés. Flèches pour le mois suivant ; à l’ouverture, le premier mois qui a un jour libre.

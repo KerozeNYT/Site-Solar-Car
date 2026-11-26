@@ -153,6 +153,22 @@ async function call(env, path, body) {
 // journey to the database, in their order, each with its own answer or error (26 November 2026:
 // a journey is 17 to 95 ms, a page made several). The ones handled apart by the database (files,
 // forms with photos, e-mails: Atelier.handle) always travel alone.
+// the message of Louis Trinquier's quote (n°27), written for his request (see the constructor)
+const LOUIS_27 = `Bonjour Louis,
+
+Merci pour votre message, et ravis de vous retrouver ! 😊 Pour votre Audi A4 break, la teinte complète, c’est-à-dire toutes les vitres latérales et la lunette arrière (hors pare-brise), est à **330 €**.
+
+Nous posons un film nanocéramique Beluga, qui garde la chaleur dehors quelle que soit la teinte et bloque plus de 99 % des UV ; il est **garanti à vie**. Côté teintes, vous avez le choix entre 5 % (le plus foncé), 15 %, 25 %, 35 %, 50 % et 70 % (le plus clair) : le pourcentage, c’est la lumière qui passe. À l’avant, la loi impose d’en laisser passer au moins 70 %, film compris : nous en parlerons ensemble pour trouver le bon rendu.
+
+Comptez environ **2 h à l’atelier**. Le devis est joint, valable un mois : vous choisissez votre créneau en ligne avec le bouton ci-dessous (un après-midi si vous préférez), avec un acompte de **99 €** ; le solde se règle sur place, le jour du rendez-vous.
+
+Au plaisir de vous revoir à l’atelier !
+
+Bien cordialement,
+
+Nicolas MALAGA
+SOLAR CAR 37
+06 12 04 57 00`;
 const ALONE = /^(quote\/(submit|reply|accept)|mail\/in|rdv\/file|pro\/logo|file\/raw|clients\/import\/parse|where|move\/|batch|cal\/refresh)/;
 const waiting = new WeakMap();
 export function db(env, path, body = {}) {
@@ -385,6 +401,9 @@ export class Atelier {
       ['link', 'INTEGER NOT NULL DEFAULT 0'],
       // the quote written in the space (« Rédiger le devis », 22 November 2026): its draft (JSON)
       ['devis', "TEXT NOT NULL DEFAULT ''"],
+      // its message written for the client by Claude (booking/redaction.js), for the quote's figures
+      // it was written for (JSON { key, message, at }): kept apart, the quote itself untouched
+      ['draft', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!have.has(col)) x(`ALTER TABLE requests ADD COLUMN ${col} ${def}`);
     x(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL, at INTEGER NOT NULL, dir TEXT NOT NULL, via TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '[]', msgid TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '')`);
@@ -515,6 +534,16 @@ export class Atelier {
       }
       if (fixed.length) console.log('[fix] paiements comptés deux fois', JSON.stringify(fixed));
       this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:paiements-doubles', ?)", JSON.stringify({ at: Date.now(), fixed }).slice(0, 20000));
+    }
+    // once: the message of Louis Trinquier's quote (request n°27, 26 November 2026), written for
+    // his request before the drafts were written in the app: ready when his quote opens, for the
+    // quote as guessed from his request (key « demande »); nothing else touched
+    if (!this.one("SELECT value FROM settings WHERE key = 'fix:brouillon-27'")) {
+      const q = this.one("SELECT r.id, r.draft, length(r.devis) AS written FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.id = 27 AND lower(c.last) = 'trinquier'");
+      const r = q && !q.draft && (!q.written || q.written <= 2) ? q : null;
+      if (r) this.run('UPDATE requests SET draft = ? WHERE id = 27', JSON.stringify({ key: 'demande', message: LOUIS_27, at: Date.now() }));
+      if (q) console.log('[fix] message du devis 27', r ? 'prérempli' : `non prérempli (devis déjà enregistré : ${q.written}, brouillon : ${q.draft ? 'oui' : 'non'})`);
+      this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:brouillon-27', ?)", JSON.stringify({ at: Date.now(), done: !!r }));
     }
   }
 
@@ -1706,6 +1735,11 @@ export class Atelier {
       case 'quote/services':
         this.run("UPDATE requests SET services = ? WHERE id = ?", clip(b.services, 300), Number(b.id) || 0);
         return { ok: true };
+      case 'quote/draft-save': {
+        if (!this.request(b.id)) return { ok: false, error: 'Demande introuvable.' };
+        this.run('UPDATE requests SET draft = ? WHERE id = ?', JSON.stringify(b.draft || {}).slice(0, 20000), Number(b.id));
+        return { ok: true };
+      }
       case 'quote/devis-save': {
         if (!this.request(b.id)) return { ok: false, error: 'Demande introuvable.' };
         this.run('UPDATE requests SET devis = ? WHERE id = ?', JSON.stringify(b.devis || {}).slice(0, 50000), Number(b.id));

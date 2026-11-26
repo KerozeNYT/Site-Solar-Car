@@ -243,6 +243,33 @@ Onglet **Devis** (pastille = demandes nouvelles ou avec un message non lu) :
   `QUOTE_REPLY`, docs/RESERVATION.md) ; tant qu'elle n'est pas en service, répondre depuis Gmail
   écrit directement au client (comme avant) et seule la réponse depuis l'atelier est suivie.
 
+## Devis : le message écrit pour chaque client (26 novembre 2026)
+
+Le message qui accompagne un devis est écrit par Claude (Anthropic, modèle `claude-opus-5-5`) pour
+la demande du client : ses mots, sa voiture, ses questions, le moment qu'il préfère, s'il est déjà
+venu ; puis les lignes du devis, leurs prix, le temps à l'atelier, l'acompte. Chaleureux, court
+mais complet, les points importants en **gras** (`**…**` dans le champ, en gras dans l'e-mail), un
+seul smiley, « Bien cordialement, » et la signature. Il n'invente rien : seuls les faits envoyés
+(`devisFacts`, `booking/atelier.js`) servent, et il n'est jamais envoyé tout seul.
+
+- **Une demande arrive du site** : le message est écrit pendant ce temps (quelques secondes) et
+  gardé (`requests.draft`, avec l'empreinte des chiffres du devis). Le devis s'ouvre déjà rempli.
+- **Pas encore prêt à l'ouverture** : le message « depuis les lignes » s'affiche, et
+  « ✍️ Rédaction du message pour … » sous le champ ; il est remplacé dès qu'il arrive, sauf si vous
+  avez commencé à écrire.
+- **Les prestations changent** (prix, ligne, remise, acompte, temps, civilité) et le message n'a pas
+  été touché : il est réécrit (un peu plus d'une seconde après la dernière frappe). Touché : gardé.
+- **« Rédiger le message pour moi »** : un nouveau message, à chaque fois.
+- **Une ligne sans prix** : rien n'est écrit par Claude tant que le prix manque.
+- **Sécurité des prix** : un message écrit pour le client avant que les prix changent, et pas
+  réécrit, n'est pas envoyé tel quel (« Envoyer » demande de le relire).
+- **Sans clé, refusé ou en panne** : le message « depuis les lignes » d'avant (`devisMessage`).
+
+Réglage : le secret `ANTHROPIC_API_KEY` du Worker `solarcar37-reservation` (Cloudflare, Workers &
+Pages → solarcar37-reservation → Settings → Variables and Secrets → Add → type *Secret*). Une clé se
+crée sur console.anthropic.com (API Keys), avec un peu de crédit. Coût : quelques centimes par
+message. Les données envoyées : le prénom, le nom, la voiture, le message du client et le devis.
+
 ## Gmail dans l'espace (onglet Devis)
 
 « Connecter Gmail » (onglet Devis) relie le Gmail de l'atelier : les réponses écrites **depuis
