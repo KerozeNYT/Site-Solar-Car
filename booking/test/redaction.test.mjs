@@ -300,7 +300,9 @@ test('« Connexions »: the keys of Abby and Claude pasted in the space, never s
     assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Clé enregistrée/);
     p = await (await go('/atelier/connexions')).text();
     assert.match(p, /Connecté à Abby : <b>SOLAR CAR 37<\/b>, SIRET 890 162 761 00039, compte de Nicolas MALAGA/);
-    assert.match(p, /finissant par <b>…6789<\/b>/);
+    assert.match(p, /Clé enregistrée ici, finissant par <b>…6789<\/b>/);
+    assert.match(p, /Remplacer la clé/);
+    assert.match(p, /Retirer la clé/);
     assert.doesNotMatch(p, /abby-cle-de-test/);
     assert.doesNotMatch(p, /n’est pas celui de l’atelier/);
     assert.equal(abbyCalls.at(-1).auth, 'Bearer abby-cle-de-test-123456789');

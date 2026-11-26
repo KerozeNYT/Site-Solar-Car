@@ -558,7 +558,7 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier' && req.method === 'GET') return home(env, url, now);
   if (path === '/atelier/plus' && req.method === 'GET') return morePage(env, url, now);
   // the services the space works with (Abby, Claude): their keys pasted here, checked
-  if (path === '/atelier/connexions' && req.method === 'GET') return connexionsPage(await withKeys(env), url, now);
+  if (path === '/atelier/connexions' && req.method === 'GET') return connexionsPage(env, url, now);
   if (path === '/atelier/connexions' && req.method === 'POST') {
     const f = await req.formData();
     const name = String(f.get('service') || '');
@@ -2123,17 +2123,18 @@ ${r.fails ? `<p class="msg ${r.fails >= 10 ? 'msg--err' : 'msg--warn'}">${ico('b
  *  messages of the quotes), pasted here and kept in the workshop's database, never shown again (only
  *  their end); each one tried at once: Abby says which company the key opens, its SIRET compared */
 async function connexionsPage(env, url, now) {
-  const st = await keysState(env);
-  const [me, claude] = await Promise.all([env.ABBY_API_KEY ? abbyMe(env) : null, env.ANTHROPIC_API_KEY ? checkDraftKey(env) : null]);
+  // (where each key comes from: the worker's own secrets, else the database; then both, tried)
+  const [st, live] = await Promise.all([keysState(env), withKeys(env)]);
+  const [me, claude] = await Promise.all([live.ABBY_API_KEY ? abbyMe(live) : null, live.ANTHROPIC_API_KEY ? checkDraftKey(live) : null]);
   const ours = String(B.siret || '').replace(/\s/g, '');
   const where = (k) => (k ? `<p class="dim" style="margin:0 0 10px">Clé enregistrée ${k.from === 'cloudflare' ? 'dans Cloudflare' : 'ici'}, finissant par <b>…${esc(k.end)}</b>${k.at ? `, le ${esc(dateOf(k.at))}` : ''}.</p>` : '');
   const form = (name, label, placeholder, k) => `<form method="post" action="/atelier/connexions" class="keyform"><input type="hidden" name="service" value="${name}"><label for="k-${name}">${k ? 'Remplacer la clé' : label}</label><input id="k-${name}" name="cle" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-noemoji placeholder="${esc(placeholder)}" required><div class="btns"><button>${ico('check')} Enregistrer la clé</button></div></form>${k?.from === 'atelier' ? `<form method="post" action="/atelier/connexions" class="inline"><input type="hidden" name="service" value="${name}"><input type="hidden" name="retirer" value="1"><button class="ghost small" data-confirm="Retirer cette clé ?">Retirer la clé</button></form>` : ''}`;
-  const EI = { ACTIVE: 'active', PENDING: 'en cours', AWAITING_SIE: 'en attente de l’administration', INACTIVE: 'inactive', REVOKED: 'révoquée' };
+  const EI = { ACTIVE: 'active', PENDING: 'en cours', SUSPENDED: 'suspendue', INACTIVE: 'inactive', ERROR: 'en erreur', REVOKED: 'révoquée', QUEUED: 'en file d’attente', PROCESSING: 'en cours', SUBMITTED: 'envoyée', FAILED: 'échouée', AWAITING_SIE: 'en attente de l’administration' };
   const abbyState = !me
     ? '<p class="msg">Pas encore de clé : dans Abby, Paramètres &gt; Intégrations &gt; créer une clé (formule Plus), puis collez-la ici.</p>'
     : !me.ok
       ? `<p class="msg msg--err" role="alert">${esc(me.error)}</p>`
-      : `<p class="msg msg--ok" role="status">${ico('check')}Connecté à Abby : <b>${esc(me.company.name || 'votre compte')}</b>${me.company.siret ? `, SIRET ${esc(me.company.siret.replace(/(\d{3})(\d{3})(\d{3})(\d{5})/, '$1 $2 $3 $4'))}` : ''}${me.user ? `, compte de ${esc(me.user)}` : ''}.</p>${me.company.siret && ours && me.company.siret !== ours ? `<p class="msg msg--err" role="alert">Ce SIRET n’est pas celui de l’atelier (${esc(B.siret)}, imprimé sur vos devis). Vérifiez-le dans Abby (Paramètres &gt; Entreprise) avant de facturer : une facture au mauvais SIRET est une facture fausse.</p>` : ''}${me.company.test ? '<p class="msg msg--warn">Le compte Abby est en mode test.</p>' : ''}<p class="dim" style="margin:0 0 10px">Facturation électronique : ${me.einvoicing.directory ? `annuaire ${esc(EI[me.einvoicing.directory] || me.einvoicing.directory)}` : me.einvoicing.registration ? `inscription ${esc(EI[me.einvoicing.registration] || me.einvoicing.registration)}` : 'pas encore inscrite (dans Abby : Choisir ma plateforme agréée)'}.</p>`;
+      : `<p class="msg msg--ok" role="status">${ico('check')}Connecté à Abby : <b>${esc(me.company.name || 'nom commercial pas encore rempli dans Abby')}</b>${me.company.siret ? `, SIRET ${esc(me.company.siret.replace(/(\d{3})(\d{3})(\d{3})(\d{5})/, '$1 $2 $3 $4'))}` : ''}${me.user ? `, compte de ${esc(me.user)}` : ''}.</p>${me.company.siret && ours && me.company.siret !== ours ? `<p class="msg msg--err" role="alert">Ce SIRET n’est pas celui de l’atelier (${esc(B.siret)}, imprimé sur vos devis). Vérifiez-le dans Abby (Paramètres &gt; Entreprise) avant de facturer : une facture au mauvais SIRET est une facture fausse.</p>` : ''}${me.company.test ? '<p class="msg msg--warn">Le compte Abby est en mode test.</p>' : ''}<p class="dim" style="margin:0 0 10px">Facturation électronique : ${me.einvoicing.directory ? `annuaire ${esc(EI[me.einvoicing.directory] || me.einvoicing.directory)}` : me.einvoicing.registration ? `inscription ${esc(EI[me.einvoicing.registration] || me.einvoicing.registration)}` : 'pas encore inscrite (dans Abby : Choisir ma plateforme agréée)'}.${me.einvoicing.directory && me.einvoicing.directory !== 'ACTIVE' ? ' À terminer dans Abby (Choisir ma plateforme agréée : identité, activation) pour recevoir et émettre des factures électroniques.' : ''}</p>`;
   const claudeState = !claude
     ? '<p class="msg">Pas encore de clé : sur console.anthropic.com, API Keys &gt; Create Key (avec un peu de crédit), puis collez-la ici. Sans elle, le message des devis est écrit depuis les lignes.</p>'
     : claude.ok
