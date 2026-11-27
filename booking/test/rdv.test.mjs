@@ -2086,7 +2086,7 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'confirmer']] });
   assert.equal(mails.filter((m) => m.to[0] === 'paul.relance@example.com').length, 1);
   // just sent: under it, when the follow-up will be (J+7, day and hour)
-  assert.match(await (await go('/atelier/devis?statut=envoye')).text(), /<p class="qrel-next">[^]*?Relance le \S+ \d+ \S+ à \d+ h \d+ \(J\+7\) : le message sera prêt, vous confirmez l’envoi\./);
+  assert.match(await (await go('/atelier/devis?statut=envoye')).text(), /<p class="qrel-next">[^]*?Relance prête le \S+ \d+ \S+ \(J\+7\) : le message sera prêt, vous confirmez l’envoi\./);
   // eight days without news
   const old = Date.now() - 8 * 86400000;
   sql("UPDATE requests SET status_at = ?, last_at = ? WHERE id = ?", old, old, q.id);

@@ -11,6 +11,9 @@ import { report, totalsOf, SOURCES, HEARD, TZ } from './stats.js';
 import { utcToZoned, addDays } from './schedule.js';
 import { send, shell } from './mail.js';
 
+/** « de novembre », « d’octobre », « d’avril », « d’août » */
+export const ofMonth = (m) => (/^[aeiouyàâéèêîôû]/i.test(String(m)) ? `d’${m}` : `de ${m}`);
+
 const list = (s) => (s || '').split(',').map((x) => x.trim()).filter(Boolean);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const nf = (v) => new Intl.NumberFormat('fr-FR').format(v);
@@ -103,8 +106,8 @@ ${dashboard ? `<p style="margin:24px 0 4px"><a href="${esc(dashboard)}" style="d
 <p style="margin:16px 0 0;color:#8a877f;font-size:12px">Comptage sans cookie du site ${f.site === 'apercu' ? '(aperçu et essais, pas les vrais visiteurs)' : 'public'}. Évolution : par rapport à ${esc(before)}.</p>`;
   const dvText = dv === null ? '' : ` (${dv > 0 ? '+' : dv < 0 ? '−' : ''}${Math.abs(dv)} %)`;
   const requests = cur.requests ? `${nf(cur.requests)} demande${cur.requests > 1 ? 's' : ''} et RDV` : 'aucune demande ni RDV';
-  const subject = `${test ? '[Essai] ' : ''}Bilan de ${name} : ${visits(cur.visits)}${dvText}, ${requests}`;
-  return { subject, html: shell(`Bilan de ${name}`, body) };
+  const subject = `${test ? '[Essai] ' : ''}Bilan ${ofMonth(name)} : ${visits(cur.visits)}${dvText}, ${requests}`;
+  return { subject, html: shell(`Bilan ${ofMonth(name)}`, body) };
 }
 
 const dashboardOf = (env, month) => (env.STATS_PAGE && env.STATS_KEY ? `${env.STATS_PAGE}?${new URLSearchParams({ cle: env.STATS_KEY, periode: '30' })}` : '');

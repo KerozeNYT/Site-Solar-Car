@@ -2099,19 +2099,26 @@ export class Atelier {
       case 'booking/notified':
         this.run('UPDATE bookings SET notified = ? WHERE session = ?', JSON.stringify({ at: now, key: String(b.key || '').slice(0, 4000) }), clip(b.session, 120));
         return { ok: true };
-      case 'booking/review-skip':
+      case 'booking/review-skip': {
         this.run('UPDATE bookings SET review_skip = ? WHERE session = ?', b.undo ? 0 : now, clip(b.session, 120));
+        // (set aside: the client's earlier appointments too, never asked about one by one)
+        const one = b.undo ? null : this.one('SELECT client_id, date FROM bookings WHERE session = ?', clip(b.session, 120));
+        if (one?.client_id) this.run('UPDATE bookings SET review_skip = ? WHERE client_id = ? AND review_at = 0 AND review_skip = 0 AND date <= ?', now, one.client_id, one.date);
         return { ok: true };
+      }
       // the Google reviews to ask for, by hand: appointments honoured a week ago or more (up to two
       // months back), with an e-mail, not asked yet, not set aside (27 November 2026)
-      case 'reviews/due':
-        return {
-          due: this.all(
-            "SELECT b.session, b.date, b.time, b.vehicle, b.stage, b.client_id, c.first, c.last, c.email FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.cancelled = 0 AND b.review_at = 0 AND b.review_skip = 0 AND b.live = 1 AND c.email <> '' AND b.date <= ? AND b.date >= ? ORDER BY b.date DESC, b.time DESC LIMIT 30",
-            clip(b.upto, 10),
-            clip(b.from, 10)
-          ),
-        };
+      // One line a client (its latest appointment), never a client already asked: Google takes one
+      // review a person (27 November 2026)
+      case 'reviews/due': {
+        const seen = new Set();
+        const due = this.all(
+          "SELECT b.session, b.date, b.time, b.vehicle, b.stage, b.client_id, c.first, c.last, c.email FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.cancelled = 0 AND b.review_at = 0 AND b.review_skip = 0 AND b.live = 1 AND c.email <> '' AND b.date <= ? AND b.date >= ? AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.client_id = b.client_id AND x.review_at > 0) ORDER BY b.date DESC, b.time DESC LIMIT 80",
+          clip(b.upto, 10),
+          clip(b.from, 10)
+        ).filter((x) => !seen.has(x.client_id) && seen.add(x.client_id));
+        return { due: due.slice(0, 30) };
+      }
       // photos: b.data in base64 (JPEG or PNG, 1.8 MB at most once compressed by the page)
       case 'rdv/file/add': {
         const type = /^image\/(jpeg|png|webp)$/.test(String(b.type)) ? String(b.type) : '';

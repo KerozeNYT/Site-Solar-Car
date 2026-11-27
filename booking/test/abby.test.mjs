@@ -220,6 +220,8 @@ test('the Google reviews to ask for: on the home page a week after the appointme
   const id = (e) => env.ATELIER.db.prepare('SELECT id FROM clients WHERE email = ?').get(e).id;
   const add = (session, email, date, extra = '') => sql(`INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created${extra ? ', cancelled' : ''}) VALUES (?, ?, ?, '09:00', 120, '[]', 270, 'deposit', 81, 'Peugeot 208', 1${extra ? ', 1' : ''})`, session, id(email), date);
   add('cs_avis_yanis_1', 'yanis.avis@example.com', day(8));
+  // (an earlier appointment of the same client: one line for him, his latest)
+  add('cs_avis_yanis_0', 'yanis.avis@example.com', day(30));
   add('cs_avis_zoe_1', 'zoe.recente@example.com', day(3));
   add('cs_avis_hugo_1', 'hugo.annule@example.com', day(9), 'cancelled');
   const list = (page) => (page.match(/<section class="card" id="avis">[\s\S]*?<\/section>/) || [''])[0];
@@ -228,9 +230,10 @@ test('the Google reviews to ask for: on the home page a week after the appointme
   let l = list(p);
   assert.match(l, /Yanis Avis/);
   assert.match(l, /il y a 8 jours/);
+  assert.equal(l.match(/Yanis Avis/g).length, 1);
   assert.doesNotMatch(l, /Zoé Recente/);
   assert.doesNotMatch(l, /Hugo Annule/);
-  // « Pas pour lui »: off the list, back on it from the appointment's page
+  // « Écarter »: off the list, back on it from the appointment's page
   let r = await go('/atelier/rdv/r/cs_avis_yanis_1/avis-ignorer', { method: 'POST', form: { retour: '/atelier' } });
   assert.match(r.headers.get('location'), /^\/atelier\?ok=.*#avis$/);
   assert.equal(list(await (await go('/atelier')).text()), '');
@@ -244,6 +247,7 @@ test('the Google reviews to ask for: on the home page a week after the appointme
   assert.match(flash(r, 'ok'), /Demande d’avis Google envoyée à Yanis/);
   assert.equal(mails.length, n + 1);
   assert.deepEqual(mails.at(-1).to, ['yanis.avis@example.com']);
+  // asked once: his earlier appointment never comes up again
   assert.doesNotMatch(await (await go('/atelier')).text(), /id="avis"/);
 });
 

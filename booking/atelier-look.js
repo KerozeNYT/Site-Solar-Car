@@ -636,6 +636,7 @@ button.calb.is-on i{color:#0a0a0b}
 .eyebtn--wide{width:100%;height:auto;margin:0 0 10px;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;font:inherit;font-size:14px;font-weight:600;color:var(--text);background:rgba(0,0,0,.3);text-align:left}.eyebtn--wide:hover{border-color:rgba(var(--gold-rgb),.45)}.eyebtn--wide .ico{width:18px;height:18px;flex:none}
 .scr__head .eyebtn{margin:0}
 .discret .m{-webkit-user-select:none;user-select:none;letter-spacing:.08em;white-space:nowrap}
+button>.m,.btn>.m,a.btn>.m{display:contents}
 html.discret:not(.discret-ok) main{visibility:hidden;animation:discretShow 0s 1.5s forwards}@keyframes discretShow{to{visibility:visible}}
 .offerbox{margin:6px 0 16px;padding:14px 16px 4px;border:1px solid rgba(var(--gold-rgb),.35);border-radius:16px;background:rgba(var(--gold-rgb),.05)}.offerbox legend{display:flex;align-items:center;gap:8px;padding:0 6px;font-weight:700;color:var(--gold-2)}.offerbox legend .ico{width:16px;height:16px}
 .offercard__ok{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;color:var(--text)}.offercard__ok .ico{flex:none;width:18px;height:18px;color:var(--ok);margin-top:2px}.offercard details summary{cursor:pointer;margin:4px 0 10px}.offercard form+form{margin-top:10px}
@@ -660,6 +661,7 @@ td a[href^="tel:"]{white-space:nowrap}
 .mailprev__btn--slot{display:block!important;border-radius:12px!important;text-align:left}.mailprev__lbl{margin:16px 0 8px!important;font-size:12px;font-weight:700;letter-spacing:.14em;color:#9a7a2c;text-transform:uppercase}
 .dslots__list{transition:opacity .2s}.dslots__list.is-busy{opacity:.5}.sldays{display:grid;gap:0;margin:0 0 10px}.slday{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}.slday:first-child{border-top:0}.slday__d{font-weight:700;font-size:14px;padding-top:7px}.slday__t{display:flex;flex-wrap:wrap;gap:6px}
 .slchip{position:relative;display:inline-flex;cursor:pointer;margin:0}.slchip input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.slchip span{display:inline-block;padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s,color .15s}.slchip:hover span{border-color:var(--gold)}.slchip input:checked+span{background:var(--gold);border-color:var(--gold);color:#0b0c0f;font-weight:700}.slchip input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
+@media (max-width:560px){.appts thead{display:none}.appts tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:3px;padding:12px 2px;border-bottom:1px solid var(--line)}.appts td{display:block;padding:0;border:0;min-width:0}.appts td:first-child{grid-column:1;grid-row:1}.appts td:first-child small{display:inline;margin-left:6px}.appts td:first-child b{display:inline}.appts td.n{grid-column:2;grid-row:1/span 2;text-align:right;white-space:nowrap}.appts td.n small{white-space:normal;max-width:9.5em;margin-left:auto}.appts td:nth-child(2){grid-column:1;grid-row:2}.appts td.hide-s{display:none}}
 .qpath h2{margin-bottom:12px}.qpath__grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qpath__opt{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:3px;align-items:start;padding:14px;border:1px solid var(--line-2);border-radius:16px;text-decoration:none;color:inherit;transition:border-color .2s,background-color .2s,transform .18s var(--ease)}.qpath__opt:hover{border-color:var(--gold)}.qpath__opt:active{transform:scale(.98)}.qpath__opt b{font-size:16px;grid-column:2}.qpath__opt>span:last-child{grid-column:2;color:var(--dim);font-size:13px;line-height:1.4}.qpath__ico{grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(var(--gold-rgb),.12);color:var(--gold)}.qpath__ico .ico{width:20px;height:20px}.qpath__opt--main{border-color:rgba(var(--gold-rgb),.55);background:rgba(var(--gold-rgb),.07)}@media (max-width:560px){.qpath__grid{grid-template-columns:1fr}}
 .askfor{border:0;padding:0;margin:4px 0 12px;display:flex;flex-wrap:wrap;gap:6px}.askfor legend{padding:0;margin:0 0 8px;font-size:13px;color:var(--dim);width:100%}.askfor__c{position:relative;display:inline-flex;cursor:pointer;margin:0}.askfor__c input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.askfor__c span{display:inline-block;padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;font-size:14px;line-height:1.2;transition:background .15s,border-color .15s,color .15s}.askfor__c input:checked+span{background:var(--gold);border-color:var(--gold);color:#0b0c0f;font-weight:700}.askfor__c input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
 .dslots.is-off .sldays,.dslots.is-off [data-slmorebtn]{opacity:.35;pointer-events:none}.dslots__st{margin:6px 0 0}.dslots__off{margin:10px 0 0}
@@ -952,13 +954,15 @@ export const JS = String.raw`(function () {
     var j = -daysTo(ms), h = Math.round(m / 60);
     if (j < 1) return 'il y a ' + h + ' h';
     if (j === 1) return 'hier'; if (j < 7) return 'il y a ' + j + ' j';
-    return new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    return new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });
   }
   // the calendar days between today and a moment (not the hours: Thursday is « après-demain » on Tuesday)
+  // (the days of the workshop, in Paris, whatever the phone's own time zone)
+  var parisDay = (function () {
+    try { var f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }); f.format(0); return function (ms) { return Date.parse(f.format(new Date(ms)) + 'T12:00:00Z'); }; } catch (e) { return function (ms) { var x = new Date(ms); x.setHours(12, 0, 0, 0); return x.getTime(); }; }
+  })();
   function daysTo(ms) {
-    var a = new Date(); a.setHours(12, 0, 0, 0);
-    var b = new Date(ms); b.setHours(12, 0, 0, 0);
-    return Math.round((b - a) / 86400000);
+    return Math.round((parisDay(ms) - parisDay(Date.now())) / 86400000);
   }
   function until(ms) {
     var m = Math.round((ms - Date.now()) / 60000);
@@ -1021,7 +1025,7 @@ export const JS = String.raw`(function () {
     var clock = d.querySelector('[data-clock]'), tl = d.querySelector('[data-day-from]');
     function tick() {
       var now = new Date();
-      if (clock) clock.textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+      if (clock) clock.textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ');
       if (tl) {
         var a = +tl.getAttribute('data-day-from'), b = +tl.getAttribute('data-day-to'), line = tl.querySelector('.tl__now');
         var p = (Date.now() - a) / (b - a);
@@ -1080,7 +1084,7 @@ export const JS = String.raw`(function () {
       .catch(function () {});
   }
   function apply(j) {
-    label(true, 'En direct · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+    label(true, 'En direct · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }));
     Array.prototype.forEach.call(d.querySelectorAll('[data-badge]'), function (el) { el.textContent = j.badge; el.hidden = !j.badge; });
     d.title = d.title.replace(/^\(\d+\) /, '');
     if (j.badge) d.title = '(' + j.badge + ') ' + d.title;
@@ -1633,6 +1637,14 @@ export const JS = String.raw`(function () {
       off();
       loadSlots();
     }
+  });
+  // « Avis Google à demander »: three at first, the others on demand
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-revmorebtn]');
+    if (!b) return;
+    var box = b.closest('section');
+    if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-revmore]'), function (x) { x.hidden = false; });
+    b.remove();
   });
   // « Il me manque des infos »: down to the answer, the message ready to type
   d.addEventListener('click', function (e) {

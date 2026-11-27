@@ -1568,7 +1568,8 @@ const relanceNext = (q, d, now) => {
   const at = Number(q.quiet) + d.remind * DAY;
   if (at <= now) return '';
   const p = paris(at);
-  return `<p class="qrel-next">${ico('clock')} Relance le ${esc(dayLabel(p.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${esc(hour(p.time))} (J+${d.remind}) : le message sera prêt, vous confirmez l’envoi.</p>`;
+  // (the day only: the hour would be the one of the last message, the night as well as the day)
+  return `<p class="qrel-next">${ico('clock')} Relance prête le ${esc(dayLabel(p.date, { weekday: 'long', day: 'numeric', month: 'long' }))} (J+${d.remind}) : le message sera prêt, vous confirmez l’envoi.</p>`;
 };
 /** the two buttons of a quote to follow up: see the e-mail first, or send it */
 const relanceActs = (q, back) =>
@@ -2336,18 +2337,18 @@ async function home(env, url, now) {
   const feedHtml = `<section class="card"><h2>${ico('bolt')} En direct <span class="live" data-live-label style="margin-left:auto"><i></i><span>En direct</span></span></h2>${feed ? `<ul class="feed">${feed}</ul>` : '<p class="empty">Les demandes, les messages et les paiements s’afficheront ici au fil de l’eau.</p>'}</section>`;
 
   // the Google reviews to ask for (27 November 2026): honoured a week ago or more, asked by hand
-  // when the client was happy (« Envoyer la demande »), else set aside (« Pas pour lui »)
+  // when the client was happy (« Envoyer la demande »), else set aside (« Écarter »)
   const ago = (d) => {
     const n = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86400000);
     return n >= 14 ? `il y a ${Math.floor(n / 7)} semaines` : `il y a ${n} jours`;
   };
   const reviewsHtml = reviews.length
-    ? `<section class="card" id="avis"><h2>${ico('star')} Avis Google à demander <span class="dim" style="margin-left:auto;font-weight:500">${reviews.length}</span></h2><p class="dim" style="margin:-6px 0 12px">Rendez-vous honorés il y a une semaine ou plus. Client content : envoyez-lui la demande d’avis. Sinon, écartez-le.</p><ul class="todo">${reviews
+    ? `<section class="card" id="avis"><h2>${ico('star')} Avis Google à demander <span class="dim" style="margin-left:auto;font-weight:500">${reviews.length}</span></h2><p class="dim" style="margin:-6px 0 12px">Rendez-vous honorés il y a une semaine ou plus, un par client. Client content : envoyez la demande d’avis. Sinon : « Écarter ».</p><ul class="todo">${reviews
         .slice(0, 8)
         .map(
-          (x) => `<li class="revrow"><a href="${bookingHref(x.session)}"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(name(x))}</b><span class="dim">${esc([x.vehicle, `${dayLabel(x.date, { day: 'numeric', month: 'long' })} · ${ago(x.date)}`].filter(Boolean).join(' · '))}</span></span></a><span class="btns revrow__b"><form method="post" action="${bookingHref(x.session)}/avis" class="inline"><input type="hidden" name="retour" value="/atelier"><button class="small" data-confirm="${esc(`Envoyer la demande d’avis Google à ${x.first || name(x)} (${x.email}) ?`)}">${ico('star')} Envoyer la demande</button></form><form method="post" action="${bookingHref(x.session)}/avis-ignorer" class="inline"><input type="hidden" name="retour" value="/atelier"><button class="ghost small">Pas pour lui</button></form></span></li>`
+          (x, i) => `<li class="revrow"${i >= 3 ? ' data-revmore hidden' : ''}><a href="${bookingHref(x.session)}"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(name(x))}</b><span class="dim">${esc([x.vehicle, `${dayLabel(x.date, { day: 'numeric', month: 'long' })} · ${ago(x.date)}`].filter(Boolean).join(' · '))}</span></span></a><span class="btns revrow__b"><form method="post" action="${bookingHref(x.session)}/avis" class="inline"><input type="hidden" name="retour" value="/atelier"><button class="small" data-confirm="${esc(`Envoyer la demande d’avis Google à ${x.first || name(x)} (${x.email}) ?`)}">${ico('star')} Demander l’avis</button></form><form method="post" action="${bookingHref(x.session)}/avis-ignorer" class="inline"><input type="hidden" name="retour" value="/atelier"><button class="ghost small">Écarter</button></form></span></li>`
         )
-        .join('')}</ul>${reviews.length > 8 ? `<p class="dim" style="margin:12px 0 0">Et ${reviews.length - 8} autre${reviews.length - 8 > 1 ? 's' : ''}.</p>` : ''}</section>`
+        .join('')}</ul>${reviews.length > 3 ? `<button type="button" class="ghost small" data-revmorebtn style="margin-top:10px">Voir les ${Math.min(8, reviews.length) - 3} autres</button>` : ''}${reviews.length > 8 ? `<p class="dim" style="margin:12px 0 0" data-revmore hidden>Et ${reviews.length - 8} autre${reviews.length - 8 > 1 ? 's' : ''}, après ceux-ci.</p>` : ''}</section>`
     : '';
 
   // the next seven days
@@ -3007,7 +3008,7 @@ async function appointments(env, url, now) {
   // online bookings to come that are no longer in the calendar: cancelled by the workshop
   const shown = new Set((next || []).map((x) => x.b?.session).filter(Boolean));
   const gone = next ? soon.bookings.filter((b) => !shown.has(b.session)) : [];
-  const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.filter((x) => !x.suite && (!x.part || /^jour 1\//.test(x.part))).map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
+  const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table class="appts"><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.filter((x) => !x.suite && (!x.part || /^jour 1\//.test(x.part))).map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
   const pastRow = (b) => `<tr><td><a href="${bookingHref(b.session)}"><b>${esc(dayLabel(b.date, { day: 'numeric', month: 'short', year: '2-digit' }))}</b><small>${esc(hour(b.time))}</small></a></td><td><a href="/atelier/clients/${b.client_id}">${esc(name(b))}</a>${b.member ? ` ${PREMIUM_TAG}` : ''}${b.live ? '' : ' <span class="tag tag--off">test</span>'}</td><td class="hide-s">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${b.code ? `<small>code <span class="code">${esc(b.code)}</span></small>` : ''}</td><td class="n">${eur(b.total)}<small>payé ${eur(b.paid)}</small></td></tr>`;
   // the links sent lately: waiting first, then the last ones settled (two weeks)
   const shownLinks = links.links.filter((l) => l.status === 'attente' || now - l.created < 14 * DAY);
@@ -3039,8 +3040,8 @@ ${before.length ? `<p class="dim lastrdv__before">Juste avant : ${before.map((x)
 ${lastHtml}
 ${linksHtml}
 <section class="card"><h2>À venir</h2>${nextHtml}</section>
-${gone.length ? `<section class="card"><h2>Retirés de l’agenda</h2><p class="dim">Réservés et payés en ligne, mais supprimés de l’agenda : pensez au remboursement dans Stripe si le client a annulé.</p><table><tbody>${gone.map(pastRow).join('')}</tbody></table></section>` : ''}
-<section class="card"><h2>Passés</h2>${past.bookings.length ? `<table><tbody>${past.bookings.map(pastRow).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne passé pour l’instant.</p>'}</section>`;
+${gone.length ? `<section class="card"><h2>Retirés de l’agenda</h2><p class="dim">Réservés et payés en ligne, mais supprimés de l’agenda : pensez au remboursement dans Stripe si le client a annulé.</p><table class="appts"><tbody>${gone.map(pastRow).join('')}</tbody></table></section>` : ''}
+<section class="card"><h2>Passés</h2>${past.bookings.length ? `<table class="appts"><tbody>${past.bookings.map(pastRow).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne passé pour l’instant.</p>'}</section>`;
   return page('Rendez-vous', '/atelier/rdv', body, url, { refresh: true, now });
 }
 
@@ -3892,7 +3893,7 @@ function giftsDue(m, retour, named = false) {
   return pending
     .map((g) => {
       const t = tierById(g.tier);
-      return `<div class="giftdue" style="--c:${esc(t.color)}"><div><b>${ico('gift')} ${named ? `${m.client_id ? `<a href="/atelier/clients/${m.client_id}">${esc(name(m))}</a>` : esc(name(m))}` : 'Cadeau Premium à remettre'} · ${lvl(t.id)}</b><small>${esc(t.gift)} · débloqué le ${esc(dateOf(g.reached))}</small></div><form method="post" action="/atelier/premium" class="inline"><input type="hidden" name="action" value="gift-given"><input type="hidden" name="number" value="${esc(m.number)}"><input type="hidden" name="tier" value="${esc(t.id)}"><input type="hidden" name="retour" value="${esc(retour)}"><button class="small">${ico('check')} Remis</button></form></div>`;
+      return `<div class="giftdue" style="--c:${esc(t.color)}"><div><b>${ico('gift')} ${named ? `${m.client_id ? `<a href="/atelier/clients/${m.client_id}">${esc(name(m))}</a>` : esc(name(m))}` : 'Cadeau Premium à remettre'}${named ? ' ·' : ''} ${lvl(t.id)}</b><small>${esc(t.gift)} · débloqué le ${esc(dateOf(g.reached))}</small></div><form method="post" action="/atelier/premium" class="inline"><input type="hidden" name="action" value="gift-given"><input type="hidden" name="number" value="${esc(m.number)}"><input type="hidden" name="tier" value="${esc(t.id)}"><input type="hidden" name="retour" value="${esc(retour)}"><button class="small">${ico('check')} Remis</button></form></div>`;
     })
     .join('');
 }
@@ -4939,6 +4940,11 @@ async function screenPage(env, url, now) {
   const cars = evs.filter((x) => x.b);
   const cur = isToday ? nowOf(cars, now, ms0, ms1) : null;
   const next = isToday ? cars.find((x) => ms0(x) > now) : cars[0];
+  // (an appointment written straight into the calendar, without its booking: shown too when no
+  // booked car is there, never « Plus de rendez-vous » while one is still to come)
+  const plain = evs.filter((x) => !x.b && !noteKind(x.event));
+  const pcur = isToday ? nowOf(plain, now, ms0, ms1) : null;
+  const pnext = isToday ? plain.find((x) => ms0(x) > now) : plain[0];
   const label = (x) => (x.b ? name(x.b) : String(x.event.summary || 'Rendez-vous').replace(/^(📝|📦|🚗)\s*/, ''));
   const hours = Array.from({ length: h1 - h0 }, (_, i) => h0 + i);
   const blocks = evs
@@ -5020,7 +5026,7 @@ ${kind === 'cur' ? (now >= ms1(x) ? '<div class="bar is-over"><i style="width:10
 <header class="scr__head"><div><p class="scr__clock" data-clock>${esc(paris(now).time.replace(':', ' h '))}</p><p class="scr__date">${esc(cap(dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })))}${isToday ? '' : ' <span class="tag tag--warn">un autre jour</span>'}</p></div>
 <div class="btns">${dayNav}${noteForm}${EYE}<button type="button" class="ghost small scr__wide" data-son aria-pressed="false">Son</button><button type="button" class="ghost small scr__wide" data-fullscreen>⛶ Plein écran</button><a class="btn ghost small scr__wide" href="/atelier">Quitter</a></div></header>
 <div class="scr__grid"><div class="scr__main">
-${cur ? carCard(cur, 'cur', !(next && next !== cur)) : ''}${next && next !== cur ? carCard(next, 'next', !cur) : ''}${!cur && !next ? `<section class="card scr__car scr__car--solo"><span class="now__k"><i></i>Agenda</span><p class="scr__who">${events === null ? 'Agenda indisponible' : isToday ? 'Plus de rendez-vous aujourd’hui' : 'Pas de rendez-vous ce jour-là'}</p></section>` : ''}
+${cur ? carCard(cur, 'cur', !(next && next !== cur)) : ''}${next && next !== cur ? carCard(next, 'next', !cur) : ''}${!cur && !next ? (pcur || pnext ? `<section class="card scr__car scr__car--solo${pcur ? ' is-cur' : ''}"><span class="now__k"><i></i>${pcur ? 'En ce moment' : isToday ? 'Prochain rendez-vous' : 'Premier rendez-vous'}</span><p class="scr__who">${esc(label(pcur || pnext))}</p><p class="dim">Écrit dans l’agenda</p><div class="scr__when"><span>${esc(hour((pcur || pnext).at.time))} – ${esc(hour((pcur || pnext).end.time))}</span>${isToday && !pcur ? `<b><time data-until="${ms0(pnext)}">bientôt</time></b>` : ''}</div></section>` : `<section class="card scr__car scr__car--solo"><span class="now__k"><i></i>Agenda</span><p class="scr__who">${events === null ? 'Agenda indisponible' : isToday ? 'Plus de rendez-vous aujourd’hui' : 'Pas de rendez-vous ce jour-là'}</p></section>`) : ''}
 <section class="card scr__tlcard"><h2>${ico('sun')} La journée <span class="legend legend--mini"><span class="kind kind--vitres"><i></i>RDV</span><span class="kind kind--note"><i></i>Note</span><span class="kind kind--commande"><i></i>Commande</span><span class="kind kind--depot"><i></i>Dépôt</span></span></h2><div class="tl" data-day-from="${from}" data-day-to="${to}">${hours.map((h) => `<span class="tl__h" style="top:${pos(zonedToUtcAt(date, `${String(h).padStart(2, '0')}:00`)).toFixed(2)}%">${h} h</span>`).join('')}${isToday ? `<i class="tl__now" style="top:${pos(now).toFixed(2)}%"${now < from || now > to ? ' hidden' : ''}></i>` : ''}${slots}${blocks || '<p class="empty tl__empty">Rien dans l’agenda ce jour-là. Touchez une heure pour y mettre un RDV ou une note.</p>'}</div></section>
 </div><aside class="scr__side">
 <section class="card"><h2>${ico('bolt')} À traiter</h2>${waiting.map(([n, l, href, c]) => `<a class="scr__wait" href="${href}" style="--c:${c}"><b>${n}</b><span>${esc(l)}</span></a>`).join('')}</section>
