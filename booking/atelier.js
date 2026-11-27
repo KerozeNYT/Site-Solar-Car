@@ -46,7 +46,7 @@ import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
 import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
-import { draftOn, writeDraft, checkDraftKey } from './redaction.js';
+import { draftOn, writeDraft, checkDraftKey, SYSTEM_REPLY } from './redaction.js';
 import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe, abbyEstimate, abbyFinalizeDoc, abbyDoc, abbyDelete } from './abby.js';
 
 const COOKIE = 'sc37_atelier';
@@ -436,7 +436,7 @@ export async function atelier(req, env, url, now) {
   }
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
-  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre|relance|refaire))?$/);
+  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|reponse-redigee|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre|relance|refaire))?$/);
   // (the keys of Claude and Abby pasted in « Connexions »: for the quotes written here)
   if (dm && dm[2]) env = await withKeys(env);
   // (a discussion opened: read, then counted, in one journey; else the count came with the session)
@@ -448,6 +448,27 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/devis/nouveau' && req.method === 'POST') return newDevisPost(req, env, now);
   if (dm && req.method === 'GET' && !dm[2]) return quotePage(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'repondre') return quoteReplyPost(req, env, Number(dm[1]), now);
+  // « Rédiger la réponse pour moi » (before any quote): written for the request, with the price range
+  // given (else no price), kept until sent
+  if (dm && req.method === 'POST' && dm[2] === 'reponse-redigee') {
+    const id = Number(dm[1]);
+    const f = await req.formData();
+    const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
+    if (!r) return back('/atelier/devis', { err: 'Demande introuvable.' });
+    const range = rangeOf(f.get('de'), f.get('a'));
+    let text = null;
+    if (draftOn(env)) {
+      const { d } = editorState(r, messages);
+      const facts = devisFacts(r, d, messages);
+      delete facts.devis;
+      facts.fourchette = range ? rangeText(range) : null;
+      text = await writeDraft(env, facts, { system: SYSTEM_REPLY, intro: 'Voici la demande du client, et la fourchette de prix que Nicolas veut donner (null : aucun prix).', signature: signature(), effort: 'low', timeout: 40000 });
+    }
+    const ai = !!text;
+    text ||= replyTemplate(r, range);
+    await db(env, 'quote/reply-draft', { id, text });
+    return back(`/atelier/devis/${id}#repondre`, { ok: ai ? `Réponse rédigée pour ${r.first || 'le client'} : relisez-la, ajustez si besoin.` : 'Réponse préparée : relisez-la, ajustez si besoin.' });
+  }
   // a price agreed (no quote written): the client books it online from its quote link
   if (dm && req.method === 'POST' && dm[2] === 'offre') {
     const f = await req.formData();
@@ -915,7 +936,7 @@ async function quotesPage(env, url, now) {
   const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
   const remindN = relancer ? r.quotes.length : lv.remind;
   const chip = (k, label, n) => `<a href="/atelier/devis${k ? `?statut=${k}` : ''}"${k === (relancer ? 'relancer' : st) ? ' aria-current="page"' : ''} style="--c:${STATUS_C[k] || 'var(--dim)'}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
-  const card = (q) => `<a class="q q--${q.remind ? 'remind' : esc(q.status)}${q.unread ? ' q--unread' : ''}" href="/atelier/devis/${q.id}${q.status === 'nouveau' && !q.written ? '/rediger' : ''}"><span class="q__n">n°${q.id}</span>
+  const card = (q) => `<a class="q q--${q.remind ? 'remind' : esc(q.status)}${q.unread ? ' q--unread' : ''}" href="/atelier/devis/${q.id}"><span class="q__n">n°${q.id}</span>
 <span><span class="q__who">${q.unread ? '<span class="dot" aria-label="Nouveau message"></span>' : ''}${esc(q.company ? `${q.company} · ${name(q)}` : name(q))}</span><span class="q__what">${esc([q.vehicle, q.services].filter(Boolean).join(' · ') || 'Demande de devis')}</span></span>
 <span class="q__side">${statusTag(q.status)}${q.remind ? remindTag : ''}<small>${esc(when(Math.max(q.at, q.last_at || 0), now))}${q.amount ? ` · ${eur(q.amount)}` : ''}</small></span>
 ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}${esc(snippet(q.last_text))}</span>` : ''}</a>`;
@@ -982,6 +1003,27 @@ function offerCard(r, offer, link) {
     : `<section class="card offercard" id="offre"><h2>${ico('cal')} Réservation en ligne</h2><p class="dim" style="margin:-4px 0 12px">Un prix convenu sans devis rédigé ? Ouvrez la réservation : avec son lien, ${esc(r.first || 'le client')} choisit son créneau dans l’agenda et paie l’acompte. Rien n’est envoyé : vous copiez le lien, ou il passe par « J’accepte ce devis ».</p>${form}</section>`;
 }
 
+/** a price range typed (« de … à … € »): { from, to } (one of them only: « à partir de »), else null */
+function rangeOf(a, b) {
+  const n = (v) => numOf(String(v ?? '').replace(/€/g, ''));
+  let [from, to] = [n(a), n(b)];
+  if (from != null && to != null && to < from) [from, to] = [to, from];
+  return from > 0 || to > 0 ? { from: from > 0 ? from : null, to: to > 0 ? to : null } : null;
+}
+const rangeText = (x) => (x.from && x.to ? (x.from === x.to ? eur(x.from) : `entre ${eur(x.from)} et ${eur(x.to)}`) : x.from ? `à partir de ${eur(x.from)}` : `jusqu’à ${eur(x.to)}`);
+/** the first answer, in the workshop's words when Claude cannot write it: thanks, the range (else
+ *  what is needed to price it), the workshop to come to or call */
+function replyTemplate(r, range) {
+  const cp = carParts(r.vehicle || '');
+  const car = [cp.make, cp.model].filter(Boolean).join(' ');
+  const out = [`Bonjour ${r.first || ''},`.replace(' ,', ','), `Merci pour votre message et votre demande${car ? ` concernant votre ${car}` : ''}.`];
+  if (range) out.push(`Pour ce que vous décrivez, comptez **${rangeText(range)}**, selon le véhicule et le travail à prévoir. Nous vous ferons le devis exact dès que nous aurons tous les éléments.`);
+  else out.push('Pour vous faire un devis précis, pourriez-vous nous en dire un peu plus, ou nous envoyer quelques photos ?');
+  out.push(`Vous pouvez aussi passer à l’atelier ou nous appeler au ${B.phone} : nous vous conseillons volontiers 😊`);
+  out.push(`Bien cordialement,\n\n${signature()}`);
+  return out.join('\n\n');
+}
+
 async function quotePage(env, url, id, now) {
   const [{ quote: r, messages, link }, { delays: dl }] = await Promise.all([db(env, 'quote/get', { id }), db(env, 'quotes/delays', { now })]);
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
@@ -998,7 +1040,7 @@ async function quotePage(env, url, id, now) {
   const quiet = Math.max(r.status_at || 0, talk.length ? talk.at(-1).at : 0);
   const days = Math.floor((now - quiet) / DAY);
   const remind = r.status === 'envoye' && dl.remind && now - quiet > dl.remind * DAY;
-  const draft = remind ? relanceMessage(r, sentOf(jsonOf(r.devis, null)), now) : `Bonjour ${r.first || ''},\n\n`;
+  const draft = remind ? relanceMessage(r, sentOf(jsonOf(r.devis, null)), now) : r.reply_draft || (talk.some((m) => m.dir === 'out') ? `Bonjour ${r.first || ''},\n\n` : replyTemplate(r, null));
   const remindBox = remind ? `<section class="msg msg--warn relbox"><p style="margin:0 0 10px">${ico('clock')} Sans nouvelles de ${esc(r.first || 'ce client')} depuis ${days} jours : la relance est prête.${dl.close ? ` Sans réponse, la demande passera en « Sans suite » dans ${Math.max(1, dl.close - days)} jour${dl.close - days > 1 ? 's' : ''}.` : ''}</p>${relanceActs(r, 'fiche')}<p class="hint" style="margin:8px 0 0">Pour l’écrire autrement : le message est aussi dans « Répondre », plus bas, à modifier avant l’envoi.</p></section>` : '';
   const written = jsonOf(r.devis, null);
   const offer = !written?.sent && written?.offer?.unit > 0 ? written.offer : null;
@@ -1007,18 +1049,28 @@ async function quotePage(env, url, id, now) {
     : written && !written.sent && written.lines?.length
       ? `<form method="post" action="/atelier/devis/${r.id}/refaire" class="inline"><button class="ghost small" data-confirm="Vider ce devis et repartir de zéro ?">Repartir de zéro</button></form>`
       : '';
-  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : written?.prev ? 'Nouveau devis en cours' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : written?.prev ? `${esc(written.number || '')} remplacera ${esc(written.prev.number || 'le devis')} (${eur(written.prev.total || 0)}, envoyé le ${esc(dateOf(written.prev.sent))}), qui reste valable pour le client d’ici là.` : written ? 'Le devis est commencé : reprenez-le, puis envoyez-le.' : 'Prérempli d’après la demande (véhicule, prestations, prix, temps de travail) : vérifiez, puis envoyez.'}</p></div><div class="btns" style="margin:0">${redo}<a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Faire le devis'}</a></div></section>`;
+  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : written?.prev ? 'Nouveau devis en cours' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : written?.prev ? `${esc(written.number || '')} remplacera ${esc(written.prev.number || 'le devis')} (${eur(written.prev.total || 0)}, envoyé le ${esc(dateOf(written.prev.sent))}), qui reste valable pour le client d’ici là.` : written ? 'Le devis est commencé : reprenez-le, puis envoyez-le.' : 'Quand vous avez le prix définitif : prérempli d’après la demande (véhicule, prestations, prix, temps de travail), vous vérifiez puis vous l’envoyez.'}</p></div><div class="btns" style="margin:0">${redo}<a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Faire le devis'}</a></div></section>`;
   // no quote sent yet: the quote first; a plain message, folded
   const fold = (form) => (written?.sent || remind || r.status === 'reponse' ? form : `<details class="qfold"><summary>${ico('send')} Écrire un simple message à ${esc(r.first || who)} (sans devis)</summary>${form}</details>`);
-  const composer = r.email
-    ? `${devisCard}${fold(`<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data">
-<h2>${ico('send')} Répondre à ${esc(r.first || who)}</h2>
-<label for="q-msg">Message</label><textarea id="q-msg" name="message" placeholder="Votre devis, une question…">${esc(draft)}</textarea>
-<div class="row"><div><label for="q-amount">Montant du devis (€)</label><input id="q-amount" name="montant" inputmode="decimal" value="${r.amount ? esc(String(r.amount).replace('.', ',')) : ''}" placeholder="ex. 1 190"></div><div><label for="q-files">Pièces jointes (devis PDF, photos)</label><input id="q-files" name="fichiers" type="file" multiple></div></div>
-<div class="checks"><label><input type="checkbox" name="accepter" value="1"${r.status === 'valide' ? '' : ' checked'}> Ajouter le bouton « J’accepte ce devis »</label></div>
-${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le client réserve en ligne</legend><p class="hint" style="margin:0 0 10px">Avec un montant et le bouton « J’accepte ce devis » : il choisit son créneau dans l’agenda et paie l’acompte, sans vous appeler.</p>${offerFields(r, offer)}</fieldset>`}
+  // (before any quote: the answer first — a question, a range of prices —, the quote when the price
+  // is sure; a price agreed and the online booking, if wanted, under « Prix convenu »)
+  const first = !written?.sent && !remind;
+  const withPrice = !!(offer || written?.sent);
+  const form = `<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data" id="repondre">
+<h2>${ico('send')} Répondre à ${esc(r.first || who)}</h2>${first ? `<p class="dim" style="margin:-6px 0 12px">Une question, une fourchette de prix : pas besoin de devis pour répondre. Le devis viendra quand vous aurez le prix définitif.</p>` : ''}
+${first ? `<div class="replyai"><div class="row"><div><label for="q-de">Fourchette de prix (facultatif) : de</label><input id="q-de" name="de" inputmode="decimal" placeholder="ex. 250"></div><div><label for="q-a">à (€)</label><input id="q-a" name="a" inputmode="decimal" placeholder="ex. 350"></div></div><button class="ghost small" formaction="/atelier/devis/${r.id}/reponse-redigee" formenctype="application/x-www-form-urlencoded" formnovalidate>${ico('bolt')} Rédiger la réponse pour moi</button><p class="hint" style="margin:6px 0 12px">${draftOn(env) ? 'Écrite pour sa demande : sans fourchette, aucun prix n’est cité.' : 'Une réponse simple, avec la fourchette si vous en donnez une.'}</p></div>` : ''}
+<label for="q-msg">Message</label><textarea id="q-msg" name="message" placeholder="Votre réponse, une question…">${esc(draft)}</textarea>
+<label for="q-files">Pièces jointes (photos, PDF)</label><input id="q-files" name="fichiers" type="file" multiple>
+<details class="fold replyopts"${withPrice ? ' open' : ''}><summary>${ico('euro')} Prix convenu, bouton « J’accepte », réservation en ligne (facultatif)</summary>
+<div class="row"><div><label for="q-amount">Montant convenu (€)</label><input id="q-amount" name="montant" inputmode="decimal" value="${r.amount ? esc(String(r.amount).replace('.', ',')) : ''}" placeholder="ex. 1 190"></div></div>
+<div class="checks"><label><input type="checkbox" name="accepter" value="1"${withPrice && r.status !== 'valide' ? ' checked' : ''}> Ajouter le bouton « J’accepte ce devis »</label></div>
+${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le client réserve en ligne</legend><p class="hint" style="margin:0 0 10px">Avec un montant et le bouton « J’accepte ce devis » : il choisit son créneau dans l’agenda et paie l’acompte, sans vous appeler.</p>${offerFields(r, offer)}</fieldset>`}</details>
 <button>${ico('send')} Envoyer à ${esc(r.first || 'le client')}</button>
-<p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`)}`
+<p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`;
+  const composer = r.email
+    ? first
+      ? `${form}${devisCard}`
+      : `${devisCard}${fold(form)}`
     : `${devisCard}<section class="card"><p class="empty">Ce client n’a pas d’adresse e-mail : appelez-le (le devis PDF s’imprime ou se télécharge).</p></section>`;
   const status = `<form class="card" method="post" action="/atelier/devis/${r.id}/statut"><h2>Suivi</h2>
 <label for="q-status">Statut</label><select id="q-status" name="statut">${Object.entries(QUOTE_STATUS)
@@ -1895,6 +1947,7 @@ async function devisPost(req, env, id, now) {
 async function quoteReplyPost(req, env, id, now) {
   const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'content-type': req.headers.get('content-type') || '', 'x-request': String(id), 'x-now': String(now) }, body: await req.arrayBuffer() });
   const out = res.ok ? await res.json() : { ok: false, error: 'Erreur du serveur : réessayez.' };
+  if (out.ok) await db(env, 'quote/reply-draft', { id, text: '' });
   return back(`/atelier/devis/${id}`, out.ok ? { ok: 'Message envoyé au client.' } : { err: out.error });
 }
 

@@ -404,6 +404,8 @@ export class Atelier {
       // its message written for the client by Claude (booking/redaction.js), for the quote's figures
       // it was written for (JSON { key, message, at }): kept apart, the quote itself untouched
       ['draft', "TEXT NOT NULL DEFAULT ''"],
+      // the answer being written (« Répondre », before any quote: 27 November 2026), kept until sent
+      ['reply_draft', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!have.has(col)) x(`ALTER TABLE requests ADD COLUMN ${col} ${def}`);
     x(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL, at INTEGER NOT NULL, dir TEXT NOT NULL, via TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '[]', msgid TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '')`);
@@ -1773,6 +1775,9 @@ export class Atelier {
       // the quote being written for a request (its lines, its discount, its message)
       case 'quote/services':
         this.run("UPDATE requests SET services = ? WHERE id = ?", clip(b.services, 300), Number(b.id) || 0);
+        return { ok: true };
+      case 'quote/reply-draft':
+        this.run('UPDATE requests SET reply_draft = ? WHERE id = ?', String(b.text || '').slice(0, 6000), Number(b.id) || 0);
         return { ok: true };
       case 'quote/draft-save': {
         if (!this.request(b.id)) return { ok: false, error: 'Demande introuvable.' };

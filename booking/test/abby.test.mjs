@@ -442,3 +442,37 @@ test('an invoice’s draft deleted in Abby: the appointment offers to prepare it
   assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === `/v2/billing/${again.id}`));
   assert.match(await (await go(`${href}/facture`)).text(), /Créer le brouillon dans Abby/);
 });
+
+test('a request answered before any quote: the discussion opens on « Répondre » (no price, or a range), « J’accepte » left off; the quote when the price is sure', async () => {
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Léo', 'Reponse', 'leo.reponse@example.com', '0611000014', 1, 1)");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'leo.reponse@example.com'").get().id;
+  sql("INSERT INTO requests (client_id, at, services, vehicle, message, status, status_at, token, subject) VALUES (?, ?, 'Covering', 'Audi A3 (2019)', 'Bonjour, un covering complet noir mat ?', 'nouveau', ?, 'tokrep', 'Devis')", cid, Date.now(), Date.now());
+  const id = env.ATELIER.db.prepare('SELECT id FROM requests WHERE client_id = ?').get(cid).id;
+  let p = await (await go(`/atelier/devis/${id}`)).text();
+  // the answer first, then the quote
+  assert.ok(p.indexOf('id="repondre"') > 0 && p.indexOf('id="repondre"') < p.indexOf('Rédiger le devis'));
+  assert.match(p, /pas besoin de devis pour répondre/);
+  assert.match(p, /Bonjour Léo,\n\nMerci pour votre message et votre demande concernant votre Audi A3\.\n\nPour vous faire un devis précis/);
+  assert.match(p, /<input type="checkbox" name="accepter" value="1"> Ajouter le bouton/);
+  // a range: the answer written with it (no key for Claude here: the workshop's words)
+  const key = env.ANTHROPIC_API_KEY;
+  delete env.ANTHROPIC_API_KEY;
+  await go('/atelier/connexions', { method: 'POST', form: { service: 'anthropic', retirer: '1' } });
+  try {
+    const r = await go(`/atelier/devis/${id}/reponse-redigee`, { method: 'POST', form: { de: '900', a: '1 400' } });
+    assert.match(flash(r, 'ok'), /Réponse préparée/);
+    p = await (await go(`/atelier/devis/${id}`)).text();
+    assert.match(p.replace(/ | /g, ' '), /comptez \*\*entre 900 € et 1 400 €\*\*, selon le véhicule/);
+    // sent: the draft cleared, no « J’accepte » button in the e-mail
+    const n = mails.length;
+    const f = new FormData();
+    f.set('message', 'Bonjour Léo,\n\nComptez entre 900 et 1 400 €.\n\nBien cordialement,');
+    await worker.fetch(new Request(`${SELF}/atelier/devis/${id}/repondre`, { method: 'POST', body: f, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+    const m = mails.slice(n).find((x) => (x.to || []).includes('leo.reponse@example.com'));
+    assert.ok(m);
+    assert.doesNotMatch(m.html, /J’accepte/);
+    assert.equal(env.ATELIER.db.prepare('SELECT reply_draft FROM requests WHERE id = ?').get(id).reply_draft, '');
+  } finally {
+    if (key) env.ANTHROPIC_API_KEY = key;
+  }
+});

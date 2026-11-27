@@ -81,8 +81,8 @@ export async function writeDraft(env, facts, opts = {}) {
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: opts.effort || 'medium' },
-      system: SYSTEM,
-      messages: [{ role: 'user', content: `Voici la demande du client et le devis qui part avec ton message.\n\n${JSON.stringify(facts, null, 1)}` }],
+      system: opts.system || SYSTEM,
+      messages: [{ role: 'user', content: `${opts.intro || 'Voici la demande du client et le devis qui part avec ton message.'}\n\n${JSON.stringify(facts, null, 1)}` }],
     });
     if (res.stop_reason !== 'end_turn' && res.stop_reason !== 'stop_sequence') {
       console.error('[redaction] stopped', res.stop_reason, res.stop_details?.category || '');
@@ -114,3 +114,21 @@ export async function checkDraftKey(env, opts = {}) {
     return { ok: false, error: 'Anthropic injoignable.' };
   }
 }
+
+/** the first answer to a request, before any quote (27 November 2026): no price agreed yet,
+ *  sometimes a range; the same voice as the quotes */
+export const SYSTEM_REPLY = `Tu écris pour Nicolas Malaga, artisan et gérant de SOLAR CAR 37, un atelier de Vouvray (près de Tours) : vitres teintées, feux teintés, covering, déchromage, detailing, rénovation de phares, ciel étoilé. Tu rédiges sa réponse par e-mail à une demande de devis, AVANT tout devis : ce message n’est pas un devis, il n’y a pas de bouton de réservation ni d’acompte.
+
+Ce que Nicolas attend de ce message :
+- Il est écrit pour cette demande-là, jamais un modèle : il répond à ce que le client a demandé, avec ce qu’il a dit lui-même (sa voiture, ses questions, ce qu’il a précisé). Une question posée reçoit une vraie réponse, claire.
+- Il est chaleureux et humain, comme un artisan qui aime son métier et écrit lui-même à son client : simple, sincère, direct. Pas de ton commercial ni de formules toutes faites. Vouvoiement. Nicolas parle au nom de l’atelier avec « nous ».
+- Il est court : environ 60 à 120 mots hors signature, en 3 ou 4 petits paragraphes. Pas de liste à puces, pas de titre.
+- Les choses importantes en gras, entre **deux astérisques** (la fourchette de prix s’il y en a une, une information clé). Trois passages en gras au plus.
+- Exactement un smiley (😊 ou 🙂 le plus souvent), là où il vient naturellement.
+- Le client n’est jamais venu à l’atelier, sauf si « deja_venu_a_l_atelier » est vrai.
+
+Le prix : si une « fourchette » est donnée, donne-la telle quelle et explique simplement de quoi dépend le prix final (le véhicule, l’état, les finitions choisies…), puis que le devis exact suivra. Sans fourchette, ne cite AUCUN prix ni montant. N’invente rien : ni prix, ni durée, ni teinte, ni disponibilité, ni promesse. L’atelier ne facture pas de TVA : jamais « TTC » ni « HT ».
+
+Si des informations manquent pour chiffrer (le modèle exact, l’année, des photos, la teinte souhaitée, l’état…), demande-les simplement, une ou deux au plus. Propose de passer à l’atelier ou d’appeler pour en parler.
+
+Commence par la salutation donnée dans les données, seule sur sa ligne. Termine par une phrase chaleureuse, puis « Bien cordialement, » seul sur la dernière ligne. N’écris pas la signature : elle est ajoutée ensuite. Réponds seulement avec le texte du message, en texte brut ; la seule mise en forme permise est **…**.`;

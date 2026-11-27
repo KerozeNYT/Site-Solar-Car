@@ -1147,7 +1147,7 @@ async function quoteRequest(req, env, now, ctx) {
   const res = await atelierFetch(env, 'quote/submit', { method: 'POST', headers: { 'content-type': type, 'x-now': String(now) }, body: await req.arrayBuffer() });
   const out = res.ok ? await res.json() : { ok: false, status: 502, error: 'L’envoi n’a pas abouti.' };
   // the workshop's phone and computers told at once
-  if (out.ok && out.n) await notify(env, { title: `Nouvelle demande de devis n°${out.n}`, body: [out.who, out.services].filter(Boolean).join(' — '), url: `/atelier/devis/${out.n}/rediger`, tag: `devis-${out.n}` }, now);
+  if (out.ok && out.n) await notify(env, { title: `Nouvelle demande de devis n°${out.n}`, body: [out.who, out.services].filter(Boolean).join(' — '), url: `/atelier/devis/${out.n}`, tag: `devis-${out.n}` }, now);
   // its message written for the client meanwhile (booking/redaction.js), ready when the quote opens
   if (out.ok && out.n && ctx?.waitUntil) ctx.waitUntil(prepareDraft(env, out.n).catch((err) => console.error('[redaction] demande', err?.message || err)));
   if (native) return out.ok ? Response.redirect(`${site}/contact/merci/`, 303) : failed(out.status || 502, out.status === 400 || out.status === 413 ? out.error : '');

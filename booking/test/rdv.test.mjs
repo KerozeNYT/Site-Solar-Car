@@ -2023,7 +2023,8 @@ test('a request opens on its quote, written from it: the car’s category, the w
 
   const q = await ask({ firstName: 'Philippe', lastName: 'Countryman', email: 'philippe.countryman@example.com', phone: '0698700777', make: 'Mini', model: 'Countryman', services: 'Vitres teintées', message: 'Bonjour, je voudrais les vitres teintées arrière sur ma Mini Countryman.' });
   // the list opens a new request on its quote
-  assert.match(await (await go('/atelier/devis')).text(), new RegExp(`href="/atelier/devis/${q.id}/rediger"`));
+  // the list opens a new request on its discussion: the answer first, the quote when the price is sure
+  assert.match(await (await go('/atelier/devis')).text(), new RegExp(`href="/atelier/devis/${q.id}"`));
   const ed = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
   assert.match(ed, /La demande de Philippe/);
   assert.match(ed, /vitres teintées arrière sur ma Mini Countryman/);
@@ -2045,10 +2046,11 @@ test('a request opens on its quote, written from it: the car’s category, the w
   const m2 = await live([['l_label', 'Covering du toit'], ['l_qty', '1'], ['l_unit', '']]);
   assert.match(m2, /[Uu]n acompte de 30\s% est demandé/);
   assert.doesNotMatch(m2, /\b0\s€/);
-  // the quote page: the quote first, a plain message folded
+  // the discussion, before any quote: the answer first (no price needed), the quote when the price is sure
   const qp = await (await go(`/atelier/devis/${q.id}`)).text();
   assert.match(qp, /Faire le devis/);
-  assert.match(qp, /<details class="qfold"><summary>[^<]*<svg[^]*?Écrire un simple message à Philippe/);
+  assert.match(qp, /Répondre à Philippe/);
+  assert.ok(qp.indexOf('Répondre à Philippe') < qp.indexOf('Faire le devis'));
   await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'garder'], ['marque', 'Mini'], ['modele', 'Countryman'], ['annee', '2019'], ['l_preset', 'vt-rear-citadine'], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_qty', '1'], ['l_unit', '220']] });
   assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).vehicle, 'Mini Countryman (2019)');
 });
