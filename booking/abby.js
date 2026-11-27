@@ -135,7 +135,7 @@ const lineOf = (l) => ({
 async function fillDraft(env, id, inv) {
   const lines = inv.lines.map(lineOf);
   const l = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/lines`, { lines, ...(inv.discount > 0 ? { discount: { mode: 'AMOUNT', amount: cents(inv.discount) } } : {}) });
-  if (!l.ok) return { ok: false, error: said(l, 'Les lignes n’ont pas pu être écrites dans Abby') };
+  if (!l.ok) return { ok: false, status: l.status, error: said(l, 'Les lignes n’ont pas pu être écrites dans Abby') };
   const g = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/general-informations`, {
     ...(inv.header ? { headerNote: inv.header } : {}),
     ...(inv.footer ? { footerNote: inv.footer } : {}),
@@ -153,7 +153,9 @@ export async function abbyDraft(env, contactId, inv, draftId = '') {
     if (!r.ok || !r.data?.id) return { ok: false, error: said(r, 'Le brouillon de facture n’a pas pu être créé dans Abby') };
     id = r.data.id;
   }
-  const f = await fillDraft(env, id, inv);
+  let f = await fillDraft(env, id, inv);
+  // the draft deleted in Abby meanwhile: a new one
+  if (!f.ok && draftId && f.status === 404) return abbyDraft(env, contactId, inv, '');
   if (!f.ok) return { ...f, id };
   const t = f.invoice?.total || {};
   return { ok: true, id, total: (t.amountWithTaxAfterDiscount ?? t.amountWithoutTaxAfterDiscount ?? null) != null ? (t.amountWithTaxAfterDiscount ?? t.amountWithoutTaxAfterDiscount) / 100 : null, warnings: (f.invoice?.warnings || []).map((w) => w.message || w.code).filter(Boolean) };
@@ -241,6 +243,8 @@ export async function abbyEstimate(env, contactId, q, draftId = '') {
     id = r.data.id;
   }
   const l = await abby(env, 'PATCH', `/v2/billing/${id}/lines`, { lines: q.lines.map(lineOf), ...(q.discount ? { discount: q.discount } : {}) });
+  // the draft deleted in Abby meanwhile: a new one
+  if (!l.ok && draftId && l.status === 404) return abbyEstimate(env, contactId, q, '');
   if (!l.ok) return { ok: false, id, error: said(l, 'Les lignes du devis n’ont pas pu être écrites dans Abby') };
   const g = await abby(env, 'PATCH', `/v2/billing/estimate/${id}/general-informations`, { ...(q.header ? { headerNote: q.header } : {}), ...(q.footer ? { footerNote: q.footer } : {}) });
   if (!g.ok) return { ok: false, id, error: said(g, 'Les informations du devis n’ont pas pu être écrites dans Abby') };
@@ -254,4 +258,12 @@ export async function abbyFinalizeDoc(env, id) {
   const r = await abby(env, 'PATCH', `/v2/billing/${id}/finalize`);
   if (!r.ok) return { ok: false, error: said(r, 'Le devis n’a pas pu être validé dans Abby') };
   return { ok: true, number: r.data?.number || '', state: r.data?.state || 'finalized' };
+}
+
+/** a document of Abby as it stands (a draft deleted there: { ok: false, status: 404 }) */
+export const abbyDoc = (env, id) => abby(env, 'GET', `/v2/billing/${id}`);
+/** a draft deleted in Abby (a document numbered cannot be: Abby refuses) */
+export async function abbyDelete(env, id) {
+  const r = await abby(env, 'DELETE', `/v2/billing/${id}`);
+  return r.ok || r.status === 404 ? { ok: true } : { ok: false, error: said(r, 'Le brouillon n’a pas pu être supprimé dans Abby') };
 }

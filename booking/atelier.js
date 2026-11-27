@@ -47,7 +47,7 @@ import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
 import { draftOn, writeDraft, checkDraftKey } from './redaction.js';
-import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe, abbyEstimate, abbyFinalizeDoc } from './abby.js';
+import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe, abbyEstimate, abbyFinalizeDoc, abbyDoc, abbyDelete } from './abby.js';
 
 const COOKIE = 'sc37_atelier';
 const SESSION_DAYS = 30;
@@ -718,7 +718,7 @@ export async function atelier(req, env, url, now) {
     return back('/atelier', { ok: 'Objectif du mois enregistré.' });
   }
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
-  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
+  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/supprimer|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
   if (rd) return rdvDay(req, rd[2].startsWith('facture') ? await withKeys(env) : env, url, rd[1], rd[2], now);
   const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer|\/google)?$/);
   if (rf && req.method === 'GET' && !rf[3]) {
@@ -2348,8 +2348,10 @@ ${group('Outils', [
 const bookingHref = (session) => `/atelier/rdv/r/${encodeURIComponent(session)}`;
 
 async function bookingPage(env, url, session, now) {
-  const { booking: b } = await db(env, 'booking/get', { session });
-  if (!b) return page('Rendez-vous', '/atelier/rdv', '<h1>Rendez-vous introuvable</h1><p><a href="/atelier/rdv">Retour aux rendez-vous</a></p>', url);
+  const { booking: kept } = await db(env, 'booking/get', { session });
+  if (!kept) return page('Rendez-vous', '/atelier/rdv', '<h1>Rendez-vous introuvable</h1><p><a href="/atelier/rdv">Retour aux rendez-vous</a></p>', url);
+  // (its invoice's draft deleted in Abby: « Préparer la facture » again)
+  const b = await syncInvoice(env, kept).catch(() => kept);
   const items = itemsOf(b);
   const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
   const who = name(b);
@@ -4082,6 +4084,26 @@ function invoiceOf(b) {
   const key = JSON.stringify([lines, discount, total, out.map((p) => [p.amount, p.method]), header, footer]);
   return { lines, gross, discount, total, payments: out, paid, due: r2(Math.max(0, total - paid)), header, footer, note: ed?.note || '', edited: !!ed, methods, key };
 }
+/** the invoice's draft as Abby has it (27 November 2026): deleted there, the appointment can make
+ *  one again (the text changed here kept); numbered there, its number written here */
+async function syncInvoice(env, b) {
+  const inv = jsonOf(b.invoice, null);
+  if (!inv?.id || inv.number) return b;
+  const live = await withKeys(env);
+  if (!live.ABBY_API_KEY) return b;
+  const r = await abbyDoc(live, inv.id);
+  if (r.status === 404) {
+    const v = inv.edits ? { edits: inv.edits } : null;
+    await db(env, 'booking/invoice', { session: b.session, invoice: v });
+    return { ...b, invoice: v ? JSON.stringify(v) : '', invoiceGone: true };
+  }
+  if (r.ok && r.data?.number && r.data.state && r.data.state !== 'draft') {
+    const v = { ...inv, number: r.data.number, state: r.data.state, finalizedAt: Date.now(), paid: r.data.state === 'paid' || inv.paid };
+    await db(env, 'booking/invoice', { session: b.session, invoice: v });
+    return { ...b, invoice: JSON.stringify(v) };
+  }
+  return b;
+}
 /** the invoice of an appointment, on its page: to prepare, a draft, or made (its number) */
 function invoiceCard(b) {
   const href = bookingHref(b.session);
@@ -4124,7 +4146,7 @@ ${editable ? `<label for="i-note">Mention en plus, au pied de la facture (facult
   else if (!inv?.id)
     act = `<section class="card"><h2>${ico('doc')} 1. Le brouillon dans Abby</h2><p class="dim" style="margin:-6px 0 12px">Ajustez le texte si besoin (les teintes posées, une finition…), puis « Créer le brouillon dans Abby » : le client est retrouvé dans Abby (ou créé), la facture y est écrite en brouillon. Rien n’est numéroté ni envoyé ; vous la voyez ensuite telle qu’Abby la présente.</p></section>`;
   else if (!inv.number)
-    act = `<section class="card"><h2>${ico('check')} 2. Vérifier, puis valider</h2>${changed ? `<p class="msg msg--warn">Le rendez-vous a changé depuis le brouillon : mettez-le à jour avant de valider.</p>` : ''}<div class="btns"><a class="btn ghost" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('doc')} Voir le brouillon (PDF Abby)</a>${changed ? `<button class="ghost" form="facture-texte" formaction="${href}/facture/brouillon">${ico('bolt')} Mettre à jour le brouillon</button>` : ''}</div>
+    act = `<section class="card"><h2>${ico('check')} 2. Vérifier, puis valider</h2>${changed ? `<p class="msg msg--warn">Le rendez-vous a changé depuis le brouillon : mettez-le à jour avant de valider.</p>` : ''}<div class="btns"><a class="btn ghost" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('doc')} Voir le brouillon (PDF Abby)</a>${changed ? `<button class="ghost" form="facture-texte" formaction="${href}/facture/brouillon">${ico('bolt')} Mettre à jour le brouillon</button>` : ''}<form method="post" action="${href}/facture/supprimer" class="inline"><button class="ghost" data-confirm="Supprimer ce brouillon (dans Abby aussi) ? Le texte que vous avez changé est gardé.">${ico('trash')} Supprimer le brouillon</button></form></div>
 ${changed ? '' : `<form method="post" action="${href}/facture/valider" style="margin-top:14px"><div class="checks"><label><input type="checkbox" name="paiements" value="1"${x.paid > 0 ? ' checked' : ' disabled'}> Noter dans Abby les paiements reçus (${eur(x.paid)})${x.due > 0 ? '' : ' : la facture sera acquittée'}</label></div><button data-confirm="Valider la facture ? Abby lui donne son numéro définitif : elle ne pourra plus être modifiée, seulement annulée par un avoir.">${ico('check')} Valider la facture (numéro définitif)</button><p class="hint">Rien n’est envoyé au client à cette étape.</p></form>`}</section>`;
   else {
     const { to, mail } = docMail(b, 'facture', null);
@@ -4173,6 +4195,15 @@ async function invoiceStep(env, b, what, f, now) {
     await save({ ...(inv || {}), id: d.id, contact: c.id, at: inv?.at || now, key: x.key, total: x.total, state: 'draft' });
     return back(`${href}/facture`, { ok: `Brouillon ${inv?.id ? 'mis à jour' : 'créé'} dans Abby${c.made ? ` (${b.first || 'le client'} ajouté à vos clients Abby)` : ''} : vérifiez-le, puis validez.${d.warnings?.length ? ` Abby signale : ${d.warnings.join(' ; ')}` : ''}` });
   }
+  if (what === 'facture/supprimer') {
+    if (inv?.number) return back(`${href}/facture`, { err: 'Une facture validée ne se supprime pas : elle s’annule par un avoir, dans Abby.' });
+    if (inv?.id) {
+      const del = await abbyDelete(env, inv.id);
+      if (!del.ok) return back(`${href}/facture`, { err: del.error });
+    }
+    await save(inv?.edits ? { edits: inv.edits } : null);
+    return back(`${href}/facture`, { ok: 'Brouillon supprimé : vous pouvez en créer un nouveau.' });
+  }
   if (what === 'facture/valider') {
     if (!inv?.id) return back(`${href}/facture`, { err: 'Créez d’abord le brouillon.' });
     if (inv.number) return back(`${href}/facture`, { ok: `Facture n° ${inv.number} déjà validée.` });
@@ -4212,7 +4243,11 @@ async function rdvDay(req, env, url, session, what, now) {
   const f = POST && !['etat', 'photos'].includes(what) ? await req.formData() : null;
   const g = (k) => String(f?.get(k) ?? '').trim();
   // the invoice (Abby)
-  if (what === 'facture' && !POST) return invoicePage(env, url, b, now);
+  if (what === 'facture' && !POST) {
+    const nb = await syncInvoice(env, b).catch(() => b);
+    if (nb.invoiceGone && !url.searchParams.get('err')) url.searchParams.set('ok', 'Le brouillon a été supprimé dans Abby : vous pouvez en créer un nouveau.');
+    return invoicePage(env, url, nb, now);
+  }
   if (what.startsWith('facture/') && what !== 'facture/email' && POST) return invoiceStep(env, b, what, f, now);
   if (what === 'facture.pdf' && !POST) {
     const inv = jsonOf(b.invoice, null);

@@ -38,6 +38,7 @@ const { mails } = installFakes({ CAR, HOME, PERSO });
 const calls = [];
 let finalizeFails = false;
 let estimates = 0;
+const docs = {};
 const product = (id, designation, cents, description = 'Film nanocéramique Solarscreen Beluga, garanti à vie.') => ({ id, type: 'commercial_or_craft_services', unit: 'fixed_rate', designation, vatCode: 'FR_00HT', unitPrice: cents, description, purchasePrice: 0, stock: 0, taxesIncluded: false, isDeliveryOfGood: false });
 const catalogue = [
   product('p1', 'Vitres teintées — Complet · Break', 33000),
@@ -70,10 +71,28 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (req.method === 'GET' && url.pathname === '/contacts') return json({ docs: [], totalDocs: 0 });
   if (req.method === 'POST' && url.pathname === '/contact') return json({ id: 'ct_florent', firstname: body.firstname, lastname: body.lastname }, 201);
-  if (req.method === 'POST' && url.pathname === '/v2/billing/invoice/ct_florent') return json({ id: 'inv_1', state: 'draft' }, 201);
-  if (req.method === 'PATCH' && url.pathname === '/v2/billing/invoice/inv_1/lines') return json({ id: 'inv_1' });
-  if (req.method === 'PATCH' && url.pathname === '/v2/billing/invoice/inv_1/general-informations') return json({ id: 'inv_1', total: { amountWithTaxAfterDiscount: 37200 }, warnings: [] });
-  if (req.method === 'PATCH' && url.pathname === '/v2/billing/invoice/inv_1/finalize') return finalizeFails ? json({ message: 'Informations manquantes' }, 400) : json({ id: 'inv_1', number: 'F-2026-0001', state: 'finalized' });
+  if (req.method === 'POST' && url.pathname === '/v2/billing/invoice/ct_florent') {
+    const id = Object.keys(docs).includes('inv_1') && docs.inv_1.state !== 'draft' ? `inv_${Object.keys(docs).length + 1}` : 'inv_1';
+    docs[id] = { id, state: 'draft' };
+    return json(docs[id], 201);
+  }
+  if (req.method === 'PATCH' && /^\/v2\/billing\/invoice\/inv_\d+\/(lines|general-informations)$/.test(url.pathname) && !docs[url.pathname.split('/')[4]]) return json({ message: 'Not found' }, 404);
+  if (req.method === 'PATCH' && /^\/v2\/billing\/invoice\/inv_\d+\/lines$/.test(url.pathname)) return json({ id: url.pathname.split('/')[4] });
+  if (req.method === 'PATCH' && /^\/v2\/billing\/invoice\/inv_\d+\/general-informations$/.test(url.pathname)) return json({ id: url.pathname.split('/')[4], total: { amountWithTaxAfterDiscount: 37200 }, warnings: [] });
+  if (req.method === 'PATCH' && url.pathname === '/v2/billing/invoice/inv_1/finalize') {
+    if (finalizeFails) return json({ message: 'Informations manquantes' }, 400);
+    docs.inv_1 = { id: 'inv_1', number: 'F-2026-0001', state: 'finalized' };
+    return json(docs.inv_1);
+  }
+  // a document read (a draft deleted in Abby: 404), deleted
+  if (req.method === 'GET' && /^\/v2\/billing\/[a-z]+_\d+$/.test(url.pathname)) {
+    const d = docs[url.pathname.split('/').pop()];
+    return d ? json(d) : json({ message: 'Not found' }, 404);
+  }
+  if (req.method === 'DELETE' && /^\/v2\/billing\/[a-z]+_\d+$/.test(url.pathname)) {
+    delete docs[url.pathname.split('/').pop()];
+    return json({});
+  }
   if (req.method === 'POST' && url.pathname === '/v2/accounting-billing/invoice/inv_1/reconciliate') return json({});
   if (req.method === 'GET' && url.pathname === '/v2/billing/inv_1/download') return new Response(new TextEncoder().encode('%PDF-1.4 facture'), { headers: { 'content-type': 'application/pdf' } });
   return json({ message: 'inconnu' }, 404);
@@ -391,4 +410,35 @@ test('the quotes through Abby: the preview shows Abby’s PDF (a draft, written 
   assert.match(flash(r, 'ok'), /Relance envoyée à Paul/);
   assert.deepEqual(calls.slice(k).map((c) => c.path), [`/v2/billing/${est}/download`]);
   assert.equal(estimates, before + 1);
+});
+
+test('an invoice’s draft deleted in Abby: the appointment offers to prepare it again (the text changed kept); « Supprimer le brouillon » from the space', async () => {
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen, abby_id) VALUES ('Eva', 'Brouillon', 'eva.brouillon@example.com', '0611000013', 1, 1, 'ct_florent')");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'eva.brouillon@example.com'").get().id;
+  sql("INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created, stage) VALUES ('cs_brouillon_eva', ?, '2026-11-24', '15:00', 120, ?, 320, 'deposit', 96, 'Peugeot 3008', 1, 'rendu')", cid, JSON.stringify([{ label: 'Vitres teintées — 3/4 arrière', detail: 'SUV', price: 320 }]));
+  const href = '/atelier/rdv/r/cs_brouillon_eva';
+  await go(`${href}/facture/modifier`, { method: 'POST', form: new URLSearchParams([['entete', 'Véhicule : Peugeot 3008'], ['l_label', 'Vitres arrière'], ['l_detail', 'Partie arrière en 5 %'], ['mention', '']]) });
+  let r = await go(`${href}/facture/brouillon`, { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /Brouillon créé dans Abby/);
+  const draft = JSON.parse(env.ATELIER.db.prepare("SELECT invoice FROM bookings WHERE session = 'cs_brouillon_eva'").get().invoice);
+  assert.match(await (await go(href)).text(), /Brouillon dans Abby/);
+  // deleted in Abby: the appointment's page shows « Préparer » again; the text changed is kept
+  delete docs[draft.id];
+  let p = await (await go(href)).text();
+  assert.match(p, /Reprendre la facture|Préparer la facture/);
+  assert.doesNotMatch(p, /Brouillon dans Abby/);
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /Créer le brouillon dans Abby/);
+  assert.match(p, /name="l_label" value="Vitres arrière"/);
+  // made again, then deleted from the space (in Abby too)
+  await go(`${href}/facture/brouillon`, { method: 'POST', form: {} });
+  const again = JSON.parse(env.ATELIER.db.prepare("SELECT invoice FROM bookings WHERE session = 'cs_brouillon_eva'").get().invoice);
+  assert.ok(docs[again.id]);
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /Supprimer le brouillon/);
+  r = await go(`${href}/facture/supprimer`, { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /Brouillon supprimé/);
+  assert.equal(docs[again.id], undefined);
+  assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === `/v2/billing/${again.id}`));
+  assert.match(await (await go(`${href}/facture`)).text(), /Créer le brouillon dans Abby/);
 });
