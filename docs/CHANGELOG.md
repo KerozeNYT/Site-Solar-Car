@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 27 novembre 2026 — Suivi J+7, et la revue de l'application
+
+- Accueil : tuile « Suivi J+7 » à côté des devis. Chaque RDV honoré y arrive une semaine après, avec un e-mail préparé (nouvelles, bon d'achat de 20 € pour le client ou un proche, 6 mois, une fois, et le lien d'avis Google à part), à relire, ajuster et envoyer. L'e-mail automatique d'une semaine après est arrêté.
+- Abby : la recherche du client envoie la page demandée par Abby (elle échouait : un contact pouvait être créé en double).
+- Revue des pages : heures et « demain » à l'heure de Paris, onglet RDV lisible sur téléphone, écran du bureau avec les RDV écrits dans l'agenda, montants dans les boutons, « Bilan d'octobre », rappel des teintes « … % » avant l'envoi d'un devis, détail des vitres ligne par ligne sur la page du devis.
+
 ## 27 novembre 2026 — Devis : deux chemins, et des rendez-vous proposés dans l'e-mail
 
 - Une demande s'ouvre sur deux choix : « Il me manque des infos » (un message sans devis, avec les questions cochées : modèle, photos, vitres, teinte, état, disponibilités) ou « Je fais le devis ».

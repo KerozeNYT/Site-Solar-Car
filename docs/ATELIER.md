@@ -294,6 +294,27 @@ et paie l'acompte, le rendez-vous est réservé. Pris entre-temps : la page le d
 calendrier. La discussion note les créneaux proposés. La relance (J+7) propose les prochains
 créneaux libres du moment.
 
+## Suivi J+7 : nouvelles, bon d'achat et avis Google (27 novembre 2026)
+
+Une tuile « Suivi J+7 » sur l'accueil, à côté des devis, et la page `/atelier/suivi` : chaque
+rendez-vous honoré y arrive une semaine après (jusqu'à un mois en arrière), avec un e-mail préparé.
+
+- **Le message** : pour le client, ses prestations, son véhicule (le voile des vitres teintées
+  s'il y en a) ; vous le relisez et l'ajustez (`**gras**` permis).
+- **Le bon d'achat** : 20 €, pour le client ou un proche, une seule fois, valable 6 mois, en ligne
+  (avec le code) ou à l'atelier. Un par rendez-vous, créé à l'ouverture (toujours le même ensuite) ;
+  c'est un code du même système que le parrainage (`codes`, origine `bon:<rendez-vous>`), dit
+  « Bon d'achat » quand il est tapé.
+- **L'avis Google** : le lien, à part du bon (il remercie de la visite : Google interdit de
+  récompenser un avis) ; coché sauf si l'avis a déjà été demandé à ce client.
+- **« Voir l'e-mail »** montre l'e-mail exact (rien ne part) ; **« Envoyer »** l'envoie ;
+  **« Écarter »** le retire de la liste (à remettre depuis la fiche du rendez-vous).
+- La page liste aussi les suivis envoyés, avec l'état de chaque bon (utilisé, valable, expiré).
+
+L'e-mail automatique « Tout se passe bien ? » d'une semaine après n'est plus envoyé : c'est ce
+suivi, préparé et envoyé par l'atelier, qui le remplace. Le rappel de la veille du rendez-vous,
+lui, part toujours tout seul.
+
 ## Gmail dans l'espace (onglet Devis)
 
 « Connecter Gmail » (onglet Devis) relie le Gmail de l'atelier : les réponses écrites **depuis

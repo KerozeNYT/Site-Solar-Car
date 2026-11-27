@@ -336,7 +336,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .st--hot b{color:var(--c);text-shadow:0 0 22px color-mix(in srgb,var(--c) 55%,transparent)}
 .st--hot::after{content:'';position:absolute;top:14px;right:14px;width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);animation:blink 1.8s ease-in-out infinite}
 @keyframes blink{50%{opacity:.25}}
-.st--new{--c:var(--blue)}.st--reply{--c:var(--violet)}.st--sent{--c:var(--gold)}.st--remind{--c:var(--amber)}.st--won{--c:var(--ok)}
+.st--new{--c:var(--blue)}.st--reply{--c:var(--violet)}.st--sent{--c:var(--gold)}.st--remind{--c:var(--amber)}.st--won{--c:var(--ok)}.st--j7{--c:#f5b301}
 .two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;margin:0 0 18px;align-items:start}.two>.card{margin:0}
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .recap--inv li{align-items:flex-start}.invline__f{display:grid;gap:6px;flex:1;min-width:0}.invline__f label{margin:0;font-size:12px;color:var(--dim)}.invline__f input{margin:0}.invline__f textarea{margin:0;min-height:54px}.recap--inv li>b{padding-top:22px}

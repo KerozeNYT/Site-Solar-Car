@@ -385,6 +385,40 @@ function giftCard(env, r) {
 </table>`;
 }
 
+/**
+ * « Suivi J+7 » (27 November 2026): a week after an appointment honoured, the workshop's own words
+ * (prepared, adjusted, sent by the workshop from its space): news of the client, a voucher of
+ * R.referral.amount € to thank them for the visit (for them or someone close, once, 6 months), and,
+ * apart from it, the Google review link (never tied to the voucher: Google forbids rewarding a review).
+ * x: { c: { firstName, email }, vehicle, text, voucher: { code, amount, expires }, review }
+ */
+export async function sendCheckIn(env, x) {
+  const v = x.voucher;
+  const until = v ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(v.expires)) : '';
+  const link = v ? `${env.SITE_URL || B.siteUrl}/reservation/?code=${encodeURIComponent(v.code)}` : '';
+  const voucher = v
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;background:#0b0c0f;border:1px solid #e9cd82;border-radius:16px">
+<tr><td style="padding:22px 22px 0;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.18em">BON D’ACHAT · MERCI DE VOTRE CONFIANCE</td></tr>
+<tr><td style="padding:6px 22px 0;color:#ffffff;font-size:36px;font-weight:800;line-height:1.1">${euros(v.amount)} offerts</td></tr>
+<tr><td style="padding:10px 22px 0;color:#d9d4c7;font-size:14px;line-height:1.5">Pour vous, ou à offrir à un proche : sur une prestation chez ${esc(B.name)} (vitres teintées, feux teintés, detailing, covering…).</td></tr>
+<tr><td style="padding:18px 22px 0"><span style="display:inline-block;border:1px dashed #e9cd82;border-radius:10px;padding:10px 16px;font-family:'Courier New',Courier,monospace;font-size:22px;font-weight:700;letter-spacing:.14em;color:#e9cd82">${esc(v.code)}</span></td></tr>
+<tr><td style="padding:18px 22px 0"><a href="${esc(link)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:999px">Réserver avec ce bon</a></td></tr>
+<tr><td style="padding:16px 22px 22px;color:#8f8a7d;font-size:12px;line-height:1.5">À utiliser une seule fois, jusqu’au ${esc(until)} : en réservant en ligne avec ce code, ou en le donnant à l’atelier. Non cumulable, non remboursable.</td></tr>
+</table>`
+    : '';
+  const review = x.review && B.google?.reviewUrl
+    ? `<p style="margin:24px 0 10px;font-size:15px;line-height:1.5;color:#111">Et si vous avez une minute, votre avis sur Google nous aiderait beaucoup : pour un atelier indépendant comme le nôtre, c’est ce qui compte le plus pour se faire connaître en Touraine.</p>
+<p style="margin:0 0 6px"><a href="${esc(B.google.reviewUrl)}" style="display:inline-block;border:1px solid #9a7a2c;color:#9a7a2c;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">Donner mon avis sur Google</a></p>`
+    : '';
+  return send(env, {
+    to: [x.c.email],
+    reply_to: B.email,
+    subject: x.vehicle ? `Des nouvelles de votre ${x.vehicle} ?` : `Tout va bien depuis votre passage chez ${B.name} ?`,
+    html: shell('Tout se passe bien ?', `${paragraphs(x.text, [x.vehicle])}${voucher}${review}`),
+    text: `${unstar(x.text)}\n\n${v ? `Bon d’achat de ${euros(v.amount)} (pour vous ou un proche, une fois, jusqu’au ${until}) : ${v.code}\nRéserver avec ce bon : ${link}\n\n` : ''}${review ? `Votre avis sur Google : ${B.google.reviewUrl}\n` : ''}`,
+  });
+}
+
 // ---------------------------------------------------------------- quote requests
 /** a display name for a From header: no quote, angle bracket or line break */
 const displayName = (s) => String(s || '').replace(/["<>\\\r\n,;]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70);

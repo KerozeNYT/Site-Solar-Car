@@ -213,43 +213,80 @@ test('Florent’s invoice: the appointment’s lines, the birthday discount, the
   assert.ok(calls.every((c) => c.auth === 'Bearer abby-cle-123456789abcdef'));
 });
 
-test('the Google reviews to ask for: on the home page a week after the appointment, sent by hand or set aside, and back on the list from its page', async () => {
+test('« Suivi J+7 »: the appointments honoured a week ago on the home page, each e-mail prepared (news, a 20 € voucher, the Google review), seen, adjusted, sent by hand or set aside', async () => {
   const { utcToZoned, addDays } = await import('../schedule.js');
   const today = utcToZoned(Date.now(), 'Europe/Paris').date;
   const day = (n) => addDays(today, -n);
   sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Yanis', 'Avis', 'yanis.avis@example.com', '0611000001', 1, 1), ('Zoé', 'Recente', 'zoe.recente@example.com', '0611000002', 1, 1), ('Hugo', 'Annule', 'hugo.annule@example.com', '0611000003', 1, 1)");
   const id = (e) => env.ATELIER.db.prepare('SELECT id FROM clients WHERE email = ?').get(e).id;
-  const add = (session, email, date, extra = '') => sql(`INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created${extra ? ', cancelled' : ''}) VALUES (?, ?, ?, '09:00', 120, '[]', 270, 'deposit', 81, 'Peugeot 208', 1${extra ? ', 1' : ''})`, session, id(email), date);
+  const add = (session, email, date, extra = '') => sql(`INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created${extra ? ', cancelled' : ''}) VALUES (?, ?, ?, '09:00', 120, '[{"label":"Vitres teintées — 3/4 arrière","price":270}]', 270, 'deposit', 81, 'Peugeot 208', 1${extra ? ', 1' : ''})`, session, id(email), date);
   add('cs_avis_yanis_1', 'yanis.avis@example.com', day(8));
-  // (an earlier appointment of the same client: one line for him, his latest)
-  add('cs_avis_yanis_0', 'yanis.avis@example.com', day(30));
+  // (more than a month ago: no longer followed up)
+  add('cs_avis_yanis_0', 'yanis.avis@example.com', day(40));
   add('cs_avis_zoe_1', 'zoe.recente@example.com', day(3));
   add('cs_avis_hugo_1', 'hugo.annule@example.com', day(9), 'cancelled');
-  const list = (page) => (page.match(/<section class="card" id="avis">[\s\S]*?<\/section>/) || [''])[0];
+  const listOf = async () => {
+    const p = await (await go('/atelier/suivi')).text();
+    return (p.match(/À envoyer[\s\S]*?<\/section>/) || [''])[0];
+  };
+  // the home page: the tile next to the quotes', and the pill
   let p = await (await go('/atelier')).text();
-  assert.match(p, /1 avis Google à demander/);
-  let l = list(p);
+  assert.match(p, /<a class="st st--j7 st--hot" href="\/atelier\/suivi">[\s\S]*?Suivi J\+7[\s\S]*?data-n="1"/);
+  assert.match(p, /1 suivi J\+7 à envoyer/);
+  let l = await listOf();
   assert.match(l, /Yanis Avis/);
+  assert.match(l, /vitres teintées \(3\/4 arrière\)/);
   assert.match(l, /il y a 8 jours/);
   assert.equal(l.match(/Yanis Avis/g).length, 1);
-  assert.doesNotMatch(l, /Zoé Recente/);
-  assert.doesNotMatch(l, /Hugo Annule/);
-  // « Écarter »: off the list, back on it from the appointment's page
-  let r = await go('/atelier/rdv/r/cs_avis_yanis_1/avis-ignorer', { method: 'POST', form: { retour: '/atelier' } });
-  assert.match(r.headers.get('location'), /^\/atelier\?ok=.*#avis$/);
-  assert.equal(list(await (await go('/atelier')).text()), '');
-  p = await (await go('/atelier/rdv/r/cs_avis_yanis_1')).text();
-  assert.match(p, /Écarté des avis à demander/);
+  assert.doesNotMatch(l, /Zoé Recente|Hugo Annule/);
+  // prepared: the message, the voucher (20 €, its code), the review ticked
+  const ci = '/atelier/rdv/r/cs_avis_yanis_1/suivi';
+  p = await (await go(ci)).text();
+  assert.match(p, /Bonjour Yanis,\n\nCela fait une semaine que nous nous sommes occupés de votre Peugeot 208 : vitres teintées \(3\/4 arrière\)\. Je voulais prendre de vos nouvelles : tout se passe bien \?/);
+  assert.match(p, /\*\*bon d’achat de 20\s€\*\*, pour vous ou à offrir à un proche/);
+  assert.match(p, /le petit voile ou les gouttelettes des premiers jours/);
+  const code = p.match(/<span class="code">(YANIS-[A-Z0-9]+)<\/span>/)[1];
+  assert.match(p, /name="avis" value="1" checked/);
+  assert.equal(await (await go(ci)).text().then((x) => x.match(/<span class="code">(YANIS-[A-Z0-9]+)<\/span>/)[1]), code);
+  // seen first, exactly as sent, nothing sent
+  const n0 = mails.length;
+  const seen = await (await go(`${ci}/apercu`, { method: 'POST', form: { message: 'Bonjour Yanis,\n\nTout va bien ?', avis: '1' } })).text();
+  assert.match(seen, /rien n’a été envoyé/);
+  assert.match(seen, new RegExp(`${code}[\\s\\S]*Réserver avec ce bon[\\s\\S]*g\\.page\\/r\\/`));
+  assert.equal(mails.length, n0);
+  // « Écarter »: off the list, back from the appointment's page
+  let r = await go('/atelier/rdv/r/cs_avis_yanis_1/avis-ignorer', { method: 'POST', form: { retour: '/atelier/suivi' } });
+  assert.match(r.headers.get('location'), /^\/atelier\/suivi\?ok=/);
+  assert.doesNotMatch(await listOf(), /Yanis Avis/);
+  assert.match(await (await go('/atelier/rdv/r/cs_avis_yanis_1')).text(), /Écarté du suivi le/);
   await go('/atelier/rdv/r/cs_avis_yanis_1/avis-ignorer', { method: 'POST', form: { annuler: '1' } });
-  assert.match(list(await (await go('/atelier')).text()), /Yanis Avis/);
-  // « Envoyer la demande »: the e-mail, then off the list
-  const n = mails.length;
-  r = await go('/atelier/rdv/r/cs_avis_yanis_1/avis', { method: 'POST', form: { retour: '/atelier' } });
-  assert.match(flash(r, 'ok'), /Demande d’avis Google envoyée à Yanis/);
-  assert.equal(mails.length, n + 1);
-  assert.deepEqual(mails.at(-1).to, ['yanis.avis@example.com']);
-  // asked once: his earlier appointment never comes up again
-  assert.doesNotMatch(await (await go('/atelier')).text(), /id="avis"/);
+  assert.match(await listOf(), /Yanis Avis/);
+  // sent, as adjusted: the message, the voucher, the review apart; noted; off the list
+  r = await go(ci, { method: 'POST', form: { message: 'Bonjour Yanis,\n\nTout va bien avec vos **vitres** ?', avis: '1' } });
+  assert.match(flash(r, 'ok'), new RegExp(`Suivi envoyé à Yanis, avec son bon d’achat ${code}`));
+  const m = mails.at(-1);
+  assert.deepEqual(m.to, ['yanis.avis@example.com']);
+  assert.equal(m.subject, 'Des nouvelles de votre Peugeot 208 ?');
+  assert.match(m.html, /Tout va bien avec vos <strong[^>]*>vitres<\/strong> \?/);
+  assert.match(m.html, new RegExp(`BON D’ACHAT[\\s\\S]*20\\s€ offerts[\\s\\S]*${code}[\\s\\S]*reservation\\/\\?code=${code}`));
+  assert.match(m.html, /Donner mon avis sur Google/);
+  assert.match(m.text, new RegExp(`Bon d’achat de 20\\s€ \\(pour vous ou un proche, une fois, jusqu’au [^)]+\\) : ${code}`));
+  const row = env.ATELIER.db.prepare('SELECT followup_at, voucher, review_at FROM bookings WHERE session = ?').get('cs_avis_yanis_1');
+  assert.ok(row.followup_at > 0 && row.review_at > 0);
+  assert.equal(row.voucher, code);
+  assert.doesNotMatch(await listOf(), /Yanis Avis/);
+  assert.match(await (await go('/atelier/suivi')).text(), new RegExp(`Envoyés[\\s\\S]*Yanis Avis[\\s\\S]*bon ${code} valable jusqu’au`));
+  assert.doesNotMatch(await (await go('/atelier')).text(), /suivi J\+7 à envoyer/);
+  // the voucher: the client's or a friend's, once, said as a voucher
+  const chk = await db(env, 'code/check', { code });
+  assert.equal(chk.ok, true);
+  assert.equal(chk.label, 'Bon d’achat');
+  assert.equal(chk.amount, 20);
+  // his next appointment: the review not asked again (unticked)
+  add('cs_avis_yanis_2', 'yanis.avis@example.com', day(7));
+  p = await (await go('/atelier/rdv/r/cs_avis_yanis_2/suivi')).text();
+  assert.match(p, /name="avis" value="1">/);
+  assert.match(p, /Avis déjà demandé à ce client/);
 });
 
 test('« Dernier rendez-vous » on the appointments tab: the last one begun, where it stands, the invoice to make; the ones just before', async () => {

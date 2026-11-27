@@ -55,7 +55,7 @@ import { bookingRules as R, quote, amountDue, depositName, formatDuration, howHe
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
-import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendFollowUpMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder } from './mail.js';
+import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder } from './mail.js';
 import { giftCard as G, premium as P, giftAmount, giftTime, giftTimeText } from '../content/offers.js';
 import { record, hitFromPage, heardRows } from './stats.js';
 import { statsPage } from './stats-page.js';
@@ -1070,10 +1070,9 @@ export async function dailyMails(env, now = Date.now()) {
   if (env.ATELIER) out.closed = (await db(env, 'quotes/age', { now }).catch(() => ({ closed: 0 }))).closed;
   if (env.MAIL_CLIENTS !== '1' || !env.RESEND_API_KEY) return { ...out, off: true };
   const t = today(now);
-  const jobs = [
-    { day: addDays(t, 1), flag: 'reminded', send: sendReminderMail, count: 'reminders' },
-    { day: addDays(t, -7), flag: 'followedUp', send: sendFollowUpMail, count: 'followUps' },
-  ];
+  // (the news a week after are no longer sent on their own (27 November 2026): the workshop prepares,
+  // adjusts and sends them from « Suivi J+7 », with a voucher and the Google review)
+  const jobs = [{ day: addDays(t, 1), flag: 'reminded', send: sendReminderMail, count: 'reminders' }];
   for (const job of jobs) {
     const from = zonedToUtc(job.day, '00:00', R.timeZone);
     const to = zonedToUtc(addDays(job.day, 1), '00:00', R.timeZone);

@@ -39,7 +39,7 @@ import { bookedEvents, listEvents, insertEvent, getEvent, patchEvent, deleteEven
 import { publishPhoto } from './fiche-google.js';
 import { calEvents } from './calendar-cache.js';
 import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount, instantPayout } from './stripe.js';
-import { rich, sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText } from './mail.js';
+import { rich, sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText, sendCheckIn } from './mail.js';
 import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
 import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
@@ -755,6 +755,7 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/depot') return depotPage(req, env, url, now);
   if (path === '/atelier/rencontre') return meetPage(req, env, url, now);
   if (path === '/atelier/ecran' && req.method === 'GET') return screenPage(env, url, now);
+  if (path === '/atelier/suivi' && req.method === 'GET') return followPage(env, url, now);
   if (path === '/atelier/agenda' && req.method === 'GET') return agendaPage(env, url, now);
   if (path === '/atelier/recherche' && req.method === 'GET') return searchPage(env, url, now);
   if (path === '/atelier/objectif' && req.method === 'POST') {
@@ -762,7 +763,7 @@ export async function atelier(req, env, url, now) {
     return back('/atelier', { ok: 'Objectif du mois enregistré.' });
   }
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
-  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/supprimer|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
+  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|suivi|suivi\/apercu|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/supprimer|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
   if (rd) return rdvDay(req, rd[2].startsWith('facture') ? await withKeys(env) : env, url, rd[1], rd[2], now);
   const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer|\/google)?$/);
   if (rf && req.method === 'GET' && !rf[3]) {
@@ -2271,7 +2272,7 @@ async function home(env, url, now) {
     db(env, 'quotes/list', { now }),
     db(env, 'activity', { limit: 9, now }),
     db(env, 'members/pending').catch(() => ({ n: 0 })),
-    db(env, 'reviews/due', { upto: addDays(today, -7), from: addDays(today, -60) }).catch(() => ({ due: [] })),
+    db(env, 'followups/due', { upto: addDays(today, -7), from: addDays(today, -30) }).catch(() => ({ due: [] })),
   ]);
   const reviews = rv?.due || [];
   const month = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
@@ -2288,7 +2289,7 @@ async function home(env, url, now) {
     remind.length && ['var(--amber)', `${remind.length} à relancer`, '/atelier/devis?statut=relancer'],
     todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/ecran'],
     gifts.n && ['#e9cd82', `${gifts.n} cadeau${gifts.n > 1 ? 'x' : ''} Premium à remettre`, '/atelier/premium#a-remettre'],
-    reviews.length && ['#f5b301', `${reviews.length} avis Google à demander`, '/atelier#avis'],
+    reviews.length && ['#f5b301', `${reviews.length} suivi${reviews.length > 1 ? 's' : ''} J+7 à envoyer`, '/atelier/suivi'],
   ].filter(Boolean);
   const hello = `<div class="hello"><h1>Bonjour <em>${esc((B.owner || '').split(' ')[0] || '')}</em></h1>
 <p class="hello__date">${esc(cap(dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })))} · ${sum.totalClients} client${sum.totalClients > 1 ? 's' : ''} dans le fichier</p>
@@ -2311,6 +2312,7 @@ async function home(env, url, now) {
     st('reply', 'chat', 'Réponse reçue', qf.reply, '/atelier/devis?statut=reponse', 'le client a écrit', true),
     st('sent', 'send', 'En attente', qf.sent + (qf.link || 0), qf.link && !qf.sent ? '/atelier/devis?statut=lien' : '/atelier/devis?statut=envoye', qf.link ? `dont ${qf.link} lien${qf.link > 1 ? 's' : ''} de paiement` : 'devis envoyés, au client de jouer', false),
     st('remind', 'clock', 'À relancer', remind.length, '/atelier/devis?statut=relancer', dl.remind ? `sans nouvelles depuis ${dl.remind} jours` : 'relance désactivée', true),
+    st('j7', 'star', 'Suivi J+7', reviews.length, '/atelier/suivi', `RDV honorés : nouvelles, bon d’achat ${R.referral.amount} €, avis`, true),
     st('won', 'check', 'Validés', qf.won.n, '/atelier/devis?statut=valide', `en ${esc(month)}${qf.won.amount ? ` · ${eur(qf.won.amount)}` : ''}`, false),
   ].join('')}</div>`;
 
@@ -2339,20 +2341,6 @@ async function home(env, url, now) {
     .join('');
   const feedHtml = `<section class="card"><h2>${ico('bolt')} En direct <span class="live" data-live-label style="margin-left:auto"><i></i><span>En direct</span></span></h2>${feed ? `<ul class="feed">${feed}</ul>` : '<p class="empty">Les demandes, les messages et les paiements s’afficheront ici au fil de l’eau.</p>'}</section>`;
 
-  // the Google reviews to ask for (27 November 2026): honoured a week ago or more, asked by hand
-  // when the client was happy (« Envoyer la demande »), else set aside (« Écarter »)
-  const ago = (d) => {
-    const n = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86400000);
-    return n >= 14 ? `il y a ${Math.floor(n / 7)} semaines` : `il y a ${n} jours`;
-  };
-  const reviewsHtml = reviews.length
-    ? `<section class="card" id="avis"><h2>${ico('star')} Avis Google à demander <span class="dim" style="margin-left:auto;font-weight:500">${reviews.length}</span></h2><p class="dim" style="margin:-6px 0 12px">Rendez-vous honorés il y a une semaine ou plus, un par client. Client content : envoyez la demande d’avis. Sinon : « Écarter ».</p><ul class="todo">${reviews
-        .slice(0, 8)
-        .map(
-          (x, i) => `<li class="revrow"${i >= 3 ? ' data-revmore hidden' : ''}><a href="${bookingHref(x.session)}"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(name(x))}</b><span class="dim">${esc([x.vehicle, `${dayLabel(x.date, { day: 'numeric', month: 'long' })} · ${ago(x.date)}`].filter(Boolean).join(' · '))}</span></span></a><span class="btns revrow__b"><form method="post" action="${bookingHref(x.session)}/avis" class="inline"><input type="hidden" name="retour" value="/atelier"><button class="small" data-confirm="${esc(`Envoyer la demande d’avis Google à ${x.first || name(x)} (${x.email}) ?`)}">${ico('star')} Demander l’avis</button></form><form method="post" action="${bookingHref(x.session)}/avis-ignorer" class="inline"><input type="hidden" name="retour" value="/atelier"><button class="ghost small">Écarter</button></form></span></li>`
-        )
-        .join('')}</ul>${reviews.length > 3 ? `<button type="button" class="ghost small" data-revmorebtn style="margin-top:10px">Voir les ${Math.min(8, reviews.length) - 3} autres</button>` : ''}${reviews.length > 8 ? `<p class="dim" style="margin:12px 0 0" data-revmore hidden>Et ${reviews.length - 8} autre${reviews.length - 8 > 1 ? 's' : ''}, après ceux-ci.</p>` : ''}</section>`
-    : '';
 
   // the next seven days
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i))
@@ -2405,7 +2393,6 @@ ${moneyCard}
 ${socialCard}
 ${pipe}
 <div class="two">${todoHtml}${feedHtml}</div>
-${reviewsHtml}
 ${weekHtml}
 ${monthHtml}
 <div class="grid"><section class="card"><h2>${ico('tag')} Bandeau du site</h2>${b ? `<div class="band"><span class="theme theme--${esc(b.theme)}">${esc(THEMES[b.theme] || '')}</span> <b>${esc(b.title)}</b><br>${esc(b.text)}</div>` : ''}<p class="dim">${esc(bandNow)}${sum.promoUses.length ? ` Ce mois-ci : ${sum.promoUses.map((p) => `${esc(p.code)} utilisé ${p.n} fois`).join(', ')}.` : ''}</p><a class="btn ghost small" href="/atelier/codes">Bandeaux et codes</a></section>
@@ -4174,7 +4161,11 @@ ${b.paid > 0 ? `<p class="dim" style="margin:0 0 10px">Déjà réglé : <b>${eur
 <button class="danger">${ico('trash')} Annuler le rendez-vous</button><p class="hint">Le rendez-vous est retiré de l’agenda Google.</p></form></details>
 </div>
 ${b.date <= paris(now).date || b.invoice ? invoiceCard(b) : ''}
-${b.stage === 'rendu' || b.date < paris(now).date ? `<section class="card"><h2>${ico('star')} Avis Google</h2>${b.review_at ? `<p class="ok" style="margin:0">Demandé le ${esc(dateOf(b.review_at))}.</p>` : b.email ? `<p class="dim" style="margin:-6px 0 12px">${b.review_skip ? `Écarté des avis à demander le ${esc(dateOf(b.review_skip))}.` : 'Une semaine après le rendez-vous, il apparaît sur l’accueil dans « Avis Google à demander » : c’est vous qui envoyez, si le client était content.'}</p><div class="btns"><form method="post" action="${href}/avis" class="inline"><button class="small" data-confirm="${esc(`Envoyer la demande d’avis Google à ${b.first || 'ce client'} (${b.email}) ?`)}">${ico('star')} Demander un avis Google</button></form>${b.review_skip ? `<form method="post" action="${href}/avis-ignorer" class="inline"><input type="hidden" name="annuler" value="1"><button class="ghost small">Remettre dans la liste</button></form>` : ''}</div>` : '<p class="dim" style="margin:0">Pas d’e-mail pour ce client.</p>'}</section>` : ''}`;
+${b.stage === 'rendu' || b.date < paris(now).date ? `<section class="card"><h2>${ico('star')} Suivi J+7</h2>${
+  !b.email
+    ? '<p class="dim" style="margin:0">Pas d’e-mail pour ce client.</p>'
+    : `<p class="dim" style="margin:-6px 0 12px">${b.followup_at ? `Envoyé le ${esc(dateOf(b.followup_at))}${b.voucher ? `, avec le bon d’achat <span class="code">${esc(b.voucher)}</span>` : ''}${b.review_at ? ' et l’avis Google' : ''}.` : b.review_skip ? `Écarté du suivi le ${esc(dateOf(b.review_skip))}.` : `Une semaine après : des nouvelles, un bon d’achat de ${R.referral.amount} € et l’avis Google, préparés pour vous dans « Suivi J+7 ». Vous relisez, vous envoyez.`}</p><div class="btns"><a class="btn small${b.followup_at ? ' ghost' : ''}" href="${href}/suivi">${ico('mail')} ${b.followup_at ? 'Revoir le suivi' : 'Préparer le suivi'}</a>${b.review_at ? '' : `<form method="post" action="${href}/avis" class="inline"><button class="ghost small" data-confirm="${esc(`Envoyer seulement la demande d’avis Google à ${b.first || 'ce client'} (${b.email}) ?`)}">${ico('star')} Avis Google seul</button></form>`}${b.review_skip ? `<form method="post" action="${href}/avis-ignorer" class="inline"><input type="hidden" name="annuler" value="1"><button class="ghost small">Remettre dans le suivi</button></form>` : ''}</div>`
+}</section>` : ''}`;
 }
 
 // ---------------------------------------------------------------- the invoice (Abby, 27 November 2026)
@@ -4395,6 +4386,79 @@ async function invoiceStep(env, b, what, f, now) {
 }
 
 /** the actions of an appointment's day */
+// ---------------------------------------------------------------- « Suivi J+7 » (27 November 2026)
+/** the voucher of an appointment honoured: R.referral.amount €, for the client or someone close, once,
+ *  R.referral.months months; the same code each time it is asked for (store.js, code/create) */
+const voucherFor = (env, b, now) => referralFor(env, { owner: b.first || b.last || 'Client', email: b.email, origin: `bon:${b.session}`, clientId: b.client_id }, now);
+/** the services of an appointment in words: « vitres teintées (3/4 arrière) et feux teintés (feux arrière) » */
+const servicesWords = (b) =>
+  itemsOf(b)
+    .map((i) => {
+      const [n, part] = String(i.label || '').split(' — ');
+      return part ? `${n.toLowerCase()} (${part.toLowerCase()})` : n.toLowerCase();
+    })
+    .filter(Boolean)
+    .join(' et ');
+/** the message of the « Suivi J+7 », in the workshop's words (adjusted before it leaves) */
+export function checkInText(b) {
+  const what = servicesWords(b);
+  const tint = itemsOf(b).some((i) => /vitres? teint/i.test(i.label || ''));
+  return [
+    `Bonjour ${b.first || ''},`.replace(' ,', ','),
+    `Cela fait une semaine que nous nous sommes occupés de ${b.vehicle ? `votre ${b.vehicle}` : 'votre véhicule'}${what ? ` : ${what}` : ''}. Je voulais prendre de vos nouvelles : tout se passe bien ? Le résultat vous plaît toujours ?`,
+    `${tint ? 'Pour les vitres teintées, le petit voile ou les gouttelettes des premiers jours ont normalement disparu. ' : ''}Si quoi que ce soit vous chiffonne, répondez simplement à cet e-mail ou appelez-moi au ${B.phone} : je m’en occupe avec plaisir.`,
+    `Pour vous remercier de votre confiance, je vous offre un **bon d’achat de ${eur(R.referral.amount)}**, pour vous ou à offrir à un proche : vous le trouverez juste en dessous 🎁`,
+    'Merci encore, et à très bientôt à l’atelier,',
+    signature(),
+  ].join('\n\n');
+}
+/** an e-mail exactly as the client gets it, nothing sent (a new tab) */
+const mailPreview = (m, to) =>
+  new Response(
+    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu</b> — rien n’a été envoyé. Fermez cet onglet pour revenir.</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">À : <b style="color:#111">${esc(to)}</b> · Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`,
+    { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'", 'x-frame-options': 'DENY' } }
+  );
+/** the list: the appointments honoured a week ago (a month back at most) to follow up, then the
+ *  last ones sent with their voucher (used, still valid, expired) */
+async function followPage(env, url, now) {
+  const today = paris(now).date;
+  const [{ due }, { sent }] = await Promise.all([db(env, 'followups/due', { upto: addDays(today, -7), from: addDays(today, -30) }), db(env, 'followups/sent', { limit: 30 })]);
+  const ago = (d) => {
+    const n = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / DAY);
+    return n >= 14 ? `il y a ${Math.floor(n / 7)} semaines` : `il y a ${n} jours`;
+  };
+  const row = (x) => `<li class="revrow"><a href="${bookingHref(x.session)}/suivi"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(name(x))}</b><span class="dim">${esc([x.vehicle, servicesWords(x)].filter(Boolean).join(' · '))}</span><span class="dim">${esc(`RDV du ${dayLabel(x.date, { day: 'numeric', month: 'long' })} · ${ago(x.date)}${x.asked ? ' · avis Google déjà demandé' : ''}`)}</span></span></a><span class="btns revrow__b"><form method="get" action="${bookingHref(x.session)}/suivi" class="inline"><button class="small">${ico('mail')} Préparer l’e-mail</button></form><form method="post" action="${bookingHref(x.session)}/avis-ignorer" class="inline"><input type="hidden" name="retour" value="/atelier/suivi"><button class="ghost small">Écarter</button></form></span></li>`;
+  const state = (x) => (!x.voucher ? '' : x.voucher_used ? `bon ${x.voucher} utilisé` : x.voucher_expires && x.voucher_expires < now ? `bon ${x.voucher} expiré` : `bon ${x.voucher} valable jusqu’au ${dateOf(x.voucher_expires)}`);
+  const sentRow = (x) => `<li><a href="${bookingHref(x.session)}/suivi"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(name(x))}</b><span class="dim">${esc([`envoyé le ${dateOf(x.followup_at)}`, state(x), x.review_at ? 'avis Google proposé' : ''].filter(Boolean).join(' · '))}</span></span></a></li>`;
+  const body = `<h1>Suivi <em>J+7</em></h1>
+<p class="lead">Une semaine après chaque rendez-vous honoré : prendre des nouvelles, offrir un bon d’achat de ${R.referral.amount} € (pour le client ou un proche, valable ${R.referral.months} mois) et proposer l’avis Google. Chaque e-mail est préparé : vous le relisez, l’ajustez, et c’est vous qui l’envoyez.</p>
+<section class="card"><h2>${ico('mail')} À envoyer <span class="dim" style="margin-left:auto;font-weight:500">${due.length}</span></h2>${due.length ? `<ul class="todo">${due.map(row).join('')}</ul>` : '<p class="empty">Rien à envoyer : chaque rendez-vous honoré arrive ici une semaine après.</p>'}</section>
+<section class="card"><h2>${ico('check')} Envoyés</h2>${sent.length ? `<ul class="todo">${sent.map(sentRow).join('')}</ul>` : '<p class="empty">Aucun suivi envoyé pour l’instant.</p>'}</section>`;
+  return page('Suivi J+7', '/atelier', body, url, { now });
+}
+/** one follow-up: the message prepared, the voucher, the Google review (ticked unless already asked) */
+async function checkInPage(env, url, b, now) {
+  const href = bookingHref(b.session);
+  if (!b.email) return back(href, { err: 'Ce client n’a pas d’adresse e-mail : appelez-le pour prendre de ses nouvelles.' });
+  const [v, { asked }] = await Promise.all([voucherFor(env, b, now).catch(() => null), db(env, 'client/reviewed', { clientId: b.client_id })]);
+  const reviewed = !!asked || b.review_at > 0;
+  const what = servicesWords(b);
+  const sent = b.followup_at ? `<p class="msg msg--ok">${ico('check')} Suivi envoyé le ${esc(dateOf(b.followup_at))}${b.voucher ? `, avec le bon ${esc(b.voucher)}` : ''}. Vous pouvez le renvoyer.</p>` : '';
+  const voucher = v?.code
+    ? `<div class="giftdue"><div><b>${ico('gift')} ${eur(v.amount)} offerts · <span class="code">${esc(v.code)}</span></b><small>Pour ${esc(b.first || 'le client')} ou un proche, une seule fois, jusqu’au ${esc(dateOf(v.expires))} : en ligne avec le code, ou à l’atelier.</small></div></div>${v.used ? '<p class="msg msg--warn" style="margin:0">Ce bon a déjà été utilisé : il ne part pas dans l’e-mail.</p>' : '<p class="dim" style="margin:0">Il s’affiche sous le message, avec le bouton « Réserver avec ce bon ».</p>'}`
+    : '<p class="msg msg--warn" style="margin:0">Le bon d’achat n’a pas pu être créé : l’e-mail partira sans lui.</p>';
+  const body = `<a class="crumb" href="/atelier/suivi">${ico('back')} Suivi J+7</a>
+<h1>Suivi J+7 · <em>${esc(name(b))}</em></h1>
+<p class="lead">RDV du ${esc(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))}${b.vehicle ? ` · ${esc(b.vehicle)}` : ''}${what ? ` · ${esc(what)}` : ''}. <a href="${href}">Voir le rendez-vous</a></p>
+${sent}<form method="post" action="${href}/suivi">
+<section class="card"><h2>${ico('mail')} Le message</h2><p class="dim" style="margin:-6px 0 12px">Préparé pour ${esc(b.first || 'le client')} : relisez, ajustez. Les mots entre **deux étoiles** partent en gras.</p><label for="ci-msg">Message à ${esc(b.email)}</label><textarea id="ci-msg" name="message" style="min-height:300px">${esc(checkInText(b))}</textarea></section>
+<section class="card"><h2>${ico('gift')} Le bon d’achat</h2>${voucher}</section>
+<section class="card"><h2>${ico('star')} L’avis Google</h2><div class="checks"><label><input type="checkbox" name="avis" value="1"${reviewed ? '' : ' checked'}> Ajouter le lien pour donner son avis sur Google</label></div><p class="hint" style="margin:0">${reviewed ? 'Avis déjà demandé à ce client : décoché, pour ne pas le lui redemander.' : 'Il est à part du bon d’achat, qui remercie de la visite : Google interdit de récompenser un avis.'}</p></section>
+<div class="btns"><button data-confirm="${esc(`Envoyer le suivi à ${b.first || name(b)} (${b.email}) ?`)}">${ico('send')} Envoyer à ${esc(b.first || 'le client')}</button><button class="ghost" formaction="${href}/suivi/apercu" formtarget="_blank">${ico('search')} Voir l’e-mail</button></div></form>
+${b.followup_at || b.review_skip ? '' : `<form method="post" action="${href}/avis-ignorer" style="margin-top:12px"><input type="hidden" name="retour" value="/atelier/suivi"><button class="ghost small">Écarter ce client du suivi</button></form>`}`;
+  return page(`Suivi J+7 — ${name(b)}`, '/atelier', body, url, { now });
+}
+
 async function rdvDay(req, env, url, session, what, now) {
   const href = bookingHref(session);
   const { booking: b } = await db(env, 'booking/get', { session });
@@ -4446,10 +4510,31 @@ async function rdvDay(req, env, url, session, what, now) {
     const r = await atelierCancelBooking(env, session, { deposit: g('acompte'), mail: !!f.get('prevenir'), note: g('note') }, now);
     return back(href, r.ok ? { ok: `Rendez-vous annulé${r.refunded ? `, ${eur(r.refunded)} remboursés en ligne` : ''}${r.mailed ? ', client prévenu' : ''}.` } : { err: r.error });
   }
+  // « Suivi J+7 »: the e-mail prepared (news, the voucher, the Google review), adjusted, sent by hand
+  if (what === 'suivi' && !POST) return checkInPage(env, url, b, now);
+  if ((what === 'suivi' || what === 'suivi/apercu') && POST) {
+    if (!b.email) return back(href, { err: 'Ce client n’a pas d’adresse e-mail.' });
+    const text = String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 5000);
+    if (!text) return back(`${href}/suivi`, { err: 'Écrivez le message.' });
+    const v = await voucherFor(env, b, now).catch((err) => (console.error('[suivi] bon', err?.message || err), null));
+    const review = !!f.get('avis');
+    const x = { c: { firstName: b.first, email: b.email }, vehicle: b.vehicle, text, voucher: v?.code && !v.used ? { code: v.code, amount: v.amount, expires: v.expires } : null, review };
+    if (what === 'suivi/apercu') {
+      const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
+      await sendCheckIn(box, x);
+      return mailPreview(box.CAPTURE[0], b.email);
+    }
+    const sent = await sendCheckIn(env, x)
+      .then(() => true)
+      .catch((err) => (console.error('[suivi]', err?.message || err), false));
+    if (!sent) return back(`${href}/suivi`, { err: 'L’e-mail n’est pas parti : réessayez dans un instant.' });
+    await db(env, 'booking/followup', { session, code: x.voucher?.code || '', review, now });
+    return back('/atelier/suivi', { ok: `Suivi envoyé à ${b.first || name(b)}${x.voucher ? `, avec son bon d’achat ${x.voucher.code}` : ''}.` });
+  }
   if (what === 'avis-ignorer' && POST) {
     await db(env, 'booking/review-skip', { session, now, undo: !!f.get('annuler') });
-    const dest = /^\/atelier(\/(journee|ecran)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
-    const msg = f.get('annuler') ? `${b.first || 'Ce client'} revient dans les avis à demander.` : `${b.first || 'Ce client'} est retiré des avis à demander.`;
+    const dest = /^\/atelier(\/(journee|ecran|suivi)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
+    const msg = f.get('annuler') ? `${b.first || 'Ce client'} revient dans le suivi J+7.` : `${b.first || 'Ce client'} est écarté du suivi J+7.`;
     return redirect(`${dest}${dest.includes('?') ? '&' : '?'}${new URLSearchParams({ ok: msg })}${dest === '/atelier' ? '#avis' : ''}`);
   }
   if (what === 'avis' && POST) {

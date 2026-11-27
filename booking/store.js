@@ -509,6 +509,9 @@ export class Atelier {
       ['review_skip', 'INTEGER NOT NULL DEFAULT 0'],
       // the last update e-mailed to the client (« Prévenir le client »): { at, key } of what it said
       ['notified', "TEXT NOT NULL DEFAULT ''"],
+      // « Suivi J+7 » sent (27 November 2026): its day, and the voucher's code given with it
+      ['followup_at', 'INTEGER NOT NULL DEFAULT 0'],
+      ['voucher', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -704,9 +707,11 @@ export class Atelier {
   // ---------------------------------------------------------------- codes
   referralStatus(r, now) {
     if (!r) return null;
-    if (r.used) return { ok: false, error: 'Ce code de parrainage a déjà été utilisé.' };
-    if (r.expires < now) return { ok: false, error: 'Ce code de parrainage a expiré.' };
-    return { ok: true, kind: 'parrainage', code: r.code, label: 'Parrainage', owner: r.owner, amount: R.referral.amount, expires: r.expires };
+    // (a voucher of the « Suivi J+7 »: the same code, said as such)
+    const bon = String(r.origin || '').startsWith('bon:');
+    if (r.used) return { ok: false, error: bon ? 'Ce bon d’achat a déjà été utilisé.' : 'Ce code de parrainage a déjà été utilisé.' };
+    if (r.expires < now) return { ok: false, error: bon ? 'Ce bon d’achat a expiré.' : 'Ce code de parrainage a expiré.' };
+    return { ok: true, kind: 'parrainage', code: r.code, label: bon ? 'Bon d’achat' : 'Parrainage', owner: r.owner, amount: R.referral.amount, expires: r.expires };
   }
   /** one appointment with its client */
   bookingRow(session) {
@@ -2119,6 +2124,30 @@ export class Atelier {
         ).filter((x) => !seen.has(x.client_id) && seen.add(x.client_id));
         return { due: due.slice(0, 30) };
       }
+      // « Suivi J+7 » (27 November 2026): the appointments honoured a week ago or more (a month back
+      // at most), with an e-mail, not followed up yet, not set aside; « asked »: the client already
+      // asked for a Google review (never twice)
+      case 'followups/due':
+        return {
+          due: this.all(
+            "SELECT b.session, b.date, b.time, b.vehicle, b.items, b.stage, b.client_id, c.first, c.last, c.email, EXISTS (SELECT 1 FROM bookings x WHERE x.client_id = b.client_id AND x.review_at > 0) AS asked FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.cancelled = 0 AND b.followup_at = 0 AND b.review_skip = 0 AND b.live = 1 AND c.email <> '' AND b.date <= ? AND b.date >= ? ORDER BY b.date DESC, b.time DESC LIMIT 60",
+            clip(b.upto, 10),
+            clip(b.from, 10)
+          ),
+        };
+      // the last ones sent, with their voucher (used or not)
+      case 'followups/sent':
+        return {
+          sent: this.all(
+            "SELECT b.session, b.date, b.vehicle, b.followup_at, b.voucher, b.review_at, c.first, c.last, k.used AS voucher_used, k.used_by AS voucher_by, k.expires AS voucher_expires FROM bookings b JOIN clients c ON c.id = b.client_id LEFT JOIN codes k ON k.code = b.voucher AND b.voucher <> '' WHERE b.followup_at > 0 ORDER BY b.followup_at DESC LIMIT ?",
+            Math.max(1, Math.min(100, Number(b.limit) || 30))
+          ),
+        };
+      case 'client/reviewed':
+        return { asked: !!this.one('SELECT 1 AS x FROM bookings WHERE client_id = ? AND review_at > 0 LIMIT 1', Number(b.clientId) || 0) };
+      case 'booking/followup':
+        this.run('UPDATE bookings SET followup_at = ?, voucher = ?, review_at = CASE WHEN ? THEN ? ELSE review_at END WHERE session = ?', now, clip(b.code, 40), b.review ? 1 : 0, now, clip(b.session, 120));
+        return { ok: true };
       // photos: b.data in base64 (JPEG or PNG, 1.8 MB at most once compressed by the page)
       case 'rdv/file/add': {
         const type = /^image\/(jpeg|png|webp)$/.test(String(b.type)) ? String(b.type) : '';

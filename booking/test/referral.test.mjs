@@ -96,13 +96,9 @@ test('booking with a code: 20 € off the total, deposit on what is left, the co
   assert.match(j.error, /déjà été utilisé/);
 });
 
-test('a week after: the e-mail carries the client’s own code as a gift card', async () => {
+test('a week after: no e-mail on its own any more (the « Suivi J+7 » of the space carries the voucher)', async () => {
   const before = mails.length;
   const r = await dailyMails(env, zonedToUtc(addDays(day, 7), '17:00', TZ));
-  assert.equal(r.followUps, 1);
-  const f = mails.slice(before).find((m) => /^Des nouvelles de votre Renault Clio/.test(m.subject));
-  const own = f.html.match(/>(PAUL-[A-HJ-NP-Z2-9]{5})</)[1];
-  assert.match(f.html, /20 € offerts/);
-  assert.match(f.html, new RegExp(`href="https://www\\.solarcar37\\.fr/reservation/\\?code=${own}"`));
-  assert.equal((await checkReferral(env, own)).owner, 'Paul');
+  assert.equal(r.followUps, 0);
+  assert.ok(!mails.slice(before).some((m) => /^Des nouvelles de votre/.test(m.subject)));
 });
