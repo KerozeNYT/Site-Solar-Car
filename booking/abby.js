@@ -103,7 +103,7 @@ export async function abbyContact(env, c) {
   if (c.abbyId) return { ok: true, id: c.abbyId };
   const email = String(c.email || '').trim().toLowerCase();
   if (email) {
-    const found = await abby(env, 'GET', `/contacts?${new URLSearchParams({ search: email, limit: '20' })}`);
+    const found = await abby(env, 'GET', `/contacts?${new URLSearchParams({ page: '1', limit: '20', search: email })}`);
     const hit = (found.data?.docs || []).find((x) => (x.emails || []).some((e) => String(e).toLowerCase() === email));
     if (hit?.id) return { ok: true, id: hit.id };
   }

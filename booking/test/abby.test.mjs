@@ -69,7 +69,8 @@ globalThis.fetch = async (input, init = {}) => {
     Object.assign(p, { description: body.description });
     return json(p);
   }
-  if (req.method === 'GET' && url.pathname === '/contacts') return json({ docs: [], totalDocs: 0 });
+  // (as Abby: the page is required — 27 November 2026)
+  if (req.method === 'GET' && url.pathname === '/contacts') return Number(url.searchParams.get('page')) >= 1 ? json({ docs: [], totalDocs: 0 }) : json({ statusCode: 400, message: 'Validation failed' }, 400);
   if (req.method === 'POST' && url.pathname === '/contact') return json({ id: 'ct_florent', firstname: body.firstname, lastname: body.lastname }, 201);
   if (req.method === 'POST' && url.pathname === '/v2/billing/invoice/ct_florent') {
     const id = Object.keys(docs).includes('inv_1') && docs.inv_1.state !== 'draft' ? `inv_${Object.keys(docs).length + 1}` : 'inv_1';
