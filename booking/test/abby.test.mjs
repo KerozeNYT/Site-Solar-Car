@@ -317,3 +317,19 @@ test('Abby’s catalogue: the window tints’ descriptions written again from «
   const again = await go('/atelier/connexions/catalogue', { method: 'POST', form: {} });
   assert.match(flash(again, 'ok'), /déjà à jour/);
 });
+
+test('a reminder without a quote written nor a price agreed: no « Choisir mon créneau », the preview says how to give it one; with a quote written, both buttons', async () => {
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Cédric', 'Relance', 'cedric.relance@example.com', '0611000011', 1, 1)");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'cedric.relance@example.com'").get().id;
+  sql("INSERT INTO requests (client_id, at, services, vehicle, message, status, status_at, token, subject) VALUES (?, ?, 'Vitres teintées', 'Renault Clio', 'Un devis svp', 'envoye', ?, 'tok123', 'Devis')", cid, Date.now() - 10 * 86400000, Date.now() - 9 * 86400000);
+  const id = env.ATELIER.db.prepare('SELECT id FROM requests WHERE client_id = ?').get(cid).id;
+  let p = await (await go(`/atelier/devis/${id}/relance`)).text();
+  assert.match(p, /Pas de bouton « Choisir mon créneau » : Cédric n’a pas encore de devis rédigé/);
+  assert.match(p, new RegExp(`href="/atelier/devis/${id}/rediger"`));
+  assert.match(p, new RegExp(`href="/atelier/devis/${id}#offre"`));
+  // a quote written and sent: the PDF and the booking button, no hint
+  sql('UPDATE requests SET devis = ? WHERE id = ?', JSON.stringify({ sent: Date.now() - 9 * 86400000, number: 'D-TEST', lines: [{ label: 'Vitres teintées — Complet', qty: 1, unit: 270 }], accept: true }), id);
+  p = await (await go(`/atelier/devis/${id}/relance`)).text();
+  assert.doesNotMatch(p, /Pas de bouton « Choisir mon créneau »/);
+  assert.match(p, /choix=1/);
+});
