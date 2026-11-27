@@ -37,6 +37,14 @@ const { mails } = installFakes({ CAR, HOME, PERSO });
 // Abby, faked: every call recorded, the invoice kept as it is written
 const calls = [];
 let finalizeFails = false;
+const product = (id, designation, cents, description = 'Film nanocéramique Solarscreen Beluga, garanti à vie.') => ({ id, type: 'commercial_or_craft_services', unit: 'fixed_rate', designation, vatCode: 'FR_00HT', unitPrice: cents, description, purchasePrice: 0, stock: 0, taxesIncluded: false, isDeliveryOfGood: false });
+const catalogue = [
+  product('p1', 'Vitres teintées — Complet · Break', 33000),
+  product('p2', 'Vitres teintées — 3/4 arrière · Tesla Model 3, lunette entière', 37000),
+  product('p3', 'Vitres teintées — 2 vitres avant + 2 custodes · SUV', 15000),
+  product('p4', 'Pare-brise — Film athermique 70 %', 29000),
+  product('p5', 'Rénovation de phares', 7900, 'Polissage'),
+];
 const inner = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === 'string' ? input : input.url);
@@ -47,6 +55,13 @@ globalThis.fetch = async (input, init = {}) => {
   calls.push({ method: req.method, path: url.pathname, query: url.search, body, auth: req.headers.get('authorization') });
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
   if (req.headers.get('authorization') !== 'Bearer abby-cle-123456789abcdef') return json({ message: 'Unauthorized' }, 401);
+  if (req.method === 'GET' && url.pathname === '/v2/company/me') return json({ company: { commercialName: 'SOLAR CAR 37', siret: '89016276100039' }, user: { firstname: 'Nicolas', lastname: 'MALAGA' }, eInvoicing: {} });
+  if (req.method === 'GET' && url.pathname === '/v2/catalog') return json({ docs: catalogue, hasNextPage: false });
+  if (req.method === 'PUT' && url.pathname.startsWith('/v2/catalog/product/')) {
+    const p = catalogue.find((x) => x.id === url.pathname.split('/').pop());
+    Object.assign(p, { description: body.description });
+    return json(p);
+  }
   if (req.method === 'GET' && url.pathname === '/contacts') return json({ docs: [], totalDocs: 0 });
   if (req.method === 'POST' && url.pathname === '/contact') return json({ id: 'ct_florent', firstname: body.firstname, lastname: body.lastname }, 201);
   if (req.method === 'POST' && url.pathname === '/v2/billing/invoice/ct_florent') return json({ id: 'inv_1', state: 'draft' }, 201);
@@ -240,7 +255,7 @@ test('the invoice’s text changed in the space before the draft: the shades fit
   let p = await (await go(`${href}/facture`)).text();
   // the shades fitted, from the certificates, in each line's description
   assert.match(p, /name="l_label" value="Vitres teintées — 3\/4 arrière"/);
-  assert.match(p, /Berline, teinte choisie à l’atelier · Teintes posées : Vitres arrière 5 % · Custodes 5 % · Lunette arrière 15 %<\/textarea>/);
+  assert.match(p, /Pose d’un film NANO Céramique sur les vitres AR \(portes arrière, custodes et lunette arrière\)\nPartie arrière en 5 % \(lunette 15 %\)<\/textarea>/);
   assert.match(p, /Covering \(vinyle fumé\) · Feux arrière Fumé 80 %<\/textarea>/);
   assert.match(p, /name="entete"[^>]*>Véhicule : Peugeot 508/);
   // changed and kept
@@ -268,4 +283,37 @@ test('the invoice’s text changed in the space before the draft: the shades fit
   assert.match(flash(r, 'ok'), /Texte du rendez-vous remis/);
   p = await (await go(`${href}/facture`)).text();
   assert.match(p, /name="l_label" value="Vitres teintées — 3\/4 arrière"/);
+});
+
+test('the words of each window tint: the front, the rear, the front and quarter windows, a Tesla’s rear window, the windscreen; the shades fitted when known, else to fill', async () => {
+  const { tintWords } = await import('../atelier.js');
+  assert.equal(tintWords('Vitres teintées — Complet', 'Berline, teinte choisie à l’atelier'), 'Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR\nPartie arrière en … %\nPartie avant en … %');
+  assert.equal(tintWords('Vitres teintées — Complet', 'Berline', { rear: '5 %', front: '70 %' }), 'Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR\nPartie arrière en 5 %\nPartie avant en 70 %');
+  assert.equal(tintWords('Vitres teintées — 3/4 arrière', 'Tesla Model 3, lunette entière, teinte choisie à l’atelier'), 'Pose d’un film NANO Céramique sur les vitres AR (portes arrière, custodes et lunette entière)\nPartie arrière en … %');
+  assert.equal(tintWords('Vitres teintées — Complet', 'Tesla Model 3, lunette jusqu’à la teinte d’origine'), 'Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR (lunette jusqu’à la teinte d’origine)\nPartie arrière en … %\nPartie avant en … %');
+  assert.equal(tintWords('Vitres teintées — 2 vitres avant', 'SUV'), 'Pose d’un film NANO Céramique sur les 2 vitres AV (sans le pare-brise)\nPartie avant en … %');
+  assert.equal(tintWords('Vitres teintées — 2 vitres avant + 2 custodes', 'SUV', { front: '35 %', custodes: '15 %' }), 'Pose d’un film NANO Céramique sur les 2 vitres AV (sans le pare-brise) + les 2 custodes\nPartie avant en 35 %\nCustodes en 15 %');
+  assert.equal(tintWords('Pare-brise — Athermique 70 %'), 'Pose d’un film athermique 70 % sur le pare-brise');
+  // the quote editor: the catalogue's lines carry these words (several lines), the car's category in the list
+  const p = await (await go('/atelier/devis/nouveau', { method: 'POST', form: { prenom: 'Mots', nom: 'Vitres', email: 'mots.vitres@example.com', tel: '06 11 22 33 99', marque: 'Peugeot', modele: '308' } })).headers.get('location');
+  const ed = await (await go(new URL(p, SELF).pathname)).text();
+  assert.match(ed, /<option value="vt-full-berline">Vitres teintées — Complet · Berline — 320/);
+  assert.match(ed, /data-catalog="[^"]*Pose d’un film NANO Céramique sur les vitres AV \(sans le pare-brise\) \+ les vitres AR\\nPartie arrière en … %/);
+  assert.match(ed, /<textarea name="l_detail" rows="3"/);
+});
+
+test('Abby’s catalogue: the window tints’ descriptions written again from « Connexions », the rest left as it is; a second press finds nothing to do', async () => {
+  let p = await (await go('/atelier/connexions')).text();
+  assert.match(p, /Mettre à jour les descriptions/);
+  const r = await go('/atelier/connexions/catalogue', { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /^4 descriptions mises à jour dans Abby\.$/);
+  const put = calls.filter((c) => c.method === 'PUT');
+  assert.deepEqual(put.map((c) => c.path.split('/').pop()), ['p1', 'p2', 'p3', 'p4']);
+  assert.deepEqual([put[0].body.designation, put[0].body.amountInCents, put[0].body.vatCode, put[0].body.type, put[0].body.unit], ['Vitres teintées — Complet · Break', 33000, 'FR_00HT', 'commercial_or_craft_services', 'fixed_rate']);
+  assert.equal(catalogue[0].description, 'Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR\nPartie arrière en … %\nPartie avant en … %');
+  assert.equal(catalogue[1].description, 'Pose d’un film NANO Céramique sur les vitres AR (portes arrière, custodes et lunette entière)\nPartie arrière en … %');
+  assert.equal(catalogue[3].description, 'Pose d’un film athermique 70 % sur le pare-brise');
+  assert.equal(catalogue[4].description, 'Polissage');
+  const again = await go('/atelier/connexions/catalogue', { method: 'POST', form: {} });
+  assert.match(flash(again, 'ok'), /déjà à jour/);
 });

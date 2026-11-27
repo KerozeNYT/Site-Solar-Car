@@ -47,7 +47,7 @@ import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
 import { draftOn, writeDraft, checkDraftKey } from './redaction.js';
-import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf } from './abby.js';
+import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe } from './abby.js';
 
 const COOKIE = 'sc37_atelier';
 const SESSION_DAYS = 30;
@@ -559,6 +559,29 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/plus' && req.method === 'GET') return morePage(env, url, now);
   // the services the space works with (Abby, Claude): their keys pasted here, checked
   if (path === '/atelier/connexions' && req.method === 'GET') return connexionsPage(env, url, now);
+  // the window tints' words written into Abby's catalogue (35 products per press: Cloudflare's limit
+  // of calls; « Continuer » for the rest)
+  if (path === '/atelier/connexions/catalogue' && req.method === 'POST') {
+    const live = await withKeys(env);
+    const r = await abbyProducts(live);
+    if (!r.ok) return back('/atelier/connexions#abby', { err: r.error });
+    const todo = r.products
+      .map((p) => {
+        const [label, ...rest] = String(p.designation || '').split(' · ');
+        return isTintLine(label) ? { p, words: tintWords(label, rest.join(' · ')) } : null;
+      })
+      .filter((x) => x && x.words && x.words !== String(x.p.description || '').replace(/\r\n?/g, '\n'));
+    let done = 0;
+    const failed = [];
+    for (const x of todo.slice(0, 35)) {
+      const u = await abbyDescribe(live, x.p, x.words);
+      if (u.ok) done++;
+      else failed.push(u.error);
+    }
+    const left = todo.length - done - failed.length;
+    if (failed.length && !done) return back('/atelier/connexions#abby', { err: failed[0] });
+    return back('/atelier/connexions#abby', { ok: !todo.length ? 'Les descriptions des vitres teintées sont déjà à jour dans Abby.' : `${done} description${done > 1 ? 's' : ''} mise${done > 1 ? 's' : ''} à jour dans Abby.${left > 0 ? ` Il en reste ${left} : touchez à nouveau « Mettre à jour les descriptions ».` : ''}${failed.length ? ` ${failed.length} refusée${failed.length > 1 ? 's' : ''} : ${failed[0]}` : ''}` });
+  }
   if (path === '/atelier/connexions' && req.method === 'POST') {
     const f = await req.formData();
     const name = String(f.get('service') || '');
@@ -1024,6 +1047,50 @@ ${remindBox}<div class="dgrid"><div><section class="thread" aria-label="Discussi
   return page(`Devis n°${r.id}`, '/atelier/devis', body, url, { now });
 }
 
+// ---------------------------------------------------------------- the words of a window tint
+/** the description of a window-tint service, in the workshop's words (27 November 2026), the same on
+ *  the quotes, the invoices and Abby's catalogue:
+ *    Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR
+ *    Partie arrière en 5 %
+ *    Partie avant en 70 %
+ *  adapted to the service (its label, and its detail for a Tesla's rear window); the shades fitted
+ *  when known (sh, from the certificate), else « … % » to fill */
+export function tintWords(label, detail = '', sh = {}) {
+  const L = String(label || '');
+  const D = String(detail || '');
+  const pct = (v) => v || '… %';
+  const lun = /lunette enti[eè]re/i.test(D) ? 'lunette entière' : /teinte d[’']origine/i.test(D) ? 'lunette jusqu’à la teinte d’origine' : '';
+  if (/pare-brise/i.test(L)) return `Pose d’un film ${L.replace(/^Pare-brise\s*—\s*/i, '').replace(/^Film\s+/i, '').toLowerCase()} sur le pare-brise${sh.windshield ? `\nPare-brise : ${sh.windshield}` : ''}`;
+  if (/2 vitres avant \+ 2 custodes/i.test(L)) return `Pose d’un film NANO Céramique sur les 2 vitres AV (sans le pare-brise) + les 2 custodes\nPartie avant en ${pct(sh.front)}\nCustodes en ${pct(sh.custodes || sh.rear)}`;
+  if (/2 vitres avant/i.test(L)) return `Pose d’un film NANO Céramique sur les 2 vitres AV (sans le pare-brise)\nPartie avant en ${pct(sh.front)}`;
+  if (/complet/i.test(L)) return `Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR${lun ? ` (${lun})` : ''}\nPartie arrière en ${pct(sh.rear)}\nPartie avant en ${pct(sh.front)}`;
+  if (/3\/4 arri/i.test(L)) return `Pose d’un film NANO Céramique sur les vitres AR (portes arrière, custodes et ${lun || 'lunette arrière'})\nPartie arrière en ${pct(sh.rear)}`;
+  return D;
+}
+/** a line that tints windows (or the windscreen) */
+const isTintLine = (label) => /vitres? teint|pare-brise/i.test(String(label || '')) && !/detailing|nettoyage/i.test(String(label || ''));
+/** the shades fitted, from the tint certificate, by part: { front, rear, custodes, windshield } */
+function certShades(b) {
+  const cert = jsonOf(b.cert, null);
+  const sh = cert?.shades || {};
+  const one = (keys) => [...new Set(keys.map((k) => sh[k]).filter(Boolean))];
+  const pc = (vals) => vals.map((v) => `${v} %`).join(' / ');
+  const out = {};
+  const front = one(['avant_g', 'avant_d']);
+  if (front.length) out.front = pc(front);
+  const side = one(['arriere_g', 'arriere_d']);
+  const cus = one(['custode_g', 'custode_d']);
+  const lun = one(['lunette']);
+  const base = side[0] || cus[0] || lun[0];
+  if (base) {
+    const other = [cus.length && cus.join() !== String(base) ? `custodes ${pc(cus)}` : '', lun.length && lun.join() !== String(base) ? `lunette ${pc(lun)}` : ''].filter(Boolean);
+    out.rear = `${base} %${other.length ? ` (${other.join(', ')})` : ''}`;
+  }
+  if (cus.length) out.custodes = pc(cus);
+  if (sh.pare_brise) out.windshield = shadeText('pare_brise', sh.pare_brise, cert.iris);
+  return out;
+}
+
 // ---------------------------------------------------------------- a quote written in the space
 /** the services ready to pick, with their public price (content/booking.js) */
 let devisCatalog = null;
@@ -1033,14 +1100,14 @@ const catalog = () => {
   for (const t of tintFormulas)
     for (const v of bookableVehicles) {
       const q = quote({ tint: { vehicle: v.id, formula: t.id } });
-      if (!q.error && q.items[0]) out.push({ id: `vt-${t.id}-${v.id}`, group: 'Vitres teintées', label: q.items[0].label, detail: q.items[0].detail, unit: q.items[0].price, minutes: q.minutes });
+      if (!q.error && q.items[0]) out.push({ id: `vt-${t.id}-${v.id}`, group: 'Vitres teintées', label: q.items[0].label, kind: q.items[0].detail.split(',')[0], detail: tintWords(q.items[0].label, q.items[0].detail), unit: q.items[0].price, minutes: q.minutes });
       // a rear window that runs into the roof (Tesla Model 3): the whole one, its own line
       if (v.wholeRear && holdsRearWindow(t.id)) {
         const w = quote({ tint: { vehicle: v.id, formula: t.id, rearWindow: 'entiere' } });
-        if (!w.error && w.items[0]) out.push({ id: `vt-${t.id}-${v.id}-entiere`, group: 'Vitres teintées', label: w.items[0].label, detail: w.items[0].detail, unit: w.items[0].price, minutes: w.minutes });
+        if (!w.error && w.items[0]) out.push({ id: `vt-${t.id}-${v.id}-entiere`, group: 'Vitres teintées', label: w.items[0].label, kind: w.items[0].detail.split(', teinte')[0], detail: tintWords(w.items[0].label, w.items[0].detail), unit: w.items[0].price, minutes: w.minutes });
       }
     }
-  for (const f of tint.windshield.films) out.push({ id: `pb-${f.id}`, group: 'Pare-brise', label: `Pare-brise — ${f.label}`, detail: '', unit: f.price, minutes: windshieldMinutes });
+  for (const f of tint.windshield.films) out.push({ id: `pb-${f.id}`, group: 'Pare-brise', label: `Pare-brise — ${f.label}`, detail: tintWords(`Pare-brise — ${f.label}`), unit: f.price, minutes: windshieldMinutes });
   for (const p of lightsBooking.pairs) {
     const q = quote({ lights: { pairs: p.id } });
     if (!q.error && q.items[0]) out.push({ id: `feux-${p.id}`, group: 'Feux teintés', label: q.items[0].label, detail: q.items[0].detail, unit: q.items[0].price, minutes: q.minutes });
@@ -1142,7 +1209,7 @@ function devisRead(f) {
     const label = (labels[i] || '').trim() || p?.label || '';
     if (!label) continue;
     const unit = numOf(units[i]) ?? (Number(p?.unit) || 0);
-    lines.push({ preset: p ? p.id : '', label: label.slice(0, 120), detail: ((details[i] || '').trim() || (p && !(labels[i] || '').trim() ? p.detail : '')).slice(0, 160), qty: Math.max(0.01, numOf(qtys[i]) || 1), unit: Math.max(0, Math.round(unit * 100) / 100), minutes: p?.minutes || 0 });
+    lines.push({ preset: p ? p.id : '', label: label.slice(0, 120), detail: ((details[i] || '').replace(/\r\n?/g, '\n').trim() || (p && !(labels[i] || '').trim() ? p.detail : '')).slice(0, 600), qty: Math.max(0.01, numOf(qtys[i]) || 1), unit: Math.max(0, Math.round(unit * 100) / 100), minutes: p?.minutes || 0 });
   }
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
@@ -1625,12 +1692,12 @@ async function devisEditor(env, url, id, now) {
   const who = name(r);
   const cat = catalog();
   const groups = [...new Set(cat.map((x) => x.group))];
-  const opts = (cur) => `<option value="">— Prestation du catalogue —</option>${groups.map((gname) => `<optgroup label="${esc(gname)}">${cat.filter((x) => x.group === gname).map((x) => `<option value="${x.id}"${cur === x.id ? ' selected' : ''}>${esc(x.label)}${x.detail ? ` · ${esc(x.detail.split(',')[0])}` : ''}${x.unit !== '' ? ` — ${esc(eur(x.unit))}` : ''}</option>`).join('')}</optgroup>`).join('')}`;
+  const opts = (cur) => `<option value="">— Prestation du catalogue —</option>${groups.map((gname) => `<optgroup label="${esc(gname)}">${cat.filter((x) => x.group === gname).map((x) => `<option value="${x.id}"${cur === x.id ? ' selected' : ''}>${esc(x.label)}${x.kind ? ` · ${esc(x.kind)}` : x.detail && !x.detail.includes('\n') ? ` · ${esc(x.detail.split(',')[0])}` : ''}${x.unit !== '' ? ` — ${esc(eur(x.unit))}` : ''}</option>`).join('')}</optgroup>`).join('')}`;
   const n = 30;
   const shown = Math.max(1, d.lines.length);
   const rows = Array.from({ length: n }, (_, i) => {
     const l = d.lines[i] || {};
-    return `<div class="dline"${i >= shown ? ' data-xhidden' : ''}><select name="l_preset" data-dpreset aria-label="Prestation ${i + 1} du catalogue">${opts(l.preset || '')}</select><input name="l_label" value="${esc(l.label || '')}" placeholder="Désignation" aria-label="Désignation"><input name="l_detail" value="${esc(l.detail || '')}" placeholder="Détail (facultatif)" aria-label="Détail"><input name="l_qty" value="${esc(String(l.qty ?? 1).replace('.', ','))}" inputmode="decimal" aria-label="Quantité" placeholder="Qté" class="dline__qty"><input name="l_unit" value="${l.unit !== undefined && l.unit !== '' ? esc(String(l.unit).replace('.', ',')) : ''}" inputmode="decimal" placeholder="Prix €" aria-label="Prix unitaire en euros" class="dline__unit"><b class="dline__tot" data-dtot></b><button type="button" class="ghost small dline__x" data-delline aria-label="Supprimer la ligne ${i + 1}" title="Supprimer cette ligne">${ico('trash')}</button></div>`;
+    return `<div class="dline"${i >= shown ? ' data-xhidden' : ''}><select name="l_preset" data-dpreset aria-label="Prestation ${i + 1} du catalogue">${opts(l.preset || '')}</select><input name="l_label" value="${esc(l.label || '')}" placeholder="Désignation" aria-label="Désignation"><textarea name="l_detail" rows="3" placeholder="Détail (facultatif)" aria-label="Détail" data-noemoji>${esc(l.detail || '')}</textarea><input name="l_qty" value="${esc(String(l.qty ?? 1).replace('.', ','))}" inputmode="decimal" aria-label="Quantité" placeholder="Qté" class="dline__qty"><input name="l_unit" value="${l.unit !== undefined && l.unit !== '' ? esc(String(l.unit).replace('.', ',')) : ''}" inputmode="decimal" placeholder="Prix €" aria-label="Prix unitaire en euros" class="dline__unit"><b class="dline__tot" data-dtot></b><button type="button" class="ghost small dline__x" data-delline aria-label="Supprimer la ligne ${i + 1}" title="Supprimer cette ligne">${ico('trash')}</button></div>`;
   }).join('');
   const s = devisSums(d);
   const car = carParts(d.vehicle);
@@ -2160,7 +2227,7 @@ async function connexionsPage(env, url, now) {
       ? `<p class="msg msg--ok" role="status">${ico('check')}Clé valable : les messages des devis sont écrits pour chaque client.</p>`
       : `<p class="msg msg--err" role="alert">${esc(claude.error)}</p>`;
   const body = `<a class="crumb" href="/atelier/plus">${ico('back')} Plus d’outils</a><h1><em>Connexions</em></h1><p class="lead">Les clés des services de l’atelier. Collées ici, elles sont gardées dans la base de l’atelier et ne s’affichent plus jamais (seulement leurs 4 derniers caractères).</p>
-<section class="card" id="abby"><h2>${ico('doc')} Abby · devis et factures</h2>${where(st.abby)}${abbyState}${st.abby?.from === 'cloudflare' ? '' : form('abby', 'Clé API Abby', 'Collez la clé créée dans Abby', st.abby)}</section>
+<section class="card" id="abby"><h2>${ico('doc')} Abby · devis et factures</h2>${where(st.abby)}${abbyState}${me?.ok ? `<form method="post" action="/atelier/connexions/catalogue" style="margin:0 0 14px"><p class="dim" style="margin:0 0 8px">Catalogue Abby : les articles de vitres teintées et de pare-brise reçoivent la description de l’atelier (« Pose d’un film NANO Céramique… », partie avant, partie arrière).</p><button class="ghost small">${ico('bolt')} Mettre à jour les descriptions</button></form>` : ''}${st.abby?.from === 'cloudflare' ? '' : form('abby', 'Clé API Abby', 'Collez la clé créée dans Abby', st.abby)}</section>
 <section class="card" id="anthropic"><h2>${ico('chat')} Claude · messages des devis</h2>${where(st.anthropic)}${claudeState}${st.anthropic?.from === 'cloudflare' ? '' : form('anthropic', 'Clé API Claude (Anthropic)', 'sk-ant-…', st.anthropic)}</section>
 <p class="hint">Une clé collée ici ne passe que par la connexion sécurisée de l’atelier. Ne l’envoyez jamais par e-mail ni par message.</p>`;
   return page('Connexions', '/atelier/connexions', body, url, { now });
@@ -3891,17 +3958,6 @@ ${b.stage === 'rendu' || b.date < paris(now).date ? `<section class="card"><h2>$
 // « Envoyer au client » (the e-mail seen first).
 const PAY_METHOD = { especes: 'cash', tpe: 'credit_card', virement: 'transfer', cheque: 'cheque', stripe: 'credit_card' };
 /** what the invoice of an appointment says: its lines, discount, total, the payments received */
-/** the shades fitted, from the tint certificate: « Teintes posées : Vitres arrière 5 % · Lunette arrière 5 % · Vitres avant 70 % » */
-function tintsFitted(b) {
-  const cert = jsonOf(b.cert, null);
-  const sh = cert?.shades || {};
-  const parts = [];
-  for (const [, label, keys] of GROUPS) {
-    const vals = [...new Set(keys.map((k) => sh[k]).filter(Boolean))];
-    if (vals.length) parts.push(`${label} ${vals.map((v) => (keys[0] === 'pare_brise' ? shadeText('pare_brise', v, cert.iris) : `${v} %`)).join(' / ')}`);
-  }
-  return parts.length ? `Teintes posées : ${parts.join(' · ')}` : '';
-}
 /** the tinted lights fitted, from their certificate: « Feux arrière Fumé 80 % » */
 function lightsFitted(b) {
   const cert = jsonOf(b.cert_feux, null);
@@ -3912,15 +3968,14 @@ function invoiceOf(b) {
   const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
   const items = itemsOf(b);
   const ed = jsonOf(b.invoice, null)?.edits || null;
-  const tints = tintsFitted(b);
+  const shades = certShades(b);
   const lit = lightsFitted(b);
   // the words of each line: as changed here, else the appointment's, with the shades fitted (the
   // certificates) added to the windows and lights; the prices are always the appointment's
   const lines = items.map((i, n) => {
     const e = ed?.lines?.length === items.length ? ed.lines[n] : null;
-    const isTint = /vitres?\b|pare-brise|lunette|custode|3\/4 arri/i.test(i.label) && !/detailing|nettoyage/i.test(i.label);
-    const add = isTint ? tints : /feux/i.test(i.label) ? lit : '';
-    return { label: e?.label || i.label, detail: e ? e.detail : [i.detail || '', add].filter(Boolean).join(' · '), qty: 1, unit: r2(i.price) };
+    const words = isTintLine(i.label) ? tintWords(i.label, i.detail, shades) : /feux/i.test(i.label) ? [i.detail || '', lit].filter(Boolean).join(' · ') : i.detail || '';
+    return { label: e?.label || i.label, detail: e ? e.detail : words, qty: 1, unit: r2(i.price) };
   });
   const gross = r2(lines.reduce((a, l) => a + l.unit, 0));
   const discount = r2(b.discount);

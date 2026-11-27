@@ -193,3 +193,36 @@ export async function abbyPdf(env, id) {
   }
   return new Uint8Array(await res.arrayBuffer());
 }
+
+// ---------------------------------------------------------------- the catalogue (27 November 2026)
+/** the products of Abby's catalogue (every page, 100 at a time) */
+export async function abbyProducts(env) {
+  const out = [];
+  for (let page = 1; page <= 5; page++) {
+    const r = await abby(env, 'GET', `/v2/catalog?${new URLSearchParams({ page: String(page), limit: '100' })}`);
+    if (!r.ok) return { ok: false, error: said(r, 'Le catalogue d’Abby n’a pas pu être lu') };
+    out.push(...(r.data?.docs || []));
+    if (!r.data?.hasNextPage) break;
+  }
+  return { ok: true, products: out };
+}
+
+/** a product's description written again (the rest as it is: Abby replaces the whole product) */
+export async function abbyDescribe(env, p, description) {
+  const body = {
+    type: p.type,
+    unit: p.unit,
+    designation: p.designation,
+    vatCode: p.vatCode,
+    amountInCents: p.unitPrice,
+    description,
+    ...(p.reference ? { reference: p.reference } : {}),
+    ...(p.purchasePrice != null ? { purchasePrice: p.purchasePrice } : {}),
+    ...(p.productMargin != null ? { productMargin: p.productMargin } : {}),
+    ...(p.taxesIncluded != null ? { taxesIncluded: p.taxesIncluded } : {}),
+    ...(p.isDeliveryOfGood != null ? { isDeliveryOfGood: p.isDeliveryOfGood } : {}),
+    ...(p.stock != null ? { stock: p.stock } : {}),
+  };
+  const r = await abby(env, 'PUT', `/v2/catalog/product/${p.id}`, body);
+  return r.ok ? { ok: true } : { ok: false, error: said(r, `« ${p.designation} » n’a pas pu être mis à jour`) };
+}
