@@ -527,7 +527,8 @@ export async function sendQuoteMails(env, q) {
  * reply from the workshop's Gmail passed on by the relay): from contact@, answers back into the
  * discussion, the accept button while the quote is open, a reminder of the request below.
  * r: the request with its client (first, last, email); x: { text, files [{ filename, content }],
- * acceptUrl, bookable (the client books its slot from the link: the button says so), bcc, refs
+ * acceptUrl, bookable (the client books its slot from the link: the button says so), slots (the free
+ * slots proposed, [{ date, time, end }]: one button each), bcc, refs
  * (the client's own Message-IDs: the answer joins their conversation) }
  */
 const devisOf = (r) => {
@@ -537,18 +538,40 @@ const devisOf = (r) => {
     return null;
   }
 };
+/** a slot proposed in a quote's e-mail: « Mardi 2 décembre · 8 h – 10 h », a long job « Lundi 7
+ *  décembre · 8 h → mardi 8, 10 h » (s: { date, time, end: 'YYYY-MM-DD HH:MM' }) */
+export function slotText(s) {
+  // (« mardi 1er décembre »)
+  const day = (d, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...o }).format(new Date(`${d}T12:00:00Z`)).replace(/(^|\s)1(?=\s|$)/, '$11er');
+  const h = (t) => String(t).replace(/^0/, '').replace(/:00$/, ' h').replace(':', ' h ');
+  const d = day(s.date, { weekday: 'long', day: 'numeric', month: 'long' });
+  const D = d.charAt(0).toUpperCase() + d.slice(1);
+  const [ed, et] = String(s.end || '').split(' ');
+  if (!et) return `${D} · ${h(s.time)}`;
+  return ed === s.date ? `${D} · ${h(s.time)} – ${h(et)}` : `${D} · ${h(s.time)} → ${day(ed, { weekday: 'long', day: 'numeric' })}, ${h(et)}`;
+}
+/** the link of a slot proposed: the quote's page, that slot chosen (the client still pays to book it) */
+export const slotLink = (acceptUrl, s) => `${acceptUrl}&choix=1&creneau=${s.date}T${s.time}`;
+
 export async function sendToClient(env, r, x) {
   const files = x.files || [];
   const amount = Number(r.amount) > 0 ? money(Number(r.amount)) : '';
+  // the next free slots, proposed by the workshop (27 November 2026): one touch, the deposit, booked
+  const slots = x.acceptUrl && x.bookable ? (x.slots || []).filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s?.date || '') && /^\d{2}:\d{2}$/.test(s?.time || '')).slice(0, 4) : [];
+  const ghost = (href, label) => `<a href="${esc(href)}" style="display:inline-block;border:1px solid #e9cd82;color:#e9cd82;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">${label}</a>`;
   const accept = x.acceptUrl
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px;background:#0b0c0f;border:1px solid #e9cd82;border-radius:14px"><tr><td style="padding:18px 20px">
 <p style="margin:0 0 4px;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.14em">VOTRE DEVIS${amount ? ` · ${esc(amount)}` : ''}</p>
-<p style="margin:0 0 14px;color:#ffffff;font-size:16px;line-height:1.45">${x.bookable ? 'Ce devis vous convient ? Choisissez votre créneau dans notre agenda et réglez l’acompte en ligne : votre rendez-vous est confirmé tout de suite.' : 'Ce devis vous convient ? Un clic suffit : nous vous appelons ensuite pour fixer la date.'}</p>
-<a href="${esc(x.bookable ? `${x.acceptUrl}&choix=1` : x.acceptUrl)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:999px">${x.bookable ? 'J’accepte et je choisis mon créneau' : 'J’accepte ce devis'}</a>${
-        x.bookable
-          ? `<p style="margin:14px 0 6px;color:#b9b3a8;font-size:13px">Vous préférez fixer la date avec nous ?</p><a href="${esc(`${x.acceptUrl}&rappel=1`)}" style="display:inline-block;border:1px solid #e9cd82;color:#e9cd82;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">J’accepte ce devis, rappelez-moi</a>`
-          : ''
-      }</td></tr></table>`
+${
+  slots.length
+    ? `<p style="margin:0 0 14px;color:#ffffff;font-size:16px;line-height:1.45">Ce devis vous convient ? Touchez le créneau qui vous arrange et réglez l’acompte en ligne : votre rendez-vous est confirmé tout de suite.</p>
+<p style="margin:0 0 8px;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.14em">NOS PROCHAINES DISPONIBILITÉS</p>
+${slots.map((s) => `<a href="${esc(slotLink(x.acceptUrl, s))}" style="display:block;margin:0 0 8px;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 16px;border-radius:12px">${esc(slotText(s))}</a>`).join('\n')}
+<p style="margin:14px 0 6px;color:#b9b3a8;font-size:13px">Un autre jour vous arrange mieux ?</p>${ghost(`${x.acceptUrl}&choix=1`, 'Voir toutes nos disponibilités')}
+<p style="margin:14px 0 6px;color:#b9b3a8;font-size:13px">Vous préférez fixer la date avec nous ?</p>${ghost(`${x.acceptUrl}&rappel=1`, 'J’accepte ce devis, rappelez-moi')}`
+    : `<p style="margin:0 0 14px;color:#ffffff;font-size:16px;line-height:1.45">${x.bookable ? 'Ce devis vous convient ? Choisissez votre créneau dans notre agenda et réglez l’acompte en ligne : votre rendez-vous est confirmé tout de suite.' : 'Ce devis vous convient ? Un clic suffit : nous vous appelons ensuite pour fixer la date.'}</p>
+<a href="${esc(x.bookable ? `${x.acceptUrl}&choix=1` : x.acceptUrl)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:999px">${x.bookable ? 'J’accepte et je choisis mon créneau' : 'J’accepte ce devis'}</a>${x.bookable ? `<p style="margin:14px 0 6px;color:#b9b3a8;font-size:13px">Vous préférez fixer la date avec nous ?</p>${ghost(`${x.acceptUrl}&rappel=1`, 'J’accepte ce devis, rappelez-moi')}` : ''}`
+}</td></tr></table>`
     : '';
   const recap = `${dateFr(r.at)} : ${[r.vehicle, r.services].filter(Boolean).join(' · ')}`;
   return send(env, {
@@ -564,7 +587,7 @@ export async function sendToClient(env, r, x) {
 <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#6b6b6b">Une question ? Répondez simplement à cet e-mail, ou appelez le <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${esc(B.phone)}</a>.</p>
 <p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #eee;font-size:12px;line-height:1.5;color:#8a8a8a">Votre demande du ${esc(recap)}</p>`
     ),
-    text: `${unstar(x.text)}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? (x.bookable ? `Ce devis vous convient ? Choisissez votre créneau et réglez l’acompte en ligne : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
+    text: `${unstar(x.text)}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? (slots.length ? `Ce devis vous convient ? Nos prochaines disponibilités (le lien choisit le créneau, l’acompte se règle en ligne) :\n${slots.map((s) => `- ${slotText(s)} : ${slotLink(x.acceptUrl, s)}`).join('\n')}\nUn autre jour : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : x.bookable ? `Ce devis vous convient ? Choisissez votre créneau et réglez l’acompte en ligne : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
     attachments: files.map((f) => ({ filename: f.filename, content: f.content })),
   });
 }

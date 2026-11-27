@@ -61,6 +61,9 @@ export function startQuoteAccept(box) {
   // the e-mail's two buttons: « … je choisis mon créneau » (the slots at once), « … rappelez-moi »
   // (its button shown first; never accepted without a click: a mail scanner opens links)
   const want = q.get('choix') === '1' ? 'slots' : q.get('rappel') === '1' ? 'call' : '';
+  // a slot proposed in the e-mail, touched there (« …&creneau=2026-12-02T08:00 »): chosen on the
+  // calendar at once, still to be paid to be booked
+  const pre = want === 'slots' ? /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(q.get('creneau') || '') : null;
   const $ = (s) => box.querySelector(s);
   const title = $('[data-qa-title]');
   const lead = $('[data-qa-lead]');
@@ -166,11 +169,14 @@ export function startQuoteAccept(box) {
     const timesBox = $('[data-qa-times]');
     let chosen = null;
     let picked = ''; // the day shown under the calendar
-    let month = parisDay().slice(0, 7);
     let monthData = {}; // { 'YYYY-MM-DD': { times, ends } }
     let request = 0;
     const first = parisDay();
     const last = addDays(first, HORIZON);
+    // (the slot of the e-mail: its month first; one gone by, or too far, forgotten)
+    const preDay = pre && pre[1] >= first && pre[1] <= last ? pre[1] : '';
+    let preDone = !preDay;
+    let month = (preDay || first).slice(0, 7);
     wrap.hidden = false;
     wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
     go.textContent = `Payer l’acompte de ${euros(info.deposit)}`;
@@ -241,6 +247,17 @@ export function startQuoteAccept(box) {
       render();
       status.textContent = days.length ? `${days.length} jour${days.length > 1 ? 's' : ''} avec des créneaux libres ce mois-ci. Les jours grisés sont complets ou fermés.` : 'Aucun créneau libre ce mois-ci : voyez le mois suivant, ou appelez-nous.';
       prefetch(m);
+      if (!preDone && m === preDay.slice(0, 7)) {
+        preDone = true;
+        const b = monthData[preDay] ? (showDay(preDay, false), timesBox.querySelector(`.times__btn[data-time="${pre[2]}"]`)) : null;
+        if (b) {
+          b.click();
+          status.textContent = 'Le créneau proposé dans notre e-mail est sélectionné : cochez les conditions et réglez l’acompte pour le réserver. Vous pouvez aussi en choisir un autre.';
+        } else {
+          status.textContent = monthData[preDay] ? 'L’heure proposée dans notre e-mail vient d’être prise : choisissez-en une autre ce jour-là, ou un autre jour.' : 'Le créneau proposé dans notre e-mail n’est plus libre : choisissez un autre jour dans le calendrier.';
+          if (!days.length && m < last.slice(0, 7)) return load(nextMonth(m), true);
+        }
+      }
     };
 
     function render() {
@@ -286,6 +303,7 @@ export function startQuoteAccept(box) {
           const on = chosen?.date === date && chosen?.time === time;
           const b = el('button', `times__btn${on ? ' is-on' : ''}`, spanLabel(date, time, day.ends));
           b.type = 'button';
+          b.dataset.time = time;
           b.setAttribute('aria-pressed', String(on));
           b.addEventListener('click', () => {
             for (const x of list.querySelectorAll('.times__btn')) {
@@ -337,6 +355,6 @@ export function startQuoteAccept(box) {
         msg.textContent = `${err.message} Réessayez, ou appelez-nous.`;
       }
     });
-    load(month, true);
+    load(month, !preDay);
   }
 }

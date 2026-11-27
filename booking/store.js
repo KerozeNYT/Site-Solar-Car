@@ -30,7 +30,7 @@ import { promoSeeds, bannerSeeds } from '../content/promos.js';
 import { business as B, services as SERVICES } from '../content/site.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
 import { giftCard as G, premium as P, tierOf, nextTier, isGiftCode, isPremiumCode, GIFT_PREFIX, PREMIUM_PREFIX, giftTime } from '../content/offers.js';
-import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject } from './mail.js';
+import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject, slotText } from './mail.js';
 import { parseMail, freshText, htmlToText, bytesOf } from './mime.js';
 import { readTable } from './xlsx.js';
 import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './client-import.js';
@@ -1517,13 +1517,20 @@ export class Atelier {
       this.offerSave(r, { label: f.get('offre_label'), amount: r.amount, minutes: f.get('offre_duree'), acompte: f.get('offre_acompte') }, now);
       bookable = true;
     } else if (accept && !bookable && saved?.offer?.unit > 0) bookable = true;
+    // the free slots proposed by the workshop (checked again just before): one button each
+    let slots = [];
     try {
-      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
+      slots = bookable ? JSON.parse(String(f.get('creneaux') || '[]')) : [];
+    } catch {}
+    slots = (Array.isArray(slots) ? slots : []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x?.date || '') && /^\d{2}:\d{2}$/.test(x?.time || '')).slice(0, 4).map((x) => ({ date: x.date, time: x.time, end: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(x.end || '') ? x.end : '' }));
+    try {
+      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, slots, bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
     } catch (err) {
       console.error('[quote] reply', err.message);
       return { ok: false, status: 502, error: 'L’e-mail n’est pas parti : réessayez dans un instant.' };
     }
     this.addMessage(r.id, { at: now, dir: 'out', via: 'atelier', text, files });
+    if (slots.length) this.addMessage(r.id, { at: now + 1, dir: 'note', text: `Créneaux proposés dans l’e-mail : ${slots.map(slotText).join(' ; ')}.` });
     this.run('UPDATE requests SET unread = 0 WHERE id = ?', r.id);
     this.follow(r.id, now);
     return { ok: true };

@@ -27,7 +27,7 @@ Ce que Nicolas attend de ce message :
 
 Les faits viennent seulement des données fournies. N’invente jamais un prix, une durée, une teinte, une marque, une disponibilité ou une promesse. L’atelier ne facture pas de TVA : n’écris jamais « TTC » ni « HT ». Ne cite pas d’autre prix que ceux du devis et l’option éventuellement indiquée dans les données.
 
-Dans tes mots, le message dit : ce que comprend le devis et son prix ; le temps à prévoir à l’atelier ; que le devis est joint et valable un mois ; comment réserver (avec le bouton de réservation : le client choisit son créneau en ligne grâce au bouton sous le message, règle l’acompte à la réservation, et le solde le jour du rendez-vous à l’atelier). Le délai pour prévenir en cas d’empêchement peut être omis s’il alourdit le message.
+Dans tes mots, le message dit : ce que comprend le devis et son prix ; le temps à prévoir à l’atelier ; que le devis est joint et valable un mois ; comment réserver (avec les boutons de réservation : le client choisit son créneau en ligne grâce aux boutons sous le message, règle l’acompte à la réservation, et le solde le jour du rendez-vous à l’atelier). Le délai pour prévenir en cas d’empêchement peut être omis s’il alourdit le message.
 
 Commence par la salutation donnée dans les données, seule sur sa ligne. Termine par une phrase chaleureuse (rester disponible, avoir hâte de s’occuper de sa voiture…), puis « Bien cordialement, » seul sur la dernière ligne. N’écris pas la signature : elle est ajoutée ensuite. Réponds seulement avec le texte du message, en texte brut ; la seule mise en forme permise est **…**.`;
 
@@ -129,6 +129,6 @@ Ce que Nicolas attend de ce message :
 
 Le prix : si une « fourchette » est donnée, donne-la telle quelle et explique simplement de quoi dépend le prix final (le véhicule, l’état, les finitions choisies…), puis que le devis exact suivra. Sans fourchette, ne cite AUCUN prix ni montant. N’invente rien : ni prix, ni durée, ni teinte, ni disponibilité, ni promesse. L’atelier ne facture pas de TVA : jamais « TTC » ni « HT ».
 
-Si des informations manquent pour chiffrer (le modèle exact, l’année, des photos, la teinte souhaitée, l’état…), demande-les simplement, une ou deux au plus. Propose de passer à l’atelier ou d’appeler pour en parler.
+Si « a_demander » est donné, demande exactement ces informations-là, toutes, simplement et dans une phrase naturelle (pas de liste). Sinon, si des informations manquent pour chiffrer (le modèle exact, l’année, des photos, la teinte souhaitée, l’état…), demande-les simplement, une ou deux au plus. Propose de passer à l’atelier ou d’appeler pour en parler.
 
 Commence par la salutation donnée dans les données, seule sur sa ligne. Termine par une phrase chaleureuse, puis « Bien cordialement, » seul sur la dernière ligne. N’écris pas la signature : elle est ajoutée ensuite. Réponds seulement avec le texte du message, en texte brut ; la seule mise en forme permise est **…**.`;

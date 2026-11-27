@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 27 novembre 2026 — Devis : deux chemins, et des rendez-vous proposés dans l'e-mail
+
+- Une demande s'ouvre sur deux choix : « Il me manque des infos » (un message sans devis, avec les questions cochées : modèle, photos, vitres, teinte, état, disponibilités) ou « Je fais le devis ».
+- Éditeur de devis : « Rendez-vous proposés dans l'e-mail », les prochains créneaux libres pour la durée du devis, trois cochés d'avance, quatre au plus ; vérifiés encore à l'envoi.
+- E-mail du devis : un bouton par créneau ; le client le touche, le créneau est choisi sur la page du devis, il paie l'acompte et c'est réservé. Puis « Voir toutes nos disponibilités » et « rappelez-moi ». Aperçu et relance aussi.
+
 ## 26 novembre 2026 — Tesla Model 3 : la lunette entière prend la journée
 
 - Forfait 1 (lunette jusqu’à la teinte d’origine), arrière ou complet : un créneau de 2 h, comme les autres véhicules.

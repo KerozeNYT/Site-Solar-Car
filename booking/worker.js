@@ -144,6 +144,15 @@ const endsOf = (day, minutes, rules) =>
     })
   );
 
+/** the free slots of a quote of `minutes`, as the client books them from its e-mail (the site's
+ *  rules: its notice, a whole day from 8 h), `days` days from `from`: [{ date, times, ends }] —
+ *  what the quote editor proposes in the e-mail (27 November 2026) */
+export async function quoteFreeSlots(env, from, days, minutes, now) {
+  const m = Math.max(15, Number(minutes) || 60);
+  const rules = quoteRules(m);
+  return (await slotsFor(env, from, Math.max(1, Math.min(42, days)), m, now, rules)).map((d) => ({ ...d, ends: endsOf(d, m, rules) }));
+}
+
 /** slots held by a payment that never came (missed webhook): freed, or confirmed if paid */
 async function releaseStaleHolds(env, fromMs, toMs, now) {
   const held = await heldEvents(env, env.CALENDAR_WRITE, fromMs, toMs).catch(() => []);

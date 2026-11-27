@@ -1142,7 +1142,7 @@ test('the client got it wrong: « Refaire le devis » opens a blank one (new num
 
 test('a quote written in the space: the catalogue prices, a discount, its PDF, sent to the client with « J’accepte ce devis »; from a client card too', async () => {
   const q = await ask({ firstName: 'Sarah', lastName: 'Lemoine', email: 'sarah@example.com', phone: '0698700099' });
-  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Rédiger le devis/);
+  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Je fais le devis/);
   const editor = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
   assert.match(editor, /<option value="vt-full-berline">Vitres teintées — Complet · Berline — 320\s€<\/option>/);
   assert.doesNotMatch(editor, /Dites-moi lequel/);
@@ -1156,6 +1156,19 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   const draft = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
   assert.deepEqual(draft.lines.map((l) => [l.label, l.qty, l.unit]), [['Vitres teintées — Complet', 1, 320], ['Déchromage des baguettes', 1, 80]]);
   assert.match(draft.number, /^D-\d{6}-\d{4}$/);
+  // « Rendez-vous proposés »: the next free slots for its length, the first three ticked (one a day)
+  const picker = async (extra = []) => (await go(`/atelier/devis/${q.id}/creneaux`, { method: 'POST', form: form('garder', extra) })).json();
+  const ticks = (html) => [...html.matchAll(/value="(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})" checked/g)].map((x) => x[1]);
+  const pick = await picker();
+  assert.ok(pick.ok);
+  assert.equal(ticks(pick.html).length, 3);
+  assert.equal(new Set(ticks(pick.html).map((x) => x.slice(0, 10))).size, 3);
+  assert.match(pick.html, /name="creneaux_vus" value="1"/);
+  // one unticked: the two others saved with the quote, ticked again when the page opens
+  const two = ticks(pick.html).slice(0, 2);
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('garder', [['creneaux_vus', '1'], ['slots_min', String(pick.minutes)], ...two.map((x) => ['creneau', x])]) });
+  assert.deepEqual(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).slots, two);
+  assert.deepEqual(ticks((await picker()).html), two);
   // its PDF
   const pdf = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('pdf') });
   assert.equal(pdf.headers.get('content-type'), 'application/pdf');
@@ -1168,7 +1181,9 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.match(preview, /Rien n’est encore parti/);
   assert.match(preview, /À sarah@example\.com/);
   assert.match(preview, /<p>Bonjour Sarah,<\/p><p>Voici votre devis\./);
-  assert.match(preview, /J’accepte et je choisis mon créneau/);
+  assert.match(preview, /Nos prochaines disponibilités/);
+  assert.equal(preview.match(/mailprev__btn--slot/g).length, 2);
+  assert.match(preview, /Voir toutes nos disponibilités/);
   assert.match(preview, /<b>Vitres teintées — Complet<\/b>/);
   assert.match(preview, /TOTAL NET<\/span><b>360\s€<\/b>/);
   assert.match(preview, /name="action" value="confirmer"/);
@@ -1183,7 +1198,13 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.ok(m);
   assert.equal(m.attachments[0].filename, `Devis ${draft.number} - SOLAR CAR 37.pdf`);
   assert.equal(Buffer.from(m.attachments[0].content, 'base64').slice(0, 5).toString(), '%PDF-');
-  assert.match(m.html, /J’accepte et je choisis mon créneau/);
+  // the two slots ticked, one button each (the quote's page, that slot chosen), then any other day
+  for (const x of two) assert.match(m.html, new RegExp(`&amp;choix=1&amp;creneau=${x}"`));
+  assert.equal(m.html.match(/&amp;creneau=/g).length, 2);
+  assert.match(m.html, /Voir toutes nos disponibilités/);
+  assert.match(m.text, /Nos prochaines disponibilités/);
+  assert.match(where(sent).searchParams.get('ok'), /avec 2 créneaux proposés/);
+  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Créneaux proposés dans l’e-mail : /);
   assert.match(m.html, /Voici votre devis\./);
   const after = sql('SELECT status, amount, devis FROM requests WHERE id = ?', q.id)[0];
   assert.deepEqual([after.status, after.amount], ['envoye', 360]);
@@ -1947,7 +1968,10 @@ test('the quote editor: one line, more on demand, « Qté »; the length worked 
   mails.length = 0;
   const e = await (await go(`/atelier/devis/${id}/apercu-email`)).text();
   assert.match(e, /rien n’a été envoyé/);
-  assert.match(e, /J’accepte et je choisis mon créneau/);
+  // (the next free slots proposed, one button each; another day, or a call back)
+  assert.match(e, /NOS PROCHAINES DISPONIBILITÉS/);
+  assert.match(e, /&amp;choix=1&amp;creneau=\d{4}-\d{2}-\d{2}T08:00"/);
+  assert.match(e, /Voir toutes nos disponibilités/);
   assert.match(e, /J’accepte ce devis, rappelez-moi/);
   assert.equal(mails.length, 0);
 });
@@ -2046,11 +2070,10 @@ test('a request opens on its quote, written from it: the car’s category, the w
   const m2 = await live([['l_label', 'Covering du toit'], ['l_qty', '1'], ['l_unit', '']]);
   assert.match(m2, /[Uu]n acompte de 30\s% est demandé/);
   assert.doesNotMatch(m2, /\b0\s€/);
-  // the discussion, before any quote: the answer first (no price needed), the quote when the price is sure
+  // the discussion, before any quote: the two ways side by side (a plain answer, or the quote)
   const qp = await (await go(`/atelier/devis/${q.id}`)).text();
-  assert.match(qp, /Faire le devis/);
+  assert.match(qp, /Il me manque des infos[^]*Je fais le devis/);
   assert.match(qp, /Répondre à Philippe/);
-  assert.ok(qp.indexOf('Répondre à Philippe') < qp.indexOf('Faire le devis'));
   await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'garder'], ['marque', 'Mini'], ['modele', 'Countryman'], ['annee', '2019'], ['l_preset', 'vt-rear-citadine'], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_qty', '1'], ['l_unit', '220']] });
   assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).vehicle, 'Mini Countryman (2019)');
 });
@@ -2089,7 +2112,7 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   const m = mails.find((x) => x.to[0] === 'paul.relance@example.com');
   assert.match(m.text, /Le devis est à nouveau joint à ce message/);
   assert.equal(m.attachments.length, 1);
-  assert.match(m.html, /J’accepte et je choisis mon créneau/);
+  assert.match(m.html, /NOS PROCHAINES DISPONIBILITÉS[^]*&amp;creneau=[^]*Voir toutes nos disponibilités/);
   assert.ok(!(await db(env, 'quotes/list', { status: 'envoye', now: Date.now() })).quotes.find((x) => x.id === q.id).remind);
 });
 

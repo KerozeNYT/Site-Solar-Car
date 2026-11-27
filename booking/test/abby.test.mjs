@@ -449,8 +449,9 @@ test('a request answered before any quote: the discussion opens on « Répondre 
   sql("INSERT INTO requests (client_id, at, services, vehicle, message, status, status_at, token, subject) VALUES (?, ?, 'Covering', 'Audi A3 (2019)', 'Bonjour, un covering complet noir mat ?', 'nouveau', ?, 'tokrep', 'Devis')", cid, Date.now(), Date.now());
   const id = env.ATELIER.db.prepare('SELECT id FROM requests WHERE client_id = ?').get(cid).id;
   let p = await (await go(`/atelier/devis/${id}`)).text();
-  // the answer first, then the quote
-  assert.ok(p.indexOf('id="repondre"') > 0 && p.indexOf('id="repondre"') < p.indexOf('Rédiger le devis'));
+  // the two ways first (a plain answer, or the quote), then the answer
+  assert.match(p, /<a class="qpath__opt" href="#repondre" data-qpath-reply>[^]*Il me manque des infos[^]*href="\/atelier\/devis\/\d+\/rediger"[^]*Je fais le devis/);
+  assert.ok(p.indexOf('Je fais le devis') < p.indexOf('id="repondre"'));
   assert.match(p, /pas besoin de devis pour répondre/);
   assert.match(p, /Bonjour Léo,\n\nMerci pour votre message et votre demande concernant votre Audi A3\.\n\nPour vous faire un devis précis/);
   assert.match(p, /<input type="checkbox" name="accepter" value="1"> Ajouter le bouton/);
@@ -463,6 +464,11 @@ test('a request answered before any quote: the discussion opens on « Répondre 
     assert.match(flash(r, 'ok'), /Réponse préparée/);
     p = await (await go(`/atelier/devis/${id}`)).text();
     assert.match(p.replace(/ | /g, ' '), /comptez \*\*entre 900 € et 1 400 €\*\*, selon le véhicule/);
+    // what he needs to price it, ticked: asked for in the answer
+    assert.match(p, /name="manque" value="photos"/);
+    await go(`/atelier/devis/${id}/reponse-redigee`, { method: 'POST', form: [['manque', 'photos'], ['manque', 'teinte']] });
+    p = await (await go(`/atelier/devis/${id}`)).text();
+    assert.match(p, /Pour vous faire un devis précis, pourriez-vous nous indiquer quelques photos du véhicule et la teinte souhaitée/);
     // sent: the draft cleared, no « J’accepte » button in the e-mail
     const n = mails.length;
     const f = new FormData();

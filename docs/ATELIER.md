@@ -270,6 +270,30 @@ Pages → solarcar37-reservation → Settings → Variables and Secrets → Add 
 crée sur console.anthropic.com (API Keys), avec un peu de crédit. Coût : quelques centimes par
 message. Les données envoyées : le prénom, le nom, la voiture, le message du client et le devis.
 
+## Devis : deux chemins, et des rendez-vous proposés (27 novembre 2026)
+
+Une demande sans devis envoyé s'ouvre sur deux choix, côte à côte :
+
+- **« Il me manque des infos »** : un simple message, sans devis. Fourchette de prix facultative,
+  et des cases pour ce qu'il faut demander (modèle exact et année, photos, vitres à teinter, teinte,
+  état actuel, disponibilités) ; « Rédiger la réponse pour moi » écrit la réponse avec ces
+  questions-là (Claude, sinon le modèle de l'atelier). Rien n'est chiffré sans fourchette.
+- **« Je fais le devis »** : l'éditeur, prérempli.
+
+Dans l'éditeur, la carte **« Rendez-vous proposés dans l'e-mail »** montre les prochains créneaux
+libres pour le temps de travail du devis, avec les règles de la réservation en ligne (préavis,
+journée entière à 8 h) : trois sont cochés d'avance (un par jour, matin et après-midi en
+alternance), quatre au plus. Ils suivent les changements de prestations et de durée. À l'envoi,
+ils sont vérifiés encore (un créneau pris entre-temps est retiré ; s'ils sont tous pris, les
+premiers libres les remplacent). Décocher tout : aucun créneau proposé.
+
+Dans l'e-mail, un bouton par créneau (« Mercredi 2 décembre · 8 h – 10 h »), puis « Voir toutes
+nos disponibilités » et « J'accepte ce devis, rappelez-moi ». Le bouton ouvre la page du devis sur
+le site avec ce créneau déjà choisi (`&creneau=AAAA-MM-JJTHH:MM`) : le client coche les conditions
+et paie l'acompte, le rendez-vous est réservé. Pris entre-temps : la page le dit et montre le
+calendrier. La discussion note les créneaux proposés. La relance (J+7) propose les prochains
+créneaux libres du moment.
+
 ## Gmail dans l'espace (onglet Devis)
 
 « Connecter Gmail » (onglet Devis) relie le Gmail de l'atelier : les réponses écrites **depuis
