@@ -109,7 +109,12 @@ export function startQuoteAccept(box) {
         for (const l of info.lines) {
           const li = el('li');
           const what = el('span', null, `${l.qty > 1 ? `${String(l.qty).replace('.', ',')} × ` : ''}${l.label}`);
-          if (l.detail) what.append(el('small', null, l.detail));
+          // (a window tint's words: one line each, as on the quote)
+          if (l.detail) {
+            const sm = el('small', null, l.detail);
+            sm.style.whiteSpace = 'pre-line';
+            what.append(sm);
+          }
           li.append(what, el('strong', null, euros(Math.round(l.qty * l.unit * 100) / 100)));
           items.append(li);
         }
