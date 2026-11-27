@@ -1182,6 +1182,8 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.match(preview, /À sarah@example\.com/);
   assert.match(preview, /<p>Bonjour Sarah,<\/p><p>Voici votre devis\./);
   assert.match(preview, /Nos prochaines disponibilités/);
+  // (the shades of the tint left to fill: said before it leaves)
+  assert.match(preview, /Teintes non précisées sur « Vitres teintées — Complet » : le client lira « … % »/);
   assert.equal(preview.match(/mailprev__btn--slot/g).length, 2);
   assert.match(preview, /Choisir mon créneau dans l’agenda/);
   assert.match(preview, /<b>Vitres teintées — Complet<\/b>/);

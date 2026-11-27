@@ -1783,8 +1783,11 @@ async function devisPreview(env, url, id, now) {
   const mail = r.email
     ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${String(d.message || '').split(/\n{2,}/).map((p) => `<p>${rich(p, [r.vehicle, d.vehicle])}</p>`).join('')}<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p>${buttons}</div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${r.id}/apercu-email" target="_blank" rel="noopener">${ico('mail')} Voir l’e-mail exact</a></p></section>`
     : `<p class="msg msg--warn">Ce client n’a pas d’adresse e-mail : imprimez le PDF, ou ajoutez son e-mail sur sa fiche.</p>`;
+  // the shades of a window tint left to fill (« … % »): said before it leaves
+  const unset = d.lines.filter((l) => /…\s?%/.test(l.detail || ''));
+  const shadesWarn = unset.length ? `<p class="msg msg--warn">${ico('bell')} Teintes non précisées sur ${unset.map((l) => `« ${esc(l.label)} »`).join(', ')} : le client lira « … % ». <a href="/atelier/devis/${id}/rediger">Modifier le détail</a> si vous les connaissez, sinon c’est à choisir avec lui.</p>` : '';
   const body = `<a class="crumb" href="/atelier/devis/${id}/rediger">${ico('back')} Modifier le devis</a>
-<h1>Aperçu du <em>devis</em></h1>
+<h1>Aperçu du <em>devis</em></h1>${shadesWarn}
 <p class="lead">${r.email ? `Voici exactement ce que ${esc(r.first || 'votre client')} va recevoir. Rien n’est encore parti.` : 'Le devis tel qu’il sera imprimé.'}</p>
 ${mail}${abbyPaper || paper}
 <form class="card devsend" method="post" action="/atelier/devis/${id}/rediger"><input type="hidden" name="action" value="confirmer">
