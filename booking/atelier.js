@@ -25,7 +25,7 @@ import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, wi
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview } from './worker.js';
-import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS } from './rdv-docs.js';
+import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
 import { business as B } from '../content/site.js';
@@ -689,7 +689,7 @@ export async function atelier(req, env, url, now) {
     return back('/atelier', { ok: 'Objectif du mois enregistré.' });
   }
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
-  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|envoyer|facture|facture\/brouillon|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
+  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
   if (rd) return rdvDay(req, rd[2].startsWith('facture') ? await withKeys(env) : env, url, rd[1], rd[2], now);
   const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer|\/google)?$/);
   if (rf && req.method === 'GET' && !rf[3]) {
@@ -2723,7 +2723,30 @@ async function appointments(env, url, now) {
   const shownLinks = links.links.filter((l) => l.status === 'attente' || now - l.created < 14 * DAY);
   const linkRow = (l) => `<tr><td><a href="/atelier/rdv/lien/${l.id}"><b>${esc(name(l))}</b></a><small>${esc([l.vehicle, takenLow(l.canal)].filter(Boolean).join(' · '))}</small></td><td class="hide-s">${l.date ? `<b>${esc(dayLabel(l.date))}</b><small>${esc(hour(l.time))}</small>` : ''}</td><td>${linkTag(l.status === 'attente' && l.expires < now ? 'expire' : l.status, l.mode)}${l.status === 'attente' ? `<small>expire <time data-until="${l.expires}">bientôt</time></small>` : ''}</td><td class="n">${eur(l.total)}${l.mode !== 'none' ? `<small>${l.mode === 'full' ? 'totalité' : l.mode === 'tpe' ? 'acompte TPE' : 'acompte'} ${eur(l.due)}</small>` : '<small>sur place</small>'}</td></tr>`;
   const linksHtml = shownLinks.length ? `<section class="card"><h2>${ico('send')} Pris à l’atelier</h2><table><tbody>${shownLinks.map(linkRow).join('')}</tbody></table></section>` : '';
+  // « Dernier rendez-vous » (27 November 2026): the last appointment begun (today's already started,
+  // else the latest past one), found at once, with where it stands (stage, paid, invoice); the two
+  // before it under it
+  const clock = paris(now).time;
+  const lastOnes = [...soon.bookings.filter((b) => b.date === today && b.time <= clock), ...past.bookings].filter((b) => !b.cancelled).slice(0, 3);
+  const lastHtml = lastOnes.length
+    ? (() => {
+        const [b, ...before] = lastOnes;
+        const items = itemsOf(b);
+        const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
+        const inv = jsonOf(b.invoice, null);
+        const tags = [
+          b.stage ? `<span class="tag tag--${b.stage === 'rendu' ? 'ok' : 'gold'}">${esc(STAGE_LABEL[b.stage] || b.stage)}</span>` : '',
+          due > 0 ? `<span class="tag tag--gold">reste ${eur(due)}</span>` : '<span class="tag tag--ok">tout réglé</span>',
+          inv?.number ? `<span class="tag tag--ok">facture ${esc(inv.number)}</span>` : `<span class="tag tag--off">${inv ? 'facture en brouillon' : 'pas encore facturé'}</span>`,
+        ].join(' ');
+        const href = bookingHref(b.session);
+        return `<section class="card lastrdv"><h2>${ico('clock')} Dernier rendez-vous</h2><a class="lastrdv__main" href="${href}"><span class="avatar" aria-hidden="true">${esc(initials(b))}</span><span><b>${esc(name(b))}</b><span class="dim">${esc([b.vehicle, `${cap(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${hour(b.time)}`].filter(Boolean).join(' · '))}</span><span class="dim">${esc(items.map((i) => i.label).join(' + '))} · ${eur(b.total)}</span><span class="lastrdv__tags">${tags}</span></span></a>
+<div class="btns" style="margin:12px 0 0"><a class="btn small" href="${href}">${ico('cal')} Ouvrir le rendez-vous</a><a class="btn ghost small" href="${href}/facture">${ico('doc')} ${inv?.number ? 'Voir la facture' : 'Faire la facture'}</a></div>
+${before.length ? `<p class="dim lastrdv__before">Juste avant : ${before.map((x) => `<a href="${bookingHref(x.session)}">${esc(name(x))}</a> (${esc(dayLabel(x.date, { day: 'numeric', month: 'short' }))})`).join(' · ')}</p>` : ''}</section>`;
+      })()
+    : '';
   const body = `<div class="qhead"><h1>Rendez-<em>vous</em></h1><a class="btn right" href="/atelier/rdv/nouveau">${ico('plus')} Nouveau RDV</a></div><p class="lead">Les RDV de l’agenda et ceux pris à l’atelier. Pour en ajouter un : « Nouveau RDV ».</p>
+${lastHtml}
 ${linksHtml}
 <section class="card"><h2>À venir</h2>${nextHtml}</section>
 ${gone.length ? `<section class="card"><h2>Retirés de l’agenda</h2><p class="dim">Réservés et payés en ligne, mais supprimés de l’agenda : pensez au remboursement dans Stripe si le client a annulé.</p><table><tbody>${gone.map(pastRow).join('')}</tbody></table></section>` : ''}
@@ -3868,10 +3891,37 @@ ${b.stage === 'rendu' || b.date < paris(now).date ? `<section class="card"><h2>$
 // « Envoyer au client » (the e-mail seen first).
 const PAY_METHOD = { especes: 'cash', tpe: 'credit_card', virement: 'transfer', cheque: 'cheque', stripe: 'credit_card' };
 /** what the invoice of an appointment says: its lines, discount, total, the payments received */
+/** the shades fitted, from the tint certificate: « Teintes posées : Vitres arrière 5 % · Lunette arrière 5 % · Vitres avant 70 % » */
+function tintsFitted(b) {
+  const cert = jsonOf(b.cert, null);
+  const sh = cert?.shades || {};
+  const parts = [];
+  for (const [, label, keys] of GROUPS) {
+    const vals = [...new Set(keys.map((k) => sh[k]).filter(Boolean))];
+    if (vals.length) parts.push(`${label} ${vals.map((v) => (keys[0] === 'pare_brise' ? shadeText('pare_brise', v, cert.iris) : `${v} %`)).join(' / ')}`);
+  }
+  return parts.length ? `Teintes posées : ${parts.join(' · ')}` : '';
+}
+/** the tinted lights fitted, from their certificate: « Feux arrière Fumé 80 % » */
+function lightsFitted(b) {
+  const cert = jsonOf(b.cert_feux, null);
+  const parts = LIGHT_PLACES.filter(([k]) => cert?.places?.[k]).map(([k, label]) => `${label} ${LIGHT_SHADES[cert.places[k]] || ''}`.trim());
+  return parts.join(' · ');
+}
 function invoiceOf(b) {
   const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
   const items = itemsOf(b);
-  const lines = items.map((i) => ({ label: i.label, detail: i.detail || '', qty: 1, unit: r2(i.price) }));
+  const ed = jsonOf(b.invoice, null)?.edits || null;
+  const tints = tintsFitted(b);
+  const lit = lightsFitted(b);
+  // the words of each line: as changed here, else the appointment's, with the shades fitted (the
+  // certificates) added to the windows and lights; the prices are always the appointment's
+  const lines = items.map((i, n) => {
+    const e = ed?.lines?.length === items.length ? ed.lines[n] : null;
+    const isTint = /vitres?\b|pare-brise|lunette|custode|3\/4 arri/i.test(i.label) && !/detailing|nettoyage/i.test(i.label);
+    const add = isTint ? tints : /feux/i.test(i.label) ? lit : '';
+    return { label: e?.label || i.label, detail: e ? e.detail : [i.detail || '', add].filter(Boolean).join(' · '), qty: 1, unit: r2(i.price) };
+  });
   const gross = r2(lines.reduce((a, l) => a + l.unit, 0));
   const discount = r2(b.discount);
   const total = r2(b.total);
@@ -3901,15 +3951,16 @@ function invoiceOf(b) {
   if (out.length > 1 && Math.abs(paid - total) < 0.01) out[out.length - 1].label = out[out.length - 1].label.replace(/^Réglé/, 'Solde réglé');
   const day = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms)) : '');
   const plate = b.plate ? ` (${b.plate})` : '';
-  const header = [b.vehicle ? `Véhicule : ${b.vehicle}${plate}` : '', b.date ? `Prestation réalisée le ${day(zonedToUtcAt(b.date, b.time || '12:00'))} à l’atelier, ${B.address.street}, ${B.address.postalCode} ${B.address.city}` : ''].filter(Boolean).join('\n');
+  const header = ed?.header != null ? ed.header : [b.vehicle ? `Véhicule : ${b.vehicle}${plate}` : '', b.date ? `Prestation réalisée le ${day(zonedToUtcAt(b.date, b.time || '12:00'))} à l’atelier, ${B.address.street}, ${B.address.postalCode} ${B.address.city}` : ''].filter(Boolean).join('\n');
   const footer = [
+    ed?.note || '',
     discount > 0 ? `Remise de ${eur(discount)}${b.code ? ` (code ${b.code})` : ''} déduite du total.` : '',
     ...out.map((p) => `${p.label}${p.at ? ` le ${day(p.at)}` : ''} : ${eur(p.amount)}.`),
     paid >= total - 0.004 && total > 0 ? `Facture acquittée : ${eur(total)} réglés.` : paid > 0 ? `Déjà réglé : ${eur(paid)} · reste à régler : ${eur(r2(total - paid))}.` : '',
   ].filter(Boolean).join('\n');
   const methods = [...new Set(out.map((p) => p.method))];
-  const key = JSON.stringify([lines, discount, total, out.map((p) => [p.amount, p.method])]);
-  return { lines, gross, discount, total, payments: out, paid, due: r2(Math.max(0, total - paid)), header, footer, methods, key };
+  const key = JSON.stringify([lines, discount, total, out.map((p) => [p.amount, p.method]), header, footer]);
+  return { lines, gross, discount, total, payments: out, paid, due: r2(Math.max(0, total - paid)), header, footer, note: ed?.note || '', edited: !!ed, methods, key };
 }
 /** the invoice of an appointment, on its page: to prepare, a draft, or made (its number) */
 function invoiceCard(b) {
@@ -3917,8 +3968,8 @@ function invoiceCard(b) {
   const inv = jsonOf(b.invoice, null);
   const done = inv?.number;
   return `<section class="card" id="facture"><h2>${ico('doc')} Facture</h2>${
-    !inv
-      ? `<p class="dim" style="margin:-6px 0 12px">Faite dans Abby, avec les lignes du rendez-vous (celles du devis convenu), la remise, l’acompte et chaque paiement reçu.</p><a class="btn small" href="${href}/facture">${ico('doc')} Préparer la facture</a>`
+    !inv?.id
+      ? `<p class="dim" style="margin:-6px 0 12px">Faite dans Abby, avec les lignes du rendez-vous (celles du devis convenu), la remise, l’acompte et chaque paiement reçu.</p><a class="btn small" href="${href}/facture">${ico('doc')} ${inv ? 'Reprendre la facture' : 'Préparer la facture'}</a>`
       : !done
         ? `<p class="dim" style="margin:-6px 0 12px">Brouillon dans Abby, pas encore numéroté ni envoyé.</p><a class="btn small" href="${href}/facture">${ico('check')} Voir et valider</a>`
         : `<p style="margin:-6px 0 12px"><b>Facture n° ${esc(inv.number)}</b> · ${eur(inv.total || 0)}${inv.paid ? ' · <span class="ok">acquittée</span>' : ''}${inv.sentAt ? ` · envoyée le ${esc(dateOf(inv.sentAt))}` : ''}</p><div class="btns"><a class="btn ghost small" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('download')} PDF</a><a class="btn small" href="${href}/facture">${ico('send')} ${inv.sentAt ? 'Renvoyer' : 'Envoyer'} au client</a></div>`
@@ -3930,22 +3981,30 @@ async function invoicePage(env, url, b, now) {
   const inv = jsonOf(b.invoice, null);
   const x = invoiceOf(b);
   const on = !!env.ABBY_API_KEY;
-  const changed = inv && !inv.number && inv.key !== x.key;
-  const rows = x.lines.map((l) => `<li><span>${esc(l.label)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}</span><b>${eur(l.unit)}</b></li>`).join('');
+  const changed = !!inv?.id && !inv.number && inv.key !== x.key;
+  const editable = !inv?.number && on && x.lines.length;
+  // (not made yet: each line's words, the head and a note to change; the prices are the appointment's)
+  const rows = editable
+    ? x.lines.map((l, n) => `<li class="invline"><div class="invline__f"><label for="il-${n}">Ligne ${n + 1}</label><input id="il-${n}" name="l_label" value="${esc(l.label)}" required maxlength="250" data-noemoji><textarea name="l_detail" aria-label="Description de la ligne ${n + 1}" data-noemoji placeholder="Description (facultatif) : teintes, finition, détail…" maxlength="1000">${esc(l.detail)}</textarea></div><b>${eur(l.unit)}</b></li>`).join('')
+    : x.lines.map((l) => `<li><span>${esc(l.label)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}</span><b>${eur(l.unit)}</b></li>`).join('');
   const payRows = x.payments.map((p) => `<div class="recap__due"><span>${esc(p.label)}${p.at ? ` <small>le ${esc(dateOf(p.at))}</small>` : ''}</span><b>${eur(p.amount)}</b></div>`).join('');
-  const what = `<section class="card"><h2>${ico('doc')} Ce qui est facturé</h2><p class="dim" style="margin:-6px 0 12px">${esc([name(b), b.email, b.vehicle && `${b.vehicle}${b.plate ? ` (${b.plate})` : ''}`, dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' })].filter(Boolean).join(' · '))}</p>
-<ul class="recap">${rows || '<li><span class="dim">Aucune prestation sur ce rendez-vous.</span></li>'}</ul>
+  const what = `${editable ? `<form class="card" method="post" action="${href}/facture/modifier" id="facture-texte">` : '<section class="card">'}<h2>${ico('doc')} Ce qui est facturé</h2><p class="dim" style="margin:-6px 0 12px">${esc([name(b), b.email, b.vehicle && `${b.vehicle}${b.plate ? ` (${b.plate})` : ''}`, dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' })].filter(Boolean).join(' · '))}</p>
+${editable ? `<label for="i-head">En tête de la facture</label><textarea id="i-head" name="entete" data-noemoji maxlength="1000" style="min-height:104px">${esc(x.header)}</textarea>` : ''}
+<ul class="recap${editable ? ' recap--inv' : ''}">${rows || '<li><span class="dim">Aucune prestation sur ce rendez-vous.</span></li>'}</ul>
 ${x.discount ? `<div class="recap__due"><span>Remise${b.code ? ` <small>code ${esc(b.code)}</small>` : ''}</span><b>−${eur(x.discount)}</b></div>` : ''}
 <div class="recap__tot"><span>Total</span><b>${eur(x.total)}</b></div>${payRows}
 <div class="recap__tot recap__left"><span>${x.due > 0 ? 'Reste à régler' : 'Facture acquittée'}</span><b>${eur(x.due)}</b></div>
-<p class="hint">Pas de TVA (TVA non applicable, art. 293 B du CGI). Au pied de la facture : ${esc(x.footer.replace(/\n/g, ' · '))}</p></section>`;
+${editable ? `<label for="i-note">Mention en plus, au pied de la facture (facultatif)</label><textarea id="i-note" name="mention" data-noemoji maxlength="1000" style="min-height:60px" placeholder="ex. Garantie à vie sur le film et la pose.">${esc(x.note)}</textarea>
+<p class="hint">Les prix, la remise et les paiements viennent du rendez-vous : pour les changer, ajoutez ou retirez une prestation sur sa fiche.</p>
+<div class="btns"><button class="ghost">${ico('check')} Enregistrer le texte</button>${x.edited ? `<button class="ghost" name="reset" value="1" data-confirm="Revenir au texte du rendez-vous ?">Revenir au texte du rendez-vous</button>` : ''}<button formaction="${href}/facture/brouillon">${ico('doc')} ${inv?.id ? 'Mettre à jour le brouillon' : 'Créer le brouillon dans Abby'}</button></div>` : ''}
+<p class="hint">Pas de TVA (TVA non applicable, art. 293 B du CGI). Au pied de la facture : ${esc(x.footer.replace(/\n/g, ' · '))}</p>${editable ? '</form>' : '</section>'}`;
   let act;
   if (!on) act = `<section class="card"><p class="msg msg--err">Abby n’est pas branché : collez sa clé dans <a href="/atelier/connexions">Connexions</a>.</p></section>`;
   else if (!x.lines.length) act = '<section class="card"><p class="msg msg--err">Ajoutez d’abord les prestations du rendez-vous.</p></section>';
-  else if (!inv)
-    act = `<form class="card" method="post" action="${href}/facture/brouillon"><h2>${ico('doc')} 1. Le brouillon dans Abby</h2><p class="dim" style="margin:-6px 0 12px">Le client est retrouvé dans Abby (ou créé), la facture y est écrite en brouillon : rien n’est numéroté ni envoyé. Vous la voyez ensuite telle qu’Abby la présente.</p><button>${ico('doc')} Créer le brouillon dans Abby</button></form>`;
+  else if (!inv?.id)
+    act = `<section class="card"><h2>${ico('doc')} 1. Le brouillon dans Abby</h2><p class="dim" style="margin:-6px 0 12px">Ajustez le texte si besoin (les teintes posées, une finition…), puis « Créer le brouillon dans Abby » : le client est retrouvé dans Abby (ou créé), la facture y est écrite en brouillon. Rien n’est numéroté ni envoyé ; vous la voyez ensuite telle qu’Abby la présente.</p></section>`;
   else if (!inv.number)
-    act = `<section class="card"><h2>${ico('check')} 2. Vérifier, puis valider</h2>${changed ? `<p class="msg msg--warn">Le rendez-vous a changé depuis le brouillon : mettez-le à jour avant de valider.</p>` : ''}<div class="btns"><a class="btn ghost" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('doc')} Voir le brouillon (PDF Abby)</a><form method="post" action="${href}/facture/brouillon" class="inline"><button class="ghost">${ico('bolt')} Mettre à jour le brouillon</button></form></div>
+    act = `<section class="card"><h2>${ico('check')} 2. Vérifier, puis valider</h2>${changed ? `<p class="msg msg--warn">Le rendez-vous a changé depuis le brouillon : mettez-le à jour avant de valider.</p>` : ''}<div class="btns"><a class="btn ghost" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('doc')} Voir le brouillon (PDF Abby)</a>${changed ? `<button class="ghost" form="facture-texte" formaction="${href}/facture/brouillon">${ico('bolt')} Mettre à jour le brouillon</button>` : ''}</div>
 ${changed ? '' : `<form method="post" action="${href}/facture/valider" style="margin-top:14px"><div class="checks"><label><input type="checkbox" name="paiements" value="1"${x.paid > 0 ? ' checked' : ' disabled'}> Noter dans Abby les paiements reçus (${eur(x.paid)})${x.due > 0 ? '' : ' : la facture sera acquittée'}</label></div><button data-confirm="Valider la facture ? Abby lui donne son numéro définitif : elle ne pourra plus être modifiée, seulement annulée par un avoir.">${ico('check')} Valider la facture (numéro définitif)</button><p class="hint">Rien n’est envoyé au client à cette étape.</p></form>`}</section>`;
   else {
     const { to, mail } = docMail(b, 'facture', null);
@@ -3965,6 +4024,23 @@ async function invoiceStep(env, b, what, f, now) {
   const inv = jsonOf(b.invoice, null);
   const x = invoiceOf(b);
   const save = (v) => db(env, 'booking/invoice', { session: b.session, invoice: v });
+  // the text changed here (each line's words, the head, a note), kept before the draft
+  const readEdits = () => {
+    const labels = f.getAll('l_label').map((v) => String(v).trim().slice(0, 250));
+    const details = f.getAll('l_detail').map((v) => String(v).replace(/\r\n?/g, '\n').trim().slice(0, 1000));
+    if (labels.length !== x.lines.length) return null;
+    return { lines: labels.map((label, n) => ({ label: label || x.lines[n].label, detail: details[n] ?? '' })), header: String(f.get('entete') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1000), note: String(f.get('mention') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1000) };
+  };
+  if (what === 'facture/modifier' || (what === 'facture/brouillon' && f?.has('l_label'))) {
+    if (inv?.number) return back(`${href}/facture`, { err: 'Cette facture est déjà validée : son texte ne change plus.' });
+    const edits = f.get('reset') ? null : readEdits();
+    if (!f.get('reset') && !edits) return back(`${href}/facture`, { err: 'Le rendez-vous a changé pendant la modification : recommencez.' });
+    const next = { ...(inv || {}), edits };
+    if (!edits) delete next.edits;
+    await save(Object.keys(next).length ? next : null);
+    if (what === 'facture/modifier') return back(`${href}/facture`, { ok: f.get('reset') ? 'Texte du rendez-vous remis.' : `Texte enregistré.${inv?.id ? ' Mettez à jour le brouillon pour qu’Abby le prenne.' : ''}` });
+    return invoiceStep(env, { ...b, invoice: Object.keys(next).length ? JSON.stringify(next) : '' }, what, null, now);
+  }
   if (what === 'facture/brouillon') {
     if (inv?.number) return back(`${href}/facture`, { err: 'Cette facture est déjà validée.' });
     if (!x.lines.length) return back(`${href}/facture`, { err: 'Ajoutez d’abord les prestations du rendez-vous.' });
@@ -3972,9 +4048,9 @@ async function invoiceStep(env, b, what, f, now) {
     if (!c.ok) return back(`${href}/facture`, { err: c.error });
     if (c.id !== b.client_abby && b.client_id) await db(env, 'client/abby', { id: b.client_id, abby: c.id });
     const d = await abbyDraft(env, c.id, x, inv?.id || '');
-    if (d.id && !inv?.id) await save({ id: d.id, contact: c.id, at: now, key: '', total: x.total });
+    if (d.id && !inv?.id) await save({ ...(inv || {}), id: d.id, contact: c.id, at: now, key: '', total: x.total });
     if (!d.ok) return back(`${href}/facture`, { err: d.error });
-    await save({ id: d.id, contact: c.id, at: inv?.at || now, key: x.key, total: x.total, state: 'draft' });
+    await save({ ...(inv || {}), id: d.id, contact: c.id, at: inv?.at || now, key: x.key, total: x.total, state: 'draft' });
     return back(`${href}/facture`, { ok: `Brouillon ${inv?.id ? 'mis à jour' : 'créé'} dans Abby${c.made ? ` (${b.first || 'le client'} ajouté à vos clients Abby)` : ''} : vérifiez-le, puis validez.${d.warnings?.length ? ` Abby signale : ${d.warnings.join(' ; ')}` : ''}` });
   }
   if (what === 'facture/valider') {

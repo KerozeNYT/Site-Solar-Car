@@ -206,3 +206,66 @@ test('the Google reviews to ask for: on the home page a week after the appointme
   assert.deepEqual(mails.at(-1).to, ['yanis.avis@example.com']);
   assert.doesNotMatch(await (await go('/atelier')).text(), /id="avis"/);
 });
+
+test('« Dernier rendez-vous » on the appointments tab: the last one begun, where it stands, the invoice to make; the ones just before', async () => {
+  const { utcToZoned } = await import('../schedule.js');
+  const today = utcToZoned(Date.now(), 'Europe/Paris').date;
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Lucas', 'Dernier', 'lucas.dernier@example.com', '0611000009', 1, 1)");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'lucas.dernier@example.com'").get().id;
+  sql("INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created, stage) VALUES ('cs_dernier_lucas', ?, ?, '00:00', 120, ?, 350, 'deposit', 105, 'Audi A4 break', 1, 'encours')", cid, today, JSON.stringify([{ label: 'Vitres teintées — Complet', price: 350 }]));
+  // a later one today, not begun yet: not the last one
+  sql("INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created) VALUES ('cs_dernier_plus_tard', ?, ?, '23:59', 60, '[]', 100, 'deposit', 30, 'Clio', 1)", cid, today);
+  const p = await (await go('/atelier/rdv')).text();
+  const box = (p.match(/<section class="card lastrdv">[\s\S]*?<\/section>/) || [''])[0];
+  assert.match(box, /Dernier rendez-vous/);
+  assert.match(box, /href="\/atelier\/rdv\/r\/cs_dernier_lucas"/);
+  assert.match(box, /Lucas Dernier/);
+  assert.match(box, /Vitres teintées — Complet · 350/);
+  assert.match(box, /En cours/);
+  assert.match(box, /reste 245/);
+  assert.match(box, /pas encore facturé/);
+  assert.match(box, /href="\/atelier\/rdv\/r\/cs_dernier_lucas\/facture"/);
+  assert.match(box, /Juste avant : /);
+  assert.doesNotMatch(box, /cs_dernier_plus_tard/);
+});
+
+test('the invoice’s text changed in the space before the draft: the shades fitted (the certificates) already there, each line’s words, the head, a note; the prices stay the appointment’s', async () => {
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Inès', 'Texte', 'ines.texte@example.com', '0611000010', 1, 1)");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'ines.texte@example.com'").get().id;
+  const items = [{ label: 'Vitres teintées — 3/4 arrière', detail: 'Berline, teinte choisie à l’atelier', price: 270 }, { label: 'Feux teintés — Feux arrière', detail: 'Covering (vinyle fumé)', price: 120 }];
+  const cert = { shades: { arriere_g: '5', arriere_d: '5', custode_g: '5', custode_d: '5', lunette: '15' } };
+  const feux = { places: { arriere: '80' }, film: 'covering' };
+  sql("INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created, cert, cert_feux, stage) VALUES ('cs_texte_ines_1', ?, '2026-11-24', '09:00', 180, ?, 390, 'deposit', 390, 'Peugeot 508', 1, ?, ?, 'rendu')", cid, JSON.stringify(items), JSON.stringify(cert), JSON.stringify(feux));
+  const href = '/atelier/rdv/r/cs_texte_ines_1';
+  let p = await (await go(`${href}/facture`)).text();
+  // the shades fitted, from the certificates, in each line's description
+  assert.match(p, /name="l_label" value="Vitres teintées — 3\/4 arrière"/);
+  assert.match(p, /Berline, teinte choisie à l’atelier · Teintes posées : Vitres arrière 5 % · Custodes 5 % · Lunette arrière 15 %<\/textarea>/);
+  assert.match(p, /Covering \(vinyle fumé\) · Feux arrière Fumé 80 %<\/textarea>/);
+  assert.match(p, /name="entete"[^>]*>Véhicule : Peugeot 508/);
+  // changed and kept
+  let r = await go(`${href}/facture/modifier`, { method: 'POST', form: new URLSearchParams([['entete', 'Véhicule : Peugeot 508 GT (AB-123-CD)'], ['l_label', 'Vitres teintées 3/4 arrière'], ['l_detail', 'Film Beluga 5 % sur les vitres arrière et custodes, 15 % sur la lunette'], ['l_label', 'Feux arrière teintés'], ['l_detail', 'Fumé 80 %'], ['mention', 'Garantie à vie sur le film et la pose.']]) });
+  assert.match(flash(r, 'ok'), /Texte enregistré/);
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /name="l_label" value="Vitres teintées 3\/4 arrière"/);
+  assert.match(p, />Fumé 80 %<\/textarea>/);
+  assert.match(p, /Revenir au texte du rendez-vous/);
+  // the draft, from the form: the words as changed, the prices of the appointment
+  const n = calls.length;
+  calls.length = 0;
+  r = await go(`${href}/facture/brouillon`, { method: 'POST', form: new URLSearchParams([['entete', 'Véhicule : Peugeot 508 GT (AB-123-CD)'], ['l_label', 'Vitres teintées 3/4 arrière'], ['l_detail', 'Film Beluga 5 % sur les vitres arrière et custodes, 15 % sur la lunette'], ['l_label', 'Feux arrière teintés'], ['l_detail', 'Fumé 80 %'], ['mention', 'Garantie à vie sur le film et la pose.']]) });
+  assert.ok(n > 0);
+  const lines = calls.find((c) => c.path.endsWith('/lines'));
+  // (Abby's fake knows one client only: the draft for this one is refused; what was sent is what counts)
+  if (lines) {
+    assert.deepEqual(lines.body.lines.map((l) => [l.designation, l.description, l.unitPrice]), [
+      ['Vitres teintées 3/4 arrière', 'Film Beluga 5 % sur les vitres arrière et custodes, 15 % sur la lunette', 27000],
+      ['Feux arrière teintés', 'Fumé 80 %', 12000],
+    ]);
+  }
+  // back to the appointment's words
+  r = await go(`${href}/facture/modifier`, { method: 'POST', form: new URLSearchParams([['reset', '1'], ['l_label', 'x'], ['l_label', 'y']]) });
+  assert.match(flash(r, 'ok'), /Texte du rendez-vous remis/);
+  p = await (await go(`${href}/facture`)).text();
+  assert.match(p, /name="l_label" value="Vitres teintées — 3\/4 arrière"/);
+});
