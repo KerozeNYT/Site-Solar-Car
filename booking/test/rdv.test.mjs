@@ -1183,7 +1183,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.match(preview, /<p>Bonjour Sarah,<\/p><p>Voici votre devis\./);
   assert.match(preview, /Nos prochaines disponibilités/);
   assert.equal(preview.match(/mailprev__btn--slot/g).length, 2);
-  assert.match(preview, /Voir toutes nos disponibilités/);
+  assert.match(preview, /Choisir mon créneau dans l’agenda/);
   assert.match(preview, /<b>Vitres teintées — Complet<\/b>/);
   assert.match(preview, /TOTAL NET<\/span><b>360\s€<\/b>/);
   assert.match(preview, /name="action" value="confirmer"/);
@@ -1201,7 +1201,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   // the two slots ticked, one button each (the quote's page, that slot chosen), then any other day
   for (const x of two) assert.match(m.html, new RegExp(`&amp;choix=1&amp;creneau=${x}"`));
   assert.equal(m.html.match(/&amp;creneau=/g).length, 2);
-  assert.match(m.html, /Voir toutes nos disponibilités/);
+  assert.match(m.html, /Choisir mon créneau dans l’agenda/);
   assert.match(m.text, /Nos prochaines disponibilités/);
   assert.match(where(sent).searchParams.get('ok'), /avec 2 créneaux proposés/);
   assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Créneaux proposés dans l’e-mail : /);
@@ -1971,7 +1971,7 @@ test('the quote editor: one line, more on demand, « Qté »; the length worked 
   // (the next free slots proposed, one button each; another day, or a call back)
   assert.match(e, /NOS PROCHAINES DISPONIBILITÉS/);
   assert.match(e, /&amp;choix=1&amp;creneau=\d{4}-\d{2}-\d{2}T08:00"/);
-  assert.match(e, /Voir toutes nos disponibilités/);
+  assert.match(e, /Choisir mon créneau dans l’agenda/);
   assert.match(e, /J’accepte ce devis, rappelez-moi/);
   assert.equal(mails.length, 0);
 });
@@ -2112,7 +2112,7 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   const m = mails.find((x) => x.to[0] === 'paul.relance@example.com');
   assert.match(m.text, /Le devis est à nouveau joint à ce message/);
   assert.equal(m.attachments.length, 1);
-  assert.match(m.html, /NOS PROCHAINES DISPONIBILITÉS[^]*&amp;creneau=[^]*Voir toutes nos disponibilités/);
+  assert.match(m.html, /NOS PROCHAINES DISPONIBILITÉS[^]*&amp;creneau=[^]*Choisir mon créneau dans l’agenda/);
   assert.ok(!(await db(env, 'quotes/list', { status: 'envoye', now: Date.now() })).quotes.find((x) => x.id === q.id).remind);
 });
 

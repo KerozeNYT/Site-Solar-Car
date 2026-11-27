@@ -287,8 +287,8 @@ alternance), quatre au plus. Ils suivent les changements de prestations et de du
 ils sont vérifiés encore (un créneau pris entre-temps est retiré ; s'ils sont tous pris, les
 premiers libres les remplacent). Décocher tout : aucun créneau proposé.
 
-Dans l'e-mail, un bouton par créneau (« Mercredi 2 décembre · 8 h – 10 h »), puis « Voir toutes
-nos disponibilités » et « J'accepte ce devis, rappelez-moi ». Le bouton ouvre la page du devis sur
+Dans l'e-mail, un bouton par créneau (« Mercredi 2 décembre · 8 h – 10 h »), puis « Choisir mon
+créneau dans l'agenda » (la page du devis, calendrier ouvert, tout est déjà rempli) et « J'accepte ce devis, rappelez-moi ». Le bouton ouvre la page du devis sur
 le site avec ce créneau déjà choisi (`&creneau=AAAA-MM-JJTHH:MM`) : le client coche les conditions
 et paie l'acompte, le rendez-vous est réservé. Pris entre-temps : la page le dit et montre le
 calendrier. La discussion note les créneaux proposés. La relance (J+7) propose les prochains
