@@ -37,6 +37,7 @@ const { mails } = installFakes({ CAR, HOME, PERSO });
 // Abby, faked: every call recorded, the invoice kept as it is written
 const calls = [];
 let finalizeFails = false;
+let estimates = 0;
 const product = (id, designation, cents, description = 'Film nanocéramique Solarscreen Beluga, garanti à vie.') => ({ id, type: 'commercial_or_craft_services', unit: 'fixed_rate', designation, vatCode: 'FR_00HT', unitPrice: cents, description, purchasePrice: 0, stock: 0, taxesIncluded: false, isDeliveryOfGood: false });
 const catalogue = [
   product('p1', 'Vitres teintées — Complet · Break', 33000),
@@ -55,6 +56,11 @@ globalThis.fetch = async (input, init = {}) => {
   calls.push({ method: req.method, path: url.pathname, query: url.search, body, auth: req.headers.get('authorization') });
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
   if (req.headers.get('authorization') !== 'Bearer abby-cle-123456789abcdef') return json({ message: 'Unauthorized' }, 401);
+  if (req.method === 'POST' && url.pathname.startsWith('/v2/billing/estimate/ct_')) return json({ id: `est_${++estimates}`, state: 'draft' }, 201);
+  if (req.method === 'PATCH' && /^\/v2\/billing\/est_\d+\/lines$/.test(url.pathname)) return json({});
+  if (req.method === 'PATCH' && /^\/v2\/billing\/estimate\/est_\d+\/(general-informations|timeline)$/.test(url.pathname)) return json({});
+  if (req.method === 'PATCH' && /^\/v2\/billing\/est_\d+\/finalize$/.test(url.pathname)) return json({ number: `D-2026-000${url.pathname.match(/est_(\d+)/)[1]}`, state: 'finalized' });
+  if (req.method === 'GET' && /^\/v2\/billing\/est_\d+\/download$/.test(url.pathname)) return new Response(new TextEncoder().encode('%PDF-1.4 devis abby'), { headers: { 'content-type': 'application/pdf' } });
   if (req.method === 'GET' && url.pathname === '/v2/company/me') return json({ company: { commercialName: 'SOLAR CAR 37', siret: '89016276100039' }, user: { firstname: 'Nicolas', lastname: 'MALAGA' }, eInvoicing: {} });
   if (req.method === 'GET' && url.pathname === '/v2/catalog') return json({ docs: catalogue, hasNextPage: false });
   if (req.method === 'PUT' && url.pathname.startsWith('/v2/catalog/product/')) {
@@ -332,4 +338,57 @@ test('a reminder without a quote written nor a price agreed: no « Choisir mon c
   p = await (await go(`/atelier/devis/${id}/relance`)).text();
   assert.doesNotMatch(p, /Pas de bouton « Choisir mon créneau »/);
   assert.match(p, /choix=1/);
+});
+
+test('the quotes through Abby: the preview shows Abby’s PDF (a draft, written again only when it changes), « Envoyer » numbers it in Abby and sends its PDF; the reminder sends it again', async () => {
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Paul', 'Devis', 'paul.devis@example.com', '0611000012', 1, 1)");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'paul.devis@example.com'").get().id;
+  sql("INSERT INTO requests (client_id, at, services, vehicle, message, status, status_at, token, subject) VALUES (?, ?, 'Vitres teintées', 'Peugeot 308', 'Un devis svp', 'nouveau', ?, 'tokdevis', 'Devis')", cid, Date.now(), Date.now());
+  const id = env.ATELIER.db.prepare('SELECT id FROM requests WHERE client_id = ?').get(cid).id;
+  const devis = { vehicle: 'Peugeot 308', plate: 'AB-123-CD', lines: [{ preset: 'vt-full-citadine', label: 'Vitres teintées — Complet', detail: 'Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR\nPartie arrière en 5 %\nPartie avant en 70 %', qty: 1, unit: 270 }], remiseType: 'amount', remise: '20', acompteType: 'percent', acompte: '', minutes: '', accept: true, message: 'Bonjour Paul,\n\nVoici votre devis 😊\n\nBien cordialement,', number: 'D-202611-0099' };
+  await db(env, 'quote/devis-save', { id, devis });
+  const before = estimates;
+  // the PDF: made in Abby, as a draft
+  let r = await go(`/atelier/devis/${id}/pdf`);
+  assert.equal(r.headers.get('content-type'), 'application/pdf');
+  assert.match(await r.text(), /devis abby/);
+  assert.equal(estimates, before + 1);
+  const est = `est_${estimates}`;
+  const lines = calls.filter((c) => c.path === `/v2/billing/${est}/lines`).at(-1).body;
+  assert.deepEqual(lines.lines.map((l) => [l.designation, l.unitPrice, l.vatCode]), [['Vitres teintées — Complet', 27000, 'FR_00HT']]);
+  assert.match(lines.lines[0].description, /^Pose d’un film NANO Céramique/);
+  assert.deepEqual(lines.discount, { mode: 'AMOUNT', amount: 2000 });
+  const info = calls.filter((c) => c.path === `/v2/billing/estimate/${est}/general-informations`).at(-1).body;
+  assert.equal(info.headerNote, 'Véhicule : Peugeot 308 (AB-123-CD)');
+  assert.match(info.footerNote.replace(/\u202f|\u00a0/g, ' '), /Acompte à la réservation : 30 %, soit 75 €/);
+  const tl = calls.filter((c) => c.path === `/v2/billing/estimate/${est}/timeline`).at(-1).body;
+  assert.equal(tl.paymentDelay, 'at_reception');
+  assert.ok(tl.expiredAt - tl.emittedAt > 27 * 86400);
+  // seen again, nothing changed: no new quote, no writing, the PDF only
+  const n = calls.length;
+  await (await go(`/atelier/devis/${id}/pdf`)).text();
+  assert.equal(estimates, before + 1);
+  assert.deepEqual(calls.slice(n).map((c) => c.path), [`/v2/billing/${est}/download`]);
+  // the preview: Abby's PDF
+  const pv = await (await go(`/atelier/devis/${id}/apercu`)).text();
+  assert.match(pv, /Le devis \(Abby\)/);
+  assert.match(pv, /son numéro définitif lui est donné à l’envoi/);
+  // « Envoyer »: numbered in Abby, its PDF sent
+  const sent = mails.length;
+  r = await go(`/atelier/devis/${id}/rediger`, { method: 'POST', form: { action: 'confirmer' } });
+  assert.match(flash(r, 'ok'), new RegExp(`Devis D-2026-000${estimates} envoyé à Paul`));
+  assert.ok(calls.some((c) => c.method === 'PATCH' && c.path === `/v2/billing/${est}/finalize`));
+  const m = mails.slice(sent).find((x) => (x.to || []).includes('paul.devis@example.com'));
+  assert.equal(m.attachments[0].filename, `Devis D-2026-000${estimates} - SOLAR CAR 37.pdf`);
+  assert.match(Buffer.from(m.attachments[0].content, 'base64').toString(), /devis abby/);
+  const saved = JSON.parse(env.ATELIER.db.prepare('SELECT devis FROM requests WHERE id = ?').get(id).devis);
+  assert.deepEqual([saved.number, saved.abby.number, saved.abby.state], [`D-2026-000${estimates}`, `D-2026-000${estimates}`, 'finalized']);
+  assert.ok(saved.sent);
+  // the reminder: Abby's PDF again, no new quote in Abby
+  sql("UPDATE requests SET status = 'envoye' WHERE id = ?", id);
+  const k = calls.length;
+  r = await go(`/atelier/devis/${id}/relance`, { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /Relance envoyée à Paul/);
+  assert.deepEqual(calls.slice(k).map((c) => c.path), [`/v2/billing/${est}/download`]);
+  assert.equal(estimates, before + 1);
 });

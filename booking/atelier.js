@@ -47,7 +47,7 @@ import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
 import { draftOn, writeDraft, checkDraftKey } from './redaction.js';
-import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe } from './abby.js';
+import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe, abbyEstimate, abbyFinalizeDoc } from './abby.js';
 
 const COOKIE = 'sc37_atelier';
 const SESSION_DAYS = 30;
@@ -541,8 +541,10 @@ export async function atelier(req, env, url, now) {
     const { quote: r } = await db(env, 'quote/get', { id: Number(dm[1]) });
     const d = r && jsonOf(r.devis, null);
     if (!d?.lines?.length) return back(`/atelier/devis/${dm[1]}/rediger`, { err: 'Ajoutez au moins une prestation.' });
-    const pdf = await devisFile(r, d, now);
-    return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Devis ${d.number} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
+    const pdf = await quotePdf(env, r, d, now);
+    if (pdf.abby && JSON.stringify(pdf.abby) !== JSON.stringify(d.abby || null)) await db(env, 'quote/devis-save', { id: r.id, devis: { ...d, abby: pdf.abby } });
+    if (!pdf.ok) return back(`/atelier/devis/${dm[1]}/rediger`, { err: pdf.error });
+    return pdfResponse(pdf.bytes, `Devis ${pdf.number || d.number} - ${B.name}.pdf`);
   }
   if (dm && req.method === 'POST' && dm[2] === 'supprimer') {
     const f = await req.formData();
@@ -1457,7 +1459,10 @@ async function sendRelance(env, r, now) {
   if (d?.lines?.length) {
     fd.set('devis', '1');
     fd.set('montant', String(devisSums(d).total));
-    const pdf = await devisFile(r, d, d.sent || now);
+    // the quote sent, again: Abby's when it was made there, else the space's
+    const bytes = d.abby?.number && env.ABBY_API_KEY ? await abbyPdf(env, d.abby.id) : null;
+    if (d.abby?.number && env.ABBY_API_KEY && !bytes) return { ok: false, error: 'Le PDF du devis n’a pas pu être lu dans Abby : réessayez.' };
+    const pdf = bytes ? { bytes } : await devisFile(r, d, d.sent || now);
     fd.set('fichiers', new File([pdf.bytes], `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, { type: 'application/pdf' }));
   }
   const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'x-request': String(r.id), 'x-now': String(now) }, body: fd });
@@ -1540,6 +1545,52 @@ async function devisFile(r, d, now) {
   );
 }
 
+/** the quote's PDF (27 November 2026): made in Abby when it is connected, its layout and, once it
+ *  leaves (final), its number for good; else the space's own. The quote in Abby is kept on the
+ *  quote (d.abby { id, key, number }): written again while a draft when its content changed, a new
+ *  one when it changed after being numbered. Returns { ok, bytes, number, abby } or { ok: false, error, abby } */
+async function quotePdf(env, r, d, now, { final = false } = {}) {
+  if (!env.ABBY_API_KEY) {
+    const pdf = await devisFile(r, d, now);
+    return { ok: true, bytes: pdf.bytes, number: d.number };
+  }
+  const s = devisSums(d);
+  const pct = numOf(d.remise) || 0;
+  const minutes = devisMinutes(d);
+  const q = {
+    lines: d.lines.map((l) => ({ label: l.label, detail: l.detail, qty: l.qty, unit: l.unit })),
+    discount: s.off > 0 ? (d.remiseType === 'amount' ? { mode: 'AMOUNT', amount: Math.round(s.off * 100) } : { mode: 'PERCENTAGE', amount: Math.round(pct * 100) }) : null,
+    header: [d.vehicle ? `Véhicule : ${d.vehicle}${d.plate ? ` (${d.plate})` : ''}` : '', d.kind === 'pro' && d.company ? `Pour ${d.company}${d.siret ? ` · SIRET ${d.siret}` : ''}` : ''].filter(Boolean).join('\n'),
+    footer: [d.note || '', s.total > 0 && s.deposit > 0 ? `Acompte à la réservation : ${depositText(s)} ; le solde, ${eur(Math.round((s.total - s.deposit) * 100) / 100)}, se règle à l’atelier le jour du rendez-vous.` : '', minutes ? `Temps à l’atelier : environ ${formatDuration(minutes)}.` : ''].filter(Boolean).join('\n'),
+  };
+  const key = JSON.stringify(q);
+  let a = d.abby || null;
+  // numbered already (sent): its PDF as it is; changed since: a new quote in Abby
+  if (a?.number && a.key !== key) a = null;
+  if (!a?.id || a.key !== key) {
+    let contact = a?.contact || r.client_abby || '';
+    if (!a?.id) {
+      const c = await abbyContact(env, { abbyId: r.client_abby, first: r.first, last: r.last, email: r.email, phone: r.phone, company: d.kind === 'pro' ? d.company : '' });
+      if (!c.ok) return { ok: false, error: c.error, abby: d.abby };
+      if (c.id !== r.client_abby && r.client_id) await db(env, 'client/abby', { id: r.client_id, abby: c.id });
+      contact = c.id;
+    }
+    const e = await abbyEstimate(env, contact, { ...q, emittedAt: now, expiredAt: plusMonths(now, B.quoteValidMonths || 1) }, a?.id || '');
+    if (!e.ok) return { ok: false, error: e.error, abby: e.id ? { id: e.id, contact, key: '' } : d.abby };
+    a = { id: e.id, contact, key, state: 'draft' };
+  }
+  if (final && !a.number) {
+    const f = await abbyFinalizeDoc(env, a.id);
+    if (!f.ok) return { ok: false, error: f.error, abby: a };
+    a = { ...a, number: f.number, state: f.state };
+  }
+  const bytes = await abbyPdf(env, a.id);
+  if (!bytes) return { ok: false, error: 'Le PDF du devis n’a pas pu être lu dans Abby : réessayez.', abby: a };
+  return { ok: true, bytes, number: a.number || d.number, abby: a };
+}
+/** the PDF of a quote as it is answered: Abby's (kept on the quote), else the space's */
+const pdfResponse = (bytes, name) => new Response(bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}`, 'cache-control': 'no-store' } });
+
 /** Particulier / Professionnel: a company's name, its SIRET, its address (shown for a pro) */
 const kindBox = (type, field, full = true) => `<div class="kindbox"><p class="seg__q">Le devis est pour…</p><div class="seg seg--2" role="radiogroup" aria-label="Type de client">${[
   ['part', 'Un particulier', 'à son nom', 'user'],
@@ -1574,13 +1625,15 @@ async function devisPreview(env, url, id, now) {
 <div class="paper__sum">${s.off ? `<p><span>Sous-total</span><span>${eur(s.gross)}</span></p><p><span>${d.remiseType === 'percent' ? `Remise ${esc(String(d.remise).replace('.', ','))} %` : 'Remise'}</span><span>− ${eur(s.off)}</span></p>` : ''}<p class="paper__total"><span>TOTAL NET</span><b>${eur(s.total)}</b></p><small>TVA non applicable, art. 293 B du CGI</small></div>
 <ul class="paper__cond">${minutes ? `<li>Durée estimée : ${esc(formatDuration(minutes))}.</li>` : ''}<li>Acompte à la réservation : ${esc(depositText(s))}. Le solde, ${eur(Math.round((s.total - deposit) * 100) / 100)}, se règle à l’atelier.</li><li>Devis gratuit, valable ${B.quoteValidMonths || 1} mois. Prix nets en euros.</li>${d.note ? `<li>${nl(d.note)}</li>` : ''}<li>… et les conditions du PDF (exécution, réglementation des teintes, annulation, assurance).</li></ul>
 <div class="paper__ok"><small>BON POUR ACCORD</small><span>Date, signature du client, précédées de la mention « Bon pour accord »</span></div></article>`;
+  // Abby connected: the quote as Abby lays it out (its number given when it leaves)
+  const abbyPaper = env.ABBY_API_KEY ? `<section class="card"><h2>${ico('doc')} Le devis (Abby)</h2><p class="dim" style="margin:-6px 0 12px">Tel qu’Abby le présente${d.abby?.number ? `, n° ${esc(d.abby.number)}` : ' : son numéro définitif lui est donné à l’envoi'}.</p><div class="pdfview"><iframe src="/atelier/devis/${id}/pdf#view=FitH" title="Le devis (PDF Abby)" loading="lazy"></iframe></div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${id}/pdf" target="_blank" rel="noopener">${ico('doc')} Ouvrir le PDF</a></p></section>` : '';
   const mail = r.email
     ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${String(d.message || '').split(/\n{2,}/).map((p) => `<p>${rich(p, [r.vehicle, d.vehicle])}</p>`).join('')}<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p>${d.accept !== false ? '<p><span class="mailprev__btn">J’accepte et je choisis mon créneau</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p>' : ''}</div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${r.id}/apercu-email" target="_blank" rel="noopener">${ico('mail')} Voir l’e-mail exact</a></p></section>`
     : `<p class="msg msg--warn">Ce client n’a pas d’adresse e-mail : imprimez le PDF, ou ajoutez son e-mail sur sa fiche.</p>`;
   const body = `<a class="crumb" href="/atelier/devis/${id}/rediger">${ico('back')} Modifier le devis</a>
 <h1>Aperçu du <em>devis</em></h1>
 <p class="lead">${r.email ? `Voici exactement ce que ${esc(r.first || 'votre client')} va recevoir. Rien n’est encore parti.` : 'Le devis tel qu’il sera imprimé.'}</p>
-${mail}${paper}
+${mail}${abbyPaper || paper}
 <form class="card devsend" method="post" action="/atelier/devis/${id}/rediger"><input type="hidden" name="action" value="confirmer">
 <div class="btns">${r.email ? `<button>${ico('send')} Envoyer à ${esc(r.first || 'le client')} (${eur(s.total)})</button>` : ''}<a class="btn ghost" href="/atelier/devis/${id}/rediger">Modifier</a><a class="btn ghost" href="/atelier/devis/${id}/pdf" target="_blank" rel="noopener">${ico('download')} PDF</a></div></form>`;
   return page('Aperçu du devis', '/atelier/devis', body, url, { now });
@@ -1722,7 +1775,7 @@ async function devisEditor(env, url, id, now) {
     ? `<p class="msg msg--ok dguess">${ico('check')}<span>Prérempli d’après la demande : ${guess.kindLabel ? `${esc(r.vehicle || 'véhicule')} → <b>${esc(guess.kindLabel.toLowerCase())}</b> · ` : ''}${guess.lines.map((l) => `<b>${esc(l.label)}</b>${l.unit !== '' ? ` ${eur(l.unit)}` : ''}`).join(' + ')}. Vérifiez, changez ce qu’il faut${guess.lines.some((l) => l.unit === '') ? ' : un prix reste à mettre' : ''}.${guess.tintNoKind ? ' Le modèle du véhicule n’est pas reconnu : choisissez la ligne « Vitres teintées » de sa catégorie dans le catalogue.' : ''}</span></p>`
     : '';
   const body = `<a class="crumb" href="${here ? `/atelier/devis/${r.id}` : '/atelier/devis'}">${ico('back')} ${here ? esc(who) : 'Tous les devis'}</a>
-<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>${esc(d.number || devisNumber(r, now))}</em></h1><span class="dim">${esc(d.kind === 'pro' && d.company ? `${d.company} (${who})` : who)}${r.email ? ` · ${esc(r.email)}` : ''}</span></div>${r.phone ? `<a class="btn small qhead__call" href="tel:${esc(tel(r.phone))}">${ico('phone')} Appeler</a>` : ''}</div>
+<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>${esc(d.abby?.number || (env.ABBY_API_KEY && !d.sent ? 'nouveau' : d.number || devisNumber(r, now)))}</em></h1><span class="dim">${esc(d.kind === 'pro' && d.company ? `${d.company} (${who})` : who)}${r.email ? ` · ${esc(r.email)}` : ''}</span></div>${r.phone ? `<a class="btn small qhead__call" href="tel:${esc(tel(r.phone))}">${ico('phone')} Appeler</a>` : ''}</div>
 ${sent}${askCard}${guessed}
 <form class="dform" method="post" action="/atelier/devis/${r.id}/rediger" data-devis data-catalog="${esc(JSON.stringify(Object.fromEntries(cat.map((x) => [x.id, { label: x.label, detail: x.detail, unit: x.unit }]))))}">
 <section class="card"><h2>${ico('car')} Client et véhicule</h2>
@@ -1772,9 +1825,10 @@ async function devisPost(req, env, id, now) {
     return back2({ err: 'L’acompte doit être d’au moins 1 € : il se paie en ligne quand le client réserve depuis le devis.' });
   }
   if (action === 'pdf') {
-    await db(env, 'quote/devis-save', { id, devis: d });
-    const pdf = await devisFile(r, d, now);
-    return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Devis ${d.number} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
+    const pdf = await quotePdf(env, r, d, now);
+    await db(env, 'quote/devis-save', { id, devis: pdf.abby ? { ...d, abby: pdf.abby } : d });
+    if (!pdf.ok) return back2({ err: pdf.error });
+    return pdfResponse(pdf.bytes, `Devis ${pdf.number || d.number} - ${B.name}.pdf`);
   }
   // « Rédiger le message pour moi »: a new one, written for the client (else from the lines)
   if (action === 'message') {
@@ -1808,7 +1862,14 @@ async function devisPost(req, env, id, now) {
   if (action === 'envoyer' || action === 'confirmer') {
     if (!r.email) return back2({ err: 'Ce client n’a pas d’adresse e-mail.' });
     if (!d.message) return back2({ err: 'Écrivez le message au client.' });
-    const pdf = await devisFile(r, d, now);
+    // the quote made in Abby and numbered there (Abby connected), else the space's own PDF
+    const pdf = await quotePdf(env, r, d, now, { final: true });
+    if (pdf.abby) d.abby = pdf.abby;
+    if (!pdf.ok) {
+      await db(env, 'quote/devis-save', { id, devis: d });
+      return back2({ err: `${pdf.error} Rien n’est parti au client.` });
+    }
+    if (pdf.number) d.number = pdf.number;
     const fd = new FormData();
     fd.set('message', d.message);
     fd.set('montant', String(sums.total));

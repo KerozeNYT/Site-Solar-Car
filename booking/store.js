@@ -1301,7 +1301,7 @@ export class Atelier {
     return this.one('SELECT COALESCE(SUM(attempts), 0) AS n FROM logins WHERE created > ? AND created >= ?', Math.max(now - DAY, LOGIN_RESET), last).n;
   }
   request(id) {
-    return this.one('SELECT r.*, c.first, c.last, c.email, c.phone, c.company AS client_company, c.ctype AS client_type FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.id = ?', Number(id) || 0);
+    return this.one('SELECT r.*, c.first, c.last, c.email, c.phone, c.company AS client_company, c.ctype AS client_type, c.abby_id AS client_abby FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.id = ?', Number(id) || 0);
   }
   /** requests, their messages and files gone (a request not sent, a client erased) */
   forget(ids) {

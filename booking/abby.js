@@ -122,16 +122,18 @@ export async function abbyContact(env, c) {
 
 /** an invoice's content written into a draft of Abby: its lines (in cents, net, no VAT: franchise),
  *  its discount, its notes, the ways it was paid */
+/** a line of the workshop as a line of Abby: net, no VAT (franchise), a craft service, a set price */
+const lineOf = (l) => ({
+  designation: String(l.label).slice(0, 250),
+  ...(l.detail ? { description: String(l.detail).slice(0, 1000) } : {}),
+  unitPrice: cents(l.unit),
+  quantity: Number(l.qty) || 1,
+  quantityUnit: 'fixed_rate',
+  type: 'commercial_or_craft_services',
+  vatCode: 'FR_00HT',
+});
 async function fillDraft(env, id, inv) {
-  const lines = inv.lines.map((l) => ({
-    designation: String(l.label).slice(0, 250),
-    ...(l.detail ? { description: String(l.detail).slice(0, 1000) } : {}),
-    unitPrice: cents(l.unit),
-    quantity: Number(l.qty) || 1,
-    quantityUnit: 'fixed_rate',
-    type: 'commercial_or_craft_services',
-    vatCode: 'FR_00HT',
-  }));
+  const lines = inv.lines.map(lineOf);
   const l = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/lines`, { lines, ...(inv.discount > 0 ? { discount: { mode: 'AMOUNT', amount: cents(inv.discount) } } : {}) });
   if (!l.ok) return { ok: false, error: said(l, 'Les lignes n’ont pas pu être écrites dans Abby') };
   const g = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/general-informations`, {
@@ -225,4 +227,31 @@ export async function abbyDescribe(env, p, description) {
   };
   const r = await abby(env, 'PUT', `/v2/catalog/product/${p.id}`, body);
   return r.ok ? { ok: true } : { ok: false, error: said(r, `« ${p.designation} » n’a pas pu être mis à jour`) };
+}
+
+// ---------------------------------------------------------------- the quotes (27 November 2026)
+/** a quote (« devis ») in Abby for this client, written from the editor of the space: made, or the
+ *  draft already there written again; q { lines, discount { mode, amount }, header, footer,
+ *  emittedAt, expiredAt (ms) }. Returns { ok, id } */
+export async function abbyEstimate(env, contactId, q, draftId = '') {
+  let id = draftId;
+  if (!id) {
+    const r = await abby(env, 'POST', `/v2/billing/estimate/${contactId}`, { estimateType: 'estimate' });
+    if (!r.ok || !r.data?.id) return { ok: false, error: said(r, 'Le devis n’a pas pu être créé dans Abby') };
+    id = r.data.id;
+  }
+  const l = await abby(env, 'PATCH', `/v2/billing/${id}/lines`, { lines: q.lines.map(lineOf), ...(q.discount ? { discount: q.discount } : {}) });
+  if (!l.ok) return { ok: false, id, error: said(l, 'Les lignes du devis n’ont pas pu être écrites dans Abby') };
+  const g = await abby(env, 'PATCH', `/v2/billing/estimate/${id}/general-informations`, { ...(q.header ? { headerNote: q.header } : {}), ...(q.footer ? { footerNote: q.footer } : {}) });
+  if (!g.ok) return { ok: false, id, error: said(g, 'Les informations du devis n’ont pas pu être écrites dans Abby') };
+  const t = await abby(env, 'PATCH', `/v2/billing/estimate/${id}/timeline`, { emittedAt: Math.floor(q.emittedAt / 1000), paymentDelay: 'at_reception', expiredAt: Math.floor(q.expiredAt / 1000) });
+  if (!t.ok) return { ok: false, id, error: said(t, 'La validité du devis n’a pas pu être écrite dans Abby') };
+  return { ok: true, id };
+}
+
+/** a document of Abby (a quote) made final: its number for good */
+export async function abbyFinalizeDoc(env, id) {
+  const r = await abby(env, 'PATCH', `/v2/billing/${id}/finalize`);
+  if (!r.ok) return { ok: false, error: said(r, 'Le devis n’a pas pu être validé dans Abby') };
+  return { ok: true, number: r.data?.number || '', state: r.data?.state || 'finalized' };
 }
