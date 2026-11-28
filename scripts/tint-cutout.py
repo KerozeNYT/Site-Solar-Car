@@ -11,6 +11,7 @@ floating. scripts/tint-photos.mjs then makes the web files from these cut-out pi
 BiRefNet keeps the car whole (windows, mirrors, aerial) where lighter models kept bits of the
 background crest; whatever is not connected to the car is dropped all the same.
 """
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -61,6 +62,14 @@ def main():
     # (all of them: the ones already cut out are kept; name a picture to cut it out again)
     if not names:
         files = [p for p in files if not (OUT / f'{p.stem}.webp').exists()]
+    # one picture takes about 9 GB at its peak and the memory is not given back between two:
+    # several pictures, each in a process of its own
+    if len(files) > 1:
+        for i, src in enumerate(files, 1):
+            t = time.time()
+            subprocess.run([sys.executable, __file__, src.stem], check=True, stdout=subprocess.DEVNULL)
+            print(f'{i}/{len(files)} {src.stem} {time.time() - t:.0f} s', flush=True)
+        return
     session = new_session('birefnet-general')
     for i, src in enumerate(files, 1):
         t = time.time()
