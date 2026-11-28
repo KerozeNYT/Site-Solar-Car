@@ -532,7 +532,8 @@ export async function atelierBooking(env, b, now) {
   let codeKind = '';
   let byCode = 0;
   // a member of SOLAR CAR Premium, no code typed: the card is applied by itself
-  const autoPremium = !b.code && c.email && env.ATELIER ? (await db(env, 'member/of', { email: c.email, now }).catch(() => ({}))).member : null;
+  // (unless the workshop unticked it for this appointment: another discount instead, 28 November 2026)
+  const autoPremium = !b.code && !b.noPremium && c.email && env.ATELIER ? (await db(env, 'member/of', { email: c.email, now }).catch(() => ({}))).member : null;
   if (b.code || autoPremium?.active) {
     const r = await checkCode(env, b.code || autoPremium.number, now);
     if (!r.ok) return { error: r.error };

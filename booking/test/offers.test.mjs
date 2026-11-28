@@ -447,6 +447,13 @@ test('the workshop: a member booked at the counter gets −10 % by itself; an ap
   const price = await (await go('/atelier/rdv/prix', { method: 'POST', form })).json();
   assert.match(price.html, /Membre Premium \(PREMIUM-/);
   assert.match(price.html, /243\s€/);
+  // unticked for this appointment (another discount instead): no member discount
+  const without = await (await go('/atelier/rdv/prix', { method: 'POST', form: [...Object.entries(form), ['premium', '0'], ['remise', '20'], ['remise_type', 'amount']] })).json();
+  assert.doesNotMatch(without.html, /Membre Premium/);
+  assert.match(without.html, /Remise<\/span><b>−20\s€/);
+  // ticked (the box sends 0 then 1): applied
+  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: [...Object.entries(form), ['premium', '0'], ['premium', '1']] })).json()).html, /Membre Premium \(PREMIUM-/);
+  assert.match(await (await go('/atelier/rdv/nouveau')).text(), /<input type="hidden" name="premium" value="0"><label><input type="checkbox" name="premium" value="1" checked> Appliquer la carte Premium si le client est membre/);
   const r = await go('/atelier/rdv/nouveau', { method: 'POST', form });
   assert.equal(r.status, 303, await r.clone().text());
   const bk = sql("SELECT * FROM bookings WHERE session LIKE 'atelier-%' ORDER BY created DESC LIMIT 1")[0];
@@ -463,6 +470,11 @@ test('the workshop: a member booked at the counter gets −10 % by itself; an ap
   assert.equal(sql('SELECT paid FROM bookings WHERE session = ?', bk.session)[0].paid, 50);
   html = await (await go(`/atelier/rdv/r/${bk.session}`)).text();
   assert.match(html, /Reste à régler à l’atelier<\/span><b>193\s€/);
+  // another appointment of his, the card unticked: the full price, no member discount
+  const r2 = await go('/atelier/rdv/nouveau', { method: 'POST', form: [...Object.entries({ ...form, heure: '16:00' }), ['premium', '0']] });
+  assert.equal(r2.status, 303, await r2.clone().text());
+  const bk2 = sql("SELECT * FROM bookings WHERE session LIKE 'atelier-%' ORDER BY created DESC LIMIT 1")[0];
+  assert.deepEqual([bk2.total, bk2.code_kind], [270, '']);
 });
 
 test('levels: a cancelled appointment, or one under 80 €, never counts; Hyper sends its gift card by itself', async () => {

@@ -2790,6 +2790,8 @@ function bookingOf(f) {
     depositPct: ['deposit', 'plustard', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') !== 'amount' ? Math.min(100, Number(g('acompte').replace(/\s|%/g, '').replace(',', '.')) || 0) : 0,
     depositChosen: g('acompte_choix') === 'montant' && ['deposit', 'plustard', ''].includes(g('mode')),
     code: g('code'),
+    // the member's Premium card, applied by itself unless unticked for this appointment (28 November 2026)
+    noPremium: f.has('premium') && !f.getAll('premium').map(String).includes('1'),
     // the workshop's own discount, for an exceptional case: in % or in €
     remise: { type: g('remise_type') === 'amount' ? 'amount' : 'percent', value: g('remise') },
     note: g('note'),
@@ -2834,7 +2836,7 @@ async function bookingPrice(env, b, now) {
   let codeNote = '';
   let off = 0;
   // a member of SOLAR CAR Premium, no code typed: the card applies by itself (as when it is created)
-  const auto = !b.code && b.customer?.email ? (await db(env, 'member/of', { email: b.customer.email, now }).catch(() => ({}))).member : null;
+  const auto = !b.code && !b.noPremium && b.customer?.email ? (await db(env, 'member/of', { email: b.customer.email, now }).catch(() => ({}))).member : null;
   if (b.code || auto?.active) {
     const r = await checkCode(env, b.code || auto.number, now).catch(() => ({ ok: false, error: 'Code à vérifier' }));
     off = r.ok && r.kind !== 'cadeau' ? discountFor(q, r) : 0;
@@ -3014,6 +3016,7 @@ ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Aj
 <div class="laterbox"><label for="r-lien">Le lien d’acompte part le (au matin)</label><input id="r-lien" name="lien_le" type="date" min="${addDays(today, 1)}" value="${v('lien_le')}"><p class="hint" style="margin:4px 0 0">Le créneau est bloqué dès maintenant ; le client reçoit un e-mail de réservation, puis le lien ce jour-là, à régler sous 24 h (sinon le RDV est retiré et vous êtes prévenu).</p></div></div>
 <div class="row"><div><label for="r-code">Code promo ou parrainage</label><input id="r-code" name="code" value="${v('code')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"></div>
 <div><label for="r-remise">Remise (cas exceptionnel)</label><div class="remise"><input id="r-remise" name="remise" inputmode="decimal" value="${v('remise')}" placeholder="facultatif"><select name="remise_type" aria-label="Remise en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('remise_type') || 'percent')}</select></div></div></div>
+<div class="checks" style="margin:-4px 0 12px"><input type="hidden" name="premium" value="0"><label><input type="checkbox" name="premium" value="1"${values && values.has('premium') && !values.getAll('premium').includes('1') ? '' : ' checked'}> Appliquer la carte Premium si le client est membre</label></div><p class="hint" style="margin:-8px 0 14px">Décochez pour ce RDV quand vous lui faites une autre remise : sa remise membre ne s’ajoute pas.</p>
 <div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><div class="row"><div><label for="r-tpe">Montant déjà reçu (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div><div><label for="r-tpe_moyen">Reçu par</label><select id="r-tpe_moyen" name="tpe_moyen">${opt(Object.entries(PAID_HOW).map(([k, x]) => [k, x.charAt(0).toUpperCase() + x.slice(1)]), f.get('tpe_moyen') || 'tpe')}</select></div></div><p class="hint" style="margin:-4px 0 0">Plusieurs acomptes (ex. 1 950 € + 774 €) : tapez le total ; il entre dans le livre des recettes avec ce moyen.</p></div></div>
 <div class="notehead"><label for="r-note">Mot pour le client (en tête de l’e-mail)</label><button type="button" class="ghost small" id="note-auto">↺ Message automatique</button></div><textarea id="r-note" name="note" style="min-height:190px"${f.get('note') ? '' : ' data-auto'} placeholder="Rempli tout seul d’après le rendez-vous : modifiez-le à votre guise.">${v('note')}</textarea></section>
 </div>
