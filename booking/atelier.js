@@ -1005,7 +1005,8 @@ const guessMinutes = (s) => {
   if (/feux/.test(t)) return 90;
   return 120;
 };
-const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600, 720, 960, 1200, 1440, 1920, 2400];
+// (up to 80 h: a big job, 28 November 2026)
+const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600, 720, 960, 1200, 1440, 1920, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4800];
 /** the price agreed: the service, the price, the appointment's length, the deposit */
 const offerFields = (r, offer) => `<div class="row"><div><label for="o-label">Prestation convenue</label><input id="o-label" name="offre_label" value="${esc(offer?.label || r.services || '')}" placeholder="ex. Vitres teintées arrière — utilitaire"></div><div><label for="o-duree">Durée du rendez-vous</label><select id="o-duree" name="offre_duree">${LENGTHS.map((m) => `<option value="${m}"${(offer?.minutes || guessMinutes(r.services)) === m ? ' selected' : ''}>${esc(m === 480 ? '8 h (1 journée)' : formatDuration(m))}</option>`).join('')}</select></div></div>
 <label for="o-acompte">Acompte (€, facultatif)</label><input id="o-acompte" name="offre_acompte" inputmode="decimal" value="${esc(offer?.acompte ? String(offer.acompte).replace('.', ',') : '')}" placeholder="vide : ${Math.round(R.depositRate * 100)} % du prix">`;
@@ -1311,7 +1312,7 @@ function devisRead(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
   const addr = addrRead(g);
-  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: !!f.get('accepter'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
+  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: f.has('apres') ? g('apres') !== 'seul' : f.has('accepter') || !f.has('message') ? true : false, slotsOn: !!f.get('creneaux_on'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
 }
 /** the message of a quote, written as the workshop writes to its clients (24 November 2026):
  *  plain sentences, « nous », no bullet points; each service in its own words with its price
@@ -1390,7 +1391,7 @@ export function devisMessage(r, d) {
   out.push(
     d.accept !== false
       ? `Le devis est joint à ce message, il est valable un mois. Pour réserver, il vous suffit de choisir votre créneau en ligne grâce aux boutons ci-dessous : un acompte ${dep} est demandé à la réservation, le solde se règle à l’atelier le jour du rendez-vous. En cas d’empêchement, prévenez-nous au moins ${R.moveHours} h à l’avance : votre acompte est conservé pour une nouvelle date.`
-      : `Le devis est joint à ce message, il est valable un mois. Un acompte ${dep} est demandé à la réservation, le solde se règle à l’atelier le jour du rendez-vous.`
+      : 'Comme convenu, voici le devis joint à ce message, pour que vous l’ayez. Votre rendez-vous est bien noté de notre côté.'
   );
   out.push('Nous restons à votre disposition pour toute information complémentaire ou pour convenir d’un rendez-vous.');
   out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
@@ -1471,6 +1472,8 @@ export function devisFacts(r, d, messages = []) {
       : { demande: { prestations_cochees: r.services || '', ...(r.wish ? { moment_souhaite: r.wish } : {}), message_du_client: clip(ask?.text || r.message, 2500) || '(pas de message)' } }),
     ...(talk.length ? { echanges_depuis: talk.map((m) => ({ de: m.dir === 'in' ? 'client' : 'atelier', le: paris(m.at).date, texte: clip(m.text, 1200) })) } : {}),
     ...(d.prev?.number ? { remplace: `Ce devis remplace le ${d.prev.number} envoyé avant (la demande a été corrigée).` } : {}),
+    // « Devis seul » (28 November 2026): accepted, its appointment agreed: the quote sent for the record
+    ...(d.accept === false ? { situation: 'Le client a déjà accepté ce devis et son rendez-vous est déjà fixé avec lui : ce message accompagne simplement le devis, pour qu’il l’ait. Pas de bouton ni de réservation en ligne.' } : {}),
     devis: {
       lignes: said,
       ...(s?.off ? { remise: eur(s.off), total_avant_remise: eur(s.gross) } : {}),
@@ -1614,7 +1617,7 @@ function firstSlots(days, n = 3) {
  *  the first ones; none when it is not booked online or when he ticked none.
  *  [{ date, time, end: 'YYYY-MM-DD HH:MM' }] */
 async function proposedSlots(env, d, now) {
-  if (d.accept === false || (Array.isArray(d.slots) && !d.slots.length)) return [];
+  if (d.accept === false || !d.slotsOn || (Array.isArray(d.slots) && !d.slots.length)) return [];
   const want = Array.isArray(d.slots) ? d.slots.filter((x) => SLOT.test(x)) : null;
   const from = paris(now).date;
   const last = want?.length ? [...want].sort().at(-1).slice(0, 10) : '';
@@ -1950,12 +1953,12 @@ ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le
 <div class="row3 dacompte"><div><label for="d-at">Acompte à la réservation</label><select id="d-at" name="acompte_type"><option value="percent"${d.acompteType !== 'amount' ? ' selected' : ''}>en %</option><option value="amount"${d.acompteType === 'amount' ? ' selected' : ''}>en €</option></select></div><div><label for="d-a">Valeur</label><input id="d-a" name="acompte" value="${esc(d.acompte)}" inputmode="decimal" placeholder="${Math.round(R.depositRate * 100)}"></div><div class="dacompte__res"><span>Le client règle</span><b data-ddep>${eur(s.deposit)}</b><small data-drest>reste ${eur(Math.round((s.total - s.deposit) * 100) / 100)} à l’atelier</small></div></div>
 <p class="hint" style="margin:-6px 0 14px">Vide : ${Math.round(R.depositRate * 100)} % comme d’habitude. C’est ce que le client paie en ligne en réservant son créneau depuis le devis.</p>
 <label for="d-note">Remarque sur le devis (facultatif)</label><textarea id="d-note" name="note" data-noemoji style="min-height:70px" placeholder="ex. Teinte 20 % sur la lunette arrière, déchromage des baguettes compris.">${esc(d.note)}</textarea></section>
-${r.email ? `<section class="card dslots" id="d-slots" data-dslots="/atelier/devis/${r.id}/creneaux"><h2>${ico('cal')} Rendez-vous proposés dans l’e-mail</h2><p class="dim" style="margin:-6px 0 12px">Les prochains créneaux libres pour <b data-dslotmin>${esc(formatDuration(devisMinutes(d) || 60))}</b> de travail. Cochez ceux à proposer (${MAX_SLOTS} au plus) : ${esc(r.first || 'le client')} touche celui qui lui convient dans l’e-mail, règle l’acompte, et le rendez-vous est réservé. Un autre jour reste possible dans l’agenda.</p><div class="dslots__list" data-dslotlist><p class="dim" style="margin:0">Recherche des créneaux libres…</p></div><p class="hint dslots__st" data-dslotst role="status" aria-live="polite"></p><p class="msg msg--warn dslots__off" hidden>Le bouton « J’accepte ce devis » est décoché : aucun créneau ne sera proposé.</p></section>` : ''}
+${r.email ? `<section class="card dslots${d.slotsOn ? '' : ' is-closed'}" id="d-slots" data-dslots="/atelier/devis/${r.id}/creneaux"><h2>${ico('cal')} Rendez-vous proposés dans l’e-mail</h2><div class="checks" style="margin:-4px 0 10px"><label><input type="checkbox" name="creneaux_on" value="1"${d.slotsOn ? ' checked' : ''} data-dslotson> Proposer des créneaux précis dans l’e-mail (facultatif)</label></div><p class="dim dslots__more" style="margin:0 0 12px">Les prochains créneaux libres pour <b data-dslotmin>${esc(formatDuration(devisMinutes(d) || 60))}</b> de travail. Cochez ceux à proposer (${MAX_SLOTS} au plus) : ${esc(r.first || 'le client')} touche celui qui lui convient dans l’e-mail, règle l’acompte, et le rendez-vous est réservé. Un autre jour reste possible dans l’agenda.</p><div class="dslots__list dslots__more" data-dslotlist><p class="dim" style="margin:0">Recherche des créneaux libres…</p></div><p class="hint dslots__st dslots__more" data-dslotst role="status" aria-live="polite"></p><p class="msg msg--warn dslots__off" hidden>« Devis seul » : aucun créneau ni bouton de réservation dans l’e-mail.</p></section>` : ''}
 <section class="card"><h2>${ico('send')} Le message au client</h2>
 <div class="msghead"><label for="d-msg">Message (le devis PDF est joint)</label><button name="action" value="message" class="ghost small">${ico('send')} Rédiger le message pour moi</button></div>
 <div class="dmsgbox"><textarea id="d-msg" name="message" style="min-height:320px" data-dmsg="/atelier/devis/${r.id}/message"${draftOn(env) ? ` data-dai data-dwho="${esc(r.first || 'le client')}"` : ''}${pending ? ' data-dpending' : ''}>${esc(d.message)}</textarea><p class="dmsgst" data-dmsgst role="status" aria-live="polite"${pending ? '' : ' hidden'}>${pending ? `✍️ Rédaction du message pour ${esc(r.first || 'le client')}…` : ''}</p></div><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}"><input type="hidden" name="msg_ai" value="${esc(d.msgAi || '')}">
 <p class="hint" style="margin:-6px 0 12px">${draftOn(env) ? `Écrit pour ${esc(r.first || 'le client')}, d’après sa demande et le devis : les points importants en gras (**comme ceci**), un smiley. Tant que vous n’y touchez pas, il se réécrit quand les prestations changent. Relisez, ajustez.` : 'Écrit à partir des prestations, du temps de travail et de l’acompte : tant que vous n’y touchez pas, il suit vos changements. Relisez, ajustez. Les mots entre **deux étoiles** partent en gras.'}</p>
-<div class="checks"><label><input type="checkbox" name="accepter" value="1"${d.accept !== false ? ' checked' : ''}> Ajouter le bouton « J’accepte ce devis »</label></div>
+<p class="seg__q">Avec le devis</p><div class="seg seg--2 dmode" role="radiogroup" aria-label="Avec le devis">${[['reserver', 'Il réserve en ligne', '« J’accepte et je choisis mon créneau », l’acompte en ligne (ou « rappelez-moi »)'], ['seul', 'Devis seul', 'déjà accepté, RDV fixé : aucun bouton, le devis passe en « Validé »']].map(([id, label, hint]) => `<label><input type="radio" name="apres" value="${id}"${(d.accept === false ? 'seul' : 'reserver') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div class="btns dsend">${r.email ? `<button name="action" value="envoyer" data-confirm="${esc(`Envoyer le devis à ${r.first || who} (${r.email}) ?`)}">${ico('send')} Envoyer le devis à ${esc(r.first || 'le client')}</button>` : ''}<button name="action" value="apercu"${r.email ? ' class="ghost"' : ''}>${ico('search')} ${r.email ? 'Voir avant l’envoi' : 'Voir le devis'}</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} PDF</button></div>
 <p class="hint">${r.email ? `« Envoyer » part tout de suite (le devis PDF joint, les boutons « J’accepte ») ; « Voir avant l’envoi » montre d’abord le devis et l’e-mail tels que ${esc(r.first || 'le client')} les recevra.` : 'Ce client n’a pas d’e-mail : voyez le devis, puis le PDF pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
   return page(`Devis ${who}`, '/atelier/devis', body, url, { now });
@@ -2045,7 +2048,10 @@ async function devisPost(req, env, id, now) {
     }
     // (the quote replaced: no longer the client's; the new one is no longer « blank »)
     await db(env, 'quote/devis-save', { id, devis: { ...d, sent: now, total: sums.total, proposed: slots, prev: undefined, blank: undefined, replaced: d.prev ? [...(d.replaced || []), { number: d.prev.number, total: d.prev.total, sent: d.prev.sent }] : d.replaced } });
-    return back(`/atelier/devis/${id}`, { ok: `Devis ${d.number} envoyé à ${r.first || 'votre client'} (${eur(sums.total)})${slots.length ? `, avec ${slots.length} créneau${slots.length > 1 ? 'x' : ''} proposé${slots.length > 1 ? 's' : ''}` : ''}.` });
+    // « Devis seul »: already accepted, its appointment agreed: « Validé » (no reminder), then the
+    // appointment to block in the calendar, from the quote
+    if (!d.accept) await db(env, 'quote/status', { id, status: 'valide', now });
+    return back(`/atelier/devis/${id}`, { ok: `Devis ${d.number} envoyé à ${r.first || 'votre client'} (${eur(sums.total)})${slots.length ? `, avec ${slots.length} créneau${slots.length > 1 ? 'x' : ''} proposé${slots.length > 1 ? 's' : ''}` : ''}.${d.accept ? '' : ' Bloquez maintenant son rendez-vous : « Caler le rendez-vous », ci-contre.'}` });
   }
   await db(env, 'quote/devis-save', { id, devis: d });
   return back2({ ok: `Devis enregistré : ${eur(sums.total)}.` });
@@ -2839,7 +2845,8 @@ function draftNote(b, p) {
 }
 
 /** the lengths of a service typed at the workshop: every quarter of an hour, up to 10 h */
-const DURATIONS = [...Array.from({ length: 32 }, (_, k) => (k + 1) * 15), 540, 600, 660, 720, 780, 840, 900, 960, 1080, 1200, 1440, 1680, 1920, 2400];
+// (up to 80 h: a big job, 28 November 2026)
+const DURATIONS = [...Array.from({ length: 32 }, (_, k) => (k + 1) * 15), 540, 600, 660, 720, 780, 840, 900, 960, 1080, 1200, 1440, 1680, 1920, 2160, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4800];
 /** a length as chosen: the time it takes at the workshop (« 16 h »: two days of blocks) */
 const durationLabel = (m) => (m === 480 ? '8 h (1 journée)' : formatDuration(m));
 function recapHtml(p, mode, b = {}) {

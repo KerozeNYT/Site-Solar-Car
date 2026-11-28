@@ -560,6 +560,18 @@ export class Atelier {
     }
     // once: Louis Trinquier never came to the workshop (« Déjà client » ticked by mistake): « vous
     // revoir » becomes « vous accueillir » in his quote not sent yet (27 November 2026)
+    // Yann Monin's quote (n°30, 28 November 2026): accepted, his appointment agreed on the phone,
+    // his deposits received: sent as the quote alone (no booking buttons, no slots), nothing sent now
+    if (!this.one("SELECT value FROM settings WHERE key = 'fix:devis-30-seul'")) {
+      const q = this.one("SELECT r.devis FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.id = 30 AND lower(c.email) = 'yannmonin37@outlook.fr'");
+      let d = null;
+      try {
+        d = q?.devis ? JSON.parse(q.devis) : null;
+      } catch {}
+      const done = !!(d && !d.sent);
+      if (done) this.run('UPDATE requests SET devis = ? WHERE id = 30', JSON.stringify({ ...d, accept: false, slotsOn: false, slots: [] }));
+      this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:devis-30-seul', ?)", JSON.stringify({ at: Date.now(), done }));
+    }
     if (!this.one("SELECT value FROM settings WHERE key = 'fix:devis-27-revoir'")) {
       const q = this.one("SELECT r.devis, r.draft FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.id = 27 AND lower(c.last) = 'trinquier'");
       const fix = (t) => String(t || '').replace(/Au plaisir de vous revoir à l[’']atelier/g, 'Au plaisir de vous accueillir à l’atelier').replace(/,? et ravis? de vous retrouver/g, '');

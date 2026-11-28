@@ -664,7 +664,7 @@ td a[href^="tel:"]{white-space:nowrap}
 @media (max-width:560px){.appts thead{display:none}.appts tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:3px;padding:12px 2px;border-bottom:1px solid var(--line)}.appts td{display:block;padding:0;border:0;min-width:0}.appts td:first-child{grid-column:1;grid-row:1}.appts td:first-child small{display:inline;margin-left:6px}.appts td:first-child b{display:inline}.appts td.n{grid-column:2;grid-row:1/span 2;text-align:right;white-space:nowrap}.appts td.n small{white-space:normal;max-width:9.5em;margin-left:auto}.appts td:nth-child(2){grid-column:1;grid-row:2}.appts td.hide-s{display:none}}
 .qpath h2{margin-bottom:12px}.qpath__grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qpath__opt{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:3px;align-items:start;padding:14px;border:1px solid var(--line-2);border-radius:16px;text-decoration:none;color:inherit;transition:border-color .2s,background-color .2s,transform .18s var(--ease)}.qpath__opt:hover{border-color:var(--gold)}.qpath__opt:active{transform:scale(.98)}.qpath__opt b{font-size:16px;grid-column:2}.qpath__opt>span:last-child{grid-column:2;color:var(--dim);font-size:13px;line-height:1.4}.qpath__ico{grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(var(--gold-rgb),.12);color:var(--gold)}.qpath__ico .ico{width:20px;height:20px}.qpath__opt--main{border-color:rgba(var(--gold-rgb),.55);background:rgba(var(--gold-rgb),.07)}@media (max-width:560px){.qpath__grid{grid-template-columns:1fr}}
 .askfor{border:0;padding:0;margin:4px 0 12px;display:flex;flex-wrap:wrap;gap:6px}.askfor legend{padding:0;margin:0 0 8px;font-size:13px;color:var(--dim);width:100%}.askfor__c{position:relative;display:inline-flex;cursor:pointer;margin:0}.askfor__c input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.askfor__c span{display:inline-block;padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;font-size:14px;line-height:1.2;transition:background .15s,border-color .15s,color .15s}.askfor__c input:checked+span{background:var(--gold);border-color:var(--gold);color:#0b0c0f;font-weight:700}.askfor__c input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
-.dslots.is-off .sldays,.dslots.is-off [data-slmorebtn]{opacity:.35;pointer-events:none}.dslots__st{margin:6px 0 0}.dslots__off{margin:10px 0 0}
+.dslots.is-off .sldays,.dslots.is-off [data-slmorebtn]{opacity:.35;pointer-events:none}.dslots.is-closed .dslots__more,.dslots.is-off .dslots__more{display:none}.dslots.is-off [data-dslotson]{pointer-events:none}.dslots__st{margin:6px 0 0}.dslots__off{margin:10px 0 0}
 @media (max-width:520px){.slday{grid-template-columns:1fr;gap:6px}.slday__d{padding-top:0}}
 /* the office screen (« Tableau de bord »): the day at a glance, one page without scrolling on a computer */
 .scr__car--solo{grid-column:1/-1}.scr__main>.card,.scr__side>.card{margin:0}.scr__side .scr__todo .todo__i{padding:6px 8px}
@@ -1551,7 +1551,7 @@ export const JS = String.raw`(function () {
       st.className = 'dmsgst' + (kind ? ' is-' + kind : '');
     };
     // (the fields the message does not speak of: no new message for them)
-    var speaks = function (el) { return !el || !el.name || /^(l_|remise|acompte|duree|civilite|accepter)/.test(el.name); };
+    var speaks = function (el) { return !el || !el.name || /^(l_|remise|acompte|duree|civilite|accepter|apres)/.test(el.name); };
     var rewrite = function (e, now) {
       if (!msg || !same() || (e && (e.target === msg || !speaks(e.target)))) return;
       clearTimeout(mt);
@@ -1586,7 +1586,7 @@ export const JS = String.raw`(function () {
     var sl = form.querySelector('[data-dslots]');
     if (sl) {
       var slist = sl.querySelector('[data-dslotlist]'), sst = sl.querySelector('[data-dslotst]'), sseq = 0, stt;
-      var acc = form.querySelector('[name=accepter]');
+      var acc = form.querySelector('[name=apres][value=seul]'), on = form.querySelector('[data-dslotson]');
       var ticked = function () { return slist.querySelectorAll('input[name=creneau]:checked').length; };
       var count = function () {
         var n = ticked();
@@ -1594,7 +1594,7 @@ export const JS = String.raw`(function () {
         sst.textContent = n ? n + (n > 1 ? ' créneaux proposés' : ' créneau proposé') + ' dans l’e-mail, vérifiés encore à l’envoi.' : 'Aucun créneau coché : le client choisira lui-même dans l’agenda (bouton « Je choisis mon créneau »).';
       };
       var off = function () {
-        var no = !!acc && !acc.checked;
+        var no = !!acc && acc.checked;
         sl.classList.toggle('is-off', no);
         sl.querySelector('.dslots__off').hidden = !no;
       };
@@ -1621,12 +1621,13 @@ export const JS = String.raw`(function () {
           if (t.checked && ticked() > 4) { t.checked = false; sst.textContent = '4 créneaux au plus : décochez-en un d’abord.'; return; }
           return count();
         }
-        if (t === acc) return off();
-        if (/^(l_|duree)/.test(t.name || '')) { clearTimeout(stt); stt = setTimeout(loadSlots, 700); }
+        if (t.name === 'apres') return off();
+        if (t === on) { sl.classList.toggle('is-closed', !on.checked); if (on.checked) loadSlots(); return; }
+        if (/^(l_|duree)/.test(t.name || '') && (!on || on.checked)) { clearTimeout(stt); stt = setTimeout(loadSlots, 700); }
       });
       // (a line taken off: its time too)
       form.addEventListener('input', function (e) {
-        if (e.target.name === 'l_label' && !e.target.value) { clearTimeout(stt); stt = setTimeout(loadSlots, 700); }
+        if (e.target.name === 'l_label' && !e.target.value && (!on || on.checked)) { clearTimeout(stt); stt = setTimeout(loadSlots, 700); }
       });
       slist.addEventListener('click', function (e) {
         var b = e.target.closest('[data-slmorebtn]');
@@ -1635,7 +1636,8 @@ export const JS = String.raw`(function () {
         b.remove();
       });
       off();
-      loadSlots();
+      // (the slots asked for only when the workshop proposes some)
+      if (!on || on.checked) loadSlots();
     }
   });
   // « Avis Google à demander »: three at first, the others on demand

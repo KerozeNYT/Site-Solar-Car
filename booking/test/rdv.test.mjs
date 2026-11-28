@@ -1140,6 +1140,26 @@ test('the client got it wrong: « Refaire le devis » opens a blank one (new num
   assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).number, `${one.number}-3`);
 });
 
+test('« Devis seul »: an accepted quote, its appointment agreed on the phone, sent for the record: no booking button nor slot, « Validé », then the appointment to block', async () => {
+  const q = await ask({ firstName: 'Yannick', lastName: 'Seul', email: 'yannick.seul@example.com', phone: '0698711987' });
+  const form = (action, extra = []) => [['l_preset', ''], ['l_label', 'Covering complet'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '3000'], ['vehicule', 'Renault Clio'], ['remise_type', 'percent'], ['remise', ''], ['duree', '3000'], ['apres', 'seul'], ['message', ''], ['action', action], ...extra];
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('garder') });
+  const ed = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+  assert.match(ed, /<input type="radio" name="apres" value="seul" checked>/);
+  assert.match(ed, /<option value="3000" selected>50 h<\/option>/);
+  const d = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.equal(d.accept, false);
+  assert.match(d.message, /Comme convenu, voici le devis joint à ce message, pour que vous l’ayez\. Votre rendez-vous est bien noté de notre côté\./);
+  const n = mails.length;
+  const r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('envoyer', [['message', 'Bonjour Yannick,\n\nVoici votre devis, comme convenu.']]) });
+  assert.match(where(r).searchParams.get('ok'), /Bloquez maintenant son rendez-vous/);
+  const m = mails.slice(n).find((x) => x.to[0] === 'yannick.seul@example.com');
+  assert.ok(m);
+  assert.doesNotMatch(m.html, /J’accepte|choix=1|creneau=/);
+  assert.equal(m.attachments.length, 1);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'valide');
+});
+
 test('a quote written in the space: the catalogue prices, a discount, its PDF, sent to the client with « J’accepte ce devis »; from a client card too', async () => {
   const q = await ask({ firstName: 'Sarah', lastName: 'Lemoine', email: 'sarah@example.com', phone: '0698700099' });
   assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Je fais le devis/);
@@ -1166,7 +1186,10 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.match(pick.html, /name="creneaux_vus" value="1"/);
   // one unticked: the two others saved with the quote, ticked again when the page opens
   const two = ticks(pick.html).slice(0, 2);
+  // (none in the e-mail unless he proposes some: « Proposer des créneaux précis »)
   await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('garder', [['creneaux_vus', '1'], ['slots_min', String(pick.minutes)], ...two.map((x) => ['creneau', x])]) });
+  assert.doesNotMatch(await (await go(`/atelier/devis/${q.id}/apercu`)).text(), /Nos prochaines disponibilités/);
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('garder', [['creneaux_on', '1'], ['creneaux_vus', '1'], ['slots_min', String(pick.minutes)], ...two.map((x) => ['creneau', x])]) });
   assert.deepEqual(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).slots, two);
   assert.deepEqual(ticks((await picker()).html), two);
   // its PDF
@@ -1175,7 +1198,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.equal(Buffer.from(await pdf.arrayBuffer()).slice(0, 5).toString(), '%PDF-');
   // first seen as the client will see it (nothing sent): the e-mail, the paper, « Envoyer » / « Modifier »
   mails.length = 0;
-  const seen = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('apercu') });
+  const seen = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('apercu', [['creneaux_on', '1']]) });
   assert.equal(where(seen).pathname, `/atelier/devis/${q.id}/apercu`);
   const preview = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
   assert.match(preview, /Rien n’est encore parti/);
@@ -1970,10 +1993,9 @@ test('the quote editor: one line, more on demand, « Qté »; the length worked 
   mails.length = 0;
   const e = await (await go(`/atelier/devis/${id}/apercu-email`)).text();
   assert.match(e, /rien n’a été envoyé/);
-  // (the next free slots proposed, one button each; another day, or a call back)
-  assert.match(e, /NOS PROCHAINES DISPONIBILITÉS/);
-  assert.match(e, /&amp;choix=1&amp;creneau=\d{4}-\d{2}-\d{2}T08:00"/);
-  assert.match(e, /Choisir mon créneau dans l’agenda/);
+  // (no slot proposed unless he asks for it: the agenda button, the call back)
+  assert.doesNotMatch(e, /NOS PROCHAINES DISPONIBILITÉS/);
+  assert.match(e, /J’accepte et je choisis mon créneau/);
   assert.match(e, /J’accepte ce devis, rappelez-moi/);
   assert.equal(mails.length, 0);
 });
@@ -2114,7 +2136,7 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   const m = mails.find((x) => x.to[0] === 'paul.relance@example.com');
   assert.match(m.text, /Le devis est à nouveau joint à ce message/);
   assert.equal(m.attachments.length, 1);
-  assert.match(m.html, /NOS PROCHAINES DISPONIBILITÉS[^]*&amp;creneau=[^]*Choisir mon créneau dans l’agenda/);
+  assert.match(m.html, /J’accepte et je choisis mon créneau/);
   assert.ok(!(await db(env, 'quotes/list', { status: 'envoye', now: Date.now() })).quotes.find((x) => x.id === q.id).remind);
 });
 
