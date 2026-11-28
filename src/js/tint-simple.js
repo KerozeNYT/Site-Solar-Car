@@ -30,6 +30,7 @@ export function startTintSimple(section) {
   let view = '34';
   let shown = 0;
   let wanted = '';
+  let shownKey = '';
 
   /** the new picture on the hidden layer, then a cross-fade once it is decoded */
   function picture(car, zone) {
@@ -40,13 +41,31 @@ export function startTintSimple(section) {
     next.src = src;
     next.srcset = `${src} 960w, ${file(car.id, view, zone, 1600)} 1600w`;
     next.alt = `${car.label} (${car.example}) ${VIEWS[view]}, ${ZONES[zone].label.toLowerCase()} en surbrillance`;
+    // the pictures are cut out (transparent around the car): the same car with other windows
+    // appears over the shown one, which goes once covered; another car or view cross-fades
+    const key = `${car.id}-${view}`;
     const swap = () => {
       if (wanted !== src) return;
+      const old = layers[shown];
+      const same = key === shownKey;
+      shown = 1 - shown;
+      shownKey = key;
+      next.classList.remove('is-leaving', 'is-instant');
+      next.style.zIndex = '2';
+      old.style.zIndex = '1';
       next.classList.add('is-shown');
       next.removeAttribute('aria-hidden');
-      layers[shown].classList.remove('is-shown');
-      layers[shown].setAttribute('aria-hidden', 'true');
-      shown = 1 - shown;
+      old.setAttribute('aria-hidden', 'true');
+      if (same)
+        setTimeout(() => {
+          if (layers[shown] === old) return;
+          old.classList.add('is-instant');
+          old.classList.remove('is-shown');
+        }, 480);
+      else {
+        old.classList.add('is-leaving');
+        old.classList.remove('is-shown');
+      }
     };
     (next.decode ? next.decode() : Promise.resolve()).then(swap, swap);
   }
