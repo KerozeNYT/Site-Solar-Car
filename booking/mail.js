@@ -395,27 +395,29 @@ function giftCard(env, r) {
 export async function sendCheckIn(env, x) {
   const v = x.voucher;
   const until = v ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(v.expires)) : '';
-  const link = v ? `${env.SITE_URL || B.siteUrl}/reservation/?code=${encodeURIComponent(v.code)}` : '';
+  const book = v ? `${site(env)}/reservation/?code=${encodeURIComponent(v.code)}` : '';
+  const view = v ? `${site(env)}/carte-cadeau/voir/?bon=${encodeURIComponent(v.code)}` : '';
+  // the gift card of the site, gold, in the client's name (the 3D one on the site: « Voir ma carte en 3D »)
   const voucher = v
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;background:#0b0c0f;border:1px solid #e9cd82;border-radius:16px">
-<tr><td style="padding:22px 22px 0;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.18em">BON D’ACHAT · MERCI DE VOTRE CONFIANCE</td></tr>
-<tr><td style="padding:6px 22px 0;color:#ffffff;font-size:36px;font-weight:800;line-height:1.1">${euros(v.amount)} offerts</td></tr>
-<tr><td style="padding:10px 22px 0;color:#d9d4c7;font-size:14px;line-height:1.5">Pour vous, ou à offrir à un proche : sur une prestation chez ${esc(B.name)} (vitres teintées, feux teintés, detailing, covering…).</td></tr>
-<tr><td style="padding:18px 22px 0"><span style="display:inline-block;border:1px dashed #e9cd82;border-radius:10px;padding:10px 16px;font-family:'Courier New',Courier,monospace;font-size:22px;font-weight:700;letter-spacing:.14em;color:#e9cd82">${esc(v.code)}</span></td></tr>
-<tr><td style="padding:18px 22px 0"><a href="${esc(link)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:999px">Réserver avec ce bon</a></td></tr>
-<tr><td style="padding:16px 22px 22px;color:#8f8a7d;font-size:12px;line-height:1.5">À utiliser une seule fois, jusqu’au ${esc(until)} : en réservant en ligne avec ce code, ou en le donnant à l’atelier. Non cumulable, non remboursable.</td></tr>
-</table>`
+    ? `<p style="margin:24px 0 10px;color:#9a7a2c;font-size:12px;font-weight:700;letter-spacing:.18em">VOTRE CARTE CADEAU · BON D’ACHAT</p>
+${giftCardHtml(env, { look: 'or', to_name: v.name || x.c.firstName || '', sender: '', amount: v.amount, code: v.code })}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 0"><tr>
+<td style="padding:0 10px 10px 0"><a href="${esc(view)}" style="display:inline-block;background:#0b0c0f;color:#e9cd82;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:999px">Voir ma carte en 3D</a></td>
+<td style="padding:0 0 10px"><a href="${esc(book)}" style="display:inline-block;border:1px solid #9a7a2c;color:#9a7a2c;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:999px">Réserver avec ce bon</a></td>
+</tr></table>
+<p style="margin:4px 0 0;font-size:12px;line-height:1.5;color:#8a8a8a">${esc(euros(v.amount))} à utiliser une seule fois, jusqu’au ${esc(until)}, par vous ou par un proche : en réservant en ligne avec ce code, ou en le donnant à l’atelier. Non cumulable, non remboursable.</p>`
     : '';
   const review = x.review && B.google?.reviewUrl
-    ? `<p style="margin:24px 0 10px;font-size:15px;line-height:1.5;color:#111">Et si vous avez une minute, votre avis sur Google nous aiderait beaucoup : pour un atelier indépendant comme le nôtre, c’est ce qui compte le plus pour se faire connaître en Touraine.</p>
+    ? `<p style="margin:26px 0 10px;font-size:15px;line-height:1.5;color:#111">Et si vous avez deux minutes, un petit avis sur Google serait juste magique pour moi : c’est ce qui m’aide le plus à évoluer, et à faire connaître l’atelier autour de Tours. Merci du fond du cœur !</p>
 <p style="margin:0 0 6px"><a href="${esc(B.google.reviewUrl)}" style="display:inline-block;border:1px solid #9a7a2c;color:#9a7a2c;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">Donner mon avis sur Google</a></p>`
     : '';
+  const first = String(x.c.firstName || '').trim();
   return send(env, {
     to: [x.c.email],
     reply_to: B.email,
-    subject: x.vehicle ? `Des nouvelles de votre ${x.vehicle} ?` : `Tout va bien depuis votre passage chez ${B.name} ?`,
-    html: shell('Tout se passe bien ?', `${paragraphs(x.text, [x.vehicle])}${voucher}${review}`),
-    text: `${unstar(x.text)}\n\n${v ? `Bon d’achat de ${euros(v.amount)} (pour vous ou un proche, une fois, jusqu’au ${until}) : ${v.code}\nRéserver avec ce bon : ${link}\n\n` : ''}${review ? `Votre avis sur Google : ${B.google.reviewUrl}\n` : ''}`,
+    subject: v ? `🎁 ${first ? `${first}, on` : 'On'} vous offre un bon d’achat de ${euros(v.amount)}` : x.vehicle ? `Des nouvelles de votre ${x.vehicle} ?` : `Tout va bien depuis votre passage chez ${B.name} ?`,
+    html: shell(v ? 'Merci pour votre confiance' : 'Tout se passe bien ?', `${paragraphs(x.text, [x.vehicle])}${voucher}${review}`),
+    text: `${unstar(x.text)}\n\n${v ? `Votre carte cadeau : bon d’achat de ${euros(v.amount)} (pour vous ou un proche, une fois, jusqu’au ${until}) : ${v.code}\nVoir ma carte en 3D : ${view}\nRéserver avec ce bon : ${book}\n\n` : ''}${review ? `Un petit avis sur Google serait juste magique pour moi, pour m’aider à évoluer : ${B.google.reviewUrl}\n` : ''}`,
   });
 }
 

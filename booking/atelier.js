@@ -4389,7 +4389,7 @@ async function invoiceStep(env, b, what, f, now) {
 // ---------------------------------------------------------------- « Suivi J+7 » (27 November 2026)
 /** the voucher of an appointment honoured: R.referral.amount €, for the client or someone close, once,
  *  R.referral.months months; the same code each time it is asked for (store.js, code/create) */
-const voucherFor = (env, b, now) => referralFor(env, { owner: b.first || b.last || 'Client', email: b.email, origin: `bon:${b.session}`, clientId: b.client_id }, now);
+const voucherFor = (env, b, now) => referralFor(env, { owner: [b.first, b.last].filter(Boolean).join(' ') || 'Client', email: b.email, origin: `bon:${b.session}`, clientId: b.client_id }, now);
 /** the services of an appointment in words: « vitres teintées (3/4 arrière) et feux teintés (feux arrière) » */
 const servicesWords = (b) =>
   itemsOf(b)
@@ -4405,10 +4405,11 @@ export function checkInText(b) {
   const tint = itemsOf(b).some((i) => /vitres? teint/i.test(i.label || ''));
   return [
     `Bonjour ${b.first || ''},`.replace(' ,', ','),
-    `Cela fait une semaine que nous nous sommes occupés de ${b.vehicle ? `votre ${b.vehicle}` : 'votre véhicule'}${what ? ` : ${what}` : ''}. Je voulais prendre de vos nouvelles : tout se passe bien ? Le résultat vous plaît toujours ?`,
-    `${tint ? 'Pour les vitres teintées, le petit voile ou les gouttelettes des premiers jours ont normalement disparu. ' : ''}Si quoi que ce soit vous chiffonne, répondez simplement à cet e-mail ou appelez-moi au ${B.phone} : je m’en occupe avec plaisir.`,
-    `Pour vous remercier de votre confiance, je vous offre un **bon d’achat de ${eur(R.referral.amount)}**, pour vous ou à offrir à un proche : vous le trouverez juste en dessous 🎁`,
-    'Merci encore, et à très bientôt à l’atelier,',
+    `Je tenais à vous écrire pour vous dire merci, sincèrement. Merci pour votre visite à l’atelier, et merci pour la confiance que vous m’avez accordée${b.vehicle ? ` avec votre ${b.vehicle}` : ''}${what ? ` (${what.replace(/ \(([^)]*)\)/g, ' $1')})` : ''}. Pour un artisan comme moi, c’est ce qui donne tout son sens à mon métier.`,
+    `Une semaine plus tard, j’aimerais beaucoup savoir : est-ce que ma prestation vous plaît ? Est-ce que tout se passe bien ?${tint ? ' Le petit voile des premiers jours sur les vitres a normalement disparu.' : ''}`,
+    `Et s’il y a la moindre chose qui vous chagrine, dites-le-moi, on en parle tranquillement : on reste des humains avant tout, et je cherche constamment à m’améliorer. Il suffit de répondre à cet e-mail, ou de m’appeler au ${B.phone}.`,
+    `Pour vous remercier, je vous offre un **bon d’achat de ${eur(R.referral.amount)}**, à valoir pour vous ou pour un proche : votre carte cadeau, à votre nom, est juste en dessous 🎁`,
+    'Avec toute ma gratitude, et à très bientôt à l’atelier,',
     signature(),
   ].join('\n\n');
 }
@@ -4445,7 +4446,7 @@ async function checkInPage(env, url, b, now) {
   const what = servicesWords(b);
   const sent = b.followup_at ? `<p class="msg msg--ok">${ico('check')} Suivi envoyé le ${esc(dateOf(b.followup_at))}${b.voucher ? `, avec le bon ${esc(b.voucher)}` : ''}. Vous pouvez le renvoyer.</p>` : '';
   const voucher = v?.code
-    ? `<div class="giftdue"><div><b>${ico('gift')} ${eur(v.amount)} offerts · <span class="code">${esc(v.code)}</span></b><small>Pour ${esc(b.first || 'le client')} ou un proche, une seule fois, jusqu’au ${esc(dateOf(v.expires))} : en ligne avec le code, ou à l’atelier.</small></div></div>${v.used ? '<p class="msg msg--warn" style="margin:0">Ce bon a déjà été utilisé : il ne part pas dans l’e-mail.</p>' : '<p class="dim" style="margin:0">Il s’affiche sous le message, avec le bouton « Réserver avec ce bon ».</p>'}`
+    ? `<div class="giftdue"><div><b>${ico('gift')} ${eur(v.amount)} offerts · <span class="code">${esc(v.code)}</span></b><small>Pour ${esc(b.first || 'le client')} ou un proche, une seule fois, jusqu’au ${esc(dateOf(v.expires))} : en ligne avec le code, ou à l’atelier.</small></div></div>${v.used ? '<p class="msg msg--warn" style="margin:0">Ce bon a déjà été utilisé : il ne part pas dans l’e-mail.</p>' : '<p class="dim" style="margin:0">Dans l’e-mail : la carte cadeau dorée à son nom, sous le message, avec « Voir ma carte en 3D » et « Réserver avec ce bon ».</p>'}`
     : '<p class="msg msg--warn" style="margin:0">Le bon d’achat n’a pas pu être créé : l’e-mail partira sans lui.</p>';
   const body = `<a class="crumb" href="/atelier/suivi">${ico('back')} Suivi J+7</a>
 <h1>Suivi J+7 · <em>${esc(name(b))}</em></h1>
@@ -4453,7 +4454,7 @@ async function checkInPage(env, url, b, now) {
 ${sent}<form method="post" action="${href}/suivi">
 <section class="card"><h2>${ico('mail')} Le message</h2><p class="dim" style="margin:-6px 0 12px">Préparé pour ${esc(b.first || 'le client')} : relisez, ajustez. Les mots entre **deux étoiles** partent en gras.</p><label for="ci-msg">Message à ${esc(b.email)}</label><textarea id="ci-msg" name="message" style="min-height:300px">${esc(checkInText(b))}</textarea></section>
 <section class="card"><h2>${ico('gift')} Le bon d’achat</h2>${voucher}</section>
-<section class="card"><h2>${ico('star')} L’avis Google</h2><div class="checks"><label><input type="checkbox" name="avis" value="1"${reviewed ? '' : ' checked'}> Ajouter le lien pour donner son avis sur Google</label></div><p class="hint" style="margin:0">${reviewed ? 'Avis déjà demandé à ce client : décoché, pour ne pas le lui redemander.' : 'Il est à part du bon d’achat, qui remercie de la visite : Google interdit de récompenser un avis.'}</p></section>
+<section class="card"><h2>${ico('star')} L’avis Google</h2><div class="checks"><label><input type="checkbox" name="avis" value="1" checked> Proposer de laisser un avis sur Google</label></div><p class="hint" style="margin:0">Proposé d’office : chaque avis aide l’atelier à être bien référencé sur Google. Il reste à part du bon d’achat, qui remercie de la visite (Google interdit de récompenser un avis).${reviewed ? ' Déjà proposé à ce client lors d’un autre rendez-vous.' : ''}</p></section>
 <div class="btns"><button data-confirm="${esc(`Envoyer le suivi à ${b.first || name(b)} (${b.email}) ?`)}">${ico('send')} Envoyer à ${esc(b.first || 'le client')}</button><button class="ghost" formaction="${href}/suivi/apercu" formtarget="_blank">${ico('search')} Voir l’e-mail</button></div></form>
 ${b.followup_at || b.review_skip ? '' : `<form method="post" action="${href}/avis-ignorer" style="margin-top:12px"><input type="hidden" name="retour" value="/atelier/suivi"><button class="ghost small">Écarter ce client du suivi</button></form>`}`;
   return page(`Suivi J+7 — ${name(b)}`, '/atelier', body, url, { now });
@@ -4518,7 +4519,7 @@ async function rdvDay(req, env, url, session, what, now) {
     if (!text) return back(`${href}/suivi`, { err: 'Écrivez le message.' });
     const v = await voucherFor(env, b, now).catch((err) => (console.error('[suivi] bon', err?.message || err), null));
     const review = !!f.get('avis');
-    const x = { c: { firstName: b.first, email: b.email }, vehicle: b.vehicle, text, voucher: v?.code && !v.used ? { code: v.code, amount: v.amount, expires: v.expires } : null, review };
+    const x = { c: { firstName: b.first, email: b.email }, vehicle: b.vehicle, text, voucher: v?.code && !v.used ? { code: v.code, amount: v.amount, expires: v.expires, name: v.owner || name(b) } : null, review };
     if (what === 'suivi/apercu') {
       const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
       await sendCheckIn(box, x);

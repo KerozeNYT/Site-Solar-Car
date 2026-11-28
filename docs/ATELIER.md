@@ -299,14 +299,20 @@ créneaux libres du moment.
 Une tuile « Suivi J+7 » sur l'accueil, à côté des devis, et la page `/atelier/suivi` : chaque
 rendez-vous honoré y arrive une semaine après (jusqu'à un mois en arrière), avec un e-mail préparé.
 
-- **Le message** : pour le client, ses prestations, son véhicule (le voile des vitres teintées
-  s'il y en a) ; vous le relisez et l'ajustez (`**gras**` permis).
+- **Le message** : très chaleureux, à la première personne : la gratitude pour sa venue et sa
+  confiance, si la prestation lui plaît, s'il y a quelque chose qui le chagrine (« on en parle, on
+  reste des humains avant tout, je cherche constamment à m'améliorer »), le bon offert ; vous le
+  relisez et l'ajustez (`**gras**` permis). Objet : « 🎁 Prénom, on vous offre un bon d'achat de 20 € ».
+- **La carte cadeau** : dans l'e-mail, la carte dorée du site à son nom (« Pour Prénom Nom », 20 €,
+  le code) ; « Voir ma carte en 3D » ouvre la carte 3D du site (`/carte-cadeau/voir/?bon=CODE`),
+  à retourner, à imprimer. Une 3D animée ne peut pas tourner dans un e-mail (les messageries
+  bloquent les scripts et les animations) : d'où le visuel dans l'e-mail et la 3D sur le site.
 - **Le bon d'achat** : 20 €, pour le client ou un proche, une seule fois, valable 6 mois, en ligne
   (avec le code) ou à l'atelier. Un par rendez-vous, créé à l'ouverture (toujours le même ensuite) ;
   c'est un code du même système que le parrainage (`codes`, origine `bon:<rendez-vous>`), dit
   « Bon d'achat » quand il est tapé.
-- **L'avis Google** : le lien, à part du bon (il remercie de la visite : Google interdit de
-  récompenser un avis) ; coché sauf si l'avis a déjà été demandé à ce client.
+- **L'avis Google** : proposé d'office (« un petit avis serait juste magique pour moi »), sous la
+  carte et à part du bon (il remercie de la visite : Google interdit de récompenser un avis).
 - **« Voir l'e-mail »** montre l'e-mail exact (rien ne part) ; **« Envoyer »** l'envoie ;
   **« Écarter »** le retire de la liste (à remettre depuis la fiche du rendez-vous).
 - La page liste aussi les suivis envoyés, avec l'état de chaque bon (utilisé, valable, expiré).

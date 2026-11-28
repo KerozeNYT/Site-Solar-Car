@@ -249,6 +249,8 @@ export async function startGiftView(root) {
   const $ = (s) => root.querySelector(s);
   const p = new URLSearchParams(location.search);
   const lead = $('[data-view-lead]');
+  // a voucher of the workshop (« Suivi J+7 », ?bon=CODE): the same card, in the client's name
+  if (api && p.get('bon')) return viewVoucher(root, api, p.get('bon'));
   if (!api || !p.get('c') || !p.get('t')) {
     lead.textContent = 'Ce lien de carte cadeau est incomplet : ouvrez-le depuis l’e-mail reçu.';
     return;
@@ -279,6 +281,39 @@ export async function startGiftView(root) {
   const book = $('[data-view-book]');
   book.href = bookHref(c.code);
   book.hidden = c.status !== 'active';
+  $('[data-print]').addEventListener('click', () => {
+    card.flip(false);
+    window.print();
+  });
+  $('[data-view-card]').hidden = false;
+  card.nudge();
+}
+
+/** /carte-cadeau/voir/?bon=CODE: the voucher offered a week after an appointment (20 €, for the
+ *  client or someone close, once), as a 3D card in the client's name (27 November 2026) */
+async function viewVoucher(root, api, code) {
+  const $ = (s) => root.querySelector(s);
+  const lead = $('[data-view-lead]');
+  let j;
+  try {
+    j = await (await fetch(`${api}/api/code?code=${encodeURIComponent(code)}`)).json();
+  } catch {
+    j = { error: 'Le bon d’achat ne peut pas être affiché pour le moment : réessayez dans un instant.' };
+  }
+  if (!j.ok || !j.amount) {
+    $('[data-view-title]').innerHTML = 'Votre bon <em>d’achat</em>';
+    lead.textContent = j.error || 'Ce bon d’achat est introuvable : vérifiez le lien de l’e-mail.';
+    return;
+  }
+  const card = mountCard($('[data-view-card] [data-card3d]'));
+  fillCard(card, { look: 'or', amount: j.amount, toName: j.owner || '', sender: 'SOLAR CAR 37', message: 'Merci pour votre confiance ! Ce bon est pour vous, ou à offrir à un proche.', code: j.code, expires: j.expires });
+  const who = String(j.owner || '').replace(/[<>&"]/g, '');
+  $('[data-view-title]').innerHTML = who ? `Pour <em>${who}</em>` : 'Votre bon <em>d’achat</em>';
+  lead.textContent = `Un bon d’achat de ${euros(j.amount)} offert par SOLAR CAR 37 pour vous remercier : pour vous, ou à offrir à un proche, sur la prestation de votre choix.`;
+  $('[data-view-facts]').innerHTML = `<div><dt>Montant</dt><dd>${euros(j.amount)}</dd></div><div><dt>Valable jusqu’au</dt><dd>${longDate(j.expires)}</dd></div><div><dt>Utilisation</dt><dd>Une fois</dd></div>`;
+  const book = $('[data-view-book]');
+  book.href = `${base()}reservation/?code=${encodeURIComponent(j.code)}`;
+  book.textContent = 'Réserver avec ce bon';
   $('[data-print]').addEventListener('click', () => {
     card.flip(false);
     window.print();

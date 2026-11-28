@@ -1658,8 +1658,10 @@ export class Atelier {
         const origin = clip(b.origin, 120);
         const known = origin ? this.one('SELECT * FROM codes WHERE origin = ? ORDER BY created DESC LIMIT 1', origin) : null;
         if (known) return { ok: true, code: known.code, owner: known.owner, amount: R.referral.amount, expires: known.expires, used: known.used };
-        let code = newCode(b.owner);
-        while (this.one('SELECT code FROM codes WHERE code = ?', code) || this.one('SELECT code FROM promos WHERE code = ?', code)) code = newCode(b.owner);
+        // (« Thomas Leroy » → THOMAS-…: the first name only in the code)
+        const first = String(b.owner || '').trim().split(/\s+/)[0];
+        let code = newCode(first);
+        while (this.one('SELECT code FROM codes WHERE code = ?', code) || this.one('SELECT code FROM promos WHERE code = ?', code)) code = newCode(first);
         const expires = now + Math.round(R.referral.months * 30.44 * DAY);
         this.run('INSERT INTO codes (code, owner, email, origin, created, expires, client_id) VALUES (?, ?, ?, ?, ?, ?, ?)', code, clip(b.owner, 60), clip(b.email, 120).toLowerCase(), origin, now, expires, Number(b.clientId) || 0);
         return { ok: true, code, owner: clip(b.owner, 60), amount: R.referral.amount, expires };
