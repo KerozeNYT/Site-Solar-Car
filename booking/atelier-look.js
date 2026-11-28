@@ -572,6 +572,9 @@ html:not(.js) #note-auto{display:none}
 html:not(.js) .seg--mode,html:not(.js) .pick{display:none}
 html.js .slotbox:has([name=creneau][value=agenda]:checked) .manual{display:none}
 html.js .slotbox:has([name=creneau][value=libre]:checked) .pick{display:none}
+.blocs{display:none}html.js .slotbox:has([name=creneau][value=blocs]:checked) .blocs{display:block}html.js .slotbox:has([name=creneau][value=blocs]:checked) .pick,html.js .slotbox:has([name=creneau][value=blocs]:checked) .manual{display:none}
+.bloc{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto minmax(0,1fr) 40px;gap:6px;align-items:center;margin:0 0 6px}.bloc input{margin:0}.bloc>span{color:var(--dim)}.bloc__x{width:40px;height:40px;padding:0;min-height:0;color:var(--dim)}.bloc__x .ico{width:17px;height:17px}.blocs__sum{margin:6px 0 8px;font-weight:700;color:var(--gold-2);font-variant-numeric:tabular-nums}
+@media (max-width:560px){.bloc{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 40px;padding:8px;border:1px solid var(--line);border-radius:14px}.bloc input[type=date]{grid-column:1/-1}}
 .pick__nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
 .pick__nav b{font-size:14px;font-weight:650;text-align:center}
 .pick__nav button{width:38px;height:38px;padding:0;border-radius:50%;font-size:20px;line-height:1}
@@ -662,7 +665,7 @@ td a[href^="tel:"]{white-space:nowrap}
 .dslots__list{transition:opacity .2s}.dslots__list.is-busy{opacity:.5}.sldays{display:grid;gap:0;margin:0 0 10px}.slday{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}.slday:first-child{border-top:0}.slday__d{font-weight:700;font-size:14px;padding-top:7px}.slday__t{display:flex;flex-wrap:wrap;gap:6px}
 .slchip{position:relative;display:inline-flex;cursor:pointer;margin:0}.slchip input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.slchip span{display:inline-block;padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s,color .15s}.slchip:hover span{border-color:var(--gold)}.slchip input:checked+span{background:var(--gold);border-color:var(--gold);color:#0b0c0f;font-weight:700}.slchip input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:560px){.appts thead{display:none}.appts tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:3px;padding:12px 2px;border-bottom:1px solid var(--line)}.appts td{display:block;padding:0;border:0;min-width:0}.appts td:first-child{grid-column:1;grid-row:1}.appts td:first-child small{display:inline;margin-left:6px}.appts td:first-child b{display:inline}.appts td.n{grid-column:2;grid-row:1/span 2;text-align:right;white-space:nowrap}.appts td.n small{white-space:normal;max-width:9.5em;margin-left:auto}.appts td:nth-child(2){grid-column:1;grid-row:2}.appts td.hide-s{display:none}}
-.qpath h2{margin-bottom:12px}.qpath__grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qpath__opt{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:3px;align-items:start;padding:14px;border:1px solid var(--line-2);border-radius:16px;text-decoration:none;color:inherit;transition:border-color .2s,background-color .2s,transform .18s var(--ease)}.qpath__opt:hover{border-color:var(--gold)}.qpath__opt:active{transform:scale(.98)}.qpath__opt b{font-size:16px;grid-column:2}.qpath__opt>span:last-child{grid-column:2;color:var(--dim);font-size:13px;line-height:1.4}.qpath__ico{grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(var(--gold-rgb),.12);color:var(--gold)}.qpath__ico .ico{width:20px;height:20px}.qpath__opt--main{border-color:rgba(var(--gold-rgb),.55);background:rgba(var(--gold-rgb),.07)}@media (max-width:560px){.qpath__grid{grid-template-columns:1fr}}
+.qpath h2{margin-bottom:12px}.qpath__grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qpath__opt{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:3px;align-items:start;padding:14px;border:1px solid var(--line-2);border-radius:16px;text-decoration:none;color:inherit;transition:border-color .2s,background-color .2s,transform .18s var(--ease)}.qpath__opt:hover{border-color:var(--gold)}.qpath__opt:active{transform:scale(.98)}.qpath__opt b{font-size:16px;grid-column:2}.qpath__opt>span:last-child{grid-column:2;color:var(--dim);font-size:13px;line-height:1.4}.qpath__ico{grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(var(--gold-rgb),.12);color:var(--gold)}.qpath__ico .ico{width:20px;height:20px}.qpath__opt--main{border-color:rgba(var(--gold-rgb),.55);background:rgba(var(--gold-rgb),.07)}@media (max-width:560px){.qpath__grid{grid-template-columns:1fr}.qpath__opt{padding:12px}.qpath__ico{width:36px;height:36px}}
 .askfor{border:0;padding:0;margin:4px 0 12px;display:flex;flex-wrap:wrap;gap:6px}.askfor legend{padding:0;margin:0 0 8px;font-size:13px;color:var(--dim);width:100%}.askfor__c{position:relative;display:inline-flex;cursor:pointer;margin:0}.askfor__c input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.askfor__c span{display:inline-block;padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;font-size:14px;line-height:1.2;transition:background .15s,border-color .15s,color .15s}.askfor__c input:checked+span{background:var(--gold);border-color:var(--gold);color:#0b0c0f;font-weight:700}.askfor__c input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
 .dslots.is-off .sldays,.dslots.is-off [data-slmorebtn]{opacity:.35;pointer-events:none}.dslots.is-closed .dslots__more,.dslots.is-off .dslots__more{display:none}.dslots.is-off [data-dslotson]{pointer-events:none}.dslots__st{margin:6px 0 0}.dslots__off{margin:10px 0 0}
 @media (max-width:520px){.slday{grid-template-columns:1fr;gap:6px}.slday__d{padding-top:0}}
@@ -1639,6 +1642,67 @@ export const JS = String.raw`(function () {
       // (the slots asked for only when the workshop proposes some)
       if (!on || on.checked) loadSlots();
     }
+  });
+  // « Blocs au choix » (Nouveau RDV, 28 November 2026): a big job spread by hand; the hours placed
+  // against the hours planned; the first block is the appointment's date and time
+  onPage(function () {
+    var box = d.querySelector('[data-blocs]');
+    if (!box) return;
+    var form = box.closest('form'), list = box.querySelector('[data-bloc-list]'), sum = box.querySelector('[data-bloc-sum]');
+    var mins = function (t) { var p = String(t || '').split(':'); return p.length === 2 ? Number(p[0]) * 60 + Number(p[1]) : NaN; };
+    var fmtH = function (m) { var h = Math.floor(m / 60), r = m % 60; return h + ' h' + (r ? ' ' + (r < 10 ? '0' : '') + r : ''); };
+    var on = function () { var r = form.querySelector('[name=creneau][value=blocs]'); return !!r && r.checked; };
+    var rows = function () { return Array.prototype.slice.call(list.querySelectorAll('.bloc')); };
+    var val = function (row, n) { return row.querySelector('[name=' + n + ']').value; };
+    var update = function () {
+      var total = 0, first = '';
+      rows().forEach(function (row) {
+        var dd = val(row, 'bloc_date'), a = mins(val(row, 'bloc_de')), z = mins(val(row, 'bloc_a'));
+        if (dd && z > a) { total += z - a; var k = dd + ' ' + val(row, 'bloc_de'); if (!first || k < first) first = k; }
+      });
+      var want = Number(form.getAttribute('data-minutes')) || 0;
+      sum.textContent = fmtH(total) + ' placées' + (want ? ' sur ' + fmtH(want) + ' prévues' + (total < want ? ' · reste ' + fmtH(want - total) + ' à placer' : total > want ? ' · ' + fmtH(total - want) + ' de plus' : ' ✓') : '');
+      if (on() && first) {
+        var dt = d.getElementById('r-date'), hr = d.getElementById('r-heure');
+        if (dt) dt.value = first.slice(0, 10);
+        if (hr) hr.value = first.slice(11);
+      }
+    };
+    var nextDay = function (dd) {
+      var x = new Date((dd || new Date().toISOString().slice(0, 10)) + 'T12:00:00Z');
+      do { x.setUTCDate(x.getUTCDate() + 1); } while (x.getUTCDay() === 0 || x.getUTCDay() === 6);
+      return x.toISOString().slice(0, 10);
+    };
+    var add = function (dd, a, z) {
+      var last = rows().slice(-1)[0], row = last.cloneNode(true);
+      row.querySelector('[name=bloc_date]').value = dd;
+      row.querySelector('[name=bloc_de]').value = a;
+      row.querySelector('[name=bloc_a]').value = z;
+      list.appendChild(row);
+    };
+    box.addEventListener('click', function (e) {
+      var t = e.target.closest('button');
+      if (!t) return;
+      var all = rows(), last = all[all.length - 1];
+      if (t.hasAttribute('data-bloc-add')) {
+        // after a morning: the afternoon of the same day; else the next working day, same hours
+        if (mins(val(last, 'bloc_a')) <= 12 * 60) add(val(last, 'bloc_date'), '13:00', '17:00');
+        else add(nextDay(val(last, 'bloc_date')), val(last, 'bloc_de') || '08:00', val(last, 'bloc_a') || '12:00');
+      } else if (t.hasAttribute('data-bloc-day')) {
+        var nd = nextDay(val(last, 'bloc_date'));
+        add(nd, '08:00', '12:00');
+        add(nd, '13:00', '17:00');
+      } else if (t.hasAttribute('data-bloc-del')) {
+        var row = t.closest('.bloc');
+        if (all.length > 1) row.remove();
+        else row.querySelectorAll('input').forEach(function (x) { x.value = ''; });
+      } else return;
+      update();
+    });
+    box.addEventListener('input', update);
+    form.addEventListener('change', function (e) { if (e.target.name === 'creneau') update(); });
+    if (w.MutationObserver) new MutationObserver(update).observe(form, { attributes: true, attributeFilter: ['data-minutes'] });
+    update();
   });
   // « Avis Google à demander »: three at first, the others on demand
   d.addEventListener('click', function (e) {

@@ -24,7 +24,7 @@
 import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
-import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots } from './worker.js';
+import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
@@ -1106,7 +1106,13 @@ ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le clie
 <p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`;
   // (before any quote: the two ways, side by side — a plain exchange for what is missing, or the quote)
   const begun = !!(written && !written.sent && (written.lines?.length || written.prev));
-  const paths = `<section class="card qpath" aria-label="Que faire pour cette demande"><h2>Que faites-vous pour ${esc(r.first || 'cette demande')} ?</h2><div class="qpath__grid"><a class="qpath__opt" href="#repondre" data-qpath-reply><span class="qpath__ico">${ico('chat')}</span><b>Il me manque des infos</b><span>Un simple message, sans devis : une question, des photos, une fourchette de prix.</span></a><a class="qpath__opt qpath__opt--main" href="/atelier/devis/${r.id}/rediger"><span class="qpath__ico">${ico('doc')}</span><b>${begun ? 'Reprendre le devis' : 'Je fais le devis'}</b><span>${begun && written.lines?.length ? `Commencé : ${esc(eur(devisSums(written).total))}. ` : ''}Le prix est sûr : le devis prérempli, des rendez-vous proposés, l’acompte et la réservation en ligne.</span></a></div></section>`;
+  const tile = (href, icon, title, text, main = false, extra = '') => `<a class="qpath__opt${main ? ' qpath__opt--main' : ''}" href="${href}"${extra}><span class="qpath__ico">${ico(icon)}</span><b>${title}</b><span>${text}</span></a>`;
+  const paths = `<section class="card qpath" aria-label="Que faire pour cette demande"><h2>Que faites-vous pour ${esc(r.first || 'cette demande')} ?</h2>${begun && written.lines?.length ? `<p class="dim" style="margin:-6px 0 12px">Devis commencé : ${esc(eur(devisSums(written).total))}. <a href="/atelier/devis/${r.id}/rediger">Le reprendre</a></p>` : ''}<div class="qpath__grid">${[
+    tile('#repondre', 'chat', 'Juste un message', 'Pas de devis : une question, des photos, une fourchette de prix.', false, ' data-qpath-reply'),
+    tile(`/atelier/devis/${r.id}/rediger?mode=seul`, 'doc', 'Devis seul', 'Rédigé ici (numéroté dans Abby), envoyé sans bouton : déjà accepté, ou pour qu’il l’ait.'),
+    tile(`/atelier/devis/${r.id}/rediger?mode=reserver`, 'cal', 'Devis + son créneau', 'Il choisit son créneau en ligne selon le temps que vous estimez, et règle l’acompte.', true),
+    tile(`/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}`, 'card', 'RDV + lien d’acompte', 'Vous fixez la date (ou les blocs d’un gros chantier) : il reçoit le lien de paiement.'),
+  ].join('')}</div></section>`;
   const composer = r.email
     ? first
       ? `${paths}${form}${begun ? devisCard : ''}`
@@ -1126,8 +1132,8 @@ ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le clie
   const payCard = link
     ? `<section class="card"><h2>${ico('send')} Rendez-vous</h2><p style="margin:0 0 10px">${linkTag(link.status)}</p><p class="dim" style="margin:0 0 12px">${esc(linkWhen)}${link.mode !== 'none' ? ` · ${link.mode === 'full' ? 'règlement' : 'acompte'} ${eur(link.due)} sur ${eur(link.total)}` : ` · ${eur(link.total)} sur place`}</p><div class="btns"><a class="btn ghost small" href="/atelier/rdv/lien/${link.id}">Voir le lien</a>${link.status === 'expire' || link.status === 'annule' ? `<a class="btn small" href="/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}">${ico('send')} Nouveau lien</a>` : ''}</div></section>`
     : r.status !== 'valide'
-      ? `<section class="card"><h2>${ico('cal')} Le client est d’accord ?</h2><p class="dim" style="margin:0 0 12px">Fixez le rendez-vous : il reçoit le lien de paiement de l’acompte, le devis passe en « ${esc(QUOTE_STATUS.lien)} », puis en « ${esc(QUOTE_STATUS.valide)} » dès qu’il a payé.</p><a class="btn small" href="/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}">${ico('send')} Envoyer un lien de paiement</a></section>`
-      : '';
+      ? `<section class="card"><h2>${ico('cal')} Le client est d’accord ?</h2><p class="dim" style="margin:0 0 12px">Fixez le rendez-vous (une date, ou les blocs d’un gros chantier), prérempli d’après le devis : il reçoit le lien de paiement de l’acompte, le devis passe en « ${esc(QUOTE_STATUS.lien)} », puis en « ${esc(QUOTE_STATUS.valide)} » dès qu’il a payé.</p><a class="btn small" href="/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}">${ico('send')} RDV + lien d’acompte</a></section>`
+      : `<section class="card"><h2>${ico('cal')} Caler le rendez-vous</h2><p class="dim" style="margin:0 0 12px">Devis accepté : bloquez son rendez-vous dans l’agenda, prérempli d’après le devis (une date, ou les blocs d’un gros chantier). Acompte déjà reçu, sur place ou lien de paiement : à vous de choisir ; « Enregistrer sans envoyer » n’écrit rien au client.</p><a class="btn small" href="/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}">${ico('cal')} Caler le rendez-vous</a></section>`;
   const facts = [
     ['Demandée', when(r.at, now)],
     ['Véhicule', r.vehicle],
@@ -1259,7 +1265,10 @@ export function devisGuess(r, text) {
   const lines = [];
   const take = (id, fallback) => {
     const x = cat[id];
-    if (x) lines.push({ preset: x.id, label: x.label, detail: x.detail || '', qty: 1, unit: x.unit ?? '', minutes: x.minutes || 0 });
+    // (28 November 2026: a fixed price only for the tinted windows, the windscreen and the lights;
+    // any other service is written by the workshop: its line only, no price)
+    if (x && id.startsWith('x-')) lines.push({ preset: '', label: x.label, detail: '', qty: 1, unit: '', minutes: 0 });
+    else if (x) lines.push({ preset: x.id, label: x.label, detail: x.detail || '', qty: 1, unit: x.unit ?? '', minutes: x.minutes || 0 });
     else if (fallback) lines.push({ preset: '', qty: 1, unit: '', detail: '', minutes: 0, ...fallback });
   };
   if (/\bvitres?\b|film solaire|3\/4 arriere|lunette arriere|custodes?/.test(t)) {
@@ -1891,6 +1900,9 @@ async function devisEditor(env, url, id, now) {
   const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
   const { saved, here, d, ask, guess, first } = editorState(r, messages);
+  // opened from « Devis seul » or « Devis + son créneau » (the request's four ways)
+  if (url.searchParams.get('mode') === 'seul') d.accept = false;
+  else if (url.searchParams.get('mode') === 'reserver') d.accept = true;
   // the message: written for the client by Claude (kept for these figures), else from the lines;
   // kept as he changed it. Not ready yet: the page asks for it once open (data-dpending)
   let pending = false;
@@ -2713,6 +2725,24 @@ const takenLow = (canal) => (CANALS[canal] ? `pris ${CANALS[canal]}` : '');
 const EXTRA_ROWS = 6;
 
 /** the form as the booking server reads it (worker.js, atelierBooking) */
+/** « Blocs au choix » (28 November 2026): the blocks typed for a big job (a day, from, to), in time
+ *  order: { blocks: [[startMs, endMs]], date, time } (the first one), or { blocksError } */
+function manualBlocks(f) {
+  const [ds, as, zs] = ['bloc_date', 'bloc_de', 'bloc_a'].map((k) => f.getAll(k).map((x) => String(x).trim()));
+  const out = [];
+  for (let i = 0; i < ds.length; i++) {
+    const [d, a, z] = [ds[i], as[i] || '', zs[i] || ''];
+    if (!d && !a && !z) continue;
+    if (!ymd(d) || !/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(z)) return { blocksError: 'Un bloc est incomplet : indiquez le jour, l’heure de début et l’heure de fin.' };
+    if (z <= a) return { blocksError: `Le bloc du ${dayLabel(d)} finit avant de commencer : vérifiez ses heures.` };
+    out.push([zonedToUtc(d, a, R.timeZone), zonedToUtc(d, z, R.timeZone), d, a]);
+  }
+  if (!out.length) return { blocksError: 'Ajoutez au moins un bloc : le jour, de … à ….' };
+  if (out.length > 40) return { blocksError: '40 blocs au plus pour un rendez-vous.' };
+  out.sort((x, y) => x[0] - y[0]);
+  for (let i = 1; i < out.length; i++) if (out[i][0] < out[i - 1][1]) return { blocksError: 'Deux blocs se chevauchent : vérifiez leurs heures.' };
+  return { blocks: out.map(([a, z]) => [a, z]), date: out[0][2], time: out[0][3] };
+}
 function bookingOf(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   // « Peugeot 308 (2021) »: the make, the model (or the old single field), the year
@@ -2736,7 +2766,7 @@ function bookingOf(f) {
     const label = (labels[i] || '').trim() || p?.label || '';
     if (!label) continue;
     const typed = (prices[i] ?? '').trim();
-    extra.push({ kind: p?.kind || 'other', label, price: typed !== '' ? typed : (p?.price ?? null), minutes: Number(mins[i]) || p?.minutes || 60 });
+    extra.push({ kind: p?.kind || 'other', label, price: typed !== '' ? typed : (p?.price ?? null), minutes: mins[i] === '0' ? 0 : Number(mins[i]) || p?.minutes || 60 });
   }
   return {
     // a social network (or the « autre » typed): its « Nous a connus », when the card has none yet
@@ -2750,8 +2780,11 @@ function bookingOf(f) {
     mode: g('mode') === 'plustard' ? 'deposit' : g('mode') || 'deposit',
     // how it was taken: a call, an e-mail, a visit (no default: the workshop says it each time)
     canal: Object.hasOwn(CANALS, g('canal')) ? g('canal') : '',
-    // a deposit paid by card at the workshop: its amount (empty: the 30 %)
+    // a deposit received at the workshop before the appointment: its amount (empty: the 30 %), how
     tpe: g('tpe'),
+    tpeHow: Object.hasOwn(PAID_HOW, g('tpe_moyen')) ? g('tpe_moyen') : 'tpe',
+    // « Blocs au choix »: a big job spread by the workshop itself
+    ...(g('creneau') === 'blocs' ? manualBlocks(f) : {}),
     // the deposit asked online: 30 %, or the amount chosen
     deposit: ['deposit', 'plustard', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') === 'amount' ? Number(g('acompte').replace(/\s|€/g, '').replace(',', '.')) || 0 : 0,
     depositPct: ['deposit', 'plustard', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') !== 'amount' ? Math.min(100, Number(g('acompte').replace(/\s|%/g, '').replace(',', '.')) || 0) : 0,
@@ -2854,7 +2887,7 @@ function recapHtml(p, mode, b = {}) {
   return `<ul class="recap">${p.items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>
 ${p.codeNote ? `<p class="dim" style="margin:8px 0 0">${esc(p.codeNote)}</p>` : ''}${p.remise ? `<ul class="recap"><li><span>Remise</span><b>−${eur(p.remise)}</b></li></ul>` : ''}
 <div class="recap__tot"><span>Total · ${esc(p.duration)}</span><b>${eur(p.total)}</b></div>
-<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? 'Acompte réglé au TPE' : `${b.payOn ? 'Acompte programmé' : 'Acompte en ligne'} (${b.depositPct > 0 ? `${String(b.depositPct).replace('.', ',')} %` : p.chosen ? 'montant choisi' : `${Math.round(R.depositRate * 100)} %`})`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>`;
+<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? (b.tpeHow && b.tpeHow !== 'tpe' ? `Acompte déjà reçu (${PAID_HOW[b.tpeHow] || ''})` : 'Acompte réglé au TPE') : `${b.payOn ? 'Acompte programmé' : 'Acompte en ligne'} (${b.depositPct > 0 ? `${String(b.depositPct).replace('.', ',')} %` : p.chosen ? 'montant choisi' : `${Math.round(R.depositRate * 100)} %`})`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>`;
 }
 
 async function bookingForm(env, url, now, values = null, error = '') {
@@ -2877,8 +2910,40 @@ async function bookingForm(env, url, now, values = null, error = '') {
       for (const [k, x] of [['prenom', c.first], ['nom', c.last], ['tel', c.phone], ['email', c.email], ['marque', car.make], ['modele', car.model], ['annee', car.year], ['plaque', c.plate]]) f.set(k, x || '');
     }
   }
-  // from a quote: its number kept with the link (the quote follows: link sent, then validated)
-  if (!values && /^\d+$/.test(url.searchParams.get('devis') || '')) f.set('devis', url.searchParams.get('devis'));
+  // from a quote: its number kept with the link (the quote follows: link sent, then validated), and
+  // what it says (28 November 2026): the client, the car, its lines with their price, its time on
+  // the first line, its discount — the appointment blocked without typing it all again
+  if (!values && /^\d+$/.test(url.searchParams.get('devis') || '')) {
+    f.set('devis', url.searchParams.get('devis'));
+    const { quote: rq } = await db(env, 'quote/get', { id: Number(url.searchParams.get('devis')) }).catch(() => ({}));
+    const dv = jsonOf(rq?.devis, null);
+    const d0 = dv?.lines?.length ? dv : dv?.prev?.lines?.length ? { ...dv.prev, vehicle: dv.vehicle || dv.prev.vehicle } : null;
+    if (rq) {
+      for (const [k, x] of [['prenom', rq.first], ['nom', rq.last], ['tel', rq.phone], ['email', rq.email]]) if (!f.get(k) && x) f.set(k, x);
+      const car = splitCar(d0?.vehicle || dv?.vehicle || rq.vehicle || '');
+      for (const [k, x] of [['marque', car.make], ['modele', car.model], ['annee', car.year], ['plaque', dv?.plate || '']]) if (x) f.set(k, x);
+      if (dv?.kind === 'pro' && dv.company) for (const [k, x] of [['type', 'pro'], ['societe', dv.company]]) f.set(k, x);
+    }
+    if (d0) {
+      const total = devisMinutes(d0) || 60;
+      const rows = d0.lines.map((l) => ({ label: String(l.label || '').slice(0, 80), price: Math.round((Number(l.qty) || 1) * (Number(l.unit) || 0) * 100) / 100 }));
+      // (6 lines at most here: the rest gathered on the last one)
+      const kept = rows.length > EXTRA_ROWS ? [...rows.slice(0, EXTRA_ROWS - 1), { label: 'Autres prestations du devis', price: Math.round(rows.slice(EXTRA_ROWS - 1).reduce((a, x) => a + x.price, 0) * 100) / 100 }] : rows;
+      for (const k of ['x_preset', 'x_label', 'x_prix', 'x_min']) f.delete(k);
+      kept.forEach((x, i) => {
+        f.append('x_preset', '');
+        f.append('x_label', x.label);
+        f.append('x_prix', String(x.price).replace('.', ','));
+        f.append('x_min', i ? '0' : String(total));
+      });
+      const sums = devisSums(d0);
+      if (sums.off > 0) {
+        f.set('remise_type', 'amount');
+        f.set('remise', String(sums.off).replace('.', ','));
+      }
+      f.set('from_quote', d0.number || dv?.number || '');
+    }
+  }
   // from an empty hour of the office screen: its day and its hour
   if (!values && ymd(url.searchParams.get('date'))) f.set('date', url.searchParams.get('date'));
   if (!values && /^\d{2}:\d{2}$/.test(url.searchParams.get('heure') || '')) f.set('heure', url.searchParams.get('heure'));
@@ -2890,7 +2955,7 @@ async function bookingForm(env, url, now, values = null, error = '') {
   const extras = Array.from({ length: EXTRA_ROWS }, (_, i) => {
     const pre = f.getAll('x_preset')[i] || '';
     const filled = pre || f.getAll('x_label')[i] || f.getAll('x_prix')[i];
-    return `<div class="xrow"${i && !filled ? ' data-xhidden' : ''}><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt(DURATIONS.map((m) => [m, durationLabel(m)]), f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
+    return `<div class="xrow"${i && !filled ? ' data-xhidden' : ''}><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt([['0', 'Sans durée'], ...[...new Set([...DURATIONS, Number(f.getAll('x_min')[i]) || 0])].filter((m) => m > 0).sort((a, b) => a - b).map((m) => [m, durationLabel(m)])], f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
   }).join('');
   const b = values ? bookingOf(values) : null;
   const price = b ? await bookingPrice(env, b, now) : null;
@@ -2931,20 +2996,25 @@ ${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le de
 ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Ajouter une prestation</button></section>
 
 <section class="card slotbox"><h2>${ico('cal')} Créneau</h2>
-<div class="seg seg--2 seg--mode" role="radiogroup" aria-label="Choix du créneau">${[['agenda', 'Créneaux libres de l’agenda', 'comme sur le site'], ['libre', 'Date et heure au choix', 'vous tapez le créneau']].map(([id, label, hint]) => `<label><input type="radio" name="creneau" value="${id}"${(f.get('creneau') || 'agenda') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<div class="seg seg--3 seg--mode" role="radiogroup" aria-label="Choix du créneau">${[['agenda', 'Créneaux libres', 'de l’agenda, comme sur le site'], ['libre', 'Date et heure', 'vous tapez le créneau'], ['blocs', 'Blocs au choix', 'gros chantier : vous répartissez les heures']].map(([id, label, hint]) => `<label><input type="radio" name="creneau" value="${id}"${(f.get('creneau') || 'agenda') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div id="pick" class="pick" data-today="${today}" aria-live="polite"><p class="dim">Choisissez d’abord les prestations : les créneaux libres dépendent de la durée.</p></div>
 <div class="manual"><div class="row"><div><label for="r-date">Date</label><input id="r-date" name="date" type="date" min="${today}" value="${v('date')}" required></div><div><label for="r-heure">Heure</label><input id="r-heure" name="heure" type="time" step="900" value="${v('heure')}" required></div></div>
 <div id="slots" class="slots" aria-live="polite"><p class="dim">Choisissez la date : les créneaux libres de vos trois agendas s’affichent ici. Vous pouvez aussi taper l’heure vous-même.</p></div>
-<div class="checks"><label><input type="checkbox" name="force" value="1"${f.get('force') ? ' checked' : ''}> Garder ce créneau même s’il chevauche l’agenda</label></div></div></section>
+<div class="checks"><label><input type="checkbox" name="force" value="1"${f.get('force') ? ' checked' : ''}> Garder ce créneau même s’il chevauche l’agenda</label></div></div>
+<div class="blocs" data-blocs><p class="dim" style="margin:0 0 10px">Répartissez les heures du chantier comme vous voulez : chaque bloc s’inscrit dans l’agenda, les trous restent libres pour d’autres clients (ex. 10 h – 12 h puis 13 h – 17 h, et le matin pour un client).</p><div class="blocs__list" data-bloc-list>${(() => {
+  const ds = f.getAll('bloc_date');
+  const rows = ds.length ? ds.map((d, i) => [d, f.getAll('bloc_de')[i] || '', f.getAll('bloc_a')[i] || '']) : [[f.get('date') || today, '08:00', '12:00'], [f.get('date') || today, '13:00', '17:00']];
+  return rows.map(([d, a, z]) => `<div class="bloc"><input type="date" name="bloc_date" value="${esc(d)}" min="${today}" aria-label="Jour du bloc"><input type="time" name="bloc_de" value="${esc(a)}" step="900" aria-label="De"><span aria-hidden="true">→</span><input type="time" name="bloc_a" value="${esc(z)}" step="900" aria-label="À"><button type="button" class="ghost small bloc__x" data-bloc-del aria-label="Retirer ce bloc" title="Retirer ce bloc">${ico('trash')}</button></div>`).join('');
+})()}</div><div class="btns" style="margin:10px 0 6px"><button type="button" class="ghost small" data-bloc-add>${ico('plus')} Ajouter un bloc</button><button type="button" class="ghost small" data-bloc-day>${ico('cal')} Ajouter une journée (8 h – 12 h, 13 h – 17 h)</button></div><p class="blocs__sum" data-bloc-sum role="status" aria-live="polite"></p><div class="checks"><label><input type="checkbox" name="force" value="1"> Garder ces blocs même s’ils chevauchent l’agenda</label></div></div></section>
 
 <section class="card"><h2>${ico('card')} Paiement</h2>
-<div class="seg seg--5" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte en ligne', 'lien de paiement, tout de suite'], ['plustard', 'Acompte programmé', 'lien envoyé à une date convenue'], ['full', 'Totalité', 'lien de paiement par e-mail'], ['tpe', 'Acompte au TPE', 'déjà réglé en CB'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<div class="seg seg--5" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte en ligne', 'lien de paiement, tout de suite'], ['plustard', 'Acompte programmé', 'lien envoyé à une date convenue'], ['full', 'Totalité', 'lien de paiement par e-mail'], ['tpe', 'Acompte déjà reçu', 'CB, virement, espèces, chèque'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div class="depbox"><p class="seg__q">Montant de l’acompte</p><div class="seg seg--2" role="radiogroup" aria-label="Montant de l’acompte">${[['pct', `${Math.round(R.depositRate * 100)} % du total`, price?.deposit ? `soit ${eur(price.deposit)}` : 'calculé tout seul'], ['montant', 'Au choix', 'en % ou en €']].map(([id, label, hint]) => `<label><input type="radio" name="acompte_choix" value="${id}"${(f.get('acompte_choix') || 'pct') === id ? ' checked' : ''}><span><b>${esc(label)}</b><small${id === 'pct' ? ' data-dep30' : ''}>${esc(hint)}</small></span></label>`).join('')}</div>
 <div class="depbox__amount"><label for="r-acompte">Acompte demandé</label><div class="remise"><input id="r-acompte" name="acompte" inputmode="decimal" value="${v('acompte')}" placeholder="ex. 50"><select name="acompte_unite" aria-label="Acompte en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('acompte_unite') || 'percent')}</select></div></div>
 <div class="laterbox"><label for="r-lien">Le lien d’acompte part le (au matin)</label><input id="r-lien" name="lien_le" type="date" min="${addDays(today, 1)}" value="${v('lien_le')}"><p class="hint" style="margin:4px 0 0">Le créneau est bloqué dès maintenant ; le client reçoit un e-mail de réservation, puis le lien ce jour-là, à régler sous 24 h (sinon le RDV est retiré et vous êtes prévenu).</p></div></div>
 <div class="row"><div><label for="r-code">Code promo ou parrainage</label><input id="r-code" name="code" value="${v('code')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"></div>
 <div><label for="r-remise">Remise (cas exceptionnel)</label><div class="remise"><input id="r-remise" name="remise" inputmode="decimal" value="${v('remise')}" placeholder="facultatif"><select name="remise_type" aria-label="Remise en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('remise_type') || 'percent')}</select></div></div></div>
-<div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><label for="r-tpe">Montant encaissé au TPE (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div></div>
+<div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><div class="row"><div><label for="r-tpe">Montant déjà reçu (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div><div><label for="r-tpe_moyen">Reçu par</label><select id="r-tpe_moyen" name="tpe_moyen">${opt(Object.entries(PAID_HOW).map(([k, x]) => [k, x.charAt(0).toUpperCase() + x.slice(1)]), f.get('tpe_moyen') || 'tpe')}</select></div></div><p class="hint" style="margin:-4px 0 0">Plusieurs acomptes (ex. 1 950 € + 774 €) : tapez le total ; il entre dans le livre des recettes avec ce moyen.</p></div></div>
 <div class="notehead"><label for="r-note">Mot pour le client (en tête de l’e-mail)</label><button type="button" class="ghost small" id="note-auto">↺ Message automatique</button></div><textarea id="r-note" name="note" style="min-height:190px"${f.get('note') ? '' : ' data-auto'} placeholder="Rempli tout seul d’après le rendez-vous : modifiez-le à votre guise.">${v('note')}</textarea></section>
 </div>
 <div class="rdvbar"><span><small>Total</small><b data-bartotal>${price?.total ? eur(price.total) : '—'}</b></span><button type="submit">${ico('send')} Enregistrer</button></div>

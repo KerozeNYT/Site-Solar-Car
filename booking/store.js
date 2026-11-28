@@ -1564,7 +1564,7 @@ export class Atelier {
     if (!o) delete d.offer;
     else {
       const raw = String(o.acompte ?? '').replace(/\s|€/g, '').replace(',', '.');
-      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(2400, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
+      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(4800, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
     }
     this.run('UPDATE requests SET devis = ?, amount = ? WHERE id = ?', JSON.stringify(d), o ? d.offer.unit : r.amount, r.id);
     return d.offer || null;
@@ -1768,7 +1768,8 @@ export class Atelier {
           'INSERT INTO bookings (session, client_id, event, date, time, minutes, items, total, discount, code, code_kind, mode, paid, vehicle, live, created, gift, gift_amount, member) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           clip(b.session, 120), id, clip(b.event, 120), clip(b.date, 10), clip(b.time, 5), Number(b.minutes) || 0, JSON.stringify(b.items || []).slice(0, 2000), Number(b.total) || 0, Number(b.discount) || 0, referralCode(b.code), clip(b.codeKind, 20), clip(b.mode, 10), Number(b.paid) || 0, clip(b.customer?.vehicle, 80), b.live === false ? 0 : 1, Number(b.created) || now, b.gift ? referralCode(b.gift) : '', round2(b.giftAmount), member?.number || ''
         );
-        if (b.mode === 'tpe' && Number(b.paid) > 0) this.run('UPDATE bookings SET payments = ? WHERE session = ?', JSON.stringify([{ ref: 'tpe', amount: Math.round(Number(b.paid) * 100) / 100, at: now, how: 'tpe' }]), clip(b.session, 120));
+        // (the deposit received at the workshop: by card, transfer, cash or cheque)
+        if (b.mode === 'tpe' && Number(b.paid) > 0) this.run('UPDATE bookings SET payments = ? WHERE session = ?', JSON.stringify([{ ref: 'tpe', amount: Math.round(Number(b.paid) * 100) / 100, at: now, how: ['tpe', 'virement', 'especes', 'cheque'].includes(b.how) ? b.how : 'tpe' }]), clip(b.session, 120));
         this.creditFor(b.session, now);
         // (a member's appointment counts for the levels on its day: member/count, the morning job)
         // a link sent by the workshop, now paid: the quote it answered is « Validé »
@@ -2006,7 +2007,7 @@ export class Atelier {
           if (!label) return { ok: false, error: 'Écrivez la prestation ajoutée.' };
           if (!(price >= 0) || price > 20000) return { ok: false, error: 'Prix à vérifier.' };
           if (items.filter((i) => i.added).length >= 12) return { ok: false, error: 'Trop de prestations ajoutées.' };
-          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(2400, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
+          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(4800, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
         }
         let removed = null;
         if (b.remove != null) {

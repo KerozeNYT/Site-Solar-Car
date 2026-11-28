@@ -1160,9 +1160,55 @@ test('« Devis seul »: an accepted quote, its appointment agreed on the phone, 
   assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'valide');
 });
 
+test('a big job blocked from its quote (28 November 2026): « Caler le rendez-vous » prefilled (client, car, lines, time, discount), the blocks chosen by hand with gaps, the deposits already received by transfer, nothing sent', async () => {
+  const { utcToZoned, addDays } = await import('../schedule.js');
+  const q = await ask({ firstName: 'Yohan', lastName: 'Chantier', email: 'yohan.chantier@example.com', phone: '0698711654', make: 'Renault', model: 'Clio 4 RS' });
+  const lines = [['l_preset', ''], ['l_label', 'PPF Complet'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '4201,40'], ['l_preset', ''], ['l_label', 'Kit déco'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '690'], ['l_preset', ''], ['l_label', 'Anti brouillard (OFFERT)'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '0']];
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['marque', 'Renault'], ['modele', 'Clio 4 RS'], ['remise_type', 'amount'], ['remise', '217,40'], ['duree', '3000'], ['apres', 'seul'], ['message', 'Bonjour Yohan,\n\nVoici votre devis.'], ['action', 'envoyer']] });
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'valide');
+  // the request: « Caler le rendez-vous »
+  const qp = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(qp, /Caler le rendez-vous<\/h2>[^]*href="\/atelier\/rdv\/nouveau\?client=\d+&amp;devis=\d+"/);
+  const cid = sql('SELECT client_id FROM requests WHERE id = ?', q.id)[0].client_id;
+  const form = await (await go(`/atelier/rdv/nouveau?client=${cid}&devis=${q.id}`)).text();
+  assert.match(form, /name="x_label" placeholder="Libellé" value="PPF Complet"/);
+  assert.match(form, /name="x_prix" inputmode="decimal" placeholder="Prix €" value="4201,4"/);
+  assert.match(form, /<option value="3000" selected>50 h<\/option>/);
+  assert.match(form, /<option value="0" selected>Sans durée<\/option>/);
+  assert.match(form, /name="remise" inputmode="decimal" value="217,4"/);
+  assert.match(form, /name="creneau" value="blocs"/);
+  // the blocks: a Tuesday 10-12 and 13-17 (the morning kept for a client), the Wednesday 10-12
+  const today = utcToZoned(Date.now(), 'Europe/Paris').date;
+  let tue = addDays(today, 14);
+  while (new Date(`${tue}T12:00:00Z`).getUTCDay() !== 2) tue = addDays(tue, 1);
+  const wed = addDays(tue, 1);
+  const n = mails.length;
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: [['canal', 'telephone'], ['prenom', 'Yohan'], ['nom', 'Chantier'], ['email', 'yohan.chantier@example.com'], ['tel', '0698711654'], ['marque', 'Renault'], ['modele', 'Clio 4 RS'], ['x_preset', ''], ['x_label', 'PPF Complet'], ['x_prix', '4201,40'], ['x_min', '3000'], ['x_preset', ''], ['x_label', 'Kit déco'], ['x_prix', '690'], ['x_min', '0'], ['remise_type', 'amount'], ['remise', '217,40'], ['creneau', 'blocs'], ['date', tue], ['heure', '10:00'], ['bloc_date', wed], ['bloc_de', '10:00'], ['bloc_a', '12:00'], ['bloc_date', tue], ['bloc_de', '10:00'], ['bloc_a', '12:00'], ['bloc_date', tue], ['bloc_de', '13:00'], ['bloc_a', '17:00'], ['mode', 'tpe'], ['tpe', '2724'], ['tpe_moyen', 'virement'], ['devis', String(q.id)], ['envoi', 'non']] });
+  assert.equal(r.status, 303, await r.clone().text().then((t) => (t.match(/class="msg msg--err"[^>]*>([^<]*)/) || [])[1] || ''));
+  assert.match(where(r).searchParams.get('ok'), /Rendez-vous inscrit dans l’agenda : rien n’a été envoyé au client/);
+  assert.equal(mails.slice(n).filter((m) => (m.to || []).includes('yohan.chantier@example.com')).length, 0);
+  const b = sql("SELECT * FROM bookings WHERE vehicle LIKE '%Clio 4 RS%' ORDER BY created DESC LIMIT 1")[0];
+  assert.equal(b.date, tue);
+  assert.equal(b.time, '10:00');
+  assert.equal(b.paid, 2724);
+  assert.equal(JSON.parse(b.payments)[0].how, 'virement');
+  // in the calendar: its three blocks, as chosen, the first one the appointment
+  const ev = cal[CAR].find((e) => e.id === b.event);
+  const at = (x) => utcToZoned(Date.parse(x.dateTime), 'Europe/Paris');
+  assert.deepEqual([at(ev.start).time, at(ev.end).time], ['10:00', '12:00']);
+  assert.equal(ev.extendedProperties.private.manualBlocks, '1');
+  assert.match(ev.description, /Acompte déjà reçu \(virement\) : 2\s?724\s€ — reste à régler : 1\s?950\s€/);
+  const suites = cal[CAR].filter((e) => e.extendedProperties?.private?.suiteOf === ev.id).map((e) => `${at(e.start).date} ${at(e.start).time}-${at(e.end).time}`);
+  assert.deepEqual(suites, [`${tue} 13:00-17:00`, `${wed} 10:00-12:00`]);
+  // a block that ends before it starts: said
+  const bad = await go('/atelier/rdv/nouveau', { method: 'POST', form: [['canal', 'telephone'], ['prenom', 'Yohan'], ['x_label', 'PPF'], ['x_prix', '100'], ['x_min', '60'], ['creneau', 'blocs'], ['bloc_date', wed], ['bloc_de', '15:00'], ['bloc_a', '14:00'], ['mode', 'none'], ['envoi', 'non']] });
+  const badText = await bad.text();
+  assert.match(badText, /finit avant de commencer/, (badText.match(/class="msg msg--err"[^>]*>([^<]*)/) || [])[1] || `status ${bad.status}`);
+});
+
 test('a quote written in the space: the catalogue prices, a discount, its PDF, sent to the client with « J’accepte ce devis »; from a client card too', async () => {
   const q = await ask({ firstName: 'Sarah', lastName: 'Lemoine', email: 'sarah@example.com', phone: '0698700099' });
-  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Je fais le devis/);
+  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Devis \+ son créneau/);
   const editor = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
   assert.match(editor, /<option value="vt-full-berline">Vitres teintées — Complet · Berline — 320\s€<\/option>/);
   assert.doesNotMatch(editor, /Dites-moi lequel/);
@@ -2064,7 +2110,9 @@ test('a request opens on its quote, written from it: the car’s category, the w
   assert.equal(carKind('Renault Trafic'), 'utilitaire');
   assert.equal(carKind('Lada Niva'), null);
   const g = devisGuess({ vehicle: 'BMW Série 1', services: 'Vitres teintées, Feux arrière teintés, Covering' }, 'Vitres arrière, feux arrière et catadioptres, covering du toit');
-  assert.deepEqual(g.lines.map((l) => l.preset), ['vt-rear-citadine', 'feux-rear', 'x-covering']);
+  // (a fixed price for the windows and the lights only: the covering, its line, written by the workshop)
+  assert.deepEqual(g.lines.map((l) => [l.preset, l.label, l.unit]), [['vt-rear-citadine', g.lines[0].label, g.lines[0].unit], ['feux-rear', g.lines[1].label, g.lines[1].unit], ['', 'Covering', '']]);
+  assert.ok(g.lines[0].unit > 0 && g.lines[1].unit > 0);
   assert.deepEqual(devisGuess({ vehicle: 'Peugeot 3008', services: 'Vitres teintées' }, 'Toutes les vitres svp').lines.map((l) => [l.preset, l.unit]), [['vt-full-suv', 350]]);
   assert.match(stayText(600), /déposez la voiture le matin à 8 h, elle reste à l’atelier pour la nuit, et vous la récupérez le lendemain à partir de 10 h/);
   assert.match(stayText(480), /à 8 h, et vous la récupérez le soir même à partir de 17 h/);
@@ -2096,7 +2144,7 @@ test('a request opens on its quote, written from it: the car’s category, the w
   assert.doesNotMatch(m2, /\b0\s€/);
   // the discussion, before any quote: the two ways side by side (a plain answer, or the quote)
   const qp = await (await go(`/atelier/devis/${q.id}`)).text();
-  assert.match(qp, /Il me manque des infos[^]*Je fais le devis/);
+  assert.match(qp, /Juste un message[^]*Devis seul[^]*Devis \+ son créneau[^]*RDV \+ lien d’acompte/);
   assert.match(qp, /Répondre à Philippe/);
   await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['action', 'garder'], ['marque', 'Mini'], ['modele', 'Countryman'], ['annee', '2019'], ['l_preset', 'vt-rear-citadine'], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_qty', '1'], ['l_unit', '220']] });
   assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis).vehicle, 'Mini Countryman (2019)');

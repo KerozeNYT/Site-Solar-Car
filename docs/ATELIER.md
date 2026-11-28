@@ -294,6 +294,36 @@ et paie l'acompte, le rendez-vous est réservé. Pris entre-temps : la page le d
 calendrier. La discussion note les créneaux proposés. La relance (J+7) propose les prochains
 créneaux libres du moment.
 
+## Une demande : quatre chemins, et les gros chantiers (28 novembre 2026)
+
+Sur chaque demande sans devis envoyé, quatre boutons :
+
+- **Juste un message** : pas de devis (une question, des photos, une fourchette de prix).
+- **Devis seul** : rédigé ici (numéroté dans Abby), envoyé sans aucun bouton ; le devis passe en
+  « Validé » (pas de relance). Pour un client qui a déjà accepté et dont le RDV est fixé.
+- **Devis + son créneau** : le client choisit son créneau en ligne, selon le temps estimé, et règle
+  l'acompte. Des créneaux précis ne sont proposés dans l'e-mail que si « Proposer des créneaux
+  précis » est coché.
+- **RDV + lien d'acompte** : « Nouveau RDV », prérempli d'après le devis.
+
+Le devis prérempli ne met un prix que sur les vitres teintées, le pare-brise et les feux teintés
+(prix fixes) ; les autres prestations ont leur ligne, sans prix : c'est vous qui rédigez. Le message
+de l'e-mail est toujours le vôtre, à modifier.
+
+**Caler le rendez-vous** (un devis validé) ou « RDV + lien d'acompte » ouvrent « Nouveau RDV »
+prérempli : le client, le véhicule, les lignes du devis et leur prix, le temps estimé sur la
+première ligne (les autres « Sans durée »), la remise. Durées jusqu'à 80 h.
+
+- **Blocs au choix** (carte Créneau) : pour un gros chantier, vous ajoutez vos blocs (un jour,
+  de … à …), « Ajouter un bloc » (l'après-midi, puis le jour ouvré suivant) ou « Ajouter une
+  journée » ; le total placé s'affiche face au temps prévu. Chaque bloc s'inscrit dans l'agenda
+  (« suite 2/5 »…), les trous restent libres pour d'autres clients. Ces blocs ne sont jamais
+  recalculés tout seuls (ajouter une prestation ne les déplace pas) ; déplacer le RDV, lui, le
+  replace d'un seul tenant à partir de la nouvelle date.
+- **Acompte déjà reçu** (paiement) : le montant (plusieurs acomptes : le total) et le moyen (CB au
+  TPE, virement, espèces, chèque), inscrits au livre des recettes avec ce moyen.
+- **Enregistrer sans envoyer** : le RDV dans l'agenda, rien au client.
+
 ## Suivi J+7 : nouvelles, bon d'achat et avis Google (27 novembre 2026)
 
 Une tuile « Suivi J+7 » sur l'accueil, à côté des devis, et la page `/atelier/suivi` : chaque

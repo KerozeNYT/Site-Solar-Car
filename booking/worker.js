@@ -207,7 +207,7 @@ function customerJson(c) {
 }
 
 /** the text of the appointment in the calendar */
-function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, remise = 0, canal = '', gift = null }) {
+function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, remise = 0, canal = '', gift = null, how = '' }) {
   const lines = [
     `Client : ${c.firstName} ${c.lastName}`,
     c.company ? `Société : ${c.company}` : null,
@@ -225,7 +225,7 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
     mode === 'none'
       ? `À régler sur place : ${euros(q.total)}`
       : mode === 'tpe'
-        ? `Acompte réglé au TPE (CB à l’atelier) : ${euros(paid)} — reste à régler : ${euros(Math.max(0, q.total - paid))}`
+        ? `${how && how !== 'tpe' && PAID_HOW[how] ? `Acompte déjà reçu (${PAID_HOW[how]})` : 'Acompte réglé au TPE (CB à l’atelier)'} : ${euros(paid)} — reste à régler : ${euros(Math.max(0, q.total - paid))}`
         : paid != null
           ? `${!gift?.amount || paid - gift.amount > 0 ? `Payé en ligne : ${euros(paid - (gift?.amount || 0))} (${mode === 'full' ? 'totalité' : depositName(q, paid)}) — ` : ''}reste à régler : ${euros(Math.max(0, q.total - paid))}`
           : `Paiement en cours (${mode === 'full' ? 'totalité' : depositName(q, amountDue(q, mode))} : ${euros(Math.max(0, amountDue(q, mode) - (gift?.amount || 0)))})`,
@@ -237,6 +237,8 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
   ];
   return lines.filter((l) => l !== null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
+/** a deposit received at the workshop before the appointment: how (« Acompte déjà reçu ») */
+export const PAID_HOW = { tpe: 'CB au TPE', virement: 'virement', especes: 'espèces', cheque: 'chèque' };
 const titleOf = (q, c) => `${q.items.map((i) => i.label.replace(' — ', ' ')).join(' + ')} — ${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''}`;
 
 /** a paid session: its held slot becomes the appointment (blue: client appointment) */
@@ -253,7 +255,7 @@ async function confirm(env, session) {
     summary: `RDV ${titleOf(q, c)}`,
     description: eventText(q, c, { date: m.date, time: m.time, mode: m.mode, paid, sessionId: session.id, code: m.code, codeKind: m.codeKind, remise: Number(m.remise) || 0, canal: m.canal, gift }),
     colorId: '9',
-    extendedProperties: { private: { solarcarHold: '0', session: session.id, paid: String(paid) } },
+    extendedProperties: { private: { solarcarHold: '0', session: session.id, paid: String(paid), ...(m.manual === '1' ? { manualBlocks: '1' } : {}) } },
   };
   const span = jobSpan(m.date, m.time, q.minutes, m.origin === 'atelier' ? atelierRules : R) || { start: zonedToUtc(m.date, m.time, R.timeZone), end: zonedToUtc(m.date, m.time, R.timeZone) + q.minutes * 60000 };
   const ev = m.event ? await getEvent(env, env.CALENDAR_WRITE, m.event).catch(() => null) : null;
@@ -504,6 +506,8 @@ export async function atelierSlots(env, date, minutes, now, days = 1) {
  * Returns { ok, id (the link), url, confirmed } or { error, taken }.
  */
 export async function atelierBooking(env, b, now) {
+  // (« Blocs au choix »: a block typed wrong, said first)
+  if (b.blocksError) return { error: b.blocksError };
   const base = quote(b.config || {});
   let q = withExtra(base, b.extra);
   if (q.error) return { error: q.error === 'Prestation à choisir' ? 'Choisissez au moins une prestation.' : q.error };
@@ -545,9 +549,12 @@ export async function atelierBooking(env, b, now) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{2}:\d{2}$/.test(time || '')) return { error: 'Choisissez la date et l’heure.' };
   // in the opening hours, block after block (8-12, 13-17, the next working days for a long job);
   // a time out of them only when the workshop keeps it anyway (then exactly the time typed)
-  const inHours = jobSpan(date, time, q.minutes, atelierRules);
-  if (!inHours && !b.force) return { error: `${hourText(time)} est en dehors des horaires de l’atelier (8 h – 12 h, 13 h – 17 h) : choisissez une autre heure, ou cochez « Garder ce créneau même s’il chevauche l’agenda ».` };
-  const span = inHours || { start: zonedToUtc(date, time, R.timeZone), end: zonedToUtc(date, time, R.timeZone) + q.minutes * 60000 };
+  // a big job spread by the workshop itself (« Blocs au choix », 28 November 2026): its blocks as
+  // they were chosen, the gaps left free for other clients
+  const manual = Array.isArray(b.blocks) && b.blocks.length ? b.blocks : null;
+  const inHours = manual ? null : jobSpan(date, time, q.minutes, atelierRules);
+  if (!manual && !inHours && !b.force) return { error: `${hourText(time)} est en dehors des horaires de l’atelier (8 h – 12 h, 13 h – 17 h) : choisissez une autre heure, ou cochez « Garder ce créneau même s’il chevauche l’agenda ».` };
+  const span = manual ? { start: manual[0][0], end: manual.at(-1)[1], segments: manual } : inHours || { start: zonedToUtc(date, time, R.timeZone), end: zonedToUtc(date, time, R.timeZone) + q.minutes * 60000 };
   span.segments ||= [[span.start, span.end]];
   const blocks = blocksOf(span);
   if (span.end < now) return { error: 'Ce créneau est déjà passé.' };
@@ -572,16 +579,17 @@ export async function atelierBooking(env, b, now) {
     const how = mode === 'tpe' && due > 0 ? 'tpe' : 'none';
     const paid = how === 'tpe' ? due : 0;
     const id = `atelier-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-    const body = { summary: `RDV ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode: how, paid, code, codeKind, remise, canal }), colorId: '9' };
+    const paidHow = Object.hasOwn(PAID_HOW, b.tpeHow) ? b.tpeHow : 'tpe';
+    const body = { summary: `RDV ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode: how, paid, code, codeKind, remise, canal, how: paidHow }), colorId: '9' };
     const ev = await insertEvent(env, env.CALENDAR_WRITE, {
       ...body,
       start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
       end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
-      extendedProperties: { private: { solarcarHold: '0', session: id, atelier: '1' } },
+      extendedProperties: { private: { solarcarHold: '0', session: id, atelier: '1', ...(manual ? { manualBlocks: '1' } : {}) } },
     });
     await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
     if (code) await useCode(env, code, codeKind, { by: `${c.firstName} ${c.lastName}`, ref: id, where: 'à l’atelier' });
-    await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode: how, paid, customer: c, atelier: true });
+    await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode: how, paid, how: paidHow, customer: c, atelier: true });
     const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due: paid, mode: how, status: 'confirme', canal, customer: c, request: b.request });
     // b.quiet: several cars booked at once by a partner (booking/pro-space.js): one e-mail for all
     if (!b.quiet) await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode: how, paid, sessionId: id, code, codeKind, remise, note, canal, clientMail: !!c.email }).catch((err) => console.error('[mail] atelier booking', err.message));
@@ -600,7 +608,7 @@ export async function atelierBooking(env, b, now) {
     payment_intent_data: { description: `SOLAR CAR 37 — ${what} — ${when}`.slice(0, 250), receipt_email: c.email },
     success_url: `${site}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
     cancel_url: `${site}/`,
-    metadata: { event: eventId, date, time, mode, origin: 'atelier', config: configText, extra: extraText, customer: customerJson(c), canal, ...(q.discount ? { discount: String(q.discount) } : {}), ...(code ? { code, codeKind } : {}), ...(remise ? { remise: String(remise) } : {}) },
+    metadata: { event: eventId, date, time, mode, origin: 'atelier', ...(manual ? { manual: '1' } : {}), config: configText, extra: extraText, customer: customerJson(c), canal, ...(q.discount ? { discount: String(q.discount) } : {}), ...(code ? { code, codeKind } : {}), ...(remise ? { remise: String(remise) } : {}) },
   });
 
   // the deposit asked later (a date agreed with the client): the slot kept now, the link sent that
@@ -617,7 +625,7 @@ export async function atelierBooking(env, b, now) {
       ...body,
       start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
       end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
-      extendedProperties: { private: { solarcarHold: '2', session: id, atelier: '1', payOn: b.payOn } },
+      extendedProperties: { private: { solarcarHold: '2', session: id, atelier: '1', payOn: b.payOn, ...(manual ? { manualBlocks: '1' } : {}) } },
     });
     await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
     const plan = JSON.stringify({ page: pageFor(ev.id), q: { items: q.items, total: q.total, minutes: q.minutes, discount: q.discount || 0 }, c, start: span.start, end: span.end, code, codeKind, remise, canal, title: titleOf(q, c) });
@@ -638,7 +646,7 @@ export async function atelierBooking(env, b, now) {
     ...holdBody,
     start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
     end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
-    extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), atelier: '1' } },
+    extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), atelier: '1', ...(manual ? { manualBlocks: '1' } : {}) } },
   });
   let session;
   try {
@@ -648,7 +656,7 @@ export async function atelierBooking(env, b, now) {
     console.error('[atelier] stripe', err.message);
     return { error: 'Stripe n’a pas pu créer le lien de paiement : réessayez dans un instant.' };
   }
-  await patchEvent(env, env.CALENDAR_WRITE, hold.id, { extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: session.id, atelier: '1' } } });
+  await patchEvent(env, env.CALENDAR_WRITE, hold.id, { extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: session.id, atelier: '1', ...(manual ? { manualBlocks: '1' } : {}) } } });
   await addSuites(env, env.CALENDAR_WRITE, hold, blocks, { ...holdBody, hold: true }, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
   // b.request: the quote it answers (« Envoyer un lien de paiement » on the quote), else found by the client
   const link = await db(env, 'link/add', { now, session: session.id, event: hold.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, url: session.url, expires, canal, customer: c, request: b.request });
@@ -721,7 +729,7 @@ export async function refreshEvent(env, bk, shift = 0) {
   const block = added.length ? `\n\n— Ajouts à l’atelier —\n${added.map((i) => `• ${i.label}${i.detail ? ` — ${i.detail}` : ''} : ${euros(Number(i.price) || 0)}`).join('\n')}\nNouveau total : ${euros(bk.total)} — déjà réglé : ${euros(bk.paid)} — reste à régler : ${euros(Math.max(0, bk.total - bk.paid))}` : '';
   const patch = { description: base + block };
   await patchEvent(env, env.CALENDAR_WRITE, ev.id, patch).catch((err) => console.error('[atelier] change event', err.message));
-  if (shift && ev.start?.dateTime) {
+  if (shift && ev.start?.dateTime && ev.extendedProperties?.private?.manualBlocks !== '1') {
     const span = jobSpan(bk.date, bk.time, Number(bk.minutes) || 60, atelierRules);
     if (span) await placeBlocks(env, { ...ev, description: patch.description }, span);
     else if (ev.end?.dateTime) await patchEvent(env, env.CALENDAR_WRITE, ev.id, { end: { dateTime: new Date(Date.parse(ev.end.dateTime) + shift * 60000).toISOString(), timeZone: R.timeZone } }).catch(() => {});
@@ -922,7 +930,7 @@ export async function plannedDeposits(env, now) {
     if (!s) continue;
     const ev = l.event ? await getEvent(env, env.CALENDAR_WRITE, l.event).catch(() => null) : null;
     if (ev && ev.status !== 'cancelled') {
-      await patchEvent(env, env.CALENDAR_WRITE, ev.id, { summary: `⏳ Paiement en cours — ${plan.title || ''}`, colorId: '8', extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: s.id, atelier: '1' } } }).catch(() => {});
+      await patchEvent(env, env.CALENDAR_WRITE, ev.id, { summary: `⏳ Paiement en cours — ${plan.title || ''}`, colorId: '8', extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: s.id, atelier: '1', ...(ev.extendedProperties?.private?.manualBlocks ? { manualBlocks: '1' } : {}) } } }).catch(() => {});
       await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary: `⏳ Paiement en cours — ${plan.title || ''}`, colorId: '8' });
     }
     await db(env, 'link/sent', { id: l.id, session: s.id, url: s.url, expires });

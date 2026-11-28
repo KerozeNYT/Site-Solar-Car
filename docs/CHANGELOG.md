@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 28 novembre 2026 — Quatre chemins par demande, devis seul, gros chantiers en blocs
+
+- Chaque demande : « Juste un message », « Devis seul », « Devis + son créneau », « RDV + lien d'acompte ».
+- Devis seul : aucun bouton dans l'e-mail, le devis passe en « Validé ». Les créneaux précis ne sont plus proposés d'office.
+- Devis prérempli : un prix seulement pour les vitres, le pare-brise et les feux teintés ; le reste se rédige.
+- Nouveau RDV : prérempli d'après le devis ; durées jusqu'à 80 h ; « Blocs au choix » pour répartir un gros chantier à la main ; « Acompte déjà reçu » (CB, virement, espèces, chèque).
+- Suivi J+7 : message très chaleureux, carte cadeau à son nom dans l'e-mail, et en 3D sur le site.
+
 ## 27 novembre 2026 — Suivi J+7, et la revue de l'application
 
 - Accueil : tuile « Suivi J+7 » à côté des devis. Chaque RDV honoré y arrive une semaine après, avec un e-mail préparé (nouvelles, bon d'achat de 20 € pour le client ou un proche, 6 mois, une fois, et le lien d'avis Google à part), à relire, ajuster et envoyer. L'e-mail automatique d'une semaine après est arrêté.

@@ -495,8 +495,8 @@ test('a request answered before any quote: the discussion opens on « Répondre 
   const id = env.ATELIER.db.prepare('SELECT id FROM requests WHERE client_id = ?').get(cid).id;
   let p = await (await go(`/atelier/devis/${id}`)).text();
   // the two ways first (a plain answer, or the quote), then the answer
-  assert.match(p, /<a class="qpath__opt" href="#repondre" data-qpath-reply>[^]*Il me manque des infos[^]*href="\/atelier\/devis\/\d+\/rediger"[^]*Je fais le devis/);
-  assert.ok(p.indexOf('Je fais le devis') < p.indexOf('id="repondre"'));
+  assert.match(p, /<a class="qpath__opt" href="#repondre" data-qpath-reply>[^]*Juste un message[^]*href="\/atelier\/devis\/\d+\/rediger\?mode=seul"[^]*Devis seul[^]*href="\/atelier\/devis\/\d+\/rediger\?mode=reserver"[^]*Devis \+ son créneau[^]*href="\/atelier\/rdv\/nouveau\?client=\d+&amp;devis=\d+"[^]*RDV \+ lien d’acompte/);
+  assert.ok(p.indexOf('Devis seul') < p.indexOf('id="repondre"'));
   assert.match(p, /pas besoin de devis pour répondre/);
   assert.match(p, /Bonjour Léo,\n\nMerci pour votre message et votre demande concernant votre Audi A3\.\n\nPour vous faire un devis précis/);
   assert.match(p, /<input type="checkbox" name="accepter" value="1"> Ajouter le bouton/);
