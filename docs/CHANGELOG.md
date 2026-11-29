@@ -1,5 +1,31 @@
 # Journal des changements
 
+## 29 novembre 2026 — Vu par le client, relances sans bouton
+
+- Chaque devis : « Voir mon devis en ligne » ; quand le client l'ouvre, une notification, une note dans la discussion, le badge « 👀 Vu » et le filtre « Vus, sans réponse ». Votre copie Gmail ne compte pas ; pas de pixel de suivi dans l'e-mail (CNIL).
+- Relances de devis : seulement prendre la température, sans « J'accepte » ni bouton de réservation.
+- Nouveau RDV : la carte Premium du client appliquée ou non, au choix, pour ce RDV.
+
+## 28 novembre 2026 — Quatre chemins par demande, devis seul, gros chantiers en blocs
+
+- Chaque demande : « Juste un message », « Devis seul », « Devis + son créneau », « RDV + lien d'acompte ».
+- Devis seul : aucun bouton dans l'e-mail, le devis passe en « Validé ». Les créneaux précis ne sont plus proposés d'office.
+- Devis prérempli : un prix seulement pour les vitres, le pare-brise et les feux teintés ; le reste se rédige.
+- Nouveau RDV : prérempli d'après le devis ; durées jusqu'à 80 h ; « Blocs au choix » pour répartir un gros chantier à la main ; « Acompte déjà reçu » (CB, virement, espèces, chèque).
+- Suivi J+7 : message très chaleureux, carte cadeau à son nom dans l'e-mail, et en 3D sur le site.
+
+## 27 novembre 2026 — Suivi J+7, et la revue de l'application
+
+- Accueil : tuile « Suivi J+7 » à côté des devis. Chaque RDV honoré y arrive une semaine après, avec un e-mail préparé (nouvelles, bon d'achat de 20 € pour le client ou un proche, 6 mois, une fois, et le lien d'avis Google à part), à relire, ajuster et envoyer. L'e-mail automatique d'une semaine après est arrêté.
+- Abby : la recherche du client envoie la page demandée par Abby (elle échouait : un contact pouvait être créé en double).
+- Revue des pages : heures et « demain » à l'heure de Paris, onglet RDV lisible sur téléphone, écran du bureau avec les RDV écrits dans l'agenda, montants dans les boutons, « Bilan d'octobre », rappel des teintes « … % » avant l'envoi d'un devis, détail des vitres ligne par ligne sur la page du devis.
+
+## 27 novembre 2026 — Devis : deux chemins, et des rendez-vous proposés dans l'e-mail
+
+- Une demande s'ouvre sur deux choix : « Il me manque des infos » (un message sans devis, avec les questions cochées : modèle, photos, vitres, teinte, état, disponibilités) ou « Je fais le devis ».
+- Éditeur de devis : « Rendez-vous proposés dans l'e-mail », les prochains créneaux libres pour la durée du devis, trois cochés d'avance, quatre au plus ; vérifiés encore à l'envoi.
+- E-mail du devis : un bouton par créneau ; le client le touche, le créneau est choisi sur la page du devis, il paie l'acompte et c'est réservé. Puis « Choisir mon créneau dans l’agenda » et « rappelez-moi ». Aperçu et relance aussi.
+
 ## 26 novembre 2026 — Tesla Model 3 : la lunette entière prend la journée
 
 - Forfait 1 (lunette jusqu’à la teinte d’origine), arrière ou complet : un créneau de 2 h, comme les autres véhicules.

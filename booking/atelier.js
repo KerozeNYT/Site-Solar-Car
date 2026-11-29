@@ -24,8 +24,8 @@
 import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
-import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview } from './worker.js';
-import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS } from './rdv-docs.js';
+import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
+import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
 import { business as B } from '../content/site.js';
@@ -39,14 +39,15 @@ import { bookedEvents, listEvents, insertEvent, getEvent, patchEvent, deleteEven
 import { publishPhoto } from './fiche-google.js';
 import { calEvents } from './calendar-cache.js';
 import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount, instantPayout } from './stripe.js';
-import { rich, sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer } from './mail.js';
+import { rich, sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText, sendCheckIn } from './mail.js';
 import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
 import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
 import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
-import { draftOn, writeDraft } from './redaction.js';
+import { draftOn, writeDraft, checkDraftKey, SYSTEM_REPLY } from './redaction.js';
+import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe, abbyEstimate, abbyFinalizeDoc, abbyDoc, abbyDelete } from './abby.js';
 
 const COOKIE = 'sc37_atelier';
 const SESSION_DAYS = 30;
@@ -227,7 +228,7 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
-const UNDER_PLUS = new Set(['/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set(['/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -435,7 +436,9 @@ export async function atelier(req, env, url, now) {
   }
 
   // the quote discussions; reading one marks it read, before the count of the « Devis » tab
-  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|statut|supprimer|rediger|message|apercu|apercu-email|pdf|offre|relance|refaire))?$/);
+  const dm = path.match(/^\/atelier\/devis\/(\d+)(?:\/(repondre|reponse-redigee|statut|supprimer|rediger|message|creneaux|apercu|apercu-email|pdf|offre|relance|refaire))?$/);
+  // (the keys of Claude and Abby pasted in « Connexions »: for the quotes written here)
+  if (dm && dm[2]) env = await withKeys(env);
   // (a discussion opened: read, then counted, in one journey; else the count came with the session)
   if (dm && req.method === 'GET' && !dm[2]) url.badge = (await Promise.all([db(env, 'quote/seen', { id: Number(dm[1]) }), db(env, 'quotes/badge')]))[1].n;
   else if (req.method === 'GET') url.badge = tab?.n ?? (await db(env, 'quotes/badge')).n;
@@ -445,6 +448,29 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/devis/nouveau' && req.method === 'POST') return newDevisPost(req, env, now);
   if (dm && req.method === 'GET' && !dm[2]) return quotePage(env, url, Number(dm[1]), now);
   if (dm && req.method === 'POST' && dm[2] === 'repondre') return quoteReplyPost(req, env, Number(dm[1]), now);
+  // « Rédiger la réponse pour moi » (before any quote): written for the request, with the price range
+  // given (else no price), kept until sent
+  if (dm && req.method === 'POST' && dm[2] === 'reponse-redigee') {
+    const id = Number(dm[1]);
+    const f = await req.formData();
+    const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
+    if (!r) return back('/atelier/devis', { err: 'Demande introuvable.' });
+    const range = rangeOf(f.get('de'), f.get('a'));
+    const need = needsOf(f);
+    let text = null;
+    if (draftOn(env)) {
+      const { d } = editorState(r, messages);
+      const facts = devisFacts(r, d, messages);
+      delete facts.devis;
+      facts.fourchette = range ? rangeText(range) : null;
+      if (need.length) facts.a_demander = need;
+      text = await writeDraft(env, facts, { system: SYSTEM_REPLY, intro: `Voici la demande du client, et la fourchette de prix que Nicolas veut donner (null : aucun prix)${need.length ? ', et ce qu’il a besoin de savoir (a_demander)' : ''}.`, signature: signature(), effort: 'low', timeout: 40000 });
+    }
+    const ai = !!text;
+    text ||= replyTemplate(r, range, need);
+    await db(env, 'quote/reply-draft', { id, text });
+    return back(`/atelier/devis/${id}#repondre`, { ok: ai ? `Réponse rédigée pour ${r.first || 'le client'} : relisez-la, ajustez si besoin.` : 'Réponse préparée : relisez-la, ajustez si besoin.' });
+  }
   // a price agreed (no quote written): the client books it online from its quote link
   if (dm && req.method === 'POST' && dm[2] === 'offre') {
     const f = await req.formData();
@@ -476,6 +502,27 @@ export async function atelier(req, env, url, now) {
     }
     return new Response(JSON.stringify(out), { status: r ? 200 : 404, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   }
+  // « Rendez-vous proposés » of the editor: the next free slots for the quote as it is being written
+  // (its length), the ones ticked kept (else the first ones, one a day)
+  if (dm && req.method === 'POST' && dm[2] === 'creneaux') {
+    const id = Number(dm[1]);
+    const f = await req.formData();
+    const { quote: r } = await db(env, 'quote/get', { id });
+    const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    if (!r) return out({ ok: false, error: 'Demande introuvable.' }, 404);
+    const before = jsonOf(r.devis, null) || {};
+    const d = { ...before, ...devisRead(f) };
+    const minutes = devisMinutes(d) || 60;
+    const free = await quoteFreeSlots(env, paris(now).date, 28, minutes, now).catch((err) => (console.error('[devis] créneaux', err?.message || err), null));
+    if (!free) return out({ ok: false, error: 'L’agenda ne répond pas pour le moment : les créneaux libres seront proposés à l’envoi.' });
+    const isFree = (x) => free.some((y) => y.date === x.slice(0, 10) && y.times.includes(x.slice(11)));
+    // (ticked on this page for this length; else as saved; else, or all taken since, the first ones)
+    const seen = !!f.get('creneaux_vus') && Number(f.get('slots_min')) === minutes;
+    const want = seen ? d.slots || [] : Array.isArray(before.slots) ? before.slots : null;
+    const still = (want || []).filter(isFree);
+    const picked = seen ? still : want === null || (want.length && !still.length) ? firstSlots(free) : still;
+    return out({ ok: true, minutes, label: formatDuration(minutes), html: slotsPicker(free, new Set(picked), minutes) });
+  }
   // before it leaves: the quote as the client will see it (the e-mail, the paper)
   if (dm && req.method === 'GET' && dm[2] === 'apercu') return devisPreview(env, url, Number(dm[1]), now);
   // the quote's e-mail exactly as the client gets it (its two buttons), nothing sent
@@ -485,7 +532,7 @@ export async function atelier(req, env, url, now) {
     if (!r || !d?.lines?.length) return back(`/atelier/devis/${Number(dm[1])}/rediger`, { err: 'Ajoutez au moins une prestation.' });
     const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
     const s = devisSums(d);
-    await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false });
+    await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false, slots: d.accept !== false ? await proposedSlots(env, d, now) : [], viewUrl: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` });
     const m = box.CAPTURE[0];
     return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu</b> — rien n’a été envoyé. Le devis PDF est joint à l’e-mail. Fermez cet onglet pour revenir.</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'", 'x-frame-options': 'DENY' } });
   }
@@ -504,10 +551,11 @@ export async function atelier(req, env, url, now) {
     const d = sentOf(jsonOf(r.devis, null));
     const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
     const written = !!d?.lines?.length;
-    await sendToClient(box, { ...r, amount: written ? devisSums(d).total : r.amount, email: r.email || 'client@exemple.fr' }, { text: relanceMessage(r, d, now), files: written ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: r.status !== 'valide' ? `${siteUrl(env)}/devis/?n=${r.id}&t=${r.token}` : '', bookable: r.status !== 'valide' && (written || d?.offer?.unit > 0) });
+    await sendToClient(box, { ...r, amount: written ? devisSums(d).total : r.amount, email: r.email || 'client@exemple.fr' }, { text: relanceMessage(r, d, now), files: written ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: '', bookable: false });
     const m = box.CAPTURE[0];
+    const how = '';
     const send = r.email ? `<form method="post" action="/atelier/devis/${id}/relance" style="display:inline;margin:0 0 0 10px"><button style="font:700 14px Arial,sans-serif;background:#0b0c0f;color:#e9cd82;border:0;border-radius:999px;padding:9px 16px;cursor:pointer">Envoyer la relance à ${esc(r.first || name(r))}</button></form>` : '';
-    return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de la relance</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu de la relance</b> — rien n’a été envoyé.${send}</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">À : <b style="color:#111">${esc(r.email || '—')}</b> · Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; form-action 'self'", 'x-frame-options': 'DENY' } });
+    return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de la relance</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu de la relance</b> — rien n’a été envoyé.${send}${how}</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">À : <b style="color:#111">${esc(r.email || '—')}</b> · Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; form-action 'self'", 'x-frame-options': 'DENY' } });
   }
   // the client got it wrong (or the quote must start again): a blank quote, a new number; the one
   // sent stays the client's (its link, its reminder) until the new one leaves
@@ -534,8 +582,10 @@ export async function atelier(req, env, url, now) {
     const { quote: r } = await db(env, 'quote/get', { id: Number(dm[1]) });
     const d = r && jsonOf(r.devis, null);
     if (!d?.lines?.length) return back(`/atelier/devis/${dm[1]}/rediger`, { err: 'Ajoutez au moins une prestation.' });
-    const pdf = await devisFile(r, d, now);
-    return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Devis ${d.number} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
+    const pdf = await quotePdf(env, r, d, now);
+    if (pdf.abby && JSON.stringify(pdf.abby) !== JSON.stringify(d.abby || null)) await db(env, 'quote/devis-save', { id: r.id, devis: { ...d, abby: pdf.abby } });
+    if (!pdf.ok) return back(`/atelier/devis/${dm[1]}/rediger`, { err: pdf.error });
+    return pdfResponse(pdf.bytes, `Devis ${pdf.number || d.number} - ${B.name}.pdf`);
   }
   if (dm && req.method === 'POST' && dm[2] === 'supprimer') {
     const f = await req.formData();
@@ -554,6 +604,38 @@ export async function atelier(req, env, url, now) {
   if (fm && req.method === 'GET') return fileGet(env, Number(fm[1]));
   if (path === '/atelier' && req.method === 'GET') return home(env, url, now);
   if (path === '/atelier/plus' && req.method === 'GET') return morePage(env, url, now);
+  // the services the space works with (Abby, Claude): their keys pasted here, checked
+  if (path === '/atelier/connexions' && req.method === 'GET') return connexionsPage(env, url, now);
+  // the window tints' words written into Abby's catalogue (35 products per press: Cloudflare's limit
+  // of calls; « Continuer » for the rest)
+  if (path === '/atelier/connexions/catalogue' && req.method === 'POST') {
+    const live = await withKeys(env);
+    const r = await abbyProducts(live);
+    if (!r.ok) return back('/atelier/connexions#abby', { err: r.error });
+    const todo = r.products
+      .map((p) => {
+        const [label, ...rest] = String(p.designation || '').split(' · ');
+        return isTintLine(label) ? { p, words: tintWords(label, rest.join(' · ')) } : null;
+      })
+      .filter((x) => x && x.words && x.words !== String(x.p.description || '').replace(/\r\n?/g, '\n'));
+    let done = 0;
+    const failed = [];
+    for (const x of todo.slice(0, 35)) {
+      const u = await abbyDescribe(live, x.p, x.words);
+      if (u.ok) done++;
+      else failed.push(u.error);
+    }
+    const left = todo.length - done - failed.length;
+    if (failed.length && !done) return back('/atelier/connexions#abby', { err: failed[0] });
+    return back('/atelier/connexions#abby', { ok: !todo.length ? 'Les descriptions des vitres teintées sont déjà à jour dans Abby.' : `${done} description${done > 1 ? 's' : ''} mise${done > 1 ? 's' : ''} à jour dans Abby.${left > 0 ? ` Il en reste ${left} : touchez à nouveau « Mettre à jour les descriptions ».` : ''}${failed.length ? ` ${failed.length} refusée${failed.length > 1 ? 's' : ''} : ${failed[0]}` : ''}` });
+  }
+  if (path === '/atelier/connexions' && req.method === 'POST') {
+    const f = await req.formData();
+    const name = String(f.get('service') || '');
+    const r = await saveKey(env, name, f.get('retirer') ? '' : f.get('cle'), now);
+    if (!r.ok) return back(`/atelier/connexions#${name}`, { err: r.error });
+    return back(`/atelier/connexions#${name}`, { ok: f.get('retirer') ? 'Clé retirée.' : 'Clé enregistrée : elle est testée ci-dessous.' });
+  }
   // who is signed in, where from; the sign-in attempts; « Déconnecter »
   if (path === '/atelier/securite' && req.method === 'GET') return securityPage(env, url, now, device);
   if (path === '/atelier/securite' && req.method === 'POST') {
@@ -670,6 +752,7 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/depot') return depotPage(req, env, url, now);
   if (path === '/atelier/rencontre') return meetPage(req, env, url, now);
   if (path === '/atelier/ecran' && req.method === 'GET') return screenPage(env, url, now);
+  if (path === '/atelier/suivi' && req.method === 'GET') return followPage(env, url, now);
   if (path === '/atelier/agenda' && req.method === 'GET') return agendaPage(env, url, now);
   if (path === '/atelier/recherche' && req.method === 'GET') return searchPage(env, url, now);
   if (path === '/atelier/objectif' && req.method === 'POST') {
@@ -677,8 +760,8 @@ export async function atelier(req, env, url, now) {
     return back('/atelier', { ok: 'Objectif du mois enregistré.' });
   }
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
-  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|envoyer)$/);
-  if (rd) return rdvDay(req, env, url, rd[1], rd[2], now);
+  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|suivi|suivi\/apercu|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/supprimer|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
+  if (rd) return rdvDay(req, rd[2].startsWith('facture') ? await withKeys(env) : env, url, rd[1], rd[2], now);
   const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer|\/google)?$/);
   if (rf && req.method === 'GET' && !rf[3]) {
     const res = await atelierFetch(env, `rdv/file?id=${Number(rf[2])}`, { method: 'GET' });
@@ -823,7 +906,7 @@ export async function atelier(req, env, url, now) {
 // ---------------------------------------------------------------- Devis (the quote discussions)
 const STATUS_TAG = { nouveau: 'tag--new', envoye: 'tag--gold', reponse: 'tag--reply', lien: 'tag--link', valide: 'tag--ok', sans_suite: 'tag--off' };
 /** the colour of each status (booking/atelier-look.js) */
-const STATUS_C = { nouveau: 'var(--blue)', envoye: 'var(--gold)', reponse: 'var(--violet)', lien: 'var(--teal)', valide: 'var(--ok)', sans_suite: 'var(--dim)', relancer: 'var(--amber)' };
+const STATUS_C = { nouveau: 'var(--blue)', envoye: 'var(--gold)', reponse: 'var(--violet)', lien: 'var(--teal)', valide: 'var(--ok)', sans_suite: 'var(--dim)', relancer: 'var(--amber)', vus: '#f472b6' };
 const statusTag = (s) => `<span class="tag ${STATUS_TAG[s] || 'tag--off'}">${esc(QUOTE_STATUS[s] || s)}</span>`;
 const remindTag = '<span class="tag tag--warn">à relancer</span>';
 /** « il y a 5 min » (kept up to date by the page's script) */
@@ -862,9 +945,12 @@ async function quotesPage(env, url, now) {
   const want = url.searchParams.get('statut');
   // « à relancer »: the quotes sent, without news from the client for a while
   const relancer = want === 'relancer';
+  // « Vus, sans réponse » (29 November 2026): opened by the client since your last message
+  const vus = want === 'vus';
   const st = relancer ? 'envoye' : Object.hasOwn(QUOTE_STATUS, want) ? want : '';
   const [r, gm, lv] = await Promise.all([db(env, 'quotes/list', { status: st, now }), gmailReady(env) ? gmailState(env) : { connected: false, unset: true }, relancer ? null : db(env, 'live', { now, limit: 0 })]);
   if (relancer) r.quotes = r.quotes.filter((q) => q.remind);
+  if (vus) r.quotes = r.quotes.filter((q) => q.vu);
   // Gmail: connected (read at each visit, « Actualiser » to read now) or to connect
   const gmailBox = gm.connected
     ? `<section class="card gmail"><p><b>${ico('mail')} Gmail connecté</b>${gm.email ? ` · ${esc(gm.email)}` : ''} · lu ${esc(when(gm.lastSync || now, now))}${gm.error ? ` · <span class="err">${esc(gm.error)}</span>` : ''}</p><p class="hint">Lu tout seul chaque minute : vos réponses écrites depuis Gmail et celles des clients arrivent dans leur devis, et le statut suit.</p><div class="btns"><form method="post" action="/atelier/gmail/sync"><button class="small">${ico('mail')} Lire Gmail maintenant</button></form><form method="post" action="/atelier/gmail/deconnexion"><button class="ghost small">Déconnecter</button></form></div></section>`
@@ -873,10 +959,10 @@ async function quotesPage(env, url, now) {
       : `<section class="card gmail"><p><b>${ico('mail')} Connecter votre Gmail</b></p><p class="hint">Pour que vos réponses envoyées depuis Gmail (et celles des clients) arrivent ici, et que le statut passe tout seul à « Devis envoyé ». Seuls les e-mails échangés avec vos clients en attente de devis sont lus.</p>${gm.unset ? '<p class="hint">Bientôt disponible : la connexion Gmail reste à activer côté serveur.</p>' : '<a class="btn small" href="/atelier/gmail/connexion">Connecter Gmail</a>'}</section>`;
   const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
   const remindN = relancer ? r.quotes.length : lv.remind;
-  const chip = (k, label, n) => `<a href="/atelier/devis${k ? `?statut=${k}` : ''}"${k === (relancer ? 'relancer' : st) ? ' aria-current="page"' : ''} style="--c:${STATUS_C[k] || 'var(--dim)'}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
-  const card = (q) => `<a class="q q--${q.remind ? 'remind' : esc(q.status)}${q.unread ? ' q--unread' : ''}" href="/atelier/devis/${q.id}${q.status === 'nouveau' && !q.written ? '/rediger' : ''}"><span class="q__n">n°${q.id}</span>
+  const chip = (k, label, n) => `<a href="/atelier/devis${k ? `?statut=${k}` : ''}"${k === (relancer ? 'relancer' : vus ? 'vus' : st) ? ' aria-current="page"' : ''} style="--c:${STATUS_C[k] || 'var(--dim)'}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
+  const card = (q) => `<a class="q q--${q.remind ? 'remind' : esc(q.status)}${q.unread ? ' q--unread' : ''}" href="/atelier/devis/${q.id}"><span class="q__n">n°${q.id}</span>
 <span><span class="q__who">${q.unread ? '<span class="dot" aria-label="Nouveau message"></span>' : ''}${esc(q.company ? `${q.company} · ${name(q)}` : name(q))}</span><span class="q__what">${esc([q.vehicle, q.services].filter(Boolean).join(' · ') || 'Demande de devis')}</span></span>
-<span class="q__side">${statusTag(q.status)}${q.remind ? remindTag : ''}<small>${esc(when(Math.max(q.at, q.last_at || 0), now))}${q.amount ? ` · ${eur(q.amount)}` : ''}</small></span>
+<span class="q__side">${statusTag(q.status)}${q.remind ? remindTag : ''}${q.viewed_at ? `<span class="tag tag--vu${q.vu ? ' is-on' : ''}" title="${esc(`Consulté ${q.views} fois${q.viewed_device ? `, dernière fois sur ${q.viewed_device}` : ''}`)}">👀 Vu ${esc(when(q.viewed_at, now))}</span>` : ''}<small>${esc(when(Math.max(q.at, q.last_at || 0), now))}${q.amount ? ` · ${eur(q.amount)}` : ''}</small></span>
 ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}${esc(snippet(q.last_text))}</span>` : ''}</a>`;
   // on a phone, a card slid to the left shows three statuses, one tap each (the page's script)
   const swipe = (q) => `<div class="qswipe" data-swipe><div class="qswipe__acts" aria-label="Changer le statut">${[['envoye', 'Envoyé', 'var(--blue)'], ['valide', 'Validé', 'var(--ok)'], ['sans_suite', 'Sans suite', 'var(--dim)']]
@@ -888,7 +974,7 @@ ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}$
 <p class="lead">Répondez ici ou depuis Gmail : le statut suit tout seul${d.remind ? ` (à relancer après ${d.remind} jours sans nouvelles)` : ''}.</p>
 <nav class="chips chips--scroll" aria-label="Filtrer par statut">${chip('', 'Toutes', total)}${Object.entries(QUOTE_STATUS)
     .map(([k, v]) => chip(k, v, r.counts[k] || 0))
-    .join('')}${remindN || relancer ? chip('relancer', 'À relancer', remindN) : ''}</nav>
+    .join('')}${remindN || relancer ? chip('relancer', 'À relancer', remindN) : ''}${r.vus || vus ? chip('vus', 'Vus, sans réponse', vus ? r.quotes.length : r.vus) : ''}</nav>
 ${gmailBox}
 ${r.quotes.length ? `<div class="qlist">${r.quotes.map((q) => `${swipe(q)}${q.remind ? relanceActs(q, 'liste') : relanceNext(q, d, now)}`).join('')}</div>` : `<section class="card"><p class="empty">${st ? 'Aucune demande ici pour le moment.' : 'Les demandes de devis envoyées depuis le site arriveront ici.'}</p></section>`}`;
   return page('Devis', '/atelier/devis', body, url, { refresh: true, now });
@@ -919,7 +1005,8 @@ const guessMinutes = (s) => {
   if (/feux/.test(t)) return 90;
   return 120;
 };
-const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600, 720, 960, 1200, 1440, 1920, 2400];
+// (up to 80 h: a big job, 28 November 2026)
+const LENGTHS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 600, 720, 960, 1200, 1440, 1920, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4800];
 /** the price agreed: the service, the price, the appointment's length, the deposit */
 const offerFields = (r, offer) => `<div class="row"><div><label for="o-label">Prestation convenue</label><input id="o-label" name="offre_label" value="${esc(offer?.label || r.services || '')}" placeholder="ex. Vitres teintées arrière — utilitaire"></div><div><label for="o-duree">Durée du rendez-vous</label><select id="o-duree" name="offre_duree">${LENGTHS.map((m) => `<option value="${m}"${(offer?.minutes || guessMinutes(r.services)) === m ? ' selected' : ''}>${esc(m === 480 ? '8 h (1 journée)' : formatDuration(m))}</option>`).join('')}</select></div></div>
 <label for="o-acompte">Acompte (€, facultatif)</label><input id="o-acompte" name="offre_acompte" inputmode="decimal" value="${esc(offer?.acompte ? String(offer.acompte).replace('.', ',') : '')}" placeholder="vide : ${Math.round(R.depositRate * 100)} % du prix">`;
@@ -941,6 +1028,39 @@ function offerCard(r, offer, link) {
     : `<section class="card offercard" id="offre"><h2>${ico('cal')} Réservation en ligne</h2><p class="dim" style="margin:-4px 0 12px">Un prix convenu sans devis rédigé ? Ouvrez la réservation : avec son lien, ${esc(r.first || 'le client')} choisit son créneau dans l’agenda et paie l’acompte. Rien n’est envoyé : vous copiez le lien, ou il passe par « J’accepte ce devis ».</p>${form}</section>`;
 }
 
+/** a price range typed (« de … à … € »): { from, to } (one of them only: « à partir de »), else null */
+function rangeOf(a, b) {
+  const n = (v) => numOf(String(v ?? '').replace(/€/g, ''));
+  let [from, to] = [n(a), n(b)];
+  if (from != null && to != null && to < from) [from, to] = [to, from];
+  return from > 0 || to > 0 ? { from: from > 0 ? from : null, to: to > 0 ? to : null } : null;
+}
+const rangeText = (x) => (x.from && x.to ? (x.from === x.to ? eur(x.from) : `entre ${eur(x.from)} et ${eur(x.to)}`) : x.from ? `à partir de ${eur(x.from)}` : `jusqu’à ${eur(x.to)}`);
+/** what the workshop may need to price a request, ticked under « Répondre »: [chip, words] */
+const NEEDS = {
+  modele: ['Modèle exact, année', 'le modèle exact et l’année du véhicule'],
+  photos: ['Photos', 'quelques photos du véhicule'],
+  vitres: ['Vitres à teinter', 'les vitres à teinter (l’arrière seulement, ou l’ensemble)'],
+  teinte: ['Teinte souhaitée', 'la teinte souhaitée (le pourcentage, plus ou moins foncé)'],
+  etat: ['État actuel', 'l’état actuel (un ancien film à retirer, des rayures…)'],
+  dispo: ['Disponibilités', 'vos disponibilités pour passer à l’atelier'],
+};
+const needsOf = (f) => [...new Set(f.getAll('manque').map(String))].filter((k) => Object.hasOwn(NEEDS, k)).map((k) => NEEDS[k][1]);
+const andList = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et ${xs.at(-1)}` : xs[0] || '');
+/** the first answer, in the workshop's words when Claude cannot write it: thanks, the range (else
+ *  what is needed to price it), the workshop to come to or call */
+function replyTemplate(r, range, need = []) {
+  const cp = carParts(r.vehicle || '');
+  const car = [cp.make, cp.model].filter(Boolean).join(' ');
+  const out = [`Bonjour ${r.first || ''},`.replace(' ,', ','), `Merci pour votre message et votre demande${car ? ` concernant votre ${car}` : ''}.`];
+  if (range) out.push(`Pour ce que vous décrivez, comptez **${rangeText(range)}**, selon le véhicule et le travail à prévoir. Nous vous ferons le devis exact dès que nous aurons tous les éléments.`);
+  if (need.length) out.push(`${range ? 'Pour le devis exact' : 'Pour vous faire un devis précis'}, pourriez-vous nous indiquer ${andList(need)} ?`);
+  else if (!range) out.push('Pour vous faire un devis précis, pourriez-vous nous en dire un peu plus, ou nous envoyer quelques photos ?');
+  out.push(`Vous pouvez aussi passer à l’atelier ou nous appeler au ${B.phone} : nous vous conseillons volontiers 😊`);
+  out.push(`Bien cordialement,\n\n${signature()}`);
+  return out.join('\n\n');
+}
+
 async function quotePage(env, url, id, now) {
   const [{ quote: r, messages, link }, { delays: dl }] = await Promise.all([db(env, 'quote/get', { id }), db(env, 'quotes/delays', { now })]);
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
@@ -957,7 +1077,7 @@ async function quotePage(env, url, id, now) {
   const quiet = Math.max(r.status_at || 0, talk.length ? talk.at(-1).at : 0);
   const days = Math.floor((now - quiet) / DAY);
   const remind = r.status === 'envoye' && dl.remind && now - quiet > dl.remind * DAY;
-  const draft = remind ? relanceMessage(r, sentOf(jsonOf(r.devis, null)), now) : `Bonjour ${r.first || ''},\n\n`;
+  const draft = remind ? relanceMessage(r, sentOf(jsonOf(r.devis, null)), now) : r.reply_draft || (talk.some((m) => m.dir === 'out') ? `Bonjour ${r.first || ''},\n\n` : replyTemplate(r, null));
   const remindBox = remind ? `<section class="msg msg--warn relbox"><p style="margin:0 0 10px">${ico('clock')} Sans nouvelles de ${esc(r.first || 'ce client')} depuis ${days} jours : la relance est prête.${dl.close ? ` Sans réponse, la demande passera en « Sans suite » dans ${Math.max(1, dl.close - days)} jour${dl.close - days > 1 ? 's' : ''}.` : ''}</p>${relanceActs(r, 'fiche')}<p class="hint" style="margin:8px 0 0">Pour l’écrire autrement : le message est aussi dans « Répondre », plus bas, à modifier avant l’envoi.</p></section>` : '';
   const written = jsonOf(r.devis, null);
   const offer = !written?.sent && written?.offer?.unit > 0 ? written.offer : null;
@@ -966,18 +1086,37 @@ async function quotePage(env, url, id, now) {
     : written && !written.sent && written.lines?.length
       ? `<form method="post" action="/atelier/devis/${r.id}/refaire" class="inline"><button class="ghost small" data-confirm="Vider ce devis et repartir de zéro ?">Repartir de zéro</button></form>`
       : '';
-  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : written?.prev ? 'Nouveau devis en cours' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : written?.prev ? `${esc(written.number || '')} remplacera ${esc(written.prev.number || 'le devis')} (${eur(written.prev.total || 0)}, envoyé le ${esc(dateOf(written.prev.sent))}), qui reste valable pour le client d’ici là.` : written ? 'Le devis est commencé : reprenez-le, puis envoyez-le.' : 'Prérempli d’après la demande (véhicule, prestations, prix, temps de travail) : vérifiez, puis envoyez.'}</p></div><div class="btns" style="margin:0">${redo}<a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Faire le devis'}</a></div></section>`;
+  const devisCard = `<section class="card devcta"><div><h2>${ico('doc')} ${written?.sent ? 'Devis envoyé' : written?.prev ? 'Nouveau devis en cours' : 'Rédiger le devis'}</h2><p class="dim" style="margin:0">${written?.sent ? `${esc(written.number || '')} · ${eur(written.total || 0)} · envoyé le ${esc(dateOf(written.sent))}` : written?.prev ? `${esc(written.number || '')} remplacera ${esc(written.prev.number || 'le devis')} (${eur(written.prev.total || 0)}, envoyé le ${esc(dateOf(written.prev.sent))}), qui reste valable pour le client d’ici là.` : written ? 'Le devis est commencé : reprenez-le, puis envoyez-le.' : 'Quand vous avez le prix définitif : prérempli d’après la demande (véhicule, prestations, prix, temps de travail), vous vérifiez puis vous l’envoyez.'}</p></div><div class="btns" style="margin:0">${redo}<a class="btn small" href="/atelier/devis/${r.id}/rediger">${ico('doc')} ${written?.sent ? 'Voir / renvoyer' : written ? 'Reprendre le devis' : 'Faire le devis'}</a></div></section>`;
   // no quote sent yet: the quote first; a plain message, folded
   const fold = (form) => (written?.sent || remind || r.status === 'reponse' ? form : `<details class="qfold"><summary>${ico('send')} Écrire un simple message à ${esc(r.first || who)} (sans devis)</summary>${form}</details>`);
-  const composer = r.email
-    ? `${devisCard}${fold(`<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data">
-<h2>${ico('send')} Répondre à ${esc(r.first || who)}</h2>
-<label for="q-msg">Message</label><textarea id="q-msg" name="message" placeholder="Votre devis, une question…">${esc(draft)}</textarea>
-<div class="row"><div><label for="q-amount">Montant du devis (€)</label><input id="q-amount" name="montant" inputmode="decimal" value="${r.amount ? esc(String(r.amount).replace('.', ',')) : ''}" placeholder="ex. 1 190"></div><div><label for="q-files">Pièces jointes (devis PDF, photos)</label><input id="q-files" name="fichiers" type="file" multiple></div></div>
-<div class="checks"><label><input type="checkbox" name="accepter" value="1"${r.status === 'valide' ? '' : ' checked'}> Ajouter le bouton « J’accepte ce devis »</label></div>
-${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le client réserve en ligne</legend><p class="hint" style="margin:0 0 10px">Avec un montant et le bouton « J’accepte ce devis » : il choisit son créneau dans l’agenda et paie l’acompte, sans vous appeler.</p>${offerFields(r, offer)}</fieldset>`}
+  // (before any quote: the answer first — a question, a range of prices —, the quote when the price
+  // is sure; a price agreed and the online booking, if wanted, under « Prix convenu »)
+  const first = !written?.sent && !remind;
+  const withPrice = !!(offer || written?.sent);
+  const form = `<form class="card composer" method="post" action="/atelier/devis/${r.id}/repondre" enctype="multipart/form-data" id="repondre">
+<h2>${ico('send')} Répondre à ${esc(r.first || who)}</h2>${first ? `<p class="dim" style="margin:-6px 0 12px">Une question, une fourchette de prix : pas besoin de devis pour répondre. Le devis viendra quand vous aurez le prix définitif.</p>` : ''}
+${first ? `<div class="replyai"><div class="row"><div><label for="q-de">Fourchette de prix (facultatif) : de</label><input id="q-de" name="de" inputmode="decimal" placeholder="ex. 250"></div><div><label for="q-a">à (€)</label><input id="q-a" name="a" inputmode="decimal" placeholder="ex. 350"></div></div><fieldset class="askfor"><legend>Ce qu’il vous faut pour chiffrer (facultatif)</legend>${Object.entries(NEEDS).map(([k, v]) => `<label class="askfor__c"><input type="checkbox" name="manque" value="${k}"><span>${esc(v[0])}</span></label>`).join('')}</fieldset><button class="ghost small" formaction="/atelier/devis/${r.id}/reponse-redigee" formenctype="application/x-www-form-urlencoded" formnovalidate>${ico('bolt')} Rédiger la réponse pour moi</button><p class="hint" style="margin:6px 0 12px">${draftOn(env) ? 'Écrite pour sa demande, avec les questions cochées : sans fourchette, aucun prix n’est cité.' : 'Une réponse simple : la fourchette si vous en donnez une, les questions cochées.'}</p></div>` : ''}
+<label for="q-msg">Message</label><textarea id="q-msg" name="message" placeholder="Votre réponse, une question…">${esc(draft)}</textarea>
+<label for="q-files">Pièces jointes (photos, PDF)</label><input id="q-files" name="fichiers" type="file" multiple>
+<details class="fold replyopts"${withPrice ? ' open' : ''}><summary>${ico('euro')} Prix convenu, bouton « J’accepte », réservation en ligne (facultatif)</summary>
+<div class="row"><div><label for="q-amount">Montant convenu (€)</label><input id="q-amount" name="montant" inputmode="decimal" value="${r.amount ? esc(String(r.amount).replace('.', ',')) : ''}" placeholder="ex. 1 190"></div></div>
+<div class="checks"><label><input type="checkbox" name="accepter" value="1"${withPrice && r.status !== 'valide' ? ' checked' : ''}> Ajouter le bouton « J’accepte ce devis »</label></div>
+${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le client réserve en ligne</legend><p class="hint" style="margin:0 0 10px">Avec un montant et le bouton « J’accepte ce devis » : il choisit son créneau dans l’agenda et paie l’acompte, sans vous appeler.</p>${offerFields(r, offer)}</fieldset>`}</details>
 <button>${ico('send')} Envoyer à ${esc(r.first || 'le client')}</button>
-<p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`)}`
+<p class="hint">Part de ${esc(B.email)}${relay ? ' ; sa réponse revient ici et dans votre Gmail' : ''}. Une copie arrive dans votre Gmail.</p></form>`;
+  // (before any quote: the two ways, side by side — a plain exchange for what is missing, or the quote)
+  const begun = !!(written && !written.sent && (written.lines?.length || written.prev));
+  const tile = (href, icon, title, text, main = false, extra = '') => `<a class="qpath__opt${main ? ' qpath__opt--main' : ''}" href="${href}"${extra}><span class="qpath__ico">${ico(icon)}</span><b>${title}</b><span>${text}</span></a>`;
+  const paths = `<section class="card qpath" aria-label="Que faire pour cette demande"><h2>Que faites-vous pour ${esc(r.first || 'cette demande')} ?</h2>${begun && written.lines?.length ? `<p class="dim" style="margin:-6px 0 12px">Devis commencé : ${esc(eur(devisSums(written).total))}. <a href="/atelier/devis/${r.id}/rediger">Le reprendre</a></p>` : ''}<div class="qpath__grid">${[
+    tile('#repondre', 'chat', 'Juste un message', 'Pas de devis : une question, des photos, une fourchette de prix.', false, ' data-qpath-reply'),
+    tile(`/atelier/devis/${r.id}/rediger?mode=seul`, 'doc', 'Devis seul', 'Rédigé ici (numéroté dans Abby), envoyé sans bouton : déjà accepté, ou pour qu’il l’ait.'),
+    tile(`/atelier/devis/${r.id}/rediger?mode=reserver`, 'cal', 'Devis + son créneau', 'Il choisit son créneau en ligne selon le temps que vous estimez, et règle l’acompte.', true),
+    tile(`/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}`, 'card', 'RDV + lien d’acompte', 'Vous fixez la date (ou les blocs d’un gros chantier) : il reçoit le lien de paiement.'),
+  ].join('')}</div></section>`;
+  const composer = r.email
+    ? first
+      ? `${paths}${form}${begun ? devisCard : ''}`
+      : `${devisCard}${fold(form)}`
     : `${devisCard}<section class="card"><p class="empty">Ce client n’a pas d’adresse e-mail : appelez-le (le devis PDF s’imprime ou se télécharge).</p></section>`;
   const status = `<form class="card" method="post" action="/atelier/devis/${r.id}/statut"><h2>Suivi</h2>
 <label for="q-status">Statut</label><select id="q-status" name="statut">${Object.entries(QUOTE_STATUS)
@@ -993,8 +1132,8 @@ ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le clie
   const payCard = link
     ? `<section class="card"><h2>${ico('send')} Rendez-vous</h2><p style="margin:0 0 10px">${linkTag(link.status)}</p><p class="dim" style="margin:0 0 12px">${esc(linkWhen)}${link.mode !== 'none' ? ` · ${link.mode === 'full' ? 'règlement' : 'acompte'} ${eur(link.due)} sur ${eur(link.total)}` : ` · ${eur(link.total)} sur place`}</p><div class="btns"><a class="btn ghost small" href="/atelier/rdv/lien/${link.id}">Voir le lien</a>${link.status === 'expire' || link.status === 'annule' ? `<a class="btn small" href="/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}">${ico('send')} Nouveau lien</a>` : ''}</div></section>`
     : r.status !== 'valide'
-      ? `<section class="card"><h2>${ico('cal')} Le client est d’accord ?</h2><p class="dim" style="margin:0 0 12px">Fixez le rendez-vous : il reçoit le lien de paiement de l’acompte, le devis passe en « ${esc(QUOTE_STATUS.lien)} », puis en « ${esc(QUOTE_STATUS.valide)} » dès qu’il a payé.</p><a class="btn small" href="/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}">${ico('send')} Envoyer un lien de paiement</a></section>`
-      : '';
+      ? `<section class="card"><h2>${ico('cal')} Le client est d’accord ?</h2><p class="dim" style="margin:0 0 12px">Fixez le rendez-vous (une date, ou les blocs d’un gros chantier), prérempli d’après le devis : il reçoit le lien de paiement de l’acompte, le devis passe en « ${esc(QUOTE_STATUS.lien)} », puis en « ${esc(QUOTE_STATUS.valide)} » dès qu’il a payé.</p><a class="btn small" href="/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}">${ico('send')} RDV + lien d’acompte</a></section>`
+      : `<section class="card"><h2>${ico('cal')} Caler le rendez-vous</h2><p class="dim" style="margin:0 0 12px">Devis accepté : bloquez son rendez-vous dans l’agenda, prérempli d’après le devis (une date, ou les blocs d’un gros chantier). Acompte déjà reçu, sur place ou lien de paiement : à vous de choisir ; « Enregistrer sans envoyer » n’écrit rien au client.</p><a class="btn small" href="/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}">${ico('cal')} Caler le rendez-vous</a></section>`;
   const facts = [
     ['Demandée', when(r.at, now)],
     ['Véhicule', r.vehicle],
@@ -1002,6 +1141,7 @@ ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le clie
     ['Rendez-vous souhaité', r.wish || 'indifférent'],
     ['Nous a connus', r.source],
     ['Montant', r.amount ? eur(r.amount) : ''],
+    ['Devis consulté', r.viewed_at ? `${r.views} fois · dernière fois ${when(r.viewed_at, now)}${r.viewed_device ? ` (${r.viewed_device})` : ''}` : ''],
   ].filter(([, v]) => v);
   const body = `<a class="crumb" href="/atelier/devis">${ico('back')} Tous les devis</a>
 <div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>n°${r.id}</em></h1><span class="dim">${esc(who)} · ${esc([r.vehicle, r.services].filter(Boolean).join(' · '))}</span></div><span class="right">${statusTag(r.status)}</span>${r.phone ? `<a class="btn small qhead__call" href="tel:${esc(tel(r.phone))}">${ico('phone')} Appeler</a>` : ''}</div>
@@ -1010,6 +1150,50 @@ ${remindBox}<div class="dgrid"><div><section class="thread" aria-label="Discussi
 <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 <p style="margin:14px 0 0"><a href="/atelier/clients/${r.client_id}">Fiche client</a></p></section>${written?.sent || !r.email ? '' : offerCard(r, offer, link)}${payCard}${status}</aside></div>`;
   return page(`Devis n°${r.id}`, '/atelier/devis', body, url, { now });
+}
+
+// ---------------------------------------------------------------- the words of a window tint
+/** the description of a window-tint service, in the workshop's words (27 November 2026), the same on
+ *  the quotes, the invoices and Abby's catalogue:
+ *    Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR
+ *    Partie arrière en 5 %
+ *    Partie avant en 70 %
+ *  adapted to the service (its label, and its detail for a Tesla's rear window); the shades fitted
+ *  when known (sh, from the certificate), else « … % » to fill */
+export function tintWords(label, detail = '', sh = {}) {
+  const L = String(label || '');
+  const D = String(detail || '');
+  const pct = (v) => v || '… %';
+  const lun = /lunette enti[eè]re/i.test(D) ? 'lunette entière' : /teinte d[’']origine/i.test(D) ? 'lunette jusqu’à la teinte d’origine' : '';
+  if (/pare-brise/i.test(L)) return `Pose d’un film ${L.replace(/^Pare-brise\s*—\s*/i, '').replace(/^Film\s+/i, '').toLowerCase()} sur le pare-brise${sh.windshield ? `\nPare-brise : ${sh.windshield}` : ''}`;
+  if (/2 vitres avant \+ 2 custodes/i.test(L)) return `Pose d’un film NANO Céramique sur les 2 vitres AV (sans le pare-brise) + les 2 custodes\nPartie avant en ${pct(sh.front)}\nCustodes en ${pct(sh.custodes || sh.rear)}`;
+  if (/2 vitres avant/i.test(L)) return `Pose d’un film NANO Céramique sur les 2 vitres AV (sans le pare-brise)\nPartie avant en ${pct(sh.front)}`;
+  if (/complet/i.test(L)) return `Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR${lun ? ` (${lun})` : ''}\nPartie arrière en ${pct(sh.rear)}\nPartie avant en ${pct(sh.front)}`;
+  if (/3\/4 arri/i.test(L)) return `Pose d’un film NANO Céramique sur les vitres AR (portes arrière, custodes et ${lun || 'lunette arrière'})\nPartie arrière en ${pct(sh.rear)}`;
+  return D;
+}
+/** a line that tints windows (or the windscreen) */
+const isTintLine = (label) => /vitres? teint|pare-brise/i.test(String(label || '')) && !/detailing|nettoyage/i.test(String(label || ''));
+/** the shades fitted, from the tint certificate, by part: { front, rear, custodes, windshield } */
+function certShades(b) {
+  const cert = jsonOf(b.cert, null);
+  const sh = cert?.shades || {};
+  const one = (keys) => [...new Set(keys.map((k) => sh[k]).filter(Boolean))];
+  const pc = (vals) => vals.map((v) => `${v} %`).join(' / ');
+  const out = {};
+  const front = one(['avant_g', 'avant_d']);
+  if (front.length) out.front = pc(front);
+  const side = one(['arriere_g', 'arriere_d']);
+  const cus = one(['custode_g', 'custode_d']);
+  const lun = one(['lunette']);
+  const base = side[0] || cus[0] || lun[0];
+  if (base) {
+    const other = [cus.length && cus.join() !== String(base) ? `custodes ${pc(cus)}` : '', lun.length && lun.join() !== String(base) ? `lunette ${pc(lun)}` : ''].filter(Boolean);
+    out.rear = `${base} %${other.length ? ` (${other.join(', ')})` : ''}`;
+  }
+  if (cus.length) out.custodes = pc(cus);
+  if (sh.pare_brise) out.windshield = shadeText('pare_brise', sh.pare_brise, cert.iris);
+  return out;
 }
 
 // ---------------------------------------------------------------- a quote written in the space
@@ -1021,14 +1205,14 @@ const catalog = () => {
   for (const t of tintFormulas)
     for (const v of bookableVehicles) {
       const q = quote({ tint: { vehicle: v.id, formula: t.id } });
-      if (!q.error && q.items[0]) out.push({ id: `vt-${t.id}-${v.id}`, group: 'Vitres teintées', label: q.items[0].label, detail: q.items[0].detail, unit: q.items[0].price, minutes: q.minutes });
+      if (!q.error && q.items[0]) out.push({ id: `vt-${t.id}-${v.id}`, group: 'Vitres teintées', label: q.items[0].label, kind: q.items[0].detail.split(',')[0], detail: tintWords(q.items[0].label, q.items[0].detail), unit: q.items[0].price, minutes: q.minutes });
       // a rear window that runs into the roof (Tesla Model 3): the whole one, its own line
       if (v.wholeRear && holdsRearWindow(t.id)) {
         const w = quote({ tint: { vehicle: v.id, formula: t.id, rearWindow: 'entiere' } });
-        if (!w.error && w.items[0]) out.push({ id: `vt-${t.id}-${v.id}-entiere`, group: 'Vitres teintées', label: w.items[0].label, detail: w.items[0].detail, unit: w.items[0].price, minutes: w.minutes });
+        if (!w.error && w.items[0]) out.push({ id: `vt-${t.id}-${v.id}-entiere`, group: 'Vitres teintées', label: w.items[0].label, kind: w.items[0].detail.split(', teinte')[0], detail: tintWords(w.items[0].label, w.items[0].detail), unit: w.items[0].price, minutes: w.minutes });
       }
     }
-  for (const f of tint.windshield.films) out.push({ id: `pb-${f.id}`, group: 'Pare-brise', label: `Pare-brise — ${f.label}`, detail: '', unit: f.price, minutes: windshieldMinutes });
+  for (const f of tint.windshield.films) out.push({ id: `pb-${f.id}`, group: 'Pare-brise', label: `Pare-brise — ${f.label}`, detail: tintWords(`Pare-brise — ${f.label}`), unit: f.price, minutes: windshieldMinutes });
   for (const p of lightsBooking.pairs) {
     const q = quote({ lights: { pairs: p.id } });
     if (!q.error && q.items[0]) out.push({ id: `feux-${p.id}`, group: 'Feux teintés', label: q.items[0].label, detail: q.items[0].detail, unit: q.items[0].price, minutes: q.minutes });
@@ -1082,7 +1266,10 @@ export function devisGuess(r, text) {
   const lines = [];
   const take = (id, fallback) => {
     const x = cat[id];
-    if (x) lines.push({ preset: x.id, label: x.label, detail: x.detail || '', qty: 1, unit: x.unit ?? '', minutes: x.minutes || 0 });
+    // (28 November 2026: a fixed price only for the tinted windows, the windscreen and the lights;
+    // any other service is written by the workshop: its line only, no price)
+    if (x && id.startsWith('x-')) lines.push({ preset: '', label: x.label, detail: '', qty: 1, unit: '', minutes: 0 });
+    else if (x) lines.push({ preset: x.id, label: x.label, detail: x.detail || '', qty: 1, unit: x.unit ?? '', minutes: x.minutes || 0 });
     else if (fallback) lines.push({ preset: '', qty: 1, unit: '', detail: '', minutes: 0, ...fallback });
   };
   if (/\bvitres?\b|film solaire|3\/4 arriere|lunette arriere|custodes?/.test(t)) {
@@ -1130,12 +1317,12 @@ function devisRead(f) {
     const label = (labels[i] || '').trim() || p?.label || '';
     if (!label) continue;
     const unit = numOf(units[i]) ?? (Number(p?.unit) || 0);
-    lines.push({ preset: p ? p.id : '', label: label.slice(0, 120), detail: ((details[i] || '').trim() || (p && !(labels[i] || '').trim() ? p.detail : '')).slice(0, 160), qty: Math.max(0.01, numOf(qtys[i]) || 1), unit: Math.max(0, Math.round(unit * 100) / 100), minutes: p?.minutes || 0 });
+    lines.push({ preset: p ? p.id : '', label: label.slice(0, 120), detail: ((details[i] || '').replace(/\r\n?/g, '\n').trim() || (p && !(labels[i] || '').trim() ? p.detail : '')).slice(0, 600), qty: Math.max(0.01, numOf(qtys[i]) || 1), unit: Math.max(0, Math.round(unit * 100) / 100), minutes: p?.minutes || 0 });
   }
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
   const addr = addrRead(g);
-  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: !!f.get('accepter') };
+  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: f.has('apres') ? g('apres') !== 'seul' : f.has('accepter') || !f.has('message') ? true : false, slotsOn: !!f.get('creneaux_on'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
 }
 /** the message of a quote, written as the workshop writes to its clients (24 November 2026):
  *  plain sentences, « nous », no bullet points; each service in its own words with its price
@@ -1213,8 +1400,8 @@ export function devisMessage(r, d) {
   const dep = s && s.total > 0 && s.deposit > 0 ? (s.depositPct != null ? `de ${String(s.depositPct).replace('.', ',')} % (${eur(s.deposit)})` : `de ${eur(s.deposit)}`) : `de ${String(pct).replace('.', ',')} %`;
   out.push(
     d.accept !== false
-      ? `Le devis est joint à ce message, il est valable un mois. Pour réserver, il vous suffit de choisir votre créneau en ligne grâce au bouton ci-dessous : un acompte ${dep} est demandé à la réservation, le solde se règle à l’atelier le jour du rendez-vous. En cas d’empêchement, prévenez-nous au moins ${R.moveHours} h à l’avance : votre acompte est conservé pour une nouvelle date.`
-      : `Le devis est joint à ce message, il est valable un mois. Un acompte ${dep} est demandé à la réservation, le solde se règle à l’atelier le jour du rendez-vous.`
+      ? `Le devis est joint à ce message, il est valable un mois. Pour réserver, il vous suffit de choisir votre créneau en ligne grâce aux boutons ci-dessous : un acompte ${dep} est demandé à la réservation, le solde se règle à l’atelier le jour du rendez-vous. En cas d’empêchement, prévenez-nous au moins ${R.moveHours} h à l’avance : votre acompte est conservé pour une nouvelle date.`
+      : 'Comme convenu, voici le devis joint à ce message, pour que vous l’ayez. Votre rendez-vous est bien noté de notre côté.'
   );
   out.push('Nous restons à votre disposition pour toute information complémentaire ou pour convenir d’un rendez-vous.');
   out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
@@ -1295,6 +1482,8 @@ export function devisFacts(r, d, messages = []) {
       : { demande: { prestations_cochees: r.services || '', ...(r.wish ? { moment_souhaite: r.wish } : {}), message_du_client: clip(ask?.text || r.message, 2500) || '(pas de message)' } }),
     ...(talk.length ? { echanges_depuis: talk.map((m) => ({ de: m.dir === 'in' ? 'client' : 'atelier', le: paris(m.at).date, texte: clip(m.text, 1200) })) } : {}),
     ...(d.prev?.number ? { remplace: `Ce devis remplace le ${d.prev.number} envoyé avant (la demande a été corrigée).` } : {}),
+    // « Devis seul » (28 November 2026): accepted, its appointment agreed: the quote sent for the record
+    ...(d.accept === false ? { situation: 'Le client a déjà accepté ce devis et son rendez-vous est déjà fixé avec lui : ce message accompagne simplement le devis, pour qu’il l’ait. Pas de bouton ni de réservation en ligne.' } : {}),
     devis: {
       lignes: said,
       ...(s?.off ? { remise: eur(s.off), total_avant_remise: eur(s.gross) } : {}),
@@ -1332,6 +1521,7 @@ async function draftFor(env, r, d, messages, opts = {}) {
 /** a request just arrived from the site: its message written for the client in the background,
  *  ready when the workshop opens the quote (booking/worker.js, /api/demande) */
 export async function prepareDraft(env, id) {
+  env = await withKeys(env);
   if (!draftOn(env)) return { ok: false };
   const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
   if (!r || jsonOf(r.draft, null)?.message) return { ok: false };
@@ -1353,14 +1543,13 @@ export function relanceMessage(r, d, now = Date.now()) {
   const total = written ? devisSums(d).total : Number(r.amount) || 0;
   const what = written ? d.lines.map((l) => String(l.label).replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase())).join(', ') : String(r.services || '').toLowerCase();
   const sent = d?.sent || r.status_at || now;
-  const out = [hello, `Nous revenons vers vous concernant notre devis du ${dateLong(sent)} pour ${yours}${what ? ` (${what}${total > 0 ? `, ${eur(total)}` : ''})` : ''}.`];
-  out.push('Avez-vous pu y réfléchir ? Si vous avez la moindre question, ou si vous souhaitez adapter quelque chose, n’hésitez pas à nous le dire.');
-  // the button of the e-mail: book online (a quote written here, a price agreed), else accept it
-  const bookable = written || d?.offer?.unit > 0;
-  if (r.status !== 'valide') out.push(`${written ? 'Le devis est à nouveau joint à ce message. ' : ''}${bookable ? 'S’il vous convient, vous pouvez réserver votre créneau directement en ligne grâce au bouton ci-dessous.' : 'S’il vous convient, il vous suffit de cliquer sur « J’accepte ce devis » ci-dessous : nous vous appelons pour fixer la date du rendez-vous.'}`);
-  out.push('Nous restons à votre disposition pour toute information complémentaire ou pour convenir d’un rendez-vous.');
-  out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
-  return out.join('\n\n');
+  // (29 November 2026: only to take the temperature — no « J'accepte », nothing about booking)
+  return [
+    hello,
+    `Nous revenons vers vous au sujet de notre devis du ${dateLong(sent)} pour ${yours}${what ? ` (${what}${total > 0 ? `, ${eur(total)}` : ''})` : ''}. Avez-vous pu y réfléchir ? Le projet est-il toujours d’actualité pour vous ?`,
+    `Si vous avez la moindre question, ou si vous souhaitez adapter quelque chose, n’hésitez pas à nous le dire : nous en parlons volontiers.${written ? ' Le devis est à nouveau joint à ce message.' : ''}`,
+    `Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`,
+  ].join('\n\n');
 }
 const dateLong = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms));
 /** the follow-up of quote r, sent (its quote PDF again when written here): { ok } or { ok: false, error } */
@@ -1369,11 +1558,14 @@ async function sendRelance(env, r, now) {
   const d = sentOf(jsonOf(r.devis, null));
   const fd = new FormData();
   fd.set('message', relanceMessage(r, d, now));
-  if (r.status !== 'valide') fd.set('accepter', '1');
+  // (no « J'accepte » nor booking buttons: a follow-up only asks for news — 29 November 2026)
   if (d?.lines?.length) {
     fd.set('devis', '1');
     fd.set('montant', String(devisSums(d).total));
-    const pdf = await devisFile(r, d, d.sent || now);
+    // the quote sent, again: Abby's when it was made there, else the space's
+    const bytes = d.abby?.number && env.ABBY_API_KEY ? await abbyPdf(env, d.abby.id) : null;
+    if (d.abby?.number && env.ABBY_API_KEY && !bytes) return { ok: false, error: 'Le PDF du devis n’a pas pu être lu dans Abby : réessayez.' };
+    const pdf = bytes ? { bytes } : await devisFile(r, d, d.sent || now);
     fd.set('fichiers', new File([pdf.bytes], `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, { type: 'application/pdf' }));
   }
   const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'x-request': String(r.id), 'x-now': String(now) }, body: fd });
@@ -1386,7 +1578,8 @@ const relanceNext = (q, d, now) => {
   const at = Number(q.quiet) + d.remind * DAY;
   if (at <= now) return '';
   const p = paris(at);
-  return `<p class="qrel-next">${ico('clock')} Relance le ${esc(dayLabel(p.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${esc(hour(p.time))} (J+${d.remind}) : le message sera prêt, vous confirmez l’envoi.</p>`;
+  // (the day only: the hour would be the one of the last message, the night as well as the day)
+  return `<p class="qrel-next">${ico('clock')} Relance prête le ${esc(dayLabel(p.date, { weekday: 'long', day: 'numeric', month: 'long' }))} (J+${d.remind}) : le message sera prêt, vous confirmez l’envoi.</p>`;
 };
 /** the two buttons of a quote to follow up: see the e-mail first, or send it */
 const relanceActs = (q, back) =>
@@ -1412,6 +1605,57 @@ export function stayText(minutes) {
   const start = at(periods[0][0]);
   if (days === 1) return `Comptez une journée complète à l’atelier, à Vouvray : vous déposez la voiture à ${start}, et vous la récupérez le soir même à partir de ${at(end)}.`;
   return `Comptez ${formatDuration(minutes)} de travail, sur ${days} jours, à l’atelier, à Vouvray : vous déposez la voiture le matin à ${start}, elle reste à l’atelier${days === 2 ? ' pour la nuit' : ''}, et vous la récupérez ${days === 2 ? 'le lendemain' : `le ${days}e jour`} à partir de ${at(end)}.`;
+}
+
+// ---------------------------------------------------------------- the slots proposed in a quote's e-mail
+/** a slot ticked in the editor: « 2026-12-02T08:00 » */
+const SLOT = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/;
+const MAX_SLOTS = 4;
+/** the first slots to propose: one a day over the first `n` days with a free one, the morning and
+ *  the afternoon in turn when both are free (« mardi 8 h, mercredi 13 h, jeudi 8 h ») */
+function firstSlots(days, n = 3) {
+  return days
+    .filter((x) => x.times.length)
+    .slice(0, n)
+    .map((x, i) => `${x.date}T${(i % 2 && x.times.find((t) => t >= '12:00')) || x.times[0]}`);
+}
+/** the slots of a quote, as proposed in its e-mail, still free now: the ones ticked (d.slots), else
+ *  the first ones; none when it is not booked online or when he ticked none.
+ *  [{ date, time, end: 'YYYY-MM-DD HH:MM' }] */
+async function proposedSlots(env, d, now) {
+  if (d.accept === false || !d.slotsOn || (Array.isArray(d.slots) && !d.slots.length)) return [];
+  const want = Array.isArray(d.slots) ? d.slots.filter((x) => SLOT.test(x)) : null;
+  const from = paris(now).date;
+  const last = want?.length ? [...want].sort().at(-1).slice(0, 10) : '';
+  const days = last ? Math.round((Date.parse(`${last}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY) + 1 : 28;
+  const free = await quoteFreeSlots(env, from, Math.max(1, Math.min(42, days)), devisMinutes(d) || 60, now).catch((err) => (console.error('[devis] créneaux', err?.message || err), null));
+  if (!free) return [];
+  const byDay = Object.fromEntries(free.map((x) => [x.date, x]));
+  const still = (want || []).filter((x) => byDay[x.slice(0, 10)]?.times.includes(x.slice(11)));
+  // (the ones he ticked, taken since: the first free ones instead)
+  const pick = still.length ? still : want?.length ? firstSlots(free) : want ? [] : firstSlots(free);
+  return [...new Set(pick)]
+    .sort()
+    .slice(0, MAX_SLOTS)
+    .map((x) => ({ date: x.slice(0, 10), time: x.slice(11), end: byDay[x.slice(0, 10)]?.ends?.[x.slice(11)] || '' }));
+}
+/** a slot's times, short: « 8 h – 10 h », a long job « 8 h → mar. 8, 10 h » */
+const spanShort = (date, time, end) => {
+  const h = (t) => hour(t).trim().replace(/ h 00$/, ' h');
+  const [ed, et] = String(end || '').split(' ');
+  if (!et) return h(time);
+  return ed === date ? `${h(time)} – ${h(et)}` : `${h(time)} → ${dayLabel(ed, { weekday: 'short', day: 'numeric' })}, ${h(et)}`;
+};
+/** « Rendez-vous proposés » of the editor: the free days to come, each with its times to tick (the
+ *  first week shown, the rest under « Plus de dates »); picked: the slots ticked */
+function slotsPicker(free, picked, minutes) {
+  const days = free.filter((x) => x.times.length);
+  if (!days.length) return `<p class="empty" style="margin:0">Aucun créneau libre dans les 4 semaines pour ${esc(formatDuration(minutes))} de travail : le client pourra choisir plus tard dans l’agenda, ou être rappelé.</p><input type="hidden" name="creneaux_vus" value="1"><input type="hidden" name="slots_min" value="${minutes}">`;
+  const shown = Math.max(6, ...days.map((x, i) => (x.times.some((t) => picked.has(`${x.date}T${t}`)) ? i + 1 : 0)));
+  const rows = days
+    .map((x, i) => `<div class="slday"${i >= shown ? ' data-slmore hidden' : ''}><span class="slday__d">${esc(cap(dayLabel(x.date, { weekday: 'short', day: 'numeric', month: 'short' })))}</span><div class="slday__t">${x.times.map((t) => `<label class="slchip"><input type="checkbox" name="creneau" value="${x.date}T${t}"${picked.has(`${x.date}T${t}`) ? ' checked' : ''}><span>${esc(spanShort(x.date, t, x.ends?.[t]))}</span></label>`).join('')}</div></div>`)
+    .join('');
+  return `<div class="sldays">${rows}</div>${days.length > shown ? `<button type="button" class="ghost small" data-slmorebtn>${ico('plus')} Plus de dates</button>` : ''}<input type="hidden" name="creneaux_vus" value="1"><input type="hidden" name="slots_min" value="${minutes}">`;
 }
 
 /** a quote's length of work (minutes): chosen, else its lines' (a line of the catalogue its time, another 1 h) */
@@ -1456,6 +1700,52 @@ async function devisFile(r, d, now) {
   );
 }
 
+/** the quote's PDF (27 November 2026): made in Abby when it is connected, its layout and, once it
+ *  leaves (final), its number for good; else the space's own. The quote in Abby is kept on the
+ *  quote (d.abby { id, key, number }): written again while a draft when its content changed, a new
+ *  one when it changed after being numbered. Returns { ok, bytes, number, abby } or { ok: false, error, abby } */
+async function quotePdf(env, r, d, now, { final = false } = {}) {
+  if (!env.ABBY_API_KEY) {
+    const pdf = await devisFile(r, d, now);
+    return { ok: true, bytes: pdf.bytes, number: d.number };
+  }
+  const s = devisSums(d);
+  const pct = numOf(d.remise) || 0;
+  const minutes = devisMinutes(d);
+  const q = {
+    lines: d.lines.map((l) => ({ label: l.label, detail: l.detail, qty: l.qty, unit: l.unit })),
+    discount: s.off > 0 ? (d.remiseType === 'amount' ? { mode: 'AMOUNT', amount: Math.round(s.off * 100) } : { mode: 'PERCENTAGE', amount: Math.round(pct * 100) }) : null,
+    header: [d.vehicle ? `Véhicule : ${d.vehicle}${d.plate ? ` (${d.plate})` : ''}` : '', d.kind === 'pro' && d.company ? `Pour ${d.company}${d.siret ? ` · SIRET ${d.siret}` : ''}` : ''].filter(Boolean).join('\n'),
+    footer: [d.note || '', s.total > 0 && s.deposit > 0 ? `Acompte à la réservation : ${depositText(s)} ; le solde, ${eur(Math.round((s.total - s.deposit) * 100) / 100)}, se règle à l’atelier le jour du rendez-vous.` : '', minutes ? `Temps à l’atelier : environ ${formatDuration(minutes)}.` : ''].filter(Boolean).join('\n'),
+  };
+  const key = JSON.stringify(q);
+  let a = d.abby || null;
+  // numbered already (sent): its PDF as it is; changed since: a new quote in Abby
+  if (a?.number && a.key !== key) a = null;
+  if (!a?.id || a.key !== key) {
+    let contact = a?.contact || r.client_abby || '';
+    if (!a?.id) {
+      const c = await abbyContact(env, { abbyId: r.client_abby, first: r.first, last: r.last, email: r.email, phone: r.phone, company: d.kind === 'pro' ? d.company : '' });
+      if (!c.ok) return { ok: false, error: c.error, abby: d.abby };
+      if (c.id !== r.client_abby && r.client_id) await db(env, 'client/abby', { id: r.client_id, abby: c.id });
+      contact = c.id;
+    }
+    const e = await abbyEstimate(env, contact, { ...q, emittedAt: now, expiredAt: plusMonths(now, B.quoteValidMonths || 1) }, a?.id || '');
+    if (!e.ok) return { ok: false, error: e.error, abby: e.id ? { id: e.id, contact, key: '' } : d.abby };
+    a = { id: e.id, contact, key, state: 'draft' };
+  }
+  if (final && !a.number) {
+    const f = await abbyFinalizeDoc(env, a.id);
+    if (!f.ok) return { ok: false, error: f.error, abby: a };
+    a = { ...a, number: f.number, state: f.state };
+  }
+  const bytes = await abbyPdf(env, a.id);
+  if (!bytes) return { ok: false, error: 'Le PDF du devis n’a pas pu être lu dans Abby : réessayez.', abby: a };
+  return { ok: true, bytes, number: a.number || d.number, abby: a };
+}
+/** the PDF of a quote as it is answered: Abby's (kept on the quote), else the space's */
+const pdfResponse = (bytes, name) => new Response(bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}`, 'cache-control': 'no-store' } });
+
 /** Particulier / Professionnel: a company's name, its SIRET, its address (shown for a pro) */
 const kindBox = (type, field, full = true) => `<div class="kindbox"><p class="seg__q">Le devis est pour…</p><div class="seg seg--2" role="radiogroup" aria-label="Type de client">${[
   ['part', 'Un particulier', 'à son nom', 'user'],
@@ -1490,13 +1780,26 @@ async function devisPreview(env, url, id, now) {
 <div class="paper__sum">${s.off ? `<p><span>Sous-total</span><span>${eur(s.gross)}</span></p><p><span>${d.remiseType === 'percent' ? `Remise ${esc(String(d.remise).replace('.', ','))} %` : 'Remise'}</span><span>− ${eur(s.off)}</span></p>` : ''}<p class="paper__total"><span>TOTAL NET</span><b>${eur(s.total)}</b></p><small>TVA non applicable, art. 293 B du CGI</small></div>
 <ul class="paper__cond">${minutes ? `<li>Durée estimée : ${esc(formatDuration(minutes))}.</li>` : ''}<li>Acompte à la réservation : ${esc(depositText(s))}. Le solde, ${eur(Math.round((s.total - deposit) * 100) / 100)}, se règle à l’atelier.</li><li>Devis gratuit, valable ${B.quoteValidMonths || 1} mois. Prix nets en euros.</li>${d.note ? `<li>${nl(d.note)}</li>` : ''}<li>… et les conditions du PDF (exécution, réglementation des teintes, annulation, assurance).</li></ul>
 <div class="paper__ok"><small>BON POUR ACCORD</small><span>Date, signature du client, précédées de la mention « Bon pour accord »</span></div></article>`;
+  // Abby connected: the quote as Abby lays it out (its number given when it leaves)
+  const abbyPaper = env.ABBY_API_KEY ? `<section class="card"><h2>${ico('doc')} Le devis (Abby)</h2><p class="dim" style="margin:-6px 0 12px">Tel qu’Abby le présente${d.abby?.number ? `, n° ${esc(d.abby.number)}` : ' : son numéro définitif lui est donné à l’envoi'}.</p><div class="pdfview"><iframe src="/atelier/devis/${id}/pdf#view=FitH" title="Le devis (PDF Abby)" loading="lazy"></iframe></div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${id}/pdf" target="_blank" rel="noopener">${ico('doc')} Ouvrir le PDF</a></p></section>` : '';
+  // the slots proposed, as they would leave now (still free)
+  const slots = r.email && d.accept !== false ? await proposedSlots(env, d, now) : [];
+  const buttons =
+    d.accept === false
+      ? ''
+      : slots.length
+        ? `<p class="mailprev__lbl">Nos prochaines disponibilités</p>${slots.map((x) => `<p style="margin:0 0 8px"><span class="mailprev__btn mailprev__btn--slot">${esc(slotText(x))}</span></p>`).join('')}<p class="dim" style="margin:12px 0 6px">Un autre jour vous arrange mieux ?</p><p><span class="mailprev__btn mailprev__btn--ghost">Choisir mon créneau dans l’agenda</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p><p class="hint" style="margin:8px 0 0"><a href="/atelier/devis/${id}/rediger#d-slots">Changer les créneaux proposés</a></p>`
+        : '<p><span class="mailprev__btn">J’accepte et je choisis mon créneau</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p>';
   const mail = r.email
-    ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${String(d.message || '').split(/\n{2,}/).map((p) => `<p>${rich(p, [r.vehicle, d.vehicle])}</p>`).join('')}<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p>${d.accept !== false ? '<p><span class="mailprev__btn">J’accepte et je choisis mon créneau</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p>' : ''}</div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${r.id}/apercu-email" target="_blank" rel="noopener">${ico('mail')} Voir l’e-mail exact</a></p></section>`
+    ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${String(d.message || '').split(/\n{2,}/).map((p) => `<p>${rich(p, [r.vehicle, d.vehicle])}</p>`).join('')}<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p><p><span class="mailprev__btn mailprev__btn--ghost">Voir mon devis en ligne</span></p>${buttons}</div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${r.id}/apercu-email" target="_blank" rel="noopener">${ico('mail')} Voir l’e-mail exact</a></p></section>`
     : `<p class="msg msg--warn">Ce client n’a pas d’adresse e-mail : imprimez le PDF, ou ajoutez son e-mail sur sa fiche.</p>`;
+  // the shades of a window tint left to fill (« … % »): said before it leaves
+  const unset = d.lines.filter((l) => /…\s?%/.test(l.detail || ''));
+  const shadesWarn = unset.length ? `<p class="msg msg--warn">${ico('bell')} Teintes non précisées sur ${unset.map((l) => `« ${esc(l.label)} »`).join(', ')} : le client lira « … % ». <a href="/atelier/devis/${id}/rediger">Modifier le détail</a> si vous les connaissez, sinon c’est à choisir avec lui.</p>` : '';
   const body = `<a class="crumb" href="/atelier/devis/${id}/rediger">${ico('back')} Modifier le devis</a>
-<h1>Aperçu du <em>devis</em></h1>
+<h1>Aperçu du <em>devis</em></h1>${shadesWarn}
 <p class="lead">${r.email ? `Voici exactement ce que ${esc(r.first || 'votre client')} va recevoir. Rien n’est encore parti.` : 'Le devis tel qu’il sera imprimé.'}</p>
-${mail}${paper}
+${mail}${abbyPaper || paper}
 <form class="card devsend" method="post" action="/atelier/devis/${id}/rediger"><input type="hidden" name="action" value="confirmer">
 <div class="btns">${r.email ? `<button>${ico('send')} Envoyer à ${esc(r.first || 'le client')} (${eur(s.total)})</button>` : ''}<a class="btn ghost" href="/atelier/devis/${id}/rediger">Modifier</a><a class="btn ghost" href="/atelier/devis/${id}/pdf" target="_blank" rel="noopener">${ico('download')} PDF</a></div></form>`;
   return page('Aperçu du devis', '/atelier/devis', body, url, { now });
@@ -1594,6 +1897,9 @@ async function devisEditor(env, url, id, now) {
   const { quote: r, messages = [] } = await db(env, 'quote/get', { id });
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
   const { saved, here, d, ask, guess, first } = editorState(r, messages);
+  // opened from « Devis seul » or « Devis + son créneau » (the request's four ways)
+  if (url.searchParams.get('mode') === 'seul') d.accept = false;
+  else if (url.searchParams.get('mode') === 'reserver') d.accept = true;
   // the message: written for the client by Claude (kept for these figures), else from the lines;
   // kept as he changed it. Not ready yet: the page asks for it once open (data-dpending)
   let pending = false;
@@ -1612,12 +1918,12 @@ async function devisEditor(env, url, id, now) {
   const who = name(r);
   const cat = catalog();
   const groups = [...new Set(cat.map((x) => x.group))];
-  const opts = (cur) => `<option value="">— Prestation du catalogue —</option>${groups.map((gname) => `<optgroup label="${esc(gname)}">${cat.filter((x) => x.group === gname).map((x) => `<option value="${x.id}"${cur === x.id ? ' selected' : ''}>${esc(x.label)}${x.detail ? ` · ${esc(x.detail.split(',')[0])}` : ''}${x.unit !== '' ? ` — ${esc(eur(x.unit))}` : ''}</option>`).join('')}</optgroup>`).join('')}`;
+  const opts = (cur) => `<option value="">— Prestation du catalogue —</option>${groups.map((gname) => `<optgroup label="${esc(gname)}">${cat.filter((x) => x.group === gname).map((x) => `<option value="${x.id}"${cur === x.id ? ' selected' : ''}>${esc(x.label)}${x.kind ? ` · ${esc(x.kind)}` : x.detail && !x.detail.includes('\n') ? ` · ${esc(x.detail.split(',')[0])}` : ''}${x.unit !== '' ? ` — ${esc(eur(x.unit))}` : ''}</option>`).join('')}</optgroup>`).join('')}`;
   const n = 30;
   const shown = Math.max(1, d.lines.length);
   const rows = Array.from({ length: n }, (_, i) => {
     const l = d.lines[i] || {};
-    return `<div class="dline"${i >= shown ? ' data-xhidden' : ''}><select name="l_preset" data-dpreset aria-label="Prestation ${i + 1} du catalogue">${opts(l.preset || '')}</select><input name="l_label" value="${esc(l.label || '')}" placeholder="Désignation" aria-label="Désignation"><input name="l_detail" value="${esc(l.detail || '')}" placeholder="Détail (facultatif)" aria-label="Détail"><input name="l_qty" value="${esc(String(l.qty ?? 1).replace('.', ','))}" inputmode="decimal" aria-label="Quantité" placeholder="Qté" class="dline__qty"><input name="l_unit" value="${l.unit !== undefined && l.unit !== '' ? esc(String(l.unit).replace('.', ',')) : ''}" inputmode="decimal" placeholder="Prix €" aria-label="Prix unitaire en euros" class="dline__unit"><b class="dline__tot" data-dtot></b><button type="button" class="ghost small dline__x" data-delline aria-label="Supprimer la ligne ${i + 1}" title="Supprimer cette ligne">${ico('trash')}</button></div>`;
+    return `<div class="dline"${i >= shown ? ' data-xhidden' : ''}><select name="l_preset" data-dpreset aria-label="Prestation ${i + 1} du catalogue">${opts(l.preset || '')}</select><input name="l_label" value="${esc(l.label || '')}" placeholder="Désignation" aria-label="Désignation"><textarea name="l_detail" rows="3" placeholder="Détail (facultatif)" aria-label="Détail" data-noemoji>${esc(l.detail || '')}</textarea><input name="l_qty" value="${esc(String(l.qty ?? 1).replace('.', ','))}" inputmode="decimal" aria-label="Quantité" placeholder="Qté" class="dline__qty"><input name="l_unit" value="${l.unit !== undefined && l.unit !== '' ? esc(String(l.unit).replace('.', ',')) : ''}" inputmode="decimal" placeholder="Prix €" aria-label="Prix unitaire en euros" class="dline__unit"><b class="dline__tot" data-dtot></b><button type="button" class="ghost small dline__x" data-delline aria-label="Supprimer la ligne ${i + 1}" title="Supprimer cette ligne">${ico('trash')}</button></div>`;
   }).join('');
   const s = devisSums(d);
   const car = carParts(d.vehicle);
@@ -1638,7 +1944,7 @@ async function devisEditor(env, url, id, now) {
     ? `<p class="msg msg--ok dguess">${ico('check')}<span>Prérempli d’après la demande : ${guess.kindLabel ? `${esc(r.vehicle || 'véhicule')} → <b>${esc(guess.kindLabel.toLowerCase())}</b> · ` : ''}${guess.lines.map((l) => `<b>${esc(l.label)}</b>${l.unit !== '' ? ` ${eur(l.unit)}` : ''}`).join(' + ')}. Vérifiez, changez ce qu’il faut${guess.lines.some((l) => l.unit === '') ? ' : un prix reste à mettre' : ''}.${guess.tintNoKind ? ' Le modèle du véhicule n’est pas reconnu : choisissez la ligne « Vitres teintées » de sa catégorie dans le catalogue.' : ''}</span></p>`
     : '';
   const body = `<a class="crumb" href="${here ? `/atelier/devis/${r.id}` : '/atelier/devis'}">${ico('back')} ${here ? esc(who) : 'Tous les devis'}</a>
-<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>${esc(d.number || devisNumber(r, now))}</em></h1><span class="dim">${esc(d.kind === 'pro' && d.company ? `${d.company} (${who})` : who)}${r.email ? ` · ${esc(r.email)}` : ''}</span></div>${r.phone ? `<a class="btn small qhead__call" href="tel:${esc(tel(r.phone))}">${ico('phone')} Appeler</a>` : ''}</div>
+<div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>${esc(d.abby?.number || (env.ABBY_API_KEY && !d.sent ? 'nouveau' : d.number || devisNumber(r, now)))}</em></h1><span class="dim">${esc(d.kind === 'pro' && d.company ? `${d.company} (${who})` : who)}${r.email ? ` · ${esc(r.email)}` : ''}</span></div>${r.phone ? `<a class="btn small qhead__call" href="tel:${esc(tel(r.phone))}">${ico('phone')} Appeler</a>` : ''}</div>
 ${sent}${askCard}${guessed}
 <form class="dform" method="post" action="/atelier/devis/${r.id}/rediger" data-devis data-catalog="${esc(JSON.stringify(Object.fromEntries(cat.map((x) => [x.id, { label: x.label, detail: x.detail, unit: x.unit }]))))}">
 <section class="card"><h2>${ico('car')} Client et véhicule</h2>
@@ -1656,11 +1962,12 @@ ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le
 <div class="row3 dacompte"><div><label for="d-at">Acompte à la réservation</label><select id="d-at" name="acompte_type"><option value="percent"${d.acompteType !== 'amount' ? ' selected' : ''}>en %</option><option value="amount"${d.acompteType === 'amount' ? ' selected' : ''}>en €</option></select></div><div><label for="d-a">Valeur</label><input id="d-a" name="acompte" value="${esc(d.acompte)}" inputmode="decimal" placeholder="${Math.round(R.depositRate * 100)}"></div><div class="dacompte__res"><span>Le client règle</span><b data-ddep>${eur(s.deposit)}</b><small data-drest>reste ${eur(Math.round((s.total - s.deposit) * 100) / 100)} à l’atelier</small></div></div>
 <p class="hint" style="margin:-6px 0 14px">Vide : ${Math.round(R.depositRate * 100)} % comme d’habitude. C’est ce que le client paie en ligne en réservant son créneau depuis le devis.</p>
 <label for="d-note">Remarque sur le devis (facultatif)</label><textarea id="d-note" name="note" data-noemoji style="min-height:70px" placeholder="ex. Teinte 20 % sur la lunette arrière, déchromage des baguettes compris.">${esc(d.note)}</textarea></section>
+${r.email ? `<section class="card dslots${d.slotsOn ? '' : ' is-closed'}" id="d-slots" data-dslots="/atelier/devis/${r.id}/creneaux"><h2>${ico('cal')} Rendez-vous proposés dans l’e-mail</h2><div class="checks" style="margin:-4px 0 10px"><label><input type="checkbox" name="creneaux_on" value="1"${d.slotsOn ? ' checked' : ''} data-dslotson> Proposer des créneaux précis dans l’e-mail (facultatif)</label></div><p class="dim dslots__more" style="margin:0 0 12px">Les prochains créneaux libres pour <b data-dslotmin>${esc(formatDuration(devisMinutes(d) || 60))}</b> de travail. Cochez ceux à proposer (${MAX_SLOTS} au plus) : ${esc(r.first || 'le client')} touche celui qui lui convient dans l’e-mail, règle l’acompte, et le rendez-vous est réservé. Un autre jour reste possible dans l’agenda.</p><div class="dslots__list dslots__more" data-dslotlist><p class="dim" style="margin:0">Recherche des créneaux libres…</p></div><p class="hint dslots__st dslots__more" data-dslotst role="status" aria-live="polite"></p><p class="msg msg--warn dslots__off" hidden>« Devis seul » : aucun créneau ni bouton de réservation dans l’e-mail.</p></section>` : ''}
 <section class="card"><h2>${ico('send')} Le message au client</h2>
 <div class="msghead"><label for="d-msg">Message (le devis PDF est joint)</label><button name="action" value="message" class="ghost small">${ico('send')} Rédiger le message pour moi</button></div>
 <div class="dmsgbox"><textarea id="d-msg" name="message" style="min-height:320px" data-dmsg="/atelier/devis/${r.id}/message"${draftOn(env) ? ` data-dai data-dwho="${esc(r.first || 'le client')}"` : ''}${pending ? ' data-dpending' : ''}>${esc(d.message)}</textarea><p class="dmsgst" data-dmsgst role="status" aria-live="polite"${pending ? '' : ' hidden'}>${pending ? `✍️ Rédaction du message pour ${esc(r.first || 'le client')}…` : ''}</p></div><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}"><input type="hidden" name="msg_ai" value="${esc(d.msgAi || '')}">
 <p class="hint" style="margin:-6px 0 12px">${draftOn(env) ? `Écrit pour ${esc(r.first || 'le client')}, d’après sa demande et le devis : les points importants en gras (**comme ceci**), un smiley. Tant que vous n’y touchez pas, il se réécrit quand les prestations changent. Relisez, ajustez.` : 'Écrit à partir des prestations, du temps de travail et de l’acompte : tant que vous n’y touchez pas, il suit vos changements. Relisez, ajustez. Les mots entre **deux étoiles** partent en gras.'}</p>
-<div class="checks"><label><input type="checkbox" name="accepter" value="1"${d.accept !== false ? ' checked' : ''}> Ajouter le bouton « J’accepte ce devis »</label></div>
+<p class="seg__q">Avec le devis</p><div class="seg seg--2 dmode" role="radiogroup" aria-label="Avec le devis">${[['reserver', 'Il réserve en ligne', '« J’accepte et je choisis mon créneau », l’acompte en ligne (ou « rappelez-moi »)'], ['seul', 'Devis seul', 'déjà accepté, RDV fixé : aucun bouton, le devis passe en « Validé »']].map(([id, label, hint]) => `<label><input type="radio" name="apres" value="${id}"${(d.accept === false ? 'seul' : 'reserver') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div class="btns dsend">${r.email ? `<button name="action" value="envoyer" data-confirm="${esc(`Envoyer le devis à ${r.first || who} (${r.email}) ?`)}">${ico('send')} Envoyer le devis à ${esc(r.first || 'le client')}</button>` : ''}<button name="action" value="apercu"${r.email ? ' class="ghost"' : ''}>${ico('search')} ${r.email ? 'Voir avant l’envoi' : 'Voir le devis'}</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} PDF</button></div>
 <p class="hint">${r.email ? `« Envoyer » part tout de suite (le devis PDF joint, les boutons « J’accepte ») ; « Voir avant l’envoi » montre d’abord le devis et l’e-mail tels que ${esc(r.first || 'le client')} les recevra.` : 'Ce client n’a pas d’e-mail : voyez le devis, puis le PDF pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
   return page(`Devis ${who}`, '/atelier/devis', body, url, { now });
@@ -1688,9 +1995,10 @@ async function devisPost(req, env, id, now) {
     return back2({ err: 'L’acompte doit être d’au moins 1 € : il se paie en ligne quand le client réserve depuis le devis.' });
   }
   if (action === 'pdf') {
-    await db(env, 'quote/devis-save', { id, devis: d });
-    const pdf = await devisFile(r, d, now);
-    return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Devis ${d.number} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
+    const pdf = await quotePdf(env, r, d, now);
+    await db(env, 'quote/devis-save', { id, devis: pdf.abby ? { ...d, abby: pdf.abby } : d });
+    if (!pdf.ok) return back2({ err: pdf.error });
+    return pdfResponse(pdf.bytes, `Devis ${pdf.number || d.number} - ${B.name}.pdf`);
   }
   // « Rédiger le message pour moi »: a new one, written for the client (else from the lines)
   if (action === 'message') {
@@ -1724,13 +2032,24 @@ async function devisPost(req, env, id, now) {
   if (action === 'envoyer' || action === 'confirmer') {
     if (!r.email) return back2({ err: 'Ce client n’a pas d’adresse e-mail.' });
     if (!d.message) return back2({ err: 'Écrivez le message au client.' });
-    const pdf = await devisFile(r, d, now);
+    // the quote made in Abby and numbered there (Abby connected), else the space's own PDF
+    const pdf = await quotePdf(env, r, d, now, { final: true });
+    if (pdf.abby) d.abby = pdf.abby;
+    if (!pdf.ok) {
+      await db(env, 'quote/devis-save', { id, devis: d });
+      return back2({ err: `${pdf.error} Rien n’est parti au client.` });
+    }
+    if (pdf.number) d.number = pdf.number;
     const fd = new FormData();
     fd.set('message', d.message);
     fd.set('montant', String(sums.total));
     if (d.accept) fd.set('accepter', '1');
-    // (a quote written here: the client books its slot from it)
+    // (a quote written here: the client books its slot from it, the slots ticked proposed, still free;
+    // « Voir mon devis en ligne », the workshop told when the client opens it)
     fd.set('devis', '1');
+    fd.set('voir', '1');
+    const slots = d.accept ? await proposedSlots(env, d, now) : [];
+    if (slots.length) fd.set('creneaux', JSON.stringify(slots));
     fd.set('fichiers', new File([pdf.bytes], `Devis ${d.number} - ${B.name}.pdf`, { type: 'application/pdf' }));
     const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'x-request': String(id), 'x-now': String(now) }, body: fd });
     const out = res.ok ? await res.json() : { ok: false, error: 'Erreur du serveur : réessayez.' };
@@ -1739,8 +2058,11 @@ async function devisPost(req, env, id, now) {
       return back2({ err: out.error });
     }
     // (the quote replaced: no longer the client's; the new one is no longer « blank »)
-    await db(env, 'quote/devis-save', { id, devis: { ...d, sent: now, total: sums.total, prev: undefined, blank: undefined, replaced: d.prev ? [...(d.replaced || []), { number: d.prev.number, total: d.prev.total, sent: d.prev.sent }] : d.replaced } });
-    return back(`/atelier/devis/${id}`, { ok: `Devis ${d.number} envoyé à ${r.first || 'votre client'} (${eur(sums.total)}).` });
+    await db(env, 'quote/devis-save', { id, devis: { ...d, sent: now, total: sums.total, proposed: slots, prev: undefined, blank: undefined, replaced: d.prev ? [...(d.replaced || []), { number: d.prev.number, total: d.prev.total, sent: d.prev.sent }] : d.replaced } });
+    // « Devis seul »: already accepted, its appointment agreed: « Validé » (no reminder), then the
+    // appointment to block in the calendar, from the quote
+    if (!d.accept) await db(env, 'quote/status', { id, status: 'valide', now });
+    return back(`/atelier/devis/${id}`, { ok: `Devis ${d.number} envoyé à ${r.first || 'votre client'} (${eur(sums.total)})${slots.length ? `, avec ${slots.length} créneau${slots.length > 1 ? 'x' : ''} proposé${slots.length > 1 ? 's' : ''}` : ''}.${d.accept ? '' : ' Bloquez maintenant son rendez-vous : « Caler le rendez-vous », ci-contre.'}` });
   }
   await db(env, 'quote/devis-save', { id, devis: d });
   return back2({ ok: `Devis enregistré : ${eur(sums.total)}.` });
@@ -1750,6 +2072,7 @@ async function devisPost(req, env, id, now) {
 async function quoteReplyPost(req, env, id, now) {
   const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'content-type': req.headers.get('content-type') || '', 'x-request': String(id), 'x-now': String(now) }, body: await req.arrayBuffer() });
   const out = res.ok ? await res.json() : { ok: false, error: 'Erreur du serveur : réessayez.' };
+  if (out.ok) await db(env, 'quote/reply-draft', { id, text: '' });
   return back(`/atelier/devis/${id}`, out.ok ? { ok: 'Message envoyé au client.' } : { err: out.error });
 }
 
@@ -1954,7 +2277,7 @@ const FEED = {
 async function home(env, url, now) {
   const today = paris(now).date;
   const from = `${today.slice(0, 8)}01`;
-  const [sum, events, band, visits, list, act, gifts] = await Promise.all([
+  const [sum, events, band, visits, list, act, gifts, rv] = await Promise.all([
     db(env, 'summary', { from, to: today, now }),
     agenda(env, today, addDays(today, 6)),
     db(env, 'banner/get'),
@@ -1966,7 +2289,9 @@ async function home(env, url, now) {
     db(env, 'quotes/list', { now }),
     db(env, 'activity', { limit: 9, now }),
     db(env, 'members/pending').catch(() => ({ n: 0 })),
+    db(env, 'followups/due', { upto: addDays(today, -7), from: addDays(today, -30) }).catch(() => ({ due: [] })),
   ]);
+  const reviews = rv?.due || [];
   const month = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
   const qf = sum.quotes;
   const remind = list.quotes.filter((q) => q.remind);
@@ -1979,8 +2304,10 @@ async function home(env, url, now) {
     qf.open && ['var(--blue)', `${qf.open} devis à répondre`, '/atelier/devis?statut=nouveau'],
     qf.reply && ['var(--violet)', `${qf.reply} réponse${qf.reply > 1 ? 's' : ''} reçue${qf.reply > 1 ? 's' : ''}`, '/atelier/devis?statut=reponse'],
     remind.length && ['var(--amber)', `${remind.length} à relancer`, '/atelier/devis?statut=relancer'],
+    list.vus && ['#f472b6', `${list.vus} devis vu${list.vus > 1 ? 's' : ''} sans réponse`, '/atelier/devis?statut=vus'],
     todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/ecran'],
     gifts.n && ['#e9cd82', `${gifts.n} cadeau${gifts.n > 1 ? 'x' : ''} Premium à remettre`, '/atelier/premium#a-remettre'],
+    reviews.length && ['#f5b301', `${reviews.length} suivi${reviews.length > 1 ? 's' : ''} J+7 à envoyer`, '/atelier/suivi'],
   ].filter(Boolean);
   const hello = `<div class="hello"><h1>Bonjour <em>${esc((B.owner || '').split(' ')[0] || '')}</em></h1>
 <p class="hello__date">${esc(cap(dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })))} · ${sum.totalClients} client${sum.totalClients > 1 ? 's' : ''} dans le fichier</p>
@@ -2003,6 +2330,7 @@ async function home(env, url, now) {
     st('reply', 'chat', 'Réponse reçue', qf.reply, '/atelier/devis?statut=reponse', 'le client a écrit', true),
     st('sent', 'send', 'En attente', qf.sent + (qf.link || 0), qf.link && !qf.sent ? '/atelier/devis?statut=lien' : '/atelier/devis?statut=envoye', qf.link ? `dont ${qf.link} lien${qf.link > 1 ? 's' : ''} de paiement` : 'devis envoyés, au client de jouer', false),
     st('remind', 'clock', 'À relancer', remind.length, '/atelier/devis?statut=relancer', dl.remind ? `sans nouvelles depuis ${dl.remind} jours` : 'relance désactivée', true),
+    st('j7', 'star', 'Suivi J+7', reviews.length, '/atelier/suivi', `RDV honorés : nouvelles, bon d’achat ${R.referral.amount} €, avis`, true),
     st('won', 'check', 'Validés', qf.won.n, '/atelier/devis?statut=valide', `en ${esc(month)}${qf.won.amount ? ` · ${eur(qf.won.amount)}` : ''}`, false),
   ].join('')}</div>`;
 
@@ -2030,6 +2358,7 @@ async function home(env, url, now) {
     })
     .join('');
   const feedHtml = `<section class="card"><h2>${ico('bolt')} En direct <span class="live" data-live-label style="margin-left:auto"><i></i><span>En direct</span></span></h2>${feed ? `<ul class="feed">${feed}</ul>` : '<p class="empty">Les demandes, les messages et les paiements s’afficheront ici au fil de l’eau.</p>'}</section>`;
+
 
   // the next seven days
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i))
@@ -2106,6 +2435,34 @@ ${r.fails ? `<p class="msg ${r.fails >= 10 ? 'msg--err' : 'msg--warn'}">${ico('b
   return page('Sécurité', '/atelier/securite', body, url, { now });
 }
 
+/** « Connexions » (27 November 2026): the keys of Abby (the quotes and invoices) and of Claude (the
+ *  messages of the quotes), pasted here and kept in the workshop's database, never shown again (only
+ *  their end); each one tried at once: Abby says which company the key opens, its SIRET compared */
+async function connexionsPage(env, url, now) {
+  // (where each key comes from: the worker's own secrets, else the database; then both, tried)
+  const [st, live] = await Promise.all([keysState(env), withKeys(env)]);
+  const [me, claude] = await Promise.all([live.ABBY_API_KEY ? abbyMe(live) : null, live.ANTHROPIC_API_KEY ? checkDraftKey(live) : null]);
+  const ours = String(B.siret || '').replace(/\s/g, '');
+  const where = (k) => (k ? `<p class="dim" style="margin:0 0 10px">Clé enregistrée ${k.from === 'cloudflare' ? 'dans Cloudflare' : 'ici'}, finissant par <b>…${esc(k.end)}</b>${k.at ? `, le ${esc(dateOf(k.at))}` : ''}.</p>` : '');
+  const form = (name, label, placeholder, k) => `<form method="post" action="/atelier/connexions" class="keyform"><input type="hidden" name="service" value="${name}"><label for="k-${name}">${k ? 'Remplacer la clé' : label}</label><input id="k-${name}" name="cle" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-noemoji placeholder="${esc(placeholder)}" required><div class="btns"><button>${ico('check')} Enregistrer la clé</button></div></form>${k?.from === 'atelier' ? `<form method="post" action="/atelier/connexions" class="inline"><input type="hidden" name="service" value="${name}"><input type="hidden" name="retirer" value="1"><button class="ghost small" data-confirm="Retirer cette clé ?">Retirer la clé</button></form>` : ''}`;
+  const EI = { ACTIVE: 'active', PENDING: 'en cours', SUSPENDED: 'suspendue', INACTIVE: 'inactive', ERROR: 'en erreur', REVOKED: 'révoquée', QUEUED: 'en file d’attente', PROCESSING: 'en cours', SUBMITTED: 'envoyée', FAILED: 'échouée', AWAITING_SIE: 'en attente de l’administration' };
+  const abbyState = !me
+    ? '<p class="msg">Pas encore de clé : dans Abby, Paramètres &gt; Intégrations &gt; créer une clé (formule Plus), puis collez-la ici.</p>'
+    : !me.ok
+      ? `<p class="msg msg--err" role="alert">${esc(me.error)}</p>`
+      : `<p class="msg msg--ok" role="status">${ico('check')}Connecté à Abby : <b>${esc(me.company.name || 'nom commercial pas encore rempli dans Abby')}</b>${me.company.siret ? `, SIRET ${esc(me.company.siret.replace(/(\d{3})(\d{3})(\d{3})(\d{5})/, '$1 $2 $3 $4'))}` : ''}${me.user ? `, compte de ${esc(me.user)}` : ''}.</p>${me.company.siret && ours && me.company.siret !== ours ? `<p class="msg msg--err" role="alert">Ce SIRET n’est pas celui de l’atelier (${esc(B.siret)}, imprimé sur vos devis). Vérifiez-le dans Abby (Paramètres &gt; Entreprise) avant de facturer : une facture au mauvais SIRET est une facture fausse.</p>` : ''}${me.company.test ? '<p class="msg msg--warn">Le compte Abby est en mode test.</p>' : ''}<p class="dim" style="margin:0 0 10px">Facturation électronique : ${me.einvoicing.directory ? `annuaire ${esc(EI[me.einvoicing.directory] || me.einvoicing.directory)}` : me.einvoicing.registration ? `inscription ${esc(EI[me.einvoicing.registration] || me.einvoicing.registration)}` : 'pas encore inscrite (dans Abby : Choisir ma plateforme agréée)'}.${me.einvoicing.directory && me.einvoicing.directory !== 'ACTIVE' ? ' À terminer dans Abby (Choisir ma plateforme agréée : identité, activation) pour recevoir et émettre des factures électroniques.' : ''}</p>`;
+  const claudeState = !claude
+    ? '<p class="msg">Pas encore de clé : sur console.anthropic.com, API Keys &gt; Create Key (avec un peu de crédit), puis collez-la ici. Sans elle, le message des devis est écrit depuis les lignes.</p>'
+    : claude.ok
+      ? `<p class="msg msg--ok" role="status">${ico('check')}Clé valable : les messages des devis sont écrits pour chaque client.</p>`
+      : `<p class="msg msg--err" role="alert">${esc(claude.error)}</p>`;
+  const body = `<a class="crumb" href="/atelier/plus">${ico('back')} Plus d’outils</a><h1><em>Connexions</em></h1><p class="lead">Les clés des services de l’atelier. Collées ici, elles sont gardées dans la base de l’atelier et ne s’affichent plus jamais (seulement leurs 4 derniers caractères).</p>
+<section class="card" id="abby"><h2>${ico('doc')} Abby · devis et factures</h2>${where(st.abby)}${abbyState}${me?.ok ? `<form method="post" action="/atelier/connexions/catalogue" style="margin:0 0 14px"><p class="dim" style="margin:0 0 8px">Catalogue Abby : les articles de vitres teintées et de pare-brise reçoivent la description de l’atelier (« Pose d’un film NANO Céramique… », partie avant, partie arrière).</p><button class="ghost small">${ico('bolt')} Mettre à jour les descriptions</button></form>` : ''}${st.abby?.from === 'cloudflare' ? '' : form('abby', 'Clé API Abby', 'Collez la clé créée dans Abby', st.abby)}</section>
+<section class="card" id="anthropic"><h2>${ico('chat')} Claude · messages des devis</h2>${where(st.anthropic)}${claudeState}${st.anthropic?.from === 'cloudflare' ? '' : form('anthropic', 'Clé API Claude (Anthropic)', 'sk-ant-…', st.anthropic)}</section>
+<p class="hint">Une clé collée ici ne passe que par la connexion sécurisée de l’atelier. Ne l’envoyez jamais par e-mail ni par message.</p>`;
+  return page('Connexions', '/atelier/connexions', body, url, { now });
+}
+
 async function morePage(env, url, now) {
   const [{ delays: d }, keys, { subs }] = await Promise.all([db(env, 'quotes/delays', { now }), vapidKeys(env), db(env, 'push/list')]);
   const tile = (href, icon, title, text) => `<a class="tile" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><span>${esc(text)}</span></span></a>`;
@@ -2129,6 +2486,7 @@ ${group('Visibilité', [
 ])}
 ${group('Outils', [
   tile('/atelier/agenda', 'cal', 'Agenda', 'La semaine et le mois en couleurs'),
+  tile('/atelier/connexions', 'gear', 'Connexions', 'Abby (devis et factures), Claude (messages des devis)'),
   tile('/atelier/securite', 'bolt', 'Sécurité', 'Appareils connectés, tentatives de connexion, alertes'),
   tile('/atelier/ecran', 'screen', 'Tableau de bord', 'La journée d’un coup d’œil, sur l’écran du bureau'),
   tile('/atelier/clients.csv', 'download', 'Exporter les clients', 'Un fichier pour Excel'),
@@ -2155,8 +2513,10 @@ ${group('Outils', [
 const bookingHref = (session) => `/atelier/rdv/r/${encodeURIComponent(session)}`;
 
 async function bookingPage(env, url, session, now) {
-  const { booking: b } = await db(env, 'booking/get', { session });
-  if (!b) return page('Rendez-vous', '/atelier/rdv', '<h1>Rendez-vous introuvable</h1><p><a href="/atelier/rdv">Retour aux rendez-vous</a></p>', url);
+  const { booking: kept } = await db(env, 'booking/get', { session });
+  if (!kept) return page('Rendez-vous', '/atelier/rdv', '<h1>Rendez-vous introuvable</h1><p><a href="/atelier/rdv">Retour aux rendez-vous</a></p>', url);
+  // (its invoice's draft deleted in Abby: « Préparer la facture » again)
+  const b = await syncInvoice(env, kept).catch(() => kept);
   const items = itemsOf(b);
   const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
   const who = name(b);
@@ -2260,8 +2620,22 @@ async function bookingChangePost(req, env, session, action, now) {
     const preview = g('envoi') === 'apercu' ? String(env.ATELIER_EMAILS || env.NOTIFY_TO || '').split(',').map((x) => x.trim()).filter(Boolean) : null;
     const deposit = f.get('acompte') ? Number(g('montant').replace(/\s/g, '').replace(',', '.')) || 0 : 0;
     if (f.get('acompte') && !(deposit > 0)) return back(bookingHref(session), { err: 'Indiquez le montant de l’acompte.' });
+    // « Voir l’e-mail »: the e-mail exactly as the client would get it, in its own tab; nothing
+    // sent, no payment page made
+    if (g('envoi') === 'voir') {
+      const box = Object.assign(Object.create(env), { CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' });
+      const r = await atelierBookingNotify(box, session, { deposit, hours: g('duree'), note: g('note'), dry: true }, now);
+      const m = box.CAPTURE[0];
+      if (!r.ok || !m) return back(bookingHref(session), { err: r.error || 'L’aperçu n’a pas pu être fait.' });
+      return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc((m.to || []).join(', ') || 'pas d’adresse e-mail')}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(m.subject || '')}</b>${deposit ? ' · le bouton de paiement de l’acompte sera actif dans l’e-mail envoyé' : ''}</p></div>${m.html || ''}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     const r = await atelierBookingNotify(env, session, { deposit, hours: g('duree'), note: g('note'), preview }, now);
     if (!r.ok) return back(bookingHref(session), { err: r.error });
+    // what the client was told: the card waits for the next change
+    if (!preview) {
+      const { booking: nb } = await db(env, 'booking/get', { session });
+      if (nb) await db(env, 'booking/notified', { session, key: updateKey(nb), now });
+    }
     return back(bookingHref(session), { ok: preview ? `Aperçu envoyé à ${preview.join(', ')} : rien n’est parti au client.` : `Mise à jour envoyée au client${deposit ? `, avec l’acompte de ${eur(deposit)} à régler en ligne` : ''}.` });
   }
   const r = await atelierBookingChange(env, session, change, now);
@@ -2315,7 +2689,14 @@ function paidRows(b, items) {
   return out.join('');
 }
 
+/** what an update tells the client: the services and their prices, the total */
+const updateKey = (b) => JSON.stringify([itemsOf(b).map((i) => [i.label, Number(i.price) || 0]), Number(b.total) || 0]);
+/** « Prévenir le client » (27 November 2026): only when the appointment changed since the client was
+ *  last told (services added or taken off, the total); the e-mail seen before it leaves */
 function notifyCard(b, items, due) {
+  const told = jsonOf(b.notified, null);
+  const changed = told ? told.key !== updateKey(b) : items.some((i) => i.added);
+  if (!changed) return told ? `<p class="dim" id="prevenir" style="margin:0">${ico('check')} Le client a reçu le récapitulatif à jour le ${esc(dateOf(told.at))}.</p>` : '';
   const added = items.filter((i) => i.added);
   const addedTotal = Math.round(added.reduce((a, i) => a + (Number(i.price) || 0), 0) * 100) / 100;
   const suggest = addedTotal ? Math.min(due, Math.round(addedTotal * R.depositRate * 100) / 100) : 0;
@@ -2332,7 +2713,7 @@ ${payments.length ? `<p class="dim" style="margin:-6px 0 14px">${payments.some((
 <div class="checks"><label><input type="checkbox" name="acompte" value="1"> Demander un acompte en ligne (facultatif, à vous de voir)</label></div>
 <div class="row"><div><label for="m-montant">Montant de l’acompte (€)</label><input id="m-montant" name="montant" inputmode="decimal" value="${suggest ? esc(String(suggest).replace('.', ',')) : ''}" placeholder="${suggest ? '' : 'ex. 20'}"></div><div><label for="m-duree">Lien valable</label><select id="m-duree" name="duree"><option value="24">24 heures</option><option value="6">6 heures</option><option value="2">2 heures</option></select></div></div>
 <label for="m-note">Mot pour le client (facultatif, en tête de l’e-mail)</label><textarea id="m-note" name="note" style="min-height:90px" placeholder="Bonjour ${esc(b.first || '')}, comme vu ensemble, j’ai ajouté…"></textarea>
-<div class="btns"><button class="ghost" name="envoi" value="apercu">${ico('mail')} M’envoyer un aperçu</button><button name="envoi" value="client"${b.email ? '' : ' disabled'}>${ico('send')} Envoyer la mise à jour au client</button></div>
+<div class="btns"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail avant l’envoi</button><button name="envoi" value="client"${b.email ? ` data-confirm="${esc(`Envoyer la mise à jour à ${b.first || 'ce client'} (${b.email}) ?`)}"` : ' disabled'}>${ico('send')} Envoyer la mise à jour au client</button></div>
 <p class="hint">Proposé : 30 % des prestations ajoutées. Payé, l’acompte s’ajoute tout seul au « déjà réglé » et vous recevez une notification.</p></form>`;
 }
 
@@ -2344,6 +2725,24 @@ const takenLow = (canal) => (CANALS[canal] ? `pris ${CANALS[canal]}` : '');
 const EXTRA_ROWS = 6;
 
 /** the form as the booking server reads it (worker.js, atelierBooking) */
+/** « Blocs au choix » (28 November 2026): the blocks typed for a big job (a day, from, to), in time
+ *  order: { blocks: [[startMs, endMs]], date, time } (the first one), or { blocksError } */
+function manualBlocks(f) {
+  const [ds, as, zs] = ['bloc_date', 'bloc_de', 'bloc_a'].map((k) => f.getAll(k).map((x) => String(x).trim()));
+  const out = [];
+  for (let i = 0; i < ds.length; i++) {
+    const [d, a, z] = [ds[i], as[i] || '', zs[i] || ''];
+    if (!d && !a && !z) continue;
+    if (!ymd(d) || !/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(z)) return { blocksError: 'Un bloc est incomplet : indiquez le jour, l’heure de début et l’heure de fin.' };
+    if (z <= a) return { blocksError: `Le bloc du ${dayLabel(d)} finit avant de commencer : vérifiez ses heures.` };
+    out.push([zonedToUtc(d, a, R.timeZone), zonedToUtc(d, z, R.timeZone), d, a]);
+  }
+  if (!out.length) return { blocksError: 'Ajoutez au moins un bloc : le jour, de … à ….' };
+  if (out.length > 40) return { blocksError: '40 blocs au plus pour un rendez-vous.' };
+  out.sort((x, y) => x[0] - y[0]);
+  for (let i = 1; i < out.length; i++) if (out[i][0] < out[i - 1][1]) return { blocksError: 'Deux blocs se chevauchent : vérifiez leurs heures.' };
+  return { blocks: out.map(([a, z]) => [a, z]), date: out[0][2], time: out[0][3] };
+}
 function bookingOf(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   // « Peugeot 308 (2021) »: the make, the model (or the old single field), the year
@@ -2367,7 +2766,7 @@ function bookingOf(f) {
     const label = (labels[i] || '').trim() || p?.label || '';
     if (!label) continue;
     const typed = (prices[i] ?? '').trim();
-    extra.push({ kind: p?.kind || 'other', label, price: typed !== '' ? typed : (p?.price ?? null), minutes: Number(mins[i]) || p?.minutes || 60 });
+    extra.push({ kind: p?.kind || 'other', label, price: typed !== '' ? typed : (p?.price ?? null), minutes: mins[i] === '0' ? 0 : Number(mins[i]) || p?.minutes || 60 });
   }
   return {
     // a social network (or the « autre » typed): its « Nous a connus », when the card has none yet
@@ -2381,13 +2780,18 @@ function bookingOf(f) {
     mode: g('mode') === 'plustard' ? 'deposit' : g('mode') || 'deposit',
     // how it was taken: a call, an e-mail, a visit (no default: the workshop says it each time)
     canal: Object.hasOwn(CANALS, g('canal')) ? g('canal') : '',
-    // a deposit paid by card at the workshop: its amount (empty: the 30 %)
+    // a deposit received at the workshop before the appointment: its amount (empty: the 30 %), how
     tpe: g('tpe'),
+    tpeHow: Object.hasOwn(PAID_HOW, g('tpe_moyen')) ? g('tpe_moyen') : 'tpe',
+    // « Blocs au choix »: a big job spread by the workshop itself
+    ...(g('creneau') === 'blocs' ? manualBlocks(f) : {}),
     // the deposit asked online: 30 %, or the amount chosen
     deposit: ['deposit', 'plustard', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') === 'amount' ? Number(g('acompte').replace(/\s|€/g, '').replace(',', '.')) || 0 : 0,
     depositPct: ['deposit', 'plustard', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') !== 'amount' ? Math.min(100, Number(g('acompte').replace(/\s|%/g, '').replace(',', '.')) || 0) : 0,
     depositChosen: g('acompte_choix') === 'montant' && ['deposit', 'plustard', ''].includes(g('mode')),
     code: g('code'),
+    // the member's Premium card, applied by itself unless unticked for this appointment (28 November 2026)
+    noPremium: f.has('premium') && !f.getAll('premium').map(String).includes('1'),
     // the workshop's own discount, for an exceptional case: in % or in €
     remise: { type: g('remise_type') === 'amount' ? 'amount' : 'percent', value: g('remise') },
     note: g('note'),
@@ -2432,7 +2836,7 @@ async function bookingPrice(env, b, now) {
   let codeNote = '';
   let off = 0;
   // a member of SOLAR CAR Premium, no code typed: the card applies by itself (as when it is created)
-  const auto = !b.code && b.customer?.email ? (await db(env, 'member/of', { email: b.customer.email, now }).catch(() => ({}))).member : null;
+  const auto = !b.code && !b.noPremium && b.customer?.email ? (await db(env, 'member/of', { email: b.customer.email, now }).catch(() => ({}))).member : null;
   if (b.code || auto?.active) {
     const r = await checkCode(env, b.code || auto.number, now).catch(() => ({ ok: false, error: 'Code à vérifier' }));
     off = r.ok && r.kind !== 'cadeau' ? discountFor(q, r) : 0;
@@ -2476,7 +2880,8 @@ function draftNote(b, p) {
 }
 
 /** the lengths of a service typed at the workshop: every quarter of an hour, up to 10 h */
-const DURATIONS = [...Array.from({ length: 32 }, (_, k) => (k + 1) * 15), 540, 600, 660, 720, 780, 840, 900, 960, 1080, 1200, 1440, 1680, 1920, 2400];
+// (up to 80 h: a big job, 28 November 2026)
+const DURATIONS = [...Array.from({ length: 32 }, (_, k) => (k + 1) * 15), 540, 600, 660, 720, 780, 840, 900, 960, 1080, 1200, 1440, 1680, 1920, 2160, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4800];
 /** a length as chosen: the time it takes at the workshop (« 16 h »: two days of blocks) */
 const durationLabel = (m) => (m === 480 ? '8 h (1 journée)' : formatDuration(m));
 function recapHtml(p, mode, b = {}) {
@@ -2484,7 +2889,7 @@ function recapHtml(p, mode, b = {}) {
   return `<ul class="recap">${p.items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>
 ${p.codeNote ? `<p class="dim" style="margin:8px 0 0">${esc(p.codeNote)}</p>` : ''}${p.remise ? `<ul class="recap"><li><span>Remise</span><b>−${eur(p.remise)}</b></li></ul>` : ''}
 <div class="recap__tot"><span>Total · ${esc(p.duration)}</span><b>${eur(p.total)}</b></div>
-<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? 'Acompte réglé au TPE' : `${b.payOn ? 'Acompte programmé' : 'Acompte en ligne'} (${b.depositPct > 0 ? `${String(b.depositPct).replace('.', ',')} %` : p.chosen ? 'montant choisi' : `${Math.round(R.depositRate * 100)} %`})`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>`;
+<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? (b.tpeHow && b.tpeHow !== 'tpe' ? `Acompte déjà reçu (${PAID_HOW[b.tpeHow] || ''})` : 'Acompte réglé au TPE') : `${b.payOn ? 'Acompte programmé' : 'Acompte en ligne'} (${b.depositPct > 0 ? `${String(b.depositPct).replace('.', ',')} %` : p.chosen ? 'montant choisi' : `${Math.round(R.depositRate * 100)} %`})`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>`;
 }
 
 async function bookingForm(env, url, now, values = null, error = '') {
@@ -2507,8 +2912,40 @@ async function bookingForm(env, url, now, values = null, error = '') {
       for (const [k, x] of [['prenom', c.first], ['nom', c.last], ['tel', c.phone], ['email', c.email], ['marque', car.make], ['modele', car.model], ['annee', car.year], ['plaque', c.plate]]) f.set(k, x || '');
     }
   }
-  // from a quote: its number kept with the link (the quote follows: link sent, then validated)
-  if (!values && /^\d+$/.test(url.searchParams.get('devis') || '')) f.set('devis', url.searchParams.get('devis'));
+  // from a quote: its number kept with the link (the quote follows: link sent, then validated), and
+  // what it says (28 November 2026): the client, the car, its lines with their price, its time on
+  // the first line, its discount — the appointment blocked without typing it all again
+  if (!values && /^\d+$/.test(url.searchParams.get('devis') || '')) {
+    f.set('devis', url.searchParams.get('devis'));
+    const { quote: rq } = await db(env, 'quote/get', { id: Number(url.searchParams.get('devis')) }).catch(() => ({}));
+    const dv = jsonOf(rq?.devis, null);
+    const d0 = dv?.lines?.length ? dv : dv?.prev?.lines?.length ? { ...dv.prev, vehicle: dv.vehicle || dv.prev.vehicle } : null;
+    if (rq) {
+      for (const [k, x] of [['prenom', rq.first], ['nom', rq.last], ['tel', rq.phone], ['email', rq.email]]) if (!f.get(k) && x) f.set(k, x);
+      const car = splitCar(d0?.vehicle || dv?.vehicle || rq.vehicle || '');
+      for (const [k, x] of [['marque', car.make], ['modele', car.model], ['annee', car.year], ['plaque', dv?.plate || '']]) if (x) f.set(k, x);
+      if (dv?.kind === 'pro' && dv.company) for (const [k, x] of [['type', 'pro'], ['societe', dv.company]]) f.set(k, x);
+    }
+    if (d0) {
+      const total = devisMinutes(d0) || 60;
+      const rows = d0.lines.map((l) => ({ label: String(l.label || '').slice(0, 80), price: Math.round((Number(l.qty) || 1) * (Number(l.unit) || 0) * 100) / 100 }));
+      // (6 lines at most here: the rest gathered on the last one)
+      const kept = rows.length > EXTRA_ROWS ? [...rows.slice(0, EXTRA_ROWS - 1), { label: 'Autres prestations du devis', price: Math.round(rows.slice(EXTRA_ROWS - 1).reduce((a, x) => a + x.price, 0) * 100) / 100 }] : rows;
+      for (const k of ['x_preset', 'x_label', 'x_prix', 'x_min']) f.delete(k);
+      kept.forEach((x, i) => {
+        f.append('x_preset', '');
+        f.append('x_label', x.label);
+        f.append('x_prix', String(x.price).replace('.', ','));
+        f.append('x_min', i ? '0' : String(total));
+      });
+      const sums = devisSums(d0);
+      if (sums.off > 0) {
+        f.set('remise_type', 'amount');
+        f.set('remise', String(sums.off).replace('.', ','));
+      }
+      f.set('from_quote', d0.number || dv?.number || '');
+    }
+  }
   // from an empty hour of the office screen: its day and its hour
   if (!values && ymd(url.searchParams.get('date'))) f.set('date', url.searchParams.get('date'));
   if (!values && /^\d{2}:\d{2}$/.test(url.searchParams.get('heure') || '')) f.set('heure', url.searchParams.get('heure'));
@@ -2520,7 +2957,7 @@ async function bookingForm(env, url, now, values = null, error = '') {
   const extras = Array.from({ length: EXTRA_ROWS }, (_, i) => {
     const pre = f.getAll('x_preset')[i] || '';
     const filled = pre || f.getAll('x_label')[i] || f.getAll('x_prix')[i];
-    return `<div class="xrow"${i && !filled ? ' data-xhidden' : ''}><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt(DURATIONS.map((m) => [m, durationLabel(m)]), f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
+    return `<div class="xrow"${i && !filled ? ' data-xhidden' : ''}><select name="x_preset" aria-label="Prestation ${i + 1}" data-preset>${opt(atelierExtras.map((x) => [x.id, x.label || 'Autre (à écrire)']), pre, '— Autre prestation —')}</select><input name="x_label" placeholder="Libellé" value="${esc(f.getAll('x_label')[i] || '')}" aria-label="Libellé"><input name="x_prix" inputmode="decimal" placeholder="Prix €" value="${esc(f.getAll('x_prix')[i] || '')}" aria-label="Prix en euros"><select name="x_min" aria-label="Durée de la prestation">${opt([['0', 'Sans durée'], ...[...new Set([...DURATIONS, Number(f.getAll('x_min')[i]) || 0])].filter((m) => m > 0).sort((a, b) => a - b).map((m) => [m, durationLabel(m)])], f.getAll('x_min')[i] || '', 'Durée')}</select></div>`;
   }).join('');
   const b = values ? bookingOf(values) : null;
   const price = b ? await bookingPrice(env, b, now) : null;
@@ -2561,20 +2998,26 @@ ${kindBox(f.get('type') === 'pro' ? 'pro' : 'part', field, false).replace('Le de
 ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Ajouter une prestation</button></section>
 
 <section class="card slotbox"><h2>${ico('cal')} Créneau</h2>
-<div class="seg seg--2 seg--mode" role="radiogroup" aria-label="Choix du créneau">${[['agenda', 'Créneaux libres de l’agenda', 'comme sur le site'], ['libre', 'Date et heure au choix', 'vous tapez le créneau']].map(([id, label, hint]) => `<label><input type="radio" name="creneau" value="${id}"${(f.get('creneau') || 'agenda') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<div class="seg seg--3 seg--mode" role="radiogroup" aria-label="Choix du créneau">${[['agenda', 'Créneaux libres', 'de l’agenda, comme sur le site'], ['libre', 'Date et heure', 'vous tapez le créneau'], ['blocs', 'Blocs au choix', 'gros chantier : vous répartissez les heures']].map(([id, label, hint]) => `<label><input type="radio" name="creneau" value="${id}"${(f.get('creneau') || 'agenda') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div id="pick" class="pick" data-today="${today}" aria-live="polite"><p class="dim">Choisissez d’abord les prestations : les créneaux libres dépendent de la durée.</p></div>
 <div class="manual"><div class="row"><div><label for="r-date">Date</label><input id="r-date" name="date" type="date" min="${today}" value="${v('date')}" required></div><div><label for="r-heure">Heure</label><input id="r-heure" name="heure" type="time" step="900" value="${v('heure')}" required></div></div>
 <div id="slots" class="slots" aria-live="polite"><p class="dim">Choisissez la date : les créneaux libres de vos trois agendas s’affichent ici. Vous pouvez aussi taper l’heure vous-même.</p></div>
-<div class="checks"><label><input type="checkbox" name="force" value="1"${f.get('force') ? ' checked' : ''}> Garder ce créneau même s’il chevauche l’agenda</label></div></div></section>
+<div class="checks"><label><input type="checkbox" name="force" value="1"${f.get('force') ? ' checked' : ''}> Garder ce créneau même s’il chevauche l’agenda</label></div></div>
+<div class="blocs" data-blocs><p class="dim" style="margin:0 0 10px">Répartissez les heures du chantier comme vous voulez : chaque bloc s’inscrit dans l’agenda, les trous restent libres pour d’autres clients (ex. 10 h – 12 h puis 13 h – 17 h, et le matin pour un client).</p><div class="blocs__list" data-bloc-list>${(() => {
+  const ds = f.getAll('bloc_date');
+  const rows = ds.length ? ds.map((d, i) => [d, f.getAll('bloc_de')[i] || '', f.getAll('bloc_a')[i] || '']) : [[f.get('date') || today, '08:00', '12:00'], [f.get('date') || today, '13:00', '17:00']];
+  return rows.map(([d, a, z]) => `<div class="bloc"><input type="date" name="bloc_date" value="${esc(d)}" min="${today}" aria-label="Jour du bloc"><input type="time" name="bloc_de" value="${esc(a)}" step="900" aria-label="De"><span aria-hidden="true">→</span><input type="time" name="bloc_a" value="${esc(z)}" step="900" aria-label="À"><button type="button" class="ghost small bloc__x" data-bloc-del aria-label="Retirer ce bloc" title="Retirer ce bloc">${ico('trash')}</button></div>`).join('');
+})()}</div><div class="btns" style="margin:10px 0 6px"><button type="button" class="ghost small" data-bloc-add>${ico('plus')} Ajouter un bloc</button><button type="button" class="ghost small" data-bloc-day>${ico('cal')} Ajouter une journée (8 h – 12 h, 13 h – 17 h)</button></div><p class="blocs__sum" data-bloc-sum role="status" aria-live="polite"></p><div class="checks"><label><input type="checkbox" name="force" value="1"> Garder ces blocs même s’ils chevauchent l’agenda</label></div></div></section>
 
 <section class="card"><h2>${ico('card')} Paiement</h2>
-<div class="seg seg--5" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte en ligne', 'lien de paiement, tout de suite'], ['plustard', 'Acompte programmé', 'lien envoyé à une date convenue'], ['full', 'Totalité', 'lien de paiement par e-mail'], ['tpe', 'Acompte au TPE', 'déjà réglé en CB'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<div class="seg seg--5" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte en ligne', 'lien de paiement, tout de suite'], ['plustard', 'Acompte programmé', 'lien envoyé à une date convenue'], ['full', 'Totalité', 'lien de paiement par e-mail'], ['tpe', 'Acompte déjà reçu', 'CB, virement, espèces, chèque'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div class="depbox"><p class="seg__q">Montant de l’acompte</p><div class="seg seg--2" role="radiogroup" aria-label="Montant de l’acompte">${[['pct', `${Math.round(R.depositRate * 100)} % du total`, price?.deposit ? `soit ${eur(price.deposit)}` : 'calculé tout seul'], ['montant', 'Au choix', 'en % ou en €']].map(([id, label, hint]) => `<label><input type="radio" name="acompte_choix" value="${id}"${(f.get('acompte_choix') || 'pct') === id ? ' checked' : ''}><span><b>${esc(label)}</b><small${id === 'pct' ? ' data-dep30' : ''}>${esc(hint)}</small></span></label>`).join('')}</div>
 <div class="depbox__amount"><label for="r-acompte">Acompte demandé</label><div class="remise"><input id="r-acompte" name="acompte" inputmode="decimal" value="${v('acompte')}" placeholder="ex. 50"><select name="acompte_unite" aria-label="Acompte en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('acompte_unite') || 'percent')}</select></div></div>
 <div class="laterbox"><label for="r-lien">Le lien d’acompte part le (au matin)</label><input id="r-lien" name="lien_le" type="date" min="${addDays(today, 1)}" value="${v('lien_le')}"><p class="hint" style="margin:4px 0 0">Le créneau est bloqué dès maintenant ; le client reçoit un e-mail de réservation, puis le lien ce jour-là, à régler sous 24 h (sinon le RDV est retiré et vous êtes prévenu).</p></div></div>
 <div class="row"><div><label for="r-code">Code promo ou parrainage</label><input id="r-code" name="code" value="${v('code')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"></div>
 <div><label for="r-remise">Remise (cas exceptionnel)</label><div class="remise"><input id="r-remise" name="remise" inputmode="decimal" value="${v('remise')}" placeholder="facultatif"><select name="remise_type" aria-label="Remise en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('remise_type') || 'percent')}</select></div></div></div>
-<div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><label for="r-tpe">Montant encaissé au TPE (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div></div>
+<div class="checks" style="margin:-4px 0 12px"><input type="hidden" name="premium" value="0"><label><input type="checkbox" name="premium" value="1"${values && values.has('premium') && !values.getAll('premium').includes('1') ? '' : ' checked'}> Appliquer la carte Premium si le client est membre</label></div><p class="hint" style="margin:-8px 0 14px">Décochez pour ce RDV quand vous lui faites une autre remise : sa remise membre ne s’ajoute pas.</p>
+<div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><div class="row"><div><label for="r-tpe">Montant déjà reçu (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div><div><label for="r-tpe_moyen">Reçu par</label><select id="r-tpe_moyen" name="tpe_moyen">${opt(Object.entries(PAID_HOW).map(([k, x]) => [k, x.charAt(0).toUpperCase() + x.slice(1)]), f.get('tpe_moyen') || 'tpe')}</select></div></div><p class="hint" style="margin:-4px 0 0">Plusieurs acomptes (ex. 1 950 € + 774 €) : tapez le total ; il entre dans le livre des recettes avec ce moyen.</p></div></div>
 <div class="notehead"><label for="r-note">Mot pour le client (en tête de l’e-mail)</label><button type="button" class="ghost small" id="note-auto">↺ Message automatique</button></div><textarea id="r-note" name="note" style="min-height:190px"${f.get('note') ? '' : ' data-auto'} placeholder="Rempli tout seul d’après le rendez-vous : modifiez-le à votre guise.">${v('note')}</textarea></section>
 </div>
 <div class="rdvbar"><span><small>Total</small><b data-bartotal>${price?.total ? eur(price.total) : '—'}</b></span><button type="submit">${ico('send')} Enregistrer</button></div>
@@ -2635,17 +3078,40 @@ async function appointments(env, url, now) {
   // online bookings to come that are no longer in the calendar: cancelled by the workshop
   const shown = new Set((next || []).map((x) => x.b?.session).filter(Boolean));
   const gone = next ? soon.bookings.filter((b) => !shown.has(b.session)) : [];
-  const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.filter((x) => !x.suite && (!x.part || /^jour 1\//.test(x.part))).map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
+  const nextHtml = next === null ? '<p class="empty">Agenda indisponible pour le moment.</p>' : next.length ? `<table class="appts"><thead><tr><th>Quand</th><th>Client</th><th class="hide-s">Prestations</th><th class="n">Montant</th></tr></thead><tbody>${next.filter((x) => !x.suite && (!x.part || /^jour 1\//.test(x.part))).map((x) => apptRow(x)).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne à venir.</p>';
   const pastRow = (b) => `<tr><td><a href="${bookingHref(b.session)}"><b>${esc(dayLabel(b.date, { day: 'numeric', month: 'short', year: '2-digit' }))}</b><small>${esc(hour(b.time))}</small></a></td><td><a href="/atelier/clients/${b.client_id}">${esc(name(b))}</a>${b.member ? ` ${PREMIUM_TAG}` : ''}${b.live ? '' : ' <span class="tag tag--off">test</span>'}</td><td class="hide-s">${esc(itemsOf(b).map((i) => i.label).join(' + '))}${b.code ? `<small>code <span class="code">${esc(b.code)}</span></small>` : ''}</td><td class="n">${eur(b.total)}<small>payé ${eur(b.paid)}</small></td></tr>`;
   // the links sent lately: waiting first, then the last ones settled (two weeks)
   const shownLinks = links.links.filter((l) => l.status === 'attente' || now - l.created < 14 * DAY);
   const linkRow = (l) => `<tr><td><a href="/atelier/rdv/lien/${l.id}"><b>${esc(name(l))}</b></a><small>${esc([l.vehicle, takenLow(l.canal)].filter(Boolean).join(' · '))}</small></td><td class="hide-s">${l.date ? `<b>${esc(dayLabel(l.date))}</b><small>${esc(hour(l.time))}</small>` : ''}</td><td>${linkTag(l.status === 'attente' && l.expires < now ? 'expire' : l.status, l.mode)}${l.status === 'attente' ? `<small>expire <time data-until="${l.expires}">bientôt</time></small>` : ''}</td><td class="n">${eur(l.total)}${l.mode !== 'none' ? `<small>${l.mode === 'full' ? 'totalité' : l.mode === 'tpe' ? 'acompte TPE' : 'acompte'} ${eur(l.due)}</small>` : '<small>sur place</small>'}</td></tr>`;
   const linksHtml = shownLinks.length ? `<section class="card"><h2>${ico('send')} Pris à l’atelier</h2><table><tbody>${shownLinks.map(linkRow).join('')}</tbody></table></section>` : '';
+  // « Dernier rendez-vous » (27 November 2026): the last appointment begun (today's already started,
+  // else the latest past one), found at once, with where it stands (stage, paid, invoice); the two
+  // before it under it
+  const clock = paris(now).time;
+  const lastOnes = [...soon.bookings.filter((b) => b.date === today && b.time <= clock), ...past.bookings].filter((b) => !b.cancelled).slice(0, 3);
+  const lastHtml = lastOnes.length
+    ? (() => {
+        const [b, ...before] = lastOnes;
+        const items = itemsOf(b);
+        const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
+        const inv = jsonOf(b.invoice, null);
+        const tags = [
+          b.stage ? `<span class="tag tag--${b.stage === 'rendu' ? 'ok' : 'gold'}">${esc(STAGE_LABEL[b.stage] || b.stage)}</span>` : '',
+          due > 0 ? `<span class="tag tag--gold">reste ${eur(due)}</span>` : '<span class="tag tag--ok">tout réglé</span>',
+          inv?.number ? `<span class="tag tag--ok">facture ${esc(inv.number)}</span>` : `<span class="tag tag--off">${inv ? 'facture en brouillon' : 'pas encore facturé'}</span>`,
+        ].join(' ');
+        const href = bookingHref(b.session);
+        return `<section class="card lastrdv"><h2>${ico('clock')} Dernier rendez-vous</h2><a class="lastrdv__main" href="${href}"><span class="avatar" aria-hidden="true">${esc(initials(b))}</span><span><b>${esc(name(b))}</b><span class="dim">${esc([b.vehicle, `${cap(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${hour(b.time)}`].filter(Boolean).join(' · '))}</span><span class="dim">${esc(items.map((i) => i.label).join(' + '))} · ${eur(b.total)}</span><span class="lastrdv__tags">${tags}</span></span></a>
+<div class="btns" style="margin:12px 0 0"><a class="btn small" href="${href}">${ico('cal')} Ouvrir le rendez-vous</a><a class="btn ghost small" href="${href}/facture">${ico('doc')} ${inv?.number ? 'Voir la facture' : 'Faire la facture'}</a></div>
+${before.length ? `<p class="dim lastrdv__before">Juste avant : ${before.map((x) => `<a href="${bookingHref(x.session)}">${esc(name(x))}</a> (${esc(dayLabel(x.date, { day: 'numeric', month: 'short' }))})`).join(' · ')}</p>` : ''}</section>`;
+      })()
+    : '';
   const body = `<div class="qhead"><h1>Rendez-<em>vous</em></h1><a class="btn right" href="/atelier/rdv/nouveau">${ico('plus')} Nouveau RDV</a></div><p class="lead">Les RDV de l’agenda et ceux pris à l’atelier. Pour en ajouter un : « Nouveau RDV ».</p>
+${lastHtml}
 ${linksHtml}
 <section class="card"><h2>À venir</h2>${nextHtml}</section>
-${gone.length ? `<section class="card"><h2>Retirés de l’agenda</h2><p class="dim">Réservés et payés en ligne, mais supprimés de l’agenda : pensez au remboursement dans Stripe si le client a annulé.</p><table><tbody>${gone.map(pastRow).join('')}</tbody></table></section>` : ''}
-<section class="card"><h2>Passés</h2>${past.bookings.length ? `<table><tbody>${past.bookings.map(pastRow).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne passé pour l’instant.</p>'}</section>`;
+${gone.length ? `<section class="card"><h2>Retirés de l’agenda</h2><p class="dim">Réservés et payés en ligne, mais supprimés de l’agenda : pensez au remboursement dans Stripe si le client a annulé.</p><table class="appts"><tbody>${gone.map(pastRow).join('')}</tbody></table></section>` : ''}
+<section class="card"><h2>Passés</h2>${past.bookings.length ? `<table class="appts"><tbody>${past.bookings.map(pastRow).join('')}</tbody></table>` : '<p class="empty">Aucun RDV en ligne passé pour l’instant.</p>'}</section>`;
   return page('Rendez-vous', '/atelier/rdv', body, url, { refresh: true, now });
 }
 
@@ -3497,7 +3963,7 @@ function giftsDue(m, retour, named = false) {
   return pending
     .map((g) => {
       const t = tierById(g.tier);
-      return `<div class="giftdue" style="--c:${esc(t.color)}"><div><b>${ico('gift')} ${named ? `${m.client_id ? `<a href="/atelier/clients/${m.client_id}">${esc(name(m))}</a>` : esc(name(m))}` : 'Cadeau Premium à remettre'} · ${lvl(t.id)}</b><small>${esc(t.gift)} · débloqué le ${esc(dateOf(g.reached))}</small></div><form method="post" action="/atelier/premium" class="inline"><input type="hidden" name="action" value="gift-given"><input type="hidden" name="number" value="${esc(m.number)}"><input type="hidden" name="tier" value="${esc(t.id)}"><input type="hidden" name="retour" value="${esc(retour)}"><button class="small">${ico('check')} Remis</button></form></div>`;
+      return `<div class="giftdue" style="--c:${esc(t.color)}"><div><b>${ico('gift')} ${named ? `${m.client_id ? `<a href="/atelier/clients/${m.client_id}">${esc(name(m))}</a>` : esc(name(m))}` : 'Cadeau Premium à remettre'}${named ? ' ·' : ''} ${lvl(t.id)}</b><small>${esc(t.gift)} · débloqué le ${esc(dateOf(g.reached))}</small></div><form method="post" action="/atelier/premium" class="inline"><input type="hidden" name="action" value="gift-given"><input type="hidden" name="number" value="${esc(m.number)}"><input type="hidden" name="tier" value="${esc(t.id)}"><input type="hidden" name="retour" value="${esc(retour)}"><button class="small">${ico('check')} Remis</button></form></div>`;
     })
     .join('');
 }
@@ -3774,10 +4240,306 @@ ${b.paid > 0 ? `<p class="dim" style="margin:0 0 10px">Déjà réglé : <b>${eur
 <label for="x-note">Mot pour le client (facultatif)</label><textarea id="x-note" name="note" style="min-height:70px"></textarea>
 <button class="danger">${ico('trash')} Annuler le rendez-vous</button><p class="hint">Le rendez-vous est retiré de l’agenda Google.</p></form></details>
 </div>
-${b.stage === 'rendu' || b.date < paris(now).date ? `<section class="card"><h2>${ico('star')} Avis Google</h2>${b.review_at ? `<p class="ok" style="margin:0">Demandé le ${esc(dateOf(b.review_at))}.</p>` : b.email ? `<p class="dim" style="margin:-6px 0 12px">Une semaine après, le client reçoit « Tout se passe bien ? ». S’il est content, envoyez-lui la demande d’avis.</p><form method="post" action="${href}/avis"><button class="small">${ico('star')} Demander un avis Google</button></form>` : '<p class="dim" style="margin:0">Pas d’e-mail pour ce client.</p>'}</section>` : ''}`;
+${b.date <= paris(now).date || b.invoice ? invoiceCard(b) : ''}
+${b.stage === 'rendu' || b.date < paris(now).date ? `<section class="card"><h2>${ico('star')} Suivi J+7</h2>${
+  !b.email
+    ? '<p class="dim" style="margin:0">Pas d’e-mail pour ce client.</p>'
+    : `<p class="dim" style="margin:-6px 0 12px">${b.followup_at ? `Envoyé le ${esc(dateOf(b.followup_at))}${b.voucher ? `, avec le bon d’achat <span class="code">${esc(b.voucher)}</span>` : ''}${b.review_at ? ' et l’avis Google' : ''}.` : b.review_skip ? `Écarté du suivi le ${esc(dateOf(b.review_skip))}.` : `Une semaine après : des nouvelles, un bon d’achat de ${R.referral.amount} € et l’avis Google, préparés pour vous dans « Suivi J+7 ». Vous relisez, vous envoyez.`}</p><div class="btns"><a class="btn small${b.followup_at ? ' ghost' : ''}" href="${href}/suivi">${ico('mail')} ${b.followup_at ? 'Revoir le suivi' : 'Préparer le suivi'}</a>${b.review_at ? '' : `<form method="post" action="${href}/avis" class="inline"><button class="ghost small" data-confirm="${esc(`Envoyer seulement la demande d’avis Google à ${b.first || 'ce client'} (${b.email}) ?`)}">${ico('star')} Avis Google seul</button></form>`}${b.review_skip ? `<form method="post" action="${href}/avis-ignorer" class="inline"><input type="hidden" name="annuler" value="1"><button class="ghost small">Remettre dans le suivi</button></form>` : ''}</div>`
+}</section>` : ''}`;
+}
+
+// ---------------------------------------------------------------- the invoice (Abby, 27 November 2026)
+// The invoice of an appointment is made in Abby (the workshop's invoicing software, a plateforme
+// agréée): the same lines as the appointment (those of the quote agreed), its discount, the
+// deposit and every payment received, said at the foot of the invoice and noted in Abby. First a
+// draft (nothing numbered, nothing sent), then « Valider » (its number for good), then, by hand,
+// « Envoyer au client » (the e-mail seen first).
+const PAY_METHOD = { especes: 'cash', tpe: 'credit_card', virement: 'transfer', cheque: 'cheque', stripe: 'credit_card' };
+/** what the invoice of an appointment says: its lines, discount, total, the payments received */
+/** the tinted lights fitted, from their certificate: « Feux arrière Fumé 80 % » */
+function lightsFitted(b) {
+  const cert = jsonOf(b.cert_feux, null);
+  const parts = LIGHT_PLACES.filter(([k]) => cert?.places?.[k]).map(([k, label]) => `${label} ${LIGHT_SHADES[cert.places[k]] || ''}`.trim());
+  return parts.join(' · ');
+}
+function invoiceOf(b) {
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const items = itemsOf(b);
+  const ed = jsonOf(b.invoice, null)?.edits || null;
+  const shades = certShades(b);
+  const lit = lightsFitted(b);
+  // the words of each line: as changed here, else the appointment's, with the shades fitted (the
+  // certificates) added to the windows and lights; the prices are always the appointment's
+  const lines = items.map((i, n) => {
+    const e = ed?.lines?.length === items.length ? ed.lines[n] : null;
+    const words = isTintLine(i.label) ? tintWords(i.label, i.detail, shades) : /feux/i.test(i.label) ? [i.detail || '', lit].filter(Boolean).join(' · ') : i.detail || '';
+    return { label: e?.label || i.label, detail: e ? e.detail : words, qty: 1, unit: r2(i.price) };
+  });
+  const gross = r2(lines.reduce((a, l) => a + l.unit, 0));
+  const discount = r2(b.discount);
+  const total = r2(b.total);
+  const pays = jsonOf(b.payments, []) || [];
+  const later = r2(pays.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+  const gift = r2(b.gift_amount);
+  const first = r2((Number(b.paid) || 0) - later - gift);
+  const booked = items.filter((i) => !i.added);
+  const bookedGross = r2(booked.reduce((a, i) => a + (Number(i.price) || 0), 0));
+  const rate = (amount) => ([bookedGross, r2(bookedGross - discount)].some((t) => t > 0 && Math.abs(r2(t * R.depositRate) - amount) < 0.02) ? ` (${Math.round(R.depositRate * 100)} %)` : '');
+  const out = [];
+  if (first > 0.004) {
+    const online = b.mode === 'deposit' || b.mode === 'full';
+    out.push({ label: b.mode === 'full' ? 'Réglé en ligne par carte bancaire à la réservation' : online ? `Acompte${rate(first)} réglé en ligne par carte bancaire à la réservation` : b.mode === 'tpe' ? 'Réglé par carte bancaire (TPE) à la réservation' : 'Réglé à la réservation', amount: first, at: b.created, method: online || b.mode === 'tpe' ? 'credit_card' : 'other', other: online || b.mode === 'tpe' ? '' : 'Autre' });
+  }
+  if (gift > 0.004) out.push({ label: `Carte cadeau ${b.gift || ''}`.trim(), amount: gift, at: b.created, method: 'other', other: 'Carte cadeau' });
+  for (const p of pays) {
+    const ref = String(p.ref || '');
+    if (ref === 'tpe') out.push({ label: `Acompte${rate(r2(p.amount))} réglé par carte bancaire (TPE) à la réservation`, amount: r2(p.amount), at: p.at, method: 'credit_card' });
+    else if (p.how === 'credit') out.push({ label: 'Crédit partenaire', amount: r2(p.amount), at: p.at, method: 'other', other: 'Crédit partenaire' });
+    else if (/^cadeau:/.test(ref)) out.push({ label: 'Carte cadeau', amount: r2(p.amount), at: p.at, method: 'other', other: 'Carte cadeau' });
+    else if (ref.startsWith('cs_') || p.how === 'stripe') out.push({ label: 'Réglé en ligne par carte bancaire', amount: r2(p.amount), at: p.at, method: 'credit_card' });
+    else out.push({ label: `Réglé à l’atelier ${{ especes: 'en espèces', tpe: 'par carte bancaire (TPE)', virement: 'par virement', cheque: 'par chèque' }[p.how] || ''}`.trim(), amount: r2(p.amount), at: p.at, method: PAY_METHOD[p.how] || 'other', ...(PAY_METHOD[p.how] ? {} : { other: HOW[p.how] || 'Autre' }) });
+  }
+  // the last payment: « solde » when it ends what was due
+  const paid = r2(out.reduce((a, p) => a + p.amount, 0));
+  if (out.length > 1 && Math.abs(paid - total) < 0.01) out[out.length - 1].label = out[out.length - 1].label.replace(/^Réglé/, 'Solde réglé');
+  const day = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms)) : '');
+  const plate = b.plate ? ` (${b.plate})` : '';
+  const header = ed?.header != null ? ed.header : [b.vehicle ? `Véhicule : ${b.vehicle}${plate}` : '', b.date ? `Prestation réalisée le ${day(zonedToUtcAt(b.date, b.time || '12:00'))} à l’atelier, ${B.address.street}, ${B.address.postalCode} ${B.address.city}` : ''].filter(Boolean).join('\n');
+  const footer = [
+    ed?.note || '',
+    discount > 0 ? `Remise de ${eur(discount)}${b.code ? ` (code ${b.code})` : ''} déduite du total.` : '',
+    ...out.map((p) => `${p.label}${p.at ? ` le ${day(p.at)}` : ''} : ${eur(p.amount)}.`),
+    paid >= total - 0.004 && total > 0 ? `Facture acquittée : ${eur(total)} réglés.` : paid > 0 ? `Déjà réglé : ${eur(paid)} · reste à régler : ${eur(r2(total - paid))}.` : '',
+  ].filter(Boolean).join('\n');
+  const methods = [...new Set(out.map((p) => p.method))];
+  const key = JSON.stringify([lines, discount, total, out.map((p) => [p.amount, p.method]), header, footer]);
+  return { lines, gross, discount, total, payments: out, paid, due: r2(Math.max(0, total - paid)), header, footer, note: ed?.note || '', edited: !!ed, methods, key };
+}
+/** the invoice's draft as Abby has it (27 November 2026): deleted there, the appointment can make
+ *  one again (the text changed here kept); numbered there, its number written here */
+async function syncInvoice(env, b) {
+  const inv = jsonOf(b.invoice, null);
+  if (!inv?.id || inv.number) return b;
+  const live = await withKeys(env);
+  if (!live.ABBY_API_KEY) return b;
+  const r = await abbyDoc(live, inv.id);
+  if (r.status === 404) {
+    const v = inv.edits ? { edits: inv.edits } : null;
+    await db(env, 'booking/invoice', { session: b.session, invoice: v });
+    return { ...b, invoice: v ? JSON.stringify(v) : '', invoiceGone: true };
+  }
+  if (r.ok && r.data?.number && r.data.state && r.data.state !== 'draft') {
+    const v = { ...inv, number: r.data.number, state: r.data.state, finalizedAt: Date.now(), paid: r.data.state === 'paid' || inv.paid };
+    await db(env, 'booking/invoice', { session: b.session, invoice: v });
+    return { ...b, invoice: JSON.stringify(v) };
+  }
+  return b;
+}
+/** the invoice of an appointment, on its page: to prepare, a draft, or made (its number) */
+function invoiceCard(b) {
+  const href = bookingHref(b.session);
+  const inv = jsonOf(b.invoice, null);
+  const done = inv?.number;
+  return `<section class="card" id="facture"><h2>${ico('doc')} Facture</h2>${
+    !inv?.id
+      ? `<p class="dim" style="margin:-6px 0 12px">Faite dans Abby, avec les lignes du rendez-vous (celles du devis convenu), la remise, l’acompte et chaque paiement reçu.</p><a class="btn small" href="${href}/facture">${ico('doc')} ${inv ? 'Reprendre la facture' : 'Préparer la facture'}</a>`
+      : !done
+        ? `<p class="dim" style="margin:-6px 0 12px">Brouillon dans Abby, pas encore numéroté ni envoyé.</p><a class="btn small" href="${href}/facture">${ico('check')} Voir et valider</a>`
+        : `<p style="margin:-6px 0 12px"><b>Facture n° ${esc(inv.number)}</b> · ${eur(inv.total || 0)}${inv.paid ? ' · <span class="ok">acquittée</span>' : ''}${inv.sentAt ? ` · envoyée le ${esc(dateOf(inv.sentAt))}` : ''}</p><div class="btns"><a class="btn ghost small" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('download')} PDF</a><a class="btn small" href="${href}/facture">${ico('send')} ${inv.sentAt ? 'Renvoyer' : 'Envoyer'} au client</a></div>`
+  }</section>`;
+}
+/** « Facture »: what will be invoiced, then the draft in Abby, then « Valider », then « Envoyer » */
+async function invoicePage(env, url, b, now) {
+  const href = bookingHref(b.session);
+  const inv = jsonOf(b.invoice, null);
+  const x = invoiceOf(b);
+  const on = !!env.ABBY_API_KEY;
+  const changed = !!inv?.id && !inv.number && inv.key !== x.key;
+  const editable = !inv?.number && on && x.lines.length;
+  // (not made yet: each line's words, the head and a note to change; the prices are the appointment's)
+  const rows = editable
+    ? x.lines.map((l, n) => `<li class="invline"><div class="invline__f"><label for="il-${n}">Ligne ${n + 1}</label><input id="il-${n}" name="l_label" value="${esc(l.label)}" required maxlength="250" data-noemoji><textarea name="l_detail" aria-label="Description de la ligne ${n + 1}" data-noemoji placeholder="Description (facultatif) : teintes, finition, détail…" maxlength="1000">${esc(l.detail)}</textarea></div><b>${eur(l.unit)}</b></li>`).join('')
+    : x.lines.map((l) => `<li><span>${esc(l.label)}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}</span><b>${eur(l.unit)}</b></li>`).join('');
+  const payRows = x.payments.map((p) => `<div class="recap__due"><span>${esc(p.label)}${p.at ? ` <small>le ${esc(dateOf(p.at))}</small>` : ''}</span><b>${eur(p.amount)}</b></div>`).join('');
+  const what = `${editable ? `<form class="card" method="post" action="${href}/facture/modifier" id="facture-texte">` : '<section class="card">'}<h2>${ico('doc')} Ce qui est facturé</h2><p class="dim" style="margin:-6px 0 12px">${esc([name(b), b.email, b.vehicle && `${b.vehicle}${b.plate ? ` (${b.plate})` : ''}`, dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' })].filter(Boolean).join(' · '))}</p>
+${editable ? `<label for="i-head">En tête de la facture</label><textarea id="i-head" name="entete" data-noemoji maxlength="1000" style="min-height:104px">${esc(x.header)}</textarea>` : ''}
+<ul class="recap${editable ? ' recap--inv' : ''}">${rows || '<li><span class="dim">Aucune prestation sur ce rendez-vous.</span></li>'}</ul>
+${x.discount ? `<div class="recap__due"><span>Remise${b.code ? ` <small>code ${esc(b.code)}</small>` : ''}</span><b>−${eur(x.discount)}</b></div>` : ''}
+<div class="recap__tot"><span>Total</span><b>${eur(x.total)}</b></div>${payRows}
+<div class="recap__tot recap__left"><span>${x.due > 0 ? 'Reste à régler' : 'Facture acquittée'}</span><b>${eur(x.due)}</b></div>
+${editable ? `<label for="i-note">Mention en plus, au pied de la facture (facultatif)</label><textarea id="i-note" name="mention" data-noemoji maxlength="1000" style="min-height:60px" placeholder="ex. Garantie à vie sur le film et la pose.">${esc(x.note)}</textarea>
+<p class="hint">Les prix, la remise et les paiements viennent du rendez-vous : pour les changer, ajoutez ou retirez une prestation sur sa fiche.</p>
+<div class="btns"><button class="ghost">${ico('check')} Enregistrer le texte</button>${x.edited ? `<button class="ghost" name="reset" value="1" data-confirm="Revenir au texte du rendez-vous ?">Revenir au texte du rendez-vous</button>` : ''}<button formaction="${href}/facture/brouillon">${ico('doc')} ${inv?.id ? 'Mettre à jour le brouillon' : 'Créer le brouillon dans Abby'}</button></div>` : ''}
+<p class="hint">Pas de TVA (TVA non applicable, art. 293 B du CGI). Au pied de la facture : ${esc(x.footer.replace(/\n/g, ' · '))}</p>${editable ? '</form>' : '</section>'}`;
+  let act;
+  if (!on) act = `<section class="card"><p class="msg msg--err">Abby n’est pas branché : collez sa clé dans <a href="/atelier/connexions">Connexions</a>.</p></section>`;
+  else if (!x.lines.length) act = '<section class="card"><p class="msg msg--err">Ajoutez d’abord les prestations du rendez-vous.</p></section>';
+  else if (!inv?.id)
+    act = `<section class="card"><h2>${ico('doc')} 1. Le brouillon dans Abby</h2><p class="dim" style="margin:-6px 0 12px">Ajustez le texte si besoin (les teintes posées, une finition…), puis « Créer le brouillon dans Abby » : le client est retrouvé dans Abby (ou créé), la facture y est écrite en brouillon. Rien n’est numéroté ni envoyé ; vous la voyez ensuite telle qu’Abby la présente.</p></section>`;
+  else if (!inv.number)
+    act = `<section class="card"><h2>${ico('check')} 2. Vérifier, puis valider</h2>${changed ? `<p class="msg msg--warn">Le rendez-vous a changé depuis le brouillon : mettez-le à jour avant de valider.</p>` : ''}<div class="btns"><a class="btn ghost" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('doc')} Voir le brouillon (PDF Abby)</a>${changed ? `<button class="ghost" form="facture-texte" formaction="${href}/facture/brouillon">${ico('bolt')} Mettre à jour le brouillon</button>` : ''}<form method="post" action="${href}/facture/supprimer" class="inline"><button class="ghost" data-confirm="Supprimer ce brouillon (dans Abby aussi) ? Le texte que vous avez changé est gardé.">${ico('trash')} Supprimer le brouillon</button></form></div>
+${changed ? '' : `<form method="post" action="${href}/facture/valider" style="margin-top:14px"><div class="checks"><label><input type="checkbox" name="paiements" value="1"${x.paid > 0 ? ' checked' : ' disabled'}> Noter dans Abby les paiements reçus (${eur(x.paid)})${x.due > 0 ? '' : ' : la facture sera acquittée'}</label></div><button data-confirm="Valider la facture ? Abby lui donne son numéro définitif : elle ne pourra plus être modifiée, seulement annulée par un avoir.">${ico('check')} Valider la facture (numéro définitif)</button><p class="hint">Rien n’est envoyé au client à cette étape.</p></form>`}</section>`;
+  else {
+    const { to, mail } = docMail(b, 'facture', null);
+    act = `<section class="card"><h2>${ico('check')} Facture n° ${esc(inv.number)}</h2><p class="dim" style="margin:-6px 0 12px">Validée le ${esc(dateOf(inv.finalizedAt || inv.at))}${inv.paid ? ' · acquittée, paiements notés dans Abby' : inv.payErr ? ` · paiements non notés : ${esc(inv.payErr)}` : ''}${inv.sentAt ? ` · envoyée le ${esc(dateOf(inv.sentAt))}` : ''}.</p>
+<div class="pdfview"><iframe src="${href}/facture.pdf#view=FitH" title="Facture (PDF)" loading="lazy"></iframe></div><div class="btns"><a class="btn ghost" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('download')} Ouvrir le PDF</a></div></section>
+<section class="card mailprev"><h2>${ico('send')} L’e-mail au client</h2><p class="mailprev__row"><span>À</span><b>${esc(to || 'pas d’adresse e-mail')}</b></p><p class="mailprev__row"><span>Objet</span><b>${esc(mail.title)}</b></p><p class="mailprev__txt">Bonjour ${esc(mail.c.firstName || '')},<br>${esc(mail.text)}</p><p class="dim" style="margin:6px 0 12px">Pièce jointe : ${esc(mail.files[0].filename)} · <a href="${href}/facture/email" target="_blank" rel="noopener">voir l’e-mail tel qu’il part</a></p>
+${to ? `<form method="post" action="${href}/facture/envoyer"><button data-confirm="Envoyer la facture à ${esc(to)} ?">${ico('send')} ${inv.sentAt ? 'Renvoyer' : 'Envoyer'} la facture au client</button></form>` : '<p class="msg msg--err">Ajoutez l’adresse e-mail du client sur sa fiche.</p>'}</section>`;
+  }
+  const body = `<a class="crumb" href="${href}">${ico('back')} ${esc(name(b))}</a><h1>Facture <em>${inv?.number ? `n° ${esc(inv.number)}` : 'à préparer'}</em></h1><p class="lead">Les lignes sont celles du rendez-vous, c’est-à-dire celles du devis convenu, avec la remise, l’acompte et chaque paiement reçu.</p>
+<div class="grid">${what}<div>${act}</div></div>`;
+  return page('Facture', '/atelier/rdv', body, url, { now });
+}
+/** the invoice's steps (POST): the draft (made or written again), « Valider » (its number, the
+ *  payments noted), the PDF, the e-mail to the client */
+async function invoiceStep(env, b, what, f, now) {
+  const href = bookingHref(b.session);
+  const inv = jsonOf(b.invoice, null);
+  const x = invoiceOf(b);
+  const save = (v) => db(env, 'booking/invoice', { session: b.session, invoice: v });
+  // the text changed here (each line's words, the head, a note), kept before the draft
+  const readEdits = () => {
+    const labels = f.getAll('l_label').map((v) => String(v).trim().slice(0, 250));
+    const details = f.getAll('l_detail').map((v) => String(v).replace(/\r\n?/g, '\n').trim().slice(0, 1000));
+    if (labels.length !== x.lines.length) return null;
+    return { lines: labels.map((label, n) => ({ label: label || x.lines[n].label, detail: details[n] ?? '' })), header: String(f.get('entete') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1000), note: String(f.get('mention') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1000) };
+  };
+  if (what === 'facture/modifier' || (what === 'facture/brouillon' && f?.has('l_label'))) {
+    if (inv?.number) return back(`${href}/facture`, { err: 'Cette facture est déjà validée : son texte ne change plus.' });
+    const edits = f.get('reset') ? null : readEdits();
+    if (!f.get('reset') && !edits) return back(`${href}/facture`, { err: 'Le rendez-vous a changé pendant la modification : recommencez.' });
+    const next = { ...(inv || {}), edits };
+    if (!edits) delete next.edits;
+    await save(Object.keys(next).length ? next : null);
+    if (what === 'facture/modifier') return back(`${href}/facture`, { ok: f.get('reset') ? 'Texte du rendez-vous remis.' : `Texte enregistré.${inv?.id ? ' Mettez à jour le brouillon pour qu’Abby le prenne.' : ''}` });
+    return invoiceStep(env, { ...b, invoice: Object.keys(next).length ? JSON.stringify(next) : '' }, what, null, now);
+  }
+  if (what === 'facture/brouillon') {
+    if (inv?.number) return back(`${href}/facture`, { err: 'Cette facture est déjà validée.' });
+    if (!x.lines.length) return back(`${href}/facture`, { err: 'Ajoutez d’abord les prestations du rendez-vous.' });
+    const c = await abbyContact(env, { abbyId: b.client_abby, first: b.first, last: b.last, email: b.email, phone: b.phone, company: b.company });
+    if (!c.ok) return back(`${href}/facture`, { err: c.error });
+    if (c.id !== b.client_abby && b.client_id) await db(env, 'client/abby', { id: b.client_id, abby: c.id });
+    const d = await abbyDraft(env, c.id, x, inv?.id || '');
+    if (d.id && !inv?.id) await save({ ...(inv || {}), id: d.id, contact: c.id, at: now, key: '', total: x.total });
+    if (!d.ok) return back(`${href}/facture`, { err: d.error });
+    await save({ ...(inv || {}), id: d.id, contact: c.id, at: inv?.at || now, key: x.key, total: x.total, state: 'draft' });
+    return back(`${href}/facture`, { ok: `Brouillon ${inv?.id ? 'mis à jour' : 'créé'} dans Abby${c.made ? ` (${b.first || 'le client'} ajouté à vos clients Abby)` : ''} : vérifiez-le, puis validez.${d.warnings?.length ? ` Abby signale : ${d.warnings.join(' ; ')}` : ''}` });
+  }
+  if (what === 'facture/supprimer') {
+    if (inv?.number) return back(`${href}/facture`, { err: 'Une facture validée ne se supprime pas : elle s’annule par un avoir, dans Abby.' });
+    if (inv?.id) {
+      const del = await abbyDelete(env, inv.id);
+      if (!del.ok) return back(`${href}/facture`, { err: del.error });
+    }
+    await save(inv?.edits ? { edits: inv.edits } : null);
+    return back(`${href}/facture`, { ok: 'Brouillon supprimé : vous pouvez en créer un nouveau.' });
+  }
+  if (what === 'facture/valider') {
+    if (!inv?.id) return back(`${href}/facture`, { err: 'Créez d’abord le brouillon.' });
+    if (inv.number) return back(`${href}/facture`, { ok: `Facture n° ${inv.number} déjà validée.` });
+    if (inv.key !== x.key) return back(`${href}/facture`, { err: 'Le rendez-vous a changé depuis le brouillon : mettez-le à jour avant de valider.' });
+    const fin = await abbyFinalize(env, inv.id);
+    if (!fin.ok) return back(`${href}/facture`, { err: fin.error });
+    const done = { ...inv, number: fin.number, state: fin.state, finalizedAt: now, total: x.total };
+    if (f?.get('paiements') && x.payments.length) {
+      const p = await abbyPaid(env, inv.id, x.payments);
+      if (p.ok) Object.assign(done, { paid: x.due <= 0.004, paidAt: now, state: x.due <= 0.004 ? 'paid' : done.state });
+      else done.payErr = p.error;
+    }
+    await save(done);
+    return back(`${href}/facture`, done.payErr ? { err: `Facture n° ${done.number} validée, mais ${done.payErr}` } : { ok: `Facture n° ${done.number} validée${done.paid ? ', acquittée' : ''}. Rien n’est parti au client.` });
+  }
+  if (what === 'facture/envoyer') {
+    if (!inv?.number) return back(`${href}/facture`, { err: 'Validez d’abord la facture.' });
+    const bytes = await abbyPdf(env, inv.id);
+    if (!bytes) return back(`${href}/facture`, { err: 'Le PDF n’a pas pu être lu dans Abby : réessayez.' });
+    const { to, mail } = docMail(b, 'facture', bytes);
+    if (!to) return back(`${href}/facture`, { err: 'Ce client n’a pas d’adresse e-mail.' });
+    const ok = await sendRdvDocuments(env, mail)
+      .then(() => true)
+      .catch((err) => (console.error('[mail] facture', err.message), false));
+    if (ok) await save({ ...inv, sentAt: now });
+    return back(`${href}/facture`, ok ? { ok: `Facture n° ${inv.number} envoyée à ${to}.` } : { err: 'L’e-mail n’est pas parti : réessayez.' });
+  }
+  return back(href, {});
 }
 
 /** the actions of an appointment's day */
+// ---------------------------------------------------------------- « Suivi J+7 » (27 November 2026)
+/** the voucher of an appointment honoured: R.referral.amount €, for the client or someone close, once,
+ *  R.referral.months months; the same code each time it is asked for (store.js, code/create) */
+const voucherFor = (env, b, now) => referralFor(env, { owner: [b.first, b.last].filter(Boolean).join(' ') || 'Client', email: b.email, origin: `bon:${b.session}`, clientId: b.client_id }, now);
+/** the services of an appointment in words: « vitres teintées (3/4 arrière) et feux teintés (feux arrière) » */
+const servicesWords = (b) =>
+  itemsOf(b)
+    .map((i) => {
+      const [n, part] = String(i.label || '').split(' — ');
+      return part ? `${n.toLowerCase()} (${part.toLowerCase()})` : n.toLowerCase();
+    })
+    .filter(Boolean)
+    .join(' et ');
+/** the message of the « Suivi J+7 », in the workshop's words (adjusted before it leaves) */
+export function checkInText(b) {
+  const what = servicesWords(b);
+  const tint = itemsOf(b).some((i) => /vitres? teint/i.test(i.label || ''));
+  return [
+    `Bonjour ${b.first || ''},`.replace(' ,', ','),
+    `Je tenais à vous écrire pour vous dire merci, sincèrement. Merci pour votre visite à l’atelier, et merci pour la confiance que vous m’avez accordée${b.vehicle ? ` avec votre ${b.vehicle}` : ''}${what ? ` (${what.replace(/ \(([^)]*)\)/g, ' $1')})` : ''}. Pour un artisan comme moi, c’est ce qui donne tout son sens à mon métier.`,
+    `Une semaine plus tard, j’aimerais beaucoup savoir : est-ce que ma prestation vous plaît ? Est-ce que tout se passe bien ?${tint ? ' Le petit voile des premiers jours sur les vitres a normalement disparu.' : ''}`,
+    `Et s’il y a la moindre chose qui vous chagrine, dites-le-moi, on en parle tranquillement : on reste des humains avant tout, et je cherche constamment à m’améliorer. Il suffit de répondre à cet e-mail, ou de m’appeler au ${B.phone}.`,
+    `Pour vous remercier, je vous offre un **bon d’achat de ${eur(R.referral.amount)}**, à valoir pour vous ou pour un proche : votre carte cadeau, à votre nom, est juste en dessous 🎁`,
+    'Avec toute ma gratitude, et à très bientôt à l’atelier,',
+    signature(),
+  ].join('\n\n');
+}
+/** an e-mail exactly as the client gets it, nothing sent (a new tab) */
+const mailPreview = (m, to) =>
+  new Response(
+    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu</b> — rien n’a été envoyé. Fermez cet onglet pour revenir.</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">À : <b style="color:#111">${esc(to)}</b> · Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`,
+    { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'", 'x-frame-options': 'DENY' } }
+  );
+/** the list: the appointments honoured a week ago (a month back at most) to follow up, then the
+ *  last ones sent with their voucher (used, still valid, expired) */
+async function followPage(env, url, now) {
+  const today = paris(now).date;
+  const [{ due }, { sent }] = await Promise.all([db(env, 'followups/due', { upto: addDays(today, -7), from: addDays(today, -30) }), db(env, 'followups/sent', { limit: 30 })]);
+  const ago = (d) => {
+    const n = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / DAY);
+    return n >= 14 ? `il y a ${Math.floor(n / 7)} semaines` : `il y a ${n} jours`;
+  };
+  const row = (x) => `<li class="revrow"><a href="${bookingHref(x.session)}/suivi"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(name(x))}</b><span class="dim">${esc([x.vehicle, servicesWords(x)].filter(Boolean).join(' · '))}</span><span class="dim">${esc(`RDV du ${dayLabel(x.date, { day: 'numeric', month: 'long' })} · ${ago(x.date)}${x.asked ? ' · avis Google déjà demandé' : ''}`)}</span></span></a><span class="btns revrow__b"><form method="get" action="${bookingHref(x.session)}/suivi" class="inline"><button class="small">${ico('mail')} Préparer l’e-mail</button></form><form method="post" action="${bookingHref(x.session)}/avis-ignorer" class="inline"><input type="hidden" name="retour" value="/atelier/suivi"><button class="ghost small">Écarter</button></form></span></li>`;
+  const state = (x) => (!x.voucher ? '' : x.voucher_used ? `bon ${x.voucher} utilisé` : x.voucher_expires && x.voucher_expires < now ? `bon ${x.voucher} expiré` : `bon ${x.voucher} valable jusqu’au ${dateOf(x.voucher_expires)}`);
+  const sentRow = (x) => `<li><a href="${bookingHref(x.session)}/suivi"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(name(x))}</b><span class="dim">${esc([`envoyé le ${dateOf(x.followup_at)}`, state(x), x.review_at ? 'avis Google proposé' : ''].filter(Boolean).join(' · '))}</span></span></a></li>`;
+  const body = `<h1>Suivi <em>J+7</em></h1>
+<p class="lead">Une semaine après chaque rendez-vous honoré : prendre des nouvelles, offrir un bon d’achat de ${R.referral.amount} € (pour le client ou un proche, valable ${R.referral.months} mois) et proposer l’avis Google. Chaque e-mail est préparé : vous le relisez, l’ajustez, et c’est vous qui l’envoyez.</p>
+<section class="card"><h2>${ico('mail')} À envoyer <span class="dim" style="margin-left:auto;font-weight:500">${due.length}</span></h2>${due.length ? `<ul class="todo">${due.map(row).join('')}</ul>` : '<p class="empty">Rien à envoyer : chaque rendez-vous honoré arrive ici une semaine après.</p>'}</section>
+<section class="card"><h2>${ico('check')} Envoyés</h2>${sent.length ? `<ul class="todo">${sent.map(sentRow).join('')}</ul>` : '<p class="empty">Aucun suivi envoyé pour l’instant.</p>'}</section>`;
+  return page('Suivi J+7', '/atelier', body, url, { now });
+}
+/** one follow-up: the message prepared, the voucher, the Google review (ticked unless already asked) */
+async function checkInPage(env, url, b, now) {
+  const href = bookingHref(b.session);
+  if (!b.email) return back(href, { err: 'Ce client n’a pas d’adresse e-mail : appelez-le pour prendre de ses nouvelles.' });
+  const [v, { asked }] = await Promise.all([voucherFor(env, b, now).catch(() => null), db(env, 'client/reviewed', { clientId: b.client_id })]);
+  const reviewed = !!asked || b.review_at > 0;
+  const what = servicesWords(b);
+  const sent = b.followup_at ? `<p class="msg msg--ok">${ico('check')} Suivi envoyé le ${esc(dateOf(b.followup_at))}${b.voucher ? `, avec le bon ${esc(b.voucher)}` : ''}. Vous pouvez le renvoyer.</p>` : '';
+  const voucher = v?.code
+    ? `<div class="giftdue"><div><b>${ico('gift')} ${eur(v.amount)} offerts · <span class="code">${esc(v.code)}</span></b><small>Pour ${esc(b.first || 'le client')} ou un proche, une seule fois, jusqu’au ${esc(dateOf(v.expires))} : en ligne avec le code, ou à l’atelier.</small></div></div>${v.used ? '<p class="msg msg--warn" style="margin:0">Ce bon a déjà été utilisé : il ne part pas dans l’e-mail.</p>' : '<p class="dim" style="margin:0">Dans l’e-mail : la carte cadeau dorée à son nom, sous le message, avec « Voir ma carte en 3D » et « Réserver avec ce bon ».</p>'}`
+    : '<p class="msg msg--warn" style="margin:0">Le bon d’achat n’a pas pu être créé : l’e-mail partira sans lui.</p>';
+  const body = `<a class="crumb" href="/atelier/suivi">${ico('back')} Suivi J+7</a>
+<h1>Suivi J+7 · <em>${esc(name(b))}</em></h1>
+<p class="lead">RDV du ${esc(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))}${b.vehicle ? ` · ${esc(b.vehicle)}` : ''}${what ? ` · ${esc(what)}` : ''}. <a href="${href}">Voir le rendez-vous</a></p>
+${sent}<form method="post" action="${href}/suivi">
+<section class="card"><h2>${ico('mail')} Le message</h2><p class="dim" style="margin:-6px 0 12px">Préparé pour ${esc(b.first || 'le client')} : relisez, ajustez. Les mots entre **deux étoiles** partent en gras.</p><label for="ci-msg">Message à ${esc(b.email)}</label><textarea id="ci-msg" name="message" style="min-height:300px">${esc(checkInText(b))}</textarea></section>
+<section class="card"><h2>${ico('gift')} Le bon d’achat</h2>${voucher}</section>
+<section class="card"><h2>${ico('star')} L’avis Google</h2><div class="checks"><label><input type="checkbox" name="avis" value="1" checked> Proposer de laisser un avis sur Google</label></div><p class="hint" style="margin:0">Proposé d’office : chaque avis aide l’atelier à être bien référencé sur Google. Il reste à part du bon d’achat, qui remercie de la visite (Google interdit de récompenser un avis).${reviewed ? ' Déjà proposé à ce client lors d’un autre rendez-vous.' : ''}</p></section>
+<div class="btns"><button data-confirm="${esc(`Envoyer le suivi à ${b.first || name(b)} (${b.email}) ?`)}">${ico('send')} Envoyer à ${esc(b.first || 'le client')}</button><button class="ghost" formaction="${href}/suivi/apercu" formtarget="_blank">${ico('search')} Voir l’e-mail</button></div></form>
+${b.followup_at || b.review_skip ? '' : `<form method="post" action="${href}/avis-ignorer" style="margin-top:12px"><input type="hidden" name="retour" value="/atelier/suivi"><button class="ghost small">Écarter ce client du suivi</button></form>`}`;
+  return page(`Suivi J+7 — ${name(b)}`, '/atelier', body, url, { now });
+}
+
 async function rdvDay(req, env, url, session, what, now) {
   const href = bookingHref(session);
   const { booking: b } = await db(env, 'booking/get', { session });
@@ -3785,6 +4547,20 @@ async function rdvDay(req, env, url, session, what, now) {
   const POST = req.method === 'POST';
   const f = POST && !['etat', 'photos'].includes(what) ? await req.formData() : null;
   const g = (k) => String(f?.get(k) ?? '').trim();
+  // the invoice (Abby)
+  if (what === 'facture' && !POST) {
+    const nb = await syncInvoice(env, b).catch(() => b);
+    if (nb.invoiceGone && !url.searchParams.get('err')) url.searchParams.set('ok', 'Le brouillon a été supprimé dans Abby : vous pouvez en créer un nouveau.');
+    return invoicePage(env, url, nb, now);
+  }
+  if (what.startsWith('facture/') && what !== 'facture/email' && POST) return invoiceStep(env, b, what, f, now);
+  if (what === 'facture.pdf' && !POST) {
+    const inv = jsonOf(b.invoice, null);
+    const bytes = inv?.id ? await abbyPdf(env, inv.id) : null;
+    if (!bytes) return back(`${href}/facture`, { err: 'Le PDF n’a pas pu être lu dans Abby.' });
+    return new Response(bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(`Facture ${inv.number || 'brouillon'} - ${B.name}.pdf`)}`, 'cache-control': 'no-store' } });
+  }
+  if (what === 'facture/email' && !POST) return docMailPreview(env, b, 'facture');
   if (what === 'etape' && POST) {
     const stage = g('etape') === b.stage ? '' : g('etape');
     const r = await atelierStage(env, session, stage, { mail: true }, now);
@@ -3814,6 +4590,33 @@ async function rdvDay(req, env, url, session, what, now) {
     if (!f.get('confirme')) return back(href, { err: 'Cochez « Je confirme l’annulation ».' });
     const r = await atelierCancelBooking(env, session, { deposit: g('acompte'), mail: !!f.get('prevenir'), note: g('note') }, now);
     return back(href, r.ok ? { ok: `Rendez-vous annulé${r.refunded ? `, ${eur(r.refunded)} remboursés en ligne` : ''}${r.mailed ? ', client prévenu' : ''}.` } : { err: r.error });
+  }
+  // « Suivi J+7 »: the e-mail prepared (news, the voucher, the Google review), adjusted, sent by hand
+  if (what === 'suivi' && !POST) return checkInPage(env, url, b, now);
+  if ((what === 'suivi' || what === 'suivi/apercu') && POST) {
+    if (!b.email) return back(href, { err: 'Ce client n’a pas d’adresse e-mail.' });
+    const text = String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 5000);
+    if (!text) return back(`${href}/suivi`, { err: 'Écrivez le message.' });
+    const v = await voucherFor(env, b, now).catch((err) => (console.error('[suivi] bon', err?.message || err), null));
+    const review = !!f.get('avis');
+    const x = { c: { firstName: b.first, email: b.email }, vehicle: b.vehicle, text, voucher: v?.code && !v.used ? { code: v.code, amount: v.amount, expires: v.expires, name: v.owner || name(b) } : null, review };
+    if (what === 'suivi/apercu') {
+      const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
+      await sendCheckIn(box, x);
+      return mailPreview(box.CAPTURE[0], b.email);
+    }
+    const sent = await sendCheckIn(env, x)
+      .then(() => true)
+      .catch((err) => (console.error('[suivi]', err?.message || err), false));
+    if (!sent) return back(`${href}/suivi`, { err: 'L’e-mail n’est pas parti : réessayez dans un instant.' });
+    await db(env, 'booking/followup', { session, code: x.voucher?.code || '', review, now });
+    return back('/atelier/suivi', { ok: `Suivi envoyé à ${b.first || name(b)}${x.voucher ? `, avec son bon d’achat ${x.voucher.code}` : ''}.` });
+  }
+  if (what === 'avis-ignorer' && POST) {
+    await db(env, 'booking/review-skip', { session, now, undo: !!f.get('annuler') });
+    const dest = /^\/atelier(\/(journee|ecran|suivi)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
+    const msg = f.get('annuler') ? `${b.first || 'Ce client'} revient dans le suivi J+7.` : `${b.first || 'Ce client'} est écarté du suivi J+7.`;
+    return redirect(`${dest}${dest.includes('?') ? '&' : '?'}${new URLSearchParams({ ok: msg })}${dest === '/atelier' ? '#avis' : ''}`);
   }
   if (what === 'avis' && POST) {
     const r = await atelierReview(env, session, now);
@@ -3899,7 +4702,7 @@ async function rdvDay(req, env, url, session, what, now) {
 }
 
 /** the names of the papers of an appointment (their files) */
-const DOC_NAMES = { etat: 'Bon de dépôt', certificat: 'Certificat de pose', feux: 'Certificat de pose feux teintés' };
+const DOC_NAMES = { etat: 'Bon de dépôt', certificat: 'Certificat de pose', feux: 'Certificat de pose feux teintés', facture: 'Facture' };
 
 /** the PDF of an appointment's check-in or certificate (null when not filled in yet) */
 async function rdvPdf(env, session, doc) {
@@ -3924,6 +4727,20 @@ async function rdvPdf(env, session, doc) {
 
 /** the e-mail of a paper (its words, its file): the same for the preview and the sending */
 function docMail(b, doc, bytes) {
+  // the invoice made in Abby: its number in the subject and the file's name
+  if (doc === 'facture') {
+    const inv = jsonOf(b.invoice, null) || {};
+    return {
+      to: b.email,
+      mail: {
+        c: { firstName: b.first, email: b.email },
+        vehicle: b.vehicle,
+        title: `Votre facture${inv.number ? ` n° ${inv.number}` : ''}`,
+        text: `voici votre facture${inv.number ? ` n° ${inv.number}` : ''}${inv.paid ? ', acquittée' : ''}. Merci pour votre confiance, et au plaisir de vous revoir à l’atelier !`,
+        files: [{ filename: `Facture ${inv.number || ''} - ${B.name}.pdf`.replace('  ', ' '), content: bytes ? b64(bytes) : '' }],
+      },
+    };
+  }
   const cert = doc === 'etat' ? null : jsonOf(doc === 'feux' ? b.cert_feux : b.cert, null);
   const v = cert ? withCert(b, cert) : b;
   const first = cert?.client?.name ? cert.client.name.split(/\s+/)[0] : b.first;
@@ -4292,6 +5109,11 @@ async function screenPage(env, url, now) {
   const cars = evs.filter((x) => x.b);
   const cur = isToday ? nowOf(cars, now, ms0, ms1) : null;
   const next = isToday ? cars.find((x) => ms0(x) > now) : cars[0];
+  // (an appointment written straight into the calendar, without its booking: shown too when no
+  // booked car is there, never « Plus de rendez-vous » while one is still to come)
+  const plain = evs.filter((x) => !x.b && !noteKind(x.event));
+  const pcur = isToday ? nowOf(plain, now, ms0, ms1) : null;
+  const pnext = isToday ? plain.find((x) => ms0(x) > now) : plain[0];
   const label = (x) => (x.b ? name(x.b) : String(x.event.summary || 'Rendez-vous').replace(/^(📝|📦|🚗)\s*/, ''));
   const hours = Array.from({ length: h1 - h0 }, (_, i) => h0 + i);
   const blocks = evs
@@ -4373,7 +5195,7 @@ ${kind === 'cur' ? (now >= ms1(x) ? '<div class="bar is-over"><i style="width:10
 <header class="scr__head"><div><p class="scr__clock" data-clock>${esc(paris(now).time.replace(':', ' h '))}</p><p class="scr__date">${esc(cap(dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })))}${isToday ? '' : ' <span class="tag tag--warn">un autre jour</span>'}</p></div>
 <div class="btns">${dayNav}${noteForm}${EYE}<button type="button" class="ghost small scr__wide" data-son aria-pressed="false">Son</button><button type="button" class="ghost small scr__wide" data-fullscreen>⛶ Plein écran</button><a class="btn ghost small scr__wide" href="/atelier">Quitter</a></div></header>
 <div class="scr__grid"><div class="scr__main">
-${cur ? carCard(cur, 'cur', !(next && next !== cur)) : ''}${next && next !== cur ? carCard(next, 'next', !cur) : ''}${!cur && !next ? `<section class="card scr__car scr__car--solo"><span class="now__k"><i></i>Agenda</span><p class="scr__who">${events === null ? 'Agenda indisponible' : isToday ? 'Plus de rendez-vous aujourd’hui' : 'Pas de rendez-vous ce jour-là'}</p></section>` : ''}
+${cur ? carCard(cur, 'cur', !(next && next !== cur)) : ''}${next && next !== cur ? carCard(next, 'next', !cur) : ''}${!cur && !next ? (pcur || pnext ? `<section class="card scr__car scr__car--solo${pcur ? ' is-cur' : ''}"><span class="now__k"><i></i>${pcur ? 'En ce moment' : isToday ? 'Prochain rendez-vous' : 'Premier rendez-vous'}</span><p class="scr__who">${esc(label(pcur || pnext))}</p><p class="dim">Écrit dans l’agenda</p><div class="scr__when"><span>${esc(hour((pcur || pnext).at.time))} – ${esc(hour((pcur || pnext).end.time))}</span>${isToday && !pcur ? `<b><time data-until="${ms0(pnext)}">bientôt</time></b>` : ''}</div></section>` : `<section class="card scr__car scr__car--solo"><span class="now__k"><i></i>Agenda</span><p class="scr__who">${events === null ? 'Agenda indisponible' : isToday ? 'Plus de rendez-vous aujourd’hui' : 'Pas de rendez-vous ce jour-là'}</p></section>`) : ''}
 <section class="card scr__tlcard"><h2>${ico('sun')} La journée <span class="legend legend--mini"><span class="kind kind--vitres"><i></i>RDV</span><span class="kind kind--note"><i></i>Note</span><span class="kind kind--commande"><i></i>Commande</span><span class="kind kind--depot"><i></i>Dépôt</span></span></h2><div class="tl" data-day-from="${from}" data-day-to="${to}">${hours.map((h) => `<span class="tl__h" style="top:${pos(zonedToUtcAt(date, `${String(h).padStart(2, '0')}:00`)).toFixed(2)}%">${h} h</span>`).join('')}${isToday ? `<i class="tl__now" style="top:${pos(now).toFixed(2)}%"${now < from || now > to ? ' hidden' : ''}></i>` : ''}${slots}${blocks || '<p class="empty tl__empty">Rien dans l’agenda ce jour-là. Touchez une heure pour y mettre un RDV ou une note.</p>'}</div></section>
 </div><aside class="scr__side">
 <section class="card"><h2>${ico('bolt')} À traiter</h2>${waiting.map(([n, l, href, c]) => `<a class="scr__wait" href="${href}" style="--c:${c}"><b>${n}</b><span>${esc(l)}</span></a>`).join('')}</section>

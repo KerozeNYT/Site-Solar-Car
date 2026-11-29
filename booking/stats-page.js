@@ -8,7 +8,7 @@
  */
 import { utcToZoned, addDays } from './schedule.js';
 import { report, totalsOf, ACTIONS, SOURCES, HEARD, TZ } from './stats.js';
-import { shiftMonth } from './stats-report.js';
+import { shiftMonth, ofMonth } from './stats-report.js';
 import { oldSite } from '../content/stats.js';
 
 /** the periods offered; `days` counted back from today (today included) */
@@ -408,7 +408,7 @@ function render({ r, env, key, per, site, from, to, pfrom, pto, now, nonce }) {
   <nav class="filters" aria-label="Période et site">
     <div class="segctl">${seg(Object.entries(PERIODS).map(([k, v]) => [k, v.label]), per, 'periode')}</div>
     <div class="segctl">${seg([['site', 'Site public'], ['apercu', 'Aperçu']], site, 'site')}</div>
-    <a class="ghost-link" href="${esc(`/stats/bilan?${new URLSearchParams({ cle: key, mois: lastMonth, site })}`)}">${icon('mail')}Bilan de ${esc(date(`${lastMonth}-15`, { month: 'long' }))}</a>
+    <a class="ghost-link" href="${esc(`/stats/bilan?${new URLSearchParams({ cle: key, mois: lastMonth, site })}`)}">${icon('mail')}Bilan ${esc(ofMonth(date(`${lastMonth}-15`, { month: 'long' })))}</a>
   </nav>
   ${verdict(cur, prev, compare, r, P)}
 </header>

@@ -40,11 +40,23 @@ const { mails } = installFakes({ CAR, HOME, PERSO });
 // Claude, faked: each call recorded; `next` answers it (a text, a status, a stop reason)
 const calls = [];
 let next = null;
+const abbyCalls = [];
+let abbySiret = '89016276100039';
 const SIG = 'Nicolas MALAGA\nSOLAR CAR 37\n06 12 04 57 00';
 const base = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === 'string' ? input : input.url);
+  // Abby, faked: its account (the company the key opens)
+  if (url.host === 'api.app-abby.com') {
+    const req = input instanceof Request ? input : new Request(input, init);
+    abbyCalls.push({ path: url.pathname, auth: req.headers.get('authorization') });
+    if (req.headers.get('authorization') !== 'Bearer abby-cle-de-test-123456789') return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401, headers: { 'content-type': 'application/json' } });
+    if (url.pathname === '/v2/company/me') return new Response(JSON.stringify({ company: { commercialName: 'SOLAR CAR 37', siret: abbySiret, city: 'Vouvray', isInTestMode: false }, user: { firstname: 'Nicolas', lastname: 'MALAGA' }, eInvoicing: { directoryLineStatus: null, registrationStatus: null, mandatStatus: null } }), { headers: { 'content-type': 'application/json' } });
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  }
   if (url.host !== 'api.anthropic.com') return base(input, init);
+  // the model's card (a key checked)
+  if (url.pathname.startsWith('/v1/models/')) return new Response(JSON.stringify({ id: url.pathname.split('/').pop(), type: 'model', display_name: 'Claude', created_at: '2026-01-01T00:00:00Z' }), { headers: { 'content-type': 'application/json' } });
   const req = input instanceof Request ? input : new Request(input, init);
   calls.push({ path: url.pathname, headers: Object.fromEntries(req.headers), body: JSON.parse(await req.text()) });
   const n = calls.length;
@@ -263,4 +275,59 @@ test('a message written beforehand for the request (« demande »): in the edito
   p = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
   assert.equal(textarea(p), seed);
   assert.equal(calls.length, before);
+});
+
+test('« Connexions »: the keys of Abby and Claude pasted in the space, never shown again, tried at once; the SIRET Abby knows compared with the workshop’s', async () => {
+  const key = env.ANTHROPIC_API_KEY;
+  delete env.ANTHROPIC_API_KEY;
+  try {
+    let p = await (await go('/atelier/connexions')).text();
+    assert.match(p, /Abby · devis et factures/);
+    assert.match(p, /Pas encore de clé : dans Abby, Paramètres &gt; Intégrations/);
+    assert.match(p, /Pas encore de clé : sur console.anthropic.com/);
+    assert.match(await (await go('/atelier/plus')).text(), /href="\/atelier\/connexions"/);
+    // too short, or accented: refused, said why
+    let r = await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: 'abc123' } });
+    assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('err'), /trop courte \(6 caractères\)/);
+    r = await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: 'clé-avec-accent-123456789' } });
+    assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('err'), /caractères inattendus/);
+    // a long key cut by line breaks and spaces (a phone's copy), in quotes, « Bearer » before: tidied
+    const { cleanKey } = await import('../abby.js');
+    assert.equal(cleanKey(' Bearer "abby-cle-de-\n test-\u200b123456789" '), 'abby-cle-de-test-123456789');
+    assert.equal(cleanKey(`eyJ${'a'.repeat(900)}\r\n.${'b'.repeat(300)}`).length, 1204);
+    // Abby: the key kept, tried: the company, its SIRET, the user
+    r = await go('/atelier/connexions', { method: 'POST', form: { service: 'abby', cle: '  abby-cle-de-\ntest-123456789 ' } });
+    assert.match(new URL(r.headers.get('location'), SELF).searchParams.get('ok'), /Clé enregistrée/);
+    p = await (await go('/atelier/connexions')).text();
+    assert.match(p, /Connecté à Abby : <b>SOLAR CAR 37<\/b>, SIRET 890 162 761 00039, compte de Nicolas MALAGA/);
+    assert.match(p, /Clé enregistrée ici, finissant par <b>…6789<\/b>/);
+    assert.match(p, /Remplacer la clé/);
+    assert.match(p, /Retirer la clé/);
+    assert.doesNotMatch(p, /abby-cle-de-test/);
+    assert.doesNotMatch(p, /n’est pas celui de l’atelier/);
+    assert.equal(abbyCalls.at(-1).auth, 'Bearer abby-cle-de-test-123456789');
+    // another SIRET in Abby: said in red
+    abbySiret = '12345678900011';
+    p = await (await go('/atelier/connexions')).text();
+    assert.match(p, /Ce SIRET n’est pas celui de l’atelier/);
+    // Claude: the key pasted, checked (the model's card, free), then used for the drafts
+    await go('/atelier/connexions', { method: 'POST', form: { service: 'anthropic', cle: 'sk-ant-colle-ici-123456' } });
+    p = await (await go('/atelier/connexions')).text();
+    assert.match(p, /Clé valable : les messages des devis sont écrits pour chaque client/);
+    assert.doesNotMatch(p, /sk-ant-colle-ici/);
+    const before = calls.length;
+    const q = await ask({ firstName: 'Clara', lastName: 'Collee', email: 'clara.collee@example.com', phone: '0659920005' });
+    const ed = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+    assert.match(ed, /data-dai/);
+    await (await go(`/atelier/devis/${q.id}/message`, { method: 'POST', form: formOf(ed) })).json();
+    assert.equal(calls.length, before + 1);
+    assert.equal(calls.at(-1).headers.authorization, 'Bearer sk-ant-colle-ici-123456');
+    // taken away: back to « no key »
+    await go('/atelier/connexions', { method: 'POST', form: { service: 'anthropic', retirer: '1' } });
+    p = await (await go('/atelier/connexions')).text();
+    assert.match(p, /Pas encore de clé : sur console.anthropic.com/);
+  } finally {
+    env.ANTHROPIC_API_KEY = key;
+    abbySiret = '89016276100039';
+  }
 });

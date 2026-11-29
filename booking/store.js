@@ -30,7 +30,7 @@ import { promoSeeds, bannerSeeds } from '../content/promos.js';
 import { business as B, services as SERVICES } from '../content/site.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
 import { giftCard as G, premium as P, tierOf, nextTier, isGiftCode, isPremiumCode, GIFT_PREFIX, PREMIUM_PREFIX, giftTime } from '../content/offers.js';
-import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject } from './mail.js';
+import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject, slotText } from './mail.js';
 import { parseMail, freshText, htmlToText, bytesOf } from './mime.js';
 import { readTable } from './xlsx.js';
 import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './client-import.js';
@@ -404,6 +404,13 @@ export class Atelier {
       // its message written for the client by Claude (booking/redaction.js), for the quote's figures
       // it was written for (JSON { key, message, at }): kept apart, the quote itself untouched
       ['draft', "TEXT NOT NULL DEFAULT ''"],
+      // the answer being written (« Répondre », before any quote: 27 November 2026), kept until sent
+      ['reply_draft', "TEXT NOT NULL DEFAULT ''"],
+      // « Vu par le client » (29 November 2026): its quote's page opened by the client (how many times,
+      // the last one, on what)
+      ['views', 'INTEGER NOT NULL DEFAULT 0'],
+      ['viewed_at', 'INTEGER NOT NULL DEFAULT 0'],
+      ['viewed_device', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!have.has(col)) x(`ALTER TABLE requests ADD COLUMN ${col} ${def}`);
     x(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL, at INTEGER NOT NULL, dir TEXT NOT NULL, via TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '[]', msgid TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '')`);
@@ -501,6 +508,15 @@ export class Atelier {
       ['cancelled', 'INTEGER NOT NULL DEFAULT 0'],
       ['cancel_note', "TEXT NOT NULL DEFAULT ''"],
       ['review_at', 'INTEGER NOT NULL DEFAULT 0'],
+      // its invoice in Abby (27 November 2026): { id, state, number, total, at, … } (JSON)
+      ['invoice', "TEXT NOT NULL DEFAULT ''"],
+      // set aside from the Google reviews to ask for (« Pas pour lui », 27 November 2026): its day
+      ['review_skip', 'INTEGER NOT NULL DEFAULT 0'],
+      // the last update e-mailed to the client (« Prévenir le client »): { at, key } of what it said
+      ['notified', "TEXT NOT NULL DEFAULT ''"],
+      // « Suivi J+7 » sent (27 November 2026): its day, and the voucher's code given with it
+      ['followup_at', 'INTEGER NOT NULL DEFAULT 0'],
+      ['voucher', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -510,6 +526,8 @@ export class Atelier {
     if (!ccols.has('vehicles_old')) x("ALTER TABLE clients ADD COLUMN vehicles_old TEXT NOT NULL DEFAULT '[]'");
     // the company of a professional client (its contact's own name kept apart, 22 November 2026)
     if (!ccols.has('company')) x("ALTER TABLE clients ADD COLUMN company TEXT NOT NULL DEFAULT ''");
+    // the same client in Abby, the invoicing software (made with a first invoice, 27 November 2026)
+    if (!ccols.has('abby_id')) x("ALTER TABLE clients ADD COLUMN abby_id TEXT NOT NULL DEFAULT ''");
     // a client said so by the workshop (a file imported, « Passer en client »): its day, else 0
     if (!ccols.has('client_since')) {
       x('ALTER TABLE clients ADD COLUMN client_since INTEGER NOT NULL DEFAULT 0');
@@ -547,6 +565,18 @@ export class Atelier {
     }
     // once: Louis Trinquier never came to the workshop (« Déjà client » ticked by mistake): « vous
     // revoir » becomes « vous accueillir » in his quote not sent yet (27 November 2026)
+    // Yann Monin's quote (n°30, 28 November 2026): accepted, his appointment agreed on the phone,
+    // his deposits received: sent as the quote alone (no booking buttons, no slots), nothing sent now
+    if (!this.one("SELECT value FROM settings WHERE key = 'fix:devis-30-seul'")) {
+      const q = this.one("SELECT r.devis FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.id = 30 AND lower(c.email) = 'yannmonin37@outlook.fr'");
+      let d = null;
+      try {
+        d = q?.devis ? JSON.parse(q.devis) : null;
+      } catch {}
+      const done = !!(d && !d.sent);
+      if (done) this.run('UPDATE requests SET devis = ? WHERE id = 30', JSON.stringify({ ...d, accept: false, slotsOn: false, slots: [] }));
+      this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:devis-30-seul', ?)", JSON.stringify({ at: Date.now(), done }));
+    }
     if (!this.one("SELECT value FROM settings WHERE key = 'fix:devis-27-revoir'")) {
       const q = this.one("SELECT r.devis, r.draft FROM requests r JOIN clients c ON c.id = r.client_id WHERE r.id = 27 AND lower(c.last) = 'trinquier'");
       const fix = (t) => String(t || '').replace(/Au plaisir de vous revoir à l[’']atelier/g, 'Au plaisir de vous accueillir à l’atelier').replace(/,? et ravis? de vous retrouver/g, '');
@@ -694,9 +724,11 @@ export class Atelier {
   // ---------------------------------------------------------------- codes
   referralStatus(r, now) {
     if (!r) return null;
-    if (r.used) return { ok: false, error: 'Ce code de parrainage a déjà été utilisé.' };
-    if (r.expires < now) return { ok: false, error: 'Ce code de parrainage a expiré.' };
-    return { ok: true, kind: 'parrainage', code: r.code, label: 'Parrainage', owner: r.owner, amount: R.referral.amount, expires: r.expires };
+    // (a voucher of the « Suivi J+7 »: the same code, said as such)
+    const bon = String(r.origin || '').startsWith('bon:');
+    if (r.used) return { ok: false, error: bon ? 'Ce bon d’achat a déjà été utilisé.' : 'Ce code de parrainage a déjà été utilisé.' };
+    if (r.expires < now) return { ok: false, error: bon ? 'Ce bon d’achat a expiré.' : 'Ce code de parrainage a expiré.' };
+    return { ok: true, kind: 'parrainage', code: r.code, label: bon ? 'Bon d’achat' : 'Parrainage', owner: r.owner, amount: R.referral.amount, expires: r.expires };
   }
   /** one appointment with its client */
   bookingRow(session) {
@@ -1293,7 +1325,7 @@ export class Atelier {
     return this.one('SELECT COALESCE(SUM(attempts), 0) AS n FROM logins WHERE created > ? AND created >= ?', Math.max(now - DAY, LOGIN_RESET), last).n;
   }
   request(id) {
-    return this.one('SELECT r.*, c.first, c.last, c.email, c.phone, c.company AS client_company, c.ctype AS client_type FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.id = ?', Number(id) || 0);
+    return this.one('SELECT r.*, c.first, c.last, c.email, c.phone, c.company AS client_company, c.ctype AS client_type, c.abby_id AS client_abby FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE r.id = ?', Number(id) || 0);
   }
   /** requests, their messages and files gone (a request not sent, a client erased) */
   forget(ids) {
@@ -1507,13 +1539,20 @@ export class Atelier {
       this.offerSave(r, { label: f.get('offre_label'), amount: r.amount, minutes: f.get('offre_duree'), acompte: f.get('offre_acompte') }, now);
       bookable = true;
     } else if (accept && !bookable && saved?.offer?.unit > 0) bookable = true;
+    // the free slots proposed by the workshop (checked again just before): one button each
+    let slots = [];
     try {
-      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
+      slots = bookable ? JSON.parse(String(f.get('creneaux') || '[]')) : [];
+    } catch {}
+    slots = (Array.isArray(slots) ? slots : []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x?.date || '') && /^\d{2}:\d{2}$/.test(x?.time || '')).slice(0, 4).map((x) => ({ date: x.date, time: x.time, end: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(x.end || '') ? x.end : '' }));
+    try {
+      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, slots, viewUrl: f.get('voir') === '1' ? acceptUrl(this.env, r) : '', bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
     } catch (err) {
       console.error('[quote] reply', err.message);
       return { ok: false, status: 502, error: 'L’e-mail n’est pas parti : réessayez dans un instant.' };
     }
     this.addMessage(r.id, { at: now, dir: 'out', via: 'atelier', text, files });
+    if (slots.length) this.addMessage(r.id, { at: now + 1, dir: 'note', text: `Créneaux proposés dans l’e-mail : ${slots.map(slotText).join(' ; ')}.` });
     this.run('UPDATE requests SET unread = 0 WHERE id = ?', r.id);
     this.follow(r.id, now);
     return { ok: true };
@@ -1530,7 +1569,7 @@ export class Atelier {
     if (!o) delete d.offer;
     else {
       const raw = String(o.acompte ?? '').replace(/\s|€/g, '').replace(',', '.');
-      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(2400, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
+      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(4800, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
     }
     this.run('UPDATE requests SET devis = ?, amount = ? WHERE id = ?', JSON.stringify(d), o ? d.offer.unit : r.amount, r.id);
     return d.offer || null;
@@ -1636,8 +1675,10 @@ export class Atelier {
         const origin = clip(b.origin, 120);
         const known = origin ? this.one('SELECT * FROM codes WHERE origin = ? ORDER BY created DESC LIMIT 1', origin) : null;
         if (known) return { ok: true, code: known.code, owner: known.owner, amount: R.referral.amount, expires: known.expires, used: known.used };
-        let code = newCode(b.owner);
-        while (this.one('SELECT code FROM codes WHERE code = ?', code) || this.one('SELECT code FROM promos WHERE code = ?', code)) code = newCode(b.owner);
+        // (« Thomas Leroy » → THOMAS-…: the first name only in the code)
+        const first = String(b.owner || '').trim().split(/\s+/)[0];
+        let code = newCode(first);
+        while (this.one('SELECT code FROM codes WHERE code = ?', code) || this.one('SELECT code FROM promos WHERE code = ?', code)) code = newCode(first);
         const expires = now + Math.round(R.referral.months * 30.44 * DAY);
         this.run('INSERT INTO codes (code, owner, email, origin, created, expires, client_id) VALUES (?, ?, ?, ?, ?, ?, ?)', code, clip(b.owner, 60), clip(b.email, 120).toLowerCase(), origin, now, expires, Number(b.clientId) || 0);
         return { ok: true, code, owner: clip(b.owner, 60), amount: R.referral.amount, expires };
@@ -1732,7 +1773,8 @@ export class Atelier {
           'INSERT INTO bookings (session, client_id, event, date, time, minutes, items, total, discount, code, code_kind, mode, paid, vehicle, live, created, gift, gift_amount, member) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           clip(b.session, 120), id, clip(b.event, 120), clip(b.date, 10), clip(b.time, 5), Number(b.minutes) || 0, JSON.stringify(b.items || []).slice(0, 2000), Number(b.total) || 0, Number(b.discount) || 0, referralCode(b.code), clip(b.codeKind, 20), clip(b.mode, 10), Number(b.paid) || 0, clip(b.customer?.vehicle, 80), b.live === false ? 0 : 1, Number(b.created) || now, b.gift ? referralCode(b.gift) : '', round2(b.giftAmount), member?.number || ''
         );
-        if (b.mode === 'tpe' && Number(b.paid) > 0) this.run('UPDATE bookings SET payments = ? WHERE session = ?', JSON.stringify([{ ref: 'tpe', amount: Math.round(Number(b.paid) * 100) / 100, at: now, how: 'tpe' }]), clip(b.session, 120));
+        // (the deposit received at the workshop: by card, transfer, cash or cheque)
+        if (b.mode === 'tpe' && Number(b.paid) > 0) this.run('UPDATE bookings SET payments = ? WHERE session = ?', JSON.stringify([{ ref: 'tpe', amount: Math.round(Number(b.paid) * 100) / 100, at: now, how: ['tpe', 'virement', 'especes', 'cheque'].includes(b.how) ? b.how : 'tpe' }]), clip(b.session, 120));
         this.creditFor(b.session, now);
         // (a member's appointment counts for the levels on its day: member/count, the morning job)
         // a link sent by the workshop, now paid: the quote it answered is « Validé »
@@ -1765,6 +1807,9 @@ export class Atelier {
       // the quote being written for a request (its lines, its discount, its message)
       case 'quote/services':
         this.run("UPDATE requests SET services = ? WHERE id = ?", clip(b.services, 300), Number(b.id) || 0);
+        return { ok: true };
+      case 'quote/reply-draft':
+        this.run('UPDATE requests SET reply_draft = ? WHERE id = ?', String(b.text || '').slice(0, 6000), Number(b.id) || 0);
         return { ok: true };
       case 'quote/draft-save': {
         if (!this.request(b.id)) return { ok: false, error: 'Demande introuvable.' };
@@ -1799,7 +1844,21 @@ export class Atelier {
         const booked = !!link && ['paye', 'confirme'].includes(link.status);
         const total = lines.length ? round2(gross - off) : r.amount;
         const minutes = offer ? offer.minutes : Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
-        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, minutes, booked, bookable: lines.length > 0 && !!r.email && !booked };
+        // (« Devis seul »: its appointment already agreed, nothing to book here)
+        const seul = written && d.accept === false;
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, minutes, booked, seul, bookable: lines.length > 0 && !!r.email && !booked && !seul };
+      }
+      // « Vu par le client »: its quote's page opened; told (a note, a notification) the first time
+      // since the workshop last wrote, or after 12 hours
+      case 'quote/view': {
+        const r = this.request(b.n);
+        if (!r) return { ok: false };
+        const lastOut = this.one("SELECT MAX(at) AS at FROM messages WHERE request_id = ? AND dir = 'out'", r.id)?.at || 0;
+        const tell = !r.viewed_at || r.viewed_at < lastOut || now - r.viewed_at > 12 * 3600000;
+        const device = clip(b.device, 20);
+        this.run('UPDATE requests SET views = views + 1, viewed_at = ?, viewed_device = ? WHERE id = ?', now, device, r.id);
+        if (tell) this.addMessage(r.id, { at: now, dir: 'note', text: `👀 Devis consulté en ligne par ${r.first || 'le client'}${device ? ` (${device})` : ''}.` });
+        return { ok: true, tell, n: r.id, first: r.first, last: r.last, services: r.services, vehicle: r.vehicle };
       }
       case 'quotes/list': {
         this.age(now);
@@ -1810,7 +1869,9 @@ export class Atelier {
             CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.sent') END AS written,
             (SELECT text FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_text,
             (SELECT dir FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_dir,
-            MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet
+            MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet,
+            r.views, r.viewed_at, r.viewed_device,
+            COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir = 'out'), 0) AS last_out
            FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE ? = '' OR r.status = ?
            ORDER BY (r.unread > 0) DESC, MAX(r.at, r.last_at) DESC LIMIT 300`,
           st,
@@ -1819,8 +1880,13 @@ export class Atelier {
         const counts = Object.fromEntries(Object.keys(QUOTE_STATUS).map((k) => [k, 0]));
         for (const x of this.all('SELECT status, COUNT(*) AS n FROM requests GROUP BY status')) counts[x.status] = x.n;
         const { remind } = this.delays();
-        for (const q of rows) q.remind = !!(remind && q.status === 'envoye' && now - q.quiet > remind * DAY);
-        return { quotes: rows, counts, unread: this.one('SELECT COUNT(*) AS n FROM requests WHERE unread > 0').n, delays: this.delays() };
+        for (const q of rows) {
+          q.remind = !!(remind && q.status === 'envoye' && now - q.quiet > remind * DAY);
+          // seen by the client since the workshop last wrote, and no answer: the moment to call
+          q.vu = !!(q.viewed_at && q.viewed_at >= q.last_out && ['envoye', 'lien'].includes(q.status));
+        }
+        const vus = this.one("SELECT COUNT(*) AS n FROM requests r WHERE r.status IN ('envoye', 'lien') AND r.viewed_at > 0 AND r.viewed_at >= COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir = 'out'), 0)").n;
+        return { quotes: rows, counts, vus, unread: this.one('SELECT COUNT(*) AS n FROM requests WHERE unread > 0').n, delays: this.delays() };
       }
       case 'quote/offer': {
         const r = this.request(b.id);
@@ -1941,7 +2007,15 @@ export class Atelier {
       }
       // ------------------------------------------------ one appointment, changed in the space
       case 'booking/get':
-        return { booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate, c.company, c.vehicles AS client_vehicles FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(b.session, 120)) };
+        return { booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate, c.company, c.vehicles AS client_vehicles, c.abby_id AS client_abby FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(b.session, 120)) };
+      // its invoice in Abby, as it stands
+      case 'booking/invoice':
+        this.run('UPDATE bookings SET invoice = ? WHERE session = ?', b.invoice ? JSON.stringify(b.invoice).slice(0, 8000) : '', clip(b.session, 120));
+        return { ok: true };
+      // a client linked to its card in Abby
+      case 'client/abby':
+        this.run('UPDATE clients SET abby_id = ? WHERE id = ?', clip(b.abby, 80), Number(b.id) || 0);
+        return { ok: true };
       // services added at the workshop (or taken off again): the total follows, what is paid stays
       case 'booking/lines': {
         const row = this.one('SELECT * FROM bookings WHERE session = ?', clip(b.session, 120));
@@ -1959,7 +2033,7 @@ export class Atelier {
           if (!label) return { ok: false, error: 'Écrivez la prestation ajoutée.' };
           if (!(price >= 0) || price > 20000) return { ok: false, error: 'Prix à vérifier.' };
           if (items.filter((i) => i.added).length >= 12) return { ok: false, error: 'Trop de prestations ajoutées.' };
-          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(2400, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
+          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(4800, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
         }
         let removed = null;
         if (b.remove != null) {
@@ -2067,6 +2141,53 @@ export class Atelier {
       }
       case 'booking/review':
         this.run('UPDATE bookings SET review_at = ? WHERE session = ?', now, clip(b.session, 120));
+        return { ok: true };
+      case 'booking/notified':
+        this.run('UPDATE bookings SET notified = ? WHERE session = ?', JSON.stringify({ at: now, key: String(b.key || '').slice(0, 4000) }), clip(b.session, 120));
+        return { ok: true };
+      case 'booking/review-skip': {
+        this.run('UPDATE bookings SET review_skip = ? WHERE session = ?', b.undo ? 0 : now, clip(b.session, 120));
+        // (set aside: the client's earlier appointments too, never asked about one by one)
+        const one = b.undo ? null : this.one('SELECT client_id, date FROM bookings WHERE session = ?', clip(b.session, 120));
+        if (one?.client_id) this.run('UPDATE bookings SET review_skip = ? WHERE client_id = ? AND review_at = 0 AND review_skip = 0 AND date <= ?', now, one.client_id, one.date);
+        return { ok: true };
+      }
+      // the Google reviews to ask for, by hand: appointments honoured a week ago or more (up to two
+      // months back), with an e-mail, not asked yet, not set aside (27 November 2026)
+      // One line a client (its latest appointment), never a client already asked: Google takes one
+      // review a person (27 November 2026)
+      case 'reviews/due': {
+        const seen = new Set();
+        const due = this.all(
+          "SELECT b.session, b.date, b.time, b.vehicle, b.stage, b.client_id, c.first, c.last, c.email FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.cancelled = 0 AND b.review_at = 0 AND b.review_skip = 0 AND b.live = 1 AND c.email <> '' AND b.date <= ? AND b.date >= ? AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.client_id = b.client_id AND x.review_at > 0) ORDER BY b.date DESC, b.time DESC LIMIT 80",
+          clip(b.upto, 10),
+          clip(b.from, 10)
+        ).filter((x) => !seen.has(x.client_id) && seen.add(x.client_id));
+        return { due: due.slice(0, 30) };
+      }
+      // « Suivi J+7 » (27 November 2026): the appointments honoured a week ago or more (a month back
+      // at most), with an e-mail, not followed up yet, not set aside; « asked »: the client already
+      // asked for a Google review (never twice)
+      case 'followups/due':
+        return {
+          due: this.all(
+            "SELECT b.session, b.date, b.time, b.vehicle, b.items, b.stage, b.client_id, c.first, c.last, c.email, EXISTS (SELECT 1 FROM bookings x WHERE x.client_id = b.client_id AND x.review_at > 0) AS asked FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.cancelled = 0 AND b.followup_at = 0 AND b.review_skip = 0 AND b.live = 1 AND c.email <> '' AND b.date <= ? AND b.date >= ? ORDER BY b.date DESC, b.time DESC LIMIT 60",
+            clip(b.upto, 10),
+            clip(b.from, 10)
+          ),
+        };
+      // the last ones sent, with their voucher (used or not)
+      case 'followups/sent':
+        return {
+          sent: this.all(
+            "SELECT b.session, b.date, b.vehicle, b.followup_at, b.voucher, b.review_at, c.first, c.last, k.used AS voucher_used, k.used_by AS voucher_by, k.expires AS voucher_expires FROM bookings b JOIN clients c ON c.id = b.client_id LEFT JOIN codes k ON k.code = b.voucher AND b.voucher <> '' WHERE b.followup_at > 0 ORDER BY b.followup_at DESC LIMIT ?",
+            Math.max(1, Math.min(100, Number(b.limit) || 30))
+          ),
+        };
+      case 'client/reviewed':
+        return { asked: !!this.one('SELECT 1 AS x FROM bookings WHERE client_id = ? AND review_at > 0 LIMIT 1', Number(b.clientId) || 0) };
+      case 'booking/followup':
+        this.run('UPDATE bookings SET followup_at = ?, voucher = ?, review_at = CASE WHEN ? THEN ? ELSE review_at END WHERE session = ?', now, clip(b.code, 40), b.review ? 1 : 0, now, clip(b.session, 120));
         return { ok: true };
       // photos: b.data in base64 (JPEG or PNG, 1.8 MB at most once compressed by the page)
       case 'rdv/file/add': {

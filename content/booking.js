@@ -181,8 +181,9 @@ export function withExtra(q, extra = []) {
       label: String(x?.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
       detail: String(x?.detail ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
       price: Math.max(0, Math.round((Number(String(x?.price ?? '').replace(',', '.')) || 0) * 100) / 100),
-      // (up to 40 h: a long job set at the workshop fills the blocks of the next days)
-      minutes: Math.max(15, Math.min(2400, Math.round(Number(x?.minutes) || 60))),
+      // (up to 80 h: a long job set at the workshop fills the blocks of the next days; 0: a line
+      // without time of its own, its time counted on another line — a quote's lines, 28 November 2026)
+      minutes: x?.minutes === 0 || x?.minutes === '0' ? 0 : Math.max(15, Math.min(4800, Math.round(Number(x?.minutes) || 60))),
     }))
     .filter((x) => x.label)
     .slice(0, 6);
@@ -193,7 +194,7 @@ export function withExtra(q, extra = []) {
   const items = [...base, ...lines];
   const total = Math.round(items.reduce((a, i) => a + i.price, 0) * 100) / 100;
   // the catalogue's slot (2 h), then each line's own time
-  const minutes = (base.length ? q.minutes : 0) + lines.reduce((a, i) => a + i.minutes, 0);
+  const minutes = Math.max(15, (base.length ? q.minutes : 0) + lines.reduce((a, i) => a + i.minutes, 0));
   return { items, total, minutes, deposit: Math.round(total * bookingRules.depositRate * 100) / 100 };
 }
 

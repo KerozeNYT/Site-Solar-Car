@@ -195,7 +195,7 @@ test('long details: what Stripe keeps is always whole (500 characters at most)',
   assert.match(c.source, /^Autre : x+/);
 });
 
-test('daily e-mails: reminder the day before, news a week after, each once, at the calendar time', async () => {
+test('daily e-mails: the reminder the day before, once, at the calendar time; nothing on its own a week after', async () => {
   const run = async (at, e = env) => {
     let job;
     await worker.scheduled({ cron: '0 16 * * *', scheduledTime: at }, e, { waitUntil: (p) => (job = p) });
@@ -220,16 +220,8 @@ test('daily e-mails: reminder the day before, news a week after, each once, at t
   assert.match(r.html, /À régler à l’atelier.*189 €/s);
   await run(eve + 60000); // run again: no second reminder
   assert.equal(mails.length, before + 1);
-  // a week later: news, with the review link and the invitation to reply first
+  // a week later: nothing on its own (27 November 2026): the workshop sends its « Suivi J+7 » itself
   const week = zonedToUtc(addDays(day, 7), '17:00', TZ);
   await run(week);
-  assert.equal(mails.length, before + 2);
-  const f = mails.at(-1);
-  assert.equal(f.subject, 'Des nouvelles de votre Peugeot 508 ?');
-  assert.match(f.html, /votre Peugeot 508 : vitres teintées \(3\/4 arrière\)\./);
-  assert.match(f.html, /répondez simplement à cet e-mail.*avec grand plaisir/s);
-  // news only: the Google review is asked by the workshop afterwards, by hand
-  assert.doesNotMatch(f.html, /g\.page\/r\//);
-  await run(week);
-  assert.equal(mails.length, before + 2);
+  assert.equal(mails.length, before + 1);
 });

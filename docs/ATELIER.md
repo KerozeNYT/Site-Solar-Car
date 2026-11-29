@@ -270,6 +270,104 @@ Pages → solarcar37-reservation → Settings → Variables and Secrets → Add 
 crée sur console.anthropic.com (API Keys), avec un peu de crédit. Coût : quelques centimes par
 message. Les données envoyées : le prénom, le nom, la voiture, le message du client et le devis.
 
+## Devis : deux chemins, et des rendez-vous proposés (27 novembre 2026)
+
+Une demande sans devis envoyé s'ouvre sur deux choix, côte à côte :
+
+- **« Il me manque des infos »** : un simple message, sans devis. Fourchette de prix facultative,
+  et des cases pour ce qu'il faut demander (modèle exact et année, photos, vitres à teinter, teinte,
+  état actuel, disponibilités) ; « Rédiger la réponse pour moi » écrit la réponse avec ces
+  questions-là (Claude, sinon le modèle de l'atelier). Rien n'est chiffré sans fourchette.
+- **« Je fais le devis »** : l'éditeur, prérempli.
+
+Dans l'éditeur, la carte **« Rendez-vous proposés dans l'e-mail »** montre les prochains créneaux
+libres pour le temps de travail du devis, avec les règles de la réservation en ligne (préavis,
+journée entière à 8 h) : trois sont cochés d'avance (un par jour, matin et après-midi en
+alternance), quatre au plus. Ils suivent les changements de prestations et de durée. À l'envoi,
+ils sont vérifiés encore (un créneau pris entre-temps est retiré ; s'ils sont tous pris, les
+premiers libres les remplacent). Décocher tout : aucun créneau proposé.
+
+Dans l'e-mail, un bouton par créneau (« Mercredi 2 décembre · 8 h – 10 h »), puis « Choisir mon
+créneau dans l'agenda » (la page du devis, calendrier ouvert, tout est déjà rempli) et « J'accepte ce devis, rappelez-moi ». Le bouton ouvre la page du devis sur
+le site avec ce créneau déjà choisi (`&creneau=AAAA-MM-JJTHH:MM`) : le client coche les conditions
+et paie l'acompte, le rendez-vous est réservé. Pris entre-temps : la page le dit et montre le
+calendrier. La discussion note les créneaux proposés. La relance (J+7) propose les prochains
+créneaux libres du moment.
+
+## Vu par le client (29 novembre 2026)
+
+Chaque e-mail de devis porte un bouton « Voir mon devis en ligne » (la page du devis sur le site).
+Quand le client l'ouvre (ou touche un autre bouton du devis) :
+
+- une notification « 👀 Prénom Nom regarde son devis — c'est le moment d'appeler » ;
+- une note dans la discussion « 👀 Devis consulté en ligne par … (iPhone) », une fois depuis votre
+  dernier message (ou 12 h plus tard) ;
+- « Devis consulté : 3 fois · dernière fois il y a 2 h (iPhone) » à côté de la discussion ;
+- dans la liste des devis, le badge « 👀 Vu », et le filtre « Vus, sans réponse » : vus depuis
+  votre dernier message, sans réponse du client (aussi rappelé sur l'accueil).
+
+Ne compte jamais : votre propre copie de l'e-mail (envoyée à part, ses liens marqués
+« atelier=1 »), ni les robots qui vérifient les liens. L'ouverture de l'e-mail lui-même n'est pas
+suivie (pas d'image invisible : la CNIL demande le consentement du client pour ce suivi).
+Un « devis seul » ouvert en ligne ne propose pas de rendez-vous.
+
+## Une demande : quatre chemins, et les gros chantiers (28 novembre 2026)
+
+Sur chaque demande sans devis envoyé, quatre boutons :
+
+- **Juste un message** : pas de devis (une question, des photos, une fourchette de prix).
+- **Devis seul** : rédigé ici (numéroté dans Abby), envoyé sans aucun bouton ; le devis passe en
+  « Validé » (pas de relance). Pour un client qui a déjà accepté et dont le RDV est fixé.
+- **Devis + son créneau** : le client choisit son créneau en ligne, selon le temps estimé, et règle
+  l'acompte. Des créneaux précis ne sont proposés dans l'e-mail que si « Proposer des créneaux
+  précis » est coché.
+- **RDV + lien d'acompte** : « Nouveau RDV », prérempli d'après le devis.
+
+Le devis prérempli ne met un prix que sur les vitres teintées, le pare-brise et les feux teintés
+(prix fixes) ; les autres prestations ont leur ligne, sans prix : c'est vous qui rédigez. Le message
+de l'e-mail est toujours le vôtre, à modifier.
+
+**Caler le rendez-vous** (un devis validé) ou « RDV + lien d'acompte » ouvrent « Nouveau RDV »
+prérempli : le client, le véhicule, les lignes du devis et leur prix, le temps estimé sur la
+première ligne (les autres « Sans durée »), la remise. Durées jusqu'à 80 h.
+
+- **Blocs au choix** (carte Créneau) : pour un gros chantier, vous ajoutez vos blocs (un jour,
+  de … à …), « Ajouter un bloc » (l'après-midi, puis le jour ouvré suivant) ou « Ajouter une
+  journée » ; le total placé s'affiche face au temps prévu. Chaque bloc s'inscrit dans l'agenda
+  (« suite 2/5 »…), les trous restent libres pour d'autres clients. Ces blocs ne sont jamais
+  recalculés tout seuls (ajouter une prestation ne les déplace pas) ; déplacer le RDV, lui, le
+  replace d'un seul tenant à partir de la nouvelle date.
+- **Acompte déjà reçu** (paiement) : le montant (plusieurs acomptes : le total) et le moyen (CB au
+  TPE, virement, espèces, chèque), inscrits au livre des recettes avec ce moyen.
+- **Enregistrer sans envoyer** : le RDV dans l'agenda, rien au client.
+
+## Suivi J+7 : nouvelles, bon d'achat et avis Google (27 novembre 2026)
+
+Une tuile « Suivi J+7 » sur l'accueil, à côté des devis, et la page `/atelier/suivi` : chaque
+rendez-vous honoré y arrive une semaine après (jusqu'à un mois en arrière), avec un e-mail préparé.
+
+- **Le message** : très chaleureux, à la première personne : la gratitude pour sa venue et sa
+  confiance, si la prestation lui plaît, s'il y a quelque chose qui le chagrine (« on en parle, on
+  reste des humains avant tout, je cherche constamment à m'améliorer »), le bon offert ; vous le
+  relisez et l'ajustez (`**gras**` permis). Objet : « 🎁 Prénom, on vous offre un bon d'achat de 20 € ».
+- **La carte cadeau** : dans l'e-mail, la carte dorée du site à son nom (« Pour Prénom Nom », 20 €,
+  le code) ; « Voir ma carte en 3D » ouvre la carte 3D du site (`/carte-cadeau/voir/?bon=CODE`),
+  à retourner, à imprimer. Une 3D animée ne peut pas tourner dans un e-mail (les messageries
+  bloquent les scripts et les animations) : d'où le visuel dans l'e-mail et la 3D sur le site.
+- **Le bon d'achat** : 20 €, pour le client ou un proche, une seule fois, valable 6 mois, en ligne
+  (avec le code) ou à l'atelier. Un par rendez-vous, créé à l'ouverture (toujours le même ensuite) ;
+  c'est un code du même système que le parrainage (`codes`, origine `bon:<rendez-vous>`), dit
+  « Bon d'achat » quand il est tapé.
+- **L'avis Google** : proposé d'office (« un petit avis serait juste magique pour moi »), sous la
+  carte et à part du bon (il remercie de la visite : Google interdit de récompenser un avis).
+- **« Voir l'e-mail »** montre l'e-mail exact (rien ne part) ; **« Envoyer »** l'envoie ;
+  **« Écarter »** le retire de la liste (à remettre depuis la fiche du rendez-vous).
+- La page liste aussi les suivis envoyés, avec l'état de chaque bon (utilisé, valable, expiré).
+
+L'e-mail automatique « Tout se passe bien ? » d'une semaine après n'est plus envoyé : c'est ce
+suivi, préparé et envoyé par l'atelier, qui le remplace. Le rappel de la veille du rendez-vous,
+lui, part toujours tout seul.
+
 ## Gmail dans l'espace (onglet Devis)
 
 « Connecter Gmail » (onglet Devis) relie le Gmail de l'atelier : les réponses écrites **depuis
