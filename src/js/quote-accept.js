@@ -127,6 +127,13 @@ export function startQuoteAccept(box) {
         if (info.amount) row('Montant', euros(info.amount));
       }
       card.hidden = false;
+      // the quote as a PDF: to keep, to print (a quote written in the space)
+      if (info.number) {
+        const pdf = `${api}/api/devis/pdf?n=${n}&t=${t}`;
+        $('[data-qa-pdf]').href = pdf;
+        $('[data-qa-print]').href = `${pdf}&inline=1`;
+        $('[data-qa-files]').hidden = false;
+      }
       if (info.booked) return done('Rendez-vous réservé', 'Ce devis a déjà son rendez-vous : vous avez reçu la confirmation par e-mail. À bientôt à l’atelier !');
       // « Devis seul »: its appointment already agreed with the workshop
       if (info.seul) return done('Votre devis', `${info.firstName ? `${info.firstName}, voici` : 'Voici'} votre devis. Votre rendez-vous est bien noté de notre côté : à bientôt à l’atelier !`);

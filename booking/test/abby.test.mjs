@@ -408,7 +408,7 @@ test('the quotes through Abby: the preview shows Abby’s PDF (a draft, written 
   const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'paul.devis@example.com'").get().id;
   sql("INSERT INTO requests (client_id, at, services, vehicle, message, status, status_at, token, subject) VALUES (?, ?, 'Vitres teintées', 'Peugeot 308', 'Un devis svp', 'nouveau', ?, 'tokdevis', 'Devis')", cid, Date.now(), Date.now());
   const id = env.ATELIER.db.prepare('SELECT id FROM requests WHERE client_id = ?').get(cid).id;
-  const devis = { vehicle: 'Peugeot 308', plate: 'AB-123-CD', lines: [{ preset: 'vt-full-citadine', label: 'Vitres teintées — Complet', detail: 'Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR\nPartie arrière en 5 %\nPartie avant en 70 %', qty: 1, unit: 270 }], remiseType: 'amount', remise: '20', acompteType: 'percent', acompte: '', minutes: '', accept: true, message: 'Bonjour Paul,\n\nVoici votre devis 😊\n\nBien cordialement,', number: 'D-202611-0099' };
+  const devis = { vehicle: 'Peugeot 308', plate: 'AB-123-CD', lines: [{ preset: 'vt-full-citadine', label: 'Vitres teintées — Complet', detail: 'Pose d’un film NANO Céramique sur les vitres AV (sans le pare-brise) + les vitres AR\nPartie arrière en 5 %\nPartie avant en 70 %', qty: 1, unit: 270 }], remiseType: 'amount', remise: '20', acompteType: 'percent', acompte: '', minutes: '', accept: true, attachPdf: true, message: 'Bonjour Paul,\n\nVoici votre devis 😊\n\nBien cordialement,', number: 'D-202611-0099' };
   await db(env, 'quote/devis-save', { id, devis });
   const before = estimates;
   // the PDF: made in Abby, as a draft

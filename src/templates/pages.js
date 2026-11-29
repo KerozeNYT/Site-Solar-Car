@@ -2424,6 +2424,7 @@ export function quoteAcceptPage(ctx) {
       <noscript><p class="lead">Pour accepter votre devis ici, activez JavaScript ; ou répondez simplement à notre e-mail${b.phone ? `, ou appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}.</p></noscript>
       <div class="booking-done__card" data-qa-card hidden>
         <ul class="booking__items" data-qa-items></ul>
+        <p class="qa-files" data-qa-files hidden><a class="btn btn--ghost btn--sm" data-qa-pdf href="#" download>Télécharger le devis (PDF)</a><a class="btn btn--ghost btn--sm" data-qa-print href="#" target="_blank" rel="noopener">Imprimer</a></p>
         <div class="ctas"><button class="btn btn--primary" type="button" data-qa-book hidden>Choisir mon rendez-vous</button><button class="btn btn--primary" type="button" data-qa-accept hidden>J’accepte ce devis</button></div>
         <p class="qa-alt" data-qa-alt hidden><button class="link-btn" type="button" data-qa-accept-only>Accepter sans réserver maintenant : l’atelier vous appelle pour fixer la date</button></p>
       </div>
@@ -2447,7 +2448,7 @@ export function quoteAcceptPage(ctx) {
           <p class="dim" data-qa-msg role="alert"></p>
         </div>
       </div>
-      <p>Une question ? ${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}${b.phone && b.email ? ' · ' : ''}${b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}</p>
+      <p>Une question, une remarque ? Répondez simplement à notre e-mail : votre message arrive directement à l’atelier. Ou ${b.phone ? `appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}${b.phone && b.email ? ', ou écrivez à ' : ''}${b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}.</p>
     </div>
   </section>`;
   return page(ctx, { title: 'Votre devis', description: 'Accepter votre devis SOLAR CAR 37.', path: '/devis/', noindex: true }, body);

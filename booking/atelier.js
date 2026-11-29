@@ -532,7 +532,7 @@ export async function atelier(req, env, url, now) {
     if (!r || !d?.lines?.length) return back(`/atelier/devis/${Number(dm[1])}/rediger`, { err: 'Ajoutez au moins une prestation.' });
     const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
     const s = devisSums(d);
-    await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false, slots: d.accept !== false ? await proposedSlots(env, d, now) : [], viewUrl: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` });
+    await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: d.attachPdf ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false, slots: d.accept !== false ? await proposedSlots(env, d, now) : [], viewUrl: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` });
     const m = box.CAPTURE[0];
     return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu</b> — rien n’a été envoyé. Le devis PDF est joint à l’e-mail. Fermez cet onglet pour revenir.</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'", 'x-frame-options': 'DENY' } });
   }
@@ -1322,88 +1322,38 @@ function devisRead(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
   const addr = addrRead(g);
-  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: f.has('apres') ? g('apres') !== 'seul' : f.has('accepter') || !f.has('message') ? true : false, slotsOn: !!f.get('creneaux_on'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
+  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: f.has('apres') ? g('apres') !== 'seul' : f.has('accepter') || !f.has('message') ? true : false, slotsOn: !!f.get('creneaux_on'), attachPdf: !!f.get('joindre_pdf'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
 }
-/** the message of a quote, written as the workshop writes to its clients (24 November 2026):
- *  plain sentences, « nous », no bullet points; each service in its own words with its price
- *  (« Pour la pose de film teinté sur l’ensemble de la partie arrière… le tarif est de 280 €. », sans « TTC » : pas de TVA),
- *  the film and its lifetime guarantee, the complete set offered when only the rear is asked, the
- *  time at the workshop, the deposit, then « Bien cordialement » and the signature. The workshop
- *  adjusts it; untouched, it is written again as the lines, the time and the deposit change. */
+/** the message of a quote, in the workshop's words (29 November 2026): gratitude for the request,
+ *  warm and human, never a price — what the quote covers in words, and the button « Voir mon devis
+ *  en ligne » to discover it (to read, download, print); booking from the same page, or the
+ *  appointment already agreed (« Devis seul »); a question: reply to this e-mail. The workshop
+ *  adjusts it; untouched, it is written again as the quote changes. */
 export function devisMessage(r, d) {
   const lines = d.lines || [];
   const cp = carParts(d.vehicle || r.vehicle || '');
   const car = [cp.make, cp.model].filter(Boolean).join(' ');
-  const yours = car ? `votre ${car}${cp.year ? ` de ${cp.year}` : ''}` : 'votre véhicule';
+  const yours = car ? `votre ${car}` : 'votre véhicule';
   const here = d.atelier || r.services === 'Devis rédigé à l’atelier';
   const hello = d.civ && r.last ? `Bonjour ${d.civ} ${r.last},` : `Bonjour ${r.first || ''},`.replace(' ,', ',');
-  const out = [hello, here ? `Merci pour votre confiance et pour cet échange. Comme convenu, voici notre devis pour ${yours}.` : `Merci pour votre message et votre demande concernant ${yours}.`];
-  const cat = Object.fromEntries(catalog().map((x) => [x.id, x]));
-  const ttc = (n) => eur(n);
-  const tarif = (l) => {
-    const qty = Math.round((Number(l.qty) || 1) * 100) / 100;
-    const total = Math.round(qty * (Number(l.unit) || 0) * 100) / 100;
-    if (!(total > 0)) return 'le tarif est indiqué sur le devis';
-    return `le tarif est de ${ttc(total)}${qty !== 1 ? ` (${String(qty).replace('.', ',')} × ${eur(l.unit)})` : ''}`;
-  };
-  let tint = false;
-  let front = false;
-  let rearOf = '';
-  const head = out;
-  const others = [];
-  for (const l of lines) {
-    const out = /^(vt-|pb-)/.test(l.preset || '') || (!l.preset && /^Vitres teintées — /.test(l.label)) ? head : others;
-    // (a window line written by hand, its car unknown: read from its label)
-    const byLabel = !l.preset && tintFormulas.find((f) => String(l.label).toLowerCase() === `vitres teintées — ${f.label.toLowerCase()}`);
-    const id = l.preset || (byLabel ? `vt-${byLabel.id}-` : '');
-    const m = id.match(/^vt-(rear|full|front-quarters|front)-(.*)$/);
-    if (m) {
-      tint = true;
-      if (m[1] === 'rear') rearOf = m[2];
-      else front = true;
-      const what = { rear: 'l’ensemble de la partie arrière, comprenant les vitres des portes arrière, les custodes ainsi que la lunette arrière', full: 'toutes les vitres latérales et la lunette arrière (forfait complet hors pare-brise)', front: 'les deux vitres avant', 'front-quarters': 'les deux vitres avant et les deux custodes' }[m[1]];
-      out.push(`Pour la pose de film teinté sur ${what}, ${tarif(l)}${m[1] === 'rear' ? '' : ', avec une teinte conforme à la réglementation en vigueur à l’avant'}.`);
-    } else if (id.startsWith('pb-')) {
-      tint = true;
-      front = true;
-      out.push(`Pour le pare-brise, nous posons un film ${String(l.label).replace(/^Pare-brise — /, '').toLowerCase()}, qui coupe une bonne partie de la chaleur et des UV sans gêner la visibilité ; ${tarif(l)}.`);
-    } else if (id.startsWith('feux-')) {
-      const where = { rear: 'les feux arrière', front: 'les feux avant', both: 'les feux avant et arrière' }[id.slice(5)] || 'les feux';
-      out.push(`Pour ${where}, nous posons un film fumé découpé à la forme exacte de chaque optique, pour un rendu net et soigné ; ${tarif(l)}.`);
-    } else if (id === 'x-phares' || id === 'x-phares-ceramique') {
-      out.push(`Pour la rénovation de vos phares, nous les polissons pour retirer le jaunissement, puis nous les protégeons${id === 'x-phares-ceramique' ? ' avec un traitement céramique, pour qu’ils restent clairs bien plus longtemps' : ' contre les UV'} ; ${tarif(l)}. Ils retrouvent leur transparence, et vous gagnez en visibilité la nuit.`);
-    } else if (id === 'x-covering') {
-      out.push(`Pour le covering, ${tarif(l)}. Le film protège la peinture d’origine et se retire proprement, le jour où vous le souhaitez.`);
-    } else if (id === 'x-dechromage') {
-      out.push(`Pour le déchromage, ${tarif(l)} : les éléments chromés sont recouverts d’un film, en noir brillant ou mat selon votre goût.`);
-    } else if (id.startsWith('x-detailing-')) {
-      out.push(`Pour le detailing (formule ${String(l.label).replace(/^Detailing — /, '')}), ${tarif(l)}. Tout est fait à la main, avec des produits de qualité.`);
-    } else if (id === 'x-ciel') {
-      out.push(`Pour le ciel étoilé, chaque fibre est posée à la main, pour un effet magique le soir ; ${tarif(l)}.`);
-    } else {
-      out.push(`Pour la prestation « ${l.label} »${l.detail ? ` (${l.detail})` : ''}, ${tarif(l)}.`);
-    }
-  }
-  const s = lines.length ? devisSums(d) : null;
-  if (tint) {
-    out.push(`Nous travaillons avec un film nano-céramique haut de gamme, offrant une excellente protection contre les UV et la chaleur, avec plusieurs niveaux de teinte disponibles selon le rendu souhaité. Nous vous conseillons volontiers, mais le choix de la teinte vous revient${front ? ' ; à l’avant, la loi impose simplement de laisser passer au moins 70 % de la lumière' : ''}.`);
-    const full = rearOf && !front ? cat[`vt-full-${rearOf}`] : null;
-    if (full && !lines.some((l) => /^vt-full-/.test(l.preset || ''))) out.push(`Si vous souhaitez également faire teinter les vitres avant, le forfait complet hors pare-brise est proposé à ${ttc(full.unit)}, avec une teinte conforme à la réglementation en vigueur à l’avant.`);
-    out.push('Nos films sont garantis à vie.');
-  }
-  out.push(...others);
-  if (s && s.total > 0 && (lines.length > 1 || s.off)) out.push(`Soit un total de ${ttc(s.total)}${s.off ? `, remise de ${eur(s.off)} comprise` : ''}.`);
-  const minutes = devisMinutes(d);
-  if (minutes) out.push(stayText(minutes));
-  const pct = s?.depositPct ?? (d.acompteType !== 'amount' && numOf(d.acompte) > 0 ? numOf(d.acompte) : Math.round(R.depositRate * 100));
-  // (no price yet: the deposit said as a percentage, never « 0 € »)
-  const dep = s && s.total > 0 && s.deposit > 0 ? (s.depositPct != null ? `de ${String(s.depositPct).replace('.', ',')} % (${eur(s.deposit)})` : `de ${eur(s.deposit)}`) : `de ${String(pct).replace('.', ',')} %`;
-  out.push(
-    d.accept !== false
-      ? `Le devis est joint à ce message, il est valable un mois. Pour réserver, il vous suffit de choisir votre créneau en ligne grâce aux boutons ci-dessous : un acompte ${dep} est demandé à la réservation, le solde se règle à l’atelier le jour du rendez-vous. En cas d’empêchement, prévenez-nous au moins ${R.moveHours} h à l’avance : votre acompte est conservé pour une nouvelle date.`
-      : 'Comme convenu, voici le devis joint à ce message, pour que vous l’ayez. Votre rendez-vous est bien noté de notre côté.'
-  );
-  out.push('Nous restons à votre disposition pour toute information complémentaire ou pour convenir d’un rendez-vous.');
+  // (29 November 2026: never a price in the words — the client discovers the quote on its page,
+  // from « Voir mon devis en ligne »; what it covers, in words)
+  const what = lines
+    .map((l) => {
+      const [name, part] = String(l.label || '').split(' — ');
+      return part ? `${name.toLowerCase()} (${part.toLowerCase()})` : name.charAt(0).toLowerCase() + name.slice(1);
+    })
+    .filter(Boolean);
+  const said = what.length > 1 ? `${what.slice(0, -1).join(', ')} et ${what.at(-1)}` : what[0] || '';
+  const tint = lines.some((l) => /^(vt-|pb-)/.test(l.preset || '') || /^Vitres teintées|^Pare-brise/.test(l.label || ''));
+  const out = [
+    hello,
+    here ? 'Merci beaucoup pour votre confiance et pour notre échange : ça nous a fait vraiment plaisir.' : `Merci beaucoup pour votre demande concernant ${yours}, et pour la confiance que vous nous accordez : ça nous fait vraiment plaisir.`,
+    `Nous avons préparé votre devis avec soin${said ? `, pour ${said.replace(/^(vitres|feux)/, 'les $1')}` : ''}. Pour le découvrir, il vous suffit de toucher le bouton **« Voir mon devis en ligne »** juste en dessous : vous pourrez le consulter tranquillement, le télécharger et l’imprimer.`,
+  ];
+  if (tint) out.push('Nos films nano-céramique sont garantis à vie, et nous vous conseillerons volontiers sur la teinte.');
+  out.push(d.accept !== false ? 'S’il vous convient, vous pourrez choisir votre rendez-vous directement dans notre agenda, depuis la même page.' : 'Votre rendez-vous est bien noté de notre côté : nous avons hâte de nous occuper de votre véhicule.');
+  out.push('Et si vous avez la moindre question, ou envie d’ajuster quelque chose, répondez simplement à cet e-mail : nous en parlerons avec plaisir 😊');
   out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
   return out.join('\n\n');
 }
@@ -1467,7 +1417,7 @@ export function devisFacts(r, d, messages = []) {
     if (front) notes.add(`À l’avant (vitres avant${lines.some((l) => /^pb-/.test(l.preset || '')) ? ', pare-brise' : ''}) : la loi impose de laisser passer au moins ${glazing.frontMin} % de la lumière, vitre et film compris. Ne promets pas qu’une teinte est conforme.`);
     notes.add('Films garantis à vie : film et pose.');
     const full = rearOf && !front ? cat[`vt-full-${rearOf}`] : null;
-    if (full && !lines.some((l) => /^vt-full-/.test(l.preset || ''))) notes.add(`Option à proposer en une phrase : les vitres avant en plus, soit le forfait complet hors pare-brise, à ${eur(full.unit)} au total au lieu du forfait arrière.`);
+    if (full && !lines.some((l) => /^vt-full-/.test(l.preset || ''))) notes.add('Option à proposer en une phrase, sans prix : les vitres avant en plus (le forfait complet hors pare-brise), avec une teinte conforme à la réglementation à l’avant.');
   }
   const minutes = devisMinutes(d);
   // how they know us, as ticked on the form; « Déjà client » only when the file says so
@@ -1485,10 +1435,9 @@ export function devisFacts(r, d, messages = []) {
     // « Devis seul » (28 November 2026): accepted, its appointment agreed: the quote sent for the record
     ...(d.accept === false ? { situation: 'Le client a déjà accepté ce devis et son rendez-vous est déjà fixé avec lui : ce message accompagne simplement le devis, pour qu’il l’ait. Pas de bouton ni de réservation en ligne.' } : {}),
     devis: {
-      lignes: said,
-      ...(s?.off ? { remise: eur(s.off), total_avant_remise: eur(s.gross) } : {}),
-      ...(s && s.total > 0 ? { total: eur(s.total) } : {}),
-      ...(s && s.total > 0 && s.deposit > 0 ? { acompte_a_la_reservation: s.depositPct != null ? `${String(s.depositPct).replace('.', ',')} %, soit ${eur(s.deposit)}` : eur(s.deposit), solde_a_l_atelier: eur(Math.round((s.total - s.deposit) * 100) / 100) } : {}),
+      // (29 November 2026: no price, no amount, no deposit figure — the client discovers them on the page)
+      lignes: said.map(({ prix, prix_unitaire, ...x }) => x),
+      ...(s?.off ? { remise: 'oui (son montant est sur le devis)' } : {}),
       ...(minutes ? { temps_a_l_atelier: stayText(minutes) } : {}),
       validite: 'un mois',
       bouton_de_reservation: d.accept !== false,
@@ -1540,13 +1489,12 @@ export function relanceMessage(r, d, now = Date.now()) {
   const yours = car ? `votre ${car}` : 'votre véhicule';
   const hello = d?.civ && r.last ? `Bonjour ${d.civ} ${r.last},` : `Bonjour ${r.first || ''},`.replace(' ,', ',');
   const written = !!d?.lines?.length;
-  const total = written ? devisSums(d).total : Number(r.amount) || 0;
   const what = written ? d.lines.map((l) => String(l.label).replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase())).join(', ') : String(r.services || '').toLowerCase();
   const sent = d?.sent || r.status_at || now;
   // (29 November 2026: only to take the temperature — no « J'accepte », nothing about booking)
   return [
     hello,
-    `Nous revenons vers vous au sujet de notre devis du ${dateLong(sent)} pour ${yours}${what ? ` (${what}${total > 0 ? `, ${eur(total)}` : ''})` : ''}. Avez-vous pu y réfléchir ? Le projet est-il toujours d’actualité pour vous ?`,
+    `Nous revenons vers vous au sujet de notre devis du ${dateLong(sent)} pour ${yours}${what ? ` (${what})` : ''}. Avez-vous pu y réfléchir ? Le projet est-il toujours d’actualité pour vous ?`,
     `Si vous avez la moindre question, ou si vous souhaitez adapter quelque chose, n’hésitez pas à nous le dire : nous en parlons volontiers.${written ? ' Le devis est à nouveau joint à ce message.' : ''}`,
     `Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`,
   ].join('\n\n');
@@ -1700,6 +1648,24 @@ async function devisFile(r, d, now) {
   );
 }
 
+/** the quote sent, as the client downloads or prints it from its page (29 November 2026): Abby's PDF
+ *  when it was numbered there, else the space's; null when the link is wrong or nothing was sent */
+export async function sentQuotePdf(env, n, t) {
+  const { quote: r } = await db(env, 'quote/get', { id: Number(n) || 0 });
+  if (!r?.token || String(t || '') !== r.token) return null;
+  let d = jsonOf(r.devis, null);
+  // (a new quote being written: the one sent before stays the client's)
+  if (d && !d.sent && d.prev?.sent) d = { ...d, ...d.prev };
+  if (!d?.sent || !d.lines?.length) return null;
+  const keyed = await withKeys(env);
+  if (d.abby?.number && keyed.ABBY_API_KEY) {
+    const bytes = await abbyPdf(keyed, d.abby.id).catch(() => null);
+    if (bytes) return { bytes, number: d.abby.number };
+  }
+  const pdf = await devisFile(r, d, d.sent);
+  return { bytes: pdf.bytes, number: d.number || devisNumber(r, d.sent) };
+}
+
 /** the quote's PDF (27 November 2026): made in Abby when it is connected, its layout and, once it
  *  leaves (final), its number for good; else the space's own. The quote in Abby is kept on the
  *  quote (d.abby { id, key, number }): written again while a draft when its content changed, a new
@@ -1791,7 +1757,7 @@ async function devisPreview(env, url, id, now) {
         ? `<p class="mailprev__lbl">Nos prochaines disponibilités</p>${slots.map((x) => `<p style="margin:0 0 8px"><span class="mailprev__btn mailprev__btn--slot">${esc(slotText(x))}</span></p>`).join('')}<p class="dim" style="margin:12px 0 6px">Un autre jour vous arrange mieux ?</p><p><span class="mailprev__btn mailprev__btn--ghost">Choisir mon créneau dans l’agenda</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p><p class="hint" style="margin:8px 0 0"><a href="/atelier/devis/${id}/rediger#d-slots">Changer les créneaux proposés</a></p>`
         : '<p><span class="mailprev__btn">J’accepte et je choisis mon créneau</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p>';
   const mail = r.email
-    ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${String(d.message || '').split(/\n{2,}/).map((p) => `<p>${rich(p, [r.vehicle, d.vehicle])}</p>`).join('')}<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p><p><span class="mailprev__btn mailprev__btn--ghost">Voir mon devis en ligne</span></p>${buttons}</div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${r.id}/apercu-email" target="_blank" rel="noopener">${ico('mail')} Voir l’e-mail exact</a></p></section>`
+    ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${String(d.message || '').split(/\n{2,}/).map((p) => `<p>${rich(p, [r.vehicle, d.vehicle])}</p>`).join('')}<p><span class="mailprev__btn">Voir mon devis en ligne</span></p>${d.attachPdf ? `<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p>` : ''}${buttons}</div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${r.id}/apercu-email" target="_blank" rel="noopener">${ico('mail')} Voir l’e-mail exact</a></p></section>`
     : `<p class="msg msg--warn">Ce client n’a pas d’adresse e-mail : imprimez le PDF, ou ajoutez son e-mail sur sa fiche.</p>`;
   // the shades of a window tint left to fill (« … % »): said before it leaves
   const unset = d.lines.filter((l) => /…\s?%/.test(l.detail || ''));
@@ -1967,6 +1933,7 @@ ${r.email ? `<section class="card dslots${d.slotsOn ? '' : ' is-closed'}" id="d-
 <div class="msghead"><label for="d-msg">Message (le devis PDF est joint)</label><button name="action" value="message" class="ghost small">${ico('send')} Rédiger le message pour moi</button></div>
 <div class="dmsgbox"><textarea id="d-msg" name="message" style="min-height:320px" data-dmsg="/atelier/devis/${r.id}/message"${draftOn(env) ? ` data-dai data-dwho="${esc(r.first || 'le client')}"` : ''}${pending ? ' data-dpending' : ''}>${esc(d.message)}</textarea><p class="dmsgst" data-dmsgst role="status" aria-live="polite"${pending ? '' : ' hidden'}>${pending ? `✍️ Rédaction du message pour ${esc(r.first || 'le client')}…` : ''}</p></div><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}"><input type="hidden" name="msg_ai" value="${esc(d.msgAi || '')}">
 <p class="hint" style="margin:-6px 0 12px">${draftOn(env) ? `Écrit pour ${esc(r.first || 'le client')}, d’après sa demande et le devis : les points importants en gras (**comme ceci**), un smiley. Tant que vous n’y touchez pas, il se réécrit quand les prestations changent. Relisez, ajustez.` : 'Écrit à partir des prestations, du temps de travail et de l’acompte : tant que vous n’y touchez pas, il suit vos changements. Relisez, ajustez. Les mots entre **deux étoiles** partent en gras.'}</p>
+<div class="checks" style="margin:0 0 6px"><label><input type="checkbox" name="joindre_pdf" value="1"${d.attachPdf ? ' checked' : ''}> Joindre aussi le PDF à l’e-mail</label></div><p class="hint" style="margin:-4px 0 12px">Sans pièce jointe, ${esc(r.first || 'le client')} découvre son devis en touchant « Voir mon devis en ligne » (vous êtes prévenu quand il l’ouvre) ; il peut l’y télécharger et l’imprimer.</p>
 <p class="seg__q">Avec le devis</p><div class="seg seg--2 dmode" role="radiogroup" aria-label="Avec le devis">${[['reserver', 'Il réserve en ligne', '« J’accepte et je choisis mon créneau », l’acompte en ligne (ou « rappelez-moi »)'], ['seul', 'Devis seul', 'déjà accepté, RDV fixé : aucun bouton, le devis passe en « Validé »']].map(([id, label, hint]) => `<label><input type="radio" name="apres" value="${id}"${(d.accept === false ? 'seul' : 'reserver') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div class="btns dsend">${r.email ? `<button name="action" value="envoyer" data-confirm="${esc(`Envoyer le devis à ${r.first || who} (${r.email}) ?`)}">${ico('send')} Envoyer le devis à ${esc(r.first || 'le client')}</button>` : ''}<button name="action" value="apercu"${r.email ? ' class="ghost"' : ''}>${ico('search')} ${r.email ? 'Voir avant l’envoi' : 'Voir le devis'}</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} PDF</button></div>
 <p class="hint">${r.email ? `« Envoyer » part tout de suite (le devis PDF joint, les boutons « J’accepte ») ; « Voir avant l’envoi » montre d’abord le devis et l’e-mail tels que ${esc(r.first || 'le client')} les recevra.` : 'Ce client n’a pas d’e-mail : voyez le devis, puis le PDF pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
@@ -2050,7 +2017,8 @@ async function devisPost(req, env, id, now) {
     fd.set('voir', '1');
     const slots = d.accept ? await proposedSlots(env, d, now) : [];
     if (slots.length) fd.set('creneaux', JSON.stringify(slots));
-    fd.set('fichiers', new File([pdf.bytes], `Devis ${d.number} - ${B.name}.pdf`, { type: 'application/pdf' }));
+    // (the PDF attached only when asked for: else the client discovers the quote on its page)
+    if (d.attachPdf) fd.set('fichiers', new File([pdf.bytes], `Devis ${d.number} - ${B.name}.pdf`, { type: 'application/pdf' }));
     const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'x-request': String(id), 'x-now': String(now) }, body: fd });
     const out = res.ok ? await res.json() : { ok: false, error: 'Erreur du serveur : réessayez.' };
     if (!out.ok) {

@@ -126,9 +126,11 @@ test('what Claude writes from: the client’s words, the price of each line, the
   assert.equal(f.vehicule, 'Audi A4 break B9.4 de 2020');
   assert.match(f.demande.message_du_client, /différentes teintes disponibles/);
   assert.equal(f.demande.moment_souhaite, 'Après-midi (13 h – 17 h)');
-  assert.equal(f.devis.lignes[0].prix.replace(/\s/g, ' '), '330 €');
+  // (29 November 2026: never a price for Claude — the client discovers it on the quote's page)
+  assert.equal(f.devis.lignes[0].prix, undefined);
+  assert.doesNotMatch(JSON.stringify(f.devis), /€/);
   assert.match(f.devis.lignes[0].ce_que_c_est, /toutes les vitres latérales et la lunette arrière/);
-  assert.match(f.devis.acompte_a_la_reservation.replace(/\s/g, ' '), /^30 %, soit 99 €$/);
+  assert.equal(f.devis.acompte_a_la_reservation, undefined);
   assert.match(f.devis.temps_a_l_atelier, /2 h/);
   assert.equal(f.devis.bouton_de_reservation, true);
   const notes = f.a_savoir.join('\n');
@@ -138,7 +140,8 @@ test('what Claude writes from: the client’s words, the price of each line, the
   assert.match(notes, /garantis à vie/);
   // the rear only: the complete set offered as an option, at its price
   const rear = devisFacts(r, { ...d, lines: [{ ...g.lines[0], preset: 'vt-rear-break', label: 'Vitres teintées — Arrière', unit: 280 }] }, []);
-  assert.match(rear.a_savoir.join('\n'), /forfait complet hors pare-brise, à 330/);
+  assert.match(rear.a_savoir.join('\n'), /sans prix : les vitres avant en plus \(le forfait complet hors pare-brise\)/);
+  assert.doesNotMatch(rear.a_savoir.join('\n'), /€/);
   // the figures: the same quote, the same key; a price changed, another
   assert.equal(devisKey(d), devisKey({ ...d, lines: g.lines.map((l) => ({ ...l, qty: '1', minutes: 0 })) }));
   assert.notEqual(devisKey(d), devisKey({ ...d, lines: [{ ...g.lines[0], unit: 350 }] }));
@@ -189,7 +192,7 @@ test('a request from the site: its message written for the client meanwhile, in 
   j = await (await go(`/atelier/devis/${q.id}/message`, { method: 'POST', form: formOf(p, { l_unit: ['360', '', ...Array(28).fill('')] }) })).json();
   assert.equal(calls.length, 2);
   assert.equal(calls[1].body.output_config.effort, 'low');
-  assert.match(calls[1].body.messages[0].content, /"prix": "360\s€"/);
+  assert.doesNotMatch(calls[1].body.messages[0].content, /"prix"|360/);
   assert.match(j.message, /\(n°2\)/);
   assert.notEqual(j.ai, '');
 
@@ -223,7 +226,7 @@ test('without the key, refused or failing: the message written from the lines; o
   const q = await ask({ firstName: 'Sarah', lastName: 'Panne', email: 'sarah.panne@example.com', phone: '0659920002' }, ctx);
   await Promise.all(waits);
   let p = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
-  assert.match(textarea(p), /^Bonjour Sarah,\n\nMerci pour votre message et votre demande concernant votre Audi A4 break/);
+  assert.match(textarea(p), /^Bonjour Sarah,\n\nMerci beaucoup pour votre demande concernant votre Audi A4 break, et pour la confiance que vous nous accordez/);
   assert.match(p, /data-dpending/);
   assert.match(p, /✍️ Rédaction du message pour Sarah…/);
   let j = await (await go(`/atelier/devis/${q.id}/message`, { method: 'POST', form: formOf(p) })).json();
@@ -255,7 +258,7 @@ test('without the key, refused or failing: the message written from the lines; o
     const q2 = await ask({ firstName: 'Paul', lastName: 'Sanscle', email: 'paul.sanscle@example.com', phone: '0659920003' });
     p = await (await go(`/atelier/devis/${q2.id}/rediger`)).text();
     assert.doesNotMatch(p, /data-dai|data-dpending/);
-    assert.match(textarea(p), /^Bonjour Paul,\n\nMerci pour votre message/);
+    assert.match(textarea(p), /^Bonjour Paul,\n\nMerci beaucoup pour votre demande/);
   } finally {
     env.ANTHROPIC_API_KEY = key;
   }

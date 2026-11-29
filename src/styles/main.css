@@ -6400,6 +6400,13 @@ button.cal__day.is-on {
   margin: 14px 0 0;
   font-size: 0.92rem;
 }
+/* the quote as a PDF: to download, to print (29 November 2026) */
+.qa-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
 .qa-slots h2 {
   margin: 0 0 6px;
   font-size: 1.25rem;
