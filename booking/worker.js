@@ -1175,12 +1175,23 @@ async function quoteRequest(req, env, now, ctx) {
 }
 
 /** GET /api/devis?n=&t=: the quote a link of an e-mail is about (number, vehicle, amount, status) */
-async function quotePublic(req, env, url) {
+async function quotePublic(req, env, url, now = Date.now()) {
   const h = cors(req, env);
   if (!env.ATELIER) return json({ ok: false, error: 'Indisponible.' }, 503, h);
   const r = await db(env, 'quote/public', { n: Number(url.searchParams.get('n')) || 0, t: url.searchParams.get('t') || '' });
+  // « Vu par le client » (29 November 2026): the page opened by the client (never the workshop's own
+  // copy of the e-mail, « atelier=1 », nor a robot checking links), the workshop told
+  const ua = req.headers.get('user-agent') || '';
+  if (r.ok && url.searchParams.get('atelier') !== '1' && h['access-control-allow-origin'] && ua && !BOTS.test(ua)) {
+    const v = await db(env, 'quote/view', { n: r.n, device: deviceOf(ua), now }).catch(() => null);
+    if (v?.tell) await notify(env, { title: `👀 ${[v.first, v.last].filter(Boolean).join(' ') || 'Un client'} regarde son devis`, body: `${[v.vehicle, v.services].filter(Boolean).join(' · ')} — c’est le moment d’appeler.`, url: `/atelier/devis/${v.n}`, tag: `vu-${v.n}` }, now).catch(() => {});
+  }
   return json(r, r.ok ? 200 : 404, h);
 }
+/** link checkers, previews and robots: never « vu » */
+const BOTS = /bot|crawl|spider|slurp|preview|scan|headless|python|curl|wget|java\/|okhttp|go-http|facebookexternalhit|whatsapp|telegram|discord|skype|outlook|microsoft office|safelinks|proofpoint|mimecast|barracuda|lighthouse/i;
+/** the device, in a word: « iPhone », « Android », « Mac », « ordinateur Windows »… */
+const deviceOf = (ua) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'ordinateur Windows' : /Linux|CrOS/.test(ua) ? 'ordinateur' : '');
 
 /** GET /api/devis/creneaux?n=&t=&from=&days=: the free slots for a quote written and sent (its
  *  length), `days` days from `from` (28 by default; the page asks for one month at a time) */
@@ -1770,7 +1781,7 @@ export default {
       if (req.method === 'POST' && url.pathname === '/api/premium/connexion') return await premiumSignIn(req, env, now);
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/api/premium/offres') return await premiumNews(req, env, url, now);
       // the client accepts a quote (www.solarcar37.fr/devis/): what it is, then « J'accepte »
-      if (url.pathname === '/api/devis' && req.method === 'GET') return await quotePublic(req, env, url);
+      if (url.pathname === '/api/devis' && req.method === 'GET') return await quotePublic(req, env, url, now);
       if (url.pathname === '/api/paiement/merci' && req.method === 'GET')
         return new Response(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Merci — ${B.name}</title><body style="margin:0;background:#07080a;color:#f3f0ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px"><main style="max-width:460px;text-align:center"><p style="font-size:44px;margin:0">✓</p><h1 style="font-size:24px;margin:8px 0 12px">Merci, votre acompte est bien reçu</h1><p style="color:#c7c3ba;line-height:1.55;margin:0 0 20px">Le reçu Stripe arrive par e-mail. À bientôt à l’atelier ${B.name} !</p><a href="${String(env.SITE_URL || B.siteUrl)}" style="display:inline-block;background:#e3c27a;color:#0a0a0b;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Retour au site</a></main></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
       if (url.pathname === '/api/devis/accepter' && req.method === 'POST') return await quoteAccept(req, env, now);

@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 29 novembre 2026 — Vu par le client, relances sans bouton
+
+- Chaque devis : « Voir mon devis en ligne » ; quand le client l'ouvre, une notification, une note dans la discussion, le badge « 👀 Vu » et le filtre « Vus, sans réponse ». Votre copie Gmail ne compte pas ; pas de pixel de suivi dans l'e-mail (CNIL).
+- Relances de devis : seulement prendre la température, sans « J'accepte » ni bouton de réservation.
+- Nouveau RDV : la carte Premium du client appliquée ou non, au choix, pour ce RDV.
+
 ## 28 novembre 2026 — Quatre chemins par demande, devis seul, gros chantiers en blocs
 
 - Chaque demande : « Juste un message », « Devis seul », « Devis + son créneau », « RDV + lien d'acompte ».

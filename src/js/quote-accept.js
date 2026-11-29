@@ -92,7 +92,8 @@ export function startQuoteAccept(box) {
     }
   };
 
-  fetch(`${api}/api/devis?n=${n}&t=${t}`)
+  // (the workshop's own copy of the e-mail: « atelier=1 », never counted as the client's visit)
+  fetch(`${api}/api/devis?n=${n}&t=${t}${q.get('atelier') === '1' ? '&atelier=1' : ''}`)
     .then((r) => r.json())
     .then((info) => {
       if (!info.ok) return invalid();
@@ -127,6 +128,8 @@ export function startQuoteAccept(box) {
       }
       card.hidden = false;
       if (info.booked) return done('Rendez-vous réservé', 'Ce devis a déjà son rendez-vous : vous avez reçu la confirmation par e-mail. À bientôt à l’atelier !');
+      // « Devis seul »: its appointment already agreed with the workshop
+      if (info.seul) return done('Votre devis', `${info.firstName ? `${info.firstName}, voici` : 'Voici'} votre devis. Votre rendez-vous est bien noté de notre côté : à bientôt à l’atelier !`);
       if (info.status === 'valide' && !info.bookable) return done('Devis accepté', 'Ce devis est déjà accepté : nous vous appelons pour fixer la date du rendez-vous.');
       const hello = info.firstName ? `${info.firstName}, ce` : 'Ce';
       // written in the space: booked here, the deposit paid online

@@ -294,6 +294,23 @@ et paie l'acompte, le rendez-vous est réservé. Pris entre-temps : la page le d
 calendrier. La discussion note les créneaux proposés. La relance (J+7) propose les prochains
 créneaux libres du moment.
 
+## Vu par le client (29 novembre 2026)
+
+Chaque e-mail de devis porte un bouton « Voir mon devis en ligne » (la page du devis sur le site).
+Quand le client l'ouvre (ou touche un autre bouton du devis) :
+
+- une notification « 👀 Prénom Nom regarde son devis — c'est le moment d'appeler » ;
+- une note dans la discussion « 👀 Devis consulté en ligne par … (iPhone) », une fois depuis votre
+  dernier message (ou 12 h plus tard) ;
+- « Devis consulté : 3 fois · dernière fois il y a 2 h (iPhone) » à côté de la discussion ;
+- dans la liste des devis, le badge « 👀 Vu », et le filtre « Vus, sans réponse » : vus depuis
+  votre dernier message, sans réponse du client (aussi rappelé sur l'accueil).
+
+Ne compte jamais : votre propre copie de l'e-mail (envoyée à part, ses liens marqués
+« atelier=1 »), ni les robots qui vérifient les liens. L'ouverture de l'e-mail lui-même n'est pas
+suivie (pas d'image invisible : la CNIL demande le consentement du client pour ce suivi).
+Un « devis seul » ouvert en ligne ne propose pas de rendez-vous.
+
 ## Une demande : quatre chemins, et les gros chantiers (28 novembre 2026)
 
 Sur chaque demande sans devis envoyé, quatre boutons :

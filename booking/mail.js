@@ -590,7 +590,19 @@ export function slotText(s) {
 export const slotLink = (acceptUrl, s) => `${acceptUrl}&choix=1&creneau=${s.date}T${s.time}`;
 
 export async function sendToClient(env, r, x) {
+  // the workshop's copy apart when the e-mail has the quote's links (« Vu par le client », 29
+  // November 2026): its links marked « atelier=1 », never counted as the client's visit
+  if ((x.acceptUrl || x.viewUrl) && x.bcc?.length && !x.copyTo) {
+    const out = await sendToClient(env, r, { ...x, bcc: undefined });
+    const mark = (u) => (u ? `${u}&atelier=1` : u);
+    await sendToClient(env, r, { ...x, bcc: undefined, copyTo: x.bcc, acceptUrl: mark(x.acceptUrl), viewUrl: mark(x.viewUrl) }).catch((err) => console.error('[mail] copie atelier', err.message));
+    return out;
+  }
   const files = x.files || [];
+  // « Voir mon devis en ligne »: the quote's page (the workshop told when the client opens it)
+  const view = x.viewUrl
+    ? `<p style="margin:4px 0 18px"><a href="${esc(x.viewUrl)}" style="display:inline-block;border:1px solid #9a7a2c;color:#9a7a2c;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">Voir mon devis en ligne</a></p>`
+    : '';
   const amount = Number(r.amount) > 0 ? money(Number(r.amount)) : '';
   // the next free slots, proposed by the workshop (27 November 2026): one touch, the deposit, booked
   const slots = x.acceptUrl && x.bookable ? (x.slots || []).filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s?.date || '') && /^\d{2}:\d{2}$/.test(s?.time || '')).slice(0, 4) : [];
@@ -612,18 +624,18 @@ ${slots.map((s) => `<a href="${esc(slotLink(x.acceptUrl, s))}" style="display:bl
   const recap = `${dateFr(r.at)} : ${[r.vehicle, r.services].filter(Boolean).join(' · ')}`;
   return send(env, {
     from: `${B.name} <${B.email}>`,
-    to: [r.email],
+    to: x.copyTo || [r.email],
     ...(x.bcc?.length ? { bcc: x.bcc } : {}),
     reply_to: relayAddress(env) ? named(B.name, relayAddress(env)) : B.email,
-    subject: `Re: ${clientSubject(r)}`,
+    subject: `${x.copyTo ? `[Copie · ${r.email}] ` : ''}Re: ${clientSubject(r)}`,
     ...(threadHeaders(x.refs) ? { headers: threadHeaders(x.refs) } : {}),
     html: shell(
       'Votre demande de devis',
-      `${paragraphs(x.text, [r.vehicle, devisOf(r)?.vehicle])}${files.length ? `<p style="margin:0 0 14px;font-size:13px;color:#6b6b6b">${esc(filesLine(files))}</p>` : ''}${accept}
+      `${paragraphs(x.text, [r.vehicle, devisOf(r)?.vehicle])}${files.length ? `<p style="margin:0 0 14px;font-size:13px;color:#6b6b6b">${esc(filesLine(files))}</p>` : ''}${view}${accept}
 <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#6b6b6b">Une question ? Répondez simplement à cet e-mail, ou appelez le <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${esc(B.phone)}</a>.</p>
 <p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #eee;font-size:12px;line-height:1.5;color:#8a8a8a">Votre demande du ${esc(recap)}</p>`
     ),
-    text: `${unstar(x.text)}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.acceptUrl ? (slots.length ? `Ce devis vous convient ? Nos prochaines disponibilités (le lien choisit le créneau, l’acompte se règle en ligne) :\n${slots.map((s) => `- ${slotText(s)} : ${slotLink(x.acceptUrl, s)}`).join('\n')}\nChoisir mon créneau dans l’agenda : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : x.bookable ? `Ce devis vous convient ? Choisissez votre créneau et réglez l’acompte en ligne : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
+    text: `${unstar(x.text)}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.viewUrl ? `Voir votre devis en ligne : ${x.viewUrl}\n\n` : ''}${x.acceptUrl ? (slots.length ? `Ce devis vous convient ? Nos prochaines disponibilités (le lien choisit le créneau, l’acompte se règle en ligne) :\n${slots.map((s) => `- ${slotText(s)} : ${slotLink(x.acceptUrl, s)}`).join('\n')}\nChoisir mon créneau dans l’agenda : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : x.bookable ? `Ce devis vous convient ? Choisissez votre créneau et réglez l’acompte en ligne : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
     attachments: files.map((f) => ({ filename: f.filename, content: f.content })),
   });
 }

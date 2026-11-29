@@ -532,7 +532,7 @@ export async function atelier(req, env, url, now) {
     if (!r || !d?.lines?.length) return back(`/atelier/devis/${Number(dm[1])}/rediger`, { err: 'Ajoutez au moins une prestation.' });
     const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
     const s = devisSums(d);
-    await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false, slots: d.accept !== false ? await proposedSlots(env, d, now) : [] });
+    await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false, slots: d.accept !== false ? await proposedSlots(env, d, now) : [], viewUrl: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` });
     const m = box.CAPTURE[0];
     return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu</b> — rien n’a été envoyé. Le devis PDF est joint à l’e-mail. Fermez cet onglet pour revenir.</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'", 'x-frame-options': 'DENY' } });
   }
@@ -906,7 +906,7 @@ export async function atelier(req, env, url, now) {
 // ---------------------------------------------------------------- Devis (the quote discussions)
 const STATUS_TAG = { nouveau: 'tag--new', envoye: 'tag--gold', reponse: 'tag--reply', lien: 'tag--link', valide: 'tag--ok', sans_suite: 'tag--off' };
 /** the colour of each status (booking/atelier-look.js) */
-const STATUS_C = { nouveau: 'var(--blue)', envoye: 'var(--gold)', reponse: 'var(--violet)', lien: 'var(--teal)', valide: 'var(--ok)', sans_suite: 'var(--dim)', relancer: 'var(--amber)' };
+const STATUS_C = { nouveau: 'var(--blue)', envoye: 'var(--gold)', reponse: 'var(--violet)', lien: 'var(--teal)', valide: 'var(--ok)', sans_suite: 'var(--dim)', relancer: 'var(--amber)', vus: '#f472b6' };
 const statusTag = (s) => `<span class="tag ${STATUS_TAG[s] || 'tag--off'}">${esc(QUOTE_STATUS[s] || s)}</span>`;
 const remindTag = '<span class="tag tag--warn">à relancer</span>';
 /** « il y a 5 min » (kept up to date by the page's script) */
@@ -945,9 +945,12 @@ async function quotesPage(env, url, now) {
   const want = url.searchParams.get('statut');
   // « à relancer »: the quotes sent, without news from the client for a while
   const relancer = want === 'relancer';
+  // « Vus, sans réponse » (29 November 2026): opened by the client since your last message
+  const vus = want === 'vus';
   const st = relancer ? 'envoye' : Object.hasOwn(QUOTE_STATUS, want) ? want : '';
   const [r, gm, lv] = await Promise.all([db(env, 'quotes/list', { status: st, now }), gmailReady(env) ? gmailState(env) : { connected: false, unset: true }, relancer ? null : db(env, 'live', { now, limit: 0 })]);
   if (relancer) r.quotes = r.quotes.filter((q) => q.remind);
+  if (vus) r.quotes = r.quotes.filter((q) => q.vu);
   // Gmail: connected (read at each visit, « Actualiser » to read now) or to connect
   const gmailBox = gm.connected
     ? `<section class="card gmail"><p><b>${ico('mail')} Gmail connecté</b>${gm.email ? ` · ${esc(gm.email)}` : ''} · lu ${esc(when(gm.lastSync || now, now))}${gm.error ? ` · <span class="err">${esc(gm.error)}</span>` : ''}</p><p class="hint">Lu tout seul chaque minute : vos réponses écrites depuis Gmail et celles des clients arrivent dans leur devis, et le statut suit.</p><div class="btns"><form method="post" action="/atelier/gmail/sync"><button class="small">${ico('mail')} Lire Gmail maintenant</button></form><form method="post" action="/atelier/gmail/deconnexion"><button class="ghost small">Déconnecter</button></form></div></section>`
@@ -956,10 +959,10 @@ async function quotesPage(env, url, now) {
       : `<section class="card gmail"><p><b>${ico('mail')} Connecter votre Gmail</b></p><p class="hint">Pour que vos réponses envoyées depuis Gmail (et celles des clients) arrivent ici, et que le statut passe tout seul à « Devis envoyé ». Seuls les e-mails échangés avec vos clients en attente de devis sont lus.</p>${gm.unset ? '<p class="hint">Bientôt disponible : la connexion Gmail reste à activer côté serveur.</p>' : '<a class="btn small" href="/atelier/gmail/connexion">Connecter Gmail</a>'}</section>`;
   const total = Object.values(r.counts).reduce((a, b) => a + b, 0);
   const remindN = relancer ? r.quotes.length : lv.remind;
-  const chip = (k, label, n) => `<a href="/atelier/devis${k ? `?statut=${k}` : ''}"${k === (relancer ? 'relancer' : st) ? ' aria-current="page"' : ''} style="--c:${STATUS_C[k] || 'var(--dim)'}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
+  const chip = (k, label, n) => `<a href="/atelier/devis${k ? `?statut=${k}` : ''}"${k === (relancer ? 'relancer' : vus ? 'vus' : st) ? ' aria-current="page"' : ''} style="--c:${STATUS_C[k] || 'var(--dim)'}">${k ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
   const card = (q) => `<a class="q q--${q.remind ? 'remind' : esc(q.status)}${q.unread ? ' q--unread' : ''}" href="/atelier/devis/${q.id}"><span class="q__n">n°${q.id}</span>
 <span><span class="q__who">${q.unread ? '<span class="dot" aria-label="Nouveau message"></span>' : ''}${esc(q.company ? `${q.company} · ${name(q)}` : name(q))}</span><span class="q__what">${esc([q.vehicle, q.services].filter(Boolean).join(' · ') || 'Demande de devis')}</span></span>
-<span class="q__side">${statusTag(q.status)}${q.remind ? remindTag : ''}<small>${esc(when(Math.max(q.at, q.last_at || 0), now))}${q.amount ? ` · ${eur(q.amount)}` : ''}</small></span>
+<span class="q__side">${statusTag(q.status)}${q.remind ? remindTag : ''}${q.viewed_at ? `<span class="tag tag--vu${q.vu ? ' is-on' : ''}" title="${esc(`Consulté ${q.views} fois${q.viewed_device ? `, dernière fois sur ${q.viewed_device}` : ''}`)}">👀 Vu ${esc(when(q.viewed_at, now))}</span>` : ''}<small>${esc(when(Math.max(q.at, q.last_at || 0), now))}${q.amount ? ` · ${eur(q.amount)}` : ''}</small></span>
 ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}${esc(snippet(q.last_text))}</span>` : ''}</a>`;
   // on a phone, a card slid to the left shows three statuses, one tap each (the page's script)
   const swipe = (q) => `<div class="qswipe" data-swipe><div class="qswipe__acts" aria-label="Changer le statut">${[['envoye', 'Envoyé', 'var(--blue)'], ['valide', 'Validé', 'var(--ok)'], ['sans_suite', 'Sans suite', 'var(--dim)']]
@@ -971,7 +974,7 @@ ${q.last_text ? `<span class="q__last">${q.last_dir === 'out' ? 'Vous : ' : ''}$
 <p class="lead">Répondez ici ou depuis Gmail : le statut suit tout seul${d.remind ? ` (à relancer après ${d.remind} jours sans nouvelles)` : ''}.</p>
 <nav class="chips chips--scroll" aria-label="Filtrer par statut">${chip('', 'Toutes', total)}${Object.entries(QUOTE_STATUS)
     .map(([k, v]) => chip(k, v, r.counts[k] || 0))
-    .join('')}${remindN || relancer ? chip('relancer', 'À relancer', remindN) : ''}</nav>
+    .join('')}${remindN || relancer ? chip('relancer', 'À relancer', remindN) : ''}${r.vus || vus ? chip('vus', 'Vus, sans réponse', vus ? r.quotes.length : r.vus) : ''}</nav>
 ${gmailBox}
 ${r.quotes.length ? `<div class="qlist">${r.quotes.map((q) => `${swipe(q)}${q.remind ? relanceActs(q, 'liste') : relanceNext(q, d, now)}`).join('')}</div>` : `<section class="card"><p class="empty">${st ? 'Aucune demande ici pour le moment.' : 'Les demandes de devis envoyées depuis le site arriveront ici.'}</p></section>`}`;
   return page('Devis', '/atelier/devis', body, url, { refresh: true, now });
@@ -1138,6 +1141,7 @@ ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le clie
     ['Rendez-vous souhaité', r.wish || 'indifférent'],
     ['Nous a connus', r.source],
     ['Montant', r.amount ? eur(r.amount) : ''],
+    ['Devis consulté', r.viewed_at ? `${r.views} fois · dernière fois ${when(r.viewed_at, now)}${r.viewed_device ? ` (${r.viewed_device})` : ''}` : ''],
   ].filter(([, v]) => v);
   const body = `<a class="crumb" href="/atelier/devis">${ico('back')} Tous les devis</a>
 <div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(r))}</span><div><h1>Devis <em>n°${r.id}</em></h1><span class="dim">${esc(who)} · ${esc([r.vehicle, r.services].filter(Boolean).join(' · '))}</span></div><span class="right">${statusTag(r.status)}</span>${r.phone ? `<a class="btn small qhead__call" href="tel:${esc(tel(r.phone))}">${ico('phone')} Appeler</a>` : ''}</div>
@@ -1787,7 +1791,7 @@ async function devisPreview(env, url, id, now) {
         ? `<p class="mailprev__lbl">Nos prochaines disponibilités</p>${slots.map((x) => `<p style="margin:0 0 8px"><span class="mailprev__btn mailprev__btn--slot">${esc(slotText(x))}</span></p>`).join('')}<p class="dim" style="margin:12px 0 6px">Un autre jour vous arrange mieux ?</p><p><span class="mailprev__btn mailprev__btn--ghost">Choisir mon créneau dans l’agenda</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p><p class="hint" style="margin:8px 0 0"><a href="/atelier/devis/${id}/rediger#d-slots">Changer les créneaux proposés</a></p>`
         : '<p><span class="mailprev__btn">J’accepte et je choisis mon créneau</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p>';
   const mail = r.email
-    ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${String(d.message || '').split(/\n{2,}/).map((p) => `<p>${rich(p, [r.vehicle, d.vehicle])}</p>`).join('')}<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p>${buttons}</div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${r.id}/apercu-email" target="_blank" rel="noopener">${ico('mail')} Voir l’e-mail exact</a></p></section>`
+    ? `<section class="card mailprev"><h2>${ico('mail')} L’e-mail</h2><p class="dim" style="margin:-6px 0 12px">À ${esc(r.email)} · de ${esc(B.email)} · copie dans votre Gmail</p><div class="mailprev__body">${String(d.message || '').split(/\n{2,}/).map((p) => `<p>${rich(p, [r.vehicle, d.vehicle])}</p>`).join('')}<p class="mailprev__file">${ico('clip')} Devis ${esc(d.number)} - ${esc(B.name)}.pdf</p><p><span class="mailprev__btn mailprev__btn--ghost">Voir mon devis en ligne</span></p>${buttons}</div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${r.id}/apercu-email" target="_blank" rel="noopener">${ico('mail')} Voir l’e-mail exact</a></p></section>`
     : `<p class="msg msg--warn">Ce client n’a pas d’adresse e-mail : imprimez le PDF, ou ajoutez son e-mail sur sa fiche.</p>`;
   // the shades of a window tint left to fill (« … % »): said before it leaves
   const unset = d.lines.filter((l) => /…\s?%/.test(l.detail || ''));
@@ -2040,8 +2044,10 @@ async function devisPost(req, env, id, now) {
     fd.set('message', d.message);
     fd.set('montant', String(sums.total));
     if (d.accept) fd.set('accepter', '1');
-    // (a quote written here: the client books its slot from it, the slots ticked proposed, still free)
+    // (a quote written here: the client books its slot from it, the slots ticked proposed, still free;
+    // « Voir mon devis en ligne », the workshop told when the client opens it)
     fd.set('devis', '1');
+    fd.set('voir', '1');
     const slots = d.accept ? await proposedSlots(env, d, now) : [];
     if (slots.length) fd.set('creneaux', JSON.stringify(slots));
     fd.set('fichiers', new File([pdf.bytes], `Devis ${d.number} - ${B.name}.pdf`, { type: 'application/pdf' }));
@@ -2298,6 +2304,7 @@ async function home(env, url, now) {
     qf.open && ['var(--blue)', `${qf.open} devis à répondre`, '/atelier/devis?statut=nouveau'],
     qf.reply && ['var(--violet)', `${qf.reply} réponse${qf.reply > 1 ? 's' : ''} reçue${qf.reply > 1 ? 's' : ''}`, '/atelier/devis?statut=reponse'],
     remind.length && ['var(--amber)', `${remind.length} à relancer`, '/atelier/devis?statut=relancer'],
+    list.vus && ['#f472b6', `${list.vus} devis vu${list.vus > 1 ? 's' : ''} sans réponse`, '/atelier/devis?statut=vus'],
     todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/ecran'],
     gifts.n && ['#e9cd82', `${gifts.n} cadeau${gifts.n > 1 ? 'x' : ''} Premium à remettre`, '/atelier/premium#a-remettre'],
     reviews.length && ['#f5b301', `${reviews.length} suivi${reviews.length > 1 ? 's' : ''} J+7 à envoyer`, '/atelier/suivi'],

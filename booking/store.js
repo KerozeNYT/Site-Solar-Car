@@ -406,6 +406,11 @@ export class Atelier {
       ['draft', "TEXT NOT NULL DEFAULT ''"],
       // the answer being written (« Répondre », before any quote: 27 November 2026), kept until sent
       ['reply_draft', "TEXT NOT NULL DEFAULT ''"],
+      // « Vu par le client » (29 November 2026): its quote's page opened by the client (how many times,
+      // the last one, on what)
+      ['views', 'INTEGER NOT NULL DEFAULT 0'],
+      ['viewed_at', 'INTEGER NOT NULL DEFAULT 0'],
+      ['viewed_device', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!have.has(col)) x(`ALTER TABLE requests ADD COLUMN ${col} ${def}`);
     x(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL, at INTEGER NOT NULL, dir TEXT NOT NULL, via TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '[]', msgid TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '')`);
@@ -1541,7 +1546,7 @@ export class Atelier {
     } catch {}
     slots = (Array.isArray(slots) ? slots : []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x?.date || '') && /^\d{2}:\d{2}$/.test(x?.time || '')).slice(0, 4).map((x) => ({ date: x.date, time: x.time, end: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(x.end || '') ? x.end : '' }));
     try {
-      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, slots, bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
+      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, slots, viewUrl: f.get('voir') === '1' ? acceptUrl(this.env, r) : '', bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
     } catch (err) {
       console.error('[quote] reply', err.message);
       return { ok: false, status: 502, error: 'L’e-mail n’est pas parti : réessayez dans un instant.' };
@@ -1839,7 +1844,21 @@ export class Atelier {
         const booked = !!link && ['paye', 'confirme'].includes(link.status);
         const total = lines.length ? round2(gross - off) : r.amount;
         const minutes = offer ? offer.minutes : Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
-        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, minutes, booked, bookable: lines.length > 0 && !!r.email && !booked };
+        // (« Devis seul »: its appointment already agreed, nothing to book here)
+        const seul = written && d.accept === false;
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, minutes, booked, seul, bookable: lines.length > 0 && !!r.email && !booked && !seul };
+      }
+      // « Vu par le client »: its quote's page opened; told (a note, a notification) the first time
+      // since the workshop last wrote, or after 12 hours
+      case 'quote/view': {
+        const r = this.request(b.n);
+        if (!r) return { ok: false };
+        const lastOut = this.one("SELECT MAX(at) AS at FROM messages WHERE request_id = ? AND dir = 'out'", r.id)?.at || 0;
+        const tell = !r.viewed_at || r.viewed_at < lastOut || now - r.viewed_at > 12 * 3600000;
+        const device = clip(b.device, 20);
+        this.run('UPDATE requests SET views = views + 1, viewed_at = ?, viewed_device = ? WHERE id = ?', now, device, r.id);
+        if (tell) this.addMessage(r.id, { at: now, dir: 'note', text: `👀 Devis consulté en ligne par ${r.first || 'le client'}${device ? ` (${device})` : ''}.` });
+        return { ok: true, tell, n: r.id, first: r.first, last: r.last, services: r.services, vehicle: r.vehicle };
       }
       case 'quotes/list': {
         this.age(now);
@@ -1850,7 +1869,9 @@ export class Atelier {
             CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.sent') END AS written,
             (SELECT text FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_text,
             (SELECT dir FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_dir,
-            MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet
+            MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet,
+            r.views, r.viewed_at, r.viewed_device,
+            COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir = 'out'), 0) AS last_out
            FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE ? = '' OR r.status = ?
            ORDER BY (r.unread > 0) DESC, MAX(r.at, r.last_at) DESC LIMIT 300`,
           st,
@@ -1859,8 +1880,13 @@ export class Atelier {
         const counts = Object.fromEntries(Object.keys(QUOTE_STATUS).map((k) => [k, 0]));
         for (const x of this.all('SELECT status, COUNT(*) AS n FROM requests GROUP BY status')) counts[x.status] = x.n;
         const { remind } = this.delays();
-        for (const q of rows) q.remind = !!(remind && q.status === 'envoye' && now - q.quiet > remind * DAY);
-        return { quotes: rows, counts, unread: this.one('SELECT COUNT(*) AS n FROM requests WHERE unread > 0').n, delays: this.delays() };
+        for (const q of rows) {
+          q.remind = !!(remind && q.status === 'envoye' && now - q.quiet > remind * DAY);
+          // seen by the client since the workshop last wrote, and no answer: the moment to call
+          q.vu = !!(q.viewed_at && q.viewed_at >= q.last_out && ['envoye', 'lien'].includes(q.status));
+        }
+        const vus = this.one("SELECT COUNT(*) AS n FROM requests r WHERE r.status IN ('envoye', 'lien') AND r.viewed_at > 0 AND r.viewed_at >= COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir = 'out'), 0)").n;
+        return { quotes: rows, counts, vus, unread: this.one('SELECT COUNT(*) AS n FROM requests WHERE unread > 0').n, delays: this.delays() };
       }
       case 'quote/offer': {
         const r = this.request(b.id);

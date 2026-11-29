@@ -1206,6 +1206,44 @@ test('a big job blocked from its quote (28 November 2026): « Caler le rendez-vo
   assert.match(badText, /finit avant de commencer/, (badText.match(/class="msg msg--err"[^>]*>([^<]*)/) || [])[1] || `status ${bad.status}`);
 });
 
+test('« Vu par le client » (29 November 2026): « Voir mon devis en ligne » in the e-mail; the client opening it noted once (not the workshop’s copy, not a robot); « Vus, sans réponse »', async () => {
+  const q = await ask({ firstName: 'Victor', lastName: 'Vu', email: 'victor.vu@example.com', phone: '0698711321' });
+  const n0 = mails.length;
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['l_preset', ''], ['l_label', 'Covering du toit'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '350'], ['vehicule', 'Audi A3'], ['apres', 'reserver'], ['message', 'Bonjour Victor,\n\nVoici votre devis.'], ['action', 'envoyer']] });
+  const token = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
+  const sent = mails.slice(n0);
+  const m = sent.find((x) => x.to[0] === 'victor.vu@example.com');
+  assert.match(m.html, new RegExp(`href="[^"]*/devis/\\?n=${q.id}&amp;t=${token}"[^>]*>Voir mon devis en ligne`));
+  assert.doesNotMatch(m.html, /atelier=1/);
+  assert.match(m.text, /Voir votre devis en ligne : \S+\/devis\/\?n=/);
+  // the workshop's copy, apart: its links never counted
+  const copy = sent.find((x) => /^\[Copie · victor\.vu@example\.com\]/.test(x.subject));
+  assert.ok(copy);
+  assert.match(copy.html, /atelier=1/);
+  const api = (extra, ua) => worker.fetch(new Request(`${SELF}/api/devis?n=${q.id}&t=${token}${extra}`, { headers: { origin: 'https://www.solarcar37.fr', 'user-agent': ua } }), env);
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+  await api('&atelier=1', IPHONE);
+  await api('', 'Mozilla/5.0 (compatible; Barracuda Sentinel link scanner)');
+  assert.equal(sql('SELECT views FROM requests WHERE id = ?', q.id)[0].views, 0);
+  // the client: noted, told once
+  assert.equal((await api('', IPHONE)).status, 200);
+  await api('', IPHONE);
+  const row = sql('SELECT views, viewed_at, viewed_device FROM requests WHERE id = ?', q.id)[0];
+  assert.deepEqual([row.views, row.viewed_device], [2, 'iPhone']);
+  assert.equal(sql("SELECT COUNT(*) AS n FROM messages WHERE request_id = ? AND dir = 'note' AND text LIKE '👀 Devis consulté en ligne par Victor (iPhone).'", q.id)[0].n, 1);
+  // the list: « 👀 Vu », the filter « Vus, sans réponse »; the home page tells it
+  assert.match(await (await go('/atelier/devis')).text(), /Vus, sans réponse <b>\d+<\/b>/);
+  const vus = await (await go('/atelier/devis?statut=vus')).text();
+  assert.match(vus, new RegExp(`href="/atelier/devis/${q.id}"[^]*?tag--vu is-on[^>]*>👀 Vu`));
+  assert.match(await (await go('/atelier')).text(), /devis vus? sans réponse/);
+  assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Devis consulté<\/dt><dd>2 fois · dernière fois [^<]* \(iPhone\)/);
+  // he answers: no longer « vu, sans réponse »
+  const f = new FormData();
+  f.set('message', 'Bonjour Victor, une question ?');
+  await worker.fetch(new Request(`${SELF}/atelier/devis/${q.id}/repondre`, { method: 'POST', body: f, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.doesNotMatch(await (await go('/atelier/devis?statut=vus')).text(), new RegExp(`href="/atelier/devis/${q.id}"`));
+});
+
 test('a quote written in the space: the catalogue prices, a discount, its PDF, sent to the client with « J’accepte ce devis »; from a client card too', async () => {
   const q = await ask({ firstName: 'Sarah', lastName: 'Lemoine', email: 'sarah@example.com', phone: '0698700099' });
   assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Devis \+ son créneau/);
