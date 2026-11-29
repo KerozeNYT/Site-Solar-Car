@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 29 novembre 2026 — Simulateur : les voitures posées sur le fond du site
+
+- Les 60 visuels du simulateur photo (10 véhicules, 2 vues, 3 choix de vitres) sont détourés : la voiture seule, avec une ombre douce au sol, posée directement sur le fond du site ; plus de cadre ni de fond studio.
+- Changer seulement les vitres : les nouvelles apparaissent sur la même voiture, sans effet de transparence ; changer de voiture ou de vue : fondu.
+- La page Tesla Model 3 et son image de partage utilisent la voiture détourée ; l’aperçu de la page de réservation aussi.
+- Outil : scripts/tint-cutout.py (détourage BiRefNet, une image par processus, environ 9 Go de mémoire chacune), puis scripts/tint-photos.mjs qui préfère les images détourées (assets-src/vitres-detoure/).
+
 ## 29 novembre 2026 — Vu par le client, relances sans bouton
 
 - Chaque devis : « Voir mon devis en ligne » ; quand le client l'ouvre, une notification, une note dans la discussion, le badge « 👀 Vu » et le filtre « Vus, sans réponse ». Votre copie Gmail ne compte pas ; pas de pixel de suivi dans l'e-mail (CNIL).
