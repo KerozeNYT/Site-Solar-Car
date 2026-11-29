@@ -164,6 +164,11 @@ function tintPictures() {
   if (!fs.existsSync(file)) return null;
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
+/** « ?v=… »: the version of the simulator's pictures, for their addresses (see scripts/tint-photos.mjs) */
+export const tintPicturesQuery = () => {
+  const v = tintPictures()?.v;
+  return v ? `?v=${v}` : '';
+};
 const WINDOW_FILES = { rear: 'arriere', front: 'avant', all: 'complet' };
 
 /** Simple mode: a car of the chosen category, the chosen windows in gold, the price at once */
@@ -175,7 +180,7 @@ export function simTintSimple(ctx, pictures) {
   const data = cars.map((v) => ({ id: v.id, label: v.label, example: v.example, price: price(v), whole: v.wholeRear ? tint.wholeRearWindow : 0, ...pictures.cars[v.id] }));
   const first = cars[0];
   const size0 = pictures.cars[first.id];
-  const img = (id, angle, win, w) => `/img/vitres/${id}-${angle}-${WINDOW_FILES[win]}-${w}.webp`;
+  const img = (id, angle, win, w) => `/img/vitres/${id}-${angle}-${WINDOW_FILES[win]}-${w}.webp${tintPicturesQuery()}`;
   const zones = [
     { value: 'rear', label: 'Vitres arrière', hint: 'latérales arrière + lunette' },
     { value: 'front', label: 'Vitres avant', hint: 'conducteur + passager' },

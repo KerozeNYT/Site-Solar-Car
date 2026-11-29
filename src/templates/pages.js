@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { simFor } from './sims.js';
+import { simFor, tintPicturesQuery } from './sims.js';
 import { priceText, vatNote } from '../../content/pricing.js';
 import { coveringPage as CP, FINISHES, EFFECTS } from '../../content/covering.js';
 import { filmTravel } from '../../content/film.js';
@@ -1113,7 +1113,7 @@ export function servicePage(ctx, s) {
 export function modelPage(ctx, m) {
   const b = ctx.business;
   const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
-  const img = (w) => `/img/vitres/${m.image.id}-${w}.webp`;
+  const img = (w) => `/img/vitres/${m.image.id}-${w}.webp${tintPicturesQuery()}`;
   const book = m.offers[0].href;
   const online = !!ctx.booking?.bookingRules.api;
   const serviceLd = {
@@ -1154,7 +1154,7 @@ export function modelPage(ctx, m) {
       title: m.seo.title,
       description: m.seo.description,
       path: `/${m.slug}/`,
-      image: `/img/vitres/${m.image.id}-og.jpg`,
+      image: `/img/vitres/${m.image.id}-og.jpg${tintPicturesQuery()}`,
       bodyClass: 'page-service',
       extra: [ld(serviceLd), ld(faqLd(m.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Vitres teintées', path: '/vitres-teintees/' }, { name: m.name, path: `/${m.slug}/` }]))].join('\n'),
       preload: `<link rel="preload" as="image" href="${img(1600)}" imagesrcset="${img(960)} 960w, ${img(1600)} 1600w" imagesizes="100vw" fetchpriority="high">`,
@@ -2383,7 +2383,7 @@ export function reservationPage(ctx) {
       </form>
 
       <aside class="booking__summary" aria-label="Récapitulatif" data-summary>
-        <div class="booking__preview"><img data-preview alt="" width="960" height="600" loading="lazy" decoding="async" hidden></div>
+        <div class="booking__preview"><img data-preview data-v="${esc(tintPicturesQuery())}" alt="" width="960" height="600" loading="lazy" decoding="async" hidden></div>
         <h2 class="booking__title">Récapitulatif</h2>
         <ul class="booking__items" data-items><li class="booking__empty">Choisissez une prestation.</li></ul>
         <dl class="booking__totals">

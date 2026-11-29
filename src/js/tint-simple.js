@@ -26,7 +26,9 @@ export function startTintSimple(section) {
   // the site may live in a sub-folder: take the prefix from the first picture
   const src0 = layers[0].getAttribute('src');
   const prefix = src0.slice(0, src0.indexOf('img/vitres/'));
-  const file = (car, view, zone, w) => `${prefix}img/vitres/${car}-${view}-${ZONES[zone].file}-${w}.webp`;
+  // the pictures' version (?v=…), as on the first one: new pictures, not the ones a browser kept
+  const query = src0.includes('?') ? src0.slice(src0.indexOf('?')) : '';
+  const file = (car, view, zone, w) => `${prefix}img/vitres/${car}-${view}-${ZONES[zone].file}-${w}.webp${query}`;
   let view = '34';
   let shown = 0;
   let wanted = '';

@@ -155,7 +155,7 @@ export function startBooking(root) {
     const img = $('[data-preview]');
     if (c.tint && vehicle && formula) {
       const view = formula === 'full' ? 'complet' : formula === 'rear' ? 'arriere' : 'avant';
-      const src = `${base()}img/vitres/${vehicle}-34-${view}-960.webp`;
+      const src = `${base()}img/vitres/${vehicle}-34-${view}-960.webp${img.dataset.v || ''}`;
       if (!img.src.endsWith(src)) img.src = src;
       img.alt = `Aperçu : ${q.items?.[0]?.detail || ''}, formule ${q.items?.[0]?.label.replace('Vitres teintées — ', '') || ''}`;
       img.hidden = false;
