@@ -297,6 +297,12 @@ créneaux libres du moment.
 ## Vu par le client (29 novembre 2026)
 
 Chaque e-mail de devis porte un bouton « Voir mon devis en ligne » (la page du devis sur le site).
+Le message ne donne aucun prix : il remercie le client pour sa demande, chaleureusement, et
+l'invite à toucher ce bouton pour découvrir son devis (le modèle de l'atelier comme Claude, qui ne
+reçoit plus aucun montant). Le PDF n'est plus joint, sauf si « Joindre aussi le PDF à l'e-mail » est
+coché : sur la page, le client le télécharge (« Télécharger le devis (PDF) », le PDF d'Abby quand il
+y est numéroté) ou l'imprime, et il peut répondre simplement à l'e-mail. Les relances non plus ne
+citent pas de montant (le PDF y est joint, puisqu'elles n'ont pas de bouton).
 Quand le client l'ouvre (ou touche un autre bouton du devis) :
 
 - une notification « 👀 Prénom Nom regarde son devis — c'est le moment d'appeler » ;

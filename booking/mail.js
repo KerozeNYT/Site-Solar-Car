@@ -600,8 +600,9 @@ export async function sendToClient(env, r, x) {
   }
   const files = x.files || [];
   // « Voir mon devis en ligne »: the quote's page (the workshop told when the client opens it)
+  // (the main button: the price is discovered there, never in the words — 29 November 2026)
   const view = x.viewUrl
-    ? `<p style="margin:4px 0 18px"><a href="${esc(x.viewUrl)}" style="display:inline-block;border:1px solid #9a7a2c;color:#9a7a2c;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">Voir mon devis en ligne</a></p>`
+    ? `<p style="margin:6px 0 22px"><a href="${esc(x.viewUrl)}" style="display:inline-block;background:#0b0c0f;color:#e9cd82;text-decoration:none;font-weight:800;font-size:16px;padding:14px 26px;border-radius:999px">Voir mon devis en ligne&nbsp;→</a></p>`
     : '';
   const amount = Number(r.amount) > 0 ? money(Number(r.amount)) : '';
   // the next free slots, proposed by the workshop (27 November 2026): one touch, the deposit, booked
@@ -609,7 +610,7 @@ export async function sendToClient(env, r, x) {
   const ghost = (href, label) => `<a href="${esc(href)}" style="display:inline-block;border:1px solid #e9cd82;color:#e9cd82;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">${label}</a>`;
   const accept = x.acceptUrl
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px;background:#0b0c0f;border:1px solid #e9cd82;border-radius:14px"><tr><td style="padding:18px 20px">
-<p style="margin:0 0 4px;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.14em">VOTRE DEVIS${amount ? ` · ${esc(amount)}` : ''}</p>
+<p style="margin:0 0 4px;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.14em">VOTRE DEVIS${amount && !x.viewUrl ? ` · ${esc(amount)}` : ''}</p>
 ${
   slots.length
     ? `<p style="margin:0 0 14px;color:#ffffff;font-size:16px;line-height:1.45">Ce devis vous convient ? Touchez le créneau qui vous arrange et réglez l’acompte en ligne : votre rendez-vous est confirmé tout de suite.</p>

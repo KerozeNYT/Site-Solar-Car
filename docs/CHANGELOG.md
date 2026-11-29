@@ -10,6 +10,7 @@
 
 ## 29 novembre 2026 — Vu par le client, relances sans bouton
 
+- E-mail de devis : de la gratitude, chaleureux, aucun prix ; le bouton « Voir mon devis en ligne » pour le découvrir. PDF joint seulement si coché ; la page du devis le fait télécharger ou imprimer.
 - Chaque devis : « Voir mon devis en ligne » ; quand le client l'ouvre, une notification, une note dans la discussion, le badge « 👀 Vu » et le filtre « Vus, sans réponse ». Votre copie Gmail ne compte pas ; pas de pixel de suivi dans l'e-mail (CNIL).
 - Relances de devis : seulement prendre la température, sans « J'accepte » ni bouton de réservation.
 - Nouveau RDV : la carte Premium du client appliquée ou non, au choix, pour ce RDV.

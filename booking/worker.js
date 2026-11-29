@@ -63,7 +63,7 @@ import { sendMonthly, monthRoute } from './stats-report.js';
 import { ficheRoute, runFiche, FICHE_CRON } from './fiche-google.js';
 import { db, referralFor, checkCode, redeemReferral, atelierFetch, atelierStub } from './store.js';
 import { calendarSync } from './calendar-cache.js';
-import { atelier, monthlyBackup, prepareDraft } from './atelier.js';
+import { atelier, monthlyBackup, prepareDraft, sentQuotePdf } from './atelier.js';
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
 import { proSpace } from './pro-space.js';
@@ -1782,6 +1782,13 @@ export default {
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/api/premium/offres') return await premiumNews(req, env, url, now);
       // the client accepts a quote (www.solarcar37.fr/devis/): what it is, then « J'accepte »
       if (url.pathname === '/api/devis' && req.method === 'GET') return await quotePublic(req, env, url, now);
+      // the quote as a PDF, from its page (« Télécharger », « Imprimer »)
+      if (url.pathname === '/api/devis/pdf' && req.method === 'GET') {
+        const pdf = env.ATELIER ? await sentQuotePdf(env, url.searchParams.get('n'), url.searchParams.get('t')).catch((err) => (console.error('[devis] pdf', err?.message || err), null)) : null;
+        if (!pdf) return new Response('Ce lien de devis n’est pas valable, ou le devis n’est pas encore prêt : répondez à notre e-mail, nous vous le renvoyons.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+        const file = `Devis ${pdf.number} - ${B.name}.pdf`;
+        return new Response(pdf.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `${url.searchParams.get('inline') === '1' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file)}`, 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex', 'x-content-type-options': 'nosniff' } });
+      }
       if (url.pathname === '/api/paiement/merci' && req.method === 'GET')
         return new Response(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Merci — ${B.name}</title><body style="margin:0;background:#07080a;color:#f3f0ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px"><main style="max-width:460px;text-align:center"><p style="font-size:44px;margin:0">✓</p><h1 style="font-size:24px;margin:8px 0 12px">Merci, votre acompte est bien reçu</h1><p style="color:#c7c3ba;line-height:1.55;margin:0 0 20px">Le reçu Stripe arrive par e-mail. À bientôt à l’atelier ${B.name} !</p><a href="${String(env.SITE_URL || B.siteUrl)}" style="display:inline-block;background:#e3c27a;color:#0a0a0b;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Retour au site</a></main></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
       if (url.pathname === '/api/devis/accepter' && req.method === 'POST') return await quoteAccept(req, env, now);

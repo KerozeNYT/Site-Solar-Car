@@ -1149,14 +1149,18 @@ test('« Devis seul »: an accepted quote, its appointment agreed on the phone, 
   assert.match(ed, /<option value="3000" selected>50 h<\/option>/);
   const d = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
   assert.equal(d.accept, false);
-  assert.match(d.message, /Comme convenu, voici le devis joint à ce message, pour que vous l’ayez\. Votre rendez-vous est bien noté de notre côté\./);
+  assert.match(d.message, /Votre rendez-vous est bien noté de notre côté/);
+  assert.doesNotMatch(d.message, /€|réserv/);
   const n = mails.length;
   const r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('envoyer', [['message', 'Bonjour Yannick,\n\nVoici votre devis, comme convenu.']]) });
   assert.match(where(r).searchParams.get('ok'), /Bloquez maintenant son rendez-vous/);
   const m = mails.slice(n).find((x) => x.to[0] === 'yannick.seul@example.com');
   assert.ok(m);
   assert.doesNotMatch(m.html, /J’accepte|choix=1|creneau=/);
-  assert.equal(m.attachments.length, 1);
+  // (no PDF attached unless asked for: the quote is discovered from « Voir mon devis en ligne »)
+  assert.equal(m.attachments.length, 0);
+  assert.match(m.html, /Voir mon devis en ligne/);
+  assert.doesNotMatch(m.html, /3\s?000\s€/);
   assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'valide');
 });
 
@@ -1237,6 +1241,13 @@ test('« Vu par le client » (29 November 2026): « Voir mon devis en ligne » i
   assert.match(vus, new RegExp(`href="/atelier/devis/${q.id}"[^]*?tag--vu is-on[^>]*>👀 Vu`));
   assert.match(await (await go('/atelier')).text(), /devis vus? sans réponse/);
   assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Devis consulté<\/dt><dd>2 fois · dernière fois [^<]* \(iPhone\)/);
+  // its page: the PDF to download, or to print (inline); a wrong link, nothing
+  const pdf = await worker.fetch(new Request(`${SELF}/api/devis/pdf?n=${q.id}&t=${token}`), env);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.match(pdf.headers.get('content-disposition'), /^attachment; filename\*=UTF-8''Devis%20D-\d{6}-\d{4}%20-%20SOLAR%20CAR%2037\.pdf$/);
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).slice(0, 5).toString(), '%PDF-');
+  assert.match((await worker.fetch(new Request(`${SELF}/api/devis/pdf?n=${q.id}&t=${token}&inline=1`), env)).headers.get('content-disposition'), /^inline;/);
+  assert.equal((await worker.fetch(new Request(`${SELF}/api/devis/pdf?n=${q.id}&t=${'0'.repeat(32)}`), env)).status, 404);
   // he answers: no longer « vu, sans réponse »
   const f = new FormData();
   f.set('message', 'Bonjour Victor, une question ?');
@@ -1250,7 +1261,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   const editor = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
   assert.match(editor, /<option value="vt-full-berline">Vitres teintées — Complet · Berline — 320\s€<\/option>/);
   assert.doesNotMatch(editor, /Dites-moi lequel/);
-  assert.match(editor, /Merci pour votre message et votre demande concernant/);
+  assert.match(editor, /Merci beaucoup pour votre demande concernant/);
   assert.match(editor, /Rédiger le message pour moi/);
   // written: a service of the catalogue (its price filled), a line typed, 10 % off
   const lines = [['l_preset', 'vt-full-berline'], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', ''], ['l_preset', ''], ['l_label', 'Déchromage des baguettes'], ['l_detail', 'vitres latérales'], ['l_qty', '1'], ['l_unit', '80'], ['l_preset', ''], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '']];
@@ -1282,7 +1293,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   assert.equal(Buffer.from(await pdf.arrayBuffer()).slice(0, 5).toString(), '%PDF-');
   // first seen as the client will see it (nothing sent): the e-mail, the paper, « Envoyer » / « Modifier »
   mails.length = 0;
-  const seen = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('apercu', [['creneaux_on', '1']]) });
+  const seen = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form('apercu', [['creneaux_on', '1'], ['joindre_pdf', '1']]) });
   assert.equal(where(seen).pathname, `/atelier/devis/${q.id}/apercu`);
   const preview = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
   assert.match(preview, /Rien n’est encore parti/);
@@ -1328,7 +1339,7 @@ test('a quote written in the space: the catalogue prices, a discount, its PDF, s
   const opened = await go(`/atelier/clients/${client}/devis`, { method: 'POST', form: {} });
   const rid = Number(where(opened).pathname.match(/devis\/(\d+)\/rediger/)[1]);
   assert.deepEqual({ ...sql('SELECT client_id, unread, services FROM requests WHERE id = ?', rid)[0] }, { client_id: client, unread: 0, services: 'Devis rédigé à l’atelier' });
-  assert.match(await (await go(`/atelier/devis/${rid}/rediger`)).text(), /Comme convenu, voici notre devis/);
+  assert.match(await (await go(`/atelier/devis/${rid}/rediger`)).text(), /Merci beaucoup pour votre confiance et pour notre échange/);
 });
 
 test('« Nouveau devis » in the quotes tab and the « + » menu: a client found or new, then the editor', async () => {
@@ -1345,7 +1356,7 @@ test('« Nouveau devis » in the quotes tab and the « + » menu: a client found
   assert.deepEqual({ ...sql('SELECT services, unread, vehicle FROM requests WHERE id = ?', rid)[0] }, { services: 'Vitres teintées', unread: 0, vehicle: 'BMW Série 1 (2020)' });
   const ed = await (await go(`/atelier/devis/${rid}/rediger`)).text();
   assert.match(ed, /name="plaque" value="EF-456-GH"/);
-  assert.match(ed, /Comme convenu, voici notre devis pour votre BMW Série 1/);
+  assert.match(ed, /Merci beaucoup pour votre confiance et pour notre échange[^]*Nous avons préparé votre devis avec soin/);
   assert.equal(sql("SELECT COUNT(*) AS n FROM clients WHERE email = 'yanis@example.com'")[0].n, 1);
   // a pro picked: « Professionnel », its company and its contact each in their own field
   const pro = sql("SELECT id FROM pros WHERE name = 'Auto Plus'")[0];
@@ -1415,13 +1426,13 @@ test('a quote: the address in its fields, the message written from the lines (th
   const seen = await go(`/atelier/devis/${rid}/rediger`, { method: 'POST', form: [...base, ['message', unescape(auto)], ['msg_auto', unescape(auto)], ['action', 'apercu']] });
   assert.equal(where(seen).pathname, `/atelier/devis/${rid}/apercu`);
   const msg = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', rid)[0].devis).message;
-  assert.match(msg, /^Bonjour Inès,\n\nMerci pour votre confiance/);
-  assert.match(msg, /film nano-céramique haut de gamme/);
-  assert.match(msg, /Nos films sont garantis à vie\./);
-  assert.match(msg, /le choix de la teinte vous revient/);
+  assert.match(msg, /^Bonjour Inès,\n\nMerci beaucoup pour votre confiance/);
+  assert.match(msg, /Nos films nano-céramique sont garantis à vie/);
+  assert.match(msg, /\*\*« Voir mon devis en ligne »\*\*/);
+  assert.doesNotMatch(msg, /€/);
   assert.match(msg, /Bien cordialement,\n\nNicolas MALAGA\nSOLAR CAR 37\n06 12 04 57 00$/);
   assert.doesNotMatch(msg, /•/);
-  assert.match(msg, /prévenez-nous au moins 72 h à l’avance : votre acompte est conservé pour une nouvelle date/);
+  assert.match(msg, /répondez simplement à cet e-mail/);
   // changed by hand: kept as it is
   await go(`/atelier/devis/${rid}/rediger`, { method: 'POST', form: [...base, ['message', 'Bonjour Inès, à demain !'], ['msg_auto', msg], ['action', 'garder']] });
   assert.equal(JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', rid)[0].devis).message, 'Bonjour Inès, à demain !');
@@ -1619,7 +1630,8 @@ test('a quote’s deposit chosen on the quote (an amount or a percentage, else 3
   await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...base, ['acompte_type', 'amount'], ['acompte', '150'], ['message', ''], ['action', 'apercu']] });
   let d = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
   assert.deepEqual([d.acompteType, d.acompte], ['amount', '150']);
-  assert.match(d.message, /un acompte de 150\s€ est demandé/);
+  // (the deposit on the quote and its page, never in the words of the e-mail)
+  assert.doesNotMatch(d.message, /€/);
   const pv = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
   assert.match(pv, /Acompte à la réservation : 150\s€\. Le solde, 250\s€/);
   ed = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
@@ -1627,7 +1639,7 @@ test('a quote’s deposit chosen on the quote (an amount or a percentage, else 3
   // a percentage: 50 %
   await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...base, ['acompte_type', 'percent'], ['acompte', '50'], ['message', d.message], ['msg_auto', d.msgAuto], ['action', 'apercu']] });
   d = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
-  assert.match(d.message, /un acompte de 50 % \(200\s€\)/);
+  assert.doesNotMatch(d.message, /€|acompte/);
   assert.match(await (await go(`/atelier/devis/${q.id}/apercu`)).text(), /Acompte à la réservation : 50 %, soit 200\s€/);
   // nothing: refused (the deposit is paid online)
   const zero = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...base, ['acompte_type', 'amount'], ['acompte', '0'], ['message', 'x'], ['action', 'apercu']] });
@@ -2169,16 +2181,16 @@ test('a request opens on its quote, written from it: the car’s category, the w
   assert.match(ed, /name="modele" value="Countryman"/);
   assert.match(ed, /name="l_unit" value="220"/);
   assert.match(ed, /name="action" value="envoyer" data-confirm="Envoyer le devis à Philippe/);
-  assert.doesNotMatch(ed, /avec soin/);
-  assert.match(ed, /un acompte de 30\s%\s\(66\s€\)/);
-  assert.match(ed, /Comptez environ 2 h à l’atelier/);
+  const auto0 = ed.match(/name="msg_auto" value="([^"]*)"/)[1];
+  assert.match(auto0, /Nous avons préparé votre devis avec soin, pour les vitres teintées \(3\/4 arrière\)\. Pour le découvrir/);
+  assert.doesNotMatch(auto0, /€/);
   // the page's script: the message written again as the lines, the time, the deposit change
   const live = async (form) => (await (await go(`/atelier/devis/${q.id}/message`, { method: 'POST', form })).json()).message;
   const m1 = await live([['l_preset', 'vt-rear-citadine'], ['l_label', 'Vitres teintées — 3/4 arrière'], ['l_qty', '1'], ['l_unit', '220'], ['duree', '600'], ['acompte_type', 'amount'], ['acompte', '100']]);
-  assert.match(m1, /vous la récupérez le lendemain à partir de 10 h/);
-  assert.match(m1, /[Uu]n acompte de 100\s€ est demandé/);
+  assert.match(m1, /Voir mon devis en ligne/);
+  assert.doesNotMatch(m1, /€/);
   const m2 = await live([['l_label', 'Covering du toit'], ['l_qty', '1'], ['l_unit', '']]);
-  assert.match(m2, /[Uu]n acompte de 30\s% est demandé/);
+  assert.match(m2, /covering du toit/);
   assert.doesNotMatch(m2, /\b0\s€/);
   // the discussion, before any quote: the two ways side by side (a plain answer, or the quote)
   const qp = await (await go(`/atelier/devis/${q.id}`)).text();
