@@ -388,20 +388,19 @@ test('Abby’s catalogue: the window tints’ descriptions written again from «
   assert.match(flash(again, 'ok'), /déjà à jour/);
 });
 
-test('a reminder without a quote written nor a price agreed: no « Choisir mon créneau », the preview says how to give it one; with a quote written, both buttons', async () => {
+test('a reminder only takes the temperature (29 November 2026): no « J’accepte » nor booking button, nothing about booking in its words; the quote again when written here', async () => {
   sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Cédric', 'Relance', 'cedric.relance@example.com', '0611000011', 1, 1)");
   const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'cedric.relance@example.com'").get().id;
   sql("INSERT INTO requests (client_id, at, services, vehicle, message, status, status_at, token, subject) VALUES (?, ?, 'Vitres teintées', 'Renault Clio', 'Un devis svp', 'envoye', ?, 'tok123', 'Devis')", cid, Date.now() - 10 * 86400000, Date.now() - 9 * 86400000);
   const id = env.ATELIER.db.prepare('SELECT id FROM requests WHERE client_id = ?').get(cid).id;
   let p = await (await go(`/atelier/devis/${id}/relance`)).text();
-  assert.match(p, /Pas de bouton « Choisir mon créneau » : Cédric n’a pas encore de devis rédigé/);
-  assert.match(p, new RegExp(`href="/atelier/devis/${id}/rediger"`));
-  assert.match(p, new RegExp(`href="/atelier/devis/${id}#offre"`));
-  // a quote written and sent: the PDF and the booking button, no hint
-  sql('UPDATE requests SET devis = ? WHERE id = ?', JSON.stringify({ sent: Date.now() - 9 * 86400000, number: 'D-TEST', lines: [{ label: 'Vitres teintées — Complet', qty: 1, unit: 270 }], accept: true }), id);
+  assert.match(p, /Avez-vous pu y réfléchir \? Le projet est-il toujours d’actualité pour vous \?/);
+  assert.doesNotMatch(p, /J’accepte|choix=1|réserver|Choisir mon créneau/);
+  // a quote written and sent: the same, its PDF again
+  sql('UPDATE requests SET devis = ? WHERE id = ?', JSON.stringify({ sent: Date.now() - 9 * 86400000, number: 'D-TEST', lines: [{ label: 'Vitres teintées — Complet', qty: 1, unit: 270 }], accept: true, slotsOn: true }), id);
   p = await (await go(`/atelier/devis/${id}/relance`)).text();
-  assert.doesNotMatch(p, /Pas de bouton « Choisir mon créneau »/);
-  assert.match(p, /choix=1/);
+  assert.doesNotMatch(p, /J’accepte|choix=1|creneau=|réserver/);
+  assert.match(p, /Le devis est à nouveau joint à ce message/);
 });
 
 test('the quotes through Abby: the preview shows Abby’s PDF (a draft, written again only when it changes), « Envoyer » numbers it in Abby and sends its PDF; the reminder sends it again', async () => {

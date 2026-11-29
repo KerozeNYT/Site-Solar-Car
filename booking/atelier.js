@@ -551,12 +551,9 @@ export async function atelier(req, env, url, now) {
     const d = sentOf(jsonOf(r.devis, null));
     const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
     const written = !!d?.lines?.length;
-    await sendToClient(box, { ...r, amount: written ? devisSums(d).total : r.amount, email: r.email || 'client@exemple.fr' }, { text: relanceMessage(r, d, now), files: written ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: r.status !== 'valide' ? `${siteUrl(env)}/devis/?n=${r.id}&t=${r.token}` : '', bookable: r.status !== 'valide' && (written || d?.offer?.unit > 0), slots: written && r.status !== 'valide' ? await proposedSlots(env, { ...d, accept: true, slots: undefined }, now) : [] });
+    await sendToClient(box, { ...r, amount: written ? devisSums(d).total : r.amount, email: r.email || 'client@exemple.fr' }, { text: relanceMessage(r, d, now), files: written ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: '', bookable: false });
     const m = box.CAPTURE[0];
-    // no quote written here and no price agreed: no « Choisir mon créneau » (a slot needs a price and
-    // a length); said, with the two ways to give it one
-    const canBook = written || d?.offer?.unit > 0;
-    const how = r.status !== 'valide' && !canBook ? `<div style="margin-top:8px;font-size:13px">Pas de bouton « Choisir mon créneau » : ${esc(r.first || 'ce client')} n’a pas encore de devis rédigé dans l’atelier, ni de prix fixé. <a href="/atelier/devis/${id}/rediger" style="color:#7a5a00;font-weight:700">Rédiger le devis</a> (il partira avec le PDF et les deux boutons : réserver en ligne, ou être rappelé) ou <a href="/atelier/devis/${id}#offre" style="color:#7a5a00;font-weight:700">fixer le prix convenu</a> : la relance proposera alors de réserver en ligne.</div>` : '';
+    const how = '';
     const send = r.email ? `<form method="post" action="/atelier/devis/${id}/relance" style="display:inline;margin:0 0 0 10px"><button style="font:700 14px Arial,sans-serif;background:#0b0c0f;color:#e9cd82;border:0;border-radius:999px;padding:9px 16px;cursor:pointer">Envoyer la relance à ${esc(r.first || name(r))}</button></form>` : '';
     return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de la relance</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu de la relance</b> — rien n’a été envoyé.${send}${how}</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">À : <b style="color:#111">${esc(r.email || '—')}</b> · Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; form-action 'self'", 'x-frame-options': 'DENY' } });
   }
@@ -1542,14 +1539,13 @@ export function relanceMessage(r, d, now = Date.now()) {
   const total = written ? devisSums(d).total : Number(r.amount) || 0;
   const what = written ? d.lines.map((l) => String(l.label).replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase())).join(', ') : String(r.services || '').toLowerCase();
   const sent = d?.sent || r.status_at || now;
-  const out = [hello, `Nous revenons vers vous concernant notre devis du ${dateLong(sent)} pour ${yours}${what ? ` (${what}${total > 0 ? `, ${eur(total)}` : ''})` : ''}.`];
-  out.push('Avez-vous pu y réfléchir ? Si vous avez la moindre question, ou si vous souhaitez adapter quelque chose, n’hésitez pas à nous le dire.');
-  // the button of the e-mail: book online (a quote written here, a price agreed), else accept it
-  const bookable = written || d?.offer?.unit > 0;
-  if (r.status !== 'valide') out.push(`${written ? 'Le devis est à nouveau joint à ce message. ' : ''}${bookable ? 'S’il vous convient, vous pouvez réserver votre créneau directement en ligne grâce aux boutons ci-dessous.' : 'S’il vous convient, il vous suffit de cliquer sur « J’accepte ce devis » ci-dessous : nous vous appelons pour fixer la date du rendez-vous.'}`);
-  out.push('Nous restons à votre disposition pour toute information complémentaire ou pour convenir d’un rendez-vous.');
-  out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
-  return out.join('\n\n');
+  // (29 November 2026: only to take the temperature — no « J'accepte », nothing about booking)
+  return [
+    hello,
+    `Nous revenons vers vous au sujet de notre devis du ${dateLong(sent)} pour ${yours}${what ? ` (${what}${total > 0 ? `, ${eur(total)}` : ''})` : ''}. Avez-vous pu y réfléchir ? Le projet est-il toujours d’actualité pour vous ?`,
+    `Si vous avez la moindre question, ou si vous souhaitez adapter quelque chose, n’hésitez pas à nous le dire : nous en parlons volontiers.${written ? ' Le devis est à nouveau joint à ce message.' : ''}`,
+    `Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`,
+  ].join('\n\n');
 }
 const dateLong = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms));
 /** the follow-up of quote r, sent (its quote PDF again when written here): { ok } or { ok: false, error } */
@@ -1558,13 +1554,10 @@ async function sendRelance(env, r, now) {
   const d = sentOf(jsonOf(r.devis, null));
   const fd = new FormData();
   fd.set('message', relanceMessage(r, d, now));
-  if (r.status !== 'valide') fd.set('accepter', '1');
+  // (no « J'accepte » nor booking buttons: a follow-up only asks for news — 29 November 2026)
   if (d?.lines?.length) {
     fd.set('devis', '1');
     fd.set('montant', String(devisSums(d).total));
-    // (the next free slots proposed again, fresh)
-    const slots = r.status !== 'valide' ? await proposedSlots(env, { ...d, accept: true, slots: undefined }, now) : [];
-    if (slots.length) fd.set('creneaux', JSON.stringify(slots));
     // the quote sent, again: Abby's when it was made there, else the space's
     const bytes = d.abby?.number && env.ABBY_API_KEY ? await abbyPdf(env, d.abby.id) : null;
     if (d.abby?.number && env.ABBY_API_KEY && !bytes) return { ok: false, error: 'Le PDF du devis n’a pas pu être lu dans Abby : réessayez.' };

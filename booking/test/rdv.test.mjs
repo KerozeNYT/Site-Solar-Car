@@ -2175,16 +2175,16 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   const prev = await (await go(`/atelier/devis/${q.id}/relance`)).text();
   assert.match(prev, /Aperçu de la relance/);
   assert.match(prev, /Bonjour Monsieur Relance,/);
-  assert.match(prev, /Nous revenons vers vous concernant notre devis du \d+ \S+ pour votre <strong>Peugeot 3008<\/strong>/);
+  assert.match(prev, /Nous revenons vers vous au sujet de notre devis du \d+ \S+ pour votre <strong>Peugeot 3008<\/strong>/);
   assert.match(prev, /Envoyer la relance à Paul/);
   assert.equal(mails.length, 0);
-  // sent: the client gets it, with the quote again and the button to book; no longer « à relancer »
+  // sent: the client gets it, with the quote again, no button (news only); no longer « à relancer »
   const sent = await go(`/atelier/devis/${q.id}/relance`, { method: 'POST', form: { retour: 'liste' } });
   assert.match(new URL(sent.headers.get('location'), SELF).searchParams.get('ok'), /Relance envoyée à Paul/);
   const m = mails.find((x) => x.to[0] === 'paul.relance@example.com');
   assert.match(m.text, /Le devis est à nouveau joint à ce message/);
   assert.equal(m.attachments.length, 1);
-  assert.match(m.html, /J’accepte et je choisis mon créneau/);
+  assert.doesNotMatch(m.html, /J’accepte|choix=1/);
   assert.ok(!(await db(env, 'quotes/list', { status: 'envoye', now: Date.now() })).quotes.find((x) => x.id === q.id).remind);
 });
 
