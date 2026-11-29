@@ -600,6 +600,11 @@ ${actionBar(ctx)}
 `;
 }
 
+/** the gift card, in a line under a service, a car model or a town (internal links to /carte-cadeau/,
+ *  which otherwise only the home page and the menu point to) */
+const giftLine = (what) =>
+  `<section class="section section--gift" aria-label="Carte cadeau"><div class="container container--narrow"><p class="gift-line">${what} La <a href="/carte-cadeau/">carte cadeau SOLAR CAR 37</a>, de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, se dépense sur toutes les prestations de l’atelier, en une ou plusieurs fois, pendant ${giftCard.months} mois.</p></div></section>`;
+
 /** call-to-action links; `tour` = a chapter to jump to: `jump(id)` gives the attribute (the film's
  *  second, data-film-at, or the 3D tour's scroll position, data-tour-at) */
 const ctaLinks = (ctas = [], jump = () => '') =>
@@ -1076,6 +1081,7 @@ export function servicePage(ctx, s) {
     }
     ${law}
     ${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.id })}
+    ${giftLine(`Envie d’offrir ${esc(plain(s.name).toLowerCase())} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
 
@@ -1144,6 +1150,7 @@ export function modelPage(ctx, m) {
     </header>
     ${richSections(ctx, m)}
     ${realisationsBlock(ctx, { service: 'vitres-teintees', title: 'Vitres teintées : nos réalisations' })}
+    ${giftLine(`Un proche roule en ${esc(m.name)} ?`)}
     ${faqBlock(m.faq)}
   </article>
   ${visitBlock(ctx, { title: `Vitres teintées ${m.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
@@ -1294,6 +1301,7 @@ function coveringServicePage(ctx, s) {
         : `<section class="section section--tight" aria-labelledby="works-cov"><div class="container container--narrow"><h2 id="works-cov">${esc(CP.works.title)}</h2><p>${esc(CP.works.empty)}</p>${insta ? `<p><a class="btn btn--ghost" href="${esc(insta)}" rel="noopener" target="_blank">Voir l’atelier sur Instagram</a></p>` : ''}</div></section>`
     }
     ${premiumPitch(ctx, s)}
+    ${giftLine(`Envie d’offrir ${esc(plain(s.name).toLowerCase())} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
 
@@ -1584,15 +1592,18 @@ export function guidePage(ctx, x) {
   const { business: b, services, guides } = ctx;
   const service = services.find((s) => s.slug === x.service);
   const others = guides.filter((o) => o.slug !== x.slug);
+  // text with [links](/path/) and *emphasis*; an optional short table (caption, head, rows)
+  const table = (t) =>
+    t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption>${inline(t.caption)}</caption>` : ''}<thead><tr>${t.head.map((h) => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${inline(r[0])}</th>${r.slice(1).map((c) => `<td>${inline(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   const section = (sec) =>
-    `<h2>${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${esc(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`;
+    `<h2>${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${inline(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
   const article = {
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: x.title,
     description: x.seo.description,
     image: abs(b, guideImage(ctx, x)),
-    datePublished: x.updated,
+    datePublished: x.published || x.updated,
     dateModified: x.updated,
     inLanguage: 'fr-FR',
     author: { '@type': 'Organization', name: b.name, url: abs(b, '/') },
@@ -2088,7 +2099,11 @@ export function zonePage(ctx, z) {
   ];
   // the towns nearest to this one (as the crow flies between the two centres)
   const gap = (o) => Math.hypot((o.lon - z.lon) * 75, (o.lat - z.lat) * 111);
-  const others = ctx.zones.filter((o) => o.slug !== z.slug).sort((a, c) => gap(a) - gap(c)).slice(0, 6);
+  // (and the next two pages of the list, so that a town far from the others, Angers or Loches,
+  // is linked from more than its few neighbours)
+  const at = ctx.zones.indexOf(z);
+  const ring = [1, 2].map((k) => ctx.zones[(at + k) % ctx.zones.length]).filter((o) => o && o.slug !== z.slug);
+  const others = [...new Set([...ctx.zones.filter((o) => o.slug !== z.slug).sort((a, c) => gap(a) - gap(c)).slice(0, 6), ...ring])];
   // two real jobs of the workshop, different on each town page (one window tinting job, one
   // other service); shown as the workshop's work, never as a job done for this town
   const i = Math.max(0, ctx.zones.indexOf(z));
@@ -2173,6 +2188,7 @@ export function zonePage(ctx, z) {
       : ''
   }
   ${reviewsBlock(ctx)}
+  ${giftLine(`Un cadeau pour un proche ${esc(from)} ?`)}
   ${faqBlock(faq, `Questions de nos clients ${from}`)}
   <section class="section related" aria-labelledby="zones-near">
     <div class="container">

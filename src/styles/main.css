@@ -8779,3 +8779,25 @@ html[data-saison='noel'] .site-footer {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+/* the gift card, in a line under a service, a car model or a town (src/templates/pages.js giftLine) */
+.section.section--gift {
+  padding-block: clamp(8px, 2vw, 18px);
+}
+.gift-line {
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.08), transparent 60%);
+  color: var(--text-2);
+}
+.gift-line a {
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+/* a table inside a guide: scrolls sideways on a phone rather than overflowing */
+.table-wrap {
+  overflow-x: auto;
+  margin: 18px 0;
+}

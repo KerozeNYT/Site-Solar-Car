@@ -37,7 +37,7 @@ export const models = [
     vehicle: 'tesla',
     name: 'Tesla Model 3',
     seo: {
-      title: `Vitres teintées Tesla Model 3 près de Tours dès ${eur(T3.rearMi)} | SOLAR CAR 37`,
+      title: `Vitres teintées Tesla Model 3 à Tours dès ${eur(T3.rearMi)} | SOLAR CAR 37`,
       description: `Tesla Model 3 : vitres teintées à Vouvray près de Tours. ${eur(T3.rearMi)} l’arrière, ${eur(T3.rearWhole)} lunette entière, ${eur(T3.fullMi)} ou ${eur(T3.fullWhole)} toutes les vitres. Réservation en ligne.`,
     },
     kicker: 'Vitres teintées · Tesla',
