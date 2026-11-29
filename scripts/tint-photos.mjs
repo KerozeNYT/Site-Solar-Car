@@ -1,6 +1,8 @@
 // Web files of the window tint simulator visuals (content/tint-photos.js explains the naming):
 //   assets-src/vitres/<vehicle>-<angle>-<windows>.*  ->  public/img/vitres/…-960.webp, -1600.webp
-// and public/img/vitres/manifest.json, read by the page.
+// and public/img/vitres/manifest.json, read by the page. When the cut-out version of a picture
+// exists (assets-src/vitres-detoure/, made by scripts/tint-cutout.py: the car alone, transparent
+// around it, its shadow on the ground), it is the one used: the car stands on the page itself.
 //   node scripts/tint-photos.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,6 +12,8 @@ import { tintVehicles } from '../content/pricing.js';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const src = path.join(root, 'assets-src/vitres');
+const cut = path.join(root, 'assets-src/vitres-detoure');
+const cutFiles = fs.existsSync(cut) ? fs.readdirSync(cut) : [];
 const out = path.join(root, 'public/img/vitres');
 fs.mkdirSync(out, { recursive: true });
 const files = fs.existsSync(src) ? fs.readdirSync(src) : [];
@@ -30,10 +34,11 @@ for (const v of tintVehicles) {
         complete = false;
         continue;
       }
-      const input = path.join(src, file);
+      const cutFile = cutFiles.find((f) => f.replace(/\.(png|webp)$/i, '') === name);
+      const input = cutFile ? path.join(cut, cutFile) : path.join(src, file);
       const meta = await sharp(input).metadata();
       size ??= { w: meta.width, h: meta.height };
-      for (const w of [960, 1600]) await sharp(input).rotate().resize({ width: Math.min(w, meta.width) }).webp({ quality: 84, effort: 6 }).toFile(path.join(out, `${name}-${w}.webp`));
+      for (const w of [960, 1600]) await sharp(input).rotate().resize({ width: Math.min(w, meta.width) }).webp({ quality: 84, alphaQuality: 90, effort: 6 }).toFile(path.join(out, `${name}-${w}.webp`));
     }
   if (complete) manifest.cars[v.id] = size;
 }

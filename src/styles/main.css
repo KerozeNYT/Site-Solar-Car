@@ -5376,14 +5376,11 @@ p {
     top: calc(var(--header-h, 70px) + 16px);
   }
 }
+/* the car alone, cut out with its shadow, standing on the page itself: no frame, no backdrop */
 .tsim__photo {
   position: relative;
   aspect-ratio: var(--ar, 3 / 2);
   margin: 0;
-  border-radius: calc(var(--radius) + 4px);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  background: radial-gradient(ellipse at 50% 62%, #24262c 0%, #121317 55%, #08090b 100%);
 }
 
 .tsim__photo .tsim__img {
@@ -5391,12 +5388,20 @@ p {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   opacity: 0;
   transition: opacity 0.45s ease;
 }
 .tsim__photo .tsim__img.is-shown {
   opacity: 1;
+}
+/* another car or another view: the one leaving fades faster than the new one comes */
+.tsim__photo .tsim__img.is-leaving {
+  transition-duration: 0.22s;
+}
+/* the same car, other windows: the picture underneath goes once covered, at once */
+.tsim__photo .tsim__img.is-instant {
+  transition: none;
 }
 .tsim__views {
   display: flex;
