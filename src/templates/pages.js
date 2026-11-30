@@ -1593,10 +1593,12 @@ export function guidePage(ctx, x) {
   const service = services.find((s) => s.slug === x.service);
   const others = guides.filter((o) => o.slug !== x.slug);
   // text with [links](/path/) and *emphasis*; an optional short table (caption, head, rows)
+  // French spacing: a no-break space before ; : ! ? and inside « », so that no line starts with one
+  const txt = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
   const table = (t) =>
-    t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption>${inline(t.caption)}</caption>` : ''}<thead><tr>${t.head.map((h) => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${inline(r[0])}</th>${r.slice(1).map((c) => `<td>${inline(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+    t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption>${txt(t.caption)}</caption>` : ''}<thead><tr>${t.head.map((h) => `<th scope="col">${txt(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${txt(r[0])}</th>${r.slice(1).map((c) => `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   const section = (sec) =>
-    `<h2>${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${inline(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
+    `<h2>${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
   const article = {
     '@context': 'https://schema.org',
     '@type': 'Article',

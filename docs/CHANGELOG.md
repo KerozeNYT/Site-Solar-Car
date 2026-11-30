@@ -1,5 +1,15 @@
 # Journal des changements
 
+## 30 novembre 2026 — SEO, semaine 1 : maillage, titre Tesla, guides longs
+
+- Carte cadeau : une ligne et un lien en bas de chaque prestation, de la page Tesla et de chaque commune (environ 30 pages ; avant, seuls l'accueil et le menu y menaient).
+- Communes : chaque page donne les 6 communes les plus proches et les 2 suivantes de la liste, pour que les communes éloignées (Blois, Angers, Loches…) reçoivent aussi des liens.
+- Page Tesla Model 3 : titre raccourci (« Vitres teintées Tesla Model 3 à Tours dès 270 € »), il n'est plus coupé par Google.
+- Les 8 guides passent de 240-500 mots à environ 1 400-1 650 mots (1 570-1 820 avec la FAQ) : calcul et contrôle du taux, vitre par vitre, vitres d'usine, voiture achetée trop teintée ; vinyle ou PPF, 50 ou 80 %, pose et entretien des feux ; et autant pour les phares, le ciel étoilé, le polissage, les prix, le choix de la teinte et le film. Un tableau et une douzaine de liens internes par guide, des questions en plus dans chaque FAQ.
+- Les chiffres des guides (prix, carte cadeau, Premium, acompte, délais) viennent du catalogue du site : ils suivent tout changement de prix. La marque du film n'est pas citée ; ses valeurs sont données comme celles de la fiche technique du fabricant.
+- Guides : liens, italique et tableaux dans le texte, espaces insécables devant « ; : ! ? » ; date de publication et date de mise à jour distinctes dans les données structurées.
+- Hors site : affiche A5 avec QR code vers l'avis Google, et consignes pour inscrire l'atelier sur Apple Business Connect, Bing Places, PagesJaunes et Facebook.
+
 ## 29 novembre 2026 — Simulateur : les voitures posées sur le fond du site
 
 - Les 60 visuels du simulateur photo (10 véhicules, 2 vues, 3 choix de vitres) sont détourés : la voiture seule, avec une ombre douce au sol, posée directement sur le fond du site ; plus de cadre ni de fond studio.
