@@ -550,6 +550,14 @@ export class Atelier {
     // 0; mail_token: the key of that link (made with the first campaign e-mail)
     if (!ccols.has('news_off')) x('ALTER TABLE clients ADD COLUMN news_off INTEGER NOT NULL DEFAULT 0');
     if (!ccols.has('mail_token')) x("ALTER TABLE clients ADD COLUMN mail_token TEXT NOT NULL DEFAULT ''");
+    // a client the workshop took off a campaign (« Retirer »): left out of every campaign after it
+    // too, until put back (30 November 2026); its day, else 0
+    if (!ccols.has('camp_off')) x('ALTER TABLE clients ADD COLUMN camp_off INTEGER NOT NULL DEFAULT 0');
+    if (!this.one("SELECT value FROM settings WHERE key = 'fix:camp-off-retires'")) {
+      const ids = [...new Set(this.all('SELECT excluded FROM campaigns').flatMap((c) => jsonList(c.excluded).map(Number)).filter((n) => n > 0))];
+      for (const id of ids) this.run('UPDATE clients SET camp_off = ? WHERE id = ? AND camp_off = 0', Date.now(), id);
+      this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:camp-off-retires', ?)", JSON.stringify({ at: Date.now(), n: ids.length }));
+    }
     // the photos of an appointment: before (the check-in) and after
     x('CREATE TABLE IF NOT EXISTS rdv_files (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL DEFAULT \'avant\', name TEXT NOT NULL DEFAULT \'\', type TEXT NOT NULL DEFAULT \'\', size INTEGER NOT NULL DEFAULT 0, data BLOB, at INTEGER NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS rdv_files_session ON rdv_files (session)');
@@ -775,13 +783,15 @@ export class Atelier {
    */
   campaignAudience(c) {
     const off = new Set(jsonList(c.excluded).map(Number));
-    const n = { prospects: 0, off: 0, pros: 0, doubles: 0, invalid: 0, excluded: 0 };
+    const n = { prospects: 0, off: 0, pros: 0, doubles: 0, invalid: 0, excluded: 0, aside: 0 };
     const seen = new Set();
     const rows = [];
-    for (const r of this.all(`SELECT c.id, c.first, c.last, lower(trim(c.email)) AS email, c.ctype, c.company, c.news_off, ${CONFIRMED} AS confirmed FROM clients c WHERE trim(c.email) <> '' ORDER BY c.last_seen DESC`)) {
+    for (const r of this.all(`SELECT c.id, c.first, c.last, lower(trim(c.email)) AS email, c.ctype, c.company, c.news_off, c.camp_off, ${CONFIRMED} AS confirmed FROM clients c WHERE trim(c.email) <> '' ORDER BY c.last_seen DESC`)) {
       if (!EMAIL_OK.test(r.email)) n.invalid++;
       else if (r.confirmed == null) n.prospects++;
       else if (r.news_off) n.off++;
+      // (taken off an earlier campaign by the workshop: shown, to put back if wanted)
+      else if (r.camp_off && !off.has(r.id)) n.aside++;
       else if (r.ctype === 'pro' && !c.pros) n.pros++;
       else if (seen.has(r.email)) n.doubles++;
       else {
@@ -824,7 +834,7 @@ export class Atelier {
   campaignBatch(c, now) {
     const valide = this.one("SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND status = 'valide'", c.id).n;
     const room = Math.max(0, c.per_day - this.campaignToday(now) - valide);
-    const rows = room ? this.all("SELECT s.client_id, s.email, s.first, s.last, k.ctype FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'attente' ORDER BY s.rowid LIMIT ?", c.id, room) : [];
+    const rows = room ? this.all("SELECT s.client_id, s.email, s.first, s.last, k.ctype FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'attente' AND COALESCE(k.camp_off, 0) = 0 AND COALESCE(k.news_off, 0) = 0 ORDER BY s.rowid LIMIT ?", c.id, room) : [];
     const approved = valide ? this.all("SELECT client_id, email, first, last FROM campaign_sends WHERE campaign = ? AND status = 'valide' ORDER BY rowid LIMIT 500", c.id) : [];
     return { rows, room, valide, approved };
   }
@@ -1932,6 +1942,8 @@ export class Atelier {
         this.run('UPDATE campaigns SET excluded = ? WHERE id = ?', JSON.stringify([...list]), c.id);
         if (b.on) this.run("UPDATE campaign_sends SET status = 'annule', at = ? WHERE campaign = ? AND client_id = ? AND status IN ('attente', 'valide')", now, c.id, id);
         else this.run("UPDATE campaign_sends SET status = 'attente' WHERE campaign = ? AND client_id = ? AND status = 'annule'", c.id, id);
+        // taken off for the campaigns after it too (30 November 2026); put back: for them too
+        this.run('UPDATE clients SET camp_off = ? WHERE id = ?', b.on ? now : 0, id);
         return { ok: true };
       }
       case 'campaign/launch': {
@@ -1991,7 +2003,7 @@ export class Atelier {
         const items = [];
         if (max > 0) {
           // (only the e-mails the workshop approved: the day's batch, campaign/approve)
-          for (const s of this.all("SELECT s.client_id, s.email, s.first, s.last, k.id AS kid, k.first AS kfirst, k.last AS klast, k.news_off, k.mail_token FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'valide' ORDER BY s.rowid LIMIT ?", c.id, max * 3)) {
+          for (const s of this.all("SELECT s.client_id, s.email, s.first, s.last, k.id AS kid, k.first AS kfirst, k.last AS klast, k.news_off, k.camp_off, k.mail_token FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'valide' ORDER BY s.rowid LIMIT ?", c.id, max * 3)) {
             if (items.length >= max) break;
             const mark = (status, extra = '') => this.run('UPDATE campaign_sends SET status = ?, error = ?, at = ? WHERE campaign = ? AND client_id = ?', status, extra, now, c.id, s.client_id);
             if (!s.kid) {
@@ -2000,6 +2012,11 @@ export class Atelier {
             }
             if (s.news_off) {
               mark('desinscrit');
+              continue;
+            }
+            // (left out of the campaigns by the workshop meanwhile: its card, another campaign)
+            if (s.camp_off) {
+              mark('annule', 'Retiré par l’atelier');
               continue;
             }
             let token = s.mail_token;
@@ -2045,6 +2062,14 @@ export class Atelier {
           this.run(`UPDATE campaigns SET fails = fails + 1, last_error = ?${paused ? ", status = 'pause'" : ''} WHERE id = ?`, clip(b.error, 300), id);
         } else this.run("UPDATE campaigns SET fails = 0, last_error = '' WHERE id = ?", id);
         return { ok: true, paused };
+      }
+      // a client left out of the campaigns by the workshop, or put back (its card)
+      case 'client/campaigns': {
+        const id = Number(b.id) || 0;
+        if (!this.one('SELECT id FROM clients WHERE id = ?', id)) return { ok: false, error: 'Client introuvable.' };
+        this.run('UPDATE clients SET camp_off = ? WHERE id = ?', b.off ? now : 0, id);
+        if (!b.off) for (const c of this.all('SELECT id, excluded FROM campaigns WHERE excluded LIKE ?', `%${id}%`)) this.run('UPDATE campaigns SET excluded = ? WHERE id = ?', JSON.stringify(jsonList(c.excluded).map(Number).filter((x) => x !== id)), c.id);
+        return { ok: true };
       }
       // the offers stopped (the link of an e-mail: its key; or the workshop) or wanted again
       case 'client/news': {
@@ -2237,7 +2262,7 @@ export class Atelier {
         const minutes = offer ? offer.minutes : Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
         // (« Devis seul »: its appointment already agreed, nothing to book here)
         const seul = written && d.accept === false;
-        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, minutes, booked, seul, bookable: lines.length > 0 && !!r.email && !booked && !seul };
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, depositPct: quoteDeposit(offer || d, total).pct, minutes, booked, seul, bookable: lines.length > 0 && !!r.email && !booked && !seul };
       }
       // « Vu par le client »: its quote's page opened; told (a note, a notification) the first time
       // since the workshop last wrote, or after 12 hours

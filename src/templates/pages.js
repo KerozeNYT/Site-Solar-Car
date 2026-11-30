@@ -2449,6 +2449,17 @@ export function quoteAcceptPage(ctx) {
       <div class="booking-done__card qa-slots" data-qa-slots hidden>
         <h2>Choisissez votre rendez-vous</h2>
         <p class="dim" data-qa-slots-lead>Chargement des créneaux libres…</p>
+        <details class="form__row gift-field qa-codes" data-qa-codes>
+          <summary><span class="gift-field__icon" aria-hidden="true"></span>Un code promo ou une carte cadeau ?</summary>
+          <div class="gift-field__body">
+            <label for="qa-code">Code promo</label>
+            <div class="referral__row"><input id="qa-code" data-qa-code autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="NOEL"></div>
+            <label for="qa-gift">Carte cadeau ou bon d’achat</label>
+            <div class="referral__row"><input id="qa-gift" data-qa-gift autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="CADEAU-····-····"><button class="btn btn--ghost" type="button" data-qa-apply>Appliquer</button></div>
+            <p class="form__hint">Un code promo et une carte cadeau se cumulent (une seule carte par rendez-vous). La carte se déduit de l’acompte, le solde reste dessus.</p>
+            <p class="referral__status" data-qa-codes-msg aria-live="polite"></p>
+          </div>
+        </details>
         <div class="cal" data-qa-cal>
           <div class="cal__head"><button type="button" class="cal__nav" data-cal-prev aria-label="Mois précédent">‹</button><p class="cal__month" data-cal-month aria-live="polite"></p><button type="button" class="cal__nav" data-cal-next aria-label="Mois suivant">›</button></div>
           <div class="cal__grid" data-cal-grid role="grid"></div>
@@ -2460,6 +2471,7 @@ export function quoteAcceptPage(ctx) {
         </div>
         <div data-qa-pay hidden>
           <p class="qa-chosen" data-qa-chosen></p>
+          <ul class="booking__items qa-sum" data-qa-sum hidden></ul>
           <label class="check"><input type="checkbox" data-qa-terms> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${ctx.booking?.bookingRules?.moveHours || 72} h avant ; en cas de retard, je préviens l’atelier.</span></label>
           <label class="check" data-qa-early hidden><input type="checkbox"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <div class="ctas"><button class="btn btn--primary" type="button" data-qa-go>Payer l’acompte</button></div>

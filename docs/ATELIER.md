@@ -295,6 +295,16 @@ et paie l'acompte, le rendez-vous est réservé. Pris entre-temps : la page le d
 calendrier. La discussion note les créneaux proposés. La relance (J+7) propose les prochains
 créneaux libres du moment.
 
+## Devis réservé en ligne : code promo et carte cadeau (30 novembre 2026)
+
+Sur la page du devis, après « Choisir mon rendez-vous » : « Un code promo ou une carte cadeau ? ».
+Le client tape le code (NOEL…) et / ou sa carte (ou son bon d'achat J+7), « Appliquer » : le total
+(le code sur les lignes du devis, puis la remise du devis), l'acompte (son pourcentage du nouveau
+total, ou son montant), la carte, ce qui reste à payer maintenant et à l'atelier. Un code et une
+carte au plus. La carte se déduit de l'acompte (mise de côté pendant le paiement, dépensée une
+fois payé) ; si elle le couvre, le rendez-vous est confirmé tout de suite, sans page de paiement.
+Un lien vers la page avec `&code=NOEL` (ou `&cadeau=…`) les remplit d'avance.
+
 ## Vu par le client (29 novembre 2026)
 
 Chaque e-mail de devis porte un bouton « Voir mon devis en ligne » (la page du devis sur le site).
@@ -374,8 +384,9 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
 - **Le lot du jour, validé par vous** : lancer la campagne ne fait partir aucun e-mail. Chaque
   jour, la liste des prochains clients (autant que « E-mails par jour », 60 par défaut) est prête,
   et **une notification arrive à 7 h 30** (« le lot du jour est prêt »). Dans « Le lot du jour » :
-  « Retirer » un client (il ne recevra pas cette campagne ; **le suivant de la liste prend sa
-  place**), puis **« Valider ces 60 envois »** d'un geste. Rien ne part sans cette validation. Un
+  « Retirer » un client (**pour de bon** : ni cette campagne, ni les suivantes ; **le suivant de la
+  liste prend sa place**), puis **« Valider ces 60 envois »** d'un geste. Sur la fiche du client :
+  « retiré par vous le … » et « remettre » ; « ne plus envoyer » l'écarte aussi. Rien ne part sans cette validation. Un
   client retiré par erreur : « Remettre » dans la liste « Retirés ».
 - **L'envoi, ensuite tout seul** : les e-mails validés partent toutes les 10 minutes de 9 h à
   19 h (heure de Paris), quelques-uns à la fois (environ 1/30 du nombre par jour), jamais plus

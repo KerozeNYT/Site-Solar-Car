@@ -576,8 +576,19 @@ export async function atelierBooking(env, b, now) {
   // a quote's deposit, chosen on the quote (else 30 %)
   if (mode === 'deposit' && Number(b.deposit) > 0) q = { ...q, deposit: Math.min(q.total, round2(b.deposit)) };
   else if (mode === 'deposit' && Number(b.depositPct) > 0) q = { ...q, deposit: round2((q.total * Math.min(100, Number(b.depositPct))) / 100) };
-  const due = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode);
+  const due0 = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode);
+  // a gift card from the client's own page (its quote, b.selfService, 30 November 2026): a means of
+  // payment, on what is due now first, as online (one card, with one promotion code)
+  let gift = null;
+  if (b.gift && b.selfService && (mode === 'deposit' || mode === 'full')) {
+    const g = await checkCode(env, b.gift, now);
+    if (!g.ok || g.kind !== 'cadeau') return { error: g.ok ? 'Ce code n’est pas une carte cadeau.' : g.error, gift: true };
+    gift = { code: g.code, amount: round2(Math.min(g.balance, q.total)) };
+  }
+  const due = gift ? giftDue(q, mode, gift) : due0;
   const items = q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price }));
+  // the card pays all that is due now: the appointment confirmed at once, no payment page
+  if (gift && due === 0) return atelierGiftBooking(env, { q, c, date, time, mode, span, blocks, manual, code, codeKind, remise, canal, gift, request: b.request, items }, now);
 
   // no payment online (all at the workshop, or the deposit paid at its card terminal): the
   // appointment is written at once
@@ -610,11 +621,11 @@ export async function atelierBooking(env, b, now) {
     mode: 'payment',
     locale: 'fr',
     customer_email: c.email,
-    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : depositName(q, due).replace(/^a/, 'A')} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${mode === 'full' ? '' : `, reste ${euros(q.total - due)} à régler à l’atelier`}.` } } }],
+    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : depositName(q, due0).replace(/^a/, 'A')} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${gift ? `, carte cadeau ${gift.code} : ${euros(gift.amount)}` : ''}${mode === 'full' ? '' : `, reste ${euros(Math.max(0, q.total - due - (gift?.amount || 0)))} à régler à l’atelier`}.` } } }],
     payment_intent_data: { description: `SOLAR CAR 37 — ${what} — ${when}`.slice(0, 250), receipt_email: c.email },
     success_url: `${site}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
     cancel_url: `${site}/`,
-    metadata: { event: eventId, date, time, mode, origin: 'atelier', ...(manual ? { manual: '1' } : {}), config: configText, extra: extraText, customer: customerJson(c), canal, ...(q.discount ? { discount: String(q.discount) } : {}), ...(code ? { code, codeKind } : {}), ...(remise ? { remise: String(remise) } : {}) },
+    metadata: { event: eventId, date, time, mode, origin: 'atelier', ...(manual ? { manual: '1' } : {}), config: configText, extra: extraText, customer: customerJson(c), canal, ...(q.discount ? { discount: String(q.discount) } : {}), ...(code ? { code, codeKind } : {}), ...(remise ? { remise: String(remise) } : {}), ...(gift ? { gift: gift.code, giftAmount: String(gift.amount) } : {}) },
   });
 
   // the deposit asked later (a date agreed with the client): the slot kept now, the link sent that
@@ -647,7 +658,7 @@ export async function atelierBooking(env, b, now) {
   // a payment link: the slot held while the client pays (Stripe: 30 minutes to 24 hours)
   const hours = Math.max(1, Math.min(24, Math.round(Number(b.hours) || 24)));
   const expires = now + hours * 3600000 - 60000;
-  const holdBody = { summary: `⏳ Paiement en cours — ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode, code, codeKind, remise, canal }), colorId: '8' };
+  const holdBody = { summary: `⏳ Paiement en cours — ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode, code, codeKind, remise, canal, gift }), colorId: '8' };
   const hold = await insertEvent(env, env.CALENDAR_WRITE, {
     ...holdBody,
     start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
@@ -663,6 +674,14 @@ export async function atelierBooking(env, b, now) {
     return { error: 'Stripe n’a pas pu créer le lien de paiement : réessayez dans un instant.' };
   }
   await patchEvent(env, env.CALENDAR_WRITE, hold.id, { extendedProperties: { private: { solarcarHold: '1', holdUntil: String(expires + 120000), session: session.id, atelier: '1', ...(manual ? { manualBlocks: '1' } : {}) } } });
+  // the card's part set aside while the client pays the rest (spent once paid: confirm)
+  if (gift) {
+    const held = await db(env, 'gift/hold', { code: gift.code, amount: gift.amount, ref: hold.id, expires: expires + 120000, now });
+    if (!held.ok) {
+      await deleteEvent(env, env.CALENDAR_WRITE, hold.id).catch(() => {});
+      return { error: held.error, gift: true };
+    }
+  }
   await addSuites(env, env.CALENDAR_WRITE, hold, blocks, { ...holdBody, hold: true }, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
   // b.request: the quote it answers (« Envoyer un lien de paiement » on the quote), else found by the client
   const link = await db(env, 'link/add', { now, session: session.id, event: hold.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, url: session.url, expires, canal, customer: c, request: b.request });
@@ -673,6 +692,37 @@ export async function atelierBooking(env, b, now) {
         .then(() => true)
         .catch((err) => (console.error('[mail] payment link', err.message), false));
   return { ok: true, id: link.id, url: session.url, mailed };
+}
+
+/**
+ * A quote booked by its client with a gift card that pays all that is due now (30 November 2026):
+ * the appointment written and confirmed at once, the card spent, the quote « Validé », the e-mails
+ * (as giftBooking does for the site's bookings). { ok, confirmed, session, url }.
+ */
+async function atelierGiftBooking(env, { q, c, date, time, mode, span, blocks, manual, code, codeKind, remise, canal, gift, request, items }, now) {
+  const id = `cadeau-${hexId(12)}`;
+  const by = `${c.firstName} ${c.lastName}`.trim();
+  const body = { summary: `RDV ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode, paid: gift.amount, code, codeKind, remise, canal, gift }).replace(/\nPaiement Stripe : .*$/, ''), colorId: '9' };
+  const ev = await insertEvent(env, env.CALENDAR_WRITE, {
+    ...body,
+    start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
+    end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
+    extendedProperties: { private: { solarcarHold: '0', session: id, atelier: '1', paid: String(gift.amount), ...(manual ? { manualBlocks: '1' } : {}) } },
+  });
+  const used = await db(env, 'gift/use', { code: gift.code, amount: gift.amount, ref: id, by, where: 'devis en ligne', now });
+  if (!used.ok) {
+    await deleteEvent(env, env.CALENDAR_WRITE, ev.id).catch(() => {});
+    return { error: used.error, gift: true };
+  }
+  await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
+  const g = { code: gift.code, amount: used.used };
+  if (code) await useCode(env, code, codeKind, { by, ref: id, where: 'devis en ligne' });
+  const added = await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode, paid: g.amount, customer: c, atelier: true, gift: g.code, giftAmount: g.amount }).catch((err) => (console.error('[atelier] booking', err.message), {}));
+  await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due: 0, mode, status: 'confirme', canal, customer: c, request }).catch((err) => console.error('[atelier] link', err.message));
+  await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode, paid: g.amount, sessionId: id, code, codeKind, remise, canal, gift: g, member: added?.member?.number, clientMail: !!c.email }).catch((err) => console.error('[mail]', err));
+  await notify(env, { title: 'Devis réservé (carte cadeau)', body: `${by} — ${longDate(date, time)} · carte cadeau ${euros(g.amount)}`, url: '/atelier/rdv', tag: `rdv-${id}` }, now);
+  const site = String(env.SITE_URL || B.siteUrl).replace(/\/$/, '');
+  return { ok: true, confirmed: true, session: id, url: `${site}/reservation/confirmee/?session=${id}` };
 }
 
 /**
@@ -1213,6 +1263,61 @@ async function quoteSlots(req, env, url, now) {
   return json({ ok: true, from, minutes: info.minutes, slots }, 200, h);
 }
 
+/** a quote's lines as the workshop's lines (6 at most: the rest gathered) */
+function quoteLines(info) {
+  const lines = info.lines.map((l) => ({ kind: /vitres? teint|pare-brise/i.test(l.label) ? 'tint' : /feux/i.test(l.label) ? 'lights' : 'other', label: `${l.qty > 1 ? `${String(l.qty).replace('.', ',')} × ` : ''}${l.label}`.slice(0, 80), detail: l.detail, price: Math.round(l.qty * l.unit * 100) / 100, minutes: (l.minutes || 60) * Math.max(1, Math.round(l.qty)) }));
+  return lines.length > 6 ? [...lines.slice(0, 5), { kind: 'other', label: 'Autres prestations du devis', detail: '', price: lines.slice(5).reduce((a, l) => a + l.price, 0), minutes: lines.slice(5).reduce((a, l) => a + l.minutes, 0) }] : lines;
+}
+
+/**
+ * A quote booked by its client with a promotion code and / or a gift card (30 November 2026): one of
+ * each at most. The total, the deposit (its percentage of the new total, or its amount) and what is
+ * paid now (the deposit less the card), counted as atelierBooking counts them: the code on the
+ * quote's lines, then the quote's own discount. { ok, before, total, code, deposit, gift, dueNow } or
+ * { ok: false, field: 'code' | 'gift', error }.
+ */
+async function quoteOffer(env, info, { code = '', gift = '', email = '' } = {}, now) {
+  let q = withExtra(quote({}), quoteLines(info));
+  if (q.error) return { ok: false, error: q.error };
+  let c = null;
+  let byCode = 0;
+  if (String(code || '').trim()) {
+    const r = await checkCode(env, code, now);
+    if (!r.ok) return { ok: false, field: 'code', error: r.error };
+    if (r.kind === 'cadeau') return { ok: false, field: 'code', error: 'C’est une carte cadeau : saisissez-la dans « Carte cadeau ».', move: r.code };
+    const refused = await membersOnly(env, r, email, now);
+    if (refused) return { ok: false, field: 'code', error: refused };
+    byCode = discountFor(q, r);
+    if (!byCode) return { ok: false, field: 'code', error: `Le code ${r.code} ne s’applique pas à ce devis.` };
+    c = { code: r.code, kind: r.kind, off: byCode, label: r.kind === 'premium' ? 'Carte Premium' : r.label || `Code ${r.code}` };
+  }
+  const remise = manualDiscount(q.total - byCode, 'amount', info.discount ? String(info.discount) : '');
+  if (byCode + remise) q = withDiscount(q, round2(byCode + remise));
+  const deposit = Number.isFinite(Number(info.depositPct)) && info.depositPct !== null ? round2((q.total * Number(info.depositPct)) / 100) : round2(Math.min(q.total, Number(info.deposit) || 0));
+  let g = null;
+  if (String(gift || '').trim()) {
+    const r = await checkCode(env, gift, now);
+    if (!r.ok || r.kind !== 'cadeau') return { ok: false, field: 'gift', error: r.ok ? 'Ce n’est pas une carte cadeau : un code promo va dans « Code promo ».' : r.error };
+    g = { code: r.code, amount: round2(Math.min(r.balance, q.total)), label: r.label };
+  }
+  const left = round2(Math.max(0, deposit - (g?.amount || 0)));
+  return { ok: true, before: round2(info.total), total: q.total, code: c, deposit, gift: g, dueNow: left < 0.5 ? 0 : left };
+}
+
+/** POST /api/devis/prix { n, t, code, gift } (plain text JSON): the quote's sums with a promotion
+ *  code and / or a gift card, before the slot is chosen (the page shows them; nothing is kept) */
+async function quotePrice(req, env, now) {
+  const h = cors(req, env);
+  if (!h['access-control-allow-origin']) return json({ ok: false, error: 'Origine refusée' }, 403, h);
+  const b = await req.json().catch(() => null);
+  if (!b || !env.ATELIER) return json({ ok: false, error: 'Demande illisible' }, 400, h);
+  const info = await db(env, 'quote/public', { n: Number(b.n) || 0, t: String(b.t || '') });
+  if (!info.ok || !info.bookable) return json({ ok: false, error: info.error || 'Ce devis ne se réserve pas en ligne.' }, 404, h);
+  const { quote: r } = await db(env, 'quote/get', { id: info.n });
+  const o = await quoteOffer(env, info, { code: b.code, gift: b.gift, email: r?.email || '' }, now);
+  return json(o, 200, h);
+}
+
 /** POST /api/devis/reserver { n, t, date, time, consent } (plain text JSON): the slot chosen for a
  *  quote, held while the client pays its deposit; { ok, url } (the payment page). Paid: the same
  *  path as a payment link sent by the workshop (the appointment, the e-mails, « Validé ») */
@@ -1236,9 +1341,10 @@ async function quoteBook(req, env, now) {
   try {
     d = JSON.parse(r.devis || '{}');
   } catch {}
-  // the quote's lines as the workshop's lines (6 at most: the rest gathered)
-  const lines = info.lines.map((l) => ({ kind: /vitres? teint|pare-brise/i.test(l.label) ? 'tint' : /feux/i.test(l.label) ? 'lights' : 'other', label: `${l.qty > 1 ? `${String(l.qty).replace('.', ',')} × ` : ''}${l.label}`.slice(0, 80), detail: l.detail, price: Math.round(l.qty * l.unit * 100) / 100, minutes: (l.minutes || 60) * Math.max(1, Math.round(l.qty)) }));
-  const extra = lines.length > 6 ? [...lines.slice(0, 5), { kind: 'other', label: 'Autres prestations du devis', detail: '', price: lines.slice(5).reduce((a, l) => a + l.price, 0), minutes: lines.slice(5).reduce((a, l) => a + l.minutes, 0) }] : lines;
+  // a promotion code and a gift card typed by the client (one of each, 30 November 2026)
+  const offer = await quoteOffer(env, info, { code: b.code, gift: b.gift, email: r.email }, now);
+  if (!offer.ok) return json({ ok: false, error: offer.error, field: offer.field }, 400, h);
+  const extra = quoteLines(info);
   const res = await atelierBooking(
     env,
     {
@@ -1251,7 +1357,9 @@ async function quoteBook(req, env, now) {
       canal: 'devis',
       request: info.n,
       remise: info.discount ? { type: 'amount', value: String(info.discount) } : undefined,
-      deposit: info.deposit,
+      deposit: offer.deposit,
+      code: offer.code?.code || '',
+      gift: offer.gift?.code || '',
       hours: 1,
       note: '',
       selfService: true,
@@ -1895,6 +2003,7 @@ export default {
       // a quote accepted online: the client chooses its slot and pays the deposit
       if (url.pathname === '/api/devis/creneaux' && req.method === 'GET') return await quoteSlots(req, env, url, now);
       if (url.pathname === '/api/devis/reserver' && req.method === 'POST') return await quoteBook(req, env, now);
+      if (url.pathname === '/api/devis/prix' && req.method === 'POST') return await quotePrice(req, env, now);
       if (url.pathname === '/atelier' || url.pathname.startsWith('/atelier/')) {
         // the workshop's space lives on its own address only (its protections are set there): from
         // the technical address (workers.dev), a GET goes there, anything else is refused

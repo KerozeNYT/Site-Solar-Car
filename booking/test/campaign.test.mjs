@@ -469,3 +469,25 @@ test('one gift card a booking: never two cards, never a card with a « bon d’a
   // the J+7 list sees it as its voucher (used once something is taken off its card)
   assert.equal((await db(env, 'gifts/list', {})).gifts.length, 0);
 });
+
+test('a client taken off a campaign is left out of the next ones too, until put back on its card', async () => {
+  // Hugo was taken off the day's batch (then put back): Nora, taken off before the launch, stays out
+  assert.ok(sql('SELECT camp_off FROM clients WHERE id = ?', ids.c3)[0].camp_off > 0);
+  assert.equal(sql('SELECT camp_off FROM clients WHERE id = ?', ids.c1)[0].camp_off, 0);
+  const made = await go('/atelier/campagnes/nouvelle', { method: 'POST', form: {} });
+  const id = Number(where(made).pathname.split('/').pop());
+  const { audience: a } = await db(env, 'campaign/get', { id });
+  assert.ok(!a.rows.some((r) => r.id === ids.c3));
+  assert.equal(a.aside, 1);
+  const page = await (await go(`/atelier/campagnes/${id}`)).text();
+  assert.match(page, /1<\/b> retiré d’une campagne précédente/);
+  // its card says it; put back there, it is in the next campaigns again
+  const card = await (await go(`/atelier/clients/${ids.c3}`)).text();
+  assert.match(card, /retiré par vous le/);
+  await go(`/atelier/clients/${ids.c3}/campagnes`, { method: 'POST', form: { off: '0' } });
+  assert.ok((await db(env, 'campaign/get', { id })).audience.rows.some((r) => r.id === ids.c3));
+  // and taken off from its card: out again
+  await go(`/atelier/clients/${ids.c3}/campagnes`, { method: 'POST', form: { off: '1' } });
+  assert.ok(!(await db(env, 'campaign/get', { id })).audience.rows.some((r) => r.id === ids.c3));
+  await db(env, 'campaign/delete', { id });
+});

@@ -1560,6 +1560,74 @@ test('a quote accepted online: its lines, the free slots for its length, the slo
   assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).error, /déjà son rendez-vous/);
 });
 
+test('a quote booked online with a promotion code and a gift card (one of each): the sums shown, the deposit less the card on Stripe, or confirmed at once when the card pays it', async () => {
+  const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
+  const today = utcToZoned(Date.now(), 'Europe/Paris').date;
+  assert.ok((await db(env, 'promo/save', { code: 'DEVIS15', label: 'Test devis', percent: 15, starts: addDays(today, -1), ends: addDays(today, 30), services: [] })).ok);
+  const card = async (amount) => (await db(env, 'gift/create', { amount, paid: amount, look: 'or', toName: 'Kayrian', delivery: 'moi', buyer: {}, source: 'atelier', now: Date.now() })).row.code;
+  const written = async (first, email) => {
+    const q = await ask({ firstName: first, lastName: 'Devis', email, phone: `069870${String(Math.floor(Math.random() * 9000) + 1000)}` });
+    const lines = [['l_preset', 'vt-full-berline'], ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', ''], ['l_preset', ''], ['l_label', 'Déchromage des baguettes'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '80']];
+    await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['vehicule', 'Audi A4'], ['remise_type', 'percent'], ['remise', '10'], ['message', `Bonjour ${first},`], ['accepter', '1'], ['action', 'envoyer']] });
+    return { n: q.id, t: sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token };
+  };
+  const price = async (d, body) => (await site('/api/devis/prix', { method: 'POST', body: JSON.stringify({ ...d, ...body }) })).json();
+  const d1 = await written('Kayrian', 'kayrian@example.com');
+  // 400 € of lines: the code on them (−60 €), then the quote's own 10 % (−40 €): 300 €, deposit 30 % = 90 €
+  let p = await price(d1, { code: 'devis15' });
+  assert.deepEqual([p.ok, p.before, p.total, p.deposit, p.dueNow, p.code.code, p.code.off], [true, 360, 300, 90, 90, 'DEVIS15', 60]);
+  // a card typed as the code: said to go in « Carte cadeau »; a promotion code as the card: refused
+  const c50 = await card(50);
+  p = await price(d1, { code: c50 });
+  assert.deepEqual([p.ok, p.field, p.move], [false, 'code', c50]);
+  assert.equal((await price(d1, { gift: 'DEVIS15' })).field, 'gift');
+  // the code and a 50 € card: 40 € to pay now
+  p = await price(d1, { code: 'DEVIS15', gift: c50 });
+  assert.deepEqual([p.total, p.deposit, p.gift.amount, p.dueNow], [300, 90, 50, 40]);
+  // booked: Stripe asks 40 €, the card's 50 € set aside; paid: the appointment, the card spent, the code counted
+  const sl = await (await site(`/api/devis/creneaux?n=${d1.n}&t=${d1.t}`)).json();
+  const day1 = sl.slots.find((d) => d.times.length);
+  const booked = await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ ...d1, date: day1.date, time: day1.times[0], code: 'DEVIS15', gift: c50, consent: { terms: true, early: true } }) })).json();
+  assert.ok(booked.ok, booked.error);
+  const link = sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE l.canal = 'devis' AND c.email = 'kayrian@example.com'")[0];
+  assert.deepEqual([link.total, link.due], [300, 40]);
+  const s = sessions.get(link.session);
+  assert.equal(s.amount_total, 4000);
+  assert.deepEqual([s.metadata.code, s.metadata.gift, s.metadata.giftAmount], ['DEVIS15', c50, '50']);
+  assert.equal(sql('SELECT amount FROM gift_holds WHERE code = ?', c50)[0].amount, 50);
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
+  const bk = sql('SELECT total, paid, code, gift, gift_amount FROM bookings WHERE session = ?', link.session)[0];
+  assert.deepEqual([bk.total, bk.paid, bk.code, bk.gift, bk.gift_amount], [300, 90, 'DEVIS15', c50, 50]);
+  assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', c50)[0].balance, 0);
+  assert.equal(sql("SELECT uses FROM promos WHERE code = 'DEVIS15'")[0].uses, 1);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', d1.n)[0].status, 'valide');
+  // a card that pays the whole deposit: confirmed at once, no payment page
+  const d2 = await written('Lou', 'lou.devis@example.com');
+  const c100 = await card(100);
+  p = await price(d2, { gift: c100 });
+  assert.deepEqual([p.total, p.deposit, p.gift.amount, p.dueNow], [360, 108, 100, 8]);
+  const c200 = await card(200);
+  p = await price(d2, { gift: c200 });
+  assert.equal(p.dueNow, 0);
+  const sl2 = await (await site(`/api/devis/creneaux?n=${d2.n}&t=${d2.t}`)).json();
+  const day2 = sl2.slots.find((d) => d.date !== day1.date && d.times.length) || sl2.slots.find((d) => d.times.length);
+  mails.length = 0;
+  const n = sessions.size;
+  const now2 = await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ ...d2, date: day2.date, time: day2.times.at(-1), gift: c200, consent: { terms: true, early: true } }) })).json();
+  assert.ok(now2.ok, now2.error);
+  assert.equal(sessions.size, n);
+  assert.match(now2.url, /\/reservation\/confirmee\/\?session=cadeau-[0-9a-f]{24}$/);
+  const id = new URL(now2.url).searchParams.get('session');
+  const bk2 = sql('SELECT total, paid, gift, gift_amount FROM bookings WHERE session = ?', id)[0];
+  assert.deepEqual([bk2.total, bk2.paid, bk2.gift, bk2.gift_amount], [360, 200, c200, 200]);
+  assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', c200)[0].balance, 0);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', d2.n)[0].status, 'valide');
+  assert.ok(mails.some((m) => m.to[0] === 'lou.devis@example.com'));
+  const done = await (await worker.fetch(new Request(`${SELF}/api/booking?session=${id}`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json();
+  assert.deepEqual([done.paid, done.gift.amount], [true, 200]);
+});
+
 test('a price agreed without a quote written (« Montant » in the reply): « J’accepte ce devis » opens the agenda, the client books and pays the deposit; or opened later from the space, the link to copy', async () => {
   const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
   const q = await ask({ firstName: 'Karim', lastName: 'Transports', email: 'karim.transports@example.com', phone: '0698700789', services: 'Vitres teintées utilitaire' });

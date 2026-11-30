@@ -194,7 +194,84 @@ export function startQuoteAccept(box) {
     let month = (preDay || first).slice(0, 7);
     wrap.hidden = false;
     wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    go.textContent = `Payer l’acompte de ${euros(info.deposit)}`;
+    // a promotion code and / or a gift card (one of each, 30 November 2026): the sums worked out by
+    // the server (POST /api/devis/prix), shown above the payment, sent with the slot chosen
+    const codeIn = $('[data-qa-code]');
+    const giftIn = $('[data-qa-gift]');
+    const codesMsg = $('[data-qa-codes-msg]');
+    const sum = $('[data-qa-sum]');
+    let offer = null;
+    const clean = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
+    const payLabel = () => (offer ? (offer.dueNow > 0 ? `Payer l’acompte de ${euros(offer.dueNow)}` : 'Confirmer mon rendez-vous') : `Payer l’acompte de ${euros(info.deposit)}`);
+    const showSum = () => {
+      sum.textContent = '';
+      sum.hidden = !offer;
+      if (!offer) return;
+      const line = (k, v, strong) => {
+        const li = el('li');
+        li.append(el('span', null, k), el(strong ? 'strong' : 'span', null, v));
+        sum.append(li);
+      };
+      if (offer.code) line(`${offer.code.label} (${offer.code.code})`, `− ${euros(offer.code.off)}`);
+      line('Total', euros(offer.total), true);
+      line('Acompte', euros(offer.deposit));
+      if (offer.gift) line(`${offer.gift.label || 'Carte cadeau'} ${offer.gift.code}`, `− ${euros(offer.gift.amount)}`);
+      line('À payer maintenant', offer.dueNow > 0 ? euros(offer.dueNow) : 'rien : la carte le couvre', true);
+      line('Reste à régler à l’atelier', euros(Math.max(0, Math.round((offer.total - offer.dueNow - (offer.gift?.amount || 0)) * 100) / 100)));
+    };
+    async function applyCodes() {
+      const code = clean(codeIn.value);
+      const gift = clean(giftIn.value);
+      codeIn.value = code;
+      giftIn.value = gift;
+      codesMsg.classList.remove('is-ok', 'is-error');
+      if (!code && !gift) {
+        offer = null;
+        codesMsg.textContent = '';
+      } else {
+        codesMsg.textContent = 'Vérification…';
+        let j;
+        try {
+          j = await (await fetch(`${api}/api/devis/prix`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ n: Number(n), t, code, gift }) })).json();
+        } catch {
+          j = { ok: false, error: 'La vérification n’a pas pu se faire : réessayez dans un instant.' };
+        }
+        // a gift card typed as the code: to its own field
+        if (!j.ok && j.move) {
+          codeIn.value = '';
+          giftIn.value = j.move;
+          return applyCodes();
+        }
+        if (!j.ok) {
+          offer = null;
+          codesMsg.textContent = j.error || 'Ce code n’est pas reconnu.';
+          codesMsg.classList.add('is-error');
+          (j.field === 'gift' ? giftIn : codeIn).focus();
+        } else {
+          offer = j;
+          codesMsg.textContent = [j.code ? `Code ${j.code.code} : − ${euros(j.code.off)}.` : '', j.gift ? `Carte ${j.gift.code} : ${euros(j.gift.amount)} déduits.` : ''].filter(Boolean).join(' ');
+          codesMsg.classList.add('is-ok');
+        }
+      }
+      showSum();
+      if (!go.disabled) go.textContent = payLabel();
+    }
+    $('[data-qa-apply]').addEventListener('click', () => applyCodes());
+    for (const input of [codeIn, giftIn])
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCodes();
+        }
+      });
+    // from a link (?code=NOEL, ?cadeau=…): typed in, and checked
+    if (q.get('code') || q.get('cadeau')) {
+      codeIn.value = q.get('code') || '';
+      giftIn.value = q.get('cadeau') || '';
+      $('[data-qa-codes]').open = true;
+      applyCodes();
+    }
+    go.textContent = payLabel();
     $('[data-qa-slots-lead]').textContent =
       info.minutes >= DAY
         ? `Une journée de travail ou plus (${workLabel(info.minutes)}) : vous déposez le véhicule à 8 h le matin. Touchez un jour libre du calendrier : la restitution s’affiche, et le créneau vous est réservé pendant le paiement.`
@@ -355,7 +432,7 @@ export function startQuoteAccept(box) {
       go.disabled = true;
       go.textContent = 'Un instant…';
       try {
-        const res = await fetch(`${api}/api/devis/reserver`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ n: Number(n), t, date: chosen.date, time: chosen.time, consent: { terms: true, early: !early.hidden && earlyBox.checked } }) });
+        const res = await fetch(`${api}/api/devis/reserver`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ n: Number(n), t, date: chosen.date, time: chosen.time, code: offer?.code?.code || '', gift: offer?.gift?.code || '', consent: { terms: true, early: !early.hidden && earlyBox.checked } }) });
         const j = await res.json();
         if (j.taken) {
           // taken meanwhile: that month asked for again, without the slot
@@ -366,7 +443,7 @@ export function startQuoteAccept(box) {
         location.href = j.url;
       } catch (err) {
         go.disabled = false;
-        go.textContent = `Payer l’acompte de ${euros(info.deposit)}`;
+        go.textContent = payLabel();
         msg.textContent = `${err.message} Réessayez, ou appelez-nous.`;
       }
     });

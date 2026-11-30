@@ -874,7 +874,13 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/clients/import' && req.method === 'GET') return importPage(env, url, now);
   if (path === '/atelier/clients/import' && req.method === 'POST') return importPost(req, env, now);
   if (path === '/atelier/clients' && req.method === 'POST') return clientSave(req, env, now);
-  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis|offres))?$/);
+  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis|offres|campagnes))?$/);
+  // taken off the campaigns by the workshop, or put back
+  if (m && req.method === 'POST' && m[2] === 'campagnes') {
+    const off = (await req.formData()).get('off') === '1';
+    const r = await db(env, 'client/campaigns', { id: Number(m[1]), off, now });
+    return back(`/atelier/clients/${m[1]}`, r.ok ? { ok: off ? 'Écarté des campagnes e-mail.' : 'Remis dans les campagnes e-mail.' } : { err: r.error });
+  }
   // the offers of the campaigns: stopped or wanted again (said on the phone, at the workshop)
   if (m && req.method === 'POST' && m[2] === 'offres') {
     const off = (await req.formData()).get('off') === '1';
@@ -3169,7 +3175,7 @@ ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
         ? `<form method="post" action="/atelier/clients/${c.id}/statut" class="inline"><input type="hidden" name="client" value="0"><button class="ghost small">Remettre en prospect</button></form>`
         : ''
   }</div>
-<div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div>${c.email ? `<div><dt>Campagnes e-mail</dt><dd>${c.news_off ? `désinscrit le ${esc(dateOf(c.news_off))}` : c.confirmed ? 'reçoit les offres' : 'non (prospect)'} <form method="post" action="/atelier/clients/${c.id}/offres" class="inline"><input type="hidden" name="off" value="${c.news_off ? '0' : '1'}"><button class="ghost small" style="padding:2px 8px">${c.news_off ? 'réinscrire' : 'ne plus envoyer'}</button></form></dd></div>` : ''}</dl></section>
+<div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div>${c.email ? `<div><dt>Campagnes e-mail</dt><dd>${c.news_off ? `désinscrit le ${esc(dateOf(c.news_off))} <form method="post" action="/atelier/clients/${c.id}/offres" class="inline"><input type="hidden" name="off" value="0"><button class="ghost small" style="padding:2px 8px">réinscrire</button></form>` : c.camp_off ? `retiré par vous le ${esc(dateOf(c.camp_off))} <form method="post" action="/atelier/clients/${c.id}/campagnes" class="inline"><input type="hidden" name="off" value="0"><button class="ghost small" style="padding:2px 8px">remettre</button></form>` : `${c.confirmed ? 'reçoit les offres' : 'non (prospect)'} <form method="post" action="/atelier/clients/${c.id}/campagnes" class="inline"><input type="hidden" name="off" value="1"><button class="ghost small" style="padding:2px 8px">ne plus envoyer</button></form>`}</dd></div>` : ''}</dl></section>
 ${carsCard(c)}<form method="post" action="/atelier/clients/${c.id}/vehicule"><div class="row"><div><label for="v-marque">Marque</label><input id="v-marque" name="marque" required autocomplete="off"></div><div><label for="v-modele">Modèle</label><input id="v-modele" name="modele" autocomplete="off"></div></div><div class="row"><div><label for="v-annee">Année</label><input id="v-annee" name="annee" inputmode="numeric" maxlength="4"></div><div><label for="v-plaque">Immatriculation</label><input id="v-plaque" name="plaque" style="text-transform:uppercase" autocomplete="off"></div></div><button class="small">${ico('plus')} Ajouter ce véhicule</button></form></details></section></div>
 <div class="grid"><section class="card"><h2>Rendez-vous</h2>${bookings}</section><section class="card"><h2>Demandes de devis</h2>${requests}</section></div>
 <details class="card fold" id="modifier"${url.searchParams.get('err') ? ' open' : ''}><summary><h2>${ico('user')} Modifier la fiche</h2></summary>${form.replace('<form class="card" method="post"', '<form method="post"')}</details>
@@ -5415,6 +5421,7 @@ ${draft ? '' : '<p class="msg msg--warn" style="margin-top:-4px">La campagne est
         a.invalid ? `<b>${a.invalid}</b> adresse${a.invalid > 1 ? 's' : ''} mal écrite${a.invalid > 1 ? 's' : ''}` : '',
         a.noEmail ? `<b>${a.noEmail}</b> client${a.noEmail > 1 ? 's' : ''} sans e-mail` : '',
         a.excluded ? `<b>${a.excluded}</b> retiré${a.excluded > 1 ? 's' : ''} par vous` : '',
+        a.aside ? `<b>${a.aside}</b> retiré${a.aside > 1 ? 's' : ''} d’une campagne précédente (pour de bon : « remettre » sur sa fiche client)` : '',
       ]
         .filter(Boolean)
         .join(' · ') || 'personne.'}</p>
@@ -5445,7 +5452,7 @@ ${draft ? '' : '<p class="msg msg--warn" style="margin-top:-4px">La campagne est
 ${bt.valide ? `<p class="msg msg--ok">${ico('check')} ${bt.valide} e-mail${bt.valide > 1 ? 's' : ''} validé${bt.valide > 1 ? 's' : ''} : ${c.status === 'pause' ? 'en pause, ils partiront à la reprise' : `ils partent au fil de la journée, ${perTick} toutes les 10 minutes de ${CR.from} h à ${CR.to} h`}.</p>` : ''}
 ${
   bt.rows.length
-    ? `<p class="dim" style="margin:0 0 10px">Les <b>${bt.rows.length}</b> prochains clients de la liste. Retirez ceux à qui vous ne voulez pas l’envoyer : le suivant de la liste prend sa place. <b>Rien ne part tant que vous n’avez pas validé.</b></p>
+    ? `<p class="dim" style="margin:0 0 10px">Les <b>${bt.rows.length}</b> prochains clients de la liste. Retirez ceux à qui vous ne voulez pas l’envoyer (pour de bon : ni cette campagne ni les suivantes) : le suivant de la liste prend sa place. <b>Rien ne part tant que vous n’avez pas validé.</b></p>
 <form method="post" action="${href}/retirer"><input type="hidden" name="retour" value="lot"><table><thead><tr><th>Client</th><th class="n"></th></tr></thead><tbody>${bt.rows.map((x) => `<tr><td>${who(x)}${x.ctype === 'pro' ? ' <span class="tag tag--pro">pro</span>' : ''}</td><td class="n">${takeOff(x)}</td></tr>`).join('')}</tbody></table></form>
 <form method="post" action="${href}/valider" style="margin-top:14px">${bt.rows.map((x) => `<input type="hidden" name="ids" value="${x.client_id}">`).join('')}<button>${ico('send')} Valider ces ${bt.rows.length} envoi${bt.rows.length > 1 ? 's' : ''}</button></form>`
     : bt.valide
@@ -5531,7 +5538,7 @@ async function campaignPost(req, env, id, what, now) {
   if (what === 'retirer' || what === 'remettre') {
     const r = await db(env, 'campaign/exclude', { id, clientId: Number(g('client')), on: what === 'retirer', now });
     const to = { lot: '#lot', qui: '#qui' }[g('retour')] || '#destinataires';
-    return back(`${href}${to}`, r.ok ? { ok: what === 'retirer' ? (to === '#lot' ? 'Retiré : il ne recevra pas cette campagne, le suivant de la liste prend sa place.' : 'Client retiré de cette campagne.') : 'Client remis dans la campagne.' } : { err: r.error });
+    return back(`${href}${to}`, r.ok ? { ok: what === 'retirer' ? (to === '#lot' ? 'Retiré pour de bon : il ne recevra ni cette campagne ni les suivantes ; le suivant de la liste prend sa place.' : 'Client retiré de cette campagne et des suivantes.') : 'Client remis dans la campagne (et les suivantes).' } : { err: r.error });
   }
   // the day's batch approved: exactly the clients shown
   if (what === 'valider') {
