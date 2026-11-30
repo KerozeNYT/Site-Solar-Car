@@ -1691,7 +1691,7 @@ test('« Nouveau RDV » from a quote with a gift card: the card there, spent wit
   assert.match(page, new RegExp(`name="carte" value="${card}"`));
   let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 30);
   while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
-  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { prenom: 'Inès', nom: 'Carte', email: 'ines.carte@example.com', tel: '0698711333', canal: 'telephone', x_label: 'Covering toit noir brillant', x_prix: '300', x_min: '120', date: day, heure: '09:00', mode: 'none', carte: card, devis: String(q.id) } });
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { prenom: 'Inès', nom: 'Carte', email: 'ines.carte@example.com', tel: '0698711333', canal: 'telephone', x_label: 'Covering toit noir brillant', x_prix: '300', x_min: '120', date: day, heure: '09:00', mode: 'none', carte: card, devis: String(q.id), force: '1' } });
   assert.equal(r.status, 303, await r.clone().text());
   const bk = sql("SELECT b.* FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = 'ines.carte@example.com'")[0];
   assert.deepEqual([bk.total, bk.paid, bk.gift, bk.gift_amount], [300, 50, card, 50]);

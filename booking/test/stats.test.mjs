@@ -202,7 +202,8 @@ test('« Comment nous avez-vous connus ? »: one row per ticked box, sorted on t
   assert.match(block, /Salon auto de Tours <b>1<\/b>/);
   // nor are they counted as contacts
   assert.doesNotMatch(html.slice(html.indexOf('Contacts : depuis quelles pages'), html.indexOf('Comment ils vous ont connus')), /connu/);
-  const month = new Date().toISOString().slice(0, 7);
+  // the month in Paris (just after midnight on the 1st, still the last month in UTC)
+  const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }).format(new Date());
   const mail = monthMail(await monthFigures(env, month), {});
   assert.match(mail.html || mail, /Comment ils vous ont connus[\s\S]*Réseaux sociaux[\s\S]*>2</);
 });

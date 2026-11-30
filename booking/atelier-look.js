@@ -324,7 +324,7 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .now__when b{font:italic 400 30px/1 var(--serif);color:var(--gold-2)}
 .bar{height:6px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--gold),var(--gold-2));box-shadow:0 0 16px rgba(var(--gold-rgb),.7);transition:width 1s var(--ease)}
-.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.pipe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0 0 18px}
 .st{position:relative;display:flex;flex-direction:column;gap:6px;padding:16px 16px 15px;border-radius:20px;text-decoration:none;color:inherit;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--glass);border:1px solid var(--line);transition:transform .35s var(--ease),border-color .3s,box-shadow .3s}
 .st::before{content:'';position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:.5}
 .st:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--c) 50%,transparent)}
