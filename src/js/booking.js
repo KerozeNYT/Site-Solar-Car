@@ -417,7 +417,11 @@ export function startBooking(root) {
         checking = null;
         return moveToGift(j.code || code);
       }
-      if (j.ok) {
+      // a voucher (« bon d'achat ») never with a gift card: one gift a booking
+      if (j.ok && j.label === 'Bon d’achat' && gift) {
+        codeStatus.textContent = 'Un bon d’achat ne se cumule pas avec une carte cadeau : retirez la carte cadeau pour l’utiliser.';
+        codeStatus.classList.add('is-error');
+      } else if (j.ok) {
         referral = j;
         codeStatus.textContent = codeText(j);
         codeStatus.classList.add('is-ok');
@@ -482,6 +486,7 @@ export function startBooking(root) {
       const j = await res.json();
       if (j.ok && j.kind === 'cadeau') {
         if (!(j.balance > 0)) throw Object.assign(new Error(), { msg: 'Cette carte cadeau est entièrement utilisée.' });
+        if (referral?.label === 'Bon d’achat') throw Object.assign(new Error(), { msg: 'Une carte cadeau ne se cumule pas avec un bon d’achat : gardez l’un des deux.' });
         gift = { code: j.code || code, balance: Number(j.balance) || 0, expires: j.expires };
         const end = gift.expires ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(gift.expires)) : '';
         giftStatus.textContent = `Carte cadeau : ${formatEuros(gift.balance)} disponibles${end ? `, valable jusqu’au ${end}` : ''}. Le solde restera sur la carte.`;

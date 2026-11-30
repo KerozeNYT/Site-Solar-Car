@@ -5,6 +5,8 @@
 - Nouvel onglet « Campagnes e-mail » : une offre à tout le fichier client, « Bonjour Prénom », une carte cadeau à son nom dans chaque e-mail, essai obligatoire, puis envoi tout seul (quelques e-mails toutes les 10 minutes de 9 h à 19 h, 60 par jour par défaut), pause, arrêt, suivi des cartes utilisées.
 - Noël 2026 prêt en brouillon : −15 % avec NOEL jusqu'au 25 décembre + carte cadeau de 20 € au nom de chaque client, cumulable, valable jusqu'au 28 février 2027.
 - Seulement les clients (jamais les prospects, CNIL), lien « Ne plus recevoir nos offres » dans chaque e-mail (et en un clic dans Gmail), interrupteur sur la fiche du client.
+- Le lot du jour validé par l'atelier : notification à 7 h 30, « Retirer » (le suivant prend la place), « Valider » d'un geste ; rien ne part avant. « Qui a reçu l'e-mail » en direct, avec recherche ; pastilles sur l'accueil.
+- Une seule carte cadeau par prestation : jamais deux cartes, ni une carte avec un bon d'achat J+7 ; toujours cumulable avec un code promo (en ligne et à l'atelier).
 - Fiche Google : l'accès de Google à son API refusé ; 22 publications (photo + texte) programmées dans Metricool, mardi et vendredi, du 1er décembre au 19 février (docs/fiche-google/METRICOOL.md).
 
 ## 30 novembre 2026 — SEO, semaine 1 : maillage, titre Tesla, guides longs

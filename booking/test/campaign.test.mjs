@@ -203,7 +203,7 @@ test('a client taken off the list, put back, taken off again; then the launch', 
   const no = await go(`/atelier/campagnes/${campaign}/lancer`, { method: 'POST', form: {} });
   assert.match(where(no).searchParams.get('err'), /Cochez/);
   const yes = await go(`/atelier/campagnes/${campaign}/lancer`, { method: 'POST', form: { confirme: '1' } });
-  assert.match(where(yes).searchParams.get('ok'), /4 e-mails partiront tout seuls/);
+  assert.match(where(yes).searchParams.get('ok'), /Campagne lancée pour 4 clients.+Rien ne part avant/);
   const r = await db(env, 'campaign/get', { id: campaign });
   assert.equal(r.campaign.status, 'en cours');
   assert.equal(r.counts.attente, 4);
@@ -211,18 +211,55 @@ test('a client taken off the list, put back, taken off again; then the launch', 
   assert.equal(mails.length, 0);
 });
 
-test('sent by itself: never at night, a few every 10 minutes, within the ceiling of the day; each client its own card', async () => {
+test('the batch of the day: prepared, read, one taken off (the next one comes in), approved; nothing leaves before', async () => {
+  // launched, nothing approved yet: at 7:30 the workshop is told the batch is ready (once a day);
+  // nothing leaves
+  assert.deepEqual(await campaignTick(env, at(1, '07:30')), { asked: 3 });
+  assert.deepEqual(await campaignTick(env, at(1, '07:30')), { asked: 0 });
+  const first = await campaignTick(env, at(1, '10:05'));
+  assert.equal(first.idle, true);
+  assert.equal(first.ask, 0);
+  assert.equal(mails.length, 0);
+  const home = await (await go('/atelier')).text();
+  assert.match(home, /3 e-mails de campagne à valider/);
+  let page = await (await go(`/atelier/campagnes/${campaign}`)).text();
+  assert.match(page, /Le lot du jour/);
+  assert.match(page, /Valider ces 3 envois/);
+  assert.match(page, /data-refresh/);
+  let { batch } = await db(env, 'campaign/get', { id: campaign, now: at(1, '10:20') });
+  assert.deepEqual(batch.rows.map((x) => x.email), ['jean.dupont@example.com', 'lina@example.com', 'hugo@example.com']);
+  // Hugo taken off: Emma comes in
+  const off = await go(`/atelier/campagnes/${campaign}/retirer`, { method: 'POST', form: { client: String(ids.c1), retour: 'lot' } });
+  assert.equal(where(off).hash, '#lot');
+  assert.match(where(off).searchParams.get('ok'), /le suivant de la liste prend sa place/);
+  ({ batch } = await db(env, 'campaign/get', { id: campaign, now: at(1, '10:20') }));
+  assert.deepEqual(batch.rows.map((x) => x.email), ['jean.dupont@example.com', 'lina@example.com', 'emma@example.com']);
+  // approved: exactly the clients shown
+  const form = new URLSearchParams();
+  for (const x of batch.rows) form.append('ids', String(x.client_id));
+  const ok = await worker.fetch(new Request(`${SELF}/atelier/campagnes/${campaign}/valider`, { method: 'POST', body: form, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.match(where(ok).searchParams.get('ok'), /3 envois validés/);
+  assert.equal((await db(env, 'campaign/get', { id: campaign, now: at(1, '10:20') })).batch.rows.length, 0);
+  // Hugo put back (the list « Retirés »): waiting again, for a next batch
+  page = await (await go(`/atelier/campagnes/${campaign}?voir=annule`)).text();
+  assert.match(page, /Hugo Client/);
+  await go(`/atelier/campagnes/${campaign}/remettre`, { method: 'POST', form: { client: String(ids.c1), retour: 'qui' } });
+  assert.equal((await db(env, 'campaign/get', { id: campaign })).counts.attente, 1);
+});
+
+test('sent by itself once approved: never at night, a few every 10 minutes, within the ceiling of the day; each client its own card', async () => {
   // outside the hours, or not on a tenth minute: nothing
   assert.equal((await campaignTick(env, at(1, '20:05'))).skipped, 'heure');
   assert.equal((await campaignTick(env, at(1, '08:55'))).skipped, 'heure');
-  assert.equal((await campaignTick(env, at(1, '10:07'))).skipped, 'heure');
+  assert.equal((await campaignTick(env, at(1, '10:27'))).skipped, 'heure');
   assert.equal(mails.length, 0);
-  // 3 a day: 2 at 10:05, 1 at 10:15, then nothing more that day
-  assert.equal((await campaignTick(env, at(1, '10:05'))).sent, 2);
-  assert.equal((await campaignTick(env, at(1, '10:15'))).sent, 1);
-  const capped = await campaignTick(env, at(1, '10:25'));
+  // 3 a day: 2 at 10:35, 1 at 10:45, then nothing more that day
+  assert.equal((await campaignTick(env, at(1, '10:35'))).sent, 2);
+  assert.equal((await campaignTick(env, at(1, '10:45'))).sent, 1);
+  const capped = await campaignTick(env, at(1, '10:55'));
   assert.ok(capped.idle && capped.capped);
   assert.equal(mails.length, 3);
+  assert.deepEqual(mails.map((m) => m.to[0]).sort(), ['emma@example.com', 'jean.dupont@example.com', 'lina@example.com']);
   const jean = mails.find((m) => m.to[0] === 'jean.dupont@example.com');
   assert.equal(jean.subject, '🎄 Jean, votre carte cadeau de 20 € pour Noël');
   assert.equal(jean.bcc, undefined);
@@ -247,6 +284,14 @@ test('sent by itself: never at night, a few every 10 minutes, within the ceiling
   assert.equal(r.counts.envoye, 3);
   assert.equal(r.counts.attente, 1);
   assert.equal(r.gifts.n, 3);
+  // the snapshot: who got it, live
+  const page = await (await go(`/atelier/campagnes/${campaign}`)).text();
+  assert.match(page, /Qui a reçu l’e-mail/);
+  assert.match(page, /Envoyés <b>3<\/b>/);
+  assert.match(page, /Jean Dupont|JEAN DUPONT/);
+  const found = await (await go(`/atelier/campagnes/${campaign}?voir=tous&q=emma`)).text();
+  assert.match(found, /emma@example\.com/);
+  assert.doesNotMatch(found, /lina@example\.com/);
 });
 
 test('the link to stop the offers: a page that asks (a mail scanner opening it changes nothing), then done; one click from Gmail', async () => {
@@ -281,11 +326,12 @@ test('the link to stop the offers: a page that asks (a mail scanner opening it c
 test('Resend refusing: the batch goes back in the queue; 3 refusals in a row pause the campaign', async () => {
   // the last client stopped the offers before his turn: said, not sent
   const last = sql("SELECT client_id FROM campaign_sends WHERE campaign = ? AND status = 'attente'", campaign)[0].client_id;
-  // (a refusal first: nothing lost)
+  assert.equal((await db(env, 'campaign/approve', { id: campaign, ids: [last] })).n, 1);
+  // (a refusal first: nothing lost, still approved)
   resend.fail = 1;
   const r1 = await campaignTick(env, at(2, '10:05'));
   assert.match(r1.error, /resend batch 500/);
-  assert.equal((await db(env, 'campaign/get', { id: campaign })).counts.attente, 1);
+  assert.equal((await db(env, 'campaign/get', { id: campaign })).counts.valide, 1);
   assert.equal((await db(env, 'campaign/get', { id: campaign })).campaign.fails, 1);
   resend.fail = 2;
   await campaignTick(env, at(2, '10:15'));
@@ -349,4 +395,29 @@ test('online: the promotion code and the campaign card together (−15 %, then t
   assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 0);
   const page = await (await go(`/atelier/campagnes/${campaign}`)).text();
   assert.match(page, /1<\/b><span>carte utilisée · 20\s€/);
+});
+
+test('one gift card a booking: never two cards, never a card with a « bon d’achat »; a promotion code, yes', async () => {
+  const session = sql("SELECT session FROM bookings WHERE code = 'NOELTEST'")[0].session;
+  const mine = sql("SELECT code FROM gifts WHERE client_id = ? AND source = 'campagne'", ids.c0)[0].code;
+  const other = sql("SELECT code FROM gifts WHERE client_id = ? AND source = 'campagne'", ids.jean)[0].code;
+  // the same card again (what is left on it): yes; another one: no
+  assert.equal((await db(env, 'booking/gift-ok', { session, code: mine })).ok, true);
+  const no = await db(env, 'booking/gift-ok', { session, code: other });
+  assert.match(no.error, /Une seule carte cadeau par rendez-vous/);
+  // at the workshop, on the appointment's page: refused, nothing taken off the card
+  const res = await go(`/atelier/rdv/r/${session}/cadeau`, { method: 'POST', form: { code: other, montant: '10' } });
+  assert.match(where(res).searchParams.get('err'), /ne se cumulent pas entre elles/);
+  assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', other)[0].balance, 20);
+  // online: a « bon d'achat » (J+7) as the code and a gift card: no
+  const bon = await db(env, 'code/create', { owner: 'Emma Client', email: 'emma@example.com', origin: 'bon:test', clientId: ids.c2 });
+  let day = addDays(today, 35);
+  while (new Date(`${day}T12:00:00Z`).getUTCDay() !== 3) day = addDays(day, 1);
+  const call = (body) => worker.fetch(new Request(`${SELF}/api/checkout`, { method: 'POST', body: JSON.stringify(body), headers: { origin: SITE, 'content-type': 'application/json' } }), env);
+  const base = { config: { tint: { vehicle: 'berline', formula: 'rear' } }, date: day, time: '10:00', mode: 'deposit', customer: { firstName: 'Emma', lastName: 'Client', email: 'emma@example.com', phone: '06 22 33 44 55', vehicle: 'Clio 5' }, consent: { terms: true }, back: `${SITE}/reservation/` };
+  const both = await call({ ...base, code: bon.code, gift: other });
+  assert.equal(both.status, 400);
+  assert.match((await both.json()).error, /Un bon d’achat et une carte cadeau ne se cumulent pas/);
+  // the voucher alone, or the card with a promotion code: fine
+  assert.equal((await call({ ...base, code: bon.code })).status, 200);
 });

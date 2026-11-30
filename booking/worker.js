@@ -332,6 +332,8 @@ async function checkout(req, env, now) {
   // a code (promotion or referral): checked now, counted once the payment is confirmed
   let code = '';
   let codeKind = '';
+  // a voucher (« bon d'achat » of the J+7): never with a gift card (one gift a booking, 30 November 2026)
+  let voucher = false;
   if (b.code) {
     if (!env.ATELIER) return json({ error: 'Les codes ne sont pas encore acceptés en ligne.', code: true }, 400, h);
     const r = await checkCode(env, b.code, now);
@@ -344,6 +346,7 @@ async function checkout(req, env, now) {
     if (!off) return json({ error: `Le code ${r.code} ne s’applique pas à ces prestations.`, code: true }, 400, h);
     code = r.code;
     codeKind = r.kind;
+    voucher = r.label === 'Bon d’achat';
     q = withDiscount(q, off);
   }
   const mode = b.mode === 'full' ? 'full' : 'deposit';
@@ -354,6 +357,7 @@ async function checkout(req, env, now) {
     if (!env.ATELIER) return json({ error: 'Les cartes cadeaux ne sont pas encore acceptées en ligne.', gift: true }, 400, h);
     const r = await checkCode(env, b.gift, now);
     if (!r.ok || r.kind !== 'cadeau') return json({ error: r.ok ? 'Ce code n’est pas une carte cadeau.' : r.error, gift: true }, 400, h);
+    if (voucher) return json({ error: 'Un bon d’achat et une carte cadeau ne se cumulent pas : gardez l’un des deux.', gift: true }, 400, h);
     gift = { code: r.code, amount: round2(Math.min(r.balance, q.total)) };
   }
   const { date, time } = b;
@@ -1624,13 +1628,21 @@ async function premiumLink(req, env, now) {
 
 /**
  * The e-mails of the campaign going on (booking/store.js campaign/next, content/campaigns.js):
- * every 10 minutes from 9:05 to 18:55 (Paris), a few at a time within its ceiling of the day, in
- * one request to Resend. A batch Resend refuses goes back in the queue; after 3 refusals in a row
+ * only those the workshop approved (the day's batch), every 10 minutes from 9:05 to 18:55 (Paris),
+ * a few at a time within its ceiling of the day, in one request to Resend. A batch Resend refuses goes back in the queue; after 3 refusals in a row
  * the campaign pauses itself and the workshop is told (a notification).
  */
+const askMessage = (c, n) => ({ title: 'Campagne : le lot du jour est prêt', body: `${c.name} : ${n} e-mail${n > 1 ? 's' : ''} à relire, puis « Valider » d’un geste. Rien ne part sans vous.`, url: `/atelier/campagnes/${c.id}#lot`, tag: `campagne-${c.id}` });
 export async function campaignTick(env, now = Date.now(), { force = false, max = 0 } = {}) {
   if (!env.ATELIER || !env.RESEND_API_KEY) return { skipped: 'config' };
-  const [h, m] = utcToZoned(now, R.timeZone).time.split(':').map(Number);
+  const time = utcToZoned(now, R.timeZone).time;
+  const [h, m] = time.split(':').map(Number);
+  // 7:30: the day's batch is ready; the workshop told on its phone (it reads, takes off, approves)
+  if (!force && time === CR.askAt) {
+    const a = await db(env, 'campaign/ask', { now });
+    if (a.ask) await notify(env, askMessage(a.campaign, a.ask), now);
+    return { asked: a.ask || 0 };
+  }
   if (!force && (h < CR.from || h >= CR.to || m % CR.everyMinutes !== 5)) return { skipped: 'heure' };
   const r = await db(env, 'campaign/next', { now, max: max || undefined });
   const c = r.campaign;
@@ -1638,7 +1650,9 @@ export async function campaignTick(env, now = Date.now(), { force = false, max =
     await notify(env, { title: 'Campagne terminée', body: `${c.name} : ${r.counts.envoye} e-mail${r.counts.envoye > 1 ? 's' : ''} envoyé${r.counts.envoye > 1 ? 's' : ''}${r.counts.erreur ? `, ${r.counts.erreur} en erreur` : ''}.`, url: `/atelier/campagnes/${c.id}`, tag: `campagne-${c.id}` }, now);
     return { finished: c.id, counts: r.counts };
   }
-  if (!r.items?.length) return { idle: true, capped: !!r.capped };
+  // the day's batch ready, nothing approved yet: the workshop told once a day (it approves, then it leaves)
+  if (r.ask) await notify(env, askMessage(c, r.ask), now);
+  if (!r.items?.length) return { idle: true, capped: !!r.capped, ask: r.ask || 0 };
   const ids = (list) => list.map((i) => r.items[i].clientId);
   try {
     const out = await sendCampaignBatch(env, r.items.map((x) => campaignMail(env, c, x)));
@@ -1787,7 +1801,7 @@ export default {
       // the gift cards whose day and time have come (the time chosen by the buyer, to the minute)
       ctx.waitUntil(sendDueGifts(env, t).then((r) => r.gifts && console.log('[mail] gifts', JSON.stringify(r))).catch((err) => console.error('[mail] gifts', err)));
       // the campaign going on: a few e-mails every 10 minutes in the daytime (content/campaigns.js)
-      ctx.waitUntil(campaignTick(env, t).then((r) => (r.sent || r.failed || r.finished || r.error) && console.log('[campagne]', JSON.stringify(r))).catch((err) => console.error('[campagne]', err)));
+      ctx.waitUntil(campaignTick(env, t).then((r) => (r.sent || r.failed || r.finished || r.error || r.asked) && console.log('[campagne]', JSON.stringify(r))).catch((err) => console.error('[campagne]', err)));
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
       return;
     }

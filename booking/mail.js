@@ -993,7 +993,7 @@ export function campaignMail(env, c, x, { test = false } = {}) {
     : '';
   const terms = [
     promo ? `Le code ${c.code} (${off}) vaut pour les réservations faites et les devis demandés jusqu’au ${fullDate(promo.expires)} à 23 h 59, même pour un rendez-vous après cette date.` : '',
-    g ? `Votre carte cadeau de ${euros(g.amount)} est valable jusqu’au ${fullDate(g.expires)}, en une ou plusieurs fois${promo ? `, en plus du code ${c.code}` : ''} : en ligne à l’étape du paiement, ou à l’atelier en donnant son code.` : '',
+    g ? `Votre carte cadeau de ${euros(g.amount)} est valable jusqu’au ${fullDate(g.expires)}, en une ou plusieurs fois${promo ? `, en plus du code ${c.code}` : ''} : en ligne à l’étape du paiement, ou à l’atelier en donnant son code. Une seule carte cadeau par prestation : elle ne se cumule pas avec une autre carte cadeau ni avec un bon d’achat.` : '',
   ].filter(Boolean);
   const owner = (B.owner || '').split(' ')[0] || B.name;
   const html = luxShell(

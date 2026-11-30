@@ -760,7 +760,7 @@ export async function atelier(req, env, url, now) {
     const r = await db(env, 'campaign/create', { now });
     return r.ok ? back(`/atelier/campagnes/${r.id}`, { ok: 'Nouvelle campagne créée : écrivez votre message.' }) : back('/atelier/campagnes', { err: r.error });
   }
-  const cm = path.match(/^\/atelier\/campagnes\/(\d{1,9})(?:\/(enregistrer|essai|lancer|pause|reprendre|arreter|retirer|remettre|erreurs|supprimer|apercu))?$/);
+  const cm = path.match(/^\/atelier\/campagnes\/(\d{1,9})(?:\/(enregistrer|essai|lancer|valider|pause|reprendre|arreter|retirer|remettre|erreurs|supprimer|apercu))?$/);
   if (cm && req.method === 'GET' && !cm[2]) return campaignPage(env, url, Number(cm[1]), now);
   if (cm && req.method === 'GET' && cm[2] === 'apercu') return campaignPreview(env, Number(cm[1]), now);
   if (cm && req.method === 'POST' && cm[2] && cm[2] !== 'apercu') return campaignPost(req, env, Number(cm[1]), cm[2], now);
@@ -2262,7 +2262,7 @@ const FEED = {
 async function home(env, url, now) {
   const today = paris(now).date;
   const from = `${today.slice(0, 8)}01`;
-  const [sum, events, band, visits, list, act, gifts, rv] = await Promise.all([
+  const [sum, events, band, visits, list, act, gifts, rv, camp] = await Promise.all([
     db(env, 'summary', { from, to: today, now }),
     agenda(env, today, addDays(today, 6)),
     db(env, 'banner/get'),
@@ -2275,6 +2275,7 @@ async function home(env, url, now) {
     db(env, 'activity', { limit: 9, now }),
     db(env, 'members/pending').catch(() => ({ n: 0 })),
     db(env, 'followups/due', { upto: addDays(today, -7), from: addDays(today, -30) }).catch(() => ({ due: [] })),
+    db(env, 'campaigns/summary', { now }).catch(() => ({ campaign: null })),
   ]);
   const reviews = rv?.due || [];
   const month = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
@@ -2293,6 +2294,8 @@ async function home(env, url, now) {
     todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/ecran'],
     gifts.n && ['#e9cd82', `${gifts.n} cadeau${gifts.n > 1 ? 'x' : ''} Premium à remettre`, '/atelier/premium#a-remettre'],
     reviews.length && ['#f5b301', `${reviews.length} suivi${reviews.length > 1 ? 's' : ''} J+7 à envoyer`, '/atelier/suivi'],
+    // the campaign going on: the day's batch to approve, else where it stands
+    camp?.campaign && (camp.toApprove ? ['#e9cd82', `${camp.toApprove} e-mail${camp.toApprove > 1 ? 's' : ''} de campagne à valider`, `/atelier/campagnes/${camp.campaign.id}#lot`] : ['var(--ok)', `${camp.campaign.name} : ${camp.counts.envoye}/${camp.counts.total} envoyés`, `/atelier/campagnes/${camp.campaign.id}#qui`]),
   ].filter(Boolean);
   const hello = `<div class="hello"><h1>Bonjour <em>${esc((B.owner || '').split(' ')[0] || '')}</em></h1>
 <p class="hello__date">${esc(cap(dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })))} · ${sum.totalClients} client${sum.totalClients > 1 ? 's' : ''} dans le fichier</p>
@@ -2544,7 +2547,7 @@ ${b.discount ? `<div class="recap__due"><span>Remises</span><b>−${eur(b.discou
 <div class="recap__tot"><span>Total</span><b>${eur(b.total)}</b></div>
 ${paidRows(b, items)}
 <div class="recap__tot recap__left"><span>Reste à régler à l’atelier</span><b>${eur(due)}</b></div>
-${due > 0 ? `<form method="post" action="${bookingHref(b.session)}/cadeau" class="row" style="margin-top:14px;align-items:end"><div><label for="g-code">Régler avec une carte cadeau</label><input id="g-code" name="code" required autocomplete="off" placeholder="CADEAU-XXXX-XXXX" style="text-transform:uppercase"></div><div><label for="g-montant">Montant (€)</label><input id="g-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('gift')} Déduire</button></div></form>` : ''}
+${due > 0 ? `<form method="post" action="${bookingHref(b.session)}/cadeau" class="row" style="margin-top:14px;align-items:end"><div><label for="g-code">Régler avec une carte cadeau</label><input id="g-code" name="code" required autocomplete="off" placeholder="CADEAU-XXXX-XXXX" style="text-transform:uppercase"></div><div><label for="g-montant">Montant (€)</label><input id="g-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('gift')} Déduire</button></div><p class="hint" style="grid-column:1/-1;margin:0">Une seule carte cadeau par rendez-vous : elle ne se cumule pas avec une autre carte ni avec un bon d’achat (avec un code promo, oui).</p></form>` : ''}
 ${credits.length ? `<form method="post" action="${bookingHref(b.session)}/credit" class="row" style="margin-top:14px;align-items:end"><div><label for="k-pro">Régler avec le crédit d’un partenaire</label><select id="k-pro" name="pro" required><option value="">— Partenaire —</option>${credits.map((p) => `<option value="${p.id}">${esc(p.name)} · ${eur(p.credit)}</option>`).join('')}</select></div><div><label for="k-montant">Montant (€)</label><input id="k-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('briefcase')} Déduire</button></div></form>` : ''}
 ${sent?.ok ? `<p class="msg msg--link" style="margin-top:14px">${ico('briefcase')} Client envoyé par <a href="/atelier/pros/${sent.pro.id}">${esc(sent.pro.name)}</a> (code ${esc(sent.pro.ref_code)}) : ${sent.gain ? `${eur(sent.gain.amount)} crédités au partenaire le ${esc(dateOf(sent.gain.at))}.` : b.cancelled ? 'RDV annulé, rien de crédité.' : `${esc(String(sent.rate).replace('.', ','))} % du prix avant remise seront crédités au partenaire quand le RDV sera soldé (ou « Rendu »).`}</p>` : ''}
 <div class="btns" style="margin-top:16px">${b.phone ? `<a class="btn small" href="tel:${esc(tel(b.phone))}">${ico('phone')} ${esc(b.phone)}</a>` : ''}${b.client_id ? `<a class="btn ghost small" href="/atelier/clients/${b.client_id}">Fiche client</a>` : ''}</div></section>
@@ -2591,6 +2594,9 @@ async function bookingChangePost(req, env, session, action, now) {
     const left = Math.max(0, Math.round((bk.total - bk.paid) * 100) / 100);
     const r = await checkCode(env, g('code'), now);
     if (!r.ok || r.kind !== 'cadeau') return back(bookingHref(session), { err: r.ok ? 'Ce code n’est pas une carte cadeau.' : r.error });
+    // one gift card a appointment: never two cards together (a promotion code, yes)
+    const rule = await db(env, 'booking/gift-ok', { session, code: r.code });
+    if (!rule.ok) return back(bookingHref(session), { err: rule.error });
     const typed = Number(g('montant').replace(/\s/g, '').replace(',', '.')) || left;
     const amount = Math.round(Math.min(typed, left, r.balance) * 100) / 100;
     if (!(amount > 0)) return back(bookingHref(session), { err: 'Rien à déduire.' });
@@ -5370,7 +5376,7 @@ async function campaignsPage(env, url, now) {
 }
 
 async function campaignPage(env, url, id, now) {
-  const [r, { promos }] = await Promise.all([db(env, 'campaign/get', { id, now, limit: 300 }), db(env, 'codes/list')]);
+  const [r, { promos }] = await Promise.all([db(env, 'campaign/get', { id, now, show: url.searchParams.get('voir') || '', q: url.searchParams.get('q') || '' }), db(env, 'codes/list')]);
   const c = r.campaign;
   if (!c) return back('/atelier/campagnes', { err: 'Campagne introuvable.' });
   const n = r.counts;
@@ -5398,7 +5404,7 @@ ${draft ? '' : '<p class="msg msg--warn" style="margin-top:-4px">La campagne est
 <div class="checks" style="align-items:end;padding-bottom:12px"><label><input type="checkbox" name="pros" value="1"${c.pros ? ' checked' : ''}${draft ? '' : ' disabled'}> Envoyer aussi aux pros</label></div></div>
 <p class="hint">Chaque client reçoit <b>sa propre carte cadeau</b>, à son nom, créée au moment où son e-mail part (une seule par client) ; elle se cumule avec le code promo et se règle en ligne ou à l’atelier. Rythme : avec Resend gratuit, 100 e-mails par jour au total (devis et confirmations compris) : gardez-en ${Math.min(60, c.per_day)} au plus pour la campagne ; avec un forfait payant, vous pouvez monter.</p>
 <div class="btns"><button>${ico('check')} Enregistrer</button><a class="btn ghost" href="${href}/apercu" target="_blank" rel="noopener">${ico('eye')} Voir l’e-mail</a></div></form>`;
-  const who = draft
+  const audienceHtml = draft
     ? `<section class="card" id="destinataires"><h2>${ico('users')} 2 · Les destinataires</h2>
 <div class="figs"><div class="fig"><b>${a.count}</b><span>client${a.count > 1 ? 's' : ''} recevront l’e-mail</span></div><div class="fig"><b>${eur(a.count * (c.gift || 0))}</b><span>en cartes cadeaux, si toutes servent</span></div><div class="fig"><b>${esc(campaignPace(a.count, c.per_day, r.today, now) || '—')}</b><span>pour tout envoyer, à ${c.per_day} par jour</span></div></div>
 <p class="dim" style="margin:0 0 10px">Laissés de côté : ${[
@@ -5423,29 +5429,62 @@ ${draft ? '' : '<p class="msg msg--warn" style="margin-top:-4px">La campagne est
     ? `<section class="card" id="envoi"><h2>${ico('send')} 3 · Essai, puis lancement</h2>
 <form method="post" action="${href}/essai" class="inline"><p class="dim" style="margin:0 0 10px">L’e-mail tel que vos clients le recevront (avec votre prénom), envoyé à ${esc(shopMails(env).join(', '))}. Obligatoire avant le lancement, et après chaque modification.</p><button class="ghost">${ico('mail')} M’envoyer un essai</button>${c.tested ? ` <span class="tag tag--ok">essai envoyé le ${esc(dateOf(c.tested))}</span>` : ''}</form>
 <form method="post" action="${href}/lancer" style="margin-top:18px"><div class="checks"><label><input type="checkbox" name="confirme" value="1" required> J’ai relu l’essai : je lance l’envoi à ${a.count} client${a.count > 1 ? 's' : ''}</label></div>
-<button${c.tested && a.count ? '' : ' disabled'}>${ico('send')} Lancer la campagne</button>${c.tested ? '' : ' <span class="tag tag--warn">envoyez-vous d’abord un essai</span>'}<p class="hint">Les e-mails partent ensuite tout seuls : ${Math.min(40, Math.max(2, Math.ceil(c.per_day / 30)))} toutes les 10 minutes de ${CR.from} h à ${CR.to} h, ${c.per_day} par jour au plus. Vous pouvez mettre en pause à tout moment.</p></form>
+<button${c.tested && a.count ? '' : ' disabled'}>${ico('send')} Lancer la campagne</button>${c.tested ? '' : ' <span class="tag tag--warn">envoyez-vous d’abord un essai</span>'}<p class="hint">Lancer ne fait partir aucun e-mail : chaque jour, l’appli prépare le lot du jour (${c.per_day} clients au plus). Vous le relisez, vous retirez qui vous voulez (le suivant prend sa place), vous validez ; ensuite seulement, il part de ${CR.from} h à ${CR.to} h, ${Math.min(40, Math.max(2, Math.ceil(c.per_day / 30)))} toutes les 10 minutes. Pause possible à tout moment.</p></form>
 <form method="post" action="${href}/supprimer" style="margin-top:14px" onsubmit="return confirm('Supprimer ce brouillon ?')"><button class="ghost small">${ico('trash')} Supprimer ce brouillon</button></form></section>`
     : '';
   const done = n.envoye + n.erreur + n.desinscrit + n.annule;
+  const perTick = Math.min(40, Math.max(2, Math.ceil(c.per_day / 30)));
+  const stateOf = (x) => ({ envoye: ['envoyé', 'tag--ok'], envoi: ['en cours', 'tag--new'], valide: ['validé', 'tag--gold'], attente: ['à venir', 'tag--off'], erreur: ['erreur', 'tag--err'], desinscrit: ['désinscrit', 'tag--off'], annule: ['retiré', 'tag--off'] })[x.status] || [x.status, 'tag--off'];
+  const who = (x) => `<a href="/atelier/clients/${x.client_id}"><b>${esc(name(x))}</b></a><small>${esc(x.email)}</small>`;
+  const takeOff = (x) => `<button class="ghost small" name="client" value="${x.client_id}">Retirer</button>`;
+  // the day's batch: read, someone taken off (the next one comes in), approved; nothing leaves before
+  const bt = r.batch;
+  const lot =
+    bt && !ended
+      ? `<section class="card" id="lot"><h2>${ico('check')} Le lot du jour</h2>
+${bt.valide ? `<p class="msg msg--ok">${ico('check')} ${bt.valide} e-mail${bt.valide > 1 ? 's' : ''} validé${bt.valide > 1 ? 's' : ''} : ${c.status === 'pause' ? 'en pause, ils partiront à la reprise' : `ils partent au fil de la journée, ${perTick} toutes les 10 minutes de ${CR.from} h à ${CR.to} h`}.</p>` : ''}
+${
+  bt.rows.length
+    ? `<p class="dim" style="margin:0 0 10px">Les <b>${bt.rows.length}</b> prochains clients de la liste. Retirez ceux à qui vous ne voulez pas l’envoyer : le suivant de la liste prend sa place. <b>Rien ne part tant que vous n’avez pas validé.</b></p>
+<form method="post" action="${href}/retirer"><input type="hidden" name="retour" value="lot"><table><thead><tr><th>Client</th><th class="n"></th></tr></thead><tbody>${bt.rows.map((x) => `<tr><td>${who(x)}${x.ctype === 'pro' ? ' <span class="tag tag--pro">pro</span>' : ''}</td><td class="n">${takeOff(x)}</td></tr>`).join('')}</tbody></table></form>
+<form method="post" action="${href}/valider" style="margin-top:14px">${bt.rows.map((x) => `<input type="hidden" name="ids" value="${x.client_id}">`).join('')}<button>${ico('send')} Valider ces ${bt.rows.length} envoi${bt.rows.length > 1 ? 's' : ''}</button></form>`
+    : bt.valide
+      ? ''
+      : `<p class="empty">${n.attente ? `Plafond du jour atteint (${c.per_day} e-mails) : le prochain lot sera prêt demain matin, une notification vous le dira.` : 'Plus personne en attente.'}</p>`
+}
+${bt.approved.length ? `<details class="addbox"><summary class="btn small ghost">Voir les ${bt.valide} validés</summary><form method="post" action="${href}/retirer"><input type="hidden" name="retour" value="lot"><table><tbody>${bt.approved.map((x) => `<tr><td>${who(x)}</td><td class="n">${takeOff(x)}</td></tr>`).join('')}</tbody></table></form></details>` : ''}</section>`
+      : '';
   const progress = !draft
     ? `<section class="card" id="suivi"><h2>${ico('chart')} Envoi</h2>
 ${c.status === 'pause' && c.last_error ? `<p class="msg msg--err">Mise en pause toute seule : le service d’e-mails a refusé plusieurs envois (${esc(c.last_error.slice(0, 160))}). Avec Resend gratuit, c’est souvent la limite de 100 e-mails par jour : reprenez demain, ou baissez le nombre par jour.</p>` : c.last_error ? `<p class="msg msg--warn">Dernier envoi refusé, réessayé au prochain passage : ${esc(c.last_error.slice(0, 160))}</p>` : ''}
-<div class="figs"><div class="fig"><b>${n.envoye}</b><span>envoyé${n.envoye > 1 ? 's' : ''} sur ${n.total}</span></div><div class="fig"><b>${n.attente}</b><span>à venir${n.attente ? ` · ${esc(campaignPace(n.attente, c.per_day, r.today, now))}` : ''}</span></div><div class="fig"><b>${r.gifts.used}</b><span>carte${r.gifts.used > 1 ? 's' : ''} utilisée${r.gifts.used > 1 ? 's' : ''}${r.gifts.spent ? ` · ${eur(r.gifts.spent)}` : ''}</span></div><div class="fig"><b>${r.off}</b><span>désinscription${r.off > 1 ? 's' : ''}</span></div></div>
+<div class="figs"><div class="fig"><b>${n.envoye}</b><span>envoyé${n.envoye > 1 ? 's' : ''} sur ${n.total}</span></div><div class="fig"><b>${n.attente + n.valide}</b><span>à venir${n.attente ? ` · ${esc(campaignPace(n.attente + n.valide, c.per_day, r.today, now))}` : ''}</span></div><div class="fig"><b>${r.gifts.used}</b><span>carte${r.gifts.used > 1 ? 's' : ''} utilisée${r.gifts.used > 1 ? 's' : ''}${r.gifts.spent ? ` · ${eur(r.gifts.spent)}` : ''}</span></div><div class="fig"><b>${r.off}</b><span>désinscription${r.off > 1 ? 's' : ''}</span></div></div>
 <div class="bar" style="margin:0 0 14px"><i style="width:${n.total ? Math.round((done / n.total) * 100) : 0}%"></i></div>
-<p class="dim" style="margin:0 0 12px">${c.status === 'en cours' ? `En cours : ${Math.min(40, Math.max(2, Math.ceil(c.per_day / 30)))} e-mails toutes les 10 minutes de ${CR.from} h à ${CR.to} h, ${c.per_day} par jour au plus (${r.today} aujourd’hui).` : c.status === 'pause' ? 'En pause : rien ne part tant que vous ne reprenez pas.' : c.status === 'terminee' ? `Terminée le ${esc(dateOf(c.done))}.` : `Arrêtée le ${esc(dateOf(c.done))} : ce qui n’était pas parti est annulé.`}${n.erreur ? ` ${n.erreur} e-mail${n.erreur > 1 ? 's' : ''} en erreur.` : ''}${n.desinscrit ? ` ${n.desinscrit} désinscrit${n.desinscrit > 1 ? 's' : ''} avant leur tour.` : ''}</p>
-<div class="btns">${c.status === 'en cours' ? `<form method="post" action="${href}/pause" class="inline"><button class="ghost">Mettre en pause</button></form>` : ''}${c.status === 'pause' ? `<form method="post" action="${href}/reprendre" class="inline"><button>${ico('send')} Reprendre</button></form>` : ''}${n.erreur && !ended ? `<form method="post" action="${href}/erreurs" class="inline"><button class="ghost">Renvoyer les ${n.erreur} en erreur</button></form>` : ''}${n.erreur && c.status === 'terminee' ? `<form method="post" action="${href}/erreurs" class="inline"><button class="ghost">Renvoyer les ${n.erreur} en erreur</button></form>` : ''}${!ended ? `<form method="post" action="${href}/arreter" class="inline" onsubmit="return confirm('Arrêter pour de bon ? Les e-mails pas encore partis sont annulés.')"><button class="ghost">Arrêter la campagne</button></form>` : ''}<a class="btn ghost" href="${href}/apercu" target="_blank" rel="noopener">${ico('eye')} Voir l’e-mail</a></div></section>
-<section class="card"><h2>${ico('users')} Derniers envois</h2>${r.recent.length ? `<table><thead><tr><th>Client</th><th class="hide-s">Carte cadeau</th><th class="n">Quand</th></tr></thead><tbody>${r.recent
+<p class="dim" style="margin:0 0 12px">${c.status === 'en cours' ? `En cours : chaque jour, le lot du jour (${c.per_day} au plus) attend votre validation, puis part de ${CR.from} h à ${CR.to} h (${r.today} envoyé${r.today > 1 ? 's' : ''} aujourd’hui).` : c.status === 'pause' ? 'En pause : rien ne part tant que vous ne reprenez pas.' : c.status === 'terminee' ? `Terminée le ${esc(dateOf(c.done))}.` : `Arrêtée le ${esc(dateOf(c.done))} : ce qui n’était pas parti est annulé.`}${n.erreur ? ` ${n.erreur} e-mail${n.erreur > 1 ? 's' : ''} en erreur.` : ''}</p>
+<div class="btns">${c.status === 'en cours' ? `<form method="post" action="${href}/pause" class="inline"><button class="ghost">Mettre en pause</button></form>` : ''}${c.status === 'pause' ? `<form method="post" action="${href}/reprendre" class="inline"><button>${ico('send')} Reprendre</button></form>` : ''}${n.erreur && c.status !== 'arretee' ? `<form method="post" action="${href}/erreurs" class="inline"><button class="ghost">Remettre les ${n.erreur} en erreur dans la liste</button></form>` : ''}${!ended ? `<form method="post" action="${href}/arreter" class="inline" onsubmit="return confirm('Arrêter pour de bon ? Les e-mails pas encore partis sont annulés.')"><button class="ghost">Arrêter la campagne</button></form>` : ''}<a class="btn ghost" href="${href}/apercu" target="_blank" rel="noopener">${ico('eye')} Voir l’e-mail</a></div></section>`
+    : '';
+  // « Qui a reçu l'e-mail »: a snapshot, by state, with a search; live (the page redraws itself)
+  const L = r.list;
+  const chip = (k, label, count, col) => `<a href="${href}?${new URLSearchParams({ voir: k, ...(L.q ? { q: L.q } : {}) })}#qui"${k === L.show ? ' aria-current="page"' : ''} style="--c:${col}"><i></i>${esc(label)} <b>${count}</b></a>`;
+  const listHtml = !draft
+    ? `<section class="card" id="qui"><h2>${ico('users')} Qui a reçu l’e-mail <span class="live" data-live-label style="margin-left:auto"><i></i><span>En direct</span></span></h2>
+<nav class="chips chips--scroll" aria-label="Filtrer les envois">${chip('envoye', 'Envoyés', n.envoye + n.envoi, 'var(--ok)')}${chip('valide', 'Validés', n.valide, 'var(--gold)')}${chip('attente', 'À venir', n.attente, 'var(--dim)')}${chip('utilisees', 'Cartes utilisées', r.gifts.used, 'var(--gold-2)')}${n.erreur ? chip('erreur', 'Erreurs', n.erreur, 'var(--err)') : ''}${n.desinscrit ? chip('desinscrit', 'Désinscrits', n.desinscrit, 'var(--dim)') : ''}${n.annule ? chip('annule', 'Retirés', n.annule, 'var(--dim)') : ''}${chip('tous', 'Tous', n.total, 'var(--blue)')}</nav>
+<form class="search" method="get" action="${href}" style="margin:0 0 12px"><input type="hidden" name="voir" value="${esc(L.show)}"><input name="q" type="search" value="${esc(L.q)}" placeholder="Nom ou e-mail" aria-label="Rechercher un client"><button class="small">Rechercher</button></form>
+${
+  L.rows.length
+    ? `<form method="post" action="${href}/remettre"><input type="hidden" name="retour" value="qui"><table><thead><tr><th>Client</th><th class="hide-s">Carte cadeau</th><th class="n">Quand</th></tr></thead><tbody>${L.rows
         .map((x) => {
-          const st = { envoye: ['envoyé', 'tag--ok'], envoi: ['en cours', 'tag--new'], erreur: ['erreur', 'tag--err'], desinscrit: ['désinscrit', 'tag--off'], annule: ['annulé', 'tag--off'] }[x.status] || [x.status, 'tag--off'];
+          const st = stateOf(x);
           const used = x.gift && x.gift_amount && x.balance < x.gift_amount - 0.001;
-          return `<tr><td><a href="/atelier/clients/${x.client_id}"><b>${esc(name(x))}</b></a> <span class="tag ${st[1]}">${esc(st[0])}</span><small>${esc(x.email)}${x.error ? ` · ${esc(x.error)}` : ''}</small></td><td class="hide-s">${x.gift ? `<span class="code">${esc(x.gift)}</span>${used ? ' <span class="tag tag--gold">utilisée</span>' : ''}` : '—'}</td><td class="n">${esc(x.at ? `${dateOf(x.at)} ${hour(paris(x.at).time)}` : '')}</td></tr>`;
+          return `<tr><td>${who(x)} <span class="tag ${st[1]}">${esc(st[0])}</span>${x.error ? `<small>${esc(x.error)}</small>` : ''}${x.status === 'annule' && !ended ? ` <button class="ghost small" name="client" value="${x.client_id}">Remettre</button>` : ''}</td><td class="hide-s">${x.gift ? `<span class="code">${esc(x.gift)}</span>${used ? ` <span class="tag tag--gold">utilisée · ${eur(x.gift_amount - x.balance)}</span>` : ''}` : '—'}</td><td class="n">${esc(x.at && x.status !== 'attente' ? `${dateOf(x.at)} ${hour(paris(x.at).time)}` : '')}</td></tr>`;
         })
-        .join('')}</tbody></table>` : '<p class="empty">Les premiers e-mails partent au prochain passage (toutes les 10 minutes, de 9 h à 19 h).</p>'}</section>`
+        .join('')}</tbody></table></form>${L.rows.length >= 1000 ? '<p class="hint">Les 1 000 premiers : affinez avec la recherche.</p>' : ''}`
+    : `<p class="empty">${L.q ? 'Personne ne correspond à cette recherche.' : L.show === 'envoye' ? 'Aucun e-mail parti pour l’instant : validez le lot du jour, il part ensuite au fil de la journée.' : 'Personne dans cette liste.'}</p>`
+}</section>`
     : '';
   const body = `<a class="crumb" href="/atelier/campagnes">${ico('back')} Campagnes</a>
 <div class="qhead"><h1>${esc(c.name)}</h1>${campTag(c)}</div>
-${progress}${ended ? '' : form}${who}${launch}`;
-  return page(c.name, '/atelier/campagnes', body, url, { now });
+${lot}${progress}${listHtml}${ended ? '' : form}${audienceHtml}${launch}`;
+  return page(c.name, '/atelier/campagnes', body, url, { now, refresh: !draft });
 }
 
 /** the e-mail as a client gets it (the first one of the list, its card as it will be made) */
@@ -5484,11 +5523,17 @@ async function campaignPost(req, env, id, what, now) {
   if (what === 'lancer') {
     if (!f.get('confirme')) return back(`${href}#envoi`, { err: 'Cochez la case pour confirmer le lancement.' });
     const r = await db(env, 'campaign/launch', { id, now });
-    return back(href, r.ok ? { ok: `Campagne lancée : ${r.n} e-mail${r.n > 1 ? 's' : ''} partiront tout seuls, quelques-uns toutes les 10 minutes de ${CR.from} h à ${CR.to} h.` } : { err: r.error });
+    return back(`${href}#lot`, r.ok ? { ok: `Campagne lancée pour ${r.n} client${r.n > 1 ? 's' : ''}. Voici le lot du jour : relisez-le, retirez qui vous voulez, puis validez. Rien ne part avant.` } : { err: r.error });
   }
   if (what === 'retirer' || what === 'remettre') {
     const r = await db(env, 'campaign/exclude', { id, clientId: Number(g('client')), on: what === 'retirer', now });
-    return back(`${href}#destinataires`, r.ok ? { ok: what === 'retirer' ? 'Client retiré de cette campagne.' : 'Client remis dans la campagne.' } : { err: r.error });
+    const to = { lot: '#lot', qui: '#qui' }[g('retour')] || '#destinataires';
+    return back(`${href}${to}`, r.ok ? { ok: what === 'retirer' ? (to === '#lot' ? 'Retiré : il ne recevra pas cette campagne, le suivant de la liste prend sa place.' : 'Client retiré de cette campagne.') : 'Client remis dans la campagne.' } : { err: r.error });
+  }
+  // the day's batch approved: exactly the clients shown
+  if (what === 'valider') {
+    const r = await db(env, 'campaign/approve', { id, ids: f.getAll('ids').map(Number), now });
+    return back(`${href}#lot`, r.ok ? { ok: `${r.n} envoi${r.n > 1 ? 's' : ''} validé${r.n > 1 ? 's' : ''} : ils partent au fil de la journée, de ${CR.from} h à ${CR.to} h.` } : { err: r.error });
   }
   if (what === 'pause' || what === 'reprendre' || what === 'arreter') {
     const r = await db(env, 'campaign/state', { id, status: { pause: 'pause', reprendre: 'en cours', arreter: 'arretee' }[what], now });

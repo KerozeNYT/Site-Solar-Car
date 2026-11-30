@@ -795,15 +795,35 @@ export class Atelier {
   withPromo(c) {
     return c ? { ...c, promo: c.code ? this.one('SELECT percent, amount, starts, expires, active FROM promos WHERE code = ?', c.code) || null : null } : c;
   }
-  /** a campaign's rows by state: { attente, envoi, envoye, erreur, desinscrit, annule, total } */
+  /** a campaign's rows by state: { attente, valide, envoi, envoye, erreur, desinscrit, annule, total } */
   campaignCounts(id) {
-    const n = { attente: 0, envoi: 0, envoye: 0, erreur: 0, desinscrit: 0, annule: 0 };
+    const n = { attente: 0, valide: 0, envoi: 0, envoye: 0, erreur: 0, desinscrit: 0, annule: 0 };
     for (const r of this.all('SELECT status, COUNT(*) AS n FROM campaign_sends WHERE campaign = ? GROUP BY status', id)) n[r.status] = r.n;
     return { ...n, total: Object.values(n).reduce((a, x) => a + x, 0) };
   }
   /** the campaign e-mails gone today (Paris), every campaign together: the daily ceiling */
   campaignToday(now) {
     return this.one("SELECT COUNT(*) AS n FROM campaign_sends WHERE status IN ('envoye', 'envoi') AND at >= ?", dayStart(utcToZoned(now, R.timeZone).date)).n;
+  }
+  /**
+   * The day's batch to approve (30 November 2026: the workshop approves each day's e-mails before
+   * they leave): the next clients of the queue, as many as the day's ceiling still allows once the
+   * e-mails already approved and not sent yet are counted. One taken off: the next one comes in.
+   */
+  /** the day's batch to tell the workshop about: how many clients, once a day (else 0) */
+  campaignAsk(c, now, onlyIfNoneApproved = false) {
+    const batch = this.campaignBatch(c, now);
+    const key = `campaign:asked:${c.id}:${utcToZoned(now, R.timeZone).date}`;
+    if (!batch.rows.length || (onlyIfNoneApproved && batch.valide) || this.setting(key)) return 0;
+    this.set(key, now);
+    return batch.rows.length;
+  }
+  campaignBatch(c, now) {
+    const valide = this.one("SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND status = 'valide'", c.id).n;
+    const room = Math.max(0, c.per_day - this.campaignToday(now) - valide);
+    const rows = room ? this.all("SELECT s.client_id, s.email, s.first, s.last, k.ctype FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'attente' ORDER BY s.rowid LIMIT ?", c.id, room) : [];
+    const approved = valide ? this.all("SELECT client_id, email, first, last FROM campaign_sends WHERE campaign = ? AND status = 'valide' ORDER BY rowid LIMIT 500", c.id) : [];
+    return { rows, room, valide, approved };
   }
 
   // ---------------------------------------------------------------- codes
@@ -1756,6 +1776,19 @@ export class Atelier {
   route(path, b, now) {
     switch (path) {
       // ------------------------------------------------ e-mail campaigns (content/campaigns.js)
+      // one gift card for an appointment (30 November 2026): another card already used on it, or a
+      // voucher (« bon d'achat » of the J+7) as its code, says no; the same card again (what was
+      // left on it) yes. A promotion code, a Premium card go with a gift card.
+      case 'booking/gift-ok': {
+        const row = this.one('SELECT gift, code, payments FROM bookings WHERE session = ?', clip(b.session, 120));
+        if (!row) return { ok: false, error: 'Rendez-vous introuvable.' };
+        const code = referralCode(b.code);
+        const used = new Set([row.gift, ...jsonList(row.payments).map((p) => (String(p.ref || '').match(/^cadeau:([^:]+):/) || [])[1])].filter(Boolean));
+        used.delete(code);
+        if (used.size) return { ok: false, error: `Une seule carte cadeau par rendez-vous : la carte ${[...used][0]} est déjà utilisée sur celui-ci. Les cartes cadeaux ne se cumulent pas entre elles (avec un code promo, oui).` };
+        if (row.code && String(this.one('SELECT origin FROM codes WHERE code = ?', row.code)?.origin || '').startsWith('bon:')) return { ok: false, error: `Ce rendez-vous a déjà le bon d’achat ${row.code} : il ne se cumule pas avec une carte cadeau.` };
+        return { ok: true };
+      }
       case 'campaigns/list':
         return { campaigns: this.all('SELECT * FROM campaigns ORDER BY created DESC LIMIT 50').map((c) => ({ ...c, counts: this.campaignCounts(c.id) })), today: this.campaignToday(now) };
       case 'campaign/get': {
@@ -1768,7 +1801,24 @@ export class Atelier {
           audience: c.status === 'brouillon' ? this.campaignAudience(c) : null,
           gifts: { n: gifts.n, used: gifts.used, spent: round2(gifts.spent) },
           off: c.launched ? this.one('SELECT COUNT(*) AS n FROM campaign_sends s JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND k.news_off >= ?', c.id, c.launched).n : 0,
-          recent: this.all("SELECT s.client_id, s.email, s.first, s.last, s.status, s.gift, s.at, s.error, g.balance, g.amount AS gift_amount FROM campaign_sends s LEFT JOIN gifts g ON g.code = s.gift AND s.gift <> '' WHERE s.campaign = ? AND s.status NOT IN ('attente') ORDER BY s.at DESC LIMIT ?", c.id, Math.min(500, Number(b.limit) || 40)),
+          batch: c.status === 'en cours' || c.status === 'pause' ? this.campaignBatch(c, now) : null,
+          // « Qui a reçu l'e-mail »: one state (sent by default), or the cards used, or all; a search
+          list: (() => {
+            const show = ['envoye', 'attente', 'valide', 'erreur', 'desinscrit', 'annule', 'utilisees', 'tous'].includes(b.show) ? b.show : 'envoye';
+            const where = { envoye: "AND s.status IN ('envoye', 'envoi')", utilisees: 'AND g.balance < g.amount - 0.001', tous: '' }[show] ?? `AND s.status = '${show}'`;
+            const q = clip(b.q, 60).toLowerCase();
+            return {
+              show,
+              q,
+              rows: this.all(
+                `SELECT s.client_id, s.email, s.first, s.last, s.status, s.gift, s.at, s.error, g.balance, g.amount AS gift_amount FROM campaign_sends s LEFT JOIN gifts g ON g.code = s.gift AND s.gift <> '' WHERE s.campaign = ? ${where} AND (? = '' OR lower(s.first || ' ' || s.last || ' ' || s.email) LIKE ?) ORDER BY ${show === 'attente' || show === 'valide' ? 's.rowid' : 's.at DESC, s.rowid'} LIMIT ?`,
+                c.id,
+                q,
+                `%${q}%`,
+                Math.min(2000, Number(b.limit) || 1000)
+              ),
+            };
+          })(),
           today: this.campaignToday(now),
         };
       }
@@ -1794,6 +1844,32 @@ export class Atelier {
         if (changed && c.status === 'brouillon') this.run('UPDATE campaigns SET tested = 0 WHERE id = ?', c.id);
         return { ok: true, retest: changed && c.status === 'brouillon' && c.tested > 0 };
       }
+      // the day's batch approved: exactly the clients shown to the workshop (those still waiting)
+      case 'campaign/approve': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c) return { ok: false, error: 'Campagne introuvable.' };
+        if (c.status !== 'en cours' && c.status !== 'pause') return { ok: false, error: 'Cette campagne n’est pas en cours.' };
+        const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(Number).filter((x) => x > 0))].slice(0, CR.perDayMax);
+        let n = 0;
+        for (const cid of ids) {
+          if (!this.one("SELECT 1 AS x FROM campaign_sends WHERE campaign = ? AND client_id = ? AND status = 'attente'", c.id, cid)) continue;
+          this.run("UPDATE campaign_sends SET status = 'valide', at = ? WHERE campaign = ? AND client_id = ?", now, c.id, cid);
+          n++;
+        }
+        return { ok: true, n };
+      }
+      // the home page: the campaign going on, and the day's batch waiting for the workshop
+      case 'campaigns/summary': {
+        const c = this.one("SELECT * FROM campaigns WHERE status IN ('en cours', 'pause') ORDER BY launched LIMIT 1");
+        if (!c) return { campaign: null };
+        const batch = this.campaignBatch(c, now);
+        return { campaign: { id: c.id, name: c.name, status: c.status }, counts: this.campaignCounts(c.id), toApprove: batch.rows.length, approved: batch.valide };
+      }
+      // 7:30: the day's batch of the campaign going on, to tell the workshop about (once a day)
+      case 'campaign/ask': {
+        const c = this.one("SELECT * FROM campaigns WHERE status = 'en cours' ORDER BY launched LIMIT 1");
+        return c ? { campaign: { id: c.id, name: c.name }, ask: this.campaignAsk(c, now) } : { ask: 0 };
+      }
       case 'campaign/tested':
         this.run('UPDATE campaigns SET tested = ? WHERE id = ?', now, Number(b.id) || 0);
         return { ok: true };
@@ -1806,7 +1882,8 @@ export class Atelier {
         if (b.on) list.add(id);
         else list.delete(id);
         this.run('UPDATE campaigns SET excluded = ? WHERE id = ?', JSON.stringify([...list]), c.id);
-        this.run(`UPDATE campaign_sends SET status = ? WHERE campaign = ? AND client_id = ? AND status = ?`, b.on ? 'annule' : 'attente', c.id, id, b.on ? 'attente' : 'annule');
+        if (b.on) this.run("UPDATE campaign_sends SET status = 'annule', at = ? WHERE campaign = ? AND client_id = ? AND status IN ('attente', 'valide')", now, c.id, id);
+        else this.run("UPDATE campaign_sends SET status = 'attente' WHERE campaign = ? AND client_id = ? AND status = 'annule'", c.id, id);
         return { ok: true };
       }
       case 'campaign/launch': {
@@ -1829,7 +1906,7 @@ export class Atelier {
         if (to === 'pause' && c.status === 'en cours') this.run("UPDATE campaigns SET status = 'pause' WHERE id = ?", c.id);
         else if (to === 'en cours' && c.status === 'pause') this.run("UPDATE campaigns SET status = 'en cours', fails = 0, last_error = '' WHERE id = ?", c.id);
         else if (to === 'arretee' && (c.status === 'en cours' || c.status === 'pause')) {
-          this.run("UPDATE campaign_sends SET status = 'annule' WHERE campaign = ? AND status = 'attente'", c.id);
+          this.run("UPDATE campaign_sends SET status = 'annule' WHERE campaign = ? AND status IN ('attente', 'valide')", c.id);
           this.run("UPDATE campaigns SET status = 'arretee', done = ? WHERE id = ?", now, c.id);
         } else return { ok: false, error: 'Impossible depuis l’état actuel de la campagne.' };
         return { ok: true };
@@ -1865,7 +1942,8 @@ export class Atelier {
         const max = Math.min(Number(b.max) || Math.min(40, Math.max(2, Math.ceil(c.per_day / 30))), room);
         const items = [];
         if (max > 0) {
-          for (const s of this.all("SELECT s.client_id, s.email, s.first, s.last, k.id AS kid, k.first AS kfirst, k.last AS klast, k.news_off, k.mail_token FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'attente' ORDER BY s.rowid LIMIT ?", c.id, max * 3)) {
+          // (only the e-mails the workshop approved: the day's batch, campaign/approve)
+          for (const s of this.all("SELECT s.client_id, s.email, s.first, s.last, k.id AS kid, k.first AS kfirst, k.last AS klast, k.news_off, k.mail_token FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'valide' ORDER BY s.rowid LIMIT ?", c.id, max * 3)) {
             if (items.length >= max) break;
             const mark = (status, extra = '') => this.run('UPDATE campaign_sends SET status = ?, error = ?, at = ? WHERE campaign = ? AND client_id = ?', status, extra, now, c.id, s.client_id);
             if (!s.kid) {
@@ -1896,11 +1974,13 @@ export class Atelier {
             items.push({ clientId: s.client_id, email: s.email, first, last, token, gift });
           }
         }
-        if (!items.length && !this.one("SELECT 1 AS x FROM campaign_sends WHERE campaign = ? AND status IN ('attente', 'envoi') LIMIT 1", c.id)) {
+        if (!items.length && !this.one("SELECT 1 AS x FROM campaign_sends WHERE campaign = ? AND status IN ('attente', 'valide', 'envoi') LIMIT 1", c.id)) {
           this.run("UPDATE campaigns SET status = 'terminee', done = ? WHERE id = ?", now, c.id);
           return { campaign: c, items: [], finished: true, counts: this.campaignCounts(c.id) };
         }
-        return { campaign: this.withPromo(c), items, capped: max <= 0 };
+        // nothing approved and a batch ready (the 7:30 notification missed): told once a day
+        const ask = items.length ? 0 : this.campaignAsk(c, now, true);
+        return { campaign: this.withPromo(c), items, capped: max <= 0, ask };
       }
       // how a batch went: sent, failed (each its reason), or put back (Resend said no to the whole
       // batch: tried again later; after 3 batches refused in a row, the campaign pauses itself)
@@ -1908,7 +1988,8 @@ export class Atelier {
         const id = Number(b.id) || 0;
         for (const cid of b.ok || []) this.run("UPDATE campaign_sends SET status = 'envoye', error = '', at = ? WHERE campaign = ? AND client_id = ? AND status = 'envoi'", now, id, Number(cid));
         for (const f of b.failed || []) this.run("UPDATE campaign_sends SET status = 'erreur', error = ?, at = ? WHERE campaign = ? AND client_id = ? AND status = 'envoi'", clip(f.error, 200), now, id, Number(f.clientId));
-        for (const cid of b.back || []) this.run("UPDATE campaign_sends SET status = 'attente' WHERE campaign = ? AND client_id = ? AND status = 'envoi'", id, Number(cid));
+        // (approved already: they stay approved, and leave with the next batches)
+        for (const cid of b.back || []) this.run("UPDATE campaign_sends SET status = 'valide' WHERE campaign = ? AND client_id = ? AND status = 'envoi'", id, Number(cid));
         let paused = false;
         if (b.error) {
           const c = this.one('SELECT fails FROM campaigns WHERE id = ?', id);
@@ -2188,7 +2269,7 @@ export class Atelier {
           now,
           remind * DAY
         );
-        const v = this.one(`SELECT (SELECT COALESCE(MAX(id), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(id), 0) FROM messages) || '.' || (SELECT COUNT(*) FROM requests) || '.' || (SELECT COUNT(*) FROM bookings) || '.' || (SELECT COALESCE(SUM(unread), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(status_at), 0) FROM requests) || '.' || (SELECT COUNT(*) FROM clients) || '.' || (SELECT COUNT(*) FROM links) || '.' || (SELECT COUNT(*) FROM links WHERE status = 'attente') || '.' || COALESCE((SELECT value FROM settings WHERE key = 'cal:rev'), '') AS v`).v;
+        const v = this.one(`SELECT (SELECT COUNT(*) FROM campaign_sends WHERE status IN ('envoye', 'valide')) || '.' || (SELECT COALESCE(MAX(id), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(id), 0) FROM messages) || '.' || (SELECT COUNT(*) FROM requests) || '.' || (SELECT COUNT(*) FROM bookings) || '.' || (SELECT COALESCE(SUM(unread), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(status_at), 0) FROM requests) || '.' || (SELECT COUNT(*) FROM clients) || '.' || (SELECT COUNT(*) FROM links) || '.' || (SELECT COUNT(*) FROM links WHERE status = 'attente') || '.' || COALESCE((SELECT value FROM settings WHERE key = 'cal:rev'), '') AS v`).v;
         return {
           v,
           closed,

@@ -371,12 +371,22 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
 - **Essai puis lancement** : « M'envoyer un essai » envoie l'e-mail à l'atelier (« Bonjour
   Nicolas », carte d'exemple). Obligatoire avant le lancement, et de nouveau après chaque
   modification du message. Puis la case « J'ai relu l'essai » et « Lancer la campagne ».
-- **L'envoi, tout seul** : toutes les 10 minutes de 9 h à 19 h (heure de Paris), quelques
-  e-mails à la fois (environ 1/30 du nombre par jour), jamais plus que « E-mails par jour » (60
-  par défaut). Avec Resend gratuit (100 e-mails par jour au total, devis et confirmations
-  compris), rester à 60 ; avec un forfait payant, monter. Pas de copie de chaque e-mail à
-  l'atelier. La carte cadeau de chaque client est créée au moment où son e-mail part (une seule
-  par client, même si un envoi est retenté).
+- **Le lot du jour, validé par vous** : lancer la campagne ne fait partir aucun e-mail. Chaque
+  jour, la liste des prochains clients (autant que « E-mails par jour », 60 par défaut) est prête,
+  et **une notification arrive à 7 h 30** (« le lot du jour est prêt »). Dans « Le lot du jour » :
+  « Retirer » un client (il ne recevra pas cette campagne ; **le suivant de la liste prend sa
+  place**), puis **« Valider ces 60 envois »** d'un geste. Rien ne part sans cette validation. Un
+  client retiré par erreur : « Remettre » dans la liste « Retirés ».
+- **L'envoi, ensuite tout seul** : les e-mails validés partent toutes les 10 minutes de 9 h à
+  19 h (heure de Paris), quelques-uns à la fois (environ 1/30 du nombre par jour), jamais plus
+  que « E-mails par jour ». Avec Resend gratuit (100 e-mails par jour au total, devis et
+  confirmations compris), rester à 60 ; avec un forfait payant, monter. Pas de copie de chaque
+  e-mail à l'atelier. La carte cadeau de chaque client est créée au moment où son e-mail part
+  (une seule par client, même si un envoi est retenté).
+- **Qui a reçu l'e-mail** (en direct, la page se met à jour seule) : Envoyés, Validés, À venir,
+  Cartes utilisées, Erreurs, Désinscrits, Retirés, Tous ; une recherche par nom ou e-mail ; pour
+  chacun, l'heure d'envoi et sa carte (utilisée ou non). Sur l'accueil : « 60 e-mails de campagne
+  à valider », puis « Noël 2026 : 120/622 envoyés ».
 - **Contre les spams** : un e-mail par personne, depuis reservation@solarcar37.fr, une version
   texte en plus du HTML, « Répondre » vers l'atelier, l'en-tête List-Unsubscribe (désinscription
   en un clic dans Gmail et Apple Mail), un rythme lent et en journée.
@@ -389,6 +399,11 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
   qui ouvre les liens pour les vérifier ne désinscrit personne) ; « Finalement, je veux les
   recevoir » pour revenir. Sur la fiche du client : « Campagnes e-mail : reçoit les offres /
   désinscrit le … » avec « ne plus envoyer » / « réinscrire ».
+- **Une seule carte cadeau par prestation** : une carte (de campagne, achetée ou offerte) ne se
+  cumule pas avec une autre carte, ni avec un bon d'achat du Suivi J+7 ; elle se cumule avec un
+  code promo (NOEL) ou la carte Premium. En ligne, la page de réservation le dit tout de suite ; à
+  l'atelier, « Régler avec une carte cadeau » refuse une 2e carte sur le même RDV (la même carte
+  peut servir à nouveau pour ce qu'il reste dessus).
 - Les cartes des campagnes ne comptent pas dans « cartes cadeaux vendues » (page Cartes &
   Premium) : elles se suivent sur la page de leur campagne. Elles se règlent comme les autres (en
   ligne à l'étape du paiement, à l'atelier depuis la page du RDV).
