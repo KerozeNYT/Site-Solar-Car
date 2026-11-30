@@ -2004,13 +2004,14 @@ export class Atelier {
         if (!c) return { items: [] };
         const room = Math.max(0, c.per_day - this.campaignToday(now));
         // the e-mails approved spread at random over the looks left today (30 November 2026): about
-        // their share each time, more or less (×0.4 to ×1.6, rounded at random), all of them at the
-        // last look; never more than 40 at once
+        // their share each time, more or less (×0.4 to ×1.6, rounded at random), never more than a
+        // few at once (3 for 90 a day): what is left at 19 h leaves the next day, spread with it
         const approved = this.one("SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND status = 'valide'", c.id).n;
         const ticks = Math.max(1, Number(b.ticksLeft) || 1);
+        const cap = Math.max(2, Math.ceil((c.per_day / 120) * 4));
         const share = (approved / ticks) * (0.4 + Math.random() * 1.2);
-        const spread = ticks <= 1 ? approved : Math.floor(share) + (Math.random() < share - Math.floor(share) ? 1 : 0);
-        const max = Math.min(Number(b.max) || Math.min(40, spread), room);
+        const spread = Math.floor(share) + (Math.random() < share - Math.floor(share) ? 1 : 0);
+        const max = Math.min(Number(b.max) || Math.min(cap, spread), room);
         const items = [];
         if (max > 0) {
           // (only the e-mails the workshop approved: the day's batch, campaign/approve)
