@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 1er décembre 2026 — Accueil, lot du jour sans saut de page, story de Noël
+
+- Accueil : les 6 tuiles de suivi des devis tiennent sur une ligne (« Validés » n'est plus seul sur une deuxième ligne depuis l'ajout de « Suivi J+7 ») ; 3 + 3 sur tablette.
+- Campagnes : « Retirer » (lot du jour, validés, liste des destinataires) et « Remettre » ne rechargent plus la page en haut de la liste : la ligne s'efface, la page reste où elle était (la ligne suivante prend la place, une liste ouverte reste ouverte), un petit message confirme ; le suivant de la liste arrive en bas.
+- Campagnes : les e-mails validés le matin partent tous avant 19 h (un passage en retard par hasard rattrape, quelques e-mails à la fois au plus) ; avant, il pouvait en rester un pour le lendemain.
+- Story Instagram/TikTok de Noël (1080 × 1920, 16 s) : le site en mode Noël dans un téléphone, la carte cadeau Noël, puis « −15 % avec le code NOEL ».
+
 ## 30 novembre 2026 — Campagnes e-mail, et la fiche Google via Metricool
 
 - Nouvel onglet « Campagnes e-mail » : une offre à tout le fichier client, « Bonjour Prénom », une carte cadeau à son nom dans chaque e-mail, essai obligatoire, puis envoi tout seul (quelques e-mails toutes les 10 minutes de 9 h à 19 h, 60 par jour par défaut), pause, arrêt, suivi des cartes utilisées.

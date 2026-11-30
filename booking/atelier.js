@@ -5504,7 +5504,7 @@ ${draft ? '' : '<p class="msg msg--warn" style="margin-top:-4px">La campagne est
       ]
         .filter(Boolean)
         .join(' · ') || 'personne.'}</p>
-<details class="addbox"><summary class="btn small ghost">${ico('users')} Voir la liste (${a.rows.length})</summary><form method="post" action="${href}/retirer"><table><thead><tr><th>Client</th><th class="hide-s">E-mail</th><th></th></tr></thead><tbody>${a.rows
+<details class="addbox"><summary class="btn small ghost">${ico('users')} Voir la liste (${a.rows.length})</summary><form method="post" action="${href}/retirer" data-stay><table><thead><tr><th>Client</th><th class="hide-s">E-mail</th><th></th></tr></thead><tbody>${a.rows
         .map(
           (x) =>
             `<tr${x.excluded ? ' style="opacity:.5"' : ''}><td><a href="/atelier/clients/${x.id}"><b>${esc(name(x))}</b></a>${x.pro ? ' <span class="tag tag--pro">pro</span>' : ''}<small class="hide-l">${esc(x.email)}</small></td><td class="hide-s">${esc(x.email)}</td><td class="n">${x.excluded ? `<button class="ghost small" formaction="${href}/remettre" name="client" value="${x.id}">Remettre</button>` : `<button class="ghost small" name="client" value="${x.id}">Retirer</button>`}</td></tr>`
@@ -5530,14 +5530,14 @@ ${draft ? '' : '<p class="msg msg--warn" style="margin-top:-4px">La campagne est
 ${bt.valide ? `<p class="msg msg--ok">${ico('check')} ${bt.valide} e-mail${bt.valide > 1 ? 's' : ''} validé${bt.valide > 1 ? 's' : ''} : ${c.status === 'pause' ? 'en pause, ils partiront à la reprise' : `ils partent un à un, répartis au hasard jusqu’à ${CR.to} h`}.</p>` : ''}
 ${
   bt.rows.length
-    ? `<p class="dim" style="margin:0 0 10px">Les <b>${bt.rows.length}</b> prochains clients de la liste. Retirez ceux à qui vous ne voulez pas l’envoyer (pour de bon : ni cette campagne ni les suivantes) : le suivant de la liste prend sa place. <b>Rien ne part tant que vous n’avez pas validé.</b></p>
-<form method="post" action="${href}/retirer"><input type="hidden" name="retour" value="lot"><table><thead><tr><th>Client</th><th class="n"></th></tr></thead><tbody>${bt.rows.map((x) => `<tr><td>${who(x)}${x.ctype === 'pro' ? ' <span class="tag tag--pro">pro</span>' : ''}</td><td class="n">${takeOff(x)}</td></tr>`).join('')}</tbody></table></form>
+    ? `<p class="dim" style="margin:0 0 10px">Les <b>${bt.rows.length}</b> prochains clients de la liste. Retirez ceux à qui vous ne voulez pas l’envoyer (pour de bon : ni cette campagne ni les suivantes) : la ligne s’en va sans que la page bouge, le suivant de la liste arrive en bas. <b>Rien ne part tant que vous n’avez pas validé.</b></p>
+<form method="post" action="${href}/retirer" data-stay><input type="hidden" name="retour" value="lot"><table><thead><tr><th>Client</th><th class="n"></th></tr></thead><tbody>${bt.rows.map((x) => `<tr><td>${who(x)}${x.ctype === 'pro' ? ' <span class="tag tag--pro">pro</span>' : ''}</td><td class="n">${takeOff(x)}</td></tr>`).join('')}</tbody></table></form>
 <form method="post" action="${href}/valider" style="margin-top:14px">${bt.rows.map((x) => `<input type="hidden" name="ids" value="${x.client_id}">`).join('')}<button>${ico('send')} Valider ces ${bt.rows.length} envoi${bt.rows.length > 1 ? 's' : ''}</button></form>`
     : bt.valide
       ? ''
       : `<p class="empty">${n.attente ? `Plafond du jour atteint (${c.per_day} e-mails) : le prochain lot sera prêt demain matin, une notification vous le dira.` : 'Plus personne en attente.'}</p>`
 }
-${bt.approved.length ? `<details class="addbox"><summary class="btn small ghost">Voir les ${bt.valide} validés</summary><form method="post" action="${href}/retirer"><input type="hidden" name="retour" value="lot"><table><tbody>${bt.approved.map((x) => `<tr><td>${who(x)}</td><td class="n">${takeOff(x)}</td></tr>`).join('')}</tbody></table></form></details>` : ''}</section>`
+${bt.approved.length ? `<details class="addbox"><summary class="btn small ghost">Voir les ${bt.valide} validés</summary><form method="post" action="${href}/retirer" data-stay><input type="hidden" name="retour" value="lot"><table><tbody>${bt.approved.map((x) => `<tr><td>${who(x)}</td><td class="n">${takeOff(x)}</td></tr>`).join('')}</tbody></table></form></details>` : ''}</section>`
       : '';
   const progress = !draft
     ? `<section class="card" id="suivi"><h2>${ico('chart')} Envoi</h2>
@@ -5557,7 +5557,7 @@ ${c.status === 'pause' && c.last_error ? `<p class="msg msg--err">Mise en pause 
 <form class="search" method="get" action="${href}" style="margin:0 0 12px"><input type="hidden" name="voir" value="${esc(L.show)}"><input name="q" type="search" value="${esc(L.q)}" placeholder="Nom ou e-mail" aria-label="Rechercher un client"><button class="small">Rechercher</button></form>
 ${
   L.rows.length
-    ? `<form method="post" action="${href}/remettre"><input type="hidden" name="retour" value="qui"><table><thead><tr><th>Client</th><th class="hide-s">Carte cadeau</th><th class="n">Quand</th></tr></thead><tbody>${L.rows
+    ? `<form method="post" action="${href}/remettre" data-stay><input type="hidden" name="retour" value="qui"><table><thead><tr><th>Client</th><th class="hide-s">Carte cadeau</th><th class="n">Quand</th></tr></thead><tbody>${L.rows
         .map((x) => {
           const st = stateOf(x);
           const used = x.gift && x.gift_amount && x.balance < x.gift_amount - 0.001;
@@ -5616,7 +5616,7 @@ async function campaignPost(req, env, id, what, now) {
   if (what === 'retirer' || what === 'remettre') {
     const r = await db(env, 'campaign/exclude', { id, clientId: Number(g('client')), on: what === 'retirer', now });
     const to = { lot: '#lot', qui: '#qui' }[g('retour')] || '#destinataires';
-    return back(`${href}${to}`, r.ok ? { ok: what === 'retirer' ? (to === '#lot' ? 'Retiré pour de bon : il ne recevra ni cette campagne ni les suivantes ; le suivant de la liste prend sa place.' : 'Client retiré de cette campagne et des suivantes.') : 'Client remis dans la campagne (et les suivantes).' } : { err: r.error });
+    return back(`${href}${to}`, r.ok ? { ok: what === 'retirer' ? (to === '#lot' ? 'Retiré pour de bon (ni cette campagne ni les suivantes) : le suivant de la liste arrive en bas.' : 'Client retiré de cette campagne et des suivantes.') : 'Client remis dans la campagne (et les suivantes).' } : { err: r.error });
   }
   // the day's batch approved: exactly the clients shown
   if (what === 'valider') {

@@ -2046,7 +2046,10 @@ export class Atelier {
         const ticks = Math.max(1, Number(b.ticksLeft) || 1);
         const cap = Math.max(2, Math.ceil((c.per_day / 120) * 4));
         const share = (approved / ticks) * (0.4 + Math.random() * 1.2);
-        const spread = Math.floor(share) + (Math.random() < share - Math.floor(share) ? 1 : 0);
+        // (behind, by chance: enough now that the looks left, a few each, still take all of them by
+        // 19 h — 1 December 2026: one e-mail of 63 was left for the next day once in 15 days)
+        const behind = Math.max(0, approved - (ticks - 1) * cap);
+        const spread = Math.max(behind, Math.floor(share) + (Math.random() < share - Math.floor(share) ? 1 : 0));
         const max = Math.min(Number(b.max) || Math.min(cap, spread), room);
         const items = [];
         if (max > 0) {

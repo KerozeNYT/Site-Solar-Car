@@ -234,7 +234,7 @@ test('the batch of the day: prepared, read, one taken off (the next one comes in
   // Hugo taken off: Emma comes in
   const off = await go(`/atelier/campagnes/${campaign}/retirer`, { method: 'POST', form: { client: String(ids.c1), retour: 'lot' } });
   assert.equal(where(off).hash, '#lot');
-  assert.match(where(off).searchParams.get('ok'), /le suivant de la liste prend sa place/);
+  assert.match(where(off).searchParams.get('ok'), /le suivant de la liste arrive en bas/);
   ({ batch } = await db(env, 'campaign/get', { id: campaign, now: at(1, '10:20') }));
   assert.deepEqual(batch.rows.map((x) => x.email), ['jean.dupont@example.com', 'lina@example.com', 'emma@example.com']);
   // approved: exactly the clients shown

@@ -404,7 +404,8 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
   jour, la liste des prochains clients (autant que « E-mails par jour », 60 par défaut) est prête,
   et **une notification arrive à 7 h 30** (« le lot du jour est prêt »). Dans « Le lot du jour » :
   « Retirer » un client (**pour de bon** : ni cette campagne, ni les suivantes ; **le suivant de la
-  liste prend sa place**), puis **« Valider ces 60 envois »** d'un geste. Sur la fiche du client :
+  liste prend sa place**, en bas ; la page ne bouge pas : la ligne s'efface sur place et un petit
+  message confirme), puis **« Valider ces 60 envois »** d'un geste. Sur la fiche du client :
   « retiré par vous le … » et « remettre » ; « ne plus envoyer » l'écarte aussi. Rien ne part sans cette validation. Un
   client retiré par erreur : « Remettre » dans la liste « Retirés ».
 - **L'envoi, ensuite tout seul, réparti sur toute la journée** : un passage toutes les 5 minutes

@@ -706,6 +706,8 @@ body[data-screen] .scr__tlcard{display:flex;flex-direction:column}body[data-scre
 .toast i{grid-row:span 2;width:10px;height:10px;border-radius:50%;background:var(--c,var(--gold));box-shadow:0 0 12px var(--c,var(--gold))}
 .toast b{font-size:14px}.toast span{grid-column:2;color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast.is-out{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
+.toast--note{pointer-events:none}.toast--note span{white-space:normal}
+tr.is-leaving{opacity:.25;pointer-events:none;transition:opacity .2s}
 @keyframes toast-in{from{opacity:0;transform:translateY(16px) scale(.97)}}
 .fresh{position:fixed;left:50%;top:18px;z-index:55;transform:translateX(-50%);padding:9px 16px;font-size:13px}
 
@@ -1055,6 +1057,23 @@ export const JS = String.raw`(function () {
     chime();
     setTimeout(function () { a.classList.add('is-out'); }, 8000);
     setTimeout(function () { a.remove(); }, 8600);
+  }
+  // a short word after an action done without leaving the page
+  function notice(title, text, bad) {
+    var box = d.querySelector('.toasts');
+    if (!box) { box = d.createElement('div'); box.className = 'toasts'; box.setAttribute('aria-live', 'polite'); d.body.appendChild(box); }
+    Array.prototype.forEach.call(box.querySelectorAll('.toast--note'), function (x) { x.remove(); });
+    var a = d.createElement('div');
+    a.className = 'toast toast--note';
+    a.setAttribute('role', bad ? 'alert' : 'status');
+    a.style.setProperty('--c', bad ? 'var(--err)' : 'var(--ok)');
+    var i = d.createElement('i'), b = d.createElement('b'), s = d.createElement('span');
+    b.textContent = title || (bad ? 'Pas fait' : 'C’est fait');
+    s.textContent = text;
+    a.appendChild(i); a.appendChild(b); a.appendChild(s);
+    box.appendChild(a);
+    setTimeout(function () { a.classList.add('is-out'); }, 3500);
+    setTimeout(function () { a.remove(); }, 4100);
   }
   function editing() {
     var a = d.activeElement;
@@ -2603,6 +2622,41 @@ export const JS = String.raw`(function () {
       main.insertBefore(p, main.firstChild);
       w.scrollTo(0, 0);
     }
+    // a list where one takes someone off or puts them back (« Retirer » in a campaign's batch,
+    // 1 December 2026): the row fades at once, then the page is redrawn where it was — the rows
+    // around in the same place on the screen, a list opened stays open — and its message comes as
+    // a toast, instead of a jump to the top of the list
+    function holdPlace(f, sub) {
+      var row = sub && sub.closest && sub.closest('tr');
+      if (!row) return null;
+      var near = row.nextElementSibling || row.previousElementSibling, sec = f.closest('[id]');
+      var key = function (tr) { var b = tr && tr.querySelector('button[name="client"]'); return b ? b.value : ''; };
+      var who = row.querySelector('b');
+      row.classList.add('is-leaving');
+      return { sec: sec ? sec.id : '', self: key(row), selfTop: row.getBoundingClientRect().top, near: key(near), nearTop: near ? (row.nextElementSibling ? row : near).getBoundingClientRect().top : 0, who: who ? who.textContent.trim() : '' };
+    }
+    function putBack(res, st) {
+      if (!show(res, { quiet: true })) return;
+      var said = null;
+      Array.prototype.slice.call(main.children).forEach(function (x) {
+        if (!x.classList.contains('msg')) return;
+        if (!said) said = { text: x.textContent.trim(), bad: x.classList.contains('msg--err') };
+        x.remove();
+      });
+      var find = function (v) {
+        if (!v) return null;
+        var box = st.sec ? d.getElementById(st.sec) : main, b = box && box.querySelector('button[name="client"][value="' + v + '"]');
+        return b ? b.closest('tr') : null;
+      };
+      var tr = find(st.self), top = st.selfTop;
+      if (!tr) { tr = find(st.near); top = st.nearTop; }
+      if (tr) {
+        var dt = tr.closest('details');
+        if (dt) dt.open = true;
+        w.scrollBy(0, tr.getBoundingClientRect().top - top);
+      }
+      if (said) notice(st.who, said.text, said.bad);
+    }
     // (the button that sends a form counts — « Espèces », « Prêt » —: an older browser does not
     // say which one, so the last one pressed is remembered; not known for sure: a plain send)
     var knows = w.SubmitEvent && 'submitter' in w.SubmitEvent.prototype, pressed = null, pressedAt = 0;
@@ -2627,6 +2681,7 @@ export const JS = String.raw`(function () {
       }
       var multi = (f.getAttribute('enctype') || '').toLowerCase() === 'multipart/form-data';
       var my = ++turn, from = location.pathname;
+      var stay = f.hasAttribute('data-stay') ? holdPlace(f, sub) : null;
       busy(true);
       if (sub) sub.setAttribute('aria-busy', 'true');
       ask(u.pathname + u.search, { method: 'POST', body: multi ? data : new URLSearchParams(data), credentials: 'same-origin' }).then(function (res) {
@@ -2638,6 +2693,7 @@ export const JS = String.raw`(function () {
         if (res.other) return res.ok ? hard(res.url) : fail(f, 'L’envoi n’a pas abouti (erreur ' + res.status + ') : réessayez.');
         var to = inside(res.url);
         if (!to || !/<main[\s>]/.test(res.html) || !/data-live/.test(res.html)) return res.ok ? hard(res.url) : fail(f, (res.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) || 'L’envoi n’a pas abouti') + ' (erreur ' + res.status + ').');
+        if (stay && to.pathname === from) { putBack(res, stay); poll(true); return; }
         var kind = to.pathname === from ? 'same' : from.indexOf(to.pathname + '/') === 0 ? 'out' : 'in';
         show(res, { push: keyOf(to) !== here() && to.pathname !== from, kind: kind });
         poll(true);
