@@ -81,8 +81,10 @@ test('GTA 6 and Noël: codes and bands planned, each on its dates', async () => 
   assert.equal((await checkCode(env, 'GTA6', at('2026-11-18T23:30:00Z'))).ok, true); // 0:30 in Paris
   assert.equal((await checkCode(env, 'GTA6', at('2026-11-19T22:30:00Z'))).ok, true); // 23:30 in Paris, still the 19th
   assert.equal((await checkCode(env, 'GTA6', at('2026-11-19T23:30:00Z'))).ok, false); // 0:30 on the 20th
-  // NOEL: every service, bookings and quote requests from 1 December to 25 December 23:59 (Paris)
-  assert.match((await checkCode(env, 'Noël', at('2026-11-30T12:00:00Z'))).error, /sera valable à partir du mardi 1er décembre/);
+  // NOEL: every service, bookings and quote requests from 30 November (the day the e-mail campaign
+  // starts) to 25 December 23:59 (Paris)
+  assert.match((await checkCode(env, 'Noël', at('2026-11-29T12:00:00Z'))).error, /sera valable à partir du lundi 30 novembre/);
+  assert.equal((await checkCode(env, 'NOEL', at('2026-11-29T23:30:00Z'))).ok, true); // 0:30 in Paris, the 30th
   const r = await checkCode(env, 'noel', at('2026-12-05T10:00:00Z'));
   assert.deepEqual([r.ok, r.kind, r.percent, r.services], [true, 'promo', 15, []]);
   assert.equal((await checkCode(env, 'NOEL', at('2026-12-24T23:30:00Z'))).ok, true); // 0:30 on the 25th, Christmas day
@@ -99,7 +101,7 @@ test('GTA 6 and Noël: codes and bands planned, each on its dates', async () => 
   assert.deepEqual([noel.theme, noel.code, noel.title], ['noel', 'NOEL', 'Offre de Noël · −15 %']);
   assert.match(noel.text, /Jusqu’au 25 décembre à 23 h 59 seulement : −15 % sur toutes les prestations/);
   // the countdown of the band: the code's dates, up to 25 December 23:59
-  assert.deepEqual([noel.starts, noel.ends], [at('2026-11-30T23:00:00Z'), at('2026-12-25T23:00:00Z')]);
+  assert.deepEqual([noel.starts, noel.ends], [at('2026-11-29T23:00:00Z'), at('2026-12-25T23:00:00Z')]);
   assert.equal((await db(env, 'banner/public', { now: at('2026-12-26T10:00:00Z') })).banner, null);
 });
 

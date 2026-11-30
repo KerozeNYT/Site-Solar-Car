@@ -25,15 +25,16 @@ export const promoSeeds = [
   {
     // Christmas (decided on 16-17 November 2026): 15 % off every service, as many times as wanted,
     // for the bookings made and the quotes requested from 1 to 25 December 23:59 (one day more,
-    // asked on 27 November 2026)
+    // asked on 27 November 2026); from 30 November, the day the e-mail campaign starts (asked on
+    // 30 November 2026)
     code: 'NOEL',
     label: 'Noël 2026',
     percent: 15,
     services: [], // none named: every service (online: tint and lights; the others on quote)
     maxUses: 0,
-    starts: '2026-12-01',
+    starts: '2026-11-30',
     ends: '2026-12-25',
-    rev: 3,
+    rev: 4,
   },
 ];
 
@@ -60,8 +61,8 @@ export const bannerSeeds = [
     text: 'Jusqu’au 25 décembre à 23 h 59 seulement : −15 % sur toutes les prestations avec le code NOEL. Vitres et feux teintés : réservez en ligne, même pour un rendez-vous dans plusieurs mois ; detailing, ciel étoilé, covering, phares : demandez votre devis avec le code. Offrez-vous (ou offrez) une voiture qui a du style pour les fêtes !',
     cta: 'J’en profite',
     code: 'NOEL',
-    starts: '2026-12-01',
+    starts: '2026-11-30',
     ends: '2026-12-25',
-    rev: 3,
+    rev: 4,
   },
 ];
