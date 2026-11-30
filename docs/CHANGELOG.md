@@ -10,6 +10,7 @@
 - Code NOEL et bandeau de Noël valables dès le 30 novembre (jour du lancement de la campagne), jusqu'au 25 décembre 23 h 59.
 - Campagne : qui a cliqué (Réserver, Devis, Voir ma carte), le % de clics, « Ont cliqué » / « Pas encore cliqué » ; robots et vérificateurs de liens ignorés ; pas de pixel d'ouverture (CNIL, iPhone).
 - En ligne : un code promo + une carte cadeau, cumulables ; le bon d'achat J+7 devient une carte cadeau de même code (case « Carte cadeau »).
+- Panne du soir (quota gratuit de lectures de la base dépassé, Cloudflare) : index sur les envois de campagne et les cartes cadeaux, « En direct » ne relit plus les envois ni tous les messages ; la base ne lit plus que ce qu'il faut.
 - Devis : « Code promo » et « Carte cadeau » dans l'éditeur (les cartes du client proposées) ; total, carte et reste à payer sur l'aperçu, le PDF, Abby et la page du client ; la carte débitée quand il réserve et paie (ou avec « Nouveau RDV »).
 - Campagne Noël : 80 e-mails par jour (au lieu de 60), répartis au hasard sur toute la journée de 9 h à 19 h (un passage toutes les 5 minutes), au lieu de paquets le matin.
 - Campagnes : un client « Retiré » l'est pour de bon (ni cette campagne ni les suivantes) ; « remettre » ou « ne plus envoyer » sur sa fiche client. Les 11 retirés de Noël 2026 le sont aussi.

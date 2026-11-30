@@ -543,9 +543,18 @@ export class Atelier {
     x(`CREATE TABLE IF NOT EXISTS campaigns (id INTEGER PRIMARY KEY AUTOINCREMENT, seed TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', outro TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '', gift REAL NOT NULL DEFAULT 0, look TEXT NOT NULL DEFAULT 'or', gift_until INTEGER NOT NULL DEFAULT 0, pros INTEGER NOT NULL DEFAULT 0, excluded TEXT NOT NULL DEFAULT '[]', per_day INTEGER NOT NULL DEFAULT 60, status TEXT NOT NULL DEFAULT 'brouillon', fails INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT '', tested INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, launched INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0)`);
     x(`CREATE TABLE IF NOT EXISTS campaign_sends (campaign INTEGER NOT NULL, client_id INTEGER NOT NULL, email TEXT NOT NULL, first TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'attente', gift TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', PRIMARY KEY (campaign, client_id))`);
     x('CREATE INDEX IF NOT EXISTS campaign_sends_status ON campaign_sends (campaign, status)');
+    // (30 November 2026: the daily quota of rows read was exceeded once the file had 650 cards and
+    // sends: the queries of every minute and of the live screens only read what they need now)
+    x('CREATE INDEX IF NOT EXISTS campaign_sends_at ON campaign_sends (status, at)');
+    x('CREATE INDEX IF NOT EXISTS gifts_due ON gifts (delivery, sent)');
+    x('CREATE INDEX IF NOT EXISTS gifts_client ON gifts (client_id)');
+    x('CREATE INDEX IF NOT EXISTS messages_at ON messages (at)');
+    x('CREATE INDEX IF NOT EXISTS requests_at ON requests (at)');
+    x('CREATE INDEX IF NOT EXISTS bookings_created ON bookings (created)');
     // the buttons of its e-mail the client clicked (30 November 2026): the first click, how many, which
     const scols = new Set(this.all("SELECT name FROM pragma_table_info('campaign_sends')").map((c) => c.name));
     for (const [col, def] of [['clicked', 'INTEGER NOT NULL DEFAULT 0'], ['clicks', "TEXT NOT NULL DEFAULT ''"], ['clicks_n', 'INTEGER NOT NULL DEFAULT 0']]) if (!scols.has(col)) x(`ALTER TABLE campaign_sends ADD COLUMN ${col} ${def}`);
+    x('CREATE INDEX IF NOT EXISTS campaign_sends_clicked ON campaign_sends (campaign, clicked)');
     // a client who asked to stop the offers (the link of a campaign, or the workshop): the day, else
     // 0; mail_token: the key of that link (made with the first campaign e-mail)
     if (!ccols.has('news_off')) x('ALTER TABLE clients ADD COLUMN news_off INTEGER NOT NULL DEFAULT 0');
@@ -817,6 +826,11 @@ export class Atelier {
   /** the campaign with the promotion of its code ({ percent, amount, starts, expires, active } or null) */
   withPromo(c) {
     return c ? { ...c, promo: c.code ? this.one('SELECT percent, amount, starts, expires, active FROM promos WHERE code = ?', c.code) || null : null } : c;
+  }
+  /** something of the campaigns the screens should show (a batch approved, a click): one row written,
+   *  read by « live » (never the sends themselves, read every 30 seconds by each screen) */
+  campaignRev(now) {
+    this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('campaign:rev', ?)", String(now));
   }
   /** a campaign's rows by state: { attente, valide, envoi, envoye, erreur, desinscrit, annule, total } */
   campaignCounts(id) {
@@ -1624,13 +1638,19 @@ export class Atelier {
   }
   /** what happened lately, newest first: quote requests, messages, status notes, online bookings */
   activity(limit = 20) {
+    // (each list read from its newest rows only, on an index: asked every 30 seconds by each screen;
+    // 30 November 2026, the daily quota of rows read)
+    const n = Math.min(60, Number(limit) || 20);
     return this.all(
       `SELECT * FROM (
-        SELECT 'demande' AS kind, 'r' || r.id AS key, r.at AS at, r.id AS request, r.services AS text, r.vehicle AS vehicle, c.first, c.last, r.client_id AS client FROM requests r LEFT JOIN clients c ON c.id = r.client_id
-        UNION ALL SELECT m.dir, 'm' || m.id, m.at, m.request_id, substr(m.text, 1, 220), r.vehicle, c.first, c.last, r.client_id FROM messages m JOIN requests r ON r.id = m.request_id LEFT JOIN clients c ON c.id = r.client_id WHERE m.via <> 'site'
-        UNION ALL SELECT 'rdv', 'b' || b.session, b.created, 0, b.items, b.date || ' ' || b.time, c.first, c.last, b.client_id FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.live = 1
+        SELECT * FROM (SELECT 'demande' AS kind, 'r' || r.id AS key, r.at AS at, r.id AS request, r.services AS text, r.vehicle AS vehicle, c.first, c.last, r.client_id AS client FROM requests r LEFT JOIN clients c ON c.id = r.client_id ORDER BY r.at DESC LIMIT ?)
+        UNION ALL SELECT * FROM (SELECT m.dir, 'm' || m.id, m.at, m.request_id, substr(m.text, 1, 220), r.vehicle, c.first, c.last, r.client_id FROM messages m JOIN requests r ON r.id = m.request_id LEFT JOIN clients c ON c.id = r.client_id WHERE m.via <> 'site' ORDER BY m.at DESC LIMIT ?)
+        UNION ALL SELECT * FROM (SELECT 'rdv', 'b' || b.session, b.created, 0, b.items, b.date || ' ' || b.time, c.first, c.last, b.client_id FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.live = 1 ORDER BY b.created DESC LIMIT ?)
       ) ORDER BY at DESC LIMIT ?`,
-      Math.min(60, Number(limit) || 20)
+      n,
+      n * 3,
+      n,
+      n
     );
   }
   /** a Message-ID kept to thread the next e-mails (the client's in `refs`, the workshop's in `owner_refs`) */
@@ -1842,7 +1862,7 @@ export class Atelier {
       case 'campaign/get': {
         const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
         if (!c) return { campaign: null };
-        const gifts = this.one('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN balance < amount - 0.001 THEN 1 ELSE 0 END), 0) AS used, COALESCE(SUM(amount - balance), 0) AS spent FROM gifts WHERE session LIKE ?', `campagne-${c.id}-%`);
+        const gifts = this.one('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN balance < amount - 0.001 THEN 1 ELSE 0 END), 0) AS used, COALESCE(SUM(amount - balance), 0) AS spent FROM gifts WHERE session >= ? AND session < ?', `campagne-${c.id}-`, `campagne-${c.id}.`);
         return {
           campaign: this.withPromo(c),
           counts: this.campaignCounts(c.id),
@@ -1905,6 +1925,7 @@ export class Atelier {
           this.run("UPDATE campaign_sends SET status = 'valide', at = ? WHERE campaign = ? AND client_id = ?", now, c.id, cid);
           n++;
         }
+        this.campaignRev(now);
         return { ok: true, n };
       }
       // the home page: the campaign going on, and the day's batch waiting for the workshop
@@ -1943,6 +1964,7 @@ export class Atelier {
         if (counted) {
           const list = [...new Set([...String(s.clicks || '').split(',').filter(Boolean), what])].join(',');
           this.run('UPDATE campaign_sends SET clicked = CASE WHEN clicked = 0 THEN ? ELSE clicked END, clicks = ?, clicks_n = clicks_n + 1 WHERE campaign = ? AND client_id = ?', now, list, c.id, s.client_id);
+          this.campaignRev(now);
         }
         return { ok, counted, target };
       }
@@ -1974,6 +1996,7 @@ export class Atelier {
         if (!rows.length) return { ok: false, error: 'Personne à qui envoyer cette campagne.' };
         for (const r of rows) this.run('INSERT OR IGNORE INTO campaign_sends (campaign, client_id, email, first, last) VALUES (?, ?, ?, ?, ?)', c.id, r.id, r.email, r.first, r.last);
         this.run("UPDATE campaigns SET status = 'en cours', launched = ?, fails = 0, last_error = '' WHERE id = ?", now, c.id);
+        this.campaignRev(now);
         return { ok: true, n: rows.length };
       }
       // paused, going again, or stopped for good (what was not sent is cancelled)
@@ -2380,7 +2403,7 @@ export class Atelier {
           now,
           remind * DAY
         );
-        const v = this.one(`SELECT (SELECT COUNT(*) FROM campaign_sends WHERE status IN ('envoye', 'valide')) || '.' || (SELECT COALESCE(SUM(clicks_n), 0) FROM campaign_sends) || '.' || (SELECT COALESCE(MAX(id), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(id), 0) FROM messages) || '.' || (SELECT COUNT(*) FROM requests) || '.' || (SELECT COUNT(*) FROM bookings) || '.' || (SELECT COALESCE(SUM(unread), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(status_at), 0) FROM requests) || '.' || (SELECT COUNT(*) FROM clients) || '.' || (SELECT COUNT(*) FROM links) || '.' || (SELECT COUNT(*) FROM links WHERE status = 'attente') || '.' || COALESCE((SELECT value FROM settings WHERE key = 'cal:rev'), '') AS v`).v;
+        const v = this.one(`SELECT (SELECT COALESCE(MAX(value), '0') FROM settings WHERE key = 'campaign:rev') || '.' || (SELECT COALESCE(MAX(id), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(id), 0) FROM messages) || '.' || (SELECT COUNT(*) FROM requests) || '.' || (SELECT COUNT(*) FROM bookings) || '.' || (SELECT COALESCE(SUM(unread), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(status_at), 0) FROM requests) || '.' || (SELECT COUNT(*) FROM clients) || '.' || (SELECT COUNT(*) FROM links) || '.' || (SELECT COUNT(*) FROM links WHERE status = 'attente') || '.' || COALESCE((SELECT value FROM settings WHERE key = 'cal:rev'), '') AS v`).v;
         return {
           v,
           closed,
