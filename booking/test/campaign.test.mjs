@@ -219,7 +219,7 @@ test('the batch of the day: prepared, read, one taken off (the next one comes in
   // nothing leaves
   assert.deepEqual(await campaignTick(env, at(1, '07:30')), { asked: 3 });
   assert.deepEqual(await campaignTick(env, at(1, '07:30')), { asked: 0 });
-  const first = await campaignTick(env, at(1, '10:05'));
+  const first = await campaignTick(env, at(1, '10:02'));
   assert.equal(first.idle, true);
   assert.equal(first.ask, 0);
   assert.equal(mails.length, 0);
@@ -254,12 +254,12 @@ test('sent by itself once approved: never at night, a few every 10 minutes, with
   // outside the hours, or not on a tenth minute: nothing
   assert.equal((await campaignTick(env, at(1, '20:05'))).skipped, 'heure');
   assert.equal((await campaignTick(env, at(1, '08:55'))).skipped, 'heure');
-  assert.equal((await campaignTick(env, at(1, '10:27'))).skipped, 'heure');
+  assert.equal((await campaignTick(env, at(1, '10:04'))).skipped, 'heure');
   assert.equal(mails.length, 0);
   // 3 a day: 2 at 10:35, 1 at 10:45, then nothing more that day
-  assert.equal((await campaignTick(env, at(1, '10:35'))).sent, 2);
-  assert.equal((await campaignTick(env, at(1, '10:45'))).sent, 1);
-  const capped = await campaignTick(env, at(1, '10:55'));
+  assert.equal((await campaignTick(env, at(1, '10:32'), { max: 2 })).sent, 2);
+  assert.equal((await campaignTick(env, at(1, '10:42'), { max: 2 })).sent, 1);
+  const capped = await campaignTick(env, at(1, '10:52'), { max: 2 });
   assert.ok(capped.idle && capped.capped);
   assert.equal(mails.length, 3);
   assert.deepEqual(mails.map((m) => m.to[0]).sort(), ['emma@example.com', 'jean.dupont@example.com', 'lina@example.com']);
@@ -366,24 +366,24 @@ test('Resend refusing: the batch goes back in the queue; 3 refusals in a row pau
   assert.equal((await db(env, 'campaign/approve', { id: campaign, ids: [last] })).n, 1);
   // (a refusal first: nothing lost, still approved)
   resend.fail = 1;
-  const r1 = await campaignTick(env, at(2, '10:05'));
+  const r1 = await campaignTick(env, at(2, '10:02'), { max: 1 });
   assert.match(r1.error, /resend batch 500/);
   assert.equal((await db(env, 'campaign/get', { id: campaign })).counts.valide, 1);
   assert.equal((await db(env, 'campaign/get', { id: campaign })).campaign.fails, 1);
   resend.fail = 2;
-  await campaignTick(env, at(2, '10:15'));
-  await campaignTick(env, at(2, '10:25'));
+  await campaignTick(env, at(2, '10:12'), { max: 1 });
+  await campaignTick(env, at(2, '10:22'), { max: 1 });
   const paused = (await db(env, 'campaign/get', { id: campaign })).campaign;
   assert.equal(paused.status, 'pause');
   assert.match(paused.last_error, /500/);
-  assert.equal((await campaignTick(env, at(2, '10:35'))).idle, true);
+  assert.equal((await campaignTick(env, at(2, '10:32'), { max: 1 })).idle, true);
   const page = await (await go(`/atelier/campagnes/${campaign}`)).text();
   assert.match(page, /Mise en pause toute seule/);
   // going again: the client who stopped meanwhile is left aside, and the campaign ends
   await go(`/atelier/campagnes/${campaign}/reprendre`, { method: 'POST', form: {} });
   run('UPDATE clients SET news_off = ? WHERE id = ?', Date.now(), last);
   const before = mails.length;
-  const end = await campaignTick(env, at(2, '10:45'));
+  const end = await campaignTick(env, at(2, '10:42'), { max: 1 });
   assert.ok(end.finished);
   assert.equal(mails.length, before);
   const r = await db(env, 'campaign/get', { id: campaign });
@@ -490,4 +490,39 @@ test('a client taken off a campaign is left out of the next ones too, until put 
   await go(`/atelier/clients/${ids.c3}/campagnes`, { method: 'POST', form: { off: '1' } });
   assert.ok(!(await db(env, 'campaign/get', { id })).audience.rows.some((r) => r.id === ids.c3));
   await db(env, 'campaign/delete', { id });
+});
+
+test('the e-mails of the day spread at random over the whole day (9 h to 19 h), never a burst in the morning, all gone by 19 h', async () => {
+  const now = Date.now();
+  for (let i = 0; i < 60; i++) run('INSERT INTO clients (first, last, email, phone, created, last_seen, client_since) VALUES (?, ?, ?, ?, ?, ?, ?)', `Client${i}`, 'Jour', `jour${i}@example.com`, '', now, now, now);
+  const id = (await db(env, 'campaign/create', {})).id;
+  const c = (await db(env, 'campaign/get', { id })).campaign;
+  assert.ok((await db(env, 'campaign/save', { id, fields: { name: 'Test journée', subject: 'Bonjour {prénom}', title: 'Test', text: 'Bonjour {prénom},\n\nUn test.', outro: c.outro, code: '', gift: 0, look: 'or', perDay: 90 } })).ok);
+  await db(env, 'campaign/tested', { id });
+  assert.ok((await db(env, 'campaign/launch', { id })).ok);
+  const day = 6;
+  const { batch } = await db(env, 'campaign/get', { id, now: at(day, '07:30') });
+  const approved = (await db(env, 'campaign/approve', { id, ids: batch.rows.map((x) => x.client_id) })).n;
+  assert.ok(approved >= 60);
+  mails.length = 0;
+  const byHour = {};
+  let most = 0;
+  for (let mins = 9 * 60 + 2; mins < 19 * 60; mins += 5) {
+    const t = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+    const r = await campaignTick(env, at(day, t));
+    const n = r.sent || 0;
+    most = Math.max(most, n);
+    byHour[t.slice(0, 2)] = (byHour[t.slice(0, 2)] || 0) + n;
+  }
+  // all of them by 19 h, one e-mail each
+  assert.equal(mails.length, approved);
+  assert.equal(new Set(mails.map((m) => m.to[0])).size, approved);
+  // spread: a few at a time, in the morning as in the afternoon (no burst before noon)
+  assert.ok(most <= 6, `au plus ${most} d’un coup`);
+  const morning = ['09', '10', '11'].reduce((a, h) => a + (byHour[h] || 0), 0);
+  const afternoon = ['14', '15', '16', '17', '18'].reduce((a, h) => a + (byHour[h] || 0), 0);
+  assert.ok(morning < approved * 0.6, `matin ${morning}`);
+  assert.ok(afternoon > approved * 0.25, `après-midi ${afternoon}`);
+  assert.ok(Object.keys(byHour).filter((h) => byHour[h] > 0).length >= 8, JSON.stringify(byHour));
+  await db(env, 'campaign/state', { id, status: 'arretee' });
 });

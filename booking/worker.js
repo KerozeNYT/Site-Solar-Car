@@ -1736,8 +1736,8 @@ async function premiumLink(req, env, now) {
 
 /**
  * The e-mails of the campaign going on (booking/store.js campaign/next, content/campaigns.js):
- * only those the workshop approved (the day's batch), every 10 minutes from 9:05 to 18:55 (Paris),
- * a few at a time within its ceiling of the day, in one request to Resend. A batch Resend refuses goes back in the queue; after 3 refusals in a row
+ * only those the workshop approved (the day's batch), spread at random over the whole day (a look
+ * every 5 minutes from 9:02 to 18:57, Paris), within its ceiling of the day, in one request to Resend. A batch Resend refuses goes back in the queue; after 3 refusals in a row
  * the campaign pauses itself and the workshop is told (a notification).
  */
 const askMessage = (c, n) => ({ title: 'Campagne : le lot du jour est prêt', body: `${c.name} : ${n} e-mail${n > 1 ? 's' : ''} à relire, puis « Valider » d’un geste. Rien ne part sans vous.`, url: `/atelier/campagnes/${c.id}#lot`, tag: `campagne-${c.id}` });
@@ -1751,8 +1751,10 @@ export async function campaignTick(env, now = Date.now(), { force = false, max =
     if (a.ask) await notify(env, askMessage(a.campaign, a.ask), now);
     return { asked: a.ask || 0 };
   }
-  if (!force && (h < CR.from || h >= CR.to || m % CR.everyMinutes !== 5)) return { skipped: 'heure' };
-  const r = await db(env, 'campaign/next', { now, max: max || undefined });
+  if (!force && (h < CR.from || h >= CR.to || m % CR.everyMinutes !== CR.atMinute)) return { skipped: 'heure' };
+  // the looks left today, this one counted: the e-mails approved spread over them at random
+  const ticksLeft = Math.max(1, Math.ceil((CR.to * 60 - (h * 60 + m)) / CR.everyMinutes));
+  const r = await db(env, 'campaign/next', { now, max: max || undefined, ticksLeft });
   const c = r.campaign;
   if (r.finished) {
     await notify(env, { title: 'Campagne terminée', body: `${c.name} : ${r.counts.envoye} e-mail${r.counts.envoye > 1 ? 's' : ''} envoyé${r.counts.envoye > 1 ? 's' : ''}${r.counts.erreur ? `, ${r.counts.erreur} en erreur` : ''}.`, url: `/atelier/campagnes/${c.id}`, tag: `campagne-${c.id}` }, now);

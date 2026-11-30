@@ -30,7 +30,8 @@ export const campaignSeeds = [
     gift: 20,
     look: 'noel',
     giftUntil: '2027-02-28',
-    perDay: 60,
+    // (60, then 90 a day from 30 November 2026)
+    perDay: 90,
     text: [
       'Bonjour {prénom},',
       'Noël approche, et je voulais prendre un moment pour vous dire merci. Merci de m’avoir confié votre véhicule : c’est grâce à vous que l’atelier grandit, un peu plus chaque année, et ça me touche sincèrement.',
@@ -65,8 +66,11 @@ export const campaignRules = {
   // the day's batch ready, and the workshop told on its phone (Paris): it reads it, takes off whom it
   // wants (the next client comes in), approves it at once; then it leaves from `from` o'clock
   askAt: '07:30',
-  // the first and the last hour of sending (Paris): 9:05 → 18:55, one batch every 10 minutes
+  // the first and the last hour of sending (Paris): a look every 5 minutes (9:02 → 18:57), the
+  // e-mails approved spread at random over what is left of the day (30 November 2026: never a
+  // burst in the morning), the last ones by 19:00
   from: 9,
   to: 19,
-  everyMinutes: 10,
+  everyMinutes: 5,
+  atMinute: 2,
 };

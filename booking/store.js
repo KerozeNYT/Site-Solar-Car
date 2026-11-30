@@ -553,6 +553,11 @@ export class Atelier {
     // a client the workshop took off a campaign (« Retirer »): left out of every campaign after it
     // too, until put back (30 November 2026); its day, else 0
     if (!ccols.has('camp_off')) x('ALTER TABLE clients ADD COLUMN camp_off INTEGER NOT NULL DEFAULT 0');
+    // Noël 2026: 90 e-mails a day instead of 60 (asked on 30 November 2026), once
+    if (!this.one("SELECT value FROM settings WHERE key = 'fix:noel-90'")) {
+      this.run("UPDATE campaigns SET per_day = 90 WHERE seed = 'noel-2026' AND per_day = 60");
+      this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:noel-90', ?)", JSON.stringify({ at: Date.now() }));
+    }
     if (!this.one("SELECT value FROM settings WHERE key = 'fix:camp-off-retires'")) {
       const ids = [...new Set(this.all('SELECT excluded FROM campaigns').flatMap((c) => jsonList(c.excluded).map(Number)).filter((n) => n > 0))];
       for (const id of ids) this.run('UPDATE clients SET camp_off = ? WHERE id = ? AND camp_off = 0', Date.now(), id);
@@ -1998,12 +2003,18 @@ export class Atelier {
         const c = this.one("SELECT * FROM campaigns WHERE status = 'en cours' ORDER BY launched LIMIT 1");
         if (!c) return { items: [] };
         const room = Math.max(0, c.per_day - this.campaignToday(now));
-        // (a batch every 10 minutes from 9 to 19 h: about a thirtieth of the day's ceiling each time)
-        const max = Math.min(Number(b.max) || Math.min(40, Math.max(2, Math.ceil(c.per_day / 30))), room);
+        // the e-mails approved spread at random over the looks left today (30 November 2026): about
+        // their share each time, more or less (×0.4 to ×1.6, rounded at random), all of them at the
+        // last look; never more than 40 at once
+        const approved = this.one("SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND status = 'valide'", c.id).n;
+        const ticks = Math.max(1, Number(b.ticksLeft) || 1);
+        const share = (approved / ticks) * (0.4 + Math.random() * 1.2);
+        const spread = ticks <= 1 ? approved : Math.floor(share) + (Math.random() < share - Math.floor(share) ? 1 : 0);
+        const max = Math.min(Number(b.max) || Math.min(40, spread), room);
         const items = [];
         if (max > 0) {
           // (only the e-mails the workshop approved: the day's batch, campaign/approve)
-          for (const s of this.all("SELECT s.client_id, s.email, s.first, s.last, k.id AS kid, k.first AS kfirst, k.last AS klast, k.news_off, k.camp_off, k.mail_token FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'valide' ORDER BY s.rowid LIMIT ?", c.id, max * 3)) {
+          for (const s of this.all(`SELECT s.client_id, s.email, s.first, s.last, k.id AS kid, k.first AS kfirst, k.last AS klast, k.news_off, k.camp_off, k.mail_token FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'valide' ORDER BY ${b.max ? 's.rowid' : 'random()'} LIMIT ?`, c.id, max * 3)) {
             if (items.length >= max) break;
             const mark = (status, extra = '') => this.run('UPDATE campaign_sends SET status = ?, error = ?, at = ? WHERE campaign = ? AND client_id = ?', status, extra, now, c.id, s.client_id);
             if (!s.kid) {
@@ -2045,7 +2056,7 @@ export class Atelier {
         }
         // nothing approved and a batch ready (the 7:30 notification missed): told once a day
         const ask = items.length ? 0 : this.campaignAsk(c, now, true);
-        return { campaign: this.withPromo(c), items, capped: max <= 0, ask };
+        return { campaign: this.withPromo(c), items, capped: room <= 0, ask };
       }
       // how a batch went: sent, failed (each its reason), or put back (Resend said no to the whole
       // batch: tried again later; after 3 batches refused in a row, the campaign pauses itself)

@@ -388,12 +388,15 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
   liste prend sa place**), puis **« Valider ces 60 envois »** d'un geste. Sur la fiche du client :
   « retiré par vous le … » et « remettre » ; « ne plus envoyer » l'écarte aussi. Rien ne part sans cette validation. Un
   client retiré par erreur : « Remettre » dans la liste « Retirés ».
-- **L'envoi, ensuite tout seul** : les e-mails validés partent toutes les 10 minutes de 9 h à
-  19 h (heure de Paris), quelques-uns à la fois (environ 1/30 du nombre par jour), jamais plus
-  que « E-mails par jour ». Avec Resend gratuit (100 e-mails par jour au total, devis et
-  confirmations compris), rester à 60 ; avec un forfait payant, monter. Pas de copie de chaque
-  e-mail à l'atelier. La carte cadeau de chaque client est créée au moment où son e-mail part
-  (une seule par client, même si un envoi est retenté).
+- **L'envoi, ensuite tout seul, réparti sur toute la journée** : un passage toutes les 5 minutes
+  de 9 h à 19 h (heure de Paris). À chaque passage, les e-mails validés qui restent sont répartis
+  au hasard sur les passages qui restent dans la journée (environ leur part, plus ou moins, tirée au
+  hasard) : 0, 1 ou 2 e-mails à la fois, le matin comme l'après-midi, les derniers avant 19 h. Ni
+  rafale le matin, ni fin à midi. Jamais plus que « E-mails par jour » (Noël 2026 : **90**, depuis
+  le 30 novembre). Avec Resend gratuit (100 e-mails par jour au total, devis et confirmations
+  compris), 90 laisse peu de marge : si la campagne se met en pause toute seule, baisser à 80. Pas de
+  copie de chaque e-mail à l'atelier. La carte cadeau de chaque client est créée au moment où son
+  e-mail part (une seule par client, même si un envoi est retenté).
 - **Qui a reçu l'e-mail** (en direct, la page se met à jour seule) : Envoyés, Validés, À venir,
   Cartes utilisées, Erreurs, Désinscrits, Retirés, Tous ; une recherche par nom ou e-mail ; pour
   chacun, l'heure d'envoi et sa carte (utilisée ou non). Sur l'accueil : « 60 e-mails de campagne
