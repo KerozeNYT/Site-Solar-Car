@@ -1,6 +1,6 @@
 {
  "/": {
-  "hash": "412bc314234a7501",
+  "hash": "00aa98097f09f49f",
   "date": "2026-11-29"
  },
  "/404.html": {
@@ -12,20 +12,20 @@
   "date": "2026-11-26"
  },
  "/carte-cadeau/": {
-  "hash": "2b23e98b46c3d7da",
+  "hash": "930bf19030771460",
   "date": "2026-11-29"
  },
  "/carte-cadeau/merci/": {
-  "hash": "c66b91bf99383651",
+  "hash": "e1e3faa0f5db3b8f",
   "date": "2026-11-29"
  },
  "/carte-cadeau/voir/": {
-  "hash": "41674bd6a01c41be",
+  "hash": "fb63b2e444bf25da",
   "date": "2026-11-29"
  },
  "/ciel-etoile/": {
-  "hash": "a47cd128ca257695",
-  "date": "2026-11-26"
+  "hash": "c775c151c0691bc5",
+  "date": "2026-11-29"
  },
  "/conditions-reservation/": {
   "hash": "e2d17c8163c57ed8",
@@ -40,12 +40,12 @@
   "date": "2026-10-13"
  },
  "/covering-dechromage/": {
-  "hash": "1852e7f74a5e52a6",
-  "date": "2026-11-26"
+  "hash": "97c7de7d9dc12ca4",
+  "date": "2026-11-29"
  },
  "/dechromage/": {
-  "hash": "cb52f368df445c8b",
-  "date": "2026-11-26"
+  "hash": "980f6c6805604785",
+  "date": "2026-11-29"
  },
  "/design/style-tile/": {
   "hash": "54dab516c9786ec9",
@@ -56,59 +56,59 @@
   "date": "2026-11-18"
  },
  "/detailing-carrosserie/": {
-  "hash": "40a774443b235326",
-  "date": "2026-11-26"
+  "hash": "8325f35f949d5b01",
+  "date": "2026-11-29"
  },
  "/devis/": {
-  "hash": "8efdee7721448705",
-  "date": "2026-11-26"
+  "hash": "da9ccc3436b7610e",
+  "date": "2026-11-29"
  },
  "/feux-arriere-teintes/": {
-  "hash": "62e4ec549663d33b",
-  "date": "2026-11-26"
+  "hash": "d5cf822ec7d79161",
+  "date": "2026-11-29"
  },
  "/guides/": {
   "hash": "5fc4d4cd4468a4be",
   "date": "2026-11-16"
  },
  "/guides/choisir-teinte-vitres/": {
-  "hash": "0a63bdb68f49657e",
-  "date": "2026-11-16"
+  "hash": "795262550ea37e14",
+  "date": "2026-11-30"
  },
  "/guides/ciel-etoile-voiture/": {
-  "hash": "3343d987d4e3cae7",
-  "date": "2026-11-11"
+  "hash": "de37af24ab2fb3d8",
+  "date": "2026-11-30"
  },
  "/guides/feux-teintes-legal/": {
-  "hash": "78ca5911ed3bb9f4",
-  "date": "2026-11-16"
+  "hash": "b6e297ee4dcdc1ff",
+  "date": "2026-11-30"
  },
  "/guides/film-nano-ceramique/": {
-  "hash": "1c0d9ef49d75e6ba",
-  "date": "2026-11-11"
+  "hash": "2a2ae9f161e7a033",
+  "date": "2026-11-30"
  },
  "/guides/phares-jaunis-renovation/": {
-  "hash": "db25071a454ed8fb",
-  "date": "2026-11-16"
+  "hash": "9b527e848d5ca4e3",
+  "date": "2026-11-30"
  },
  "/guides/polissage-ceramique-cire/": {
-  "hash": "207df2f340f753b2",
-  "date": "2026-11-12"
+  "hash": "a461b684e394162a",
+  "date": "2026-11-30"
  },
  "/guides/prix-vitres-teintees-tours/": {
-  "hash": "a8bbf95f4398f4d8",
-  "date": "2026-11-16"
+  "hash": "40a5649b9b53599a",
+  "date": "2026-11-30"
  },
  "/guides/vitres-teintees-loi/": {
-  "hash": "fc02755c5427a1f0",
-  "date": "2026-11-11"
+  "hash": "ff3e5ce3755fa85c",
+  "date": "2026-11-30"
  },
  "/mentions-legales/": {
   "hash": "59aff4a143fe0438",
   "date": "2026-11-26"
  },
  "/premium/": {
-  "hash": "87e5167b3c8cee1f",
+  "hash": "3aa16fcebafa93b2",
   "date": "2026-11-29"
  },
  "/premium/bienvenue/": {
@@ -124,140 +124,140 @@
   "date": "2026-11-24"
  },
  "/renovation-phares/": {
-  "hash": "68cebc1ffef0d192",
-  "date": "2026-11-26"
+  "hash": "4ea297696967e5aa",
+  "date": "2026-11-29"
  },
  "/reservation/": {
-  "hash": "3b614a80ea0e119f",
-  "date": "2026-11-26"
+  "hash": "44eed7de117938ab",
+  "date": "2026-11-29"
  },
  "/reservation/confirmee/": {
   "hash": "84c09403b4909125",
   "date": "2026-11-19"
  },
  "/vitres-teintees-amboise/": {
-  "hash": "5ae536774ebd7d93",
-  "date": "2026-11-26"
+  "hash": "c8591e5204bada9f",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-angers/": {
-  "hash": "0de55949a9d6768d",
-  "date": "2026-11-26"
+  "hash": "8ec65d67d7ba38ac",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-ballan-mire/": {
-  "hash": "720243b43610f3ab",
-  "date": "2026-11-26"
+  "hash": "683694ba6227bd52",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-blere/": {
-  "hash": "30e14b900c8c93fc",
-  "date": "2026-11-26"
+  "hash": "b99adb1d3118c36c",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-blois/": {
-  "hash": "f8961b0700246b3d",
-  "date": "2026-11-26"
+  "hash": "8bad752ad158bd3f",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-chambray-les-tours/": {
-  "hash": "8cbcc2555c4cdde4",
-  "date": "2026-11-26"
+  "hash": "89b6f4e889b4e91a",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-chateau-renault/": {
-  "hash": "b3b0ce55c94abb93",
-  "date": "2026-11-26"
+  "hash": "695f173147719bb2",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-esvres/": {
-  "hash": "0d118382f0725790",
-  "date": "2026-11-26"
+  "hash": "3be870e73a4c046f",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-fondettes/": {
-  "hash": "1407f88e7d041a97",
-  "date": "2026-11-26"
+  "hash": "3e421d15635da767",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-joue-les-tours/": {
-  "hash": "e0f452b455bd7035",
-  "date": "2026-11-26"
+  "hash": "0743a471caf0bad5",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-la-riche/": {
-  "hash": "56fe6ef52107eef9",
-  "date": "2026-11-26"
+  "hash": "fee0a7a2dd761efd",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-langeais/": {
-  "hash": "cd99ba47b6e18474",
-  "date": "2026-11-26"
+  "hash": "05d4fda6ce3a794c",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-loches/": {
-  "hash": "20f9a962ff2d525e",
-  "date": "2026-11-26"
+  "hash": "81d405519c518ddb",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-luynes/": {
-  "hash": "a7c10df4dc8d8aad",
-  "date": "2026-11-26"
+  "hash": "70c30b35b527c7e5",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-monnaie/": {
-  "hash": "308b98375ab15138",
-  "date": "2026-11-26"
+  "hash": "8b0ce14830946a57",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-montbazon/": {
-  "hash": "30cf3ad0bffb1f0f",
-  "date": "2026-11-26"
+  "hash": "c87f20d584d15fc3",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-montlouis-sur-loire/": {
-  "hash": "2337a53afdcb7146",
-  "date": "2026-11-26"
+  "hash": "fa479cab2ea17d1d",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-nazelles-negron/": {
-  "hash": "2275558d2acecc20",
-  "date": "2026-11-26"
+  "hash": "ac4f7c25fa67fce7",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-notre-dame-d-oe/": {
-  "hash": "cef5f7df0102a062",
-  "date": "2026-11-26"
+  "hash": "7bd6ccff3d27c8d5",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-parcay-meslay/": {
-  "hash": "f7dfa158a52888c8",
-  "date": "2026-11-26"
+  "hash": "14a755172531bc7b",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-rochecorbon/": {
-  "hash": "8e461b5acae65ddd",
-  "date": "2026-11-26"
+  "hash": "21fc4fa4b1b164ea",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-saint-avertin/": {
-  "hash": "5a67854a1da53544",
-  "date": "2026-11-26"
+  "hash": "65d6a90146f4dec4",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-saint-cyr-sur-loire/": {
-  "hash": "e0d94163d48b884d",
-  "date": "2026-11-26"
+  "hash": "6d64e0ac3d0fade7",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-saint-martin-le-beau/": {
-  "hash": "7e35c2e5908f5db6",
-  "date": "2026-11-26"
+  "hash": "6ca3ae85356577c9",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-saint-pierre-des-corps/": {
-  "hash": "edd08994f6c5f84e",
-  "date": "2026-11-26"
+  "hash": "5bccad436b532074",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-tesla-model-3/": {
-  "hash": "e953a118810f8f1e",
-  "date": "2026-11-26"
+  "hash": "d11ae578a86ecb70",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-tours/": {
-  "hash": "a42aecdbc10b2a11",
-  "date": "2026-11-26"
+  "hash": "e9eff5bc65ebc7d7",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-veigne/": {
-  "hash": "1d8508d65d7261ba",
-  "date": "2026-11-26"
+  "hash": "7a8878e5afc8c7a2",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-veretz/": {
-  "hash": "96d892e52ed456a2",
-  "date": "2026-11-26"
+  "hash": "af4113301ba006ba",
+  "date": "2026-11-29"
  },
  "/vitres-teintees-vernou-sur-brenne/": {
-  "hash": "9d92baccbaa16212",
-  "date": "2026-11-26"
+  "hash": "e142f9a08cc0d44d",
+  "date": "2026-11-29"
  },
  "/vitres-teintees/": {
-  "hash": "b883b6952072f4aa",
-  "date": "2026-11-26"
+  "hash": "5c0afda55a3d7142",
+  "date": "2026-11-29"
  },
  "/zones-intervention/": {
   "hash": "66e399f8fa722a98",

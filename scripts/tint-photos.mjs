@@ -5,6 +5,7 @@
 // around it, its shadow on the ground), it is the one used: the car stands on the page itself.
 //   node scripts/tint-photos.mjs
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
 import { tintPhotos } from '../content/tint-photos.js';
@@ -42,5 +43,10 @@ for (const v of tintVehicles) {
     }
   if (complete) manifest.cars[v.id] = size;
 }
+// the pictures' version (a fingerprint of the web files): added to their addresses (?v=), so that a
+// browser that kept the previous pictures (cached a week, public/_headers) loads the new ones
+const hash = crypto.createHash('sha1');
+for (const f of fs.readdirSync(out).filter((f) => f.endsWith('.webp') || f.endsWith('.jpg')).sort()) hash.update(f).update(fs.readFileSync(path.join(out, f)));
+manifest.v = hash.digest('hex').slice(0, 10);
 fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest));
 console.log(`${Object.keys(manifest.cars).length}/${tintVehicles.length} véhicules complets.`, missing.length ? `Manque ${missing.length} image(s) : ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? '…' : ''}` : 'Tout est là : le mode simple s’affiche.');

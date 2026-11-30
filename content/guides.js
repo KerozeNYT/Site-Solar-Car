@@ -8,6 +8,14 @@
  */
 import { priceText as P, tint, vehicleTypes } from './pricing.js';
 import { glazing as G } from './regulation.js';
+import * as moreLoi from './guides-more/vitres-teintees-loi.js';
+import * as moreFeux from './guides-more/feux-teintes-legal.js';
+import * as morePhares from './guides-more/phares-jaunis-renovation.js';
+import * as moreCiel from './guides-more/ciel-etoile-voiture.js';
+import * as morePolissage from './guides-more/polissage-ceramique-cire.js';
+import * as morePrix from './guides-more/prix-vitres-teintees-tours.js';
+import * as moreTeinte from './guides-more/choisir-teinte-vitres.js';
+import * as moreFilm from './guides-more/film-nano-ceramique.js';
 
 export const guidesPage = {
   seo: {
@@ -20,7 +28,7 @@ export const guidesPage = {
     'Les questions que l’on nous pose le plus souvent à l’atelier, avec des réponses claires : ce que dit la loi, comment se déroule une intervention, ce qu’il faut savoir avant de se lancer.',
 };
 
-export const guides = [
+const baseGuides = [
   {
     slug: 'vitres-teintees-loi',
     title: 'Vitres teintées : ce que dit la loi en France',
@@ -297,7 +305,7 @@ export const guides = [
         h2: 'Dans quel ordre ?',
         p: [
           'Toujours décontaminer (lavage, décontaminant ferreux, argile), puis polir, puis protéger : une céramique posée sur une peinture micro-rayée figerait les défauts sous la couche.',
-          'Nos forfaits Essentiel, Éclat et Signature céramique suivent cet ordre ; le prix est établi sur devis, après examen du véhicule.',
+          'Nos forfaits Essentiel, Éclat, Correction et Signature céramique suivent cet ordre ; le prix est établi sur devis, après examen du véhicule.',
         ],
       },
     ],
@@ -464,3 +472,46 @@ export const guides = [
     ],
   },
 ];
+
+/**
+ * The long-form additions of 29 November 2026 (content/guides-more/<slug>.js): each new section
+ * goes after the existing one whose heading is its `after`, in order, else at the end; the new
+ * questions follow the existing ones. The guide keeps its first date (`published`) and takes the
+ * day of the additions as its last update.
+ */
+const MORE = {
+  'vitres-teintees-loi': moreLoi,
+  'feux-teintes-legal': moreFeux,
+  'phares-jaunis-renovation': morePhares,
+  'ciel-etoile-voiture': moreCiel,
+  'polissage-ceramique-cire': morePolissage,
+  'prix-vitres-teintees-tours': morePrix,
+  'choisir-teinte-vitres': moreTeinte,
+  'film-nano-ceramique': moreFilm,
+};
+const MORE_DAY = '2026-11-30';
+
+function withMore(g) {
+  const more = MORE[g.slug];
+  if (!more) return g;
+  const sections = [...g.sections];
+  for (const { after, ...sec } of more.sections) {
+    // after the existing section of that heading and the additions already placed behind it
+    let at = after ? sections.findIndex((x) => x.h2 === after) : -1;
+    if (at < 0) {
+      sections.push(sec);
+      continue;
+    }
+    while (sections[at + 1]?.added === after) at += 1;
+    sections.splice(at + 1, 0, { ...sec, added: after });
+  }
+  return {
+    ...g,
+    published: g.published || g.updated,
+    updated: MORE_DAY > g.updated ? MORE_DAY : g.updated,
+    sections: sections.map(({ added, ...x }) => x),
+    faq: [...g.faq, ...(more.faq || [])],
+  };
+}
+
+export const guides = baseGuides.map(withMore);
