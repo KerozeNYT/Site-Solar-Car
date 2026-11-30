@@ -391,11 +391,11 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
 - **L'envoi, ensuite tout seul, réparti sur toute la journée** : un passage toutes les 5 minutes
   de 9 h à 19 h (heure de Paris). À chaque passage, les e-mails validés qui restent sont répartis
   au hasard sur les passages qui restent dans la journée (environ leur part, plus ou moins, tirée au
-  hasard) : 0, 1 ou 2 e-mails à la fois (3 au plus pour 90 par jour), le matin comme l'après-midi.
+  hasard) : 0, 1 ou 2 e-mails à la fois (3 au plus), le matin comme l'après-midi.
   Ce qui n'est pas parti à 19 h (un lot validé tard) part le lendemain, réparti avec le lot suivant.
-  Ni rafale le matin, ni fin à midi. Jamais plus que « E-mails par jour » (Noël 2026 : **90**, depuis
+  Ni rafale le matin, ni fin à midi. Jamais plus que « E-mails par jour » (Noël 2026 : **80**, depuis
   le 30 novembre). Avec Resend gratuit (100 e-mails par jour au total, devis et confirmations
-  compris), 90 laisse peu de marge : si la campagne se met en pause toute seule, baisser à 80. Pas de
+  compris), 80 laisse une marge de 20 pour les devis et les confirmations. Pas de
   copie de chaque e-mail à l'atelier. La carte cadeau de chaque client est créée au moment où son
   e-mail part (une seule par client, même si un envoi est retenté).
 - **Qui a reçu l'e-mail** (en direct, la page se met à jour seule) : Envoyés, Validés, À venir,

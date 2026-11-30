@@ -30,8 +30,8 @@ export const campaignSeeds = [
     gift: 20,
     look: 'noel',
     giftUntil: '2027-02-28',
-    // (60, then 90 a day from 30 November 2026)
-    perDay: 90,
+    // (60, then 80 a day from 30 November 2026)
+    perDay: 80,
     text: [
       'Bonjour {prénom},',
       'Noël approche, et je voulais prendre un moment pour vous dire merci. Merci de m’avoir confié votre véhicule : c’est grâce à vous que l’atelier grandit, un peu plus chaque année, et ça me touche sincèrement.',

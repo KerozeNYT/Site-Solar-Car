@@ -558,6 +558,11 @@ export class Atelier {
       this.run("UPDATE campaigns SET per_day = 90 WHERE seed = 'noel-2026' AND per_day = 60");
       this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:noel-90', ?)", JSON.stringify({ at: Date.now() }));
     }
+    // then 80 (asked the same evening: room for the quotes and confirmations within Resend's 100 a day)
+    if (!this.one("SELECT value FROM settings WHERE key = 'fix:noel-80'")) {
+      this.run("UPDATE campaigns SET per_day = 80 WHERE seed = 'noel-2026' AND per_day = 90");
+      this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:noel-80', ?)", JSON.stringify({ at: Date.now() }));
+    }
     if (!this.one("SELECT value FROM settings WHERE key = 'fix:camp-off-retires'")) {
       const ids = [...new Set(this.all('SELECT excluded FROM campaigns').flatMap((c) => jsonList(c.excluded).map(Number)).filter((n) => n > 0))];
       for (const id of ids) this.run('UPDATE clients SET camp_off = ? WHERE id = ? AND camp_off = 0', Date.now(), id);
