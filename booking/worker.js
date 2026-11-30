@@ -51,7 +51,7 @@
  *   GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET (secrets) its Google sign-in (OAuth client)
  */
 import { business as B } from '../content/site.js';
-import { bookingRules as R, quote, amountDue, depositName, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
+import { referralCode, bookingRules as R, quote, amountDue, depositName, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
@@ -579,16 +579,18 @@ export async function atelierBooking(env, b, now) {
   const due0 = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode);
   // a gift card from the client's own page (its quote, b.selfService, 30 November 2026): a means of
   // payment, on what is due now first, as online (one card, with one promotion code)
+  // (or from « Nouveau RDV », the card written on the quote: 30 November 2026)
   let gift = null;
-  if (b.gift && b.selfService && (mode === 'deposit' || mode === 'full')) {
+  if (b.gift) {
     const g = await checkCode(env, b.gift, now);
-    if (!g.ok || g.kind !== 'cadeau') return { error: g.ok ? 'Ce code n’est pas une carte cadeau.' : g.error, gift: true };
+    if (!g.ok || g.kind !== 'cadeau') return { error: g.ok ? `${referralCode(b.gift)} n’est pas une carte cadeau.` : g.error, gift: true };
     gift = { code: g.code, amount: round2(Math.min(g.balance, q.total)) };
   }
-  const due = gift ? giftDue(q, mode, gift) : due0;
+  const online = mode === 'deposit' || mode === 'full';
+  const due = gift && online ? giftDue(q, mode, gift) : due0;
   const items = q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price }));
   // the card pays all that is due now: the appointment confirmed at once, no payment page
-  if (gift && due === 0) return atelierGiftBooking(env, { q, c, date, time, mode, span, blocks, manual, code, codeKind, remise, canal, gift, request: b.request, items }, now);
+  if (gift && online && due === 0) return atelierGiftBooking(env, { q, c, date, time, mode, span, blocks, manual, code, codeKind, remise, canal, gift, request: b.request, items }, now);
 
   // no payment online (all at the workshop, or the deposit paid at its card terminal): the
   // appointment is written at once
@@ -597,19 +599,30 @@ export async function atelierBooking(env, b, now) {
     const paid = how === 'tpe' ? due : 0;
     const id = `atelier-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     const paidHow = Object.hasOwn(PAID_HOW, b.tpeHow) ? b.tpeHow : 'tpe';
-    const body = { summary: `RDV ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode: how, paid, code, codeKind, remise, canal, how: paidHow }), colorId: '9' };
+    // a gift card (the quote's): spent now, on what is left to pay
+    const giftNow = gift ? { code: gift.code, amount: round2(Math.min(gift.amount, Math.max(0, q.total - paid))) } : null;
+    const body = { summary: `RDV ${titleOf(q, c)}`, description: eventText(q, c, { date, time, mode: how, paid: giftNow ? paid + giftNow.amount : paid, code, codeKind, remise, canal, how: paidHow, gift: giftNow }), colorId: '9' };
     const ev = await insertEvent(env, env.CALENDAR_WRITE, {
       ...body,
       start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
       end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
       extendedProperties: { private: { solarcarHold: '0', session: id, atelier: '1', ...(manual ? { manualBlocks: '1' } : {}) } },
     });
+    let g = null;
+    if (giftNow?.amount > 0) {
+      const used = await db(env, 'gift/use', { code: giftNow.code, amount: giftNow.amount, ref: id, by: `${c.firstName} ${c.lastName}`.trim(), where: 'à l’atelier', now });
+      if (!used.ok) {
+        await deleteEvent(env, env.CALENDAR_WRITE, ev.id).catch(() => {});
+        return { error: used.error, gift: true };
+      }
+      g = { code: giftNow.code, amount: used.used };
+    }
     await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
     if (code) await useCode(env, code, codeKind, { by: `${c.firstName} ${c.lastName}`, ref: id, where: 'à l’atelier' });
-    await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode: how, paid, how: paidHow, customer: c, atelier: true });
+    await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode: how, paid: g ? round2(paid + g.amount) : paid, how: paidHow, customer: c, atelier: true, ...(g ? { gift: g.code, giftAmount: g.amount } : {}) });
     const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due: paid, mode: how, status: 'confirme', canal, customer: c, request: b.request });
     // b.quiet: several cars booked at once by a partner (booking/pro-space.js): one e-mail for all
-    if (!b.quiet) await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode: how, paid, sessionId: id, code, codeKind, remise, note, canal, clientMail: !!c.email }).catch((err) => console.error('[mail] atelier booking', err.message));
+    if (!b.quiet) await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode: how, paid: g ? round2(paid + g.amount) : paid, sessionId: id, code, codeKind, remise, note, canal, gift: g, clientMail: !!c.email }).catch((err) => console.error('[mail] atelier booking', err.message));
     return { ok: true, id: link.id, confirmed: true, session: id, total: q.total, minutes: q.minutes, end: span.end };
   }
 
@@ -1281,6 +1294,18 @@ async function quoteOffer(env, info, { code = '', gift = '', email = '' } = {}, 
   if (q.error) return { ok: false, error: q.error };
   let c = null;
   let byCode = 0;
+  // a code written on the quote by the workshop (its amount already in the quote's discount): kept;
+  // another one typed by the client on top of it: no (one code)
+  if (info.promo) {
+    if (String(code || '').trim() && referralCode(code) !== info.promo.code) return { ok: false, field: 'code', error: `Ce devis a déjà le code ${info.promo.code} : un seul code par rendez-vous.` };
+    c = { code: info.promo.code, kind: 'devis', off: info.promo.off, label: info.promo.label, onQuote: true };
+    code = '';
+  }
+  // its gift card: the client's own when it types none; another one: no (one card)
+  if (info.gift) {
+    if (String(gift || '').trim() && referralCode(gift) !== info.gift.code) return { ok: false, field: 'gift', error: `Ce devis a déjà la carte cadeau ${info.gift.code} : une seule carte par rendez-vous.` };
+    gift = info.gift.code;
+  }
   if (String(code || '').trim()) {
     const r = await checkCode(env, code, now);
     if (!r.ok) return { ok: false, field: 'code', error: r.error };
@@ -1358,7 +1383,7 @@ async function quoteBook(req, env, now) {
       request: info.n,
       remise: info.discount ? { type: 'amount', value: String(info.discount) } : undefined,
       deposit: offer.deposit,
-      code: offer.code?.code || '',
+      code: offer.code && !offer.code.onQuote ? offer.code.code : '',
       gift: offer.gift?.code || '',
       hours: 1,
       note: '',

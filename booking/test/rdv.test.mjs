@@ -1628,6 +1628,76 @@ test('a quote booked online with a promotion code and a gift card (one of each):
   assert.deepEqual([done.paid, done.gift.amount], [true, 200]);
 });
 
+test('a quote written with a promotion code and the gift card of the client (Clément): 420 € − 15 % = 357 €, the card − 20 €: 337 € to pay; the card spent when he pays', async () => {
+  const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
+  const { db } = await import('../store.js');
+  const today = utcToZoned(Date.now(), 'Europe/Paris').date;
+  assert.ok((await db(env, 'promo/save', { code: 'NOELDEVIS', label: 'Noël', percent: 15, starts: addDays(today, -1), ends: addDays(today, 30), services: [] })).ok);
+  const q = await ask({ firstName: 'Clément', lastName: 'Fleureau', email: 'clement.fleureau@example.com', phone: '0698711222' });
+  const clientId = sql('SELECT client_id FROM requests WHERE id = ?', q.id)[0].client_id;
+  const card = (await db(env, 'gift/create', { amount: 20, paid: 0, look: 'noel', toName: 'Clément Fleureau', delivery: 'moi', clientId, source: 'campagne', note: 'Noël 2026', now: Date.now() })).row.code;
+  // the editor: the promotion codes going on, the client's card
+  let page = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+  assert.match(page, /name="code_promo"[\s\S]*value="NOELDEVIS" data-pct="15"/);
+  assert.match(page, new RegExp(`name="carte"[\\s\\S]*value="${card}" data-amount="20"`));
+  const form = (extra) => [['l_preset', ''], ['l_label', 'Vitres teintées complètes Tesla Model 3'], ['l_detail', 'Lunette arrière entière'], ['l_qty', '1'], ['l_unit', '420'], ['vehicule', 'Tesla Model 3'], ['remise_type', 'percent'], ['remise', ''], ['message', 'Bonjour Clément,'], ['accepter', '1'], ...extra];
+  // a code that does not exist: refused, taken off
+  const bad = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form([['code_promo', 'FAUX'], ['carte', card], ['action', 'garder']]) });
+  assert.match(where(bad).searchParams.get('err'), /Code FAUX/);
+  // the code and the card: 420 − 63 = 357, the card 20: 337 to pay
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form([['code_promo', 'NOELDEVIS'], ['carte', card], ['action', 'garder']]) });
+  const d = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.deepEqual([d.code, d.codeOff, d.gift, d.giftAmount], ['NOELDEVIS', 63, card, 20]);
+  page = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
+  assert.match(page, /Code NOELDEVIS \(−15 %\)<\/span><span>−\s63\s€/);
+  assert.match(page, /TOTAL NET<\/span><b>357\s€/);
+  assert.match(page, new RegExp(`Carte cadeau ${card}</span><span>−\\s20\\s€`));
+  assert.match(page, /Reste à payer<\/b><b>337\s€/);
+  const pdf = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form([['code_promo', 'NOELDEVIS'], ['carte', card], ['action', 'pdf']]) });
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  // sent: the client's page has the code, the card, what is left to pay
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: form([['code_promo', 'NOELDEVIS'], ['carte', card], ['action', 'envoyer']]) });
+  const token = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
+  const info = await (await site(`/api/devis?n=${q.id}&t=${token}`)).json();
+  assert.deepEqual([info.total, info.discount, info.promo.code, info.promo.off, info.gift.code, info.gift.amount, info.deposit], [357, 63, 'NOELDEVIS', 63, card, 20, 107.1]);
+  // its sums before booking: the quote's code and card, nothing to type; another code or card: no
+  let p = await (await site('/api/devis/prix', { method: 'POST', body: JSON.stringify({ n: q.id, t: token }) })).json();
+  assert.deepEqual([p.ok, p.total, p.deposit, p.gift.amount, p.dueNow, p.code.code], [true, 357, 107.1, 20, 87.1, 'NOELDEVIS']);
+  p = await (await site('/api/devis/prix', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, code: 'AUTRE' }) })).json();
+  assert.match(p.error, /déjà le code NOELDEVIS/);
+  // booked online: Stripe asks 87,10 €, the card set aside; paid: the card spent, the booking right
+  const sl = await (await site(`/api/devis/creneaux?n=${q.id}&t=${token}`)).json();
+  const day = sl.slots.find((x) => x.times.length);
+  const booked = await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: day.date, time: day.times[0], consent: { terms: true, early: true } }) })).json();
+  assert.ok(booked.ok, booked.error);
+  const link = sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'clement.fleureau@example.com'")[0];
+  const s = sessions.get(link.session);
+  assert.equal(s.amount_total, 8710);
+  assert.deepEqual([s.metadata.gift, s.metadata.giftAmount], [card, '20']);
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
+  const bk = sql('SELECT total, paid, gift, gift_amount FROM bookings WHERE session = ?', link.session)[0];
+  assert.deepEqual([bk.total, bk.paid, bk.gift, bk.gift_amount], [357, 107.1, card, 20]);
+  assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 0);
+});
+
+test('« Nouveau RDV » from a quote with a gift card: the card there, spent with the appointment', async () => {
+  const { db } = await import('../store.js');
+  const q = await ask({ firstName: 'Inès', lastName: 'Carte', email: 'ines.carte@example.com', phone: '0698711333' });
+  const clientId = sql('SELECT client_id FROM requests WHERE id = ?', q.id)[0].client_id;
+  const card = (await db(env, 'gift/create', { amount: 50, paid: 50, look: 'or', toName: 'Inès', delivery: 'moi', clientId, source: 'atelier', now: Date.now() })).row.code;
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['l_preset', ''], ['l_label', 'Covering toit noir brillant'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '300'], ['carte', card], ['message', 'Bonjour Inès,'], ['action', 'garder']] });
+  const page = await (await go(`/atelier/rdv/nouveau?devis=${q.id}`)).text();
+  assert.match(page, new RegExp(`name="carte" value="${card}"`));
+  let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 30);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { prenom: 'Inès', nom: 'Carte', email: 'ines.carte@example.com', tel: '0698711333', canal: 'telephone', x_label: 'Covering toit noir brillant', x_prix: '300', x_min: '120', date: day, heure: '09:00', mode: 'none', carte: card, devis: String(q.id) } });
+  assert.equal(r.status, 303, await r.clone().text());
+  const bk = sql("SELECT b.* FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = 'ines.carte@example.com'")[0];
+  assert.deepEqual([bk.total, bk.paid, bk.gift, bk.gift_amount], [300, 50, card, 50]);
+  assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 0);
+});
+
 test('a price agreed without a quote written (« Montant » in the reply): « J’accepte ce devis » opens the agenda, the client books and pays the deposit; or opened later from the space, the link to copy', async () => {
   const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
   const q = await ask({ firstName: 'Karim', lastName: 'Transports', email: 'karim.transports@example.com', phone: '0698700789', services: 'Vitres teintées utilitaire' });

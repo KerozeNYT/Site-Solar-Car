@@ -44,7 +44,8 @@ const duration = (min) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` 
 
 /**
  * d: { number, date (ms), client: { name, address, phone, email }, vehicle, plate,
- *      items: [{ label, detail, qty, unit }], discount: { label, amount }, minutes, note, request }
+ *      items: [{ label, detail, qty, unit }], discount: { label, amount } (or discounts: [{ label, amount }]),
+ *      gift: { label, amount } (a gift card, under the total), minutes, note, request }
  * opts.logo: the logo's PNG bytes (booking/assets/logo-sombre-800.png)
  * Returns { bytes (Uint8Array), total, deposit, validUntil }.
  */
@@ -196,8 +197,12 @@ export async function devisPdf(d, opts = {}) {
     rule(y);
   }
   sum = Math.round(sum * 100) / 100;
-  const off = Math.min(sum, Math.max(0, Number(d.discount?.amount) || 0));
+  // the discounts: a promotion code (« Code NOEL (−15 %) »), the workshop's own (30 November 2026)
+  const discounts = (Array.isArray(d.discounts) && d.discounts.length ? d.discounts : d.discount ? [d.discount] : []).map((x) => ({ label: x.label || 'Remise', amount: Math.max(0, Number(x.amount) || 0) })).filter((x) => x.amount > 0);
+  const off = Math.min(sum, Math.round(discounts.reduce((a, x) => a + x.amount, 0) * 100) / 100);
   const total = Math.round((sum - off) * 100) / 100;
+  // a gift card: a means of payment, under the total (« Reste à payer »)
+  const giftAmt = d.gift ? Math.min(total, Math.max(0, Math.round((Number(d.gift.amount) || 0) * 100) / 100)) : 0;
   // the deposit chosen on the quote (an amount, a percentage), else the usual 30 %
   const deposit = d.deposit != null ? Math.min(total, Math.max(0, Math.round(Number(d.deposit) * 100) / 100)) : Math.round(total * R.depositRate * 100) / 100;
   const depositPct = d.deposit != null ? d.depositPct : Math.round(R.depositRate * 100);
@@ -206,8 +211,9 @@ export async function devisPdf(d, opts = {}) {
   y -= 14;
   const tw = 232;
   const tx = W - M - tw;
-  const lines = [off ? ['Sous-total', money(sum)] : null, off ? [d.discount.label || 'Remise', `- ${money(off)}`] : null].filter(Boolean);
-  const th = 22 + lines.length * 16 + 34;
+  const lines = off ? [['Sous-total', money(sum)], ...discounts.map((x) => [x.label, `- ${money(x.amount)}`])] : [];
+  const post = giftAmt ? [[d.gift.label || 'Carte cadeau', `- ${money(giftAmt)}`], ['Reste à payer', money(total - giftAmt)]] : [];
+  const th = 22 + lines.length * 16 + 34 + (post.length ? 10 + post.length * 15 : 0);
   box(tx, y - th, tw, th, { fill: GOLD_SOFT, line: GOLD_LINE, r: 10 });
   let ty = y - 20;
   for (const [k, v] of lines) {
@@ -218,12 +224,18 @@ export async function devisPdf(d, opts = {}) {
   text('TOTAL NET', tx + 14, ty - 8, { size: 9, f: bold, spacing: 1 });
   text(money(total), tx + tw - 14, ty - 10, { size: 17, f: bold, color: GOLD, right: true });
   text('TVA non applicable, art. 293 B du CGI', tx + tw - 14, ty - 26, { size: 7.5, color: DIM, right: true });
+  let py = ty - 44;
+  for (const [k, v] of post) {
+    text(k, tx + 14, py, { size: 9.5, color: k === 'Reste à payer' ? INK : DIM, f: k === 'Reste à payer' ? bold : undefined });
+    text(v, tx + tw - 14, py, { size: 9.5, right: true, f: k === 'Reste à payer' ? bold : undefined });
+    py -= 15;
+  }
   // to the left of the totals: the duration, the deposit
   const leftW = tx - M - 20;
   let ly = y - 6;
   const side = [
     d.minutes ? `Durée estimée de la prestation : ${duration(d.minutes)}.` : '',
-    `Acompte à la réservation : ${depositPct != null ? `${String(depositPct).replace('.', ',')} %, soit ${money(deposit)}` : money(deposit)}. Le solde, ${money(total - deposit)}, se règle à l’atelier à la fin de la prestation.`,
+    `Acompte à la réservation : ${depositPct != null ? `${String(depositPct).replace('.', ',')} %, soit ${money(deposit)}` : money(deposit)}${giftAmt ? ` (la carte cadeau en règle ${money(Math.min(giftAmt, deposit))}${giftAmt < deposit ? ` : ${money(deposit - giftAmt)} à payer` : ''})` : ''}. Le solde, ${money(Math.max(0, total - deposit - Math.max(0, giftAmt - deposit)))}, se règle à l’atelier à la fin de la prestation.`,
   ].filter(Boolean);
   for (const p of side) {
     for (const l of wrap(p, 8.8, leftW)) {

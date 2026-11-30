@@ -119,9 +119,17 @@ export function startQuoteAccept(box) {
           li.append(what, el('strong', null, euros(Math.round(l.qty * l.unit * 100) / 100)));
           items.append(li);
         }
-        if (info.discount) row('Remise', `− ${euros(info.discount)}`);
+        // a promotion code written on the quote, the workshop's own discount (30 November 2026)
+        if (info.promo) row(info.promo.label, `− ${euros(info.promo.off)}`);
+        const own = Math.round((info.discount - (info.promo?.off || 0)) * 100) / 100;
+        if (own > 0) row('Remise', `− ${euros(own)}`);
         if (info.minutes > 0) row('Temps de travail', workLabel(info.minutes), false);
         row('Total', euros(info.total));
+        // its gift card, under the total
+        if (info.gift) {
+          row(`${info.gift.label} ${info.gift.code}`, `− ${euros(info.gift.amount)}`, false);
+          row('Reste à payer', euros(Math.round((info.total - info.gift.amount) * 100) / 100));
+        }
       } else {
         if (info.services) row('Prestation(s)', info.services);
         if (info.amount) row('Montant', euros(info.amount));
@@ -141,7 +149,11 @@ export function startQuoteAccept(box) {
       const hello = info.firstName ? `${info.firstName}, ce` : 'Ce';
       // written in the space: booked here, the deposit paid online
       if (info.bookable) {
-        lead.textContent = `${hello} devis vous convient ? Choisissez votre rendez-vous et réglez l’acompte de ${euros(info.deposit)} : il est confirmé tout de suite. Le reste, ${euros(Math.round((info.total - info.deposit) * 100) / 100)}, se règle à l’atelier.`;
+        const giftPart = info.gift ? Math.min(info.gift.amount, info.deposit) : 0;
+        const nowDue = Math.round((info.deposit - giftPart) * 100) / 100;
+        lead.textContent = info.gift
+          ? `${hello} devis vous convient ? Choisissez votre rendez-vous : ${nowDue > 0 ? `votre carte cadeau règle ${euros(giftPart)} de l’acompte, il reste ${euros(nowDue)} à payer en ligne` : 'votre carte cadeau règle l’acompte, rien à payer en ligne'}, et il est confirmé tout de suite. Le reste se règle à l’atelier.`
+          : `${hello} devis vous convient ? Choisissez votre rendez-vous et réglez l’acompte de ${euros(info.deposit)} : il est confirmé tout de suite. Le reste, ${euros(Math.round((info.total - info.deposit) * 100) / 100)}, se règle à l’atelier.`;
         const book = $('[data-qa-book]');
         book.hidden = false;
         $('[data-qa-alt]').hidden = false;
@@ -264,8 +276,21 @@ export function startQuoteAccept(box) {
           applyCodes();
         }
       });
+    // the code and the card written on the quote by the workshop: there already, not to change
+    if (info.promo || info.gift) {
+      if (info.promo) {
+        codeIn.value = info.promo.code;
+        codeIn.readOnly = true;
+      }
+      if (info.gift) {
+        giftIn.value = info.gift.code;
+        giftIn.readOnly = true;
+      }
+      $('[data-qa-codes]').open = true;
+      applyCodes();
+    }
     // from a link (?code=NOEL, ?cadeau=…): typed in, and checked
-    if (q.get('code') || q.get('cadeau')) {
+    else if (q.get('code') || q.get('cadeau')) {
       codeIn.value = q.get('code') || '';
       giftIn.value = q.get('cadeau') || '';
       $('[data-qa-codes]').open = true;

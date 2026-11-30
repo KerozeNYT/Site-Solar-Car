@@ -1516,8 +1516,32 @@ export const JS = String.raw`(function () {
       var v = num(form.querySelector('[name=remise]').value);
       var off = form.querySelector('[name=remise_type]').value === 'amount' ? Math.min(gross, v) : gross * Math.min(100, v) / 100;
       off = Math.round(off * 100) / 100;
-      form.querySelector('[data-dtotal]').textContent = money(Math.round((gross - off) * 100) / 100);
-      form.querySelector('[data-dgross]').textContent = off ? money(gross) + ' − ' + money(off) + ' de remise' : '';
+      // a promotion code: on the lines of its services (window tint, lights), else on all
+      var code = form.querySelector('[data-dcode]'), codeOff = 0, codeName = '';
+      if (code && code.value) {
+        var o = code.selectedOptions[0], svc = (o.getAttribute('data-svc') || '').split(',').filter(Boolean), base = 0;
+        form.querySelectorAll('.dline').forEach(function (row) {
+          var label = row.querySelector('[name=l_label]').value.trim();
+          var kind = /vitres? teint|pare-brise/i.test(label) ? 'tint' : /feux/i.test(label) ? 'lights' : 'other';
+          if (label && (!svc.length || svc.indexOf(kind) >= 0)) base += num(row.querySelector('[name=l_qty]').value || '1') * num(row.querySelector('[name=l_unit]').value);
+        });
+        var pct = num(o.getAttribute('data-pct')), amt = num(o.getAttribute('data-amt'));
+        codeOff = o.hasAttribute('data-fixed') ? num(o.getAttribute('data-fixed')) : pct ? base * pct / 100 : Math.min(base, amt);
+        codeOff = Math.round(Math.min(gross, codeOff) * 100) / 100;
+        codeName = code.value;
+      }
+      var allOff = Math.round(Math.min(gross, off + codeOff) * 100) / 100;
+      var net = Math.round((gross - allOff) * 100) / 100;
+      form.querySelector('[data-dtotal]').textContent = money(net);
+      form.querySelector('[data-dgross]').textContent = allOff ? money(gross) + (codeOff ? ' − ' + money(codeOff) + ' (code ' + codeName + ')' : '') + (off ? ' − ' + money(off) + ' de remise' : '') : '';
+      // a gift card: under the total (what is left to pay); another card: its sum checked when saved
+      var card = form.querySelector('[data-dcard]'), other = form.querySelector('[data-dcardother]'), giftBox = form.querySelector('[data-dgift]');
+      if (card && other) other.hidden = card.value !== 'autre';
+      if (card && giftBox) {
+        var ga = card.value ? num(card.selectedOptions[0].getAttribute('data-amount')) : 0;
+        giftBox.textContent = !card.value ? '' : card.value === 'autre' && !ga ? 'Carte cadeau : son montant est vérifié à l’enregistrement' : 'Carte cadeau − ' + money(Math.min(ga, net)) + ' · reste à payer ' + money(Math.round((net - Math.min(ga, net)) * 100) / 100);
+      }
+      off = allOff;
       // the deposit: a percentage or an amount (empty: the usual percentage)
       var dep = form.querySelector('[data-ddep]');
       if (dep) {

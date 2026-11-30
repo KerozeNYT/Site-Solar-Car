@@ -1829,6 +1829,14 @@ export class Atelier {
         if (row.code && String(this.one('SELECT origin FROM codes WHERE code = ?', row.code)?.origin || '').startsWith('bon:')) return { ok: false, error: `Ce rendez-vous a déjà le bon d’achat ${row.code} : il ne se cumule pas avec une carte cadeau.` };
         return { ok: true };
       }
+      // a client's gift cards still to spend (its own, its campaign's, its J+7 vouchers): the quote's editor
+      case 'client/cards': {
+        const id = Number(b.id) || 0;
+        const cards = this.all("SELECT code, balance, amount, expires, source, note FROM gifts WHERE client_id = ? AND live = 1 AND balance > 0.009 AND expires > ? ORDER BY expires", id, now).map((g) => ({ code: g.code, balance: round2(g.balance), expires: g.expires, label: g.source === 'campagne' ? g.note || 'Campagne' : g.source === 'suivi' ? 'Bon d’achat J+7' : g.source === 'niveau' ? 'Cadeau Premium' : 'Carte cadeau' }));
+        // (the J+7 vouchers not yet typed anywhere: still in the codes)
+        for (const c of this.all("SELECT code, expires FROM codes WHERE client_id = ? AND origin LIKE 'bon:%' AND used = 0 AND expires > ?", id, now)) if (!cards.some((x) => x.code === c.code)) cards.push({ code: c.code, balance: R.referral.amount, expires: c.expires, label: 'Bon d’achat J+7' });
+        return { cards };
+      }
       case 'campaigns/list':
         return { campaigns: this.all('SELECT * FROM campaigns ORDER BY created DESC LIMIT 50').map((c) => ({ ...c, counts: this.campaignCounts(c.id) })), today: this.campaignToday(now) };
       case 'campaign/get': {
@@ -2272,14 +2280,20 @@ export class Atelier {
         const lines = written ? d.lines.map((l) => ({ label: l.label, detail: l.detail || '', qty: Number(l.qty) || 1, unit: Number(l.unit) || 0, minutes: Number(l.minutes) || 0 })) : offer ? [{ label: offer.label, detail: '', qty: 1, unit: offer.unit, minutes: offer.minutes }] : [];
         const gross = round2(lines.reduce((a, l) => a + l.qty * l.unit, 0));
         const v = Number(String(d?.remise ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
-        const off = written ? Math.max(0, Math.min(gross, round2(d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100))) : 0;
+        const remiseOff = written ? Math.max(0, Math.min(gross, round2(d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100))) : 0;
+        // a promotion code written on the quote (30 November 2026): its amount fixed when it was written
+        const codeOff = written && d.code ? Math.max(0, Math.min(gross, round2(Number(d.codeOff) || 0))) : 0;
+        const off = Math.min(gross, round2(remiseOff + codeOff));
         const link = r.link ? this.one('SELECT status FROM links WHERE id = ?', r.link) : null;
         const booked = !!link && ['paye', 'confirme'].includes(link.status);
         const total = lines.length ? round2(gross - off) : r.amount;
         const minutes = offer ? offer.minutes : Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
         // (« Devis seul »: its appointment already agreed, nothing to book here)
         const seul = written && d.accept === false;
-        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, total, deposit: quoteDeposit(offer || d, total).amount, depositPct: quoteDeposit(offer || d, total).pct, minutes, booked, seul, bookable: lines.length > 0 && !!r.email && !booked && !seul };
+        // and its gift card (paid with it when the client books: worker.js quoteOffer, atelierBooking)
+        const promo = codeOff ? { code: d.code, label: d.codeLabel || `Code ${d.code}`, off: codeOff } : null;
+        const gift = written && d.gift && Number(d.giftAmount) > 0 ? { code: d.gift, label: d.giftLabel || 'Carte cadeau', amount: Math.min(total, round2(Number(d.giftAmount))) } : null;
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, promo, gift, total, deposit: quoteDeposit(offer || d, total).amount, depositPct: quoteDeposit(offer || d, total).pct, minutes, booked, seul, bookable: lines.length > 0 && !!r.email && !booked && !seul };
       }
       // « Vu par le client »: its quote's page opened; told (a note, a notification) the first time
       // since the workshop last wrote, or after 12 hours

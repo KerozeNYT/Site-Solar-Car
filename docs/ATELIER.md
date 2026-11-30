@@ -295,6 +295,25 @@ et paie l'acompte, le rendez-vous est réservé. Pris entre-temps : la page le d
 calendrier. La discussion note les créneaux proposés. La relance (J+7) propose les prochains
 créneaux libres du moment.
 
+## Devis : code promo et carte cadeau écrits sur le devis (30 novembre 2026)
+
+Dans l'éditeur, sous la remise : **« Code promo »** (les codes en cours : NOEL…) et **« Carte cadeau »**
+(les cartes du client encore valables : la sienne, celle de la campagne, son bon d'achat J+7 ; ou
+« Une autre carte » à taper). Le total se calcule en direct : 420 € − 15 % (code NOEL) = 357 € ;
+carte − 20 € : **reste à payer 337 €**. À l'enregistrement, le code est vérifié (valable ce jour-là)
+et son montant est gardé sur le devis (le client le garde même après la fin de la promo) ; la
+carte aussi (ce qu'il reste dessus, au plus le total). Un code et une carte au plus.
+
+- Sur le devis (aperçu, PDF, Abby) : « Code NOEL (−15 %) », la remise, le TOTAL NET, puis
+  « Carte cadeau … − 20 € » et « Reste à payer ». Avec Abby, la remise du code est dans la remise du
+  devis (en euros) et la carte est écrite sous le devis.
+- Sur la page du client : les mêmes lignes ; le code et la carte sont déjà remplis (pas à retaper,
+  ni à changer). En réservant, la carte paie l'acompte d'abord (mise de côté pendant le paiement,
+  **débitée une fois payé**) ; si elle couvre l'acompte, RDV confirmé sans paiement.
+- RDV pris par l'atelier depuis le devis (« Nouveau RDV ») : la carte est déjà dans le champ
+  « Carte cadeau » ; débitée avec le RDV (quand le lien est payé, ou tout de suite si rien ne se
+  paie en ligne).
+
 ## Devis réservé en ligne : code promo et carte cadeau (30 novembre 2026)
 
 Sur la page du devis, après « Choisir mon rendez-vous » : « Un code promo ou une carte cadeau ? ».

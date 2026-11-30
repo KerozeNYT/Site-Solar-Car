@@ -21,7 +21,7 @@
  * of this server (booking/atelier-look.js) draws the garage and keeps the pages live, and the
  * pages work without it.
  */
-import { bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
+import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
@@ -1345,7 +1345,7 @@ function devisRead(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
   const addr = addrRead(g);
-  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: f.has('apres') ? g('apres') !== 'seul' : f.has('accepter') || !f.has('message') ? true : false, slotsOn: !!f.get('creneaux_on'), attachPdf: !!f.get('joindre_pdf'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
+  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), code: referralCode(g('code_promo')).slice(0, 20), gift: referralCode(g('carte') === 'autre' ? g('carte_autre') : g('carte')).slice(0, 24), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: f.has('apres') ? g('apres') !== 'seul' : f.has('accepter') || !f.has('message') ? true : false, slotsOn: !!f.get('creneaux_on'), attachPdf: !!f.get('joindre_pdf'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
 }
 /** the message of a quote, in the workshop's words (29 November 2026): gratitude for the request,
  *  warm and human, never a price — what the quote covers in words, and the button « Voir mon devis
@@ -1632,14 +1632,62 @@ function slotsPicker(free, picked, minutes) {
 /** a quote's length of work (minutes): chosen, else its lines' (a line of the catalogue its time, another 1 h) */
 const devisMinutes = (d) => Number(d.minutes) || (d.lines || []).reduce((a, l) => a + (Number(l.minutes) || 60) * Math.max(1, Math.round(Number(l.qty) || 1)), 0);
 
-/** the sums of a quote: before discount, the discount, the total */
+/** the sums of a quote: before discount, the discounts (the workshop's own, a promotion code), the
+ *  total; a gift card under it (30 November 2026): what is left to pay, the deposit less the card */
 function devisSums(d) {
-  const gross = Math.round(d.lines.reduce((a, l) => a + l.qty * l.unit, 0) * 100) / 100;
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const gross = r2(d.lines.reduce((a, l) => a + l.qty * l.unit, 0));
   const v = numOf(d.remise) || 0;
-  const off = Math.max(0, Math.min(gross, Math.round((d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100) * 100) / 100));
-  const total = Math.round((gross - off) * 100) / 100;
+  const remiseOff = Math.max(0, Math.min(gross, r2(d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100)));
+  // (the code's amount worked out when the quote was saved: withOffers)
+  const codeOff = d.code ? Math.max(0, Math.min(gross, r2(Number(d.codeOff) || 0))) : 0;
+  const off = Math.min(gross, r2(remiseOff + codeOff));
+  const total = r2(gross - off);
   const dep = quoteDeposit(d, total);
-  return { gross, off, total, deposit: dep.amount, depositPct: dep.pct };
+  const gift = d.gift ? Math.max(0, Math.min(total, r2(Number(d.giftAmount) || 0))) : 0;
+  return { gross, off, remiseOff, codeOff, total, gift, toPay: r2(total - gift), deposit: dep.amount, depositPct: dep.pct, depositNow: r2(Math.max(0, dep.amount - gift)) };
+}
+/** a quote's discounts as written on it: the promotion code, then the workshop's own */
+const devisDiscounts = (d, s = devisSums(d)) => [s.codeOff ? { label: d.codeLabel || `Code ${d.code}`, amount: s.codeOff } : null, s.remiseOff ? { label: d.remiseType === 'percent' ? `Remise ${String(numOf(d.remise)).replace('.', ',')} %` : 'Remise', amount: s.remiseOff } : null].filter(Boolean);
+/** its gift card, as written under the total */
+const devisGift = (d, s = devisSums(d)) => (s.gift ? { label: `${d.giftLabel || 'Carte cadeau'} ${d.gift}`, amount: s.gift } : null);
+/** the kind of a quote's line, for a promotion kept for some services (window tint, lights) */
+const lineKind = (label) => (/vitres? teint|pare-brise/i.test(label) ? 'tint' : /feux/i.test(label) ? 'lights' : 'other');
+/**
+ * The promotion code and the gift card chosen on a quote (30 November 2026), checked and worked out
+ * when it is saved: the code valid today (a promotion or a Premium card), on the lines of its
+ * services; the card's part, what is left on it (at most the total). The quote keeps the amounts
+ * (the client pays them even after the promotion ends). { d, error }.
+ */
+async function withOffers(env, d, now) {
+  const out = { ...d, codeOff: 0, codeLabel: '', giftAmount: 0, giftLabel: '' };
+  let error = '';
+  if (out.code) {
+    const r = await checkCode(env, out.code, now);
+    if (!r.ok) error = `Code ${out.code} : ${r.error}`;
+    else if (r.kind !== 'promo' && r.kind !== 'premium') error = r.kind === 'cadeau' ? `${out.code} est une carte cadeau : choisissez-la dans « Carte cadeau ».` : `${out.code} n’est pas un code promo.`;
+    else {
+      const on = (out.lines || []).filter((l) => !r.services?.length || r.services.includes(lineKind(l.label)));
+      const base = Math.round(on.reduce((a, l) => a + l.qty * l.unit, 0) * 100) / 100;
+      out.code = r.code;
+      out.codeOff = Math.round((r.percent ? (base * r.percent) / 100 : Math.min(base, Number(r.amount) || 0)) * 100) / 100;
+      out.codeLabel = r.kind === 'premium' ? `Carte Premium (−${r.percent} %)` : r.percent ? `Code ${r.code} (−${String(r.percent).replace('.', ',')} %)` : `Code ${r.code}`;
+      if (!out.codeOff) error = `Le code ${r.code} ne s’applique à aucune prestation de ce devis.`;
+    }
+    if (error) out.code = '';
+  }
+  if (out.gift) {
+    const g = await checkCode(env, out.gift, now);
+    if (!g.ok || g.kind !== 'cadeau') {
+      error = [error, g.ok ? `${out.gift} n’est pas une carte cadeau (un code promo va dans « Code promo »).` : `Carte ${out.gift} : ${g.error}`].filter(Boolean).join(' ');
+      out.gift = '';
+    } else {
+      out.gift = g.code;
+      out.giftAmount = Math.round(Math.min(g.balance, devisSums(out).total) * 100) / 100;
+      out.giftLabel = g.label || 'Carte cadeau';
+    }
+  }
+  return { d: out, error };
 }
 /** the deposit as written on the quote: « 30 %, soit 120 € », or « 150 € » */
 const depositText = (s) => (s.depositPct != null ? `${String(s.depositPct).replace('.', ',')} %, soit ${eur(s.deposit)}` : eur(s.deposit));
@@ -1661,6 +1709,8 @@ async function devisFile(r, d, now) {
       plate: d.plate,
       items: d.lines.map((l) => ({ label: l.label, detail: l.detail, qty: l.qty, unit: l.unit })),
       discount: off ? { label: d.remiseType === 'percent' ? `Remise ${String(pct).replace('.', ',')} %` : 'Remise', amount: off } : null,
+      discounts: devisDiscounts(d),
+      gift: devisGift(d),
       deposit: devisSums(d).deposit,
       depositPct: devisSums(d).depositPct,
       minutes,
@@ -1703,9 +1753,18 @@ async function quotePdf(env, r, d, now, { final = false } = {}) {
   const minutes = devisMinutes(d);
   const q = {
     lines: d.lines.map((l) => ({ label: l.label, detail: l.detail, qty: l.qty, unit: l.unit })),
-    discount: s.off > 0 ? (d.remiseType === 'amount' ? { mode: 'AMOUNT', amount: Math.round(s.off * 100) } : { mode: 'PERCENTAGE', amount: Math.round(pct * 100) }) : null,
+    // (a promotion code with it: the two together, in euros; each said under the quote)
+    discount: s.off > 0 ? (d.remiseType === 'amount' || s.codeOff ? { mode: 'AMOUNT', amount: Math.round(s.off * 100) } : { mode: 'PERCENTAGE', amount: Math.round(pct * 100) }) : null,
     header: [d.vehicle ? `Véhicule : ${d.vehicle}${d.plate ? ` (${d.plate})` : ''}` : '', d.kind === 'pro' && d.company ? `Pour ${d.company}${d.siret ? ` · SIRET ${d.siret}` : ''}` : ''].filter(Boolean).join('\n'),
-    footer: [d.note || '', s.total > 0 && s.deposit > 0 ? `Acompte à la réservation : ${depositText(s)} ; le solde, ${eur(Math.round((s.total - s.deposit) * 100) / 100)}, se règle à l’atelier le jour du rendez-vous.` : '', minutes ? `Temps à l’atelier : environ ${formatDuration(minutes)}.` : ''].filter(Boolean).join('\n'),
+    footer: [
+      d.note || '',
+      s.codeOff ? `Remise : ${devisDiscounts(d, s).map((x) => `${x.label} − ${eur(x.amount)}`).join(' ; ')}.` : '',
+      s.gift ? `${devisGift(d, s).label} : ${eur(s.gift)} déduits au règlement. Reste à payer : ${eur(s.toPay)}.` : '',
+      s.total > 0 && s.deposit > 0 ? `Acompte à la réservation : ${depositText(s)}${s.gift ? ` (la carte cadeau en règle ${eur(Math.min(s.gift, s.deposit))})` : ''} ; le solde se règle à l’atelier le jour du rendez-vous.` : '',
+      minutes ? `Temps à l’atelier : environ ${formatDuration(minutes)}.` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
   };
   const key = JSON.stringify(q);
   let a = d.abby || null;
@@ -1766,8 +1825,8 @@ async function devisPreview(env, url, id, now) {
 <div class="paper__who"><div><small>ÉMETTEUR</small><b>${esc(B.name)}</b><span>${esc(B.legalName)}</span><span>${esc(`${B.address.street}, ${B.address.postalCode} ${B.address.city}`)}</span><span>${esc(B.phone)} · ${esc(B.email)}</span><span class="dim">SIRET ${esc(B.siret)}</span></div>
 <div><small>CLIENT</small>${pro ? `<b>${esc(d.company)}</b><span>À l’attention de ${esc(who)}</span>${d.siret ? `<span class="dim">SIRET ${esc(d.siret)}</span>` : ''}` : `<b>${esc(who)}</b>`}${d.address ? `<span>${esc(d.address).replace(/\n/g, '<br>')}</span>` : ''}${r.phone ? `<span>${esc(r.phone)}</span>` : ''}${r.email ? `<span>${esc(r.email)}</span>` : ''}${d.vehicle ? `<span><b>Véhicule : ${esc(d.vehicle)}${d.plate ? ` · ${esc(d.plate)}` : ''}</b></span>` : ''}</div></div>
 <table class="paper__lines"><thead><tr><th>Désignation</th><th>Qté</th><th>Prix unitaire</th><th>Total</th></tr></thead><tbody>${d.lines.map((l) => `<tr><td><b>${esc(l.label)}</b>${l.detail ? `<small>${esc(l.detail)}</small>` : ''}</td><td>${esc(String(l.qty).replace('.', ','))}</td><td>${eur(l.unit)}</td><td><b>${eur(Math.round(l.qty * l.unit * 100) / 100)}</b></td></tr>`).join('')}</tbody></table>
-<div class="paper__sum">${s.off ? `<p><span>Sous-total</span><span>${eur(s.gross)}</span></p><p><span>${d.remiseType === 'percent' ? `Remise ${esc(String(d.remise).replace('.', ','))} %` : 'Remise'}</span><span>− ${eur(s.off)}</span></p>` : ''}<p class="paper__total"><span>TOTAL NET</span><b>${eur(s.total)}</b></p><small>TVA non applicable, art. 293 B du CGI</small></div>
-<ul class="paper__cond">${minutes ? `<li>Durée estimée : ${esc(formatDuration(minutes))}.</li>` : ''}<li>Acompte à la réservation : ${esc(depositText(s))}. Le solde, ${eur(Math.round((s.total - deposit) * 100) / 100)}, se règle à l’atelier.</li><li>Devis gratuit, valable ${B.quoteValidMonths || 1} mois. Prix nets en euros.</li>${d.note ? `<li>${nl(d.note)}</li>` : ''}<li>… et les conditions du PDF (exécution, réglementation des teintes, annulation, assurance).</li></ul>
+<div class="paper__sum">${s.off ? `<p><span>Sous-total</span><span>${eur(s.gross)}</span></p>${devisDiscounts(d, s).map((x) => `<p><span>${esc(x.label)}</span><span>− ${eur(x.amount)}</span></p>`).join('')}` : ''}<p class="paper__total"><span>TOTAL NET</span><b>${eur(s.total)}</b></p>${s.gift ? `<p><span>${esc(devisGift(d, s).label)}</span><span>− ${eur(s.gift)}</span></p><p><b>Reste à payer</b><b>${eur(s.toPay)}</b></p>` : ''}<small>TVA non applicable, art. 293 B du CGI</small></div>
+<ul class="paper__cond">${minutes ? `<li>Durée estimée : ${esc(formatDuration(minutes))}.</li>` : ''}<li>Acompte à la réservation : ${esc(depositText(s))}${s.gift ? ` (la carte cadeau en règle ${eur(Math.min(s.gift, deposit))})` : ''}. Le solde, ${eur(Math.round((s.total - deposit - Math.max(0, s.gift - deposit)) * 100) / 100)}, se règle à l’atelier.</li><li>Devis gratuit, valable ${B.quoteValidMonths || 1} mois. Prix nets en euros.</li>${d.note ? `<li>${nl(d.note)}</li>` : ''}<li>… et les conditions du PDF (exécution, réglementation des teintes, annulation, assurance).</li></ul>
 <div class="paper__ok"><small>BON POUR ACCORD</small><span>Date, signature du client, précédées de la mention « Bon pour accord »</span></div></article>`;
   // Abby connected: the quote as Abby lays it out (its number given when it leaves)
   const abbyPaper = env.ABBY_API_KEY ? `<section class="card"><h2>${ico('doc')} Le devis (Abby)</h2><p class="dim" style="margin:-6px 0 12px">Tel qu’Abby le présente${d.abby?.number ? `, n° ${esc(d.abby.number)}` : ' : son numéro définitif lui est donné à l’envoi'}.</p><div class="pdfview"><iframe src="/atelier/devis/${id}/pdf#view=FitH" title="Le devis (PDF Abby)" loading="lazy"></iframe></div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${id}/pdf" target="_blank" rel="noopener">${ico('doc')} Ouvrir le PDF</a></p></section>` : '';
@@ -1905,6 +1964,9 @@ async function devisEditor(env, url, id, now) {
     }
   }
   const who = name(r);
+  // the promotion codes going on, and the client's gift cards (30 November 2026)
+  const [{ promos = [] }, { cards = [] }] = await Promise.all([db(env, 'codes/list').catch(() => ({})), r.client_id ? db(env, 'client/cards', { id: r.client_id, now }).catch(() => ({})) : {}]);
+  const livePromos = promos.filter((p) => p.active && p.starts <= now && p.expires >= now);
   const cat = catalog();
   const groups = [...new Set(cat.map((x) => x.group))];
   const opts = (cur) => `<option value="">— Prestation du catalogue —</option>${groups.map((gname) => `<optgroup label="${esc(gname)}">${cat.filter((x) => x.group === gname).map((x) => `<option value="${x.id}"${cur === x.id ? ' selected' : ''}>${esc(x.label)}${x.kind ? ` · ${esc(x.kind)}` : x.detail && !x.detail.includes('\n') ? ` · ${esc(x.detail.split(',')[0])}` : ''}${x.unit !== '' ? ` — ${esc(eur(x.unit))}` : ''}</option>`).join('')}</optgroup>`).join('')}`;
@@ -1947,7 +2009,10 @@ ${kindBox(d.kind, efield).replace(/<p class="hint" style="margin:-4px 0 14px">Le
 <div class="dlines">${rows}</div><button type="button" class="ghost small" data-addline style="margin-top:8px">${ico('plus')} Ajouter une prestation</button>
 <div class="row3" style="margin-top:14px"><div><label for="d-rt">Remise</label><select id="d-rt" name="remise_type"><option value="percent"${d.remiseType === 'percent' ? ' selected' : ''}>en %</option><option value="amount"${d.remiseType === 'amount' ? ' selected' : ''}>en €</option></select></div><div><label for="d-r">Valeur</label><input id="d-r" name="remise" value="${esc(d.remise)}" inputmode="decimal" placeholder="ex. 10"></div><div><label for="d-min">Temps de travail</label><select id="d-min" name="duree"><option value="">Calculé : ${esc(formatDuration(devisMinutes({ ...d, minutes: '' }) || 60))}</option>${DURATIONS.map((m) => `<option value="${m}"${Number(d.minutes) === m ? ' selected' : ''}>${esc(durationLabel(m))}</option>`).join('')}</select></div></div>
 <p class="hint" style="margin:-6px 0 14px">Le temps de travail réserve l’agenda quand le client choisit son créneau depuis le devis : 8 h – 12 h, 13 h – 17 h, puis les jours suivants.</p>
-<div class="dsum" data-dsum><span>Total</span><b data-dtotal>${eur(s.total)}</b><small data-dgross>${s.off ? `${eur(s.gross)} − ${eur(s.off)} de remise` : ''}</small></div>
+<div class="row" id="d-offres"><div><label for="d-code">Code promo</label><select id="d-code" name="code_promo" data-dcode><option value="">Aucun</option>${livePromos.map((p) => `<option value="${esc(p.code)}" data-pct="${p.percent || 0}" data-amt="${p.amount || 0}" data-svc="${esc(p.services || '')}"${d.code === p.code ? ' selected' : ''}>${esc(p.code)} · ${p.percent ? `−${String(p.percent).replace('.', ',')} %` : `−${eur(p.amount)}`} · jusqu’au ${esc(dateOf(p.expires))}</option>`).join('')}${d.code && !livePromos.some((p) => p.code === d.code) ? `<option value="${esc(d.code)}" data-fixed="${Number(d.codeOff) || 0}" selected>${esc(d.code)} (déjà sur le devis : −${eur(Number(d.codeOff) || 0)})</option>` : ''}</select></div>
+<div><label for="d-card">Carte cadeau</label><select id="d-card" name="carte" data-dcard><option value="">Aucune</option>${cards.map((c) => `<option value="${esc(c.code)}" data-amount="${c.balance}"${d.gift === c.code ? ' selected' : ''}>${esc(c.code)} · ${eur(c.balance)} · ${esc(c.label)}</option>`).join('')}<option value="autre" data-amount="${d.gift && !cards.some((c) => c.code === d.gift) ? Number(d.giftAmount) || 0 : ''}"${d.gift && !cards.some((c) => c.code === d.gift) ? ' selected' : ''}>Une autre carte (taper son code)…</option></select><input name="carte_autre" data-dcardother value="${d.gift && !cards.some((c) => c.code === d.gift) ? esc(d.gift) : ''}" placeholder="CADEAU-XXXX-XXXX, ou un bon d’achat" style="text-transform:uppercase;margin-top:6px"${d.gift && !cards.some((c) => c.code === d.gift) ? '' : ' hidden'} aria-label="Code de la carte cadeau"></div></div>
+<p class="hint" style="margin:-6px 0 14px">Le code promo se calcule sur les prestations ; la carte cadeau se déduit de ce que le client paie (l’acompte d’abord). Elle se débite quand il réserve et paie depuis le devis (ou à l’atelier : « Régler avec une carte cadeau » sur son RDV). Un code et une carte au plus.${cards.length ? '' : r.client_id ? ' Ce client n’a pas de carte cadeau en cours.' : ''}</p>
+<div class="dsum" data-dsum><span>Total</span><b data-dtotal>${eur(s.total)}</b><small data-dgross>${s.off ? `${eur(s.gross)} − ${eur(s.off)} de remise` : ''}</small><small data-dgift>${s.gift ? `Carte cadeau − ${eur(s.gift)} · reste à payer ${eur(s.toPay)}` : ''}</small></div>
 <div class="row3 dacompte"><div><label for="d-at">Acompte à la réservation</label><select id="d-at" name="acompte_type"><option value="percent"${d.acompteType !== 'amount' ? ' selected' : ''}>en %</option><option value="amount"${d.acompteType === 'amount' ? ' selected' : ''}>en €</option></select></div><div><label for="d-a">Valeur</label><input id="d-a" name="acompte" value="${esc(d.acompte)}" inputmode="decimal" placeholder="${Math.round(R.depositRate * 100)}"></div><div class="dacompte__res"><span>Le client règle</span><b data-ddep>${eur(s.deposit)}</b><small data-drest>reste ${eur(Math.round((s.total - s.deposit) * 100) / 100)} à l’atelier</small></div></div>
 <p class="hint" style="margin:-6px 0 14px">Vide : ${Math.round(R.depositRate * 100)} % comme d’habitude. C’est ce que le client paie en ligne en réservant son créneau depuis le devis.</p>
 <label for="d-note">Remarque sur le devis (facultatif)</label><textarea id="d-note" name="note" data-noemoji style="min-height:70px" placeholder="ex. Teinte 20 % sur la lunette arrière, déchromage des baguettes compris.">${esc(d.note)}</textarea></section>
@@ -1973,6 +2038,15 @@ async function devisPost(req, env, id, now) {
   const d = action === 'confirmer' ? { ...before } : { ...before, ...devisRead(f) };
   d.number = before.number || devisNumber(r, now);
   const back2 = (q) => back(`/atelier/devis/${id}/rediger`, q);
+  // the promotion code and the gift card: checked, their amounts worked out (a wrong one taken off)
+  if (d.code || d.gift || before.code || before.gift) {
+    const o = await withOffers(env, d, now);
+    Object.assign(d, o.d);
+    if (o.error) {
+      await db(env, 'quote/devis-save', { id, devis: d });
+      return back(`/atelier/devis/${id}/rediger#d-offres`, { err: o.error });
+    }
+  }
   if (action !== 'garder' && !d.lines?.length) {
     await db(env, 'quote/devis-save', { id, devis: d });
     return back2({ err: 'Ajoutez au moins une prestation.' });
@@ -2788,6 +2862,8 @@ function bookingOf(f) {
     depositPct: ['deposit', 'plustard', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') !== 'amount' ? Math.min(100, Number(g('acompte').replace(/\s|%/g, '').replace(',', '.')) || 0) : 0,
     depositChosen: g('acompte_choix') === 'montant' && ['deposit', 'plustard', ''].includes(g('mode')),
     code: g('code'),
+    // a gift card (the quote's, or given by the client): spent with this appointment (30 November 2026)
+    gift: g('carte'),
     // the member's Premium card, applied by itself unless unticked for this appointment (28 November 2026)
     noPremium: f.has('premium') && !f.getAll('premium').map(String).includes('1'),
     // the workshop's own discount, for an exceptional case: in % or in €
@@ -2941,6 +3017,8 @@ async function bookingForm(env, url, now, values = null, error = '') {
         f.set('remise_type', 'amount');
         f.set('remise', String(sums.off).replace('.', ','));
       }
+      // its gift card: spent with the appointment
+      if (d0.gift && sums.gift > 0) f.set('carte', d0.gift);
       f.set('from_quote', d0.number || dv?.number || '');
     }
   }
@@ -3012,6 +3090,7 @@ ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Aj
 <div class="depbox"><p class="seg__q">Montant de l’acompte</p><div class="seg seg--2" role="radiogroup" aria-label="Montant de l’acompte">${[['pct', `${Math.round(R.depositRate * 100)} % du total`, price?.deposit ? `soit ${eur(price.deposit)}` : 'calculé tout seul'], ['montant', 'Au choix', 'en % ou en €']].map(([id, label, hint]) => `<label><input type="radio" name="acompte_choix" value="${id}"${(f.get('acompte_choix') || 'pct') === id ? ' checked' : ''}><span><b>${esc(label)}</b><small${id === 'pct' ? ' data-dep30' : ''}>${esc(hint)}</small></span></label>`).join('')}</div>
 <div class="depbox__amount"><label for="r-acompte">Acompte demandé</label><div class="remise"><input id="r-acompte" name="acompte" inputmode="decimal" value="${v('acompte')}" placeholder="ex. 50"><select name="acompte_unite" aria-label="Acompte en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('acompte_unite') || 'percent')}</select></div></div>
 <div class="laterbox"><label for="r-lien">Le lien d’acompte part le (au matin)</label><input id="r-lien" name="lien_le" type="date" min="${addDays(today, 1)}" value="${v('lien_le')}"><p class="hint" style="margin:4px 0 0">Le créneau est bloqué dès maintenant ; le client reçoit un e-mail de réservation, puis le lien ce jour-là, à régler sous 24 h (sinon le RDV est retiré et vous êtes prévenu).</p></div></div>
+<div class="row"><div><label for="r-carte">Carte cadeau</label><input id="r-carte" name="carte" value="${v('carte')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif : CADEAU-XXXX-XXXX ou bon d’achat"></div><div><p class="hint" style="margin:24px 0 0">Débitée avec ce RDV : quand le client paie son lien (elle règle l’acompte d’abord), ou tout de suite si rien ne se paie en ligne. Une seule carte ; elle se cumule avec un code promo.</p></div></div>
 <div class="row"><div><label for="r-code">Code promo ou parrainage</label><input id="r-code" name="code" value="${v('code')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"></div>
 <div><label for="r-remise">Remise (cas exceptionnel)</label><div class="remise"><input id="r-remise" name="remise" inputmode="decimal" value="${v('remise')}" placeholder="facultatif"><select name="remise_type" aria-label="Remise en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('remise_type') || 'percent')}</select></div></div></div>
 <div class="checks" style="margin:-4px 0 12px"><input type="hidden" name="premium" value="0"><label><input type="checkbox" name="premium" value="1"${values && values.has('premium') && !values.getAll('premium').includes('1') ? '' : ' checked'}> Appliquer la carte Premium si le client est membre</label></div><p class="hint" style="margin:-8px 0 14px">Décochez pour ce RDV quand vous lui faites une autre remise : sa remise membre ne s’ajoute pas.</p>
