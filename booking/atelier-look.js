@@ -718,7 +718,8 @@ body[data-screen] .scr__tlcard{display:flex;flex-direction:column}body[data-scre
 @media (max-width:1100px){.pipe{grid-template-columns:repeat(3,minmax(0,1fr))}.hero,.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}.qhead__call{display:inline-flex!important}
   .week{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -22px;padding:0 22px 4px;scrollbar-width:none}.week::-webkit-scrollbar{display:none}.day{flex:0 0 46%;scroll-snap-align:start}}
-@media (max-width:640px){.row,.row3{grid-template-columns:minmax(0,1fr)}.hide-s{display:none}th,td{padding:10px 6px}.card{padding:17px;border-radius:20px}
+.hide-l{display:none}
+@media (max-width:640px){.row,.row3{grid-template-columns:minmax(0,1fr)}.hide-s{display:none}.hide-l{display:block}th,td{padding:10px 6px}.card{padding:17px;border-radius:20px}
   .q{grid-template-columns:minmax(0,1fr);padding:14px 14px 14px 18px}.q__n{display:none}.q__last{grid-column:1/-1}.q__side{justify-content:flex-start;text-align:left;max-width:none;margin-top:6px}.q__side small{flex-basis:auto}
   .chips--scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding:0 16px 2px}.chips--scroll::-webkit-scrollbar{display:none}.chips--scroll a{flex:none}.b{max-width:94%}
   .pipe{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 18px;padding:2px 16px 6px;scrollbar-width:none}.pipe::-webkit-scrollbar{display:none}.st{flex:0 0 42%;scroll-snap-align:start}

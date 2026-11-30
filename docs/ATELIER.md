@@ -24,6 +24,7 @@ lui-même, aucune page indexée.
 | **Rendez-vous** | **Nouveau RDV** (un client au téléphone, voir plus bas), les liens de paiement envoyés, les RDV réservés : à venir (lus dans l'agenda, à l'heure où ils y sont), retirés de l'agenda (penser au remboursement Stripe), passés |
 | **Clients** | Le fichier clients : recherche (nom, téléphone, e-mail, véhicule, immatriculation), fiche de chaque client (coordonnées, véhicules, notes, RDV, demandes de devis, code de parrainage), ajout à la main, suppression, **export pour Excel** |
 | **Codes et promos** | Le **bandeau** du site, les **codes promo**, le **parrainage** |
+| **Campagnes e-mail** | Une offre à tout le fichier client : message, carte cadeau à leur nom, essai, lancement, suivi de l'envoi (voir plus bas) |
 | **Cartes & Premium** | Les **cartes cadeaux** (solde, envoi, débiter, créer), les **membres SOLAR CAR Premium** (niveaux, cadeaux à remettre, ajouter), **écrire aux membres** (docs/CARTES.md) |
 | **Statistiques** | La page de statistiques détaillée (docs/STATISTIQUES.md) |
 | **Fiche Google** | Le robot qui publie une photo chaque mardi (docs/FICHE-GOOGLE-AUTO.md) |
@@ -346,6 +347,51 @@ première ligne (les autres « Sans durée »), la remise. Durées jusqu'à 80 h
 - **Acompte déjà reçu** (paiement) : le montant (plusieurs acomptes : le total) et le moyen (CB au
   TPE, virement, espèces, chèque), inscrits au livre des recettes avec ce moyen.
 - **Enregistrer sans envoyer** : le RDV dans l'agenda, rien au client.
+
+## Campagnes e-mail (30 novembre 2026)
+
+Onglet « Campagnes e-mail » (`/atelier/campagnes`, aussi dans « Plus d'outils ») : une offre
+envoyée à tout le fichier client, chaque e-mail à une seule personne.
+
+- **Noël 2026 est déjà prêt en brouillon** (content/campaigns.js) : −15 % avec le code **NOEL**
+  (réservations et devis jusqu'au 25 décembre) et **en plus une carte cadeau de 20 € au nom de
+  chaque client**, finition Noël, cumulable avec le code, valable jusqu'au 28 février 2027 (à changer
+  dans la page). Rien ne part tout seul.
+- **Le message** : objet, titre, texte avant la carte, fin du message ; `{prénom}` devient le
+  prénom du client (« JEAN » s'écrit « Jean ») ; `**entre deux étoiles**` en gras. L'e-mail
+  porte la carte cadeau dessinée à son nom, « Réserver en ligne » (le code et la carte déjà
+  appliqués sur la page de réservation), « Demander un devis » (avec le code), « Voir ma carte en
+  3D », les conditions, et le lien « Ne plus recevoir nos offres ». « Voir l'e-mail » montre
+  l'e-mail exact, rien n'est envoyé.
+- **Les destinataires** : les **clients** (un RDV, un devis validé, ou marqués client / fichier
+  importé) avec un e-mail, chaque adresse une fois. **Jamais les prospects** (seulement une
+  demande de devis) : la CNIL demande leur accord avant une offre par e-mail. Ni ceux qui ont cliqué
+  « Ne plus recevoir nos offres », ni les pros (sauf case cochée). « Voir la liste » : chaque
+  client, avec « Retirer » / « Remettre ».
+- **Essai puis lancement** : « M'envoyer un essai » envoie l'e-mail à l'atelier (« Bonjour
+  Nicolas », carte d'exemple). Obligatoire avant le lancement, et de nouveau après chaque
+  modification du message. Puis la case « J'ai relu l'essai » et « Lancer la campagne ».
+- **L'envoi, tout seul** : toutes les 10 minutes de 9 h à 19 h (heure de Paris), quelques
+  e-mails à la fois (environ 1/30 du nombre par jour), jamais plus que « E-mails par jour » (60
+  par défaut). Avec Resend gratuit (100 e-mails par jour au total, devis et confirmations
+  compris), rester à 60 ; avec un forfait payant, monter. Pas de copie de chaque e-mail à
+  l'atelier. La carte cadeau de chaque client est créée au moment où son e-mail part (une seule
+  par client, même si un envoi est retenté).
+- **Contre les spams** : un e-mail par personne, depuis reservation@solarcar37.fr, une version
+  texte en plus du HTML, « Répondre » vers l'atelier, l'en-tête List-Unsubscribe (désinscription
+  en un clic dans Gmail et Apple Mail), un rythme lent et en journée.
+- **Suivi** : envoyés, à venir (et la date de fin estimée), cartes utilisées (et le montant),
+  désinscriptions, les derniers envois. « Mettre en pause », « Reprendre », « Arrêter » (ce qui
+  n'est pas parti est annulé), « Renvoyer les erreurs ». Si Resend refuse 3 lots de suite (souvent
+  la limite de 100 par jour), la campagne se met en pause toute seule et une notification arrive.
+  Une notification aussi quand elle est terminée.
+- **Désinscription** : le lien de l'e-mail ouvre une page qui demande de confirmer (un logiciel
+  qui ouvre les liens pour les vérifier ne désinscrit personne) ; « Finalement, je veux les
+  recevoir » pour revenir. Sur la fiche du client : « Campagnes e-mail : reçoit les offres /
+  désinscrit le … » avec « ne plus envoyer » / « réinscrire ».
+- Les cartes des campagnes ne comptent pas dans « cartes cadeaux vendues » (page Cartes &
+  Premium) : elles se suivent sur la page de leur campagne. Elles se règlent comme les autres (en
+  ligne à l'étape du paiement, à l'atelier depuis la page du RDV).
 
 ## Suivi J+7 : nouvelles, bon d'achat et avis Google (27 novembre 2026)
 

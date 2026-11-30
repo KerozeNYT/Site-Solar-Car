@@ -22,7 +22,7 @@ Google n'a pas donné son accord (quota 0).
   contiennent) ; pas de prix ; pas de promesse non vérifiable.
 - Feux arrière fumés : ne jamais écrire « homologué » ni « conforme ».
 - Fin de texte : « Devis gratuit sur solarcar37.fr » puis « 📍 Vouvray, à quelques minutes de Tours ».
-- Décembre 2026 (publications 1 à 7) : ligne en plus « 🎄 Jusqu'au 24 décembre : −15 % sur toutes nos
+- Décembre 2026 (publications 1 à 7) : ligne en plus « 🎄 Jusqu'au 25 décembre : −15 % sur toutes nos
   prestations avec le code NOEL. » (même offre que sur Instagram et TikTok).
 - Type Metricool : `gmbData.type = "publication"` (texte + photo, visible dans les actualités de la
   fiche).

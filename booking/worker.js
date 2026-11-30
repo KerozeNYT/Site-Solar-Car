@@ -55,7 +55,8 @@ import { bookingRules as R, quote, amountDue, depositName, formatDuration, howHe
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
-import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder } from './mail.js';
+import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch } from './mail.js';
+import { campaignRules as CR } from '../content/campaigns.js';
 import { giftCard as G, premium as P, giftAmount, giftTime, giftTimeText } from '../content/offers.js';
 import { record, hitFromPage, heardRows } from './stats.js';
 import { statsPage } from './stats-page.js';
@@ -1621,6 +1622,76 @@ async function premiumLink(req, env, now) {
   return json({ ok: true }, 200, h);
 }
 
+/**
+ * The e-mails of the campaign going on (booking/store.js campaign/next, content/campaigns.js):
+ * every 10 minutes from 9:05 to 18:55 (Paris), a few at a time within its ceiling of the day, in
+ * one request to Resend. A batch Resend refuses goes back in the queue; after 3 refusals in a row
+ * the campaign pauses itself and the workshop is told (a notification).
+ */
+export async function campaignTick(env, now = Date.now(), { force = false, max = 0 } = {}) {
+  if (!env.ATELIER || !env.RESEND_API_KEY) return { skipped: 'config' };
+  const [h, m] = utcToZoned(now, R.timeZone).time.split(':').map(Number);
+  if (!force && (h < CR.from || h >= CR.to || m % CR.everyMinutes !== 5)) return { skipped: 'heure' };
+  const r = await db(env, 'campaign/next', { now, max: max || undefined });
+  const c = r.campaign;
+  if (r.finished) {
+    await notify(env, { title: 'Campagne terminée', body: `${c.name} : ${r.counts.envoye} e-mail${r.counts.envoye > 1 ? 's' : ''} envoyé${r.counts.envoye > 1 ? 's' : ''}${r.counts.erreur ? `, ${r.counts.erreur} en erreur` : ''}.`, url: `/atelier/campagnes/${c.id}`, tag: `campagne-${c.id}` }, now);
+    return { finished: c.id, counts: r.counts };
+  }
+  if (!r.items?.length) return { idle: true, capped: !!r.capped };
+  const ids = (list) => list.map((i) => r.items[i].clientId);
+  try {
+    const out = await sendCampaignBatch(env, r.items.map((x) => campaignMail(env, c, x)));
+    await db(env, 'campaign/sent', { id: c.id, now, ok: ids(out.ok), failed: out.failed.map((f) => ({ clientId: r.items[f.index].clientId, error: f.error })) });
+    return { campaign: c.id, sent: out.ok.length, failed: out.failed.length };
+  } catch (err) {
+    const part = err.partial || { ok: [], failed: [] };
+    const done = new Set([...part.ok, ...part.failed.map((f) => f.index)]);
+    const s = await db(env, 'campaign/sent', {
+      id: c.id,
+      now,
+      ok: ids(part.ok),
+      failed: part.failed.map((f) => ({ clientId: r.items[f.index].clientId, error: f.error })),
+      back: r.items.filter((x, i) => !done.has(i)).map((x) => x.clientId),
+      error: String(err.message || err).slice(0, 300),
+    });
+    if (s.paused) await notify(env, { title: 'Campagne en pause', body: `${c.name} : le service d’e-mails refuse les envois (${String(err.message || '').slice(0, 80)}). Ouvrez la campagne pour reprendre.`, url: `/atelier/campagnes/${c.id}`, tag: `campagne-${c.id}` }, now);
+    return { campaign: c.id, error: String(err.message || err).slice(0, 200), sent: part.ok.length };
+  }
+}
+
+/**
+ * /api/desinscription?c=&t=: a client's link to stop the offers of the campaigns. GET: a page that
+ * asks (a link opened by a mail scanner never unsubscribes anyone); POST: done, from that page or
+ * in one click from Gmail or Apple Mail (List-Unsubscribe-Post). ?on=1: the offers wanted again.
+ */
+async function campaignNews(req, env, url, now) {
+  const c = url.searchParams.get('c') || '';
+  const t = url.searchParams.get('t') || '';
+  const form = req.method === 'POST' ? await req.formData().catch(() => null) : null;
+  const on = (form?.get('on') ?? url.searchParams.get('on')) === '1';
+  const shell = (title, text, extra = '', status = 200) =>
+    new Response(
+      `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title.replace(/[<>&"]/g, '')} — ${B.name}</title><body style="margin:0;background:#07080a;color:#f3f0ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px"><main style="max-width:480px;text-align:center"><p style="margin:0;color:#e3c27a;font-size:12px;letter-spacing:.28em;font-weight:700">${B.name.toUpperCase()}</p><h1 style="font-size:24px;margin:12px 0">${title.replace(/[<>&"]/g, '')}</h1><p style="color:#c7c3ba;line-height:1.55;margin:0 0 22px">${text.replace(/[<>&"]/g, '')}</p>${extra}<a href="${siteOf(env)}" style="display:inline-block;color:#e3c27a;text-decoration:none;padding:12px 4px">Retour au site</a></main></body></html>`,
+      { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }
+    );
+  const action = `${url.pathname}?${new URLSearchParams({ c, t })}`.replace(/&/g, '&amp;');
+  const button = (label, value) => `<form method="post" action="${action}" style="margin:0 0 14px"><input type="hidden" name="on" value="${value}"><button style="background:#e3c27a;color:#0a0a0b;font-weight:700;border:0;padding:12px 20px;border-radius:999px;font-size:15px;cursor:pointer">${label}</button></form>`;
+  if (!env.ATELIER) return shell('Indisponible', 'Réessayez dans un instant.', '', 503);
+  if (req.method !== 'POST') {
+    return on
+      ? shell('Recevoir de nouveau nos offres ?', `Vous recevrez de nouveau, de temps en temps, les offres de ${B.name} réservées à nos clients.`, button('Oui, je veux les recevoir', '1'))
+      : shell('Ne plus recevoir nos offres ?', `Vous ne recevrez plus les offres de ${B.name} par e-mail. Vos rendez-vous, devis et cartes cadeaux restent bien sûr valables, et leurs e-mails continueront d’arriver.`, button('Me désinscrire', '0'));
+  }
+  const r = await db(env, 'client/news', { id: c, token: t, off: !on, now });
+  // the one-click of a mail client: an answer without a page
+  if (!form?.has('on')) return new Response(null, { status: r.ok ? 200 : 400 });
+  if (!r.ok) return shell('Lien non valable', r.error, '', 400);
+  return on
+    ? shell('C’est noté', 'Vous recevrez de nouveau nos offres. Merci pour votre fidélité !')
+    : shell('Désinscription faite', 'C’est noté : vous ne recevrez plus nos offres par e-mail.', `<p style="margin:0 0 6px"><a href="${action}&amp;on=1" style="color:#e3c27a">Finalement, je veux les recevoir</a></p>`);
+}
+
 /** GET (or POST, one-click unsubscribe) /api/premium/offres?n=&t=&off=1|on=1: the members' offers by
  *  e-mail, off or back on; a short page in the site's look */
 async function premiumNews(req, env, url, now) {
@@ -1715,6 +1786,8 @@ export default {
       ctx.waitUntil(calendarSync(env, t).then((r) => (r.put || r.removed) && console.log('[agenda] minute', JSON.stringify(r))).catch((err) => console.error('[agenda] minute', err.message)));
       // the gift cards whose day and time have come (the time chosen by the buyer, to the minute)
       ctx.waitUntil(sendDueGifts(env, t).then((r) => r.gifts && console.log('[mail] gifts', JSON.stringify(r))).catch((err) => console.error('[mail] gifts', err)));
+      // the campaign going on: a few e-mails every 10 minutes in the daytime (content/campaigns.js)
+      ctx.waitUntil(campaignTick(env, t).then((r) => (r.sent || r.failed || r.finished || r.error) && console.log('[campagne]', JSON.stringify(r))).catch((err) => console.error('[campagne]', err)));
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
       return;
     }
@@ -1780,6 +1853,7 @@ export default {
       if (req.method === 'POST' && url.pathname === '/api/premium/lien') return await premiumLink(req, env, now);
       if (req.method === 'POST' && url.pathname === '/api/premium/connexion') return await premiumSignIn(req, env, now);
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/api/premium/offres') return await premiumNews(req, env, url, now);
+      if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/api/desinscription') return await campaignNews(req, env, url, now);
       // the client accepts a quote (www.solarcar37.fr/devis/): what it is, then « J'accepte »
       if (url.pathname === '/api/devis' && req.method === 'GET') return await quotePublic(req, env, url, now);
       // the quote as a PDF, from its page (« Télécharger », « Imprimer »)

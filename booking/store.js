@@ -27,10 +27,11 @@ import { CAL_BACK, CAL_AHEAD } from './calendar-span.js';
 import { flagsOf, mover, reopen, give, receive } from './move.js';
 import { bookingRules as R, referralCode, howHeardText, CANALS, quoteDeposit } from '../content/booking.js';
 import { promoSeeds, bannerSeeds } from '../content/promos.js';
+import { campaignSeeds, blankCampaign, campaignRules as CR } from '../content/campaigns.js';
 import { business as B, services as SERVICES } from '../content/site.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
 import { giftCard as G, premium as P, tierOf, nextTier, isGiftCode, isPremiumCode, GIFT_PREFIX, PREMIUM_PREFIX, giftTime } from '../content/offers.js';
-import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject, slotText } from './mail.js';
+import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject, slotText, niceName } from './mail.js';
 import { parseMail, freshText, htmlToText, bytesOf } from './mime.js';
 import { readTable } from './xlsx.js';
 import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './client-import.js';
@@ -206,6 +207,9 @@ export const redeemReferral = (env, code, { by, ref, where }, now = Date.now()) 
 export const publicBanner = (env, now = Date.now()) => db(env, 'banner/public', { now });
 
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+/** a text of several paragraphs: its line breaks kept */
+const longText = (v, n) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').trim().slice(0, n);
+const EMAIL_OK = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/;
 
 /** bytes → base64 (native when the runtime has it) */
 function toBase64(u8) {
@@ -534,6 +538,15 @@ export class Atelier {
       // the files imported before: clients, all of them (22 November 2026)
       x("UPDATE clients SET client_since = created WHERE origin = 'import fichier'");
     }
+    // the e-mail campaigns (30 November 2026, content/campaigns.js): the campaign, then one row for
+    // each client it goes to (attente → envoi → envoye | erreur | desinscrit | annule)
+    x(`CREATE TABLE IF NOT EXISTS campaigns (id INTEGER PRIMARY KEY AUTOINCREMENT, seed TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', outro TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '', gift REAL NOT NULL DEFAULT 0, look TEXT NOT NULL DEFAULT 'or', gift_until INTEGER NOT NULL DEFAULT 0, pros INTEGER NOT NULL DEFAULT 0, excluded TEXT NOT NULL DEFAULT '[]', per_day INTEGER NOT NULL DEFAULT 60, status TEXT NOT NULL DEFAULT 'brouillon', fails INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT '', tested INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, launched INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0)`);
+    x(`CREATE TABLE IF NOT EXISTS campaign_sends (campaign INTEGER NOT NULL, client_id INTEGER NOT NULL, email TEXT NOT NULL, first TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'attente', gift TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', PRIMARY KEY (campaign, client_id))`);
+    x('CREATE INDEX IF NOT EXISTS campaign_sends_status ON campaign_sends (campaign, status)');
+    // a client who asked to stop the offers (the link of a campaign, or the workshop): the day, else
+    // 0; mail_token: the key of that link (made with the first campaign e-mail)
+    if (!ccols.has('news_off')) x('ALTER TABLE clients ADD COLUMN news_off INTEGER NOT NULL DEFAULT 0');
+    if (!ccols.has('mail_token')) x("ALTER TABLE clients ADD COLUMN mail_token TEXT NOT NULL DEFAULT ''");
     // the photos of an appointment: before (the check-in) and after
     x('CREATE TABLE IF NOT EXISTS rdv_files (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL DEFAULT \'avant\', name TEXT NOT NULL DEFAULT \'\', type TEXT NOT NULL DEFAULT \'\', size INTEGER NOT NULL DEFAULT 0, data BLOB, at INTEGER NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS rdv_files_session ON rdv_files (session)');
@@ -688,6 +701,12 @@ export class Atelier {
 
   /** the promotions of content/promos.js, written once each (then managed from /atelier) */
   seed(now) {
+    // the campaigns written in advance (content/campaigns.js): once each, as a draft
+    for (const c of campaignSeeds) {
+      if (this.setting(`seeded:campaign:${c.id}`)) continue;
+      this.saveCampaign(0, { ...c, giftUntil: c.giftUntil ? dayEnd(c.giftUntil) : 0 }, now, c.id);
+      this.set(`seeded:campaign:${c.id}`, now);
+    }
     for (const p of promoSeeds) {
       // a campaign changed in content/promos.js (`rev` raised): written once more over the database
       const rev = Number(p.rev) || 1;
@@ -719,6 +738,72 @@ export class Atelier {
       this.set(`seeded:banner:${x.id}`, now);
       this.set(`seeded:banner:${x.id}:rev`, rev);
     }
+  }
+
+  // ---------------------------------------------------------------- e-mail campaigns
+  /** a campaign written or changed (the space, a seed of content/campaigns.js): its id */
+  saveCampaign(id, c, now, seed = '') {
+    const look = G.looks.some((l) => l.id === c.look) ? c.look : 'or';
+    const vals = [
+      clip(c.name, 80) || 'Campagne',
+      clip(c.subject, 150),
+      clip(c.title, 90),
+      longText(c.text, 5000),
+      longText(c.outro, 2000),
+      referralCode(c.code || '').slice(0, 20),
+      Math.max(0, Math.min(G.max, round2(c.gift))),
+      look,
+      Number(c.giftUntil) || 0,
+      c.pros ? 1 : 0,
+      Math.max(1, Math.min(CR.perDayMax, Math.round(Number(c.perDay) || 60))),
+    ];
+    if (id) {
+      this.run('UPDATE campaigns SET name = ?, subject = ?, title = ?, text = ?, outro = ?, code = ?, gift = ?, look = ?, gift_until = ?, pros = ?, per_day = ? WHERE id = ?', ...vals, id);
+      return id;
+    }
+    this.run('INSERT INTO campaigns (name, subject, title, text, outro, code, gift, look, gift_until, pros, per_day, seed, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...vals, seed, now);
+    return this.one('SELECT last_insert_rowid() AS id').id;
+  }
+  /**
+   * Who a campaign goes to: the clients (CONFIRMED) with a valid e-mail who did not stop the offers,
+   * each address once, the professionals only when asked; never a prospect (CNIL: an offer by
+   * e-mail to someone who is not a client needs their consent). `rows`: each of them, the ones the
+   * workshop took off marked `excluded`; and how many were left aside, and why.
+   */
+  campaignAudience(c) {
+    const off = new Set(jsonList(c.excluded).map(Number));
+    const n = { prospects: 0, off: 0, pros: 0, doubles: 0, invalid: 0, excluded: 0 };
+    const seen = new Set();
+    const rows = [];
+    for (const r of this.all(`SELECT c.id, c.first, c.last, lower(trim(c.email)) AS email, c.ctype, c.company, c.news_off, ${CONFIRMED} AS confirmed FROM clients c WHERE trim(c.email) <> '' ORDER BY c.last_seen DESC`)) {
+      if (!EMAIL_OK.test(r.email)) n.invalid++;
+      else if (r.confirmed == null) n.prospects++;
+      else if (r.news_off) n.off++;
+      else if (r.ctype === 'pro' && !c.pros) n.pros++;
+      else if (seen.has(r.email)) n.doubles++;
+      else {
+        seen.add(r.email);
+        const excluded = off.has(r.id);
+        if (excluded) n.excluded++;
+        rows.push({ id: r.id, first: r.first, last: r.last, email: r.email, company: r.company, pro: r.ctype === 'pro', excluded });
+      }
+    }
+    const noEmail = this.one(`SELECT COUNT(*) AS n FROM clients c WHERE trim(c.email) = '' AND ${CONFIRMED} IS NOT NULL`).n;
+    return { rows, count: rows.length - n.excluded, noEmail, ...n };
+  }
+  /** the campaign with the promotion of its code ({ percent, amount, starts, expires, active } or null) */
+  withPromo(c) {
+    return c ? { ...c, promo: c.code ? this.one('SELECT percent, amount, starts, expires, active FROM promos WHERE code = ?', c.code) || null : null } : c;
+  }
+  /** a campaign's rows by state: { attente, envoi, envoye, erreur, desinscrit, annule, total } */
+  campaignCounts(id) {
+    const n = { attente: 0, envoi: 0, envoye: 0, erreur: 0, desinscrit: 0, annule: 0 };
+    for (const r of this.all('SELECT status, COUNT(*) AS n FROM campaign_sends WHERE campaign = ? GROUP BY status', id)) n[r.status] = r.n;
+    return { ...n, total: Object.values(n).reduce((a, x) => a + x, 0) };
+  }
+  /** the campaign e-mails gone today (Paris), every campaign together: the daily ceiling */
+  campaignToday(now) {
+    return this.one("SELECT COUNT(*) AS n FROM campaign_sends WHERE status IN ('envoye', 'envoi') AND at >= ?", dayStart(utcToZoned(now, R.timeZone).date)).n;
   }
 
   // ---------------------------------------------------------------- codes
@@ -1670,6 +1755,176 @@ export class Atelier {
 
   route(path, b, now) {
     switch (path) {
+      // ------------------------------------------------ e-mail campaigns (content/campaigns.js)
+      case 'campaigns/list':
+        return { campaigns: this.all('SELECT * FROM campaigns ORDER BY created DESC LIMIT 50').map((c) => ({ ...c, counts: this.campaignCounts(c.id) })), today: this.campaignToday(now) };
+      case 'campaign/get': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c) return { campaign: null };
+        const gifts = this.one('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN balance < amount - 0.001 THEN 1 ELSE 0 END), 0) AS used, COALESCE(SUM(amount - balance), 0) AS spent FROM gifts WHERE session LIKE ?', `campagne-${c.id}-%`);
+        return {
+          campaign: this.withPromo(c),
+          counts: this.campaignCounts(c.id),
+          audience: c.status === 'brouillon' ? this.campaignAudience(c) : null,
+          gifts: { n: gifts.n, used: gifts.used, spent: round2(gifts.spent) },
+          off: c.launched ? this.one('SELECT COUNT(*) AS n FROM campaign_sends s JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND k.news_off >= ?', c.id, c.launched).n : 0,
+          recent: this.all("SELECT s.client_id, s.email, s.first, s.last, s.status, s.gift, s.at, s.error, g.balance, g.amount AS gift_amount FROM campaign_sends s LEFT JOIN gifts g ON g.code = s.gift AND s.gift <> '' WHERE s.campaign = ? AND s.status NOT IN ('attente') ORDER BY s.at DESC LIMIT ?", c.id, Math.min(500, Number(b.limit) || 40)),
+          today: this.campaignToday(now),
+        };
+      }
+      case 'campaign/create':
+        return { ok: true, id: this.saveCampaign(0, blankCampaign, now) };
+      case 'campaign/save': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c) return { ok: false, error: 'Campagne introuvable.' };
+        if (c.status === 'terminee' || c.status === 'arretee') return { ok: false, error: 'Cette campagne est terminée : elle ne se modifie plus.' };
+        const v = b.fields || {};
+        if (!clip(v.subject, 150)) return { ok: false, error: 'L’objet de l’e-mail est vide.' };
+        if (!longText(v.text, 5000)) return { ok: false, error: 'Le message est vide.' };
+        const code = referralCode(v.code || '');
+        if (code && !this.one('SELECT code FROM promos WHERE code = ?', code)) return { ok: false, error: `Le code ${code} n’existe pas : créez-le d’abord dans « Codes et promos », ou laissez la case vide.` };
+        const gift = round2(v.gift);
+        if (gift && (gift < 5 || gift > G.max)) return { ok: false, error: `Montant de la carte cadeau : entre 5 et ${G.max} €, ou 0 pour aucune carte.` };
+        const until = /^\d{4}-\d{2}-\d{2}$/.test(String(v.giftUntilDate || '')) ? dayEnd(v.giftUntilDate) : Number(v.giftUntil) || 0;
+        if (gift && until <= now) return { ok: false, error: 'Choisissez jusqu’à quand la carte cadeau est valable (une date à venir).' };
+        // what the test e-mail showed has changed: a new test before the launch
+        const next = { subject: clip(v.subject, 150), title: clip(v.title, 90), text: longText(v.text, 5000), outro: longText(v.outro, 2000), code, gift, look: G.looks.some((l) => l.id === v.look) ? v.look : 'or' };
+        const changed = Object.keys(next).some((k) => String(next[k]) !== String(c[k]));
+        this.saveCampaign(c.id, { ...v, code, gift, giftUntil: until }, now);
+        if (changed && c.status === 'brouillon') this.run('UPDATE campaigns SET tested = 0 WHERE id = ?', c.id);
+        return { ok: true, retest: changed && c.status === 'brouillon' && c.tested > 0 };
+      }
+      case 'campaign/tested':
+        this.run('UPDATE campaigns SET tested = ? WHERE id = ?', now, Number(b.id) || 0);
+        return { ok: true };
+      // a client taken off this campaign (or put back): before its launch, or while it is going
+      case 'campaign/exclude': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c) return { ok: false, error: 'Campagne introuvable.' };
+        const id = Number(b.clientId) || 0;
+        const list = new Set(jsonList(c.excluded).map(Number));
+        if (b.on) list.add(id);
+        else list.delete(id);
+        this.run('UPDATE campaigns SET excluded = ? WHERE id = ?', JSON.stringify([...list]), c.id);
+        this.run(`UPDATE campaign_sends SET status = ? WHERE campaign = ? AND client_id = ? AND status = ?`, b.on ? 'annule' : 'attente', c.id, id, b.on ? 'attente' : 'annule');
+        return { ok: true };
+      }
+      case 'campaign/launch': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c) return { ok: false, error: 'Campagne introuvable.' };
+        if (c.status !== 'brouillon') return { ok: false, error: 'Cette campagne est déjà lancée.' };
+        if (!c.tested) return { ok: false, error: 'Envoyez-vous d’abord un essai (après la dernière modification), pour voir l’e-mail tel que vos clients le recevront.' };
+        if (c.gift > 0 && c.gift_until <= now) return { ok: false, error: 'La date de validité de la carte cadeau est passée : changez-la.' };
+        const rows = this.campaignAudience(c).rows.filter((r) => !r.excluded);
+        if (!rows.length) return { ok: false, error: 'Personne à qui envoyer cette campagne.' };
+        for (const r of rows) this.run('INSERT OR IGNORE INTO campaign_sends (campaign, client_id, email, first, last) VALUES (?, ?, ?, ?, ?)', c.id, r.id, r.email, r.first, r.last);
+        this.run("UPDATE campaigns SET status = 'en cours', launched = ?, fails = 0, last_error = '' WHERE id = ?", now, c.id);
+        return { ok: true, n: rows.length };
+      }
+      // paused, going again, or stopped for good (what was not sent is cancelled)
+      case 'campaign/state': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c) return { ok: false, error: 'Campagne introuvable.' };
+        const to = String(b.status || '');
+        if (to === 'pause' && c.status === 'en cours') this.run("UPDATE campaigns SET status = 'pause' WHERE id = ?", c.id);
+        else if (to === 'en cours' && c.status === 'pause') this.run("UPDATE campaigns SET status = 'en cours', fails = 0, last_error = '' WHERE id = ?", c.id);
+        else if (to === 'arretee' && (c.status === 'en cours' || c.status === 'pause')) {
+          this.run("UPDATE campaign_sends SET status = 'annule' WHERE campaign = ? AND status = 'attente'", c.id);
+          this.run("UPDATE campaigns SET status = 'arretee', done = ? WHERE id = ?", now, c.id);
+        } else return { ok: false, error: 'Impossible depuis l’état actuel de la campagne.' };
+        return { ok: true };
+      }
+      // the e-mails that failed, sent again with the next batches
+      case 'campaign/retry': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c) return { ok: false, error: 'Campagne introuvable.' };
+        const n = this.one("SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND status = 'erreur'", c.id).n;
+        this.run("UPDATE campaign_sends SET status = 'attente', error = '' WHERE campaign = ? AND status = 'erreur'", c.id);
+        if (c.status === 'terminee') this.run("UPDATE campaigns SET status = 'en cours', done = 0, fails = 0, last_error = '' WHERE id = ?", c.id);
+        return { ok: true, n };
+      }
+      case 'campaign/delete': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c || c.status !== 'brouillon') return { ok: false, error: 'Seul un brouillon se supprime.' };
+        this.run('DELETE FROM campaigns WHERE id = ?', c.id);
+        return { ok: true };
+      }
+      /**
+       * The next e-mails of the campaign going on (booking/worker.js, campaignTick): at most `max`,
+       * within its ceiling of the day; each client's link key made, and its gift card (in its name,
+       * once: the same card if the batch is tried again). The rows go « envoi » until
+       * campaign/sent says how it went; a row left « envoi » 30 minutes (the job cut short) is said
+       * « erreur » (to check: the e-mail may have left), never sent twice by itself.
+       */
+      case 'campaign/next': {
+        this.run("UPDATE campaign_sends SET status = 'erreur', error = 'Envoi non confirmé (à vérifier avant de renvoyer)' WHERE status = 'envoi' AND at < ?", now - 30 * 60000);
+        const c = this.one("SELECT * FROM campaigns WHERE status = 'en cours' ORDER BY launched LIMIT 1");
+        if (!c) return { items: [] };
+        const room = Math.max(0, c.per_day - this.campaignToday(now));
+        // (a batch every 10 minutes from 9 to 19 h: about a thirtieth of the day's ceiling each time)
+        const max = Math.min(Number(b.max) || Math.min(40, Math.max(2, Math.ceil(c.per_day / 30))), room);
+        const items = [];
+        if (max > 0) {
+          for (const s of this.all("SELECT s.client_id, s.email, s.first, s.last, k.id AS kid, k.first AS kfirst, k.last AS klast, k.news_off, k.mail_token FROM campaign_sends s LEFT JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.status = 'attente' ORDER BY s.rowid LIMIT ?", c.id, max * 3)) {
+            if (items.length >= max) break;
+            const mark = (status, extra = '') => this.run('UPDATE campaign_sends SET status = ?, error = ?, at = ? WHERE campaign = ? AND client_id = ?', status, extra, now, c.id, s.client_id);
+            if (!s.kid) {
+              mark('annule', 'Client supprimé');
+              continue;
+            }
+            if (s.news_off) {
+              mark('desinscrit');
+              continue;
+            }
+            let token = s.mail_token;
+            if (!token) {
+              token = hex(16);
+              this.run('UPDATE clients SET mail_token = ? WHERE id = ?', token, s.client_id);
+            }
+            const first = s.kfirst || s.first;
+            const last = s.klast || s.last;
+            let gift = null;
+            if (c.gift > 0) {
+              const g = this.route('gift/create', { session: `campagne-${c.id}-${s.client_id}`, amount: c.gift, paid: 0, look: c.look, toName: [niceName(first), niceName(last)].filter(Boolean).join(' '), delivery: 'moi', clientId: s.client_id, source: 'campagne', note: c.name, expires: c.gift_until, live: true }, now);
+              if (!g.ok) {
+                mark('erreur', g.error || 'Carte cadeau non créée');
+                continue;
+              }
+              gift = { ...g.row, viewUrl: g.card.viewUrl };
+            }
+            this.run("UPDATE campaign_sends SET status = 'envoi', gift = ?, error = '', at = ? WHERE campaign = ? AND client_id = ?", gift?.code || '', now, c.id, s.client_id);
+            items.push({ clientId: s.client_id, email: s.email, first, last, token, gift });
+          }
+        }
+        if (!items.length && !this.one("SELECT 1 AS x FROM campaign_sends WHERE campaign = ? AND status IN ('attente', 'envoi') LIMIT 1", c.id)) {
+          this.run("UPDATE campaigns SET status = 'terminee', done = ? WHERE id = ?", now, c.id);
+          return { campaign: c, items: [], finished: true, counts: this.campaignCounts(c.id) };
+        }
+        return { campaign: this.withPromo(c), items, capped: max <= 0 };
+      }
+      // how a batch went: sent, failed (each its reason), or put back (Resend said no to the whole
+      // batch: tried again later; after 3 batches refused in a row, the campaign pauses itself)
+      case 'campaign/sent': {
+        const id = Number(b.id) || 0;
+        for (const cid of b.ok || []) this.run("UPDATE campaign_sends SET status = 'envoye', error = '', at = ? WHERE campaign = ? AND client_id = ? AND status = 'envoi'", now, id, Number(cid));
+        for (const f of b.failed || []) this.run("UPDATE campaign_sends SET status = 'erreur', error = ?, at = ? WHERE campaign = ? AND client_id = ? AND status = 'envoi'", clip(f.error, 200), now, id, Number(f.clientId));
+        for (const cid of b.back || []) this.run("UPDATE campaign_sends SET status = 'attente' WHERE campaign = ? AND client_id = ? AND status = 'envoi'", id, Number(cid));
+        let paused = false;
+        if (b.error) {
+          const c = this.one('SELECT fails FROM campaigns WHERE id = ?', id);
+          paused = (c?.fails || 0) + 1 >= 3;
+          this.run(`UPDATE campaigns SET fails = fails + 1, last_error = ?${paused ? ", status = 'pause'" : ''} WHERE id = ?`, clip(b.error, 300), id);
+        } else this.run("UPDATE campaigns SET fails = 0, last_error = '' WHERE id = ?", id);
+        return { ok: true, paused };
+      }
+      // the offers stopped (the link of an e-mail: its key; or the workshop) or wanted again
+      case 'client/news': {
+        const k = this.one('SELECT id, first, mail_token, news_off FROM clients WHERE id = ?', Number(b.id) || 0);
+        if (!k || (!b.workshop && (!k.mail_token || String(b.token || '') !== k.mail_token))) return { ok: false, error: 'Ce lien n’est pas (ou plus) valable.' };
+        this.run('UPDATE clients SET news_off = ? WHERE id = ?', b.off ? k.news_off || now : 0, k.id);
+        return { ok: true, first: k.first, off: !!b.off };
+      }
+
       // ------------------------------------------------ codes
       case 'code/create': {
         const origin = clip(b.origin, 120);
@@ -2870,7 +3125,8 @@ export class Atelier {
         let code = cardCode(GIFT_PREFIX);
         while (this.one('SELECT code FROM gifts WHERE code = ?', code)) code = cardCode(GIFT_PREFIX);
         const buyer = b.buyer || {};
-        const clientId = buyer.email || buyer.phone ? this.upsertClient({ firstName: buyer.firstName, lastName: buyer.lastName, email: buyer.email, phone: buyer.phone }, now, 'carte cadeau') : 0;
+        // (a card of a campaign: its client known, never touched)
+        const clientId = Number(b.clientId) || (buyer.email || buyer.phone ? this.upsertClient({ firstName: buyer.firstName, lastName: buyer.lastName, email: buyer.email, phone: buyer.phone }, now, 'carte cadeau') : 0);
         const look = G.looks.some((l) => l.id === b.look) ? b.look : G.looks[0].id;
         const delivery = b.delivery === 'destinataire' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clip(b.toEmail, 120)) ? 'destinataire' : 'moi';
         const sendOn = delivery === 'destinataire' && /^\d{4}-\d{2}-\d{2}$/.test(String(b.sendOn || '')) ? String(b.sendOn) : '';
@@ -2878,7 +3134,7 @@ export class Atelier {
         this.run(
           'INSERT INTO gifts (code, token, amount, balance, look, to_name, to_email, sender, message, delivery, send_on, send_time, buyer_first, buyer_last, buyer_email, buyer_phone, client_id, session, paid, source, note, live, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           code, hex(12), amount, amount, look, clip(b.toName, 60), delivery === 'destinataire' ? clip(b.toEmail, 120).toLowerCase() : '', clip(b.sender, 80), String(b.message || '').replace(/\r\n?/g, '\n').trim().slice(0, G.messageMax),
-          delivery, sendOn, sendTime, clip(buyer.firstName, 60), clip(buyer.lastName, 60), clip(buyer.email, 120).toLowerCase(), clip(buyer.phone, 30), clientId, session, round2(b.paid ?? amount), clip(b.source, 20) || 'site', clip(b.note, 200), b.live === false ? 0 : 1, now, monthsAfter(now, G.months)
+          delivery, sendOn, sendTime, clip(buyer.firstName, 60), clip(buyer.lastName, 60), clip(buyer.email, 120).toLowerCase(), clip(buyer.phone, 30), clientId, session, round2(b.paid ?? amount), clip(b.source, 20) || 'site', clip(b.note, 200), b.live === false ? 0 : 1, now, Number(b.expires) > now ? Number(b.expires) : monthsAfter(now, G.months)
         );
         const row = this.one('SELECT * FROM gifts WHERE code = ?', code);
         return { ok: true, card: this.publicCard(row, now), row };
@@ -2909,7 +3165,8 @@ export class Atelier {
       case 'gift/use':
         return this.giftUse(b, now);
       case 'gifts/list': {
-        const rows = this.all('SELECT * FROM gifts ORDER BY created DESC LIMIT 500');
+        // (the cards of the campaigns, offered to the whole file, are counted on their campaign's page)
+        const rows = this.all("SELECT * FROM gifts WHERE source <> 'campagne' ORDER BY created DESC LIMIT 500");
         const live = rows.filter((g) => g.live);
         return {
           gifts: rows.map((g) => ({ ...g, available: this.available(g, now), status: g.expires < now ? 'expiree' : g.balance < 0.01 ? 'epuisee' : 'active' })),

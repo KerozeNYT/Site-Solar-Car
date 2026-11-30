@@ -39,7 +39,8 @@ import { bookedEvents, listEvents, insertEvent, getEvent, patchEvent, deleteEven
 import { publishPhoto } from './fiche-google.js';
 import { calEvents } from './calendar-cache.js';
 import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount, instantPayout } from './stripe.js';
-import { rich, sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText, sendCheckIn } from './mail.js';
+import { rich, sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText, sendCheckIn, campaignMail, sendCampaignBatch, niceName } from './mail.js';
+import { campaignRules as CR } from '../content/campaigns.js';
 import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
 import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
@@ -219,6 +220,7 @@ const TABS = [
   ['/atelier/pros', 'Pros', 'briefcase', 'Pros'],
   '',
   ['/atelier/codes', 'Codes et promos', 'tag', 'Promos'],
+  ['/atelier/campagnes', 'Campagnes e-mail', 'mail', 'Campagnes'],
   ['/atelier/premium', 'Cartes & Premium', 'gift', 'Premium'],
   ['/atelier/reseaux', 'Réseaux sociaux', 'video', 'Réseaux'],
   ['/atelier/stats', 'Statistiques', 'chart', 'Stats'],
@@ -228,7 +230,7 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
-const UNDER_PLUS = new Set(['/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set(['/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -753,6 +755,15 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/rencontre') return meetPage(req, env, url, now);
   if (path === '/atelier/ecran' && req.method === 'GET') return screenPage(env, url, now);
   if (path === '/atelier/suivi' && req.method === 'GET') return followPage(env, url, now);
+  if (path === '/atelier/campagnes' && req.method === 'GET') return campaignsPage(env, url, now);
+  if (path === '/atelier/campagnes/nouvelle' && req.method === 'POST') {
+    const r = await db(env, 'campaign/create', { now });
+    return r.ok ? back(`/atelier/campagnes/${r.id}`, { ok: 'Nouvelle campagne créée : écrivez votre message.' }) : back('/atelier/campagnes', { err: r.error });
+  }
+  const cm = path.match(/^\/atelier\/campagnes\/(\d{1,9})(?:\/(enregistrer|essai|lancer|pause|reprendre|arreter|retirer|remettre|erreurs|supprimer|apercu))?$/);
+  if (cm && req.method === 'GET' && !cm[2]) return campaignPage(env, url, Number(cm[1]), now);
+  if (cm && req.method === 'GET' && cm[2] === 'apercu') return campaignPreview(env, Number(cm[1]), now);
+  if (cm && req.method === 'POST' && cm[2] && cm[2] !== 'apercu') return campaignPost(req, env, Number(cm[1]), cm[2], now);
   if (path === '/atelier/agenda' && req.method === 'GET') return agendaPage(env, url, now);
   if (path === '/atelier/recherche' && req.method === 'GET') return searchPage(env, url, now);
   if (path === '/atelier/objectif' && req.method === 'POST') {
@@ -863,7 +874,13 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/clients/import' && req.method === 'GET') return importPage(env, url, now);
   if (path === '/atelier/clients/import' && req.method === 'POST') return importPost(req, env, now);
   if (path === '/atelier/clients' && req.method === 'POST') return clientSave(req, env, now);
-  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis))?$/);
+  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis|offres))?$/);
+  // the offers of the campaigns: stopped or wanted again (said on the phone, at the workshop)
+  if (m && req.method === 'POST' && m[2] === 'offres') {
+    const off = (await req.formData()).get('off') === '1';
+    const r = await db(env, 'client/news', { id: Number(m[1]), off, workshop: true, now });
+    return back(`/atelier/clients/${m[1]}`, r.ok ? { ok: off ? 'Il ne recevra plus les campagnes e-mail.' : 'Il recevra de nouveau les campagnes e-mail.' } : { err: r.error });
+  }
   // a quote written for a client of the file: a request opened for it, then its editor
   if (m && req.method === 'POST' && m[2] === 'devis') {
     const { client: c } = await db(env, 'client/get', { id: Number(m[1]) });
@@ -2448,6 +2465,7 @@ ${group('Argent', [
   tile('/atelier/premium', 'gift', 'Cartes cadeaux et Premium', 'Vendre une carte, nouveau membre, écrire aux membres'),
 ])}
 ${group('Visibilité', [
+  tile('/atelier/campagnes', 'mail', 'Campagnes e-mail', 'Une offre à tout le fichier client, carte cadeau à leur nom'),
   tile('/atelier/reseaux', 'video', 'Réseaux sociaux', 'Calendrier, idées et scripts, Metricool, Drive'),
   tile('/atelier/fiche', 'pin', 'Fiche Google', 'La photo de la semaine, publiée le mardi'),
   tile('/atelier/stats', 'chart', 'Statistiques', 'Visites, demandes, réservations'),
@@ -3145,7 +3163,7 @@ ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
         ? `<form method="post" action="/atelier/clients/${c.id}/statut" class="inline"><input type="hidden" name="client" value="0"><button class="ghost small">Remettre en prospect</button></form>`
         : ''
   }</div>
-<div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div></dl></section>
+<div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div>${c.email ? `<div><dt>Campagnes e-mail</dt><dd>${c.news_off ? `désinscrit le ${esc(dateOf(c.news_off))}` : c.confirmed ? 'reçoit les offres' : 'non (prospect)'} <form method="post" action="/atelier/clients/${c.id}/offres" class="inline"><input type="hidden" name="off" value="${c.news_off ? '0' : '1'}"><button class="ghost small" style="padding:2px 8px">${c.news_off ? 'réinscrire' : 'ne plus envoyer'}</button></form></dd></div>` : ''}</dl></section>
 ${carsCard(c)}<form method="post" action="/atelier/clients/${c.id}/vehicule"><div class="row"><div><label for="v-marque">Marque</label><input id="v-marque" name="marque" required autocomplete="off"></div><div><label for="v-modele">Modèle</label><input id="v-modele" name="modele" autocomplete="off"></div></div><div class="row"><div><label for="v-annee">Année</label><input id="v-annee" name="annee" inputmode="numeric" maxlength="4"></div><div><label for="v-plaque">Immatriculation</label><input id="v-plaque" name="plaque" style="text-transform:uppercase" autocomplete="off"></div></div><button class="small">${ico('plus')} Ajouter ce véhicule</button></form></details></section></div>
 <div class="grid"><section class="card"><h2>Rendez-vous</h2>${bookings}</section><section class="card"><h2>Demandes de devis</h2>${requests}</section></div>
 <details class="card fold" id="modifier"${url.searchParams.get('err') ? ' open' : ''}><summary><h2>${ico('user')} Modifier la fiche</h2></summary>${form.replace('<form class="card" method="post"', '<form method="post"')}</details>
@@ -5311,4 +5329,178 @@ ${legend}<div class="mgrid">${['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'].
   const body = `<div class="dayhead"><a class="btn ghost small" href="/atelier/agenda?date=${addDays(mon, -7)}" aria-label="Semaine précédente">‹</a><div><p class="dim" style="margin:0">Agenda · semaine</p><h1>${esc(dayLabel(mon, { day: 'numeric', month: 'short' }))} – ${esc(dayLabel(sun, { day: 'numeric', month: 'short' }))}</h1></div><a class="btn ghost small" href="/atelier/agenda?date=${addDays(mon, 7)}" aria-label="Semaine suivante">›</a>${mon !== mondayOf(today) ? '<a class="btn small" href="/atelier/agenda">Cette semaine</a>' : ''}<a class="btn ghost small" href="/atelier/agenda?vue=mois&date=${date}">Mois</a></div>
 ${legend}<div class="wscroll"><div class="week2"><div class="whours"><span class="whead"></span><div class="wbody">${hours}</div></div>${cols}</div></div>`;
   return page('Agenda', '/atelier/agenda', body, url, { now, refresh: true });
+}
+
+// ---------------------------------------------------------------- « Campagnes e-mail » (30 November 2026)
+// (content/campaigns.js, booking/store.js campaign/*, booking/mail.js campaignMail, booking/worker.js
+// campaignTick): an offer to the whole client file, each e-mail « Bonjour Prénom », a gift card in
+// its name, its link to stop the offers; written and tested here, launched by the workshop, then
+// sent by itself a few at a time in the daytime
+const CAMP_STATUS = { brouillon: ['Brouillon', 'tag--off'], 'en cours': ['En cours', 'tag--ok'], pause: ['En pause', 'tag--warn'], terminee: ['Terminée', 'tag--gold'], arretee: ['Arrêtée', 'tag--err'] };
+const campTag = (c) => `<span class="tag ${(CAMP_STATUS[c.status] || CAMP_STATUS.brouillon)[1]}">${esc((CAMP_STATUS[c.status] || CAMP_STATUS.brouillon)[0])}</span>`;
+const campHref = (id) => `/atelier/campagnes/${id}`;
+/** the workshop's own addresses: the test e-mail */
+const shopMails = (env) => String(env.ATELIER_EMAILS || env.NOTIFY_TO || B.email || '').split(',').map((x) => x.trim()).filter(Boolean);
+/** a card as it would be made for one client (the preview and the test: never saved) */
+const sampleGift = (env, c, who) => (c.gift > 0 ? { code: 'CADEAU-XXXX-XXXX', amount: c.gift, look: c.look, to_name: who, sender: '', expires: c.gift_until || Date.now(), viewUrl: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/carte-cadeau/` } : null);
+/** how many days the rest takes at its pace: « environ 3 jours (fin vers le 3 déc.) » */
+function campaignPace(left, perDay, today, now) {
+  if (!left) return '';
+  const room = Math.max(0, perDay - today);
+  const days = left <= room ? 1 : 1 + Math.ceil((left - room) / perDay);
+  const end = addDays(paris(now).date, days - 1 + (room ? 0 : 1));
+  return days <= 1 && room ? 'aujourd’hui' : `environ ${days} jour${days > 1 ? 's' : ''} (fin vers le ${dayLabel(end, { day: 'numeric', month: 'long' })})`;
+}
+
+async function campaignsPage(env, url, now) {
+  const { campaigns } = await db(env, 'campaigns/list', { now });
+  const row = (c) => {
+    const n = c.counts;
+    const done = n.envoye + n.erreur + n.desinscrit + n.annule;
+    return `<li><a href="${campHref(c.id)}"><span class="avatar avatar--s" aria-hidden="true">${ico('mail')}</span><span><b>${esc(c.name)}</b> ${campTag(c)}<span class="dim">${esc(
+      c.status === 'brouillon' ? `créée le ${dateOf(c.created)}${c.gift > 0 ? ` · carte cadeau de ${eur(c.gift)}` : ''}${c.code ? ` · code ${c.code}` : ''}` : `${n.envoye} e-mail${n.envoye > 1 ? 's' : ''} envoyé${n.envoye > 1 ? 's' : ''} sur ${n.total}${n.attente ? ` · ${n.attente} à venir` : ''} · lancée le ${dateOf(c.launched)}`
+    )}</span>${c.status !== 'brouillon' && n.total ? `<span class="bar" style="margin-top:8px;max-width:340px"><i style="width:${Math.round((done / n.total) * 100)}%"></i></span>` : ''}</span></a></li>`;
+  };
+  const body = `<h1>Campagnes <em>e-mail</em></h1>
+<p class="lead">Une offre à tout votre fichier client : chaque e-mail commence par « Bonjour Prénom », porte sa carte cadeau à son nom et son lien pour ne plus recevoir les offres. Vous relisez, vous vous envoyez un essai, vous lancez : les e-mails partent ensuite tout seuls, quelques-uns toutes les 10 minutes, de ${CR.from} h à ${CR.to} h. Jamais d’envoi massif d’un coup, pour rester loin des spams.</p>
+<section class="card"><h2>${ico('mail')} Vos campagnes</h2>${campaigns.length ? `<ul class="todo">${campaigns.map(row).join('')}</ul>` : '<p class="empty">Aucune campagne pour l’instant.</p>'}
+<form method="post" action="/atelier/campagnes/nouvelle" style="margin-top:14px"><button class="ghost">${ico('plus')} Nouvelle campagne</button></form></section>
+<section class="card"><h2>${ico('check')} Qui reçoit les campagnes</h2><ul class="hint" style="margin:0;padding-left:18px;line-height:1.6"><li><b>Vos clients</b> : un rendez-vous, un devis validé, ou marqués « client » (votre fichier importé compris), avec une adresse e-mail.</li><li><b>Jamais les prospects</b> qui ont seulement demandé un devis : la loi (CNIL) demande leur accord avant de leur envoyer une offre.</li><li>Pas ceux qui ont cliqué « Ne plus recevoir nos offres » ; chaque adresse une seule fois ; les pros seulement si vous cochez la case.</li></ul></section>`;
+  return page('Campagnes e-mail', '/atelier/campagnes', body, url, { now });
+}
+
+async function campaignPage(env, url, id, now) {
+  const [r, { promos }] = await Promise.all([db(env, 'campaign/get', { id, now, limit: 300 }), db(env, 'codes/list')]);
+  const c = r.campaign;
+  if (!c) return back('/atelier/campagnes', { err: 'Campagne introuvable.' });
+  const n = r.counts;
+  const a = r.audience;
+  const draft = c.status === 'brouillon';
+  const href = campHref(c.id);
+  const day = (ms) => (ms ? paris(ms).date : '');
+  const live = promos.filter((p) => p.active && p.expires > now);
+  const promoOpt = (p) => `<option value="${esc(p.code)}"${p.code === c.code ? ' selected' : ''}>${esc(p.code)} · ${p.percent ? `−${p.percent} %` : `−${eur(p.amount)}`} · jusqu’au ${esc(dateOf(p.expires))}</option>`;
+  const ended = c.status === 'terminee' || c.status === 'arretee';
+  const left = draft ? a.count : n.attente;
+  // the message: written while a draft; still changeable while it goes (the next e-mails take it)
+  const form = `<form class="card" method="post" action="${href}/enregistrer" id="message"><h2>${ico('doc')} 1 · Le message</h2>
+${draft ? '' : '<p class="msg msg--warn" style="margin-top:-4px">La campagne est lancée : un changement vaut pour les e-mails qui ne sont pas encore partis.</p>'}
+<div class="row"><div><label for="cp-name">Nom de la campagne (pour vous)</label><input id="cp-name" name="name" value="${esc(c.name)}" maxlength="80"></div><div><label for="cp-subject">Objet de l’e-mail</label><input id="cp-subject" name="subject" value="${esc(c.subject)}" maxlength="150" required></div></div>
+<label for="cp-title">Titre dans l’e-mail</label><input id="cp-title" name="title" value="${esc(c.title)}" maxlength="90">
+<label for="cp-text">Message (avant la carte cadeau)</label><textarea id="cp-text" name="text" required style="min-height:240px">${esc(c.text)}</textarea>
+<p class="hint" style="margin-top:-6px">{prénom} devient le prénom de chaque client ; **entre deux étoiles** : en gras.</p>
+<label for="cp-outro">Fin du message (après la carte et les boutons)</label><textarea id="cp-outro" name="outro" style="min-height:110px">${esc(c.outro)}</textarea>
+<div class="row3"><div><label for="cp-code">Code promo mis en avant</label><select id="cp-code" name="code"><option value="">Aucun</option>${live.map(promoOpt).join('')}${c.code && !live.some((p) => p.code === c.code) ? `<option value="${esc(c.code)}" selected>${esc(c.code)} (pas encore actif ou terminé)</option>` : ''}</select></div>
+<div><label for="cp-gift">Carte cadeau offerte (€)</label><input id="cp-gift" name="gift" inputmode="decimal" value="${c.gift ? esc(String(c.gift).replace('.', ',')) : '0'}" placeholder="0 = aucune"></div>
+<div><label for="cp-until">Carte valable jusqu’au</label><input id="cp-until" name="until" type="date" value="${esc(day(c.gift_until))}" min="${esc(paris(now).date)}"></div></div>
+<div class="row3"><div><label for="cp-look">Finition de la carte</label><select id="cp-look" name="look">${G.looks.map((l) => `<option value="${esc(l.id)}"${l.id === c.look ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select></div>
+<div><label for="cp-day">E-mails par jour, au plus</label><input id="cp-day" name="perDay" inputmode="numeric" value="${esc(String(c.per_day))}"></div>
+<div class="checks" style="align-items:end;padding-bottom:12px"><label><input type="checkbox" name="pros" value="1"${c.pros ? ' checked' : ''}${draft ? '' : ' disabled'}> Envoyer aussi aux pros</label></div></div>
+<p class="hint">Chaque client reçoit <b>sa propre carte cadeau</b>, à son nom, créée au moment où son e-mail part (une seule par client) ; elle se cumule avec le code promo et se règle en ligne ou à l’atelier. Rythme : avec Resend gratuit, 100 e-mails par jour au total (devis et confirmations compris) : gardez-en ${Math.min(60, c.per_day)} au plus pour la campagne ; avec un forfait payant, vous pouvez monter.</p>
+<div class="btns"><button>${ico('check')} Enregistrer</button><a class="btn ghost" href="${href}/apercu" target="_blank" rel="noopener">${ico('eye')} Voir l’e-mail</a></div></form>`;
+  const who = draft
+    ? `<section class="card" id="destinataires"><h2>${ico('users')} 2 · Les destinataires</h2>
+<div class="figs"><div class="fig"><b>${a.count}</b><span>client${a.count > 1 ? 's' : ''} recevront l’e-mail</span></div><div class="fig"><b>${eur(a.count * (c.gift || 0))}</b><span>en cartes cadeaux, si toutes servent</span></div><div class="fig"><b>${esc(campaignPace(a.count, c.per_day, r.today, now) || '—')}</b><span>pour tout envoyer, à ${c.per_day} par jour</span></div></div>
+<p class="dim" style="margin:0 0 10px">Laissés de côté : ${[
+        a.prospects ? `<b>${a.prospects}</b> prospect${a.prospects > 1 ? 's' : ''} (devis seulement : il faut leur accord, CNIL)` : '',
+        a.off ? `<b>${a.off}</b> désinscrit${a.off > 1 ? 's' : ''}` : '',
+        a.pros ? `<b>${a.pros}</b> pro${a.pros > 1 ? 's' : ''} (case non cochée)` : '',
+        a.doubles ? `<b>${a.doubles}</b> adresse${a.doubles > 1 ? 's' : ''} en double` : '',
+        a.invalid ? `<b>${a.invalid}</b> adresse${a.invalid > 1 ? 's' : ''} mal écrite${a.invalid > 1 ? 's' : ''}` : '',
+        a.noEmail ? `<b>${a.noEmail}</b> client${a.noEmail > 1 ? 's' : ''} sans e-mail` : '',
+        a.excluded ? `<b>${a.excluded}</b> retiré${a.excluded > 1 ? 's' : ''} par vous` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'personne.'}</p>
+<details class="addbox"><summary class="btn small ghost">${ico('users')} Voir la liste (${a.rows.length})</summary><form method="post" action="${href}/retirer"><table><thead><tr><th>Client</th><th class="hide-s">E-mail</th><th></th></tr></thead><tbody>${a.rows
+        .map(
+          (x) =>
+            `<tr${x.excluded ? ' style="opacity:.5"' : ''}><td><a href="/atelier/clients/${x.id}"><b>${esc(name(x))}</b></a>${x.pro ? ' <span class="tag tag--pro">pro</span>' : ''}<small class="hide-l">${esc(x.email)}</small></td><td class="hide-s">${esc(x.email)}</td><td class="n">${x.excluded ? `<button class="ghost small" formaction="${href}/remettre" name="client" value="${x.id}">Remettre</button>` : `<button class="ghost small" name="client" value="${x.id}">Retirer</button>`}</td></tr>`
+        )
+        .join('')}</tbody></table></form></details></section>`
+    : '';
+  const launch = draft
+    ? `<section class="card" id="envoi"><h2>${ico('send')} 3 · Essai, puis lancement</h2>
+<form method="post" action="${href}/essai" class="inline"><p class="dim" style="margin:0 0 10px">L’e-mail tel que vos clients le recevront (avec votre prénom), envoyé à ${esc(shopMails(env).join(', '))}. Obligatoire avant le lancement, et après chaque modification.</p><button class="ghost">${ico('mail')} M’envoyer un essai</button>${c.tested ? ` <span class="tag tag--ok">essai envoyé le ${esc(dateOf(c.tested))}</span>` : ''}</form>
+<form method="post" action="${href}/lancer" style="margin-top:18px"><div class="checks"><label><input type="checkbox" name="confirme" value="1" required> J’ai relu l’essai : je lance l’envoi à ${a.count} client${a.count > 1 ? 's' : ''}</label></div>
+<button${c.tested && a.count ? '' : ' disabled'}>${ico('send')} Lancer la campagne</button>${c.tested ? '' : ' <span class="tag tag--warn">envoyez-vous d’abord un essai</span>'}<p class="hint">Les e-mails partent ensuite tout seuls : ${Math.min(40, Math.max(2, Math.ceil(c.per_day / 30)))} toutes les 10 minutes de ${CR.from} h à ${CR.to} h, ${c.per_day} par jour au plus. Vous pouvez mettre en pause à tout moment.</p></form>
+<form method="post" action="${href}/supprimer" style="margin-top:14px" onsubmit="return confirm('Supprimer ce brouillon ?')"><button class="ghost small">${ico('trash')} Supprimer ce brouillon</button></form></section>`
+    : '';
+  const done = n.envoye + n.erreur + n.desinscrit + n.annule;
+  const progress = !draft
+    ? `<section class="card" id="suivi"><h2>${ico('chart')} Envoi</h2>
+${c.status === 'pause' && c.last_error ? `<p class="msg msg--err">Mise en pause toute seule : le service d’e-mails a refusé plusieurs envois (${esc(c.last_error.slice(0, 160))}). Avec Resend gratuit, c’est souvent la limite de 100 e-mails par jour : reprenez demain, ou baissez le nombre par jour.</p>` : c.last_error ? `<p class="msg msg--warn">Dernier envoi refusé, réessayé au prochain passage : ${esc(c.last_error.slice(0, 160))}</p>` : ''}
+<div class="figs"><div class="fig"><b>${n.envoye}</b><span>envoyé${n.envoye > 1 ? 's' : ''} sur ${n.total}</span></div><div class="fig"><b>${n.attente}</b><span>à venir${n.attente ? ` · ${esc(campaignPace(n.attente, c.per_day, r.today, now))}` : ''}</span></div><div class="fig"><b>${r.gifts.used}</b><span>carte${r.gifts.used > 1 ? 's' : ''} utilisée${r.gifts.used > 1 ? 's' : ''}${r.gifts.spent ? ` · ${eur(r.gifts.spent)}` : ''}</span></div><div class="fig"><b>${r.off}</b><span>désinscription${r.off > 1 ? 's' : ''}</span></div></div>
+<div class="bar" style="margin:0 0 14px"><i style="width:${n.total ? Math.round((done / n.total) * 100) : 0}%"></i></div>
+<p class="dim" style="margin:0 0 12px">${c.status === 'en cours' ? `En cours : ${Math.min(40, Math.max(2, Math.ceil(c.per_day / 30)))} e-mails toutes les 10 minutes de ${CR.from} h à ${CR.to} h, ${c.per_day} par jour au plus (${r.today} aujourd’hui).` : c.status === 'pause' ? 'En pause : rien ne part tant que vous ne reprenez pas.' : c.status === 'terminee' ? `Terminée le ${esc(dateOf(c.done))}.` : `Arrêtée le ${esc(dateOf(c.done))} : ce qui n’était pas parti est annulé.`}${n.erreur ? ` ${n.erreur} e-mail${n.erreur > 1 ? 's' : ''} en erreur.` : ''}${n.desinscrit ? ` ${n.desinscrit} désinscrit${n.desinscrit > 1 ? 's' : ''} avant leur tour.` : ''}</p>
+<div class="btns">${c.status === 'en cours' ? `<form method="post" action="${href}/pause" class="inline"><button class="ghost">Mettre en pause</button></form>` : ''}${c.status === 'pause' ? `<form method="post" action="${href}/reprendre" class="inline"><button>${ico('send')} Reprendre</button></form>` : ''}${n.erreur && !ended ? `<form method="post" action="${href}/erreurs" class="inline"><button class="ghost">Renvoyer les ${n.erreur} en erreur</button></form>` : ''}${n.erreur && c.status === 'terminee' ? `<form method="post" action="${href}/erreurs" class="inline"><button class="ghost">Renvoyer les ${n.erreur} en erreur</button></form>` : ''}${!ended ? `<form method="post" action="${href}/arreter" class="inline" onsubmit="return confirm('Arrêter pour de bon ? Les e-mails pas encore partis sont annulés.')"><button class="ghost">Arrêter la campagne</button></form>` : ''}<a class="btn ghost" href="${href}/apercu" target="_blank" rel="noopener">${ico('eye')} Voir l’e-mail</a></div></section>
+<section class="card"><h2>${ico('users')} Derniers envois</h2>${r.recent.length ? `<table><thead><tr><th>Client</th><th class="hide-s">Carte cadeau</th><th class="n">Quand</th></tr></thead><tbody>${r.recent
+        .map((x) => {
+          const st = { envoye: ['envoyé', 'tag--ok'], envoi: ['en cours', 'tag--new'], erreur: ['erreur', 'tag--err'], desinscrit: ['désinscrit', 'tag--off'], annule: ['annulé', 'tag--off'] }[x.status] || [x.status, 'tag--off'];
+          const used = x.gift && x.gift_amount && x.balance < x.gift_amount - 0.001;
+          return `<tr><td><a href="/atelier/clients/${x.client_id}"><b>${esc(name(x))}</b></a> <span class="tag ${st[1]}">${esc(st[0])}</span><small>${esc(x.email)}${x.error ? ` · ${esc(x.error)}` : ''}</small></td><td class="hide-s">${x.gift ? `<span class="code">${esc(x.gift)}</span>${used ? ' <span class="tag tag--gold">utilisée</span>' : ''}` : '—'}</td><td class="n">${esc(x.at ? `${dateOf(x.at)} ${hour(paris(x.at).time)}` : '')}</td></tr>`;
+        })
+        .join('')}</tbody></table>` : '<p class="empty">Les premiers e-mails partent au prochain passage (toutes les 10 minutes, de 9 h à 19 h).</p>'}</section>`
+    : '';
+  const body = `<a class="crumb" href="/atelier/campagnes">${ico('back')} Campagnes</a>
+<div class="qhead"><h1>${esc(c.name)}</h1>${campTag(c)}</div>
+${progress}${ended ? '' : form}${who}${launch}`;
+  return page(c.name, '/atelier/campagnes', body, url, { now });
+}
+
+/** the e-mail as a client gets it (the first one of the list, its card as it will be made) */
+async function campaignPreview(env, id, now) {
+  const r = await db(env, 'campaign/get', { id, now });
+  const c = r.campaign;
+  if (!c) return back('/atelier/campagnes', { err: 'Campagne introuvable.' });
+  const x = r.audience?.rows.find((y) => !y.excluded) || { first: 'Prénom', last: 'Nom', email: 'client@exemple.fr', id: 0 };
+  const m = campaignMail(env, c, { clientId: x.id, email: x.email, first: x.first, last: x.last, token: 'apercu', gift: sampleGift(env, c, [niceName(x.first), niceName(x.last)].filter(Boolean).join(' ')) });
+  return mailPreview(m, x.email);
+}
+
+async function campaignPost(req, env, id, what, now) {
+  const f = await req.formData();
+  const g = (k) => String(f.get(k) ?? '').trim();
+  const href = campHref(id);
+  if (what === 'enregistrer') {
+    const fields = { name: g('name'), subject: g('subject'), title: g('title'), text: String(f.get('text') || ''), outro: String(f.get('outro') || ''), code: g('code'), gift: Number(g('gift').replace(/\s/g, '').replace(',', '.')) || 0, look: g('look'), giftUntilDate: g('until'), perDay: Number(g('perDay')) || 60, pros: !!f.get('pros') };
+    const r = await db(env, 'campaign/save', { id, fields, now });
+    return back(`${href}#message`, r.ok ? { ok: r.retest ? 'Enregistré. Le message a changé : renvoyez-vous un essai avant de lancer.' : 'Enregistré.' } : { err: r.error });
+  }
+  if (what === 'essai') {
+    const r = await db(env, 'campaign/get', { id, now });
+    const c = r.campaign;
+    if (!c) return back('/atelier/campagnes', { err: 'Campagne introuvable.' });
+    const to = shopMails(env);
+    if (!to.length || !env.RESEND_API_KEY) return back(`${href}#envoi`, { err: 'Envoi d’e-mail non configuré.' });
+    const [first, ...rest] = String(B.owner || '').split(' ');
+    const m = { ...campaignMail(env, c, { clientId: 0, email: to[0], first, last: rest.join(' '), token: '', gift: sampleGift(env, c, [niceName(first), niceName(rest.join(' '))].filter(Boolean).join(' ')) }, { test: true }), to };
+    const ok = await sendCampaignBatch(env, [m])
+      .then((o) => o.ok.length > 0)
+      .catch((err) => (console.error('[campagne] essai', err.message), false));
+    if (ok) await db(env, 'campaign/tested', { id, now });
+    return back(`${href}#envoi`, ok ? { ok: `Essai envoyé à ${to.join(', ')} : regardez-le sur votre téléphone, puis lancez.` } : { err: 'L’essai n’est pas parti : réessayez dans un instant.' });
+  }
+  if (what === 'lancer') {
+    if (!f.get('confirme')) return back(`${href}#envoi`, { err: 'Cochez la case pour confirmer le lancement.' });
+    const r = await db(env, 'campaign/launch', { id, now });
+    return back(href, r.ok ? { ok: `Campagne lancée : ${r.n} e-mail${r.n > 1 ? 's' : ''} partiront tout seuls, quelques-uns toutes les 10 minutes de ${CR.from} h à ${CR.to} h.` } : { err: r.error });
+  }
+  if (what === 'retirer' || what === 'remettre') {
+    const r = await db(env, 'campaign/exclude', { id, clientId: Number(g('client')), on: what === 'retirer', now });
+    return back(`${href}#destinataires`, r.ok ? { ok: what === 'retirer' ? 'Client retiré de cette campagne.' : 'Client remis dans la campagne.' } : { err: r.error });
+  }
+  if (what === 'pause' || what === 'reprendre' || what === 'arreter') {
+    const r = await db(env, 'campaign/state', { id, status: { pause: 'pause', reprendre: 'en cours', arreter: 'arretee' }[what], now });
+    return back(href, r.ok ? { ok: { pause: 'Campagne en pause : plus rien ne part.', reprendre: 'C’est reparti : les e-mails partent au prochain passage.', arreter: 'Campagne arrêtée.' }[what] } : { err: r.error });
+  }
+  if (what === 'erreurs') {
+    const r = await db(env, 'campaign/retry', { id, now });
+    return back(href, r.ok ? { ok: `${r.n} e-mail${r.n > 1 ? 's' : ''} remis dans la file.` } : { err: r.error });
+  }
+  if (what === 'supprimer') {
+    const r = await db(env, 'campaign/delete', { id, now });
+    return back(r.ok ? '/atelier/campagnes' : href, r.ok ? { ok: 'Brouillon supprimé.' } : { err: r.error });
+  }
+  return back(href, {});
 }

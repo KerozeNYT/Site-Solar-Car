@@ -954,6 +954,115 @@ ${o.code ? `<table role="presentation" width="100%" cellpadding="0" cellspacing=
 }
 
 
+// ---------------------------------------------------------------- e-mail campaigns (30 November 2026)
+// (content/campaigns.js, booking/store.js campaign/next, booking/worker.js campaignTick)
+/** « JEAN » or « jean » → « Jean »; a name already written with care stays as it is */
+export const niceName = (s) => {
+  const t = String(s || '').trim();
+  return /^[\p{Lu}\s'’-]+$/u.test(t) || /^[\p{Ll}\s'’-]+$/u.test(t) ? t.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, a, l) => a + l.toUpperCase()) : t;
+};
+/** {prénom} → the first name; without one, « Bonjour {prénom}, » → « Bonjour, » */
+export const withName = (t, first) => (first ? String(t || '').replace(/\{pr[ée]nom\}/gi, first) : String(t || '').replace(/\s*\{pr[ée]nom\}\s*(,?)/gi, (m, comma) => comma));
+const subjectFor = (t, first) => (first ? withName(t, first) : String(t || '').replace(/\{pr[ée]nom\}\s*,?\s*/gi, '').trim());
+/** the campaign's paragraphs on the dark e-mail: **bold**, a line break kept */
+const luxParas = (text) =>
+  String(text || '')
+    .split(/\n{2,}/)
+    .filter((p) => p.trim())
+    .map((p) => lp(esc(p).replace(/\*\*(.+?)\*\*/g, '<b style="color:#ffffff">$1</b>').replace(/\n/g, '<br>')))
+    .join('');
+/**
+ * One e-mail of a campaign, for one client. c: the campaign (with `promo`: { percent, amount,
+ * expires } of its code, or null); x: { clientId, email, first, last, token (the key of its link to
+ * stop the offers), gift (its gift card: a gifts row with viewUrl, or null) }. test: the workshop's
+ * own test (no link to stop the offers).
+ */
+export function campaignMail(env, c, x, { test = false } = {}) {
+  const api = String(R.api || '').replace(/\/$/, '');
+  const first = niceName(x.first);
+  const g = x.gift || null;
+  const promo = c.code && c.promo ? c.promo : null;
+  const off = promo ? (promo.percent ? `−${promo.percent} %` : `−${euros(promo.amount)}`) : '';
+  const stop = x.token ? `${api}/api/desinscription?c=${encodeURIComponent(x.clientId)}&t=${encodeURIComponent(x.token)}` : '';
+  const qs = (pairs) => pairs.filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  const book = `${site(env)}/reservation/${qs([['code', promo ? c.code : ''], ['cadeau', g?.code]]) ? `?${qs([['code', promo ? c.code : ''], ['cadeau', g?.code]])}` : ''}`;
+  const quote = `${site(env)}/contact/${promo ? `?code=${encodeURIComponent(c.code)}` : ''}`;
+  const both = [g ? 'votre carte' : '', promo ? `le code ${c.code}` : ''].filter(Boolean).join(' et ');
+  const how = both
+    ? `Vitres et feux teintés se réservent en ligne : ${both} y ${g && promo ? 'sont' : 'est'} déjà appliqué${g && promo ? 's' : ''}. Detailing, ciel étoilé, covering, phares : demandez votre devis${promo ? ` avec le code ${c.code}` : ''}${g ? ', la carte se déduit à l’atelier' : ''}.`
+    : '';
+  const terms = [
+    promo ? `Le code ${c.code} (${off}) vaut pour les réservations faites et les devis demandés jusqu’au ${fullDate(promo.expires)} à 23 h 59, même pour un rendez-vous après cette date.` : '',
+    g ? `Votre carte cadeau de ${euros(g.amount)} est valable jusqu’au ${fullDate(g.expires)}, en une ou plusieurs fois${promo ? `, en plus du code ${c.code}` : ''} : en ligne à l’étape du paiement, ou à l’atelier en donnant son code.` : '',
+  ].filter(Boolean);
+  const owner = (B.owner || '').split(' ')[0] || B.name;
+  const html = luxShell(
+    withName(c.title || c.subject, first),
+    `${luxParas(withName(c.text, first))}
+${g ? `<div style="margin:6px 0 18px">${giftCardHtml(env, g)}</div>` : ''}
+<p style="margin:4px 0 10px;text-align:center">${goldButton(book, 'Réserver en ligne')}</p>
+<p style="margin:0 0 6px;text-align:center"><span style="display:inline-block;margin:5px 4px">${ghostButton(quote, 'Demander un devis')}</span>${g?.viewUrl ? `<span style="display:inline-block;margin:5px 4px">${ghostButton(g.viewUrl, 'Voir ma carte en 3D')}</span>` : ''}</p>
+${how ? lp(esc(how), 'margin-top:14px;font-size:13px;color:#cfc9bc;text-align:center') : ''}
+${luxParas(withName(c.outro, first))}
+${lp(`<b>${esc(owner)}</b> — ${esc(B.name)}`)}
+${terms.length ? `<p style="margin:16px 0 0;font-size:12px;line-height:1.55;color:${MUTED}">${terms.map(esc).join('<br>')}</p>` : ''}`,
+    {
+      preheader: [promo ? `${off} avec le code ${c.code}` : '', g ? `une carte cadeau de ${euros(g.amount)} à votre nom` : ''].filter(Boolean).join(' + ') || c.title || c.subject,
+      kicker: 'Réservé à nos clients',
+      foot: `${g ? `Carte n° ${esc(g.code)} · ${euros(g.amount)} · valable jusqu’au ${esc(fullDate(g.expires))} · non remboursable, ni échangeable contre de l’argent.<br>` : ''}${stop ? `Vous recevez cet e-mail parce que vous êtes client de ${esc(B.name)}. <a href="${esc(stop)}" style="color:#9c927c">Ne plus recevoir nos offres</a>.` : 'Essai pour l’atelier : vos clients ont ici leur lien pour ne plus recevoir les offres.'}`,
+    }
+  );
+  const text = [
+    withName(c.text, first),
+    g ? `Votre carte cadeau : ${euros(g.amount)}, code ${g.code}, valable jusqu’au ${fullDate(g.expires)}.${g.viewUrl ? `\nLa voir en 3D : ${g.viewUrl}` : ''}` : '',
+    `Réserver en ligne : ${book}\nDemander un devis : ${quote}`,
+    how,
+    withName(c.outro, first),
+    `${owner} — ${B.name}\n${B.phone}`,
+    terms.join('\n'),
+    stop ? `Ne plus recevoir nos offres : ${stop}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+    .replace(/\*\*/g, '');
+  return {
+    from: env.MAIL_FROM || `${B.name} <onboarding@resend.dev>`,
+    to: [x.email],
+    reply_to: B.email,
+    subject: `${test ? '[Essai] ' : ''}${subjectFor(c.subject, first)}`,
+    ...(stop ? { headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}),
+    html,
+    text,
+  };
+}
+
+/**
+ * A batch of campaign e-mails, one request (Resend's batch, 100 at most): no copy to the workshop
+ * (it would get hundreds). Returns { ok: [index…], failed: [{ index, error }] }; throws when Resend
+ * refuses the whole batch for a passing reason (too many requests, its servers): tried again later.
+ * A batch refused for one bad e-mail is sent again one by one, so that the others still leave.
+ */
+export async function sendCampaignBatch(env, mails) {
+  if (Array.isArray(env.CAPTURE)) {
+    env.CAPTURE.push(...mails);
+    return { ok: mails.map((m, i) => i), failed: [] };
+  }
+  const post = (path, body) => fetch(`https://api.resend.com/${path}`, { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await post('emails/batch', mails);
+  if (res.ok) return { ok: mails.map((m, i) => i), failed: [] };
+  const why = `${res.status} ${(await res.text()).slice(0, 200)}`;
+  if (res.status === 429 || res.status >= 500 || res.status === 401 || res.status === 403) throw new Error(`resend batch ${why}`);
+  const out = { ok: [], failed: [] };
+  for (const [i, m] of mails.entries()) {
+    const r = await post('emails', m);
+    if (r.ok) out.ok.push(i);
+    else if (r.status === 429 || r.status >= 500) throw Object.assign(new Error(`resend ${r.status}`), { partial: out, from: i });
+    else out.failed.push({ index: i, error: `${r.status} ${(await r.text()).slice(0, 160)}` });
+  }
+  return out;
+}
+
+
 // ---------------------------------------------------------------- the day of an appointment (21 November 2026)
 const longFr = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 const firstOf = (c) => esc(c.firstName || c.first || '');
