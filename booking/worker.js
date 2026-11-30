@@ -1674,6 +1674,17 @@ export async function campaignTick(env, now = Date.now(), { force = false, max =
   }
 }
 
+/** /api/clic?c=&k=&t=&b=: a button of a campaign e-mail: the click noted (booking/store.js
+ *  campaign/click), then the page it leads to (worked out by the server, never read from the link) */
+async function campaignClick(req, env, url, now) {
+  const p = url.searchParams;
+  const ua = req.headers.get('user-agent') || '';
+  const r = env.ATELIER
+    ? await db(env, 'campaign/click', { id: p.get('c'), clientId: p.get('k'), token: p.get('t') || '', what: p.get('b') || '', bot: req.method !== 'GET' || !ua || BOTS.test(ua), now }).catch(() => null)
+    : null;
+  return new Response(null, { status: 302, headers: { location: r?.target || `${siteOf(env)}/reservation/`, 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
+}
+
 /**
  * /api/desinscription?c=&t=: a client's link to stop the offers of the campaigns. GET: a page that
  * asks (a link opened by a mail scanner never unsubscribes anyone); POST: done, from that page or
@@ -1868,6 +1879,7 @@ export default {
       if (req.method === 'POST' && url.pathname === '/api/premium/connexion') return await premiumSignIn(req, env, now);
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/api/premium/offres') return await premiumNews(req, env, url, now);
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/api/desinscription') return await campaignNews(req, env, url, now);
+      if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/api/clic') return await campaignClick(req, env, url, now);
       // the client accepts a quote (www.solarcar37.fr/devis/): what it is, then « J'accepte »
       if (url.pathname === '/api/devis' && req.method === 'GET') return await quotePublic(req, env, url, now);
       // the quote as a PDF, from its page (« Télécharger », « Imprimer »)

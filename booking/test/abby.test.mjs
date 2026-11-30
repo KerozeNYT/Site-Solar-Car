@@ -269,10 +269,10 @@ test('« Suivi J+7 »: the appointments honoured a week ago on the home page, ea
   assert.deepEqual(m.to, ['yanis.avis@example.com']);
   assert.match(m.subject, /^🎁 Yanis, on vous offre un bon d’achat de 20\s€$/);
   assert.match(m.html, /Tout va bien avec vos <strong[^>]*>vitres<\/strong> \?/);
-  assert.match(m.html, new RegExp(`CARTE CADEAU[\\s\\S]*20\\s€[\\s\\S]*Pour Yanis Avis[\\s\\S]*${code}[\\s\\S]*reservation\\/\\?code=${code}`));
+  assert.match(m.html, new RegExp(`CARTE CADEAU[\\s\\S]*20\\s€[\\s\\S]*Pour Yanis Avis[\\s\\S]*${code}[\\s\\S]*reservation\\/\\?cadeau=${code}`));
   assert.match(m.html, /un petit avis sur Google serait juste magique pour moi : c’est ce qui m’aide le plus à évoluer/);
   assert.match(m.html, /Donner mon avis sur Google/);
-  assert.match(m.text, new RegExp(`bon d’achat de 20\\s€ \\(pour vous ou un proche, une fois, jusqu’au [^)]+\\) : ${code}\\nVoir ma carte en 3D : \\S+\\/carte-cadeau\\/voir\\/\\?bon=${code}`));
+  assert.match(m.text, new RegExp(`bon d’achat de 20\\s€ \\(pour vous ou un proche, jusqu’au [^)]+, cumulable avec un code promo\\) : ${code}\\nVoir ma carte en 3D : \\S+\\/carte-cadeau\\/voir\\/\\?bon=${code}`));
   const row = env.ATELIER.db.prepare('SELECT followup_at, voucher, review_at FROM bookings WHERE session = ?').get('cs_avis_yanis_1');
   assert.ok(row.followup_at > 0 && row.review_at > 0);
   assert.equal(row.voucher, code);

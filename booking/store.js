@@ -543,6 +543,9 @@ export class Atelier {
     x(`CREATE TABLE IF NOT EXISTS campaigns (id INTEGER PRIMARY KEY AUTOINCREMENT, seed TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', outro TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '', gift REAL NOT NULL DEFAULT 0, look TEXT NOT NULL DEFAULT 'or', gift_until INTEGER NOT NULL DEFAULT 0, pros INTEGER NOT NULL DEFAULT 0, excluded TEXT NOT NULL DEFAULT '[]', per_day INTEGER NOT NULL DEFAULT 60, status TEXT NOT NULL DEFAULT 'brouillon', fails INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT '', tested INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, launched INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0)`);
     x(`CREATE TABLE IF NOT EXISTS campaign_sends (campaign INTEGER NOT NULL, client_id INTEGER NOT NULL, email TEXT NOT NULL, first TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'attente', gift TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', PRIMARY KEY (campaign, client_id))`);
     x('CREATE INDEX IF NOT EXISTS campaign_sends_status ON campaign_sends (campaign, status)');
+    // the buttons of its e-mail the client clicked (30 November 2026): the first click, how many, which
+    const scols = new Set(this.all("SELECT name FROM pragma_table_info('campaign_sends')").map((c) => c.name));
+    for (const [col, def] of [['clicked', 'INTEGER NOT NULL DEFAULT 0'], ['clicks', "TEXT NOT NULL DEFAULT ''"], ['clicks_n', 'INTEGER NOT NULL DEFAULT 0']]) if (!scols.has(col)) x(`ALTER TABLE campaign_sends ADD COLUMN ${col} ${def}`);
     // a client who asked to stop the offers (the link of a campaign, or the workshop): the day, else
     // 0; mail_token: the key of that link (made with the first campaign e-mail)
     if (!ccols.has('news_off')) x('ALTER TABLE clients ADD COLUMN news_off INTEGER NOT NULL DEFAULT 0');
@@ -1071,13 +1074,30 @@ export class Atelier {
     const held = this.one('SELECT COALESCE(SUM(amount), 0) AS n FROM gift_holds WHERE code = ? AND ref <> ?', g.code, String(except)).n;
     return Math.max(0, round2(g.balance - held));
   }
+  /**
+   * A « bon d'achat » of the Suivi J+7 (codes, origin bon:…) as what it is to the client: a gift
+   * card of the same code (made the first time it is typed or viewed, 30 November 2026), so that
+   * it goes in the « Carte cadeau » field, with one promotion code, and never with another card.
+   * Its card, if it has one; null if it is not a voucher still to use.
+   */
+  voucherGift(code, now) {
+    const known = this.one('SELECT * FROM gifts WHERE code = ?', code);
+    if (known) return known;
+    const r = this.one("SELECT * FROM codes WHERE code = ? AND origin LIKE 'bon:%'", code);
+    if (!r || r.used || r.expires < now) return null;
+    this.run(
+      'INSERT INTO gifts (code, token, amount, balance, look, to_name, client_id, session, paid, source, note, live, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, ?, ?)',
+      r.code, hex(12), R.referral.amount, R.referral.amount, 'or', clip(r.owner, 60), r.client_id || 0, r.origin, 'suivi', 'Bon d’achat du Suivi J+7', now, r.expires
+    );
+    return this.one('SELECT * FROM gifts WHERE code = ?', code);
+  }
   giftStatus(g, now) {
     if (!g) return null;
     const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(g.expires));
     if (g.expires < now) return { ok: false, kind: 'cadeau', error: `Cette carte cadeau a expiré le ${day}.` };
     const balance = this.available(g, now);
     if (balance < 0.01) return { ok: false, kind: 'cadeau', error: g.balance < 0.01 ? 'Cette carte cadeau a déjà été entièrement utilisée.' : 'Cette carte cadeau sert déjà à un paiement en cours : réessayez dans une demi-heure.' };
-    return { ok: true, kind: 'cadeau', code: g.code, label: 'Carte cadeau', balance, amount: g.amount, expires: g.expires };
+    return { ok: true, kind: 'cadeau', code: g.code, label: g.source === 'suivi' ? 'Bon d’achat' : 'Carte cadeau', balance, amount: g.amount, expires: g.expires, owner: g.to_name };
   }
   /** a card as its holder sees it (the site's pages); the recipient's e-mail masked */
   publicCard(g, now) {
@@ -1801,17 +1821,18 @@ export class Atelier {
           audience: c.status === 'brouillon' ? this.campaignAudience(c) : null,
           gifts: { n: gifts.n, used: gifts.used, spent: round2(gifts.spent) },
           off: c.launched ? this.one('SELECT COUNT(*) AS n FROM campaign_sends s JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND k.news_off >= ?', c.id, c.launched).n : 0,
+          clicked: this.one('SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND clicked > 0', c.id).n,
           batch: c.status === 'en cours' || c.status === 'pause' ? this.campaignBatch(c, now) : null,
           // « Qui a reçu l'e-mail »: one state (sent by default), or the cards used, or all; a search
           list: (() => {
-            const show = ['envoye', 'attente', 'valide', 'erreur', 'desinscrit', 'annule', 'utilisees', 'tous'].includes(b.show) ? b.show : 'envoye';
-            const where = { envoye: "AND s.status IN ('envoye', 'envoi')", utilisees: 'AND g.balance < g.amount - 0.001', tous: '' }[show] ?? `AND s.status = '${show}'`;
+            const show = ['envoye', 'clic', 'sansclic', 'attente', 'valide', 'erreur', 'desinscrit', 'annule', 'utilisees', 'tous'].includes(b.show) ? b.show : 'envoye';
+            const where = { envoye: "AND s.status IN ('envoye', 'envoi')", clic: 'AND s.clicked > 0', sansclic: "AND s.status = 'envoye' AND s.clicked = 0", utilisees: 'AND g.balance < g.amount - 0.001', tous: '' }[show] ?? `AND s.status = '${show}'`;
             const q = clip(b.q, 60).toLowerCase();
             return {
               show,
               q,
               rows: this.all(
-                `SELECT s.client_id, s.email, s.first, s.last, s.status, s.gift, s.at, s.error, g.balance, g.amount AS gift_amount FROM campaign_sends s LEFT JOIN gifts g ON g.code = s.gift AND s.gift <> '' WHERE s.campaign = ? ${where} AND (? = '' OR lower(s.first || ' ' || s.last || ' ' || s.email) LIKE ?) ORDER BY ${show === 'attente' || show === 'valide' ? 's.rowid' : 's.at DESC, s.rowid'} LIMIT ?`,
+                `SELECT s.client_id, s.email, s.first, s.last, s.status, s.gift, s.at, s.error, s.clicked, s.clicks, s.clicks_n, g.balance, g.amount AS gift_amount FROM campaign_sends s LEFT JOIN gifts g ON g.code = s.gift AND s.gift <> '' WHERE s.campaign = ? ${where} AND (? = '' OR lower(s.first || ' ' || s.last || ' ' || s.email) LIKE ?) ORDER BY ${show === 'attente' || show === 'valide' ? 's.rowid' : show === 'clic' ? 's.clicked DESC' : 's.at DESC, s.rowid'} LIMIT ?`,
                 c.id,
                 q,
                 `%${q}%`,
@@ -1863,12 +1884,39 @@ export class Atelier {
         const c = this.one("SELECT * FROM campaigns WHERE status IN ('en cours', 'pause') ORDER BY launched LIMIT 1");
         if (!c) return { campaign: null };
         const batch = this.campaignBatch(c, now);
-        return { campaign: { id: c.id, name: c.name, status: c.status }, counts: this.campaignCounts(c.id), toApprove: batch.rows.length, approved: batch.valide };
+        return { campaign: { id: c.id, name: c.name, status: c.status }, counts: this.campaignCounts(c.id), toApprove: batch.rows.length, approved: batch.valide, clicked: this.one('SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND clicked > 0', c.id).n };
       }
       // 7:30: the day's batch of the campaign going on, to tell the workshop about (once a day)
       case 'campaign/ask': {
         const c = this.one("SELECT * FROM campaigns WHERE status = 'en cours' ORDER BY launched LIMIT 1");
         return c ? { campaign: { id: c.id, name: c.name }, ask: this.campaignAsk(c, now) } : { ask: 0 };
+      }
+      /**
+       * A button of a campaign e-mail clicked (booking/worker.js /api/clic): where it goes (the
+       * booking page with the code and the client's card, the quote form with the code, the card
+       * in 3D), worked out here (never an address taken from the link); the click noted when its
+       * key is the client's, unless it is a robot or a mail scanner (in the first minute after
+       * the e-mail left).
+       */
+      case 'campaign/click': {
+        const site = String(this.env.SITE_URL || B.siteUrl).replace(/\/$/, '');
+        const what = ['reserver', 'devis', 'carte'].includes(b.what) ? b.what : 'reserver';
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        const s = c ? this.one('SELECT s.*, k.mail_token FROM campaign_sends s JOIN clients k ON k.id = s.client_id WHERE s.campaign = ? AND s.client_id = ?', c.id, Number(b.clientId) || 0) : null;
+        const promo = c?.code && this.one('SELECT code FROM promos WHERE code = ?', c.code) ? c.code : '';
+        const g = s?.gift ? this.one('SELECT * FROM gifts WHERE code = ?', s.gift) : null;
+        const qs = (pairs) => {
+          const q = new URLSearchParams(pairs.filter(([, v]) => v)).toString();
+          return q ? `?${q}` : '';
+        };
+        const target = { reserver: `${site}/reservation/${qs([['code', promo], ['cadeau', g?.code]])}`, devis: `${site}/contact/${qs([['code', promo]])}`, carte: g ? this.publicCard(g, now).viewUrl : `${site}/carte-cadeau/` }[what];
+        const ok = !!(s && s.mail_token && String(b.token || '') === s.mail_token);
+        const counted = ok && !b.bot && now - (s.at || 0) > 60000;
+        if (counted) {
+          const list = [...new Set([...String(s.clicks || '').split(',').filter(Boolean), what])].join(',');
+          this.run('UPDATE campaign_sends SET clicked = CASE WHEN clicked = 0 THEN ? ELSE clicked END, clicks = ?, clicks_n = clicks_n + 1 WHERE campaign = ? AND client_id = ?', now, list, c.id, s.client_id);
+        }
+        return { ok, counted, target };
       }
       case 'campaign/tested':
         this.run('UPDATE campaigns SET tested = ? WHERE id = ?', now, Number(b.id) || 0);
@@ -2010,7 +2058,11 @@ export class Atelier {
       case 'code/create': {
         const origin = clip(b.origin, 120);
         const known = origin ? this.one('SELECT * FROM codes WHERE origin = ? ORDER BY created DESC LIMIT 1', origin) : null;
-        if (known) return { ok: true, code: known.code, owner: known.owner, amount: R.referral.amount, expires: known.expires, used: known.used };
+        if (known) {
+          // (a voucher spent as a gift card: used once something was taken off its card)
+          const card = this.one('SELECT amount, balance FROM gifts WHERE code = ?', known.code);
+          return { ok: true, code: known.code, owner: known.owner, amount: R.referral.amount, expires: known.expires, used: known.used || (card && card.balance < card.amount - 0.001 ? 1 : 0) };
+        }
         // (« Thomas Leroy » → THOMAS-…: the first name only in the code)
         const first = String(b.owner || '').trim().split(/\s+/)[0];
         let code = newCode(first);
@@ -2024,6 +2076,9 @@ export class Atelier {
         const pro = code ? this.one('SELECT * FROM pros WHERE code = ? OR ref_code = ?', code, code) : null;
         if (pro) return pro.ref_code === code ? this.refStatus(pro, now) : this.proStatus(pro, now);
         if (isGiftCode(code)) return this.giftStatus(this.one('SELECT * FROM gifts WHERE code = ?', code), now) || { ok: false, error: 'Cette carte cadeau n’existe pas : vérifiez le code.' };
+        // a « bon d'achat » of the J+7: a gift card now (one card a booking, with one promotion code)
+        const voucher = !isPremiumCode(code) && code ? this.voucherGift(code, now) : null;
+        if (voucher) return this.giftStatus(voucher, now);
         if (isPremiumCode(code)) return this.memberStatus(this.one('SELECT * FROM members WHERE number = ?', code), now) || { ok: false, error: 'Ce numéro de carte Premium n’existe pas : vérifiez-le.' };
         return this.promoStatus(this.one('SELECT * FROM promos WHERE code = ?', code), now) || this.referralStatus(this.one('SELECT * FROM codes WHERE code = ?', code), now) || { ok: false, error: 'Ce code n’existe pas : vérifiez-le.' };
       }
@@ -2269,7 +2324,7 @@ export class Atelier {
           now,
           remind * DAY
         );
-        const v = this.one(`SELECT (SELECT COUNT(*) FROM campaign_sends WHERE status IN ('envoye', 'valide')) || '.' || (SELECT COALESCE(MAX(id), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(id), 0) FROM messages) || '.' || (SELECT COUNT(*) FROM requests) || '.' || (SELECT COUNT(*) FROM bookings) || '.' || (SELECT COALESCE(SUM(unread), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(status_at), 0) FROM requests) || '.' || (SELECT COUNT(*) FROM clients) || '.' || (SELECT COUNT(*) FROM links) || '.' || (SELECT COUNT(*) FROM links WHERE status = 'attente') || '.' || COALESCE((SELECT value FROM settings WHERE key = 'cal:rev'), '') AS v`).v;
+        const v = this.one(`SELECT (SELECT COUNT(*) FROM campaign_sends WHERE status IN ('envoye', 'valide')) || '.' || (SELECT COALESCE(SUM(clicks_n), 0) FROM campaign_sends) || '.' || (SELECT COALESCE(MAX(id), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(id), 0) FROM messages) || '.' || (SELECT COUNT(*) FROM requests) || '.' || (SELECT COUNT(*) FROM bookings) || '.' || (SELECT COALESCE(SUM(unread), 0) FROM requests) || '.' || (SELECT COALESCE(MAX(status_at), 0) FROM requests) || '.' || (SELECT COUNT(*) FROM clients) || '.' || (SELECT COUNT(*) FROM links) || '.' || (SELECT COUNT(*) FROM links WHERE status = 'attente') || '.' || COALESCE((SELECT value FROM settings WHERE key = 'cal:rev'), '') AS v`).v;
         return {
           v,
           closed,
@@ -2516,7 +2571,7 @@ export class Atelier {
       case 'followups/sent':
         return {
           sent: this.all(
-            "SELECT b.session, b.date, b.vehicle, b.followup_at, b.voucher, b.review_at, c.first, c.last, k.used AS voucher_used, k.used_by AS voucher_by, k.expires AS voucher_expires FROM bookings b JOIN clients c ON c.id = b.client_id LEFT JOIN codes k ON k.code = b.voucher AND b.voucher <> '' WHERE b.followup_at > 0 ORDER BY b.followup_at DESC LIMIT ?",
+            "SELECT b.session, b.date, b.vehicle, b.followup_at, b.voucher, b.review_at, c.first, c.last, COALESCE(NULLIF(k.used, 0), CASE WHEN g.balance < g.amount - 0.001 THEN 1 ELSE 0 END) AS voucher_used, k.used_by AS voucher_by, k.expires AS voucher_expires FROM bookings b JOIN clients c ON c.id = b.client_id LEFT JOIN codes k ON k.code = b.voucher AND b.voucher <> '' LEFT JOIN gifts g ON g.code = b.voucher AND b.voucher <> '' WHERE b.followup_at > 0 ORDER BY b.followup_at DESC LIMIT ?",
             Math.max(1, Math.min(100, Number(b.limit) || 30))
           ),
         };
@@ -3246,8 +3301,9 @@ export class Atelier {
       case 'gift/use':
         return this.giftUse(b, now);
       case 'gifts/list': {
-        // (the cards of the campaigns, offered to the whole file, are counted on their campaign's page)
-        const rows = this.all("SELECT * FROM gifts WHERE source <> 'campagne' ORDER BY created DESC LIMIT 500");
+        // (the cards of the campaigns, offered to the whole file, are counted on their campaign's page;
+        // the vouchers of the J+7 on the page « Suivi J+7 »)
+        const rows = this.all("SELECT * FROM gifts WHERE source NOT IN ('campagne', 'suivi') ORDER BY created DESC LIMIT 500");
         const live = rows.filter((g) => g.live);
         return {
           gifts: rows.map((g) => ({ ...g, available: this.available(g, now), status: g.expires < now ? 'expiree' : g.balance < 0.01 ? 'epuisee' : 'active' })),

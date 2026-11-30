@@ -8,6 +8,8 @@
 - Le lot du jour validé par l'atelier : notification à 7 h 30, « Retirer » (le suivant prend la place), « Valider » d'un geste ; rien ne part avant. « Qui a reçu l'e-mail » en direct, avec recherche ; pastilles sur l'accueil.
 - Une seule carte cadeau par prestation : jamais deux cartes, ni une carte avec un bon d'achat J+7 ; toujours cumulable avec un code promo (en ligne et à l'atelier).
 - Code NOEL et bandeau de Noël valables dès le 30 novembre (jour du lancement de la campagne), jusqu'au 25 décembre 23 h 59.
+- Campagne : qui a cliqué (Réserver, Devis, Voir ma carte), le % de clics, « Ont cliqué » / « Pas encore cliqué » ; robots et vérificateurs de liens ignorés ; pas de pixel d'ouverture (CNIL, iPhone).
+- En ligne : un code promo + une carte cadeau, cumulables ; le bon d'achat J+7 devient une carte cadeau de même code (case « Carte cadeau »).
 - Fiche Google : l'accès de Google à son API refusé ; 22 publications (photo + texte) programmées dans Metricool, mardi et vendredi, du 1er décembre au 19 février (docs/fiche-google/METRICOOL.md).
 
 ## 30 novembre 2026 — SEO, semaine 1 : maillage, titre Tesla, guides longs

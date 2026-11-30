@@ -310,9 +310,11 @@ async function viewVoucher(root, api, code) {
   const who = String(j.owner || '').replace(/[<>&"]/g, '');
   $('[data-view-title]').innerHTML = who ? `Pour <em>${who}</em>` : 'Votre bon <em>d’achat</em>';
   lead.textContent = `Un bon d’achat de ${euros(j.amount)} offert par SOLAR CAR 37 pour vous remercier : pour vous, ou à offrir à un proche, sur la prestation de votre choix.`;
-  $('[data-view-facts]').innerHTML = `<div><dt>Montant</dt><dd>${euros(j.amount)}</dd></div><div><dt>Valable jusqu’au</dt><dd>${longDate(j.expires)}</dd></div><div><dt>Utilisation</dt><dd>Une fois</dd></div>`;
+  // (a voucher is a gift card now: spent in one or several times, with a promotion code)
+  const card$ = j.kind === 'cadeau';
+  $('[data-view-facts]').innerHTML = `<div><dt>${card$ ? 'Solde disponible' : 'Montant'}</dt><dd>${euros(card$ ? j.balance : j.amount)}</dd></div><div><dt>Valable jusqu’au</dt><dd>${longDate(j.expires)}</dd></div><div><dt>Utilisation</dt><dd>${card$ ? 'En une ou plusieurs fois, avec un code promo si vous en avez un' : 'Une fois'}</dd></div>`;
   const book = $('[data-view-book]');
-  book.href = `${base()}reservation/?code=${encodeURIComponent(j.code)}`;
+  book.href = card$ ? bookHref(j.code) : `${base()}reservation/?code=${encodeURIComponent(j.code)}`;
   book.textContent = 'Réserver avec ce bon';
   $('[data-print]').addEventListener('click', () => {
     card.flip(false);

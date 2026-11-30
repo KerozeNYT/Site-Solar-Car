@@ -395,7 +395,8 @@ function giftCard(env, r) {
 export async function sendCheckIn(env, x) {
   const v = x.voucher;
   const until = v ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(v.expires)) : '';
-  const book = v ? `${site(env)}/reservation/?code=${encodeURIComponent(v.code)}` : '';
+  // (a voucher is a gift card on the booking page: its own field, with a promotion code)
+  const book = v ? `${site(env)}/reservation/?cadeau=${encodeURIComponent(v.code)}` : '';
   const view = v ? `${site(env)}/carte-cadeau/voir/?bon=${encodeURIComponent(v.code)}` : '';
   // the gift card of the site, gold, in the client's name (the 3D one on the site: « Voir ma carte en 3D »)
   const voucher = v
@@ -405,7 +406,7 @@ ${giftCardHtml(env, { look: 'or', to_name: v.name || x.c.firstName || '', sender
 <td style="padding:0 10px 10px 0"><a href="${esc(view)}" style="display:inline-block;background:#0b0c0f;color:#e9cd82;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:999px">Voir ma carte en 3D</a></td>
 <td style="padding:0 0 10px"><a href="${esc(book)}" style="display:inline-block;border:1px solid #9a7a2c;color:#9a7a2c;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:999px">Réserver avec ce bon</a></td>
 </tr></table>
-<p style="margin:4px 0 0;font-size:12px;line-height:1.5;color:#8a8a8a">${esc(euros(v.amount))} à utiliser une seule fois, jusqu’au ${esc(until)}, par vous ou par un proche : en réservant en ligne avec ce code, ou en le donnant à l’atelier. Non cumulable, non remboursable.</p>`
+<p style="margin:4px 0 0;font-size:12px;line-height:1.5;color:#8a8a8a">${esc(euros(v.amount))} à utiliser jusqu’au ${esc(until)}, en une ou plusieurs fois, par vous ou par un proche : en ligne dans la case « Carte cadeau », ou en donnant ce code à l’atelier. Cumulable avec un code promo, pas avec une autre carte cadeau. Non remboursable.</p>`
     : '';
   const review = x.review && B.google?.reviewUrl
     ? `<p style="margin:26px 0 10px;font-size:15px;line-height:1.5;color:#111">Et si vous avez deux minutes, un petit avis sur Google serait juste magique pour moi : c’est ce qui m’aide le plus à évoluer, et à faire connaître l’atelier autour de Tours. Merci du fond du cœur !</p>
@@ -417,7 +418,7 @@ ${giftCardHtml(env, { look: 'or', to_name: v.name || x.c.firstName || '', sender
     reply_to: B.email,
     subject: v ? `🎁 ${first ? `${first}, on` : 'On'} vous offre un bon d’achat de ${euros(v.amount)}` : x.vehicle ? `Des nouvelles de votre ${x.vehicle} ?` : `Tout va bien depuis votre passage chez ${B.name} ?`,
     html: shell(v ? 'Merci pour votre confiance' : 'Tout se passe bien ?', `${paragraphs(x.text, [x.vehicle])}${voucher}${review}`),
-    text: `${unstar(x.text)}\n\n${v ? `Votre carte cadeau : bon d’achat de ${euros(v.amount)} (pour vous ou un proche, une fois, jusqu’au ${until}) : ${v.code}\nVoir ma carte en 3D : ${view}\nRéserver avec ce bon : ${book}\n\n` : ''}${review ? `Un petit avis sur Google serait juste magique pour moi, pour m’aider à évoluer : ${B.google.reviewUrl}\n` : ''}`,
+    text: `${unstar(x.text)}\n\n${v ? `Votre carte cadeau : bon d’achat de ${euros(v.amount)} (pour vous ou un proche, jusqu’au ${until}, cumulable avec un code promo) : ${v.code}\nVoir ma carte en 3D : ${view}\nRéserver avec ce bon : ${book}\n\n` : ''}${review ? `Un petit avis sur Google serait juste magique pour moi, pour m’aider à évoluer : ${B.google.reviewUrl}\n` : ''}`,
   });
 }
 
@@ -985,8 +986,12 @@ export function campaignMail(env, c, x, { test = false } = {}) {
   const off = promo ? (promo.percent ? `−${promo.percent} %` : `−${euros(promo.amount)}`) : '';
   const stop = x.token ? `${api}/api/desinscription?c=${encodeURIComponent(x.clientId)}&t=${encodeURIComponent(x.token)}` : '';
   const qs = (pairs) => pairs.filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  const book = `${site(env)}/reservation/${qs([['code', promo ? c.code : ''], ['cadeau', g?.code]]) ? `?${qs([['code', promo ? c.code : ''], ['cadeau', g?.code]])}` : ''}`;
-  const quote = `${site(env)}/contact/${promo ? `?code=${encodeURIComponent(c.code)}` : ''}`;
+  // each button through the workshop's server (/api/clic: the click noted, then the page), when the
+  // e-mail goes to a client; the pages themselves in a preview or a test
+  const via = (what, direct) => (x.token && c.id && x.clientId ? `${api}/api/clic?${qs([['c', c.id], ['k', x.clientId], ['t', x.token], ['b', what]])}` : direct);
+  const book = via('reserver', `${site(env)}/reservation/${qs([['code', promo ? c.code : ''], ['cadeau', g?.code]]) ? `?${qs([['code', promo ? c.code : ''], ['cadeau', g?.code]])}` : ''}`);
+  const quote = via('devis', `${site(env)}/contact/${promo ? `?code=${encodeURIComponent(c.code)}` : ''}`);
+  const view = g?.viewUrl ? via('carte', g.viewUrl) : '';
   const both = [g ? 'votre carte' : '', promo ? `le code ${c.code}` : ''].filter(Boolean).join(' et ');
   const how = both
     ? `Vitres et feux teintés se réservent en ligne : ${both} y ${g && promo ? 'sont' : 'est'} déjà appliqué${g && promo ? 's' : ''}. Detailing, ciel étoilé, covering, phares : demandez votre devis${promo ? ` avec le code ${c.code}` : ''}${g ? ', la carte se déduit à l’atelier' : ''}.`
@@ -1001,7 +1006,7 @@ export function campaignMail(env, c, x, { test = false } = {}) {
     `${luxParas(withName(c.text, first))}
 ${g ? `<div style="margin:6px 0 18px">${giftCardHtml(env, g)}</div>` : ''}
 <p style="margin:4px 0 10px;text-align:center">${goldButton(book, 'Réserver en ligne')}</p>
-<p style="margin:0 0 6px;text-align:center"><span style="display:inline-block;margin:5px 4px">${ghostButton(quote, 'Demander un devis')}</span>${g?.viewUrl ? `<span style="display:inline-block;margin:5px 4px">${ghostButton(g.viewUrl, 'Voir ma carte en 3D')}</span>` : ''}</p>
+<p style="margin:0 0 6px;text-align:center"><span style="display:inline-block;margin:5px 4px">${ghostButton(quote, 'Demander un devis')}</span>${view ? `<span style="display:inline-block;margin:5px 4px">${ghostButton(view, 'Voir ma carte en 3D')}</span>` : ''}</p>
 ${how ? lp(esc(how), 'margin-top:14px;font-size:13px;color:#cfc9bc;text-align:center') : ''}
 ${luxParas(withName(c.outro, first))}
 ${lp(`<b>${esc(owner)}</b> — ${esc(B.name)}`)}
@@ -1009,12 +1014,12 @@ ${terms.length ? `<p style="margin:16px 0 0;font-size:12px;line-height:1.55;colo
     {
       preheader: [promo ? `${off} avec le code ${c.code}` : '', g ? `une carte cadeau de ${euros(g.amount)} à votre nom` : ''].filter(Boolean).join(' + ') || c.title || c.subject,
       kicker: 'Réservé à nos clients',
-      foot: `${g ? `Carte n° ${esc(g.code)} · ${euros(g.amount)} · valable jusqu’au ${esc(fullDate(g.expires))} · non remboursable, ni échangeable contre de l’argent.<br>` : ''}${stop ? `Vous recevez cet e-mail parce que vous êtes client de ${esc(B.name)}. <a href="${esc(stop)}" style="color:#9c927c">Ne plus recevoir nos offres</a>.` : 'Essai pour l’atelier : vos clients ont ici leur lien pour ne plus recevoir les offres.'}`,
+      foot: `${g ? `Carte n° ${esc(g.code)} · ${euros(g.amount)} · valable jusqu’au ${esc(fullDate(g.expires))} · non remboursable, ni échangeable contre de l’argent.<br>` : ''}${stop ? `Vous recevez cet e-mail parce que vous êtes client de ${esc(B.name)}. Les boutons passent par notre site, qui note simplement l’offre qui vous intéresse. <a href="${esc(stop)}" style="color:#9c927c">Ne plus recevoir nos offres</a>.` : 'Essai pour l’atelier : vos clients ont ici leur lien pour ne plus recevoir les offres.'}`,
     }
   );
   const text = [
     withName(c.text, first),
-    g ? `Votre carte cadeau : ${euros(g.amount)}, code ${g.code}, valable jusqu’au ${fullDate(g.expires)}.${g.viewUrl ? `\nLa voir en 3D : ${g.viewUrl}` : ''}` : '',
+    g ? `Votre carte cadeau : ${euros(g.amount)}, code ${g.code}, valable jusqu’au ${fullDate(g.expires)}.${view ? `\nLa voir en 3D : ${view}` : ''}` : '',
     `Réserver en ligne : ${book}\nDemander un devis : ${quote}`,
     how,
     withName(c.outro, first),

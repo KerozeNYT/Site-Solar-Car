@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createHmac } from 'node:crypto';
 import worker, { campaignTick } from '../worker.js';
-import { Atelier, db } from '../store.js';
+import { Atelier, db, checkCode } from '../store.js';
 import { utcToZoned, zonedToUtc, addDays } from '../schedule.js';
 import { campaignSeeds } from '../../content/campaigns.js';
 import { campaignMail, niceName, withName } from '../mail.js';
@@ -111,7 +111,7 @@ test('the e-mail: « Bonjour Prénom », the card in the name, the code and the 
   assert.equal(niceName('jean-pierre'), 'Jean-Pierre');
   assert.equal(niceName('McLaren'), 'McLaren');
   assert.equal(withName('Bonjour {prénom},', ''), 'Bonjour,');
-  const c = { id: 1, ...campaignSeeds[0], gift_until: Date.now() + 90 * DAY, promo: { percent: 15, amount: 0, expires: Date.now() + 25 * DAY } };
+  const c = { ...campaignSeeds[0], id: 1, gift_until: Date.now() + 90 * DAY, promo: { percent: 15, amount: 0, expires: Date.now() + 25 * DAY } };
   const gift = { code: 'CADEAU-AAAA-BBBB', amount: 20, look: 'noel', to_name: 'Jean Dupont', sender: '', expires: c.gift_until, viewUrl: `${SITE}/carte-cadeau/voir/?c=CADEAU-AAAA-BBBB&t=x` };
   const m = campaignMail(env, c, { clientId: 7, email: 'jean@example.com', first: 'JEAN', last: 'DUPONT', token: 'abc', gift });
   assert.equal(m.subject, '🎄 Jean, votre carte cadeau de 20 € pour Noël');
@@ -123,8 +123,11 @@ test('the e-mail: « Bonjour Prénom », the card in the name, the code and the 
   assert.match(m.html, /Pour Jean Dupont/);
   assert.match(m.html, /CADEAU-AAAA-BBBB/);
   assert.match(m.html, /cadeau-noel\.jpg/);
-  assert.ok(m.html.includes(`${SITE}/reservation/?code=NOEL&amp;cadeau=CADEAU-AAAA-BBBB`));
-  assert.ok(m.html.includes(`${SITE}/contact/?code=NOEL`));
+  // the buttons through the server (the click noted, then the page); the pages themselves without a key
+  for (const b of ['reserver', 'devis', 'carte']) assert.ok(m.html.includes(`/api/clic?c=1&amp;k=7&amp;t=abc&amp;b=${b}`), b);
+  const direct = campaignMail(env, c, { clientId: 7, email: 'jean@example.com', first: 'Jean', token: '', gift });
+  assert.ok(direct.html.includes(`${SITE}/reservation/?code=NOEL&amp;cadeau=CADEAU-AAAA-BBBB`));
+  assert.ok(direct.html.includes(`${SITE}/contact/?code=NOEL`));
   assert.match(m.html, /Voir ma carte en 3D/);
   assert.match(m.html, /−15 %/);
   assert.match(m.html, /Ne plus recevoir nos offres/);
@@ -272,7 +275,7 @@ test('sent by itself once approved: never at night, a few every 10 minutes, with
   assert.equal(gift.to_name, 'Jean Dupont');
   assert.equal(utcToZoned(gift.expires, TZ).date, until);
   assert.ok(jean.html.includes(gift.code));
-  assert.ok(jean.html.includes(`cadeau=${gift.code}`));
+  assert.ok(jean.html.includes('/api/clic?'));
   // one card a client, made once; the client's file untouched (no « last contact » moved)
   assert.equal(sql("SELECT COUNT(*) AS n FROM gifts WHERE source = 'campagne'")[0].n, 3);
   assert.equal(sql('SELECT COUNT(*) AS n FROM clients')[0].n, 11);
@@ -292,6 +295,40 @@ test('sent by itself once approved: never at night, a few every 10 minutes, with
   const found = await (await go(`/atelier/campagnes/${campaign}?voir=tous&q=emma`)).text();
   assert.match(found, /emma@example\.com/);
   assert.doesNotMatch(found, /lina@example\.com/);
+});
+
+test('the clicks: each button through the server, noted for the client (not a scanner, not a forged key), then its page', async () => {
+  const jean = mails.find((m) => m.to[0] === 'jean.dupont@example.com');
+  const links = Object.fromEntries([...jean.html.matchAll(/href="([^"]+\/api\/clic\?[^"]+)"/g)].map(([, h]) => h.replace(/&amp;/g, '&')).map((h) => [new URL(h).searchParams.get('b'), h]));
+  assert.deepEqual(Object.keys(links).sort(), ['carte', 'devis', 'reserver']);
+  assert.match(jean.text, /\/api\/clic\?/);
+  assert.match(jean.html, /Les boutons passent par notre site/);
+  const gift = sql("SELECT code FROM gifts WHERE client_id = ? AND source = 'campagne'", ids.jean)[0].code;
+  // (sent two minutes ago)
+  run('UPDATE campaign_sends SET at = ? WHERE campaign = ? AND client_id = ?', Date.now() - 120000, campaign, ids.jean);
+  const open = (href, ua) => worker.fetch(new Request(href.replace(/^https:\/\/[^/]+/, SELF), { redirect: 'manual', headers: { 'user-agent': ua } }), env);
+  const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+  // a mail scanner opening the link: led on, not counted
+  const scan = await open(links.reserver, 'Microsoft Office SafeLinks');
+  assert.equal(scan.status, 302);
+  assert.equal((await db(env, 'campaign/get', { id: campaign })).clicked, 0);
+  // the client: led to the booking page with the code and the card, counted
+  const res = await open(links.reserver, phone);
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), `${SITE}/reservation/?code=NOEL&cadeau=${gift}`);
+  const card = await open(links.carte, phone);
+  assert.match(card.headers.get('location'), new RegExp(`^${SITE}/carte-cadeau/voir/\\?c=${gift}&t=[0-9a-f]{24}$`));
+  assert.equal((await open(links.devis, phone)).headers.get('location'), `${SITE}/contact/?code=NOEL`);
+  // a key that is not his: led on, not counted
+  const forged = await open(links.reserver.replace(/t=[0-9a-f]+/, `t=${'0'.repeat(32)}`), phone);
+  assert.equal(forged.status, 302);
+  const r = await db(env, 'campaign/get', { id: campaign, show: 'clic' });
+  assert.equal(r.clicked, 1);
+  assert.deepEqual(r.list.rows.map((x) => [x.email, x.clicks, x.clicks_n]), [['jean.dupont@example.com', 'reserver,carte,devis', 3]]);
+  const page = await (await go(`/atelier/campagnes/${campaign}?voir=clic`)).text();
+  assert.match(page, /1<\/b><span>ont cliqué · 33 % des envoyés/);
+  assert.match(page, /a cliqué : Réserver, Voir ma carte, Devis/);
+  assert.match(page, /Pas encore cliqué <b>2<\/b>/);
 });
 
 test('the link to stop the offers: a page that asks (a mail scanner opening it changes nothing), then done; one click from Gmail', async () => {
@@ -409,15 +446,26 @@ test('one gift card a booking: never two cards, never a card with a « bon d’a
   const res = await go(`/atelier/rdv/r/${session}/cadeau`, { method: 'POST', form: { code: other, montant: '10' } });
   assert.match(where(res).searchParams.get('err'), /ne se cumulent pas entre elles/);
   assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', other)[0].balance, 20);
-  // online: a « bon d'achat » (J+7) as the code and a gift card: no
+  // the « bon d'achat » of the J+7: a gift card of the same code; in the « Carte cadeau » field,
+  // with a promotion code (one card, one promotion code)
   const bon = await db(env, 'code/create', { owner: 'Emma Client', email: 'emma@example.com', origin: 'bon:test', clientId: ids.c2 });
+  const seen = await checkCode(env, bon.code);
+  assert.deepEqual([seen.ok, seen.kind, seen.label, seen.balance, seen.owner], [true, 'cadeau', 'Bon d’achat', 20, 'Emma Client']);
   let day = addDays(today, 35);
   while (new Date(`${day}T12:00:00Z`).getUTCDay() !== 3) day = addDays(day, 1);
   const call = (body) => worker.fetch(new Request(`${SELF}/api/checkout`, { method: 'POST', body: JSON.stringify(body), headers: { origin: SITE, 'content-type': 'application/json' } }), env);
   const base = { config: { tint: { vehicle: 'berline', formula: 'rear' } }, date: day, time: '10:00', mode: 'deposit', customer: { firstName: 'Emma', lastName: 'Client', email: 'emma@example.com', phone: '06 22 33 44 55', vehicle: 'Clio 5' }, consent: { terms: true }, back: `${SITE}/reservation/` };
-  const both = await call({ ...base, code: bon.code, gift: other });
-  assert.equal(both.status, 400);
-  assert.match((await both.json()).error, /Un bon d’achat et une carte cadeau ne se cumulent pas/);
-  // the voucher alone, or the card with a promotion code: fine
-  assert.equal((await call({ ...base, code: bon.code })).status, 200);
+  // typed as the code: told to put it in « Carte cadeau »
+  const asCode = await call({ ...base, code: bon.code });
+  assert.equal(asCode.status, 400);
+  assert.match((await asCode.json()).error, /C’est une carte cadeau/);
+  // as the card, with the promotion code: both count
+  const r = await call({ ...base, code: 'NOELTEST', gift: bon.code });
+  assert.equal(r.status, 200, await r.clone().text());
+  const s = [...sessions.values()].at(-1);
+  assert.equal(s.metadata.gift, bon.code);
+  assert.equal(s.metadata.code, 'NOELTEST');
+  assert.equal(sql('SELECT source FROM gifts WHERE code = ?', bon.code)[0].source, 'suivi');
+  // the J+7 list sees it as its voucher (used once something is taken off its card)
+  assert.equal((await db(env, 'gifts/list', {})).gifts.length, 0);
 });

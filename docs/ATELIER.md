@@ -387,6 +387,15 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
   Cartes utilisées, Erreurs, Désinscrits, Retirés, Tous ; une recherche par nom ou e-mail ; pour
   chacun, l'heure d'envoi et sa carte (utilisée ou non). Sur l'accueil : « 60 e-mails de campagne
   à valider », puis « Noël 2026 : 120/622 envoyés ».
+- **Les clics** : chaque bouton de l'e-mail (« Réserver en ligne », « Demander un devis », « Voir
+  ma carte en 3D ») passe par le serveur de l'atelier (`/api/clic`), qui note le clic pour ce client
+  puis ouvre la page (l'adresse est calculée par le serveur, jamais lue dans le lien). Pas compté :
+  un robot, un logiciel qui vérifie les liens (dans la minute qui suit l'envoi), une clé qui n'est
+  pas celle du client. Sur la campagne : « ont cliqué » (et le % des envoyés), les listes « Ont
+  cliqué » / « Pas encore cliqué », et pour chacun « a cliqué : Réserver, Voir ma carte… » avec
+  l'heure. **L'ouverture seule n'est pas suivie** : pas de pixel espion (la CNIL demande l'accord
+  du client), et les iPhone ouvrent tout seuls les e-mails (le chiffre serait faux). Une ligne en
+  bas de l'e-mail le dit.
 - **Contre les spams** : un e-mail par personne, depuis reservation@solarcar37.fr, une version
   texte en plus du HTML, « Répondre » vers l'atelier, l'en-tête List-Unsubscribe (désinscription
   en un clic dans Gmail et Apple Mail), un rythme lent et en journée.
@@ -399,6 +408,10 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
   qui ouvre les liens pour les vérifier ne désinscrit personne) ; « Finalement, je veux les
   recevoir » pour revenir. Sur la fiche du client : « Campagnes e-mail : reçoit les offres /
   désinscrit le … » avec « ne plus envoyer » / « réinscrire ».
+- **Le bon d'achat du Suivi J+7 est une carte cadeau** (30 novembre 2026) : la première fois que son
+  code est saisi ou regardé, il devient une carte cadeau de même code (20 €, même date de fin,
+  « Bon d'achat »). En ligne, il va dans la case « Carte cadeau » : **un code promo + une carte
+  cadeau** se cumulent, jamais deux cartes. Il se dépense en une ou plusieurs fois.
 - **Une seule carte cadeau par prestation** : une carte (de campagne, achetée ou offerte) ne se
   cumule pas avec une autre carte, ni avec un bon d'achat du Suivi J+7 ; elle se cumule avec un
   code promo (NOEL) ou la carte Premium. En ligne, la page de réservation le dit tout de suite ; à
