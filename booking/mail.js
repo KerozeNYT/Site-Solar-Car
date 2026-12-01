@@ -313,6 +313,40 @@ ${small(`Une question ? Répondez à cet e-mail ou appelez-nous au ${tel()}.`)}`
 }
 
 /**
+ * The deposit of an appointment already in the calendar (taken on the phone, everything to be paid at
+ * the workshop), asked by the workshop afterwards (« Demander l’acompte », 1 December 2026), now or
+ * at a time it chose: the booking as written in the calendar, the services, the deposit to pay online
+ * and the rest at the vehicle's drop-off. The appointment stays as it is, paid or not (unlike a slot
+ * held by a payment link). b: { c: { firstName, email, vehicle }, date, time, items, total, paid,
+ * pay: { url, amount, expires }, note, preview (the workshop's addresses instead of the client) }
+ */
+export async function sendDepositRequest(env, b) {
+  const { c, date, time, items, total, paid, preview, note, pay } = b;
+  const left = Math.max(0, Math.round((total - paid - pay.amount) * 100) / 100);
+  // « 30 % » said when it is the usual rate
+  const rate = Math.abs(Math.round(total * R.depositRate * 100) / 100 - pay.amount) < 0.02 ? ` de ${Math.round(R.depositRate * 100)} %` : '';
+  const until = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(pay.expires)).replace(':', ' h ');
+  const site = esc(env.SITE_URL || B.siteUrl);
+  await send(env, {
+    to: preview?.length ? preview : [c.email],
+    reply_to: B.email,
+    subject: `${preview?.length ? '[Aperçu] ' : ''}Votre rendez-vous du ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)} : réservation et acompte`,
+    html: card(
+      { badge: ['En attente de votre acompte', 'wait'], kicker: 'Votre rendez-vous', ...bandWhen(date, time) },
+      `${preview?.length ? `<p style="margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#fff4d6;color:#7a5a00;font-size:13px">Aperçu pour l’atelier : rien n’a été envoyé à ${esc(c.email || 'au client')}. Voici l’e-mail qu’il recevra.</p>` : ''}${intro(note ? esc(note) : `Bonjour ${esc(c.firstName || '')},\ncomme convenu, voici la réservation de votre rendez-vous à l’atelier. Pour la confirmer, il reste à régler l’acompte${rate} en ligne : ${euros(pay.amount)}. Le reste, ${euros(left)}, se règle à la réception du véhicule.`)}
+${action(pay.url, `Régler l’acompte de ${euros(pay.amount)}`)}
+${small(`Paiement sécurisé par Stripe, possible jusqu’au ${esc(until)}. Passé ce délai, appelez-nous au ${tel()} : on vous renvoie un lien.`)}
+${services(items)}
+${moneyBox([['Total', euros(total)], ['Déjà réglé', paid ? gold(euros(paid)) : ''], [`Acompte${rate} en ligne`, euros(pay.amount)], ['À régler à la réception du véhicule', goldStrong(left ? euros(left) : 'rien'), true]], vatNote)}
+${practical(c)}
+${small(`${esc(R.depositRule)} (<a href="${site}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>)`)}
+${small(`Réservation à distance : vous disposez d’un droit de rétractation de 14 jours à compter de votre paiement (articles L221-18 et suivants du Code de la consommation) ; en payant, vous demandez que la prestation soit réalisée à la date convenue. Détails et formulaire dans nos <a href="${site}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>.`)}
+${small(`Une question ? Répondez à cet e-mail ou appelez-nous au ${tel()}.`)}`
+    ),
+  });
+}
+
+/**
  * The day before: a reminder to the client (sent by the daily job of booking/worker.js, only when
  * env.MAIL_CLIENTS is "1"). b: { q, c, date, time, end, paid } with the appointment's current
  * time in the calendar (it may have been moved by the workshop).

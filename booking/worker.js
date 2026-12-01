@@ -55,7 +55,7 @@ import { referralCode, bookingRules as R, quote, amountDue, depositName, formatD
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
-import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch } from './mail.js';
+import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch } from './mail.js';
 import { campaignRules as CR } from '../content/campaigns.js';
 import { giftCard as G, premium as P, giftAmount, giftTime, giftTimeText } from '../content/offers.js';
 import { record, hitFromPage, heardRows } from './stats.js';
@@ -794,8 +794,20 @@ export async function refreshEvent(env, bk, shift = 0) {
   const ev = bk.event ? await getEvent(env, env.CALENDAR_WRITE, bk.event).catch(() => null) : null;
   if (!ev || ev.status === 'cancelled') return;
   const added = itemsOfBooking(bk).filter((i) => i.added);
-  const base = String(ev.description || '').replace(/\n*— Ajouts à l’atelier —[^]*$/, '');
-  const block = added.length ? `\n\n— Ajouts à l’atelier —\n${added.map((i) => `• ${i.label}${i.detail ? ` — ${i.detail}` : ''} : ${euros(Number(i.price) || 0)}`).join('\n')}\nNouveau total : ${euros(bk.total)} — déjà réglé : ${euros(bk.paid)} — reste à régler : ${euros(Math.max(0, bk.total - bk.paid))}` : '';
+  const base = String(ev.description || '').replace(/\n*— (Ajouts à l’atelier|Règlements depuis la réservation) —[^]*$/, '');
+  // payments since the booking (a deposit asked afterwards, cash at the workshop…), no service added
+  const paidSince = (() => {
+    try {
+      return JSON.parse(bk.payments || '[]').length > 0;
+    } catch {
+      return false;
+    }
+  })();
+  const block = added.length
+    ? `\n\n— Ajouts à l’atelier —\n${added.map((i) => `• ${i.label}${i.detail ? ` — ${i.detail}` : ''} : ${euros(Number(i.price) || 0)}`).join('\n')}\nNouveau total : ${euros(bk.total)} — déjà réglé : ${euros(bk.paid)} — reste à régler : ${euros(Math.max(0, bk.total - bk.paid))}`
+    : paidSince
+      ? `\n\n— Règlements depuis la réservation —\nDéjà réglé : ${euros(bk.paid)} — reste à régler : ${euros(Math.max(0, bk.total - bk.paid))}`
+      : '';
   const patch = { description: base + block };
   await patchEvent(env, env.CALENDAR_WRITE, ev.id, patch).catch((err) => console.error('[atelier] change event', err.message));
   if (shift && ev.start?.dateTime && ev.extendedProperties?.private?.manualBlocks !== '1') {
@@ -829,7 +841,11 @@ export async function atelierBookingNotify(env, session, opts, now) {
   const items = itemsOfBooking(bk);
   const due = Math.max(0, Math.round((bk.total - bk.paid) * 100) / 100);
   const deposit = Math.round(Math.min(due, Math.max(0, Number(opts.deposit) || 0)) * 100) / 100;
-  if (opts.deposit && deposit < 0.5) return { ok: false, error: 'Acompte trop faible (0,50 € au moins) ou rien à régler.' };
+  // opts.kind 'acompte' (1 December 2026): the deposit of the appointment itself (taken with
+  // everything to pay at the workshop), not of services added: its own e-mail (sendDepositRequest)
+  const asking = opts.kind === 'acompte';
+  if (asking && !opts.deposit) return { ok: false, error: 'Indiquez le montant de l’acompte.' };
+  if (asking && bk.cancelled) return { ok: false, error: 'Ce rendez-vous est annulé.' };
   const hours = Math.max(1, Math.min(24, Math.round(Number(opts.hours) || 24)));
   const expires = now + hours * 3600000 - 60000;
   let pay = null;
@@ -841,30 +857,70 @@ export async function atelierBookingNotify(env, session, opts, now) {
       mode: 'payment',
       locale: 'fr',
       customer_email: bk.email,
-      line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(deposit * 100), product_data: { name: 'Acompte — prestations ajoutées', description: `RDV du ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(bk.total)}, reste ${euros(due - deposit)} à régler à l’atelier.` } } }],
-      payment_intent_data: { description: `SOLAR CAR 37 — acompte des prestations ajoutées — ${when}`.slice(0, 250), receipt_email: bk.email },
+      line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(deposit * 100), product_data: asking ? { name: `Acompte — ${items.map((i) => i.label).join(' + ')}`.slice(0, 250), description: `RDV du ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(bk.total)}, reste ${euros(due - deposit)} à régler à la réception du véhicule.` } : { name: 'Acompte — prestations ajoutées', description: `RDV du ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(bk.total)}, reste ${euros(due - deposit)} à régler à l’atelier.` } } }],
+      payment_intent_data: { description: `SOLAR CAR 37 — ${asking ? 'acompte du rendez-vous' : 'acompte des prestations ajoutées'} — ${when}`.slice(0, 250), receipt_email: bk.email },
       expires_at: Math.floor(expires / 1000),
       success_url: `${String(env.WORKER_URL || '').replace(/\/$/, '')}/api/paiement/merci`,
       cancel_url: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/`,
-      metadata: { kind: 'supplement', booking: bk.session, amount: String(deposit) },
+      metadata: { kind: 'supplement', booking: bk.session, amount: String(deposit), ...(asking ? { what: 'acompte' } : {}) },
     }).catch((err) => (console.error('[atelier] supplement', err.message), null));
     if (!s) return { ok: false, error: 'Stripe n’a pas pu créer le lien de l’acompte : réessayez dans un instant.' };
     pay = { url: s.url, amount: deposit, expires };
   }
-  const sent = await sendBookingUpdate(env, { c: { firstName: bk.first, email: bk.email, vehicle: bk.vehicle }, date: bk.date, time: bk.time, items, total: bk.total, paid: bk.paid, note: String(opts.note || '').trim().slice(0, 1500), pay, preview: opts.preview })
+  const mail = { c: { firstName: bk.first, email: bk.email, vehicle: bk.vehicle }, date: bk.date, time: bk.time, items, total: bk.total, paid: bk.paid, note: String(opts.note || '').trim().slice(0, 1500), pay, preview: opts.preview };
+  const sent = await (asking ? sendDepositRequest(env, mail) : sendBookingUpdate(env, mail))
     .then(() => true)
     .catch((err) => (console.error('[mail] booking update', err.message), false));
   return sent ? { ok: true, sent, url: pay?.url || '' } : { ok: false, error: 'L’e-mail n’est pas parti : réessayez.' };
 }
 
+/**
+ * Every minute: the e-mails the workshop planned for a day and a time (planned_mails, « Demander
+ * l’acompte » of an appointment, 1 December 2026), sent once their time has come, as they would have
+ * been at once (the Stripe page made then, valid the hours chosen from that moment). Not sent, the
+ * workshop told: the appointment cancelled or passed, or a payment arrived meanwhile.
+ * Returns { sent, failed, dropped }.
+ */
+export async function sendPlannedMails(env, now = Date.now()) {
+  const out = { sent: 0, failed: 0, dropped: 0 };
+  if (!env.ATELIER) return out;
+  const { mails } = await db(env, 'mails/due', { now });
+  for (const m of mails || []) {
+    if (!(await db(env, 'mail/take', { id: m.id, now })).taken) continue;
+    let opts = {};
+    try {
+      opts = JSON.parse(m.opts || '{}');
+    } catch {}
+    const { booking: bk } = await db(env, 'booking/get', { session: m.session });
+    const who = bk ? [bk.first, bk.last].filter(Boolean).join(' ') || 'Le client' : 'Le client';
+    const url = `/atelier/rdv/r/${encodeURIComponent(m.session)}`;
+    const why = !bk ? 'rendez-vous introuvable' : bk.cancelled ? 'rendez-vous annulé' : bk.date < today(now) ? 'rendez-vous passé' : m.kind === 'acompte' && bk.paid > 0 ? 'un règlement est déjà arrivé' : '';
+    if (why) {
+      await db(env, 'mail/done', { id: m.id, status: 'annule', error: why, now });
+      await notify(env, { title: 'E-mail programmé non envoyé', body: `${who} : ${why}, la demande d’acompte n’est pas partie.`, url, tag: `planifie-${m.id}` }, now).catch(() => {});
+      out.dropped += 1;
+      continue;
+    }
+    const r = await atelierBookingNotify(env, m.session, { ...opts, kind: m.kind, preview: null, dry: false }, now).catch((err) => ({ ok: false, error: err.message }));
+    await db(env, 'mail/done', { id: m.id, status: r.ok ? 'envoye' : 'echec', error: r.ok ? '' : String(r.error || ''), now });
+    // what the client was told (the card « Prévenir le client » waits for the next change)
+    if (r.ok) await db(env, 'booking/notified', { session: m.session, key: JSON.stringify([itemsOfBooking(bk).map((i) => [i.label, Number(i.price) || 0]), Number(bk.total) || 0]), now });
+    await notify(env, { title: r.ok ? 'Acompte demandé' : 'Demande d’acompte : e-mail non parti', body: r.ok ? `${who} — ${euros(Number(opts.deposit) || 0)} à régler en ligne sous ${Number(opts.hours) || 24} h` : `${who} — ${r.error || 'erreur'} : renvoyez-la depuis la page du RDV.`, url, tag: `planifie-${m.id}` }, now).catch(() => {});
+    if (r.ok) out.sent += 1;
+    else out.failed += 1;
+  }
+  return out;
+}
+
 /** a deposit paid for services added: what is paid follows, the calendar says it, the workshop is told */
 async function supplementPaid(env, s) {
   const m = s.metadata || {};
-  const r = await db(env, 'booking/payment', { session: m.booking, amount: (s.amount_total || 0) / 100, ref: s.id });
+  // (the deposit of the appointment itself: « acompte: » before its reference, said so on its page)
+  const r = await db(env, 'booking/payment', { session: m.booking, amount: (s.amount_total || 0) / 100, ref: m.what === 'acompte' ? `acompte:${s.id}` : s.id });
   if (!r.ok || r.again) return;
   const bk = r.booking;
   await refreshEvent(env, bk);
-  await notify(env, { title: 'Acompte reçu (prestations ajoutées)', body: `${[bk.first, bk.last].filter(Boolean).join(' ')} — ${euros((s.amount_total || 0) / 100)} · reste ${euros(Math.max(0, bk.total - bk.paid))} à l’atelier`, url: `/atelier/rdv/r/${encodeURIComponent(bk.session)}`, tag: `rdv-${bk.session}` });
+  await notify(env, { title: m.what === 'acompte' ? 'Acompte reçu' : 'Acompte reçu (prestations ajoutées)', body: `${[bk.first, bk.last].filter(Boolean).join(' ')} — ${euros((s.amount_total || 0) / 100)} · reste ${euros(Math.max(0, bk.total - bk.paid))} à l’atelier`, url: `/atelier/rdv/r/${encodeURIComponent(bk.session)}`, tag: `rdv-${bk.session}` });
 }
 
 // ---------------------------------------------------------------- the day of an appointment (21 November 2026)
@@ -1946,6 +2002,8 @@ export default {
       ctx.waitUntil(calendarSync(env, t).then((r) => (r.put || r.removed) && console.log('[agenda] minute', JSON.stringify(r))).catch((err) => console.error('[agenda] minute', err.message)));
       // the gift cards whose day and time have come (the time chosen by the buyer, to the minute)
       ctx.waitUntil(sendDueGifts(env, t).then((r) => r.gifts && console.log('[mail] gifts', JSON.stringify(r))).catch((err) => console.error('[mail] gifts', err)));
+      // the e-mails planned by the workshop for this minute (« Demander l’acompte » of an appointment)
+      ctx.waitUntil(sendPlannedMails(env, t).then((r) => r.sent + r.failed + r.dropped && console.log('[mail] planned', JSON.stringify(r))).catch((err) => console.error('[mail] planned', err)));
       // the campaign going on: a few e-mails every 10 minutes in the daytime (content/campaigns.js)
       ctx.waitUntil(campaignTick(env, t).then((r) => (r.sent || r.failed || r.finished || r.error || r.asked) && console.log('[campagne]', JSON.stringify(r))).catch((err) => console.error('[campagne]', err)));
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));

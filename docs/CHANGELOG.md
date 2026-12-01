@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 1er décembre 2026 — Demander l'acompte d'un RDV, envoi programmé
+
+- Page d'un RDV pris « tout sur place », rien encore réglé : encadré « Demander l'acompte » (30 % proposé, modifiable). L'e-mail au client reprend la réservation du rendez-vous, le récapitulatif des prestations, l'acompte à régler en ligne (Stripe) et le reste à régler à la réception du véhicule, avec les conditions de réservation et le droit de rétractation.
+- « Voir l'e-mail avant l'envoi » (rien ne part), puis « Programmer l'envoi » (jour et heure, par défaut le prochain 8 h) ou « Envoyer maintenant ». Programmé, l'e-mail part tout seul à la minute dite ; le lien de paiement compte à partir de l'envoi. L'envoi prévu se voit sur la page du RDV, s'annule ou se remplace.
+- Rien ne part si, entre-temps, le RDV est annulé ou passé, ou si un règlement est arrivé : l'atelier est prévenu.
+- Payé : l'acompte s'ajoute au « déjà réglé » (« Acompte réglé en ligne (30 %) »), l'agenda note « Règlements depuis la réservation », notification « Acompte reçu ». Le RDV reste dans l'agenda, réglé ou non.
+
 ## 1er décembre 2026 — Accueil, lot du jour sans saut de page, story de Noël
 
 - Accueil : les 6 tuiles de suivi des devis tiennent sur une ligne (« Validés » n'est plus seul sur une deuxième ligne depuis l'ajout de « Suivi J+7 ») ; 3 + 3 sur tablette.

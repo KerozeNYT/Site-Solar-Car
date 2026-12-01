@@ -794,7 +794,7 @@ export async function atelier(req, env, url, now) {
     await db(env, 'rdv/file/delete', { id: Number(rf[2]), session: rf[1] });
     return back(bookingHref(rf[1]), { ok: 'Photo supprimée.' });
   }
-  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau|credit))?$/);
+  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau|credit|acompte|acompte-annuler))?$/);
   if (rm && req.method === 'GET' && !rm[2]) return bookingPage(env, url, rm[1], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
   const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal)?$/);
@@ -2593,12 +2593,13 @@ async function bookingPage(env, url, session, now) {
   // gifts to hand over), the level this appointment will open (counted on its day: its gift to
   // have ready), a client sent by a partner (its code), the partners with credit to spend on this
   // one, the tools of the day (its photos)
-  const [memR, comingR, sent, creditsR, tools] = await Promise.all([
+  const [memR, comingR, sent, creditsR, tools, plans] = await Promise.all([
     db(env, 'member/of', { email: b.email, clientId: b.client_id, now }),
     b.member && !b.counted ? db(env, 'member/next-level', { session: b.session }) : null,
     b.code_kind === 'apport' ? db(env, 'pro/by-ref', { code: b.code, session: b.session }) : null,
     due > 0 ? db(env, 'pros/credits', { now }) : null,
     rdvTools(env, b, now),
+    db(env, 'mail/plans', { session: b.session }).catch(() => ({})),
   ]);
   const mem = memR.member;
   const coming = comingR ? comingR.tier : null;
@@ -2640,7 +2641,8 @@ ${sent?.ok ? `<p class="msg msg--link" style="margin-top:14px">${ico('briefcase'
 <div class="checks"><label><input type="checkbox" name="allonger" value="1"> Allonger le RDV dans l’agenda de cette durée</label></div>
 <button>${ico('plus')} Ajouter</button>
 <p class="hint">Rien ne part au client : ajoutez tout ce qui a été convenu, puis « Prévenir le client » ci-dessous.</p></form></div>
-${notifyCard(b, items, due)}`;
+${notifyCard(b, items, due)}
+${depositCard(b, due, plans, now)}`;
   return page(`RDV ${who}`, '/atelier/rdv', body, url, { now });
 }
 
@@ -2685,6 +2687,49 @@ async function bookingChangePost(req, env, session, action, now) {
     const paidNow = await db(env, 'booking/payment', { session, amount: used.used, ref: `cadeau:${r.code}:${now}`, now });
     if (paidNow.ok) await refreshEvent(env, paidNow.booking);
     return back(bookingHref(session), { ok: `${eur(used.used)} réglés avec la carte ${r.code} : il reste ${eur(used.balance)} dessus.` });
+  }
+  // « Demander l’acompte » (1 December 2026): the deposit of the appointment itself (taken with
+  // everything to pay at the workshop), by e-mail with its payment page: seen first, then sent at
+  // once or at the day and time chosen (worker.js sendPlannedMails, every minute)
+  if (action === 'acompte-annuler') {
+    await db(env, 'mail/plan-cancel', { id: Number(g('plan')), session, now });
+    return back(`${bookingHref(session)}#acompte`, { ok: 'Envoi programmé annulé : rien n’est parti au client.' });
+  }
+  if (action === 'acompte') {
+    const { booking: bk } = await db(env, 'booking/get', { session });
+    if (!bk) return back('/atelier/rdv', { err: 'Rendez-vous introuvable.' });
+    const to = `${bookingHref(session)}#acompte`;
+    const deposit = Number(g('montant').replace(/\s/g, '').replace(',', '.')) || 0;
+    if (!(deposit > 0)) return back(to, { err: 'Indiquez le montant de l’acompte.' });
+    const hours = [2, 6, 24].includes(Number(g('duree'))) ? Number(g('duree')) : 24;
+    const opts = { kind: 'acompte', deposit, hours, note: g('note') };
+    const envoi = g('envoi');
+    // the moment chosen (« Programmer l’envoi »; also for « Voir l’e-mail »: the link's end then)
+    const day = g('jour');
+    const at = g('heure');
+    const when = /^\d{4}-\d{2}-\d{2}$/.test(day) && /^\d{2}:\d{2}$/.test(at) ? zonedToUtc(day, at, R.timeZone) : 0;
+    if (envoi === 'voir') {
+      const box = Object.assign(Object.create(env), { CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' });
+      const r = await atelierBookingNotify(box, session, { ...opts, dry: true }, when > now ? when : now);
+      const m = box.CAPTURE[0];
+      if (!r.ok || !m) return back(to, { err: r.error || 'L’aperçu n’a pas pu être fait.' });
+      return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc((m.to || []).join(', ') || 'pas d’adresse e-mail')}${when > now ? ` · envoi programmé le ${esc(longDay(day))} à ${esc(hour(at))}` : ''}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(m.subject || '')}</b> · le bouton de paiement sera actif dans l’e-mail envoyé</p></div>${m.html || ''}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+    if (!bk.email) return back(to, { err: 'Ce client n’a pas d’adresse e-mail : demandez l’acompte par téléphone.' });
+    if (envoi === 'programme') {
+      if (!when) return back(to, { err: 'Choisissez le jour et l’heure de l’envoi.' });
+      if (when < now + 60000) return back(to, { err: 'Choisissez un moment à venir (dans une minute au moins).' });
+      if (when >= zonedToUtc(bk.date, bk.time, R.timeZone)) return back(to, { err: 'L’e-mail doit partir avant le rendez-vous.' });
+      const r = await db(env, 'mail/plan', { session, kind: 'acompte', opts: { deposit, hours, note: opts.note }, sendAt: when, now });
+      if (!r.ok) return back(to, { err: r.error });
+      return back(to, { ok: `Demande d’acompte programmée le ${longDay(day)} à ${hour(at)} : elle partira toute seule à ${bk.email}.` });
+    }
+    const r = await atelierBookingNotify(env, session, opts, now);
+    if (!r.ok) return back(to, { err: r.error });
+    const { waiting } = await db(env, 'mail/plans', { session });
+    if (waiting) await db(env, 'mail/plan-cancel', { id: waiting.id, session, now });
+    await db(env, 'booking/notified', { session, key: updateKey(bk), now });
+    return back(to, { ok: `Demande d’acompte envoyée à ${bk.email} : ${eur(deposit)} à régler en ligne sous ${hours} h.` });
   }
   // « Prévenir le client »: the new recap, with a deposit for the services added when asked; or
   // « M'envoyer un aperçu »: that e-mail to the workshop only, no payment page made
@@ -2752,9 +2797,11 @@ function paidRows(b, items) {
             ? 'Carte cadeau'
             : HOW[p.how] && !['stripe', 'autre', 'atelier'].includes(p.how)
               ? `Réglé à l’atelier · ${esc(HOW[p.how].toLowerCase())}`
-              : ref.startsWith('cs_')
-                ? 'Acompte des ajouts, réglé en ligne'
-                : 'Réglé';
+              : ref.startsWith('acompte:')
+                ? `Acompte réglé en ligne${rate(r2(p.amount))}`
+                : ref.startsWith('cs_')
+                  ? 'Acompte des ajouts, réglé en ligne'
+                  : 'Réglé';
     out.push(row(label, p.amount, p.at ? `le ${esc(dateOf(p.at))}` : ''));
   }
   if (!out.length) out.push(row('Déjà réglé', 0));
@@ -2787,6 +2834,51 @@ ${payments.length ? `<p class="dim" style="margin:-6px 0 14px">${payments.some((
 <label for="m-note">Mot pour le client (facultatif, en tête de l’e-mail)</label><textarea id="m-note" name="note" style="min-height:90px" placeholder="Bonjour ${esc(b.first || '')}, comme vu ensemble, j’ai ajouté…"></textarea>
 <div class="btns"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail avant l’envoi</button><button name="envoi" value="client"${b.email ? ` data-confirm="${esc(`Envoyer la mise à jour à ${b.first || 'ce client'} (${b.email}) ?`)}"` : ' disabled'}>${ico('send')} Envoyer la mise à jour au client</button></div>
 <p class="hint">Proposé : 30 % des prestations ajoutées. Payé, l’acompte s’ajoute tout seul au « déjà réglé » et vous recevez une notification.</p></form>`;
+}
+
+/**
+ * « Demander l’acompte » (1 December 2026): an appointment taken with everything to pay at the
+ * workshop, nothing paid yet: its deposit asked by e-mail (the booking, the services, the deposit
+ * online, the rest at the vehicle's drop-off), seen first, sent at once or planned (by default the
+ * next 8:00). Shown while nothing is paid, or while an e-mail is planned.
+ */
+/** « mardi 1er décembre » */
+const longDay = (date) => dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/ 1 (\p{L}+)$/u, ' 1er $1');
+function depositCard(b, due, plans, now) {
+  const waiting = plans?.waiting;
+  const last = plans?.last;
+  const p = paris(now);
+  if (b.cancelled || b.date < p.date) return '';
+  if (!waiting && !(due > 0 && !(Number(b.paid) > 0))) return '';
+  const opts = (x) => jsonOf(x?.opts, {}) || {};
+  const whenOf = (ms) => {
+    const z = paris(ms);
+    return `${longDay(z.date)} à ${hour(z.time)}`;
+  };
+  const suggest = Math.round(b.total * R.depositRate * 100) / 100;
+  // the next 8:00 (today before 8, else tomorrow), unless the appointment comes first
+  const day = p.time < '08:00' ? p.date : addDays(p.date, 1);
+  const href = bookingHref(b.session);
+  const w = opts(waiting);
+  const l = opts(last);
+  const status = waiting
+    ? `<div class="msg msg--link" style="margin:0 0 14px">${ico('cal')} <b>Envoi programmé le ${esc(whenOf(waiting.send_at))}</b> : acompte de ${eur(Number(w.deposit) || 0)}, lien valable ${Number(w.hours) || 24} h, à ${esc(b.email || '')}.
+<form method="post" action="${href}/acompte" target="_blank" class="inline"><input type="hidden" name="montant" value="${esc(String(w.deposit || ''))}"><input type="hidden" name="duree" value="${esc(String(w.hours || 24))}"><input type="hidden" name="note" value="${esc(w.note || '')}"><input type="hidden" name="jour" value="${esc(paris(waiting.send_at).date)}"><input type="hidden" name="heure" value="${esc(paris(waiting.send_at).time)}"><button class="ghost small" name="envoi" value="voir">${ico('search')} Voir l’e-mail</button></form>
+<form method="post" action="${href}/acompte-annuler" class="inline"><input type="hidden" name="plan" value="${waiting.id}"><button class="ghost small" data-confirm="Annuler l’envoi programmé ? Rien ne partira au client.">${ico('trash')} Annuler l’envoi</button></form></div>`
+    : last
+      ? last.status === 'envoye'
+        ? `<p class="dim" style="margin:0 0 14px">${ico('check')} Demande d’acompte envoyée le ${esc(whenOf(last.done))} (${eur(Number(l.deposit) || 0)}, lien valable ${Number(l.hours) || 24} h). Pas encore réglé : vous pouvez la renvoyer ci-dessous.</p>`
+        : `<p class="msg msg--err" style="margin:0 0 14px">La demande programmée le ${esc(whenOf(last.send_at))} n’est pas partie${last.error ? ` (${esc(last.error)})` : ''} : renvoyez-la ci-dessous.</p>`
+      : '';
+  return `<details class="card fold" id="acompte"${waiting || last ? ' open' : ''}><summary><h2>${ico('send')} Demander l’acompte · ${eur(suggest)}</h2></summary>
+<p class="dim" style="margin:0 0 14px">Par e-mail${b.email ? ` à ${esc(b.email)}` : ' : <b>ce client n’a pas d’e-mail</b>, demandez l’acompte par téléphone'} : la réservation du rendez-vous, le récapitulatif des prestations, l’acompte à régler en ligne et le reste à la réception du véhicule. Le rendez-vous reste dans l’agenda, réglé ou non.</p>
+${status}
+<form method="post" action="${href}/acompte">
+<div class="row"><div><label for="d-montant">Acompte (€)</label><input id="d-montant" name="montant" inputmode="decimal" required value="${esc(String(suggest).replace('.', ','))}"></div><div><label for="d-duree">Lien valable</label><select id="d-duree" name="duree"><option value="24">24 heures</option><option value="6">6 heures</option><option value="2">2 heures</option></select></div></div>
+<div class="row"><div><label for="d-jour">Envoi programmé le</label><input id="d-jour" name="jour" type="date" value="${esc(day)}" min="${esc(p.date)}" max="${esc(b.date)}"></div><div><label for="d-heure">à</label><input id="d-heure" name="heure" type="time" value="08:00" step="300"></div></div>
+<label for="d-note">Mot pour le client (facultatif : il remplace le texte d’accueil de l’e-mail)</label><textarea id="d-note" name="note" style="min-height:90px" placeholder="Bonjour ${esc(b.first || '')}, comme convenu, voici la réservation de votre rendez-vous…"></textarea>
+<div class="btns"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail avant l’envoi</button><button name="envoi" value="programme"${b.email ? ` data-confirm="${esc(`Programmer la demande d’acompte pour ${b.first || 'ce client'} (${b.email}) au jour et à l’heure choisis ?`)}"` : ' disabled'}>${ico('cal')} Programmer l’envoi</button><button class="ghost" name="envoi" value="client"${b.email ? ` data-confirm="${esc(`Envoyer la demande d’acompte à ${b.first || 'ce client'} (${b.email}) maintenant ?`)}"` : ' disabled'}>${ico('send')} Envoyer maintenant</button></div>
+<p class="hint">Proposé : ${Math.round(R.depositRate * 100)} % du total. Programmé, l’e-mail part tout seul à l’heure dite (le lien de paiement compte à partir de là) ; programmer à nouveau remplace l’envoi prévu. Payé, l’acompte s’ajoute au « déjà réglé », l’agenda le note et vous recevez une notification.</p></form></details>`;
 }
 
 // ---------------------------------------------------------------- Nouveau RDV (taken on the phone)

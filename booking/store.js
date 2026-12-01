@@ -480,6 +480,12 @@ export class Atelier {
     // the cards chosen before, sent at G.sendTime
     if (!this.all("SELECT name FROM pragma_table_info('gifts')").some((c) => c.name === 'send_time')) x("ALTER TABLE gifts ADD COLUMN send_time TEXT NOT NULL DEFAULT ''");
     x('CREATE TABLE IF NOT EXISTS gift_holds (ref TEXT PRIMARY KEY, code TEXT NOT NULL, amount REAL NOT NULL, expires INTEGER NOT NULL)');
+    // e-mails to a client planned for later by the workshop (1 December 2026: « Demander l’acompte »
+    // of an appointment, sent at the day and time chosen): kind, the options as typed, when (ms);
+    // status programme -> envoye | annule | echec
+    x(`CREATE TABLE IF NOT EXISTS planned_mails (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL, opts TEXT NOT NULL DEFAULT '{}', send_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'programme', error TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)`);
+    x('CREATE INDEX IF NOT EXISTS planned_mails_due ON planned_mails (status, send_at)');
+    x('CREATE INDEX IF NOT EXISTS planned_mails_session ON planned_mails (session)');
     x(`CREATE TABLE IF NOT EXISTS members (number TEXT PRIMARY KEY, token TEXT NOT NULL, client_id INTEGER NOT NULL DEFAULT 0, first TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', since INTEGER NOT NULL, starts INTEGER NOT NULL, expires INTEGER NOT NULL, news INTEGER NOT NULL DEFAULT 1, gifts TEXT NOT NULL DEFAULT '[]', reminded INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'site', live INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`);
     x('CREATE INDEX IF NOT EXISTS members_email ON members (email)');
     x('CREATE INDEX IF NOT EXISTS members_client ON members (client_id)');
@@ -2614,6 +2620,44 @@ export class Atelier {
       }
       case 'booking/review':
         this.run('UPDATE bookings SET review_at = ? WHERE session = ?', now, clip(b.session, 120));
+        return { ok: true };
+      // ------------------------------------------------ e-mails planned by the workshop (planned_mails)
+      // one planned at a time for an appointment and a kind: planning again replaces it
+      case 'mail/plan': {
+        const session = clip(b.session, 120);
+        const kind = clip(b.kind, 20);
+        const at = Number(b.sendAt) || 0;
+        if (!this.one('SELECT session FROM bookings WHERE session = ?', session)) return { ok: false, error: 'Rendez-vous introuvable.' };
+        if (!(at > now)) return { ok: false, error: 'Choisissez un moment à venir.' };
+        this.run("UPDATE planned_mails SET status = 'annule', done = ? WHERE session = ? AND kind = ? AND status = 'programme'", now, session, kind);
+        this.run('INSERT INTO planned_mails (session, kind, opts, send_at, created) VALUES (?, ?, ?, ?, ?)', session, kind, JSON.stringify(b.opts || {}).slice(0, 4000), at, now);
+        return { ok: true, plan: this.one('SELECT * FROM planned_mails WHERE id = last_insert_rowid()') };
+      }
+      // an appointment's planned e-mails: the one waiting, and the last one sent (or failed)
+      case 'mail/plans': {
+        const session = clip(b.session, 120);
+        return {
+          waiting: this.one("SELECT * FROM planned_mails WHERE session = ? AND status = 'programme' ORDER BY send_at LIMIT 1", session),
+          last: this.one("SELECT * FROM planned_mails WHERE session = ? AND status IN ('envoye', 'echec') ORDER BY done DESC LIMIT 1", session),
+        };
+      }
+      case 'mail/plan-cancel': {
+        this.run("UPDATE planned_mails SET status = 'annule', done = ? WHERE id = ? AND session = ? AND status = 'programme'", now, Number(b.id) || 0, clip(b.session, 120));
+        return { ok: true };
+      }
+      // the planned e-mails whose time has come (every minute: an indexed read, no row when none)
+      case 'mails/due':
+        return { mails: this.all("SELECT * FROM planned_mails WHERE status = 'programme' AND send_at <= ? ORDER BY send_at LIMIT 10", now) };
+      // taken before sending (no e-mail twice if two minutes overlap): true when this one took it
+      // (one request at a time in the database: read then write cannot interleave)
+      case 'mail/take': {
+        const row = this.one('SELECT status FROM planned_mails WHERE id = ?', Number(b.id) || 0);
+        if (row?.status !== 'programme') return { ok: true, taken: false };
+        this.run("UPDATE planned_mails SET status = 'envoi', done = ? WHERE id = ?", now, Number(b.id) || 0);
+        return { ok: true, taken: true };
+      }
+      case 'mail/done':
+        this.run('UPDATE planned_mails SET status = ?, error = ?, done = ? WHERE id = ?', ['envoye', 'annule', 'echec'].includes(b.status) ? b.status : 'echec', clip(b.error, 300), now, Number(b.id) || 0);
         return { ok: true };
       case 'booking/notified':
         this.run('UPDATE bookings SET notified = ? WHERE session = ?', JSON.stringify({ at: now, key: String(b.key || '').slice(0, 4000) }), clip(b.session, 120));
