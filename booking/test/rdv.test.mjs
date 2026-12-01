@@ -2148,6 +2148,17 @@ test('« Acompte plus tard »: the slot kept, the client told; the link sent on 
   let link = sql("SELECT * FROM links WHERE send_on = ? AND status = 'planifie'", payOn)[0];
   assert.ok(link);
   assert.equal(link.due, 104.7);
+  // « E-mails programmés » on the home page (1 December 2026), the soonest first: the link on its
+  // day, a gift card sent to its recipient the day after
+  {
+    const { db } = await import('../store.js');
+    await db(env, 'gift/create', { amount: 50, paid: 50, look: 'noel', toName: 'Julie', toEmail: 'julie.prog@example.com', delivery: 'destinataire', sendOn: addDays(payOn, 1), sendTime: '09:00', source: 'atelier', now: Date.now() });
+    const home = await (await go('/atelier')).text();
+    assert.match(home, /E-mails programmés/);
+    assert.match(home, /Lien d’acompte \(104,70\s€\)<\/b> · Marc Bardin/);
+    assert.match(home, /Carte cadeau 50\s€<\/b> · pour Julie/);
+    assert.ok(home.indexOf('Lien d’acompte (104,70') < home.indexOf('Carte cadeau 50'));
+  }
   const ev = cal[CAR].find((e) => e.id === link.event);
   assert.match(ev.summary, /^⏳ Acompte le /);
   assert.equal(ev.extendedProperties.private.solarcarHold, '2');
@@ -2459,6 +2470,9 @@ test('« Demander l’acompte » (1 December 2026): an appointment taken with ev
   assert.deepEqual(sql('SELECT status FROM planned_mails WHERE session = ? ORDER BY id', bk.session).map((r) => r.status), ['annule', 'programme']);
   page = await (await go(href)).text();
   assert.match(page, /Envoi programmé le .+ à 8 h 00<\/b> : acompte de 70\s€, lien valable 6 h, à gregory@example\.com/);
+  // and on the home page, « E-mails programmés » (1 December 2026), opening the appointment
+  const home = await (await go('/atelier')).text();
+  assert.match(home, new RegExp(`href="${href}"><time>demain · 8 h 00</time><span><b>Demande d’acompte</b> · Grégory`));
   const plan = sql("SELECT id FROM planned_mails WHERE status = 'programme'")[0];
   res = await go(`${href}/acompte-annuler`, { method: 'POST', form: { plan: String(plan.id) } });
   assert.match(where(res).searchParams.get('ok'), /Envoi programmé annulé/);

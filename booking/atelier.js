@@ -2342,7 +2342,7 @@ const FEED = {
 async function home(env, url, now) {
   const today = paris(now).date;
   const from = `${today.slice(0, 8)}01`;
-  const [sum, events, band, visits, list, act, gifts, rv, camp] = await Promise.all([
+  const [sum, events, band, visits, list, act, gifts, rv, camp, planned] = await Promise.all([
     db(env, 'summary', { from, to: today, now }),
     agenda(env, today, addDays(today, 6)),
     db(env, 'banner/get'),
@@ -2356,6 +2356,7 @@ async function home(env, url, now) {
     db(env, 'members/pending').catch(() => ({ n: 0 })),
     db(env, 'followups/due', { upto: addDays(today, -7), from: addDays(today, -30) }).catch(() => ({ due: [] })),
     db(env, 'campaigns/summary', { now }).catch(() => ({ campaign: null })),
+    db(env, 'mails/planned').catch(() => ({ asks: [], links: [], gifts: [] })),
   ]);
   const reviews = rv?.due || [];
   const month = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
@@ -2478,12 +2479,43 @@ ${ms.sources?.length ? `<p class="ca__src"><span>D’où viennent les RDV</span>
 ${moneyCard}
 ${socialCard}
 ${pipe}
+${plannedMails(planned, camp, now)}
 <div class="two">${todoHtml}${feedHtml}</div>
 ${weekHtml}
 ${monthHtml}
 <div class="grid"><section class="card"><h2>${ico('tag')} Bandeau du site</h2>${b ? `<div class="band"><span class="theme theme--${esc(b.theme)}">${esc(THEMES[b.theme] || '')}</span> <b>${esc(b.title)}</b><br>${esc(b.text)}</div>` : ''}<p class="dim">${esc(bandNow)}${sum.promoUses.length ? ` Ce mois-ci : ${sum.promoUses.map((p) => `${esc(p.code)} utilisé ${p.n} fois`).join(', ')}.` : ''}</p><a class="btn ghost small" href="/atelier/codes">Bandeaux et codes</a></section>
 <section class="card"><h2>${ico('grid')} Raccourcis</h2><div class="btns"><a class="btn small" href="/atelier/clients/nouveau">${ico('plus')} Ajouter un client</a><a class="btn ghost small" href="/atelier/codes#parrainage">Code de parrainage</a><a class="btn ghost small" href="/atelier/clients.csv">Exporter les clients</a><a class="btn ghost small" href="/atelier/stats">Statistiques</a><a class="btn ghost small" href="/atelier/plus#notifications">${ico('bell')} Notifications</a></div></section></div>`;
   return page('Accueil', '/atelier', body, url, { refresh: true, now });
+}
+
+/**
+ * « E-mails programmés » on the home page (1 December 2026): what will leave by itself, the soonest
+ * first — a deposit asked at a time chosen, a deposit link on its day, a gift card sent to its
+ * recipient, and the campaign's e-mails approved for today — each opening its page
+ */
+function plannedMails(p, camp, now) {
+  const today = paris(now).date;
+  const when = (ms) => {
+    const t = paris(ms);
+    const day = t.date === today ? 'aujourd’hui' : t.date === addDays(today, 1) ? 'demain' : dayLabel(t.date, { weekday: 'short', day: 'numeric', month: 'short' });
+    return `${day} · ${hour(t.time)}`;
+  };
+  const rdv = (x) => (x.date ? `RDV ${x.date === today ? 'aujourd’hui' : `du ${dayLabel(x.date, { day: 'numeric', month: 'short' })}`}${x.time ? ` à ${hour(x.time)}` : ''}` : '');
+  const rows = [
+    ...(p?.asks || []).map((x) => ({ at: x.send_at, href: bookingHref(x.session), what: x.kind === 'acompte' ? 'Demande d’acompte' : 'E-mail', who: name(x), more: rdv(x) })),
+    ...(p?.links || []).map((x) => ({ at: zonedToUtc(x.send_on, '08:00', 'Europe/Paris'), href: `/atelier/rdv/lien/${x.id}`, what: `Lien d’acompte (${eur(x.due)})`, who: name(x), more: rdv(x) })),
+    ...(p?.gifts || []).map((x) => ({ at: zonedToUtc(x.send_on || today, x.send_time || G.sendTime, 'Europe/Paris'), href: '/atelier/premium#cadeaux', what: `Carte cadeau ${eur(x.amount)}`, who: x.to_name ? `pour ${x.to_name}` : '', more: x.code })),
+  ].sort((a, b) => a.at - b.at);
+  const c = camp?.campaign;
+  const campRow =
+    c && camp.approved
+      ? `<li><a href="/atelier/campagnes/${c.id}#lot"><time>${c.status === 'pause' ? 'en pause' : `aujourd’hui · ${CR.from} h – ${CR.to} h`}</time><span><b>${esc(c.name)}</b> · ${camp.approved} e-mail${camp.approved > 1 ? 's' : ''} validé${camp.approved > 1 ? 's' : ''} ${c.status === 'pause' ? 'en attente de la reprise' : 'à envoyer, répartis au hasard'}</span><small>${camp.today ? `${camp.today} déjà parti${camp.today > 1 ? 's' : ''} aujourd’hui · ` : ''}Retirer quelqu’un : dans la campagne</small></a></li>`
+      : '';
+  if (!rows.length && !campRow) return '';
+  const shown = rows.slice(0, 8);
+  return `<section class="card" id="programmes"><h2>${ico('clock')} E-mails programmés <span class="dim" style="margin-left:auto;font-weight:400;font-size:13px">ils partent tout seuls</span></h2><ul class="prog">${campRow}${shown
+    .map((x) => `<li><a href="${esc(x.href)}"><time>${esc(when(x.at))}</time><span><b>${esc(x.what)}</b>${x.who ? ` · ${esc(x.who)}` : ''}</span>${x.more ? `<small>${esc(x.more)}</small>` : ''}</a></li>`)
+    .join('')}</ul>${rows.length > shown.length ? `<p class="dim" style="margin:10px 0 0">Et ${rows.length - shown.length} autre${rows.length - shown.length > 1 ? 's' : ''} plus tard.</p>` : ''}</section>`;
 }
 
 // ---------------------------------------------------------------- Plus (the other places, the settings)

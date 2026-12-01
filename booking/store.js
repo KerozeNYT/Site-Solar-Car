@@ -1940,7 +1940,7 @@ export class Atelier {
         const c = this.one("SELECT * FROM campaigns WHERE status IN ('en cours', 'pause') ORDER BY launched LIMIT 1");
         if (!c) return { campaign: null };
         const batch = this.campaignBatch(c, now);
-        return { campaign: { id: c.id, name: c.name, status: c.status }, counts: this.campaignCounts(c.id), toApprove: batch.rows.length, approved: batch.valide, clicked: this.one('SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND clicked > 0', c.id).n };
+        return { campaign: { id: c.id, name: c.name, status: c.status }, counts: this.campaignCounts(c.id), toApprove: batch.rows.length, approved: batch.valide, today: this.campaignToday(now), clicked: this.one('SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND clicked > 0', c.id).n };
       }
       // 7:30: the day's batch of the campaign going on, to tell the workshop about (once a day)
       case 'campaign/ask': {
@@ -2646,6 +2646,15 @@ export class Atelier {
         this.run("UPDATE planned_mails SET status = 'annule', done = ? WHERE id = ? AND session = ? AND status = 'programme'", now, Number(b.id) || 0, clip(b.session, 120));
         return { ok: true };
       }
+      // all that will leave by itself (1 December 2026, « E-mails programmés » on the home page): a
+      // deposit asked at a time chosen (planned_mails), a deposit link on its day (links
+      // « planifie »), a gift card sent to its recipient on its day
+      case 'mails/planned':
+        return {
+          asks: this.all("SELECT p.id, p.session, p.kind, p.send_at, b.date, b.time, c.first, c.last FROM planned_mails p LEFT JOIN bookings b ON b.session = p.session LEFT JOIN clients c ON c.id = b.client_id WHERE p.status = 'programme' ORDER BY p.send_at LIMIT 30"),
+          links: this.all("SELECT l.id, l.send_on, l.date, l.time, l.due, c.first, c.last FROM links l LEFT JOIN clients c ON c.id = l.client_id WHERE l.status = 'planifie' ORDER BY l.send_on LIMIT 30"),
+          gifts: this.all("SELECT code, amount, to_name, send_on, send_time FROM gifts WHERE delivery = 'destinataire' AND sent = 0 AND to_email <> '' ORDER BY send_on, send_time LIMIT 30"),
+        };
       // the planned e-mails whose time has come (every minute: an indexed read, no row when none)
       case 'mails/due':
         return { mails: this.all("SELECT * FROM planned_mails WHERE status = 'programme' AND send_at <= ? ORDER BY send_at LIMIT 10", now) };

@@ -706,6 +706,8 @@ body[data-screen] .scr__tlcard{display:flex;flex-direction:column}body[data-scre
 .toast i{grid-row:span 2;width:10px;height:10px;border-radius:50%;background:var(--c,var(--gold));box-shadow:0 0 12px var(--c,var(--gold))}
 .toast b{font-size:14px}.toast span{grid-column:2;color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast.is-out{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
+.prog{list-style:none;margin:0;padding:0}.prog li+li{border-top:1px solid var(--line)}.prog a{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:2px 16px;align-items:baseline;padding:11px 0;color:var(--text);text-decoration:none}.prog time{color:var(--gold);font-weight:700;font-size:14px;white-space:nowrap}.prog span{min-width:0}.prog small{grid-column:2;color:var(--dim);font-size:13px}
+@media (max-width:640px){.prog a{grid-template-columns:minmax(0,1fr)}.prog small{grid-column:1}}
 .toast--note{pointer-events:none}.toast--note span{white-space:normal}
 tr.is-leaving{opacity:.25;pointer-events:none;transition:opacity .2s}
 @keyframes toast-in{from{opacity:0;transform:translateY(16px) scale(.97)}}
