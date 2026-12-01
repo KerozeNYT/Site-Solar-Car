@@ -1698,6 +1698,36 @@ test('« Nouveau RDV » from a quote with a gift card: the card there, spent wit
   assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 0);
 });
 
+test('« Nouveau RDV » with a deposit online and the client’s gift card (Clément, 1 December 2026): the card and what is left on the page and in the e-mail; the link cancelled gives the card back', async () => {
+  const { db } = await import('../store.js');
+  const q = await ask({ firstName: 'Clément', lastName: 'Acompte', email: 'clement.acompte@example.com', phone: '0698711444' });
+  const clientId = sql('SELECT client_id FROM requests WHERE id = ?', q.id)[0].client_id;
+  const card = (await db(env, 'gift/create', { amount: 20, paid: 0, look: 'noel', toName: 'Clément Acompte', delivery: 'moi', clientId, source: 'campagne', now: Date.now() })).row.code;
+  let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 40);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
+  mails.length = 0;
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { prenom: 'Clément', nom: 'Acompte', email: 'clement.acompte@example.com', tel: '0698711444', canal: 'instagram', x_label: 'Vitres teintées — Complet', x_prix: '357', x_min: '480', date: day, heure: '08:00', mode: 'deposit', carte: card, devis: String(q.id), force: '1' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  const link = sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'clement.acompte@example.com'")[0];
+  // 30 % of 357 = 107,10, the card's 20 € taken off it: 87,10 online; 249,90 at the workshop
+  assert.deepEqual([link.total, link.due, link.gift, link.gift_amount], [357, 87.1, card, 20]);
+  const page = await (await go(`/atelier/rdv/lien/${link.id}`)).text();
+  assert.match(page, new RegExp(`Carte cadeau <span class="code">${card}</span></span><b>−\\s20\\s€`));
+  assert.match(page, /Reste à payer<\/span><b>337\s€/);
+  assert.match(page, /Acompte en ligne<\/span><b>87,10\s€/);
+  assert.match(page, /À régler à l’atelier<\/span><b>249,90\s€/);
+  const m = mails.find((x) => x.to[0] === 'clement.acompte@example.com');
+  assert.match(m.html, /Carte cadeau[\s\S]*−\s20\s€/);
+  assert.match(m.html, /À régler à l’atelier[\s\S]*249,90\s€/);
+  assert.doesNotMatch(m.html, /269,90/);
+  // the card set aside while the client pays; the link cancelled: back on the card at once
+  assert.equal(sql('SELECT COUNT(*) AS n FROM gift_holds WHERE code = ?', card)[0].n, 1);
+  const off = await go(`/atelier/rdv/lien/${link.id}/annuler`, { method: 'POST', form: { confirme: '1' } });
+  assert.equal(off.status, 303);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM gift_holds WHERE code = ?', card)[0].n, 0);
+  assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 20);
+});
+
 test('a price agreed without a quote written (« Montant » in the reply): « J’accepte ce devis » opens the agenda, the client books and pays the deposit; or opened later from the space, the link to copy', async () => {
   const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
   const q = await ask({ firstName: 'Karim', lastName: 'Transports', email: 'karim.transports@example.com', phone: '0698700789', services: 'Vitres teintées utilitaire' });

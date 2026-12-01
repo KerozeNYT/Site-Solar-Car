@@ -233,6 +233,20 @@ ${small('Le rendez-vous est joint à cet e-mail : ouvrez le fichier pour l’ajo
   return sent;
 }
 
+/** the money of an appointment to confirm online: total, the client's gift card (1 December 2026:
+ *  it was missing, and « À régler à l'atelier » forgot it), what is paid online, what is left */
+function linkRows(q, b, due, mode) {
+  const card = Math.round((Number(b.gift?.amount) || 0) * 100) / 100;
+  const left = Math.round((q.total - due - card) * 100) / 100;
+  return [
+    ...discountRows(q, b, false),
+    ['Total', euros(q.total)],
+    ['Carte cadeau', card > 0 ? gold(`− ${euros(card)}`) : ''],
+    [mode === 'full' ? 'À régler en ligne' : 'Acompte en ligne', euros(due)],
+    ['À régler à l’atelier', goldStrong(left > 0 ? euros(left) : 'rien'), true],
+  ];
+}
+
 /**
  * An appointment taken by the workshop (on the phone): the client gets the recap and the button to
  * pay the deposit (or the whole) online, which confirms the slot, held until `expires`.
@@ -253,7 +267,7 @@ export async function sendPaymentLink(env, b) {
 ${action(url, `Régler ${euros(due)} et confirmer`)}
 ${small(`Paiement sécurisé par Stripe. Le créneau vous est gardé jusqu’au ${esc(until)} ; passé ce délai, il est libéré : rappelez-nous au ${tel()}.`)}
 ${services(q.items)}
-${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], [mode === 'full' ? 'À régler en ligne' : 'Acompte en ligne', euros(due)], ['À régler à l’atelier', goldStrong(q.total - due > 0 ? euros(q.total - due) : 'rien'), true]], vatNote)}
+${moneyBox(linkRows(q, b, due, mode), vatNote)}
 ${practical(c)}
 ${small(`${esc(R.depositRule)} (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>)`)}
 ${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}
@@ -280,7 +294,7 @@ export async function sendDepositLater(env, b) {
       { badge: ['Créneau réservé', 'wait'], kicker: 'Votre rendez-vous', ...bandWhen(date, time, end) },
       `${intro(note ? esc(note) : `Bonjour ${esc(c.firstName)},\nvotre créneau est réservé à l’atelier. Comme convenu, ${what} (${euros(due)}) vous sera envoyé par e-mail le ${esc(on)} : il sera à régler sous 24 h pour confirmer le rendez-vous.`)}
 ${services(q.items)}
-${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], [mode === 'full' ? 'À régler en ligne' : 'Acompte en ligne', euros(due)], ['À régler à l’atelier', goldStrong(q.total - due > 0 ? euros(q.total - due) : 'rien'), true]], vatNote)}
+${moneyBox(linkRows(q, b, due, mode), vatNote)}
 ${practical(c)}
 ${small(`${note ? `Le lien de l’acompte (${euros(due)}) arrivera par e-mail le ${esc(on)}. ` : ''}Sans règlement dans les 24 h suivant l’envoi du lien, le créneau est libéré. Une question, un empêchement ? Appelez-nous au ${tel()}.`)}`
     ),

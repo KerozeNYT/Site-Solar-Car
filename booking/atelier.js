@@ -3117,6 +3117,8 @@ async function linkPage(env, url, id, now) {
   const when = l.date ? `${cap(dayLabel(l.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${hour(l.time)}` : '';
   const intl = tel(l.phone).replace(/^0/, '33').replace(/^\+/, '');
   const msg = `Bonjour ${l.first || ''}, voici le lien pour confirmer votre rendez-vous du ${when.toLowerCase()} chez SOLAR CAR 37 (${l.mode === 'full' ? 'règlement' : 'acompte'} de ${eur(l.due)}) : ${l.url}`;
+  // the client's gift card paying part of it (1 December 2026)
+  const card = Math.round((Number(l.gift_amount) || 0) * 100) / 100;
   const share =
     l.status === 'attente' && l.url
       ? `<section class="card"><h2>${ico('send')} Le lien de paiement</h2><p class="dim" style="margin:-6px 0 12px">Parti par e-mail à ${esc(l.email)}. Vous pouvez aussi l’envoyer par SMS ou WhatsApp.</p>
@@ -3131,7 +3133,11 @@ async function linkPage(env, url, id, now) {
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
 <div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(l))}</span><div><h1>${esc(l.company ? `${who} · ${l.company}` : who)}</h1><span class="dim">${esc([l.vehicle, takenLow(l.canal)].filter(Boolean).join(' · '))}</span></div><span class="right">${linkTag(l.status, l.mode)}</span></div>
 <div class="grid"><section class="card"><h2>${ico('cal')} ${esc(when)}</h2><ul class="recap">${items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>
-<div class="recap__tot"><span>Total · ${esc(formatDuration(l.minutes))}</span><b>${eur(l.total)}</b></div>${l.mode !== 'none' ? `<div class="recap__due"><span>${l.mode === 'full' ? 'Totalité en ligne' : l.mode === 'tpe' ? 'Acompte réglé au TPE' : 'Acompte en ligne'}</span><b>${eur(l.due)}</b></div>` : ''}
+<div class="recap__tot"><span>Total · ${esc(formatDuration(l.minutes))}</span><b>${eur(l.total)}</b></div>${
+  card > 0 ? `<div class="recap__due"><span>Carte cadeau <span class="code">${esc(l.gift)}</span></span><b>− ${eur(card)}</b></div><div class="recap__tot"><span>Reste à payer</span><b>${eur(Math.max(0, l.total - card))}</b></div>` : ''
+}${l.mode !== 'none' ? `<div class="recap__due"><span>${l.mode === 'full' ? 'Totalité en ligne' : l.mode === 'tpe' ? 'Acompte réglé au TPE' : 'Acompte en ligne'}</span><b>${eur(l.due)}</b></div>` : ''}${
+  card > 0 ? `<div class="recap__due"><span>À régler à l’atelier</span><b>${eur(Math.max(0, Math.round((l.total - card - l.due) * 100) / 100))}</b></div>` : ''
+}
 <div class="btns" style="margin-top:16px">${l.phone ? `<a class="btn small" href="tel:${esc(tel(l.phone))}">${ico('phone')} ${esc(l.phone)}</a>` : ''}<a class="btn ghost small" href="/atelier/clients/${l.client_id}">Fiche client</a>${l.request ? `<a class="btn ghost small" href="/atelier/devis/${l.request}">Devis n°${l.request}</a>` : ''}</div>
 <form method="post" action="/atelier/rdv/lien/${l.id}/canal" class="canalfix"><label for="k-canal">Rendez-vous pris</label><div class="remise"><select id="k-canal" name="canal">${Object.entries(CANALS).map(([id, t]) => `<option value="${id}"${l.canal === id ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><button class="ghost small">Corriger</button></div></form></section>
 ${share ? `<div>${share}</div>` : `<section class="card"><h2>${ico('check')} ${esc(LINK_STATUS[l.status]?.[1] || '')}</h2><p class="dim">${l.status === 'paye' ? 'Le client a payé : le rendez-vous est confirmé dans l’agenda, et il a reçu sa confirmation.' : l.status === 'confirme' ? 'Le rendez-vous est dans l’agenda ; le client a reçu sa confirmation par e-mail.' : l.status === 'expire' ? 'Le client n’a pas payé à temps : le créneau a été libéré. Refaites un rendez-vous pour lui envoyer un nouveau lien.' : 'Le lien a été annulé et le créneau libéré.'}</p>${['expire', 'annule'].includes(l.status) ? `<a class="btn small" href="/atelier/rdv/nouveau?client=${l.client_id}">${ico('plus')} Nouveau RDV pour ${esc(l.first || 'ce client')}</a>` : ''}${['paye', 'confirme'].includes(l.status) && l.session ? `<a class="btn small" href="${bookingHref(l.session)}">${ico('cal')} Ouvrir le RDV (ajouter une prestation)</a>` : ''}</section>`}</div>`;

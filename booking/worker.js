@@ -659,10 +659,10 @@ export async function atelierBooking(env, b, now) {
     });
     await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
     const plan = JSON.stringify({ page: pageFor(ev.id), q: { items: q.items, total: q.total, minutes: q.minutes, discount: q.discount || 0 }, c, start: span.start, end: span.end, code, codeKind, remise, canal, title: titleOf(q, c) });
-    const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, status: 'planifie', sendOn: b.payOn, plan, canal, customer: c, request: b.request });
+    const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, status: 'planifie', sendOn: b.payOn, plan, canal, customer: c, request: b.request, gift: gift?.code, giftAmount: gift?.amount });
     const mailed = b.quiet
       ? false
-      : await sendDepositLater(env, { q, c, date, time, start: span.start, end: span.end, due, mode, payOn: b.payOn, note, code, codeKind, remise })
+      : await sendDepositLater(env, { q, c, date, time, start: span.start, end: span.end, due, mode, payOn: b.payOn, note, code, codeKind, remise, gift })
           .then(() => true)
           .catch((err) => (console.error('[mail] deposit later', err.message), false));
     return { ok: true, id: link.id, planned: b.payOn, mailed };
@@ -697,11 +697,11 @@ export async function atelierBooking(env, b, now) {
   }
   await addSuites(env, env.CALENDAR_WRITE, hold, blocks, { ...holdBody, hold: true }, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
   // b.request: the quote it answers (« Envoyer un lien de paiement » on the quote), else found by the client
-  const link = await db(env, 'link/add', { now, session: session.id, event: hold.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, url: session.url, expires, canal, customer: c, request: b.request });
+  const link = await db(env, 'link/add', { now, session: session.id, event: hold.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, url: session.url, expires, canal, customer: c, request: b.request, gift: gift?.code, giftAmount: gift?.amount });
   // (b.selfService: the client books from its quote and goes to the payment page at once)
   const mailed = b.selfService
     ? false
-    : await sendPaymentLink(env, { q, c, date, time, start: span.start, end: span.end, due, mode, url: session.url, expires, note, code, codeKind, remise, canal })
+    : await sendPaymentLink(env, { q, c, date, time, start: span.start, end: span.end, due, mode, url: session.url, expires, note, code, codeKind, remise, canal, gift })
         .then(() => true)
         .catch((err) => (console.error('[mail] payment link', err.message), false));
   return { ok: true, id: link.id, url: session.url, mailed };
@@ -1044,6 +1044,9 @@ export async function atelierCancel(env, id) {
   }
   if (link.event) await deleteEvent(env, env.CALENDAR_WRITE, link.event).catch(() => {});
   if (link.event) await dropSuites(env, env.CALENDAR_WRITE, link.event);
+  // the part of the client's gift card set aside comes back on the card at once (not only when
+  // Stripe says the page expired): the appointment can be made again with it
+  if (link.event) await db(env, 'gift/release', { ref: link.event }).catch(() => {});
   await db(env, 'link/status', { id, status: 'annule' });
   return { ok: true };
 }

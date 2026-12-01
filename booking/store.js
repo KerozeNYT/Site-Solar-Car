@@ -434,7 +434,8 @@ export class Atelier {
     if (!this.all("SELECT name FROM pragma_table_info('links')").some((c) => c.name === 'canal')) x("ALTER TABLE links ADD COLUMN canal TEXT NOT NULL DEFAULT ''");
     // a deposit asked later (24 November 2026): the day its link goes, what it will be made of, its
     // slot freed once (unpaid 24 h after)
-    for (const [col, def] of [['send_on', "TEXT NOT NULL DEFAULT ''"], ['plan', "TEXT NOT NULL DEFAULT ''"], ['released', 'INTEGER NOT NULL DEFAULT 0']])
+    // the client's gift card paying part of it (1 December 2026): its code and what it pays
+    for (const [col, def] of [['send_on', "TEXT NOT NULL DEFAULT ''"], ['plan', "TEXT NOT NULL DEFAULT ''"], ['released', 'INTEGER NOT NULL DEFAULT 0'], ['gift', "TEXT NOT NULL DEFAULT ''"], ['gift_amount', 'REAL NOT NULL DEFAULT 0']])
       if (!this.all("SELECT name FROM pragma_table_info('links')").some((c) => c.name === col)) x(`ALTER TABLE links ADD COLUMN ${col} ${def}`);
     // the professionals the workshop works with (garages, dealers…): their card, their logo (PNG or
     // JPEG, for the partnership file, booking/pro-sheet.js), their discount
@@ -2956,6 +2957,7 @@ export class Atelier {
         );
         const linkId = this.one('SELECT last_insert_rowid() AS id').id;
         if (b.plan) this.run('UPDATE links SET send_on = ?, plan = ? WHERE id = ?', clip(b.sendOn, 10), String(b.plan).slice(0, 20000), linkId);
+        if (b.gift && Number(b.giftAmount) > 0) this.run('UPDATE links SET gift = ?, gift_amount = ? WHERE id = ?', referralCode(b.gift), Math.round(Number(b.giftAmount) * 100) / 100, linkId);
         // the quote it answers: « Lien de paiement envoyé » (or « Validé », paid on the spot)
         const link = this.one('SELECT * FROM links WHERE id = ?', linkId);
         const quotes = this.quotesFor(link, Number(b.request) || 0);
@@ -3295,9 +3297,16 @@ export class Atelier {
       case 'pros/terms':
         if (b.set) this.set('proTerms', b.set);
         return { terms: this.setting('proTerms', null) };
-      case 'link/get':
+      case 'link/get': {
         this.sweepLinks(now);
-        return { link: this.one('SELECT l.*, c.first, c.last, c.email, c.phone, c.company, (SELECT id FROM requests r WHERE r.link = l.id ORDER BY r.at DESC LIMIT 1) AS request FROM links l LEFT JOIN clients c ON c.id = l.client_id WHERE l.id = ?', Number(b.id) || 0) };
+        const link = this.one('SELECT l.*, c.first, c.last, c.email, c.phone, c.company, (SELECT id FROM requests r WHERE r.link = l.id ORDER BY r.at DESC LIMIT 1) AS request FROM links l LEFT JOIN clients c ON c.id = l.client_id WHERE l.id = ?', Number(b.id) || 0);
+        // (a link made before its card was written on it: the part of the card set aside for it)
+        if (link && !link.gift && link.event) {
+          const h = this.one('SELECT code, amount FROM gift_holds WHERE ref = ?', link.event);
+          if (h) Object.assign(link, { gift: h.code, gift_amount: h.amount });
+        }
+        return { link };
+      }
       case 'links/list': {
         this.sweepLinks(now);
         return { links: this.all('SELECT l.*, c.first, c.last, c.email, c.phone, c.company FROM links l LEFT JOIN clients c ON c.id = l.client_id ORDER BY l.created DESC LIMIT ?', Math.min(200, Number(b.limit) || 50)) };
