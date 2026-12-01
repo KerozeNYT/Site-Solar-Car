@@ -14,6 +14,7 @@
 - Campagnes : les e-mails validés le matin partent tous avant 19 h (un passage en retard par hasard rattrape, quelques e-mails à la fois au plus) ; avant, il pouvait en rester un pour le lendemain.
 - RDV avec carte cadeau et acompte en ligne (Clément) : la page du RDV en attente montre la carte (− 20 €), le reste à payer (337 €), l'acompte en ligne et ce qui reste à l'atelier ; l'e-mail au client montre la carte et « À régler à l'atelier » la déduit (avant : 269,90 € écrit au lieu de 249,90 €). Annuler le lien rend tout de suite la carte, pour refaire le RDV avec.
 - Accueil : carte « E-mails programmés », ce qui partira tout seul, le plus proche d'abord : demandes d'acompte programmées (« Demander l'acompte »), liens d'acompte programmés (« Acompte plus tard »), cartes cadeaux envoyées à leur destinataire à une date, et les e-mails de campagne validés du jour (9 h – 19 h) ; chaque ligne ouvre sa page.
+- Page d'un RDV en attente de paiement : « Renvoyer l'e-mail au client » (le même lien de paiement, les montants du jour, carte cadeau comprise, le nom corrigé) et « Voir l'e-mail » avant (rien ne part).
 - Story Instagram/TikTok de Noël (1080 × 1920, 16 s) : le site en mode Noël dans un téléphone, la carte cadeau Noël, puis « −15 % avec le code NOEL ».
 
 ## 30 novembre 2026 — Campagnes e-mail, et la fiche Google via Metricool

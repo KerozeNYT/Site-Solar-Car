@@ -24,7 +24,7 @@
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
-import { atelierBooking, atelierSlots, atelierCancel, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
+import { atelierBooking, atelierSlots, atelierCancel, atelierLinkMail, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
@@ -797,8 +797,17 @@ export async function atelier(req, env, url, now) {
   const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau|credit|acompte|acompte-annuler))?$/);
   if (rm && req.method === 'GET' && !rm[2]) return bookingPage(env, url, rm[1], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
-  const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal)?$/);
+  const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal|\/apercu|\/renvoyer)?$/);
   if (lm && req.method === 'GET' && !lm[2]) return linkPage(env, url, Number(lm[1]), now);
+  // the payment link's e-mail: seen first (nothing sent), then sent again to the client
+  if (lm && req.method === 'GET' && lm[2] === '/apercu') {
+    const r = await atelierLinkMail(env, Number(lm[1]), { dry: true }, now).catch((err) => ({ error: err.message }));
+    return r.ok ? mailPreview(r.mail, r.to) : back(`/atelier/rdv/lien/${lm[1]}`, { err: r.error });
+  }
+  if (lm && req.method === 'POST' && lm[2] === '/renvoyer') {
+    const r = await atelierLinkMail(env, Number(lm[1]), {}, now).catch((err) => (console.error('[mail] payment link again', err.message), { error: 'L’e-mail n’est pas parti : réessayez dans un instant, ou envoyez le lien par SMS.' }));
+    return back(`/atelier/rdv/lien/${lm[1]}`, r.ok ? { ok: `E-mail renvoyé à ${r.to}, avec le même lien de paiement.` } : { err: r.error });
+  }
   if (lm && req.method === 'POST' && lm[2] === '/canal') {
     const canal = String((await req.formData()).get('canal') || '');
     const r = await atelierLinkCanal(env, Number(lm[1]), canal).catch((err) => ({ ok: false, error: err.message }));
@@ -3247,7 +3256,8 @@ async function linkPage(env, url, id, now) {
     l.status === 'attente' && l.url
       ? `<section class="card"><h2>${ico('send')} Le lien de paiement</h2><p class="dim" style="margin:-6px 0 12px">Parti par e-mail à ${esc(l.email)}. Vous pouvez aussi l’envoyer par SMS ou WhatsApp.</p>
 <input readonly value="${esc(l.url)}" aria-label="Lien de paiement" data-select>
-<div class="btns"><button type="button" class="small" data-copy="${esc(l.url)}">Copier le lien</button>${l.phone ? `<a class="btn ghost small" href="sms:${esc(tel(l.phone))}?&body=${encodeURIComponent(msg)}">${ico('chat')} SMS</a><a class="btn ghost small" href="https://wa.me/${esc(intl)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
+${l.email ? `<form method="post" action="/atelier/rdv/lien/${l.id}/renvoyer" class="btns" style="margin:0 0 10px"><button class="small" data-confirm="Renvoyer l’e-mail du lien de paiement à ${esc(l.email)} ?">${ico('mail')} Renvoyer l’e-mail au client</button><a class="btn ghost small" href="/atelier/rdv/lien/${l.id}/apercu" target="_blank" rel="noopener">${ico('eye')} Voir l’e-mail</a></form>` : ''}
+<div class="btns"><button type="button" class="small ghost" data-copy="${esc(l.url)}">Copier le lien</button>${l.phone ? `<a class="btn ghost small" href="sms:${esc(tel(l.phone))}?&body=${encodeURIComponent(msg)}">${ico('chat')} SMS</a><a class="btn ghost small" href="https://wa.me/${esc(intl)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
 <p class="hint">Valable jusqu’au ${esc(dateOf(l.expires))} à ${esc(hour(paris(l.expires).time))} (<time data-until="${l.expires}">bientôt</time>). Ensuite le créneau se libère tout seul.</p></section>
 <form class="card" method="post" action="/atelier/rdv/lien/${l.id}/annuler"><details><summary class="danger-link">${ico('trash')} Annuler ce lien</summary><p class="hint">Le lien ne marche plus et le créneau est libéré dans l’agenda.</p><div class="checks"><label><input type="checkbox" name="confirme" value="1" required> Je confirme</label></div><button class="danger small">Annuler le lien</button></details></form>`
       : l.status === 'planifie'

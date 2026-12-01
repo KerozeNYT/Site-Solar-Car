@@ -1107,6 +1107,34 @@ export async function atelierCancel(env, id) {
   return { ok: true };
 }
 
+/**
+ * The payment link's e-mail sent to the client again (1 December 2026: a card left out of the first
+ * one, a name corrected): the same link, the slot still held; the sums of today (the client's gift
+ * card included), the discount as Stripe holds it. dry: the e-mail made, not sent (« Voir l'e-mail »).
+ */
+export async function atelierLinkMail(env, id, { dry = false } = {}, now = Date.now()) {
+  const { link: l } = await db(env, 'link/get', { id, now });
+  if (!l) return { error: 'Lien introuvable.' };
+  if (l.status !== 'attente' || !l.url) return { error: 'Ce lien n’attend plus de paiement : rien à renvoyer.' };
+  if (!(l.expires > now)) return { error: 'Le lien a expiré : refaites un rendez-vous pour en envoyer un nouveau.' };
+  if (!l.email) return { error: 'Pas d’adresse e-mail pour ce client : envoyez le lien par SMS ou WhatsApp.' };
+  const s = /^cs_/.test(l.session) ? await getSession(env, l.session).catch(() => null) : null;
+  if (s?.payment_status === 'paid') return { error: 'Le client vient de payer : le rendez-vous est confirmé.' };
+  const m = s?.metadata || {};
+  let items = [];
+  try {
+    items = JSON.parse(l.items || '[]');
+  } catch {}
+  // (the discount as written on the payment page; else what the services come to above the total)
+  const gross = round2(items.reduce((a, i) => a + (Number(i.price) || 0), 0));
+  const q = { items, total: l.total, minutes: l.minutes, discount: Number(m.discount) || Math.max(0, round2(gross - l.total)) };
+  const c = { firstName: l.first || '', lastName: l.last || '', email: l.email, phone: l.phone || '', vehicle: l.vehicle || '' };
+  const span = jobSpan(l.date, l.time, Number(l.minutes) || 60, atelierRules) || { start: zonedToUtc(l.date, l.time, R.timeZone), end: zonedToUtc(l.date, l.time, R.timeZone) + (Number(l.minutes) || 60) * 60000 };
+  const gift = l.gift && Number(l.gift_amount) > 0 ? { code: l.gift, amount: Number(l.gift_amount) } : null;
+  const mail = await sendPaymentLink(env, { q, c, date: l.date, time: l.time, start: span.start, end: span.end, due: l.due, mode: l.mode, url: l.url, expires: l.expires, code: m.code || '', codeKind: m.codeKind || '', remise: Number(m.remise) || 0, canal: l.canal, gift, dry });
+  return { ok: true, mail, to: l.email };
+}
+
 async function booking(req, env, url) {
   const id = url.searchParams.get('session') || '';
   // an appointment paid with a gift card alone (no payment page): read from the workshop's database

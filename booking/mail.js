@@ -257,7 +257,8 @@ export async function sendPaymentLink(env, b) {
   const { q, c, date, time, end, due, mode, url, expires, note } = b;
   const until = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(expires)).replace(':', ' h ');
   const what = mode === 'full' ? 'le règlement' : depositName(q, due) === 'acompte' ? `l’acompte de ${euros(due)}` : `l’${depositName(q, due).replace('acompte', 'acompte de')}`;
-  await send(env, {
+  // (b.dry: the e-mail made, not sent — « Voir l'e-mail » before sending it again, 1 December 2026)
+  const mail = {
     to: [c.email],
     reply_to: B.email,
     subject: `Votre rendez-vous du ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)} : confirmez-le en ligne`,
@@ -273,7 +274,10 @@ ${small(`${esc(R.depositRule)} (<a href="${esc(env.SITE_URL || B.siteUrl)}/condi
 ${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}
 ${small(`Réservation à distance : vous disposez d’un droit de rétractation de 14 jours à compter de votre paiement (articles L221-18 et suivants du Code de la consommation) ; en payant, vous demandez que la prestation soit réalisée à la date choisie. Détails et formulaire dans nos <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>.`)}`
     ),
-  });
+  };
+  if (b.dry) return mail;
+  await send(env, mail);
+  return mail;
 }
 
 /**

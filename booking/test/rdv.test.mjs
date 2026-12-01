@@ -1720,6 +1720,18 @@ test('« Nouveau RDV » with a deposit online and the client’s gift card (Clé
   assert.match(m.html, /Carte cadeau[\s\S]*−\s20\s€/);
   assert.match(m.html, /À régler à l’atelier[\s\S]*249,90\s€/);
   assert.doesNotMatch(m.html, /269,90/);
+  // the e-mail sent again from the page (the same link): seen first, nothing sent; then sent
+  assert.match(page, new RegExp(`action="/atelier/rdv/lien/${link.id}/renvoyer"`));
+  const n0 = mails.length;
+  const seen = await (await go(`/atelier/rdv/lien/${link.id}/apercu`)).text();
+  assert.match(seen, /À régler à l’atelier[\s\S]*249,90\s€/);
+  assert.equal(mails.length, n0);
+  const again = await go(`/atelier/rdv/lien/${link.id}/renvoyer`, { method: 'POST', form: {} });
+  assert.match(where(again).searchParams.get('ok'), /E-mail renvoyé à clement\.acompte@example\.com/);
+  const m2 = mails[mails.length - 1];
+  assert.equal(m2.to[0], 'clement.acompte@example.com');
+  assert.ok(m2.html.includes(link.url.replace(/&/g, '&amp;')) || m2.html.includes(link.url));
+  assert.match(m2.html, /Carte cadeau[\s\S]*−\s20\s€[\s\S]*249,90\s€/);
   // the card set aside while the client pays; the link cancelled: back on the card at once
   assert.equal(sql('SELECT COUNT(*) AS n FROM gift_holds WHERE code = ?', card)[0].n, 1);
   const off = await go(`/atelier/rdv/lien/${link.id}/annuler`, { method: 'POST', form: { confirme: '1' } });
