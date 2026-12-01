@@ -2455,6 +2455,7 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   sql("UPDATE requests SET status_at = ?, last_at = ? WHERE id = ?", old, old, q.id);
   sql('UPDATE messages SET at = ? WHERE request_id = ?', old, q.id);
   const list = await (await go('/atelier/devis?statut=relancer')).text();
+  assert.match(list, new RegExp(`action="/atelier/devis/${q.id}/statut"><input type="hidden" name="statut" value="sans_suite"><input type="hidden" name="retour" value="relancer">`));
   assert.match(list, new RegExp(`href="/atelier/devis/${q.id}/relance" target="_blank"[^>]*>[^]*?Voir la relance`));
   assert.match(list, new RegExp(`action="/atelier/devis/${q.id}/relance"[^]*?data-confirm="Envoyer la relance à Paul`));
   // the morning: told once
@@ -2477,6 +2478,17 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   assert.equal(m.attachments.length, 1);
   assert.doesNotMatch(m.html, /J’accepte|choix=1/);
   assert.ok(!(await db(env, 'quotes/list', { status: 'envoye', now: Date.now() })).quotes.find((x) => x.id === q.id).remind);
+  // « Classer sans suite » (1 December 2026): next to the follow-up in the list, and on the quote
+  let page = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(page, new RegExp(`action="/atelier/devis/${q.id}/statut" class="card"><input type="hidden" name="statut" value="sans_suite">[^]*?Classer sans suite`));
+  const put = await go(`/atelier/devis/${q.id}/statut`, { method: 'POST', form: { statut: 'sans_suite', retour: 'relancer' } });
+  const to = new URL(put.headers.get('location'), SELF);
+  assert.equal(to.pathname + '?statut=' + to.searchParams.get('statut'), '/atelier/devis?statut=relancer');
+  assert.match(to.searchParams.get('ok'), /classé sans suite\. S’il répond un jour, il reviendra tout seul/);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'sans_suite');
+  page = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(page, /Classé sans suite : s’il répond, la demande revient toute seule/);
+  assert.doesNotMatch(page, /name="statut" value="sans_suite"><p class="dim"/);
 });
 
 test('the cash counted twice before the guard: the copy taken off while the booking is overpaid, never a payment that differs', async () => {
