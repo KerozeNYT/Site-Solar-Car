@@ -708,6 +708,7 @@ body[data-screen] .scr__tlcard{display:flex;flex-direction:column}body[data-scre
 .toast.is-out{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
 .prog{list-style:none;margin:0;padding:0}.prog li+li{border-top:1px solid var(--line)}.prog a{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:2px 16px;align-items:baseline;padding:11px 0;color:var(--text);text-decoration:none}.prog time{color:var(--gold);font-weight:700;font-size:14px;white-space:nowrap}.prog span{min-width:0}.prog small{grid-column:2;color:var(--dim);font-size:13px}
 @media (max-width:640px){.prog a{grid-template-columns:minmax(0,1fr)}.prog small{grid-column:1}}
+.sheet{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#0b0c0f;animation:toast-in .3s var(--ease)}.sheet__bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}.sheet__bar b{font-size:14px;color:var(--text-2)}.sheet__frame{flex:1;width:100%;border:0;background:#f4f2ee}.has-sheet,.has-sheet body{overflow:hidden}.is-busy,.is-busy *{cursor:progress}
 .toast--note{pointer-events:none}.toast--note span{white-space:normal}
 tr.is-leaving{opacity:.25;pointer-events:none;transition:opacity .2s}
 @keyframes toast-in{from{opacity:0;transform:translateY(16px) scale(.97)}}
@@ -1060,6 +1061,81 @@ export const JS = String.raw`(function () {
     setTimeout(function () { a.classList.add('is-out'); }, 8000);
     setTimeout(function () { a.remove(); }, 8600);
   }
+  // ------------------------------------------------------------ previews over the page
+  // an e-mail seen before it leaves (« Voir l'e-mail », « Aperçu de l'e-mail ») shown over the page,
+  // « Fermer » at the top — not in a new window: in the app put on a phone's home screen, a new
+  // window has no way back but to close the app (1 December 2026)
+  var PREVIEW = /\/(apercu|email)$/;
+  function sheetClose() {
+    var b = d.querySelector('.sheet');
+    if (b) b.remove();
+    d.documentElement.classList.remove('has-sheet');
+  }
+  function sheetShow(html) {
+    sheetClose();
+    var box = d.createElement('div');
+    box.className = 'sheet';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Aperçu de l’e-mail');
+    var bar = d.createElement('div');
+    bar.className = 'sheet__bar';
+    var t = d.createElement('b');
+    t.textContent = 'Aperçu · rien n’est envoyé';
+    var x = d.createElement('button');
+    x.type = 'button';
+    x.className = 'small';
+    x.textContent = 'Fermer';
+    x.addEventListener('click', sheetClose);
+    bar.appendChild(t);
+    bar.appendChild(x);
+    // (no script runs in it, no window opens from it)
+    var fr = d.createElement('iframe');
+    fr.className = 'sheet__frame';
+    fr.setAttribute('sandbox', '');
+    fr.setAttribute('title', 'Aperçu de l’e-mail');
+    fr.srcdoc = html;
+    box.appendChild(bar);
+    box.appendChild(fr);
+    d.body.appendChild(box);
+    d.documentElement.classList.add('has-sheet');
+    try { x.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function sheetFrom(url, init, fallback) {
+    d.documentElement.classList.add('is-busy');
+    fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, init || {}))
+      .then(function (r) {
+        if (!r.ok || (r.headers.get('content-type') || '').indexOf('text/html') < 0) throw 0;
+        return r.text();
+      })
+      .then(function (html) { d.documentElement.classList.remove('is-busy'); sheetShow(html); })
+      .catch(function () { d.documentElement.classList.remove('is-busy'); fallback(); });
+  }
+  d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d.querySelector('.sheet')) sheetClose(); });
+  d.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[target="_blank"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || !w.fetch) return;
+    var u;
+    try { u = new URL(a.href, location.href); } catch (err) { return; }
+    if (u.origin !== location.origin || u.pathname.indexOf('/atelier/') !== 0 || !PREVIEW.test(u.pathname)) return;
+    e.preventDefault();
+    sheetFrom(u.pathname + u.search, null, function () { location.href = u.href; });
+  }, true);
+  d.addEventListener('submit', function (e) {
+    var f = e.target, sub = e.submitter || null;
+    if (!f || f.tagName !== 'FORM' || e.defaultPrevented || !w.fetch || !w.FormData) return;
+    if (((sub && sub.getAttribute('formtarget')) || f.getAttribute('target')) !== '_blank') return;
+    if (((sub && sub.getAttribute('formmethod')) || f.getAttribute('method') || 'get').toLowerCase() !== 'post') return;
+    var u;
+    try { u = new URL((sub && sub.getAttribute('formaction')) || f.getAttribute('action') || location.href, location.href); } catch (err) { return; }
+    if (u.origin !== location.origin || u.pathname.indexOf('/atelier/') !== 0) return;
+    var data = new FormData(f);
+    if (sub && sub.name) data.append(sub.name, sub.value);
+    var multi = (f.getAttribute('enctype') || '').toLowerCase() === 'multipart/form-data';
+    e.preventDefault();
+    sheetFrom(u.pathname + u.search, { method: 'POST', body: multi ? data : new URLSearchParams(data) }, function () { notice('Aperçu indisponible', 'Réessayez dans un instant.', true); });
+  }, true);
+
   // a short word after an action done without leaving the page
   function notice(title, text, bad) {
     var box = d.querySelector('.toasts');
