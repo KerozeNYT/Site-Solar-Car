@@ -1781,7 +1781,7 @@ export function realisationsPage(ctx) {
 function landingLine(ctx, slug) {
   const l = (ctx.landings || []).find((x) => x.service === slug);
   if (!l) return '';
-  return `<section class="section section--gift" aria-label="${esc(l.name)} à Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ou de son agglomération ? Tout est expliqué sur notre page <a href="/${esc(l.slug)}/">${esc(l.name.toLowerCase())} à Tours</a> : forfaits, déroulé, trajet jusqu’à l’atelier.</p></div></section>`;
+  return `<section class="section section--gift" aria-label="${esc(l.name)} près de Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ou de son agglomération ? Tout est expliqué sur notre page <a href="/${esc(l.slug)}/">${esc(l.name.toLowerCase())} près de Tours</a> : forfaits, déroulé, trajet jusqu’à l’atelier de Vouvray.</p></div></section>`;
 }
 
 /**
@@ -1799,7 +1799,7 @@ export function landingPage(ctx, l) {
   const serviceLd = {
     '@context': 'https://schema.org',
     '@type': 'Service',
-    name: `${l.name} à Tours`,
+    name: `${l.name} près de Tours`,
     serviceType: s.name,
     description: l.seo.description,
     provider: { '@id': abs(b, '/#entreprise') },
@@ -1814,7 +1814,7 @@ export function landingPage(ctx, l) {
     <header class="service-hero">
       <div class="service-hero__media">${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
       <div class="container service-hero__copy">
-        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(l.name)} à Tours</li></ol></nav>
+        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(l.name)} près de Tours</li></ol></nav>
         <p class="kicker">${esc(l.kicker)}</p>
         <h1>${rich(l.h1)}</h1>
         <p class="lead">${esc(l.lead)}</p>
@@ -1826,7 +1826,7 @@ export function landingPage(ctx, l) {
     ${realisationsBlock(ctx, { service: s.slug, title: `${l.name} : nos réalisations` })}
     ${reviewsBlock(ctx)}
     ${giftLine(`Un passionné d’automobile à Tours ?`)}
-    ${faqBlock(l.faq, `${l.name} à Tours : vos questions`)}
+    ${faqBlock(l.faq, `${l.name} près de Tours : vos questions`)}
   </article>
   ${visitBlock(ctx, { title: `${l.name} à ${b.address?.city || b.department}, à quelques minutes de Tours`, id: 'atelier', map: false })}
   ${ctaBand(ctx)}`;
@@ -1838,7 +1838,7 @@ export function landingPage(ctx, l) {
       path: `/${l.slug}/`,
       ...(heroP?.wide ? { image: `${RP}${heroP.id}-wide-1600.jpg`, preload: heroPreload(heroP) } : {}),
       bodyClass: 'page-service',
-      extra: [ld(serviceLd), ld(faqLd(l.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }, { name: `${l.name} à Tours`, path: `/${l.slug}/` }]))].join('\n'),
+      extra: [ld(serviceLd), ld(faqLd(l.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }, { name: `${l.name} près de Tours`, path: `/${l.slug}/` }]))].join('\n'),
     },
     body
   );
@@ -2399,7 +2399,7 @@ export function zonePage(ctx, z) {
       : ''
   }
   ${reviewsBlock(ctx)}
-  ${z.town === 'Tours' && (ctx.landings || []).length ? `<section class="section section--gift" aria-label="Autres prestations à Tours"><div class="container container--narrow"><p class="gift-line">Aussi pour les conducteurs de Tours : ${(ctx.landings || []).map((l) => `<a href="/${esc(l.slug)}/">${esc(l.name.toLowerCase())} à Tours</a>`).join(' et ')}, à l’atelier de ${esc(b.address?.city || '')}.</p></div></section>` : ''}
+  ${z.town === 'Tours' && (ctx.landings || []).length ? `<section class="section section--gift" aria-label="Autres prestations à Tours"><div class="container container--narrow"><p class="gift-line">Aussi pour les conducteurs de Tours : ${(ctx.landings || []).map((l) => `<a href="/${esc(l.slug)}/">le ${esc(l.name.toLowerCase())}</a>`).join(' et ')}, à l’atelier de ${esc(b.address?.city || '')}.</p></div></section>` : ''}
   ${giftLine(`Un cadeau pour un proche ${esc(from)} ?`)}
   ${faqBlock(faq, `Questions de nos clients ${from}`)}
   <section class="section related" aria-labelledby="zones-near">

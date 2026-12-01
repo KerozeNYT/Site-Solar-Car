@@ -1,6 +1,6 @@
 {
  "/": {
-  "hash": "428ed82770e84008",
+  "hash": "93b5ebf12f514639",
   "date": "2026-12-01"
  },
  "/404.html": {
@@ -12,15 +12,15 @@
   "date": "2026-11-26"
  },
  "/carte-cadeau/": {
-  "hash": "b2982eab48600150",
+  "hash": "5c78f23322f86871",
   "date": "2026-12-01"
  },
  "/carte-cadeau/merci/": {
-  "hash": "512764b50d59d3a7",
+  "hash": "24646111598c9172",
   "date": "2026-12-01"
  },
  "/carte-cadeau/voir/": {
-  "hash": "0d34eb9df05c2197",
+  "hash": "db25ca8241d51e6c",
   "date": "2026-12-01"
  },
  "/ciel-etoile/": {
@@ -40,7 +40,11 @@
   "date": "2026-10-13"
  },
  "/covering-dechromage/": {
-  "hash": "90c9592d50612ccf",
+  "hash": "82f487f07342c549",
+  "date": "2026-12-01"
+ },
+ "/covering-tours/": {
+  "hash": "3865a089c94fe612",
   "date": "2026-12-01"
  },
  "/dechromage/": {
@@ -56,7 +60,11 @@
   "date": "2026-11-18"
  },
  "/detailing-carrosserie/": {
-  "hash": "81117b1e25c72f0d",
+  "hash": "2c10eb1a4f38b214",
+  "date": "2026-12-01"
+ },
+ "/detailing-tours/": {
+  "hash": "b3afb4b01be075d2",
   "date": "2026-12-01"
  },
  "/devis/": {
@@ -132,7 +140,7 @@
   "date": "2026-11-26"
  },
  "/premium/": {
-  "hash": "6e6e8bd45c577d7d",
+  "hash": "d7035a15054611be",
   "date": "2026-12-01"
  },
  "/premium/bienvenue/": {
@@ -336,7 +344,7 @@
   "date": "2026-12-01"
  },
  "/vitres-teintees-tours/": {
-  "hash": "0c1f1b2304e76284",
+  "hash": "74b04224e03dd5d7",
   "date": "2026-12-01"
  },
  "/vitres-teintees-veigne/": {

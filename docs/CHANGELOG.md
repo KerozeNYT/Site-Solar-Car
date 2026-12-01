@@ -1,5 +1,26 @@
 # Journal des changements
 
+## 1er décembre 2026 — SEO 2027 : réalisations, pages Tours, catalogue, six guides
+
+Après l'analyse des concurrents de Tours (L'Atelier du Detailing 37, Sunglass Auto, AM Custom Car,
+Zelyts) : SOLAR CAR est le seul à afficher ses prix et la réservation en ligne, et compte
+304 avis Google à 5,0. Ce qui manquait : une page par chantier, des pages « detailing Tours » et
+« covering Tours », plus de guides.
+
+- **Une page par réalisation** (`/realisations/<slug>/`, 18 pages) : toutes les photos, ce qui a été
+  fait, la prestation en bref (prix, immobilisation, réservation, garantie, d'après le catalogue),
+  les autres réalisations du même service. Les cartes des réalisations mènent à leur page.
+- **Pages Tours** : `/detailing-tours/` et `/covering-tours/` (environ 1 400 mots chacune) :
+  venir de Tours (distances et temps de `content/zones-data.js`), forfaits, déroulé, entretien,
+  réalisations, avis Google, questions. Sur devis, aucun prix inventé. Le grand titre dit
+  « votre atelier à Vouvray » : rien ne laisse croire que l'atelier est à Tours. Reliées depuis
+  leur page de service et depuis la page vitres teintées Tours.
+- **Six guides** : prix du covering, covering ou peinture, toit noir en covering, detailing étape
+  par étape, entretenir ses vitres teintées, protéger sa voiture en hiver (1 650 à 1 750 mots).
+- **Données structurées** : catalogue détaillé des prestations (vitres teintées par forfait et
+  type de véhicule, feux, phares, detailing, covering, déchromage, ciel étoilé).
+- Le site passe de 66 à 92 pages ; aucun lien cassé.
+
 ## 1er décembre 2026 — Demander l'acompte d'un RDV, envoi programmé
 
 - Page d'un RDV pris « tout sur place », rien encore réglé : encadré « Demander l'acompte » (30 % proposé, modifiable). L'e-mail au client reprend la réservation du rendez-vous, le récapitulatif des prestations, l'acompte à régler en ligne (Stripe) et le reste à régler à la réception du véhicule, avec les conditions de réservation et le droit de rétractation.

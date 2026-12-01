@@ -11,4 +11,7 @@
  * Facts come from the service pages, content/pricing.js and content/booking.js only: detailing and
  * covering are priced on quote (no figure until the workshop validates one).
  */
-export const landings = [];
+import { landing as detailing } from './landings/detailing-tours.js';
+import { landing as covering } from './landings/covering-tours.js';
+
+export const landings = [detailing, covering];
