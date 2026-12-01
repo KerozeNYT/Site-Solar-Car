@@ -223,3 +223,14 @@ export const realisationsPage = {
   h1: 'Nos réalisations',
   intro: 'Des voitures passées par l’atelier, photographiées avant leur retour à leurs propriétaires.',
 };
+
+/**
+ * Each job has its own page (1 December 2026): /realisations/<slug>/ — its id, with what was done
+ * when the id does not say it (« porsche-panamera » -> « porsche-panamera-vitres-teintees »), so
+ * that the address reads like the search (« vitres teintées Porsche Panamera »).
+ */
+const SERVICE_WORD = { 'vitres-teintees': 'vitres-teintees', 'covering-dechromage': 'covering', 'detailing-carrosserie': 'detailing', 'ciel-etoile': 'ciel-etoile', 'renovation-phares': 'renovation-phares', 'feux-arriere-teintes': 'feux' };
+export const jobSlug = (r) => {
+  const w = SERVICE_WORD[r.service] || '';
+  return !w || r.id.includes(w) ? r.id : `${r.id}-${w}`;
+};

@@ -39,14 +39,16 @@ export async function renderSite(out, assets) {
   const { guides, guidesPage } = await load('content/guides.js');
   const { zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase } = await load('content/zones.js');
   const { models } = await load('content/models.js');
-  const { realisations: allJobs, realisationsPage } = await load('content/realisations.js');
+  // a service's own page for Tours (« detailing Tours », « covering Tours »), content/landings.js
+  const { landings } = await load('content/landings.js');
+  const { realisations: allJobs, realisationsPage, jobSlug } = await load('content/realisations.js');
   // a job photo is published only once scripts/photos.mjs has written its web versions; a job
   // without any published photo (or before / after) is left out
   const published = (p) => p.src || fs.existsSync(path.join(root, 'public', 'img', 'realisations', `${p.id}-1280.webp`));
   // `wide`: a 16:9 crop exists for page headers (scripts/photos.mjs, "wide")
   const wide = (p) => fs.existsSync(path.join(root, 'public', 'img', 'realisations', `${p.id}-wide-1600.webp`));
   const realisations = allJobs
-    .map((r) => ({ ...r, photos: (r.photos || []).filter(published).map((p) => ({ ...p, wide: wide(p) })) }))
+    .map((r) => ({ ...r, slug: jobSlug(r), photos: (r.photos || []).filter(published).map((p) => ({ ...p, wide: wide(p) })) }))
     .filter((r) => r.photos.length || r.beforeAfter);
   // every distinct 3D model credit (tour car + simulator cars)
   const credits = [...new Map([car, ...Object.values(vehicles).map((v) => v.config)].filter((c) => c?.credit).map((c) => [c.credit.text, c.credit])).values()];
@@ -68,7 +70,7 @@ export async function renderSite(out, assets) {
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)
   film.parts = partsMap(path.join(root, 'public'));
-  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking };
+  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings };
 
   const pages = [
     ['index.html', T.homePage(ctx)],
@@ -94,10 +96,13 @@ export async function renderSite(out, assets) {
     ['guides/index.html', T.guidesIndexPage(ctx)],
     ...guides.map((g) => [`guides/${g.slug}/index.html`, T.guidePage(ctx, g)]),
     ...(realisations.length ? [['realisations/index.html', T.realisationsPage(ctx)]] : []),
+    // one page per job (its photos, what was done, the same service for your car)
+    ...realisations.map((r) => [`realisations/${r.slug}/index.html`, T.jobPage(ctx, r)]),
     ['zones-intervention/index.html', T.zonesIndexPage(ctx)],
     ...zones.map((z) => [`${z.slug}/index.html`, T.zonePage(ctx, z)]),
     // one page for a car model with its own packages (content/models.js)
     ...models.map((m) => [`${m.slug}/index.html`, T.modelPage(ctx, m)]),
+    ...landings.map((l) => [`${l.slug}/index.html`, T.landingPage(ctx, l)]),
   ];
   const today = new Date().toISOString().slice(0, 10);
   // sitemap <lastmod> = the day a page's main content last changed, not the build date:
@@ -131,11 +136,13 @@ export async function renderSite(out, assets) {
     ['/', '1.0', 'hero'],
     ...site.services.map((s) => [`/${s.slug}/`, '0.9', s.still]),
     ...models.map((m) => [`/${m.slug}/`, '0.8', null]),
+    ...landings.map((l) => [`/${l.slug}/`, '0.8', null]),
     ['/atelier-vouvray/', '0.8', 'final'],
     ['/contact/', '0.8', null],
     // online booking, once its server is deployed (content/booking.js `api`)
     ...(booking.bookingRules.api ? [['/reservation/', '0.8', null], ['/conditions-reservation/', '0.2', null], ['/carte-cadeau/', '0.7', null], ['/premium/', '0.7', null]] : []),
     ...(realisations.length ? [['/realisations/', '0.7', null]] : []),
+    ...realisations.map((r) => [`/realisations/${r.slug}/`, '0.5', null]),
     ['/guides/', '0.6', null],
     ...guides.map((g) => [`/guides/${g.slug}/`, '0.6', g.still, g.updated]),
     ['/zones-intervention/', '0.6', null],
