@@ -56,7 +56,7 @@
   "date": "2026-11-18"
  },
  "/detailing-carrosserie/": {
-  "hash": "6d19ff92de154566",
+  "hash": "81117b1e25c72f0d",
   "date": "2026-12-01"
  },
  "/devis/": {
@@ -68,40 +68,64 @@
   "date": "2026-12-01"
  },
  "/guides/": {
-  "hash": "5fc4d4cd4468a4be",
-  "date": "2026-11-16"
+  "hash": "185f25fdd81302ce",
+  "date": "2026-12-01"
  },
  "/guides/choisir-teinte-vitres/": {
-  "hash": "795262550ea37e14",
-  "date": "2026-11-30"
+  "hash": "6feddfa4a2371a44",
+  "date": "2026-12-01"
  },
  "/guides/ciel-etoile-voiture/": {
-  "hash": "de37af24ab2fb3d8",
-  "date": "2026-11-30"
+  "hash": "721a8de0bb079df9",
+  "date": "2026-12-01"
+ },
+ "/guides/covering-ou-peinture/": {
+  "hash": "c32241ad3faaaacb",
+  "date": "2026-12-01"
+ },
+ "/guides/covering-voiture-prix/": {
+  "hash": "c9cf589c54939492",
+  "date": "2026-12-01"
+ },
+ "/guides/detailing-voiture-etapes/": {
+  "hash": "4866a451f1a42f05",
+  "date": "2026-12-01"
+ },
+ "/guides/entretien-vitres-teintees/": {
+  "hash": "48ff04d2ffc83306",
+  "date": "2026-12-01"
  },
  "/guides/feux-teintes-legal/": {
-  "hash": "b6e297ee4dcdc1ff",
-  "date": "2026-11-30"
+  "hash": "7aea1d81ae29e891",
+  "date": "2026-12-01"
  },
  "/guides/film-nano-ceramique/": {
-  "hash": "2a2ae9f161e7a033",
-  "date": "2026-11-30"
+  "hash": "a90e63ba53a33377",
+  "date": "2026-12-01"
  },
  "/guides/phares-jaunis-renovation/": {
-  "hash": "9b527e848d5ca4e3",
-  "date": "2026-11-30"
+  "hash": "21fa82ad645b38c8",
+  "date": "2026-12-01"
  },
  "/guides/polissage-ceramique-cire/": {
-  "hash": "a461b684e394162a",
-  "date": "2026-11-30"
+  "hash": "cdf32b321339ff00",
+  "date": "2026-12-01"
  },
  "/guides/prix-vitres-teintees-tours/": {
-  "hash": "40a5649b9b53599a",
-  "date": "2026-11-30"
+  "hash": "c75297b3c1c7e187",
+  "date": "2026-12-01"
+ },
+ "/guides/proteger-voiture-hiver/": {
+  "hash": "5e7657366b992df5",
+  "date": "2026-12-01"
+ },
+ "/guides/toit-noir-covering/": {
+  "hash": "c95fbb1ecc26224a",
+  "date": "2026-12-01"
  },
  "/guides/vitres-teintees-loi/": {
-  "hash": "ff3e5ce3755fa85c",
-  "date": "2026-11-30"
+  "hash": "28db9e2d085b77cb",
+  "date": "2026-12-01"
  },
  "/mentions-legales/": {
   "hash": "59aff4a143fe0438",
@@ -124,7 +148,7 @@
   "date": "2026-12-01"
  },
  "/realisations/audi-a6-allroad-covering/": {
-  "hash": "19a89c5fe110015e",
+  "hash": "0c9774f7acecabf8",
   "date": "2026-12-01"
  },
  "/realisations/audi-a7-sportback-vitres-teintees/": {
@@ -140,11 +164,11 @@
   "date": "2026-12-01"
  },
  "/realisations/bmw-m2-violet-covering/": {
-  "hash": "a8e489822529ec22",
+  "hash": "b94215d391962fcb",
   "date": "2026-12-01"
  },
  "/realisations/bmw-or-chrome-covering/": {
-  "hash": "ed2b8dbe884a3d86",
+  "hash": "8be5b9afbd4703b9",
   "date": "2026-12-01"
  },
  "/realisations/bmw-serie-2-ciel-etoile/": {
@@ -156,7 +180,7 @@
   "date": "2026-12-01"
  },
  "/realisations/mclaren-720s-covering/": {
-  "hash": "be77b570f996788b",
+  "hash": "3da13f80975e2bf2",
   "date": "2026-12-01"
  },
  "/realisations/mercedes-a45-vitres-teintees/": {
@@ -168,7 +192,7 @@
   "date": "2026-12-01"
  },
  "/realisations/mercedes-classe-a-covering/": {
-  "hash": "cdc0dcd6f5d82f86",
+  "hash": "7bff57d4f5e3652b",
   "date": "2026-12-01"
  },
  "/realisations/peugeot-206-feux/": {
@@ -328,7 +352,7 @@
   "date": "2026-12-01"
  },
  "/vitres-teintees/": {
-  "hash": "6c6bad0d0592a241",
+  "hash": "a827a8ac07275caa",
   "date": "2026-12-01"
  },
  "/zones-intervention/": {
