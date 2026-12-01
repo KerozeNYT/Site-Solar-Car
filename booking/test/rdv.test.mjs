@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createHmac } from 'node:crypto';
-import worker from '../worker.js';
+import worker, { sendPlannedMails } from '../worker.js';
 import { Atelier } from '../store.js';
 import { zonedToUtc, addDays, utcToZoned } from '../schedule.js';
 import { installFakes } from './fakes.mjs';
@@ -2419,4 +2419,79 @@ test('the cash counted twice before the guard: the copy taken off while the book
   assert.equal(withoutDoubles({ total: 300, paid: 400, payments: JSON.stringify([{ ref: 'tpe-1', how: 'tpe', amount: 200, at: t }, { ref: 'especes-1', how: 'especes', amount: 200, at: t }]) }), null);
   // an online payment is never taken off
   assert.equal(withoutDoubles({ total: 100, paid: 200, payments: JSON.stringify([{ ref: 'cs_1', amount: 100, at: t }, { ref: 'cs_2', amount: 100, at: t }]) }), null);
+});
+
+test('« Demander l’acompte » (1 December 2026): an appointment taken with everything to pay on the spot, its 30 % deposit asked by e-mail, seen first, planned for 8:00 and sent then; paid: said everywhere', async () => {
+  // taken on the phone, everything at the workshop: rear windows of a city car, 220 €
+  const date = addDays(day, 21);
+  let res = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ mode: 'none', canal: 'telephone', date, heure: '08:00', prenom: 'Grégory', nom: 'Bardin', email: 'gregory@example.com', tel: '06 03 68 42 57', vt_formule: 'rear', x_preset: '', feux: '', force: '1' }) });
+  assert.match(where(res).searchParams.get('ok'), /^Rendez-vous inscrit dans l’agenda/);
+  const bk = sql("SELECT * FROM bookings WHERE session LIKE 'atelier-%' ORDER BY created DESC")[0];
+  assert.deepEqual([bk.total, bk.paid, bk.mode], [220, 0, 'none']);
+  const href = `/atelier/rdv/r/${bk.session}`;
+  // the card: 30 % proposed, the next 8:00 by default
+  let page = await (await go(href)).text();
+  assert.match(page, /Demander l’acompte · 66\s€/);
+  assert.match(page, /id="d-montant" name="montant" inputmode="decimal" required value="66"/);
+  assert.match(page, /id="d-heure" name="heure" type="time" value="08:00"/);
+  // seen first, in its own tab: nothing sent, no payment page
+  const tomorrow = addDays(utcToZoned(Date.now(), TZ).date, 1);
+  const sendAt = zonedToUtc(tomorrow, '08:00', TZ);
+  const before = sessions.size;
+  mails.length = 0;
+  res = await go(`${href}/acompte`, { method: 'POST', form: { montant: '66', duree: '24', note: '', jour: tomorrow, heure: '08:00', envoi: 'voir' } });
+  const seen = await res.text();
+  assert.match(seen, /Aperçu, rien n’est parti\.<\/b> À : gregory@example\.com · envoi programmé le /);
+  assert.match(seen, /Objet : <b[^>]*>Votre rendez-vous du [^<]+ à 8 h 00 : réservation et acompte/);
+  assert.match(seen, /comme convenu, voici la réservation de votre rendez-vous à l’atelier\. Pour la confirmer, il reste à régler l’acompte de 30 % en ligne : 66 €\. Le reste, 154 €, se règle à la réception du véhicule\./);
+  assert.match(seen, /Régler l’acompte de 66 €/);
+  assert.match(seen, /À régler à la réception du véhicule<\/td><td[^>]*><span[^>]*>154 €/);
+  assert.match(seen, /droit de rétractation de 14 jours/);
+  assert.equal(mails.length, 0);
+  assert.equal(sessions.size, before);
+  // planned: a moment passed is refused; then 8:00 tomorrow, nothing sent yet
+  res = await go(`${href}/acompte`, { method: 'POST', form: { montant: '66', duree: '24', jour: utcToZoned(Date.now() - 3600000, TZ).date, heure: utcToZoned(Date.now() - 3600000, TZ).time, envoi: 'programme' } });
+  assert.match(where(res).searchParams.get('err'), /Choisissez un moment à venir/);
+  res = await go(`${href}/acompte`, { method: 'POST', form: { montant: '66', duree: '24', jour: tomorrow, heure: '08:00', envoi: 'programme' } });
+  assert.match(where(res).searchParams.get('ok'), /^Demande d’acompte programmée le .+ à 8 h 00 : elle partira toute seule à gregory@example\.com\.$/);
+  // planned again: replaces it; cancelled: nothing left to send
+  res = await go(`${href}/acompte`, { method: 'POST', form: { montant: '70', duree: '6', jour: tomorrow, heure: '08:00', envoi: 'programme' } });
+  assert.deepEqual(sql('SELECT status FROM planned_mails WHERE session = ? ORDER BY id', bk.session).map((r) => r.status), ['annule', 'programme']);
+  page = await (await go(href)).text();
+  assert.match(page, /Envoi programmé le .+ à 8 h 00<\/b> : acompte de 70\s€, lien valable 6 h, à gregory@example\.com/);
+  const plan = sql("SELECT id FROM planned_mails WHERE status = 'programme'")[0];
+  res = await go(`${href}/acompte-annuler`, { method: 'POST', form: { plan: String(plan.id) } });
+  assert.match(where(res).searchParams.get('ok'), /Envoi programmé annulé/);
+  assert.equal(sql("SELECT COUNT(*) AS n FROM planned_mails WHERE status = 'programme'")[0].n, 0);
+  // the one kept: 66 €, 24 h, 8:00 tomorrow
+  await go(`${href}/acompte`, { method: 'POST', form: { montant: '66', duree: '24', jour: tomorrow, heure: '08:00', envoi: 'programme' } });
+  assert.equal(mails.length, 0);
+  // a minute before: nothing; at 8:00: sent once, its payment page made then, valid 24 h from then
+  assert.deepEqual(await sendPlannedMails(env, sendAt - 60000), { sent: 0, failed: 0, dropped: 0 });
+  assert.deepEqual(await sendPlannedMails(env, sendAt + 1000), { sent: 1, failed: 0, dropped: 0 });
+  assert.deepEqual(await sendPlannedMails(env, sendAt + 61000), { sent: 0, failed: 0, dropped: 0 });
+  const m = mails.filter((x) => x.to[0] === 'gregory@example.com');
+  assert.equal(m.length, 1);
+  assert.match(m[0].subject, /: réservation et acompte$/);
+  const s = [...sessions.values()].at(-1);
+  assert.deepEqual([s.amount_total, s.metadata.kind, s.metadata.what, s.metadata.booking], [6600, 'supplement', 'acompte', bk.session]);
+  assert.ok(Math.abs(s.expires_at * 1000 - (sendAt + 1000 + 24 * 3600000)) < 120000);
+  assert.ok(m[0].html.includes(s.url));
+  assert.equal(sql('SELECT status FROM planned_mails WHERE session = ? ORDER BY id DESC', bk.session)[0].status, 'envoye');
+  page = await (await go(href)).text();
+  assert.match(page, /Demande d’acompte envoyée le /);
+  // paid: added once to what is paid, the calendar says it, the page too; the card goes
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  await hook({ type: 'checkout.session.completed', data: { object: s } });
+  await hook({ type: 'checkout.session.completed', data: { object: s } });
+  assert.equal(sql('SELECT paid FROM bookings WHERE session = ?', bk.session)[0].paid, 66);
+  assert.match(cal[CAR].find((e) => e.id === bk.event).description, /— Règlements depuis la réservation —\nDéjà réglé : 66 € — reste à régler : 154 €/);
+  page = await (await go(href)).text();
+  assert.match(page, /Acompte réglé en ligne \(30 %\)/);
+  assert.doesNotMatch(page, /Demander l’acompte ·/);
+  // planned again meanwhile (by another tab): dropped at its time, the workshop told
+  await (await import('../store.js')).db(env, 'mail/plan', { session: bk.session, kind: 'acompte', opts: { deposit: 66, hours: 24 }, sendAt: Date.now() + 120000, now: Date.now() });
+  mails.length = 0;
+  assert.deepEqual(await sendPlannedMails(env, Date.now() + 180000), { sent: 0, failed: 0, dropped: 1 });
+  assert.equal(mails.filter((x) => x.to[0] === 'gregory@example.com').length, 0);
 });
