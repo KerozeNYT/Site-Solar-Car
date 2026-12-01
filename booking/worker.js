@@ -53,7 +53,7 @@
 import { business as B } from '../content/site.js';
 import { referralCode, bookingRules as R, quote, amountDue, depositName, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
-import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites } from './google.js';
+import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites, suitesOf } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
 import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch } from './mail.js';
 import { campaignRules as CR } from '../content/campaigns.js';
@@ -259,7 +259,13 @@ async function confirm(env, session) {
     extendedProperties: { private: { solarcarHold: '0', session: session.id, paid: String(paid), ...(m.manual === '1' ? { manualBlocks: '1' } : {}) } },
   };
   const span = jobSpan(m.date, m.time, q.minutes, m.origin === 'atelier' ? atelierRules : R) || { start: zonedToUtc(m.date, m.time, R.timeZone), end: zonedToUtc(m.date, m.time, R.timeZone) + q.minutes * 60000 };
-  const ev = m.event ? await getEvent(env, env.CALENDAR_WRITE, m.event).catch(() => null) : null;
+  let ev = m.event ? await getEvent(env, env.CALENDAR_WRITE, m.event).catch(() => null) : null;
+  // (the held slot written again by the workshop, « Remettre les blocs dans l'agenda »: its new
+  // event is on the link, not on the payment page)
+  if ((!ev || ev.status === 'cancelled') && m.origin === 'atelier' && env.ATELIER) {
+    const alt = (await db(env, 'link/by-session', { session: session.id }).catch(() => ({}))).event;
+    if (alt && alt !== m.event) ev = (await getEvent(env, env.CALENDAR_WRITE, alt).catch(() => null)) || ev;
+  }
   let out;
   if (ev && ev.status !== 'cancelled') {
     if (ev.extendedProperties?.private?.solarcarHold === '0') return ev; // already confirmed (and e-mailed)
@@ -1133,6 +1139,82 @@ export async function atelierLinkMail(env, id, { dry = false } = {}, now = Date.
   const gift = l.gift && Number(l.gift_amount) > 0 ? { code: l.gift, amount: Number(l.gift_amount) } : null;
   const mail = await sendPaymentLink(env, { q, c, date: l.date, time: l.time, start: span.start, end: span.end, due: l.due, mode: l.mode, url: l.url, expires: l.expires, code: m.code || '', codeKind: m.codeKind || '', remise: Number(m.remise) || 0, canal: l.canal, gift, dry });
   return { ok: true, mail, to: l.email };
+}
+
+/**
+ * An appointment waiting for its payment whose blocks were taken out of the agenda (1 December 2026:
+ * Clément's two blocks deleted by hand): written back, the first one under its own id when Google
+ * still has it (the payment page, the gift card set aside and the expiry all point to it), else a
+ * new one written on the link; the following blocks written again. { ok, blocks, again, overlaps }
+ */
+export async function atelierLinkRestore(env, id, now = Date.now()) {
+  const { link: l } = await db(env, 'link/get', { id, now });
+  if (!l) return { error: 'Lien introuvable.' };
+  if (!['attente', 'planifie'].includes(l.status) || (l.status === 'attente' && !(l.expires > now))) return { error: 'Ce rendez-vous n’attend plus de paiement : rien à remettre.' };
+  const cal = env.CALENDAR_WRITE;
+  const s = /^cs_/.test(l.session) ? await getSession(env, l.session).catch(() => null) : null;
+  if (s?.payment_status === 'paid') return { error: 'Le client a payé : le rendez-vous a été écrit dans l’agenda, regardez-le dans l’agenda.' };
+  const m = s?.metadata || {};
+  let items = [];
+  try {
+    items = JSON.parse(l.items || '[]');
+  } catch {}
+  const gross = round2(items.reduce((a, i) => a + (Number(i.price) || 0), 0));
+  const q = { items, total: l.total, minutes: l.minutes, discount: Number(m.discount) || Math.max(0, round2(gross - l.total)) };
+  const c = { firstName: l.first || '', lastName: l.last || '', company: l.company || '', email: l.email || '', phone: l.phone || '', vehicle: l.vehicle || '' };
+  const gift = l.gift && Number(l.gift_amount) > 0 ? { code: l.gift, amount: Number(l.gift_amount) } : null;
+  const span = jobSpan(l.date, l.time, Number(l.minutes) || 60, atelierRules) || { start: zonedToUtc(l.date, l.time, R.timeZone), end: zonedToUtc(l.date, l.time, R.timeZone) + (Number(l.minutes) || 60) * 60000 };
+  const blocks = blocksOf(span);
+  const text = eventText(q, c, { date: l.date, time: l.time, mode: l.mode, code: m.code || '', codeKind: m.codeKind || '', remise: Number(m.remise) || 0, canal: l.canal, gift });
+  const planned = l.status === 'planifie';
+  const on = planned && l.send_on ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${l.send_on}T12:00:00Z`)) : '';
+  const body = planned
+    ? { summary: `⏳ Acompte le ${on} — ${titleOf(q, c)}`, description: text, colorId: '5' }
+    : { summary: `⏳ Paiement en cours — ${titleOf(q, c)}`, description: text, colorId: '8' };
+  const props = planned ? { solarcarHold: '2', session: l.session, atelier: '1', payOn: l.send_on || '' } : { solarcarHold: '1', holdUntil: String(Number(l.expires) + 120000), session: l.session, atelier: '1' };
+  const first = { ...body, start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone }, end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone }, extendedProperties: { private: props } };
+  // the first block: still there, taken back from Google's bin, or written anew
+  let mainId = l.event;
+  let again = false;
+  let ev = null;
+  if (l.event) {
+    try {
+      ev = await getEvent(env, cal, l.event);
+    } catch (err) {
+      if (!/ (404|410) /.test(err.message)) return { error: 'L’agenda Google ne répond pas : réessayez dans un instant.' };
+    }
+  }
+  if (ev && ev.status !== 'cancelled') {
+    // the first block is there: only the following ones are written again
+  } else if (ev) await patchEvent(env, cal, l.event, { ...first, status: 'confirmed' });
+  else {
+    const n = await insertEvent(env, cal, first);
+    mainId = n.id;
+    again = true;
+    await db(env, 'link/event', { id, event: mainId });
+  }
+  // the following blocks: written again (those left are taken off first, never twice)
+  await dropSuites(env, cal, mainId);
+  await addSuites(env, cal, { id: mainId }, blocks, { ...body, hold: true }, R.timeZone);
+  // what else is in the agenda at that time (written in the meantime)
+  const others = await listEvents(env, cal, span.start, span.end).catch(() => []);
+  const overlaps = others.filter((e) => e.id !== mainId && e.extendedProperties?.private?.suiteOf !== mainId && e.status !== 'cancelled' && e.start?.dateTime).map((e) => e.summary || 'un événement');
+  return { ok: true, blocks: blocks.length, again, overlaps };
+}
+
+/** an appointment waiting for its payment: how many of its blocks the agenda still has (null: not known) */
+export async function linkInAgenda(env, l) {
+  if (!l?.event || !['attente', 'planifie'].includes(l.status)) return null;
+  let ev = null;
+  try {
+    ev = await getEvent(env, env.CALENDAR_WRITE, l.event);
+  } catch (err) {
+    if (!/ (404|410) /.test(err.message)) return null;
+  }
+  const span = jobSpan(l.date, l.time, Number(l.minutes) || 60, atelierRules);
+  const want = span ? blocksOf(span).length : 1;
+  const have = ev && ev.status !== 'cancelled' ? 1 + (await suitesOf(env, env.CALENDAR_WRITE, l.event)).length : 0;
+  return { want, have };
 }
 
 async function booking(req, env, url) {

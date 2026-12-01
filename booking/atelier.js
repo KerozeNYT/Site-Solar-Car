@@ -24,7 +24,7 @@
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
-import { atelierBooking, atelierSlots, atelierCancel, atelierLinkMail, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
+import { atelierBooking, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
@@ -797,7 +797,12 @@ export async function atelier(req, env, url, now) {
   const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau|credit|acompte|acompte-annuler))?$/);
   if (rm && req.method === 'GET' && !rm[2]) return bookingPage(env, url, rm[1], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
-  const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal|\/apercu|\/renvoyer)?$/);
+  const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal|\/apercu|\/renvoyer|\/agenda)?$/);
+  // its blocks taken out of the agenda by hand: written back (same link, same card set aside)
+  if (lm && req.method === 'POST' && lm[2] === '/agenda') {
+    const r = await atelierLinkRestore(env, Number(lm[1]), now).catch((err) => (console.error('[atelier] restore', err.message), { error: 'L’agenda Google n’a pas pu être modifié : réessayez dans un instant.' }));
+    return back(`/atelier/rdv/lien/${lm[1]}`, r.ok ? { ok: `${r.blocks > 1 ? `Les ${r.blocks} blocs sont` : 'Le créneau est'} de retour dans l’agenda, avec le même lien de paiement.${r.overlaps?.length ? ` Attention, à la même heure : ${r.overlaps.slice(0, 3).join(', ')}.` : ''}` } : { err: r.error });
+  }
   if (lm && req.method === 'GET' && !lm[2]) return linkPage(env, url, Number(lm[1]), now);
   // the payment link's e-mail: seen first (nothing sent), then sent again to the client
   if (lm && req.method === 'GET' && lm[2] === '/apercu') {
@@ -3245,6 +3250,12 @@ async function linkPage(env, url, id, now) {
   const { link: l } = await db(env, 'link/get', { id });
   if (!l) return page('Rendez-vous', '/atelier/rdv', '<h1>Lien introuvable</h1><p><a href="/atelier/rdv">Retour aux rendez-vous</a></p>', url);
   if (l.status === 'attente' && l.expires && l.expires < now) l.status = 'expire';
+  // its blocks still in the agenda? (taken out by hand: « Remettre les blocs dans l'agenda »)
+  const inAgenda = await linkInAgenda(env, l).catch(() => null);
+  const missing = inAgenda && inAgenda.have < inAgenda.want ? inAgenda : null;
+  const agendaCard = missing
+    ? `<section class="card" id="agenda" style="border-color:color-mix(in srgb,var(--amber) 55%,transparent)"><h2>${ico('cal')} ${missing.have ? `${missing.want - missing.have} bloc${missing.want - missing.have > 1 ? 's' : ''} sur ${missing.want} manque${missing.want - missing.have > 1 ? 'nt' : ''} dans l’agenda` : 'Ce rendez-vous n’est plus dans l’agenda'}</h2><p class="dim" style="margin:-6px 0 12px">${missing.have ? 'Une partie du créneau a été supprimée de l’agenda' : 'Ses blocs ont été supprimés de l’agenda'} : le créneau n’est plus bloqué, quelqu’un d’autre pourrait le prendre. Le lien de paiement, lui, marche toujours${l.gift ? ', et la carte cadeau reste réservée' : ''}.</p><form method="post" action="/atelier/rdv/lien/${l.id}/agenda"><button>${ico('cal')} Remettre ${missing.want > 1 ? `les ${missing.want} blocs` : 'le créneau'} dans l’agenda</button></form></section>`
+    : '';
   const who = name(l);
   const items = itemsOf(l);
   const when = l.date ? `${cap(dayLabel(l.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${hour(l.time)}` : '';
@@ -3266,6 +3277,7 @@ ${l.email ? `<form method="post" action="/atelier/rdv/lien/${l.id}/renvoyer" cla
         : '';
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
 <div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(l))}</span><div><h1>${esc(l.company ? `${who} · ${l.company}` : who)}</h1><span class="dim">${esc([l.vehicle, takenLow(l.canal)].filter(Boolean).join(' · '))}</span></div><span class="right">${linkTag(l.status, l.mode)}</span></div>
+${agendaCard}
 <div class="grid"><section class="card"><h2>${ico('cal')} ${esc(when)}</h2><ul class="recap">${items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>
 <div class="recap__tot"><span>Total · ${esc(formatDuration(l.minutes))}</span><b>${eur(l.total)}</b></div>${
   card > 0 ? `<div class="recap__due"><span>Carte cadeau <span class="code">${esc(l.gift)}</span></span><b>− ${eur(card)}</b></div><div class="recap__tot"><span>Reste à payer</span><b>${eur(Math.max(0, l.total - card))}</b></div>` : ''

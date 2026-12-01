@@ -1740,6 +1740,56 @@ test('« Nouveau RDV » with a deposit online and the client’s gift card (Clé
   assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 20);
 });
 
+test('an appointment waiting for its payment whose blocks were deleted from the agenda (Clément, 1 December 2026): the page says so, « Remettre les blocs » writes them back (from Google’s bin, or anew); paid: the appointment on them', async () => {
+  const { db } = await import('../store.js');
+  const q = await ask({ firstName: 'Clément', lastName: 'Blocs', email: 'clement.blocs@example.com', phone: '0698711555' });
+  const clientId = sql('SELECT client_id FROM requests WHERE id = ?', q.id)[0].client_id;
+  const card = (await db(env, 'gift/create', { amount: 20, paid: 0, look: 'noel', toName: 'Clément Blocs', delivery: 'moi', clientId, source: 'campagne', now: Date.now() })).row.code;
+  let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 45);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { prenom: 'Clément', nom: 'Blocs', email: 'clement.blocs@example.com', tel: '0698711555', canal: 'instagram', x_label: 'Vitres teintées — Complet', x_prix: '357', x_min: '480', date: day, heure: '08:00', mode: 'deposit', carte: card, devis: String(q.id), force: '1' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  let link = sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'clement.blocs@example.com'")[0];
+  const mine = () => cal[CAR].filter((e) => e.id === link.event || e.extendedProperties?.private?.suiteOf === link.event);
+  // 8 h of work: two blocks (8-12, 13-17)
+  assert.equal(mine().length, 2);
+  let page = await (await go(`/atelier/rdv/lien/${link.id}`)).text();
+  assert.doesNotMatch(page, /plus dans l’agenda/);
+  // deleted by hand: the first block in Google’s bin (cancelled), the second one gone
+  const first = cal[CAR].find((e) => e.id === link.event);
+  first.status = 'cancelled';
+  cal[CAR].splice(cal[CAR].findIndex((e) => e.extendedProperties?.private?.suiteOf === link.event), 1);
+  page = await (await go(`/atelier/rdv/lien/${link.id}`)).text();
+  assert.match(page, /Ce rendez-vous n’est plus dans l’agenda/);
+  assert.match(page, /la carte cadeau reste réservée/);
+  assert.match(page, new RegExp(`action="/atelier/rdv/lien/${link.id}/agenda"[\\s\\S]*Remettre les 2 blocs dans l’agenda`));
+  let back = await go(`/atelier/rdv/lien/${link.id}/agenda`, { method: 'POST', form: {} });
+  assert.match(where(back).searchParams.get('ok'), /Les 2 blocs sont de retour dans l’agenda, avec le même lien de paiement/);
+  // the same first block (the payment page and the card set aside point to it), the second written again
+  assert.equal(first.status, 'confirmed');
+  assert.equal(first.extendedProperties.private.session, link.session);
+  assert.equal(mine().filter((e) => e.status !== 'cancelled').length, 2);
+  assert.doesNotMatch(await (await go(`/atelier/rdv/lien/${link.id}`)).text(), /plus dans l’agenda/);
+  // deleted for good (out of the bin): written anew, the new first block on the link
+  const old = link.event;
+  for (const e of mine()) cal[CAR].splice(cal[CAR].indexOf(e), 1);
+  back = await go(`/atelier/rdv/lien/${link.id}/agenda`, { method: 'POST', form: {} });
+  assert.match(where(back).searchParams.get('ok'), /Les 2 blocs sont de retour/);
+  link = sql('SELECT * FROM links WHERE id = ?', link.id)[0];
+  assert.notEqual(link.event, old);
+  assert.equal(mine().length, 2);
+  assert.match(cal[CAR].find((e) => e.id === link.event).summary, /^⏳ Paiement en cours — /);
+  // paid: the appointment on the blocks written again (not a « ⚠ À vérifier » one), the card spent
+  const s = sessions.get(link.session);
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
+  const ev = cal[CAR].find((e) => e.id === link.event);
+  assert.equal(ev.extendedProperties.private.solarcarHold, '0');
+  assert.match(ev.summary, /^RDV /);
+  assert.ok(!cal[CAR].some((e) => /À vérifier/.test(e.summary || '') && /Blocs/.test(e.summary || '')));
+  assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 0);
+});
+
 test('a price agreed without a quote written (« Montant » in the reply): « J’accepte ce devis » opens the agenda, the client books and pays the deposit; or opened later from the space, the link to copy', async () => {
   const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
   const q = await ask({ firstName: 'Karim', lastName: 'Transports', email: 'karim.transports@example.com', phone: '0698700789', services: 'Vitres teintées utilitaire' });

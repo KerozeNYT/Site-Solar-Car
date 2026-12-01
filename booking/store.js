@@ -3017,6 +3017,12 @@ export class Atelier {
         for (const id of quotes) this.linkQuote(id, link, now);
         return { ok: true, id: linkId, clientId, quotes };
       }
+      // its held slot written again in the agenda under a new event (« Remettre les blocs »)
+      case 'link/event':
+        this.run("UPDATE links SET event = ? WHERE id = ? AND status IN ('attente', 'planifie')", clip(b.event, 200), Number(b.id) || 0);
+        return { ok: true };
+      case 'link/by-session':
+        return { event: this.one('SELECT event FROM links WHERE session = ? ORDER BY id DESC LIMIT 1', clip(b.session, 120))?.event || '' };
       // how it was taken, corrected by the workshop (a call, an e-mail, a visit to the counter)
       case 'link/canal': {
         if (!Object.hasOwn(TAKEN, b.canal)) return { ok: false, error: 'Canal inconnu.' };
