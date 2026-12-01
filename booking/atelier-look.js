@@ -1176,7 +1176,11 @@ export const JS = String.raw`(function () {
         if (!m || !main) return;
         d.body.classList.add('no-rise');
         var y = w.scrollY;
+        // (redrawn by itself just after a form: its message « … envoyé », « Enregistré » kept a few
+        // seconds more, not wiped — 1 December 2026)
+        var flash = m.querySelector(':scope > p.msg[role]') ? [] : Array.prototype.filter.call(main.children, function (x) { return x.matches('p.msg[role]'); });
         main.innerHTML = m.innerHTML;
+        for (var fi = flash.length - 1; fi >= 0; fi--) main.insertBefore(flash[fi], main.firstChild);
         w.scrollTo(0, y);
         boot(main, false);
         setupPage(false);

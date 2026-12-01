@@ -24,7 +24,7 @@
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
-import { atelierBooking, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
+import { atelierBooking, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
@@ -760,7 +760,7 @@ export async function atelier(req, env, url, now) {
     const r = await db(env, 'campaign/create', { now });
     return r.ok ? back(`/atelier/campagnes/${r.id}`, { ok: 'Nouvelle campagne créée : écrivez votre message.' }) : back('/atelier/campagnes', { err: r.error });
   }
-  const cm = path.match(/^\/atelier\/campagnes\/(\d{1,9})(?:\/(enregistrer|essai|lancer|valider|pause|reprendre|arreter|retirer|remettre|erreurs|supprimer|apercu))?$/);
+  const cm = path.match(/^\/atelier\/campagnes\/(\d{1,9})(?:\/(enregistrer|essai|lancer|valider|pause|reprendre|arreter|retirer|remettre|erreurs|supprimer|apercu|maintenant))?$/);
   if (cm && req.method === 'GET' && !cm[2]) return campaignPage(env, url, Number(cm[1]), now);
   if (cm && req.method === 'GET' && cm[2] === 'apercu') return campaignPreview(env, Number(cm[1]), now);
   if (cm && req.method === 'POST' && cm[2] && cm[2] !== 'apercu') return campaignPost(req, env, Number(cm[1]), cm[2], now);
@@ -5721,9 +5721,16 @@ ${
     : `<p class="empty">${L.q ? 'Personne ne correspond à cette recherche.' : L.show === 'envoye' ? 'Aucun e-mail parti pour l’instant : validez le lot du jour, il part ensuite au fil de la journée.' : L.show === 'clic' ? 'Personne n’a encore cliqué sur un bouton de l’e-mail.' : 'Personne dans cette liste.'}</p>`
 }</section>`
     : '';
+  // the e-mail to one person at once (1 December 2026): out of the day's batch, its card made
+  const nowCard = !draft && !ended
+    ? `<form class="card" method="post" action="${href}/maintenant" id="maintenant"><h2>${ico('send')} Envoyer tout de suite à quelqu’un</h2><p class="dim" style="margin:-6px 0 12px">L’e-mail part maintenant, sans attendre le lot du jour, avec sa carte cadeau${c.gift ? ` de ${eur(c.gift)}` : ''} à son nom. Un client du fichier : son adresse suffit. Sinon, son prénom (il est ajouté au fichier).</p>
+<label for="cn-email">Adresse e-mail</label><input id="cn-email" name="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(url.searchParams.get('email') || '')}" placeholder="client@exemple.fr" required>
+<div class="row"><div><label for="cn-prenom">Prénom (si pas encore client)</label><input id="cn-prenom" name="prenom" autocomplete="off" value="${esc(url.searchParams.get('prenom') || '')}"></div><div><label for="cn-nom">Nom</label><input id="cn-nom" name="nom" autocomplete="off" value="${esc(url.searchParams.get('nom') || '')}"></div></div>
+<div class="btns"><button data-confirm="Envoyer l’e-mail de la campagne maintenant à cette adresse ?">${ico('send')} Envoyer maintenant</button><a class="btn ghost" href="${href}/apercu" target="_blank" rel="noopener">${ico('eye')} Voir l’e-mail</a></div></form>`
+    : '';
   const body = `<a class="crumb" href="/atelier/campagnes">${ico('back')} Campagnes</a>
 <div class="qhead"><h1>${esc(c.name)}</h1>${campTag(c)}</div>
-${lot}${progress}${listHtml}${ended ? '' : form}${audienceHtml}${launch}`;
+${lot}${progress}${nowCard}${listHtml}${ended ? '' : form}${audienceHtml}${launch}`;
   return page(c.name, '/atelier/campagnes', body, url, { now, refresh: !draft });
 }
 
@@ -5774,6 +5781,13 @@ async function campaignPost(req, env, id, what, now) {
   if (what === 'valider') {
     const r = await db(env, 'campaign/approve', { id, ids: f.getAll('ids').map(Number), now });
     return back(`${href}#lot`, r.ok ? { ok: `${r.n} envoi${r.n > 1 ? 's' : ''} validé${r.n > 1 ? 's' : ''} : ils partent un à un, répartis au hasard jusqu’à ${CR.to} h.` } : { err: r.error });
+  }
+  // the e-mail to one person at once (« Envoyer tout de suite »)
+  if (what === 'maintenant') {
+    const who = { email: g('email'), first: g('prenom'), last: g('nom') };
+    const r = await campaignSendNow(env, id, who, now).catch((err) => (console.error('[campagne] maintenant', err.message), { error: 'L’e-mail n’est pas parti : réessayez dans un instant.' }));
+    if (r.ok) return back(`${href}#maintenant`, { ok: `E-mail de la campagne envoyé à ${r.first ? `${r.first} (${r.to})` : r.to}, avec sa carte cadeau.` });
+    return back(`${href}#maintenant`, { err: r.error, email: who.email, prenom: who.first, nom: who.last });
   }
   if (what === 'pause' || what === 'reprendre' || what === 'arreter') {
     const r = await db(env, 'campaign/state', { id, status: { pause: 'pause', reprendre: 'en cours', arreter: 'arretee' }[what], now });

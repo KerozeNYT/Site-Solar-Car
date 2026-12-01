@@ -1978,6 +1978,24 @@ export async function campaignTick(env, now = Date.now(), { force = false, max =
   }
 }
 
+/**
+ * « Envoyer tout de suite » (1 December 2026): the campaign's e-mail to one person at once, its gift
+ * card made, counted with the others (who received it, clicks). { ok, to } or { error, needName }
+ */
+export async function campaignSendNow(env, id, who, now = Date.now()) {
+  const r = await db(env, 'campaign/now', { id, email: who.email, first: who.first, last: who.last, now });
+  if (!r.ok) return r;
+  const x = r.item;
+  try {
+    const out = await sendCampaignBatch(env, [campaignMail(env, r.campaign, x)]);
+    await db(env, 'campaign/sent', { id, now, ok: out.ok.length ? [x.clientId] : [], failed: out.failed.map((f) => ({ clientId: x.clientId, error: f.error })) });
+    return out.ok.length ? { ok: true, to: x.email, first: x.first } : { error: `Le service d’e-mails a refusé : ${String(out.failed[0]?.error || '').slice(0, 120)}` };
+  } catch (err) {
+    await db(env, 'campaign/sent', { id, now, failed: [{ clientId: x.clientId, error: String(err.message || err).slice(0, 200) }] });
+    return { error: 'L’e-mail n’est pas parti (service d’e-mails indisponible) : réessayez dans un instant.' };
+  }
+}
+
 /** /api/clic?c=&k=&t=&b=: a button of a campaign e-mail: the click noted (booking/store.js
  *  campaign/click), then the page it leads to (worked out by the server, never read from the link) */
 async function campaignClick(req, env, url, now) {

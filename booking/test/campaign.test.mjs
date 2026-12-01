@@ -331,6 +331,39 @@ test('the clicks: each button through the server, noted for the client (not a sc
   assert.match(page, /Pas encore cliqué <b>2<\/b>/);
 });
 
+test('« Envoyer tout de suite » (1 December 2026): the e-mail to one person at once, its card made; someone new needs a first name and joins the file; never twice, never one who stopped the offers', async () => {
+  const n0 = mails.length;
+  // someone not in the file: a first name asked, nothing sent
+  let res = await go(`/atelier/campagnes/${campaign}/maintenant`, { method: 'POST', form: { email: 'Doslin.Manea@Example.com' } });
+  assert.match(where(res).searchParams.get('err'), /indiquez au moins son prénom/);
+  assert.equal(where(res).searchParams.get('email'), 'Doslin.Manea@Example.com');
+  assert.equal(mails.length, n0);
+  // with it: sent now, « Bonjour Doslin », his card, in the file and in « Qui a reçu l'e-mail »
+  res = await go(`/atelier/campagnes/${campaign}/maintenant`, { method: 'POST', form: { email: 'Doslin.Manea@Example.com', prenom: 'Doslin', nom: 'Manea' } });
+  assert.match(where(res).searchParams.get('ok'), /E-mail de la campagne envoyé à Doslin \(doslin\.manea@example\.com\), avec sa carte cadeau/);
+  const m = mails.at(-1);
+  assert.equal(m.to[0], 'doslin.manea@example.com');
+  assert.match(m.html, /Bonjour Doslin/);
+  const k = sql("SELECT * FROM clients WHERE email = 'doslin.manea@example.com'")[0];
+  assert.ok(k);
+  assert.equal(sql("SELECT COUNT(*) AS n FROM gifts WHERE client_id = ? AND source = 'campagne'", k.id)[0].n, 1);
+  assert.equal(sql('SELECT status FROM campaign_sends WHERE campaign = ? AND client_id = ?', campaign, k.id)[0].status, 'envoye');
+  // never twice
+  res = await go(`/atelier/campagnes/${campaign}/maintenant`, { method: 'POST', form: { email: 'doslin.manea@example.com' } });
+  assert.match(where(res).searchParams.get('err'), /Déjà envoyé à doslin\.manea@example\.com le/);
+  // one who asked to stop the offers: refused
+  const off = sql('SELECT email FROM clients WHERE news_off > 0 AND email <> \'\' LIMIT 1')[0];
+  if (off) {
+    const before = mails.length;
+    res = await go(`/atelier/campagnes/${campaign}/maintenant`, { method: 'POST', form: { email: off.email, prenom: 'X' } });
+    assert.match(where(res).searchParams.get('err'), /a demandé à ne plus recevoir les offres/);
+    assert.equal(mails.length, before);
+  }
+  // the form on the page
+  const page = await (await go(`/atelier/campagnes/${campaign}`)).text();
+  assert.match(page, /Envoyer tout de suite à quelqu’un/);
+});
+
 test('the link to stop the offers: a page that asks (a mail scanner opening it changes nothing), then done; one click from Gmail', async () => {
   const k = sql('SELECT id, mail_token FROM clients WHERE id = ?', ids.jean)[0];
   assert.match(k.mail_token, /^[0-9a-f]{32}$/);
@@ -388,7 +421,8 @@ test('Resend refusing: the batch goes back in the queue; 3 refusals in a row pau
   assert.equal(mails.length, before);
   const r = await db(env, 'campaign/get', { id: campaign });
   assert.equal(r.campaign.status, 'terminee');
-  assert.deepEqual([r.counts.envoye, r.counts.desinscrit, r.counts.annule, r.counts.attente], [3, 1, 0, 0]);
+  // (3 by the batches, 1 by « Envoyer tout de suite »)
+  assert.deepEqual([r.counts.envoye, r.counts.desinscrit, r.counts.annule, r.counts.attente], [4, 1, 0, 0]);
   const done = await (await go(`/atelier/campagnes/${campaign}`)).text();
   assert.match(done, /Terminée le/);
   assert.doesNotMatch(done, /1 · Le message/);

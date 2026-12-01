@@ -17,6 +17,8 @@
 - Page d'un RDV en attente de paiement : « Renvoyer l'e-mail au client » (le même lien de paiement, les montants du jour, carte cadeau comprise, le nom corrigé) et « Voir l'e-mail » avant (rien ne part).
 - RDV en attente de paiement dont les blocs ont été supprimés de l'agenda à la main : la page le dit (« Ce rendez-vous n'est plus dans l'agenda », ou « 1 bloc sur 2 manque ») et « Remettre les blocs dans l'agenda » les réécrit (le premier repris dans la corbeille de Google s'il y est encore, sinon recréé), même lien de paiement, carte cadeau toujours réservée ; payé, le RDV s'inscrit sur ces blocs.
 - Aperçus d'e-mail (« Voir l'e-mail », « Aperçu de l'e-mail au client », suivi J+7, campagne, demande d'acompte, mise à jour de RDV, certificats) : ouverts par-dessus la page avec « Fermer » en haut, au lieu d'une nouvelle fenêtre (dans l'appli posée sur l'écran d'accueil du téléphone, elle n'avait pas de retour : il fallait fermer l'appli).
+- Campagne : « Envoyer tout de suite à quelqu'un » (une adresse ; un client du fichier, ou un nouveau avec son prénom, ajouté au fichier) : l'e-mail part à l'instant avec sa carte cadeau, compté avec les autres ; jamais deux fois, jamais à quelqu'un qui a demandé à ne plus recevoir les offres.
+- Appli : le message après un formulaire (« … envoyé », « Enregistré ») reste affiché quand la page se met à jour toute seule juste après.
 - Story Instagram/TikTok de Noël (1080 × 1920, 16 s) : le site en mode Noël dans un téléphone, la carte cadeau Noël, puis « −15 % avec le code NOEL ».
 
 ## 30 novembre 2026 — Campagnes e-mail, et la fiche Google via Metricool

@@ -862,6 +862,27 @@ export class Atelier {
     this.set(key, now);
     return batch.rows.length;
   }
+  /** one client's campaign e-mail made ready (its link to stop the offers, its gift card made once,
+   *  the row « envoi »): { item } or { error } — the day's batch, and « Envoyer tout de suite » */
+  campaignItem(c, s, now) {
+    let token = s.mail_token;
+    if (!token) {
+      token = hex(16);
+      this.run('UPDATE clients SET mail_token = ? WHERE id = ?', token, s.client_id);
+    }
+    const first = s.kfirst || s.first;
+    const last = s.klast || s.last;
+    let gift = null;
+    if (c.gift > 0) {
+      const g = this.route('gift/create', { session: `campagne-${c.id}-${s.client_id}`, amount: c.gift, paid: 0, look: c.look, toName: [niceName(first), niceName(last)].filter(Boolean).join(' '), delivery: 'moi', clientId: s.client_id, source: 'campagne', note: c.name, expires: c.gift_until, live: true }, now);
+      if (!g.ok) {
+        return { error: g.error || 'Carte cadeau non créée' };
+      }
+      gift = { ...g.row, viewUrl: g.card.viewUrl };
+    }
+    this.run("UPDATE campaign_sends SET status = 'envoi', gift = ?, error = '', at = ? WHERE campaign = ? AND client_id = ?", gift?.code || '', now, c.id, s.client_id);
+    return { item: { clientId: s.client_id, email: s.email, first, last, token, gift } };
+  }
   campaignBatch(c, now) {
     const valide = this.one("SELECT COUNT(*) AS n FROM campaign_sends WHERE campaign = ? AND status = 'valide'", c.id).n;
     const room = Math.max(0, c.per_day - this.campaignToday(now) - valide);
@@ -1921,6 +1942,33 @@ export class Atelier {
         return { ok: true, retest: changed && c.status === 'brouillon' && c.tested > 0 };
       }
       // the day's batch approved: exactly the clients shown to the workshop (those still waiting)
+      // one person sent the campaign's e-mail at once, by the workshop (1 December 2026: « envoie-le
+      // tout de suite à … »): found by e-mail, else added to the file with the name given; its card
+      // made; never someone who asked to stop the offers; b.check: who it would be, nothing done
+      case 'campaign/now': {
+        const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
+        if (!c) return { ok: false, error: 'Campagne introuvable.' };
+        if (!['en cours', 'pause'].includes(c.status)) return { ok: false, error: c.status === 'brouillon' ? 'Lancez d’abord la campagne (essai, puis lancement).' : 'Cette campagne est finie : plus d’envoi.' };
+        const email = clip(b.email, 120).trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, error: 'Adresse e-mail mal écrite.' };
+        let k = this.one('SELECT * FROM clients WHERE lower(email) = ? ORDER BY id LIMIT 1', email);
+        if (k?.news_off) return { ok: false, error: `${[k.first, k.last].filter(Boolean).join(' ') || email} a demandé à ne plus recevoir les offres : impossible de lui envoyer la campagne.` };
+        const s0 = k ? this.one('SELECT * FROM campaign_sends WHERE campaign = ? AND client_id = ?', c.id, k.id) : null;
+        if (s0 && ['envoye', 'envoi'].includes(s0.status)) return { ok: false, error: `Déjà envoyé à ${email}${s0.at ? ` le ${new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(s0.at)).replace(':', ' h ')}` : ''}.` };
+        const first = clip(b.first, 60).trim();
+        if (!k && !first) return { ok: false, error: `Pas de client avec l’adresse ${email} : indiquez au moins son prénom (pour « Bonjour … » et sa carte cadeau).`, needName: true };
+        if (b.check) return { ok: true, client: k ? { id: k.id, first: k.first, last: k.last } : null };
+        if (!k) k = this.one('SELECT * FROM clients WHERE id = ?', this.upsertClient({ firstName: first, lastName: clip(b.last, 60).trim(), email }, now, 'campagne e-mail (ajouté par l’atelier)'));
+        if (s0) this.run('UPDATE campaign_sends SET email = ?, first = ?, last = ? WHERE campaign = ? AND client_id = ?', email, k.first || '', k.last || '', c.id, k.id);
+        else this.run("INSERT INTO campaign_sends (campaign, client_id, email, first, last, status, at) VALUES (?, ?, ?, ?, ?, 'envoi', ?)", c.id, k.id, email, k.first || '', k.last || '', now);
+        const it = this.campaignItem(c, { client_id: k.id, email, first: k.first || '', last: k.last || '', mail_token: k.mail_token }, now);
+        if (it.error) {
+          this.run("UPDATE campaign_sends SET status = 'erreur', error = ?, at = ? WHERE campaign = ? AND client_id = ?", clip(it.error, 200), now, c.id, k.id);
+          return { ok: false, error: it.error };
+        }
+        this.campaignRev(now);
+        return { ok: true, campaign: this.withPromo(c), item: it.item };
+      }
       case 'campaign/approve': {
         const c = this.one('SELECT * FROM campaigns WHERE id = ?', Number(b.id) || 0);
         if (!c) return { ok: false, error: 'Campagne introuvable.' };
@@ -2077,24 +2125,12 @@ export class Atelier {
               mark('annule', 'Retiré par l’atelier');
               continue;
             }
-            let token = s.mail_token;
-            if (!token) {
-              token = hex(16);
-              this.run('UPDATE clients SET mail_token = ? WHERE id = ?', token, s.client_id);
+            const it = this.campaignItem(c, s, now);
+            if (it.error) {
+              mark('erreur', it.error);
+              continue;
             }
-            const first = s.kfirst || s.first;
-            const last = s.klast || s.last;
-            let gift = null;
-            if (c.gift > 0) {
-              const g = this.route('gift/create', { session: `campagne-${c.id}-${s.client_id}`, amount: c.gift, paid: 0, look: c.look, toName: [niceName(first), niceName(last)].filter(Boolean).join(' '), delivery: 'moi', clientId: s.client_id, source: 'campagne', note: c.name, expires: c.gift_until, live: true }, now);
-              if (!g.ok) {
-                mark('erreur', g.error || 'Carte cadeau non créée');
-                continue;
-              }
-              gift = { ...g.row, viewUrl: g.card.viewUrl };
-            }
-            this.run("UPDATE campaign_sends SET status = 'envoi', gift = ?, error = '', at = ? WHERE campaign = ? AND client_id = ?", gift?.code || '', now, c.id, s.client_id);
-            items.push({ clientId: s.client_id, email: s.email, first, last, token, gift });
+            items.push(it.item);
           }
         }
         if (!items.length && !this.one("SELECT 1 AS x FROM campaign_sends WHERE campaign = ? AND status IN ('attente', 'valide', 'envoi') LIMIT 1", c.id)) {
