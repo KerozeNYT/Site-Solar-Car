@@ -4225,6 +4225,57 @@ p {
   font-weight: 600;
   color: var(--ink-soft);
 }
+.work__body h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.work__body h3 a:hover,
+.work__body h3 a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* a job's own page (/realisations/<slug>/): its photos, then the service in short */
+.job__shots {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.job__shot {
+  margin: 0;
+}
+.job__shot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  height: auto;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+.job__shot figcaption {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.job__facts {
+  margin: 18px 0 20px;
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.job__facts > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 34%) 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.job__facts dt {
+  color: var(--muted);
+}
+.job__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
 .work__cta {
   font-weight: 700;
   text-decoration: none;

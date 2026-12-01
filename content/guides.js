@@ -16,12 +16,13 @@ import * as morePolissage from './guides-more/polissage-ceramique-cire.js';
 import * as morePrix from './guides-more/prix-vitres-teintees-tours.js';
 import * as moreTeinte from './guides-more/choisir-teinte-vitres.js';
 import * as moreFilm from './guides-more/film-nano-ceramique.js';
+import { newGuides } from './guides-new.js';
 
 export const guidesPage = {
   seo: {
-    title: 'Guides vitres teintées, feux, phares | SOLAR CAR 37',
+    title: 'Guides vitres teintées, covering, detailing | SOLAR CAR 37',
     description:
-      'Loi sur les vitres teintées, feux fumés, phares jaunis, ciel étoilé, polissage et céramique : les réponses claires de l’atelier SOLAR CAR 37, près de Tours.',
+      'Vitres teintées et loi, covering, detailing, feux fumés, phares jaunis, ciel étoilé : les réponses claires de l’atelier SOLAR CAR 37, près de Tours.',
   },
   h1: 'Guides pratiques',
   intro:
@@ -514,4 +515,5 @@ function withMore(g) {
   };
 }
 
-export const guides = baseGuides.map(withMore);
+// the guides written after (content/guides-new.js), one file each
+export const guides = [...baseGuides.map(withMore), ...newGuides];

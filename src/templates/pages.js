@@ -105,6 +105,7 @@ function localBusiness(ctx) {
       itemOffered: { '@type': 'Service', name: s.name, url: abs(b, `/${s.slug}/`) },
       ...offerPrice(ctx, s.slug),
     })),
+    hasOfferCatalog: offerCatalog(ctx),
   };
   if (b.legalName) data.legalName = b.legalName;
   if (b.phone) data.telephone = intlPhone(b.phone);
@@ -157,6 +158,45 @@ function offerPrice(ctx, slug) {
   if (slug === 'feux-arriere-teintes') return spec(P.lights.perPair.min, P.lights.perPair.max * 2);
   if (slug === 'renovation-phares') return spec(P.headlights.renovation, P.headlights.renovation + P.headlights.options.reduce((a, o) => a + o.price, 0));
   return {};
+}
+
+/**
+ * Every package and its price (1 December 2026), as one catalogue per service: the window tint by
+ * package and type of vehicle, the tinted lights, the headlights and their option; the services on
+ * quote listed without a price (content/pricing.js, content/booking.js).
+ */
+function offerCatalog(ctx) {
+  const b = ctx.business;
+  const P = ctx.pricing;
+  const B = ctx.booking;
+  const svc = (slug) => ctx.services.find((s) => s.slug === slug);
+  const offer = (name, price, slug) => ({
+    '@type': 'Offer',
+    name,
+    ...(price != null ? { price: String(price), priceCurrency: 'EUR' } : {}),
+    itemOffered: { '@type': 'Service', name, url: abs(b, `/${slug}/`) },
+  });
+  const catalog = (slug, items) => (svc(slug) && items.length ? { '@type': 'OfferCatalog', name: svc(slug).name, url: abs(b, `/${slug}/`), itemListElement: items } : null);
+  const tint = B?.tintFormulas
+    ? [
+        ...B.tintFormulas
+          .filter((f) => ['rear', 'full'].includes(f.id))
+          .flatMap((f) => P.vehicleTypes.filter((v) => f.price(v.id) != null).map((v) => offer(`Vitres teintées ${f.label} — ${v.label}`, f.price(v.id), 'vitres-teintees'))),
+        ...B.tintFormulas.filter((f) => !['rear', 'full'].includes(f.id)).map((f) => offer(`Vitres teintées — ${f.label}`, f.price(), 'vitres-teintees')),
+        ...P.tint.windshield.films.filter((x) => x.id !== 'teinte50').map((x) => offer(`Film pare-brise ${x.label}`, x.price, 'vitres-teintees')),
+      ]
+    : [];
+  const lights = (B?.lightsBooking?.pairs || []).map((p) => offer(`Feux teintés (vinyle fumé) — ${p.label}`, P.lights.perPair.max * p.count, 'feux-arriere-teintes'));
+  const phares = [offer('Rénovation de phares (les deux)', P.headlights.renovation, 'renovation-phares'), ...P.headlights.options.map((o) => offer(`Rénovation de phares + ${o.label.toLowerCase()}`, P.headlights.renovation + o.price, 'renovation-phares'))];
+  const detailing = P.detailing.packages.map((p) => offer(`Detailing — ${p.label}`, null, 'detailing-carrosserie'));
+  const list = [
+    catalog('vitres-teintees', tint),
+    catalog('feux-arriere-teintes', lights),
+    catalog('renovation-phares', phares),
+    catalog('detailing-carrosserie', detailing),
+    ...['covering-dechromage', 'dechromage', 'ciel-etoile'].map((slug) => catalog(slug, [offer(svc(slug)?.name || slug, null, slug)])),
+  ].filter(Boolean);
+  return { '@type': 'OfferCatalog', name: `Prestations ${b.name}`, itemListElement: list };
 }
 
 const faqLd = (faq) => ({
@@ -1081,6 +1121,7 @@ export function servicePage(ctx, s) {
     }
     ${law}
     ${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.id })}
+    ${landingLine(ctx, s.slug)}
     ${giftLine(`Envie d’offrir ${esc(plain(s.name).toLowerCase())} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
@@ -1301,6 +1342,7 @@ function coveringServicePage(ctx, s) {
         : `<section class="section section--tight" aria-labelledby="works-cov"><div class="container container--narrow"><h2 id="works-cov">${esc(CP.works.title)}</h2><p>${esc(CP.works.empty)}</p>${insta ? `<p><a class="btn btn--ghost" href="${esc(insta)}" rel="noopener" target="_blank">Voir l’atelier sur Instagram</a></p>` : ''}</div></section>`
     }
     ${premiumPitch(ctx, s)}
+    ${landingLine(ctx, s.slug)}
     ${giftLine(`Envie d’offrir ${esc(plain(s.name).toLowerCase())} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
@@ -1695,7 +1737,7 @@ function realisationCard(ctx, r, { story = true, eager = false } = {}) {
       ${media}
       <div class="work__body">
         <p class="kicker">${esc(s?.shortName || s?.name || '')}${r.date ? ` · ${esc(r.date)}` : ''}</p>
-        <h3>${esc(r.vehicle)}</h3>
+        <h3>${r.slug ? `<a href="/realisations/${esc(r.slug)}/">${esc(r.vehicle)}</a>` : esc(r.vehicle)}</h3>
         ${r.finish ? `<p class="work__finish">${esc(r.finish)}</p>` : ''}
         ${story && r.text ? `<p>${esc(r.text)}</p>` : ''}
         <a class="work__cta" href="/contact/?prestation=${esc(r.service)}">Demander une prestation similaire <span aria-hidden="true">→</span></a>
@@ -1733,6 +1775,173 @@ export function realisationsPage(ctx) {
   </section>
   ${ctaBand(ctx)}`;
   return page(ctx, { title: p.seo.title, description: p.seo.description, path: '/realisations/', extra: ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Réalisations', path: '/realisations/' }])) }, body);
+}
+
+/** the Tours page of a service (content/landings.js), said on its service page: « Vous venez de Tours ? » */
+function landingLine(ctx, slug) {
+  const l = (ctx.landings || []).find((x) => x.service === slug);
+  if (!l) return '';
+  return `<section class="section section--gift" aria-label="${esc(l.name)} près de Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ou de son agglomération ? Tout est expliqué sur notre page <a href="/${esc(l.slug)}/">${esc(l.name.toLowerCase())} près de Tours</a> : forfaits, déroulé, trajet jusqu’à l’atelier de Vouvray.</p></div></section>`;
+}
+
+/**
+ * A service's own page for Tours (content/landings.js, 1 December 2026: « detailing Tours »,
+ * « covering Tours »): the same structure as a car model's page — a real job's photo, the
+ * sections, the jobs of that service, the questions — its text written for Tours only.
+ */
+export function landingPage(ctx, l) {
+  const b = ctx.business;
+  const s = ctx.services.find((x) => x.slug === l.service) || { slug: l.service, name: l.name };
+  const hero = l.photo ? jobOf(ctx, l.photo.id)?.photo : null;
+  const heroP = hero ? { ...hero, alt: l.photo.alt || hero.alt, focus: l.photo.focus || hero.focus } : null;
+  const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
+  const towns = (ctx.zones || []).filter((z) => z.minutes <= 30).map((z) => z.town);
+  const serviceLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: `${l.name} près de Tours`,
+    serviceType: s.name,
+    description: l.seo.description,
+    provider: { '@id': abs(b, '/#entreprise') },
+    areaServed: [{ '@type': 'City', name: 'Tours' }, ...towns.filter((t) => t !== 'Tours').map((t) => ({ '@type': 'City', name: t })), { '@type': 'AdministrativeArea', name: `${b.department} (${b.departmentCode})` }],
+    url: abs(b, `/${l.slug}/`),
+    ...(heroP ? { image: abs(b, `${RP}${heroP.id}-1280.webp`) } : {}),
+  };
+  const proof = [...(l.proof || []), tours && `À ${kmFr(tours.roadKm)} km de Tours`].filter(Boolean);
+  const first = l.sections?.[0];
+  const body = `
+  <article class="service">
+    <header class="service-hero">
+      <div class="service-hero__media">${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
+      <div class="container service-hero__copy">
+        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(l.name)} près de Tours</li></ol></nav>
+        <p class="kicker">${esc(l.kicker)}</p>
+        <h1>${rich(l.h1)}</h1>
+        <p class="lead">${esc(l.lead)}</p>
+        <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
+        <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}<li><a href="${esc(placeLinks(b).maps)}" target="_blank" rel="noopener">Nos avis Google</a></li></ul>
+      </div>
+    </header>
+    ${richSections(ctx, { ...l, slug: s.slug })}
+    ${realisationsBlock(ctx, { service: s.slug, title: `${l.name} : nos réalisations` })}
+    ${reviewsBlock(ctx)}
+    ${giftLine(`Un passionné d’automobile à Tours ?`)}
+    ${faqBlock(l.faq, `${l.name} près de Tours : vos questions`)}
+  </article>
+  ${visitBlock(ctx, { title: `${l.name} à ${b.address?.city || b.department}, à quelques minutes de Tours`, id: 'atelier', map: false })}
+  ${ctaBand(ctx)}`;
+  return page(
+    ctx,
+    {
+      title: l.seo.title,
+      description: l.seo.description,
+      path: `/${l.slug}/`,
+      ...(heroP?.wide ? { image: `${RP}${heroP.id}-wide-1600.jpg`, preload: heroPreload(heroP) } : {}),
+      bodyClass: 'page-service',
+      extra: [ld(serviceLd), ld(faqLd(l.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }, { name: `${l.name} près de Tours`, path: `/${l.slug}/` }]))].join('\n'),
+    },
+    body
+  );
+}
+
+/**
+ * One job's own page (1 December 2026): its photos, what was done and on which car (its own words,
+ * content/realisations.js), then the service in short — price, time, booking, guarantee — from the
+ * price list and the booking rules only (nothing is said of this job that its entry does not say),
+ * the same service for your car, the other jobs of that service.
+ */
+const lcFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+/** a title that fits (≤ 62 characters with « | SOLAR CAR 37 »), the town in it when there is room */
+const fitTitle = (options) => options.find((t) => t.length <= 62) || options.at(-1);
+/** a description cut at a word, ≤ 155 characters */
+const fitDesc = (t, n = 155) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n - 1)).replace(/[,;:]$/, '')}…`);
+export function jobPage(ctx, r) {
+  const b = ctx.business;
+  const s = ctx.services.find((x) => x.slug === r.service) || { slug: r.service, name: r.finish, shortName: r.finish };
+  const short = s.shortName || s.name;
+  const shots = r.photos || [];
+  const first = shots[0];
+  const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
+  const rules = ctx.booking?.bookingRules;
+  const bookWord = rules?.api && { 'vitres-teintees': 'vitres', 'feux-arriere-teintes': 'feux' }[s.slug];
+  const price = priceHint(ctx, s.slug);
+  const hours = (m) => (m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m / 60} h`);
+  const time =
+    s.slug === 'vitres-teintees' && rules
+      ? `Un créneau de ${hours(rules.jobMinutes)}`
+      : s.slug === 'feux-arriere-teintes' && ctx.booking?.lightsBooking
+        ? `Environ ${hours(ctx.booking.lightsBooking.minutesPerPair)} par paire de feux`
+        : 'Confirmée au devis, selon le véhicule';
+  const guide = (ctx.guides || []).find((g) => g.service === s.slug);
+  const facts = [
+    ['Prestation', `<a href="/${esc(s.slug)}/">${esc(s.name)}</a>`],
+    ['Prix', price === 'sur devis' ? 'Sur devis, selon le véhicule' : `${esc(price.charAt(0).toUpperCase() + price.slice(1))}, selon le véhicule`],
+    ['Immobilisation', esc(time)],
+    s.slug === 'vitres-teintees' && ['Film', 'Nano-céramique, garanti à vie'],
+    ['Rendez-vous', bookWord ? `<a href="/reservation/?prestation=${bookWord}">En ligne</a>, ou par téléphone` : `<a href="/contact/?prestation=${esc(s.slug)}">Sur devis</a>, après avoir vu la voiture`],
+    ['Où', `À l’atelier de ${esc(b.address?.city || '')}${tours ? `, à ${kmFr(tours.roadKm)} km de Tours` : ''}`],
+  ].filter(Boolean);
+  const title = fitTitle([
+    `${r.vehicle} : ${lcFirst(r.finish)}, près de Tours | ${b.name}`,
+    `${r.vehicle} : ${lcFirst(r.finish)} | ${b.name}`,
+    `${r.vehicle} : ${lcFirst(short)} près de Tours | ${b.name}`,
+    `${r.vehicle} : ${lcFirst(short)} | ${b.name}`,
+  ]);
+  const description = fitDesc(`${r.vehicle}, ${lcFirst(r.finish)} : ${r.text || ''} À l’atelier ${b.name} de ${b.address?.city || ''}, près de Tours.`.replace(/\s+/g, ' '));
+  const gallery = [
+    ...(r.beforeAfter ? [beforeAfter(r.beforeAfter, esc(r.beforeAfter.alt || ''))] : []),
+    ...shots.slice(first?.wide ? 1 : 0).map((p) => `<figure class="job__shot">${photo({ ...p, alt: p.alt || r.vehicle }, { sizes: '(min-width: 900px) 45vw, 100vw' })}<figcaption>${esc(p.alt || '')}</figcaption></figure>`),
+  ];
+  const cta = bookWord ? `<a class="btn btn--primary" href="/reservation/?prestation=${bookWord}">Prendre RDV</a>` : `<a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}">Demander un devis</a>`;
+  const workLd = {
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    name: `${r.finish} — ${r.vehicle}`,
+    description: r.text || undefined,
+    url: abs(b, `/realisations/${r.slug}/`),
+    image: shots.map((p) => abs(b, `${RP}${p.id}-1280.webp`)),
+    creator: { '@id': abs(b, '/#entreprise') },
+    about: { '@type': 'Service', name: s.name, url: abs(b, `/${s.slug}/`), provider: { '@id': abs(b, '/#entreprise') } },
+  };
+  const body = `
+  <article class="service job">
+    <header class="service-hero">
+      <div class="service-hero__media">${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
+      <div class="container service-hero__copy">
+        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/realisations/">Réalisations</a></li><li aria-current="page">${esc(r.vehicle)}</li></ol></nav>
+        <p class="kicker">${esc(short)} · ${esc(placeLabel(b))}</p>
+        <h1>${esc(r.vehicle)} <em>${esc(lcFirst(r.finish))}</em></h1>
+        ${r.text ? `<p class="lead">${esc(r.text)}</p>` : ''}
+        <div class="ctas">${cta}<a class="btn btn--ghost" href="/${esc(s.slug)}/">${esc(s.name)} : la prestation</a></div>
+      </div>
+    </header>
+    ${gallery.length ? `<section class="section section--paper" aria-labelledby="job-photos"><div class="container"><h2 id="job-photos" class="visually-hidden">Photos</h2><div class="job__shots">${gallery.join('')}</div></div></section>` : ''}
+    <section class="section" aria-labelledby="job-brief">
+      <div class="container container--narrow">
+        <p class="kicker">La prestation en bref</p>
+        <h2 id="job-brief">${esc(s.name)} : <em>le même travail</em> sur votre voiture</h2>
+        <dl class="job__facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>
+        <p>${guide ? `Avant de vous décider : notre guide « <a href="/guides/${esc(guide.slug)}/">${esc(guide.title)}</a> ». ` : ''}Toutes les photos de l’atelier sont dans nos <a href="/realisations/">réalisations</a>.</p>
+        <div class="ctas">${cta}</div>
+      </div>
+    </section>
+    ${realisationsBlock(ctx, { service: s.slug, exclude: r.id, title: `Autres réalisations : ${lcFirst(short)}` })}
+  </article>
+  ${ctaBand(ctx)}`;
+  return page(
+    ctx,
+    {
+      title,
+      description,
+      path: `/realisations/${r.slug}/`,
+      // the share picture (16:9 JPEG) of a photo with a wide crop, else the site's default
+      ...(first?.wide ? { image: `${RP}${first.id}-wide-1600.jpg` } : {}),
+      bodyClass: 'page-service page-job',
+      extra: [ld(workLd), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Réalisations', path: '/realisations/' }, { name: r.vehicle, path: `/realisations/${r.slug}/` }]))].join('\n'),
+      preload: first?.wide ? heroPreload(first) : '',
+    },
+    body
+  );
 }
 
 /** after a request sent with attachments (FormSubmit redirects the visitor here) */
@@ -2190,6 +2399,7 @@ export function zonePage(ctx, z) {
       : ''
   }
   ${reviewsBlock(ctx)}
+  ${z.town === 'Tours' && (ctx.landings || []).length ? `<section class="section section--gift" aria-label="Autres prestations à Tours"><div class="container container--narrow"><p class="gift-line">Aussi pour les conducteurs de Tours : ${(ctx.landings || []).map((l) => `<a href="/${esc(l.slug)}/">le ${esc(l.name.toLowerCase())}</a>`).join(' et ')}, à l’atelier de ${esc(b.address?.city || '')}.</p></div></section>` : ''}
   ${giftLine(`Un cadeau pour un proche ${esc(from)} ?`)}
   ${faqBlock(faq, `Questions de nos clients ${from}`)}
   <section class="section related" aria-labelledby="zones-near">
