@@ -1853,6 +1853,8 @@ export function landingPage(ctx, l) {
  * the same service for your car, the other jobs of that service.
  */
 const lcFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+/** text with [links](/path/) and *emphasis*, a no-break space before ; : ! ? and inside « » */
+const frText = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
 /** a title that fits (≤ 62 characters with « | SOLAR CAR 37 »), the town in it when there is room */
 const fitTitle = (options) => options.find((t) => t.length <= 62) || options.at(-1);
 /** a description cut at a word, ≤ 155 characters */
@@ -1918,7 +1920,12 @@ export function jobPage(ctx, r) {
       </div>
     </header>
     ${gallery.length ? `<section class="section section--paper" aria-labelledby="job-photos"><div class="container"><h2 id="job-photos" class="visually-hidden">Photos</h2><div class="job__shots">${gallery.join('')}</div></div></section>` : ''}
-    <section class="section" aria-labelledby="job-brief">
+    ${
+      r.story
+        ? `<section class="section" aria-labelledby="job-story"><div class="container container--narrow job__story"><p class="kicker">La réalisation</p><h2 id="job-story">${rich(r.story.h2)}</h2>${r.story.p.map((t) => `<p>${frText(t)}</p>`).join('')}</div></section>`
+        : ''
+    }
+    <section class="section${r.story ? ' section--paper' : ''}" aria-labelledby="job-brief">
       <div class="container container--narrow">
         <p class="kicker">La prestation en bref</p>
         <h2 id="job-brief">${esc(s.name)} : <em>le même travail</em> sur votre voiture</h2>
