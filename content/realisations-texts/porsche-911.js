@@ -1,0 +1,11 @@
+/** « Ce que nous avons fait » : /realisations/ — porsche-911 (content/realisations-texts.js) */
+export const text = {
+  h2: 'Detailing Porsche 911 : l’éclat d’une teinte vive',
+  p: [
+    'Une Porsche 911 orange ne passe pas inaperçue, et c’est précisément ce qui rend sa peinture délicate à entretenir. Sur une teinte aussi vive, l’œil remarque moins les micro-rayures que sur un noir, mais il repère aussitôt un panneau plus terne que son voisin. Les deux photos de cette réalisation montrent la 911 devant l’atelier SOLAR CAR 37 de Vouvray, puis vue de l’arrière, la peinture brillante sous un ciel bleu.',
+    'C’est pour cette raison que chaque *detailing* commence à l’atelier par une inspection sous éclairage, élément par élément. Elle permet de choisir le niveau de travail adapté à la peinture : un nettoyage en profondeur sans polissage pour un vernis sain, un polissage en une étape pour raviver les reflets, une correction en plusieurs étapes pour un vernis marqué par les lavages, ou une correction suivie d’un revêtement céramique. Le bon niveau se décide voiture sous les yeux, jamais sur une grille théorique.',
+    'Le travail suit ensuite le même ordre pour toutes les voitures. Prélavage à la mousse active, sans frotter ; lavage manuel au gant, du toit vers les bas de caisse ; *décontamination* ferreuse et passage à l’argile ; rinçage à l’eau claire. Si un *polissage* est retenu, joints, plastiques bruts et arêtes fragiles sont protégés, puis une zone d’essai permet de retenir la méthode la moins agressive qui donne le résultat attendu, avant que la polisseuse ne passe sur chaque élément.',
+    'Dernière étape : dégraisser la carrosserie pour que la protection accroche au vernis et non à un film gras, l’appliquer avec le temps de séchage qu’elle demande, puis reprendre jantes, pneus, vitres et joints. Un dernier contrôle sous lumière vérifie chaque élément avant la restitution. Chaque étape est détaillée dans notre guide [le detailing automobile, étape par étape](/guides/detailing-voiture-etapes/).',
+    'Vous roulez en sportive à la teinte vive, à Tours ou ailleurs en Indre-et-Loire ? Un detailing s’établit sur devis, une fois la peinture vue à l’atelier de Vouvray : [écrivez-nous](/contact/) en précisant le modèle, l’année, la couleur et les défauts que vous avez remarqués.',
+  ],
+};

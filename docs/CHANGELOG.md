@@ -1,5 +1,15 @@
 # Journal des changements
 
+## 2 décembre 2026 — Réalisations : un texte « ce que nous avons fait » sur chaque page
+
+- Les 18 pages de réalisation ont leur texte (environ 300 à 350 mots, section « La réalisation »
+  entre les photos et « La prestation en bref ») : ce qui a été fait sur la voiture, d'après sa
+  fiche et ses photos seulement, puis la façon de travailler de l'atelier pour cette prestation,
+  avec les mots que l'on cherche (le modèle, la prestation, Tours, Vouvray). Un angle différent
+  pour chaque voiture d'une même prestation. Rien d'inventé : ni teinte posée, ni nombre
+  d'étoiles, ni durée, ni marque du film de vitres teintées. Les pages passent d'environ 230 à
+  540 mots. Textes : content/realisations-texts/<id>.js.
+
 ## 2 décembre 2026 — Icône du site (Google, onglets, téléphone)
 
 - Le blason officiel, en grand, sur une tuile noire avec une légère lueur dorée : c'est l'icône que

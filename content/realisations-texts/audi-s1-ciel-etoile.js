@@ -1,0 +1,11 @@
+/** « Ce que nous avons fait » : /realisations/ — audi-s1-ciel-etoile (content/realisations-texts.js) */
+export const text = {
+  h2: 'Un ciel étoilé multicolore dans l’Audi S1',
+  p: [
+    'Blanc, violet, rouge : dans cette Audi S1, le ciel étoilé joue sur plusieurs couleurs à la fois. L’une des photos montre le pavillon couvert d’étoiles de ces trois teintes au-dessus des sièges baquets ; l’autre le montre baigné de lumière violette, les sièges S1 au premier plan. Un *ciel étoilé Audi S1* qui assume la couleur, à l’opposé d’un ciel sobre calé sur l’éclairage d’ambiance.',
+    'Ces couleurs ne viennent pas du tissu mais de la source de lumière. Chaque étoile est la pointe d’une *fibre optique* glissée dans le garnissage du pavillon, et toutes les fibres rejoignent un générateur à LED caché hors de la vue, qui fixe la teinte, la luminosité et les éventuelles animations. Le configurateur de l’atelier propose six teintes (blanc pur, blanc chaud, bleu glacier, violet, ambre et rouge), ainsi que le scintillement, les étoiles filantes ou une constellation. Ce qui est réellement possible sur votre voiture dépend du kit retenu et figure sur le devis.',
+    'Sur une petite sportive, la densité se dose avec soin. Un pavillon compact se remplit vite : dans la tranche haute du simulateur, de 800 à 1 200 étoiles, le ciel se resserre et une constellation se détache moins parmi les autres points. Nous vous aidons à trouver le bon nombre selon la surface réelle du toit, en tenant compte des zones à laisser libres, comme les bords où logent les airbags rideaux, et des équipements du pavillon.',
+    'La pose se fait entièrement à l’atelier SOLAR CAR 37 de Vouvray, dans la ZA de l’Étang Vignon : dépose du ciel de toit, tracé, perçage et insertion de chaque fibre, coupe au ras du tissu, raccordement du générateur, repose des garnitures, puis essais avec vous. Le détail du principe et des réglages est sur la page [ciel étoilé](/ciel-etoile/).',
+    'Vous habitez Tours ou ailleurs en Indre-et-Loire et votre pavillon vous inspire ? Envoyez-nous le modèle et l’année de la voiture, une photo du pavillon et la présence éventuelle d’un toit ouvrant : votre [demande de devis](/contact/) nous permet de chiffrer précisément.',
+  ],
+};
