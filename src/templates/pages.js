@@ -223,7 +223,7 @@ const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).re
 // The seasonal look (content/themes.js): data-saison on <html>, set before the first paint from the
 // day in Paris, or ?apercu-theme=<id> (kept for the visit; « aucun » goes back to the dates).
 const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z]+)/.exec(location.search);try{if(q){if(q[1]==='aucun')sessionStorage.removeItem('sc37-theme');else sessionStorage.setItem('sc37-theme',q[1])}id=sessionStorage.getItem('sc37-theme')}catch(e){}if(!id){var t=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());for(var i=0;i<T.length;i++)if(t>=T[i][1]&&t<=T[i][2])id=T[i][0]}for(var j=0;j<T.length;j++)if(T[j][0]===id){d.documentElement.setAttribute('data-saison',id);var m=d.querySelector('meta[name="theme-color"]');if(m)m.content=T[j][3]}})(document,${JSON.stringify(siteThemes.map((t) => [t.id, t.starts, t.ends, t.color]))})</script>`;
-function head(ctx, { title, description, path, image = '/stills/og.jpg', preload = '', noindex = false, extra = '', manifest = '/site.webmanifest', touchIcon = '/apple-touch-icon.png' }) {
+function head(ctx, { title, description, path, image = '/stills/og.jpg', preload = '', noindex = false, extra = '', manifest = '/site.webmanifest', touchIcon = '/apple-touch-icon.png?v=2' }) {
   const b = ctx.business;
   return `<!doctype html>
 <html lang="fr">
@@ -245,8 +245,10 @@ ${noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robo
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="32x32">
-<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon-48.png?v=2" sizes="48x48" type="image/png">
+<link rel="icon" href="/favicon-96.png?v=2" sizes="96x96" type="image/png">
+<link rel="icon" href="/favicon-192.png?v=2" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="${touchIcon}">
 <link rel="manifest" href="${manifest}">
 ${(ctx.assets.fonts || [ctx.assets.font]).map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}

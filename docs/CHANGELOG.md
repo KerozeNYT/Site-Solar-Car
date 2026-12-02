@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 2 décembre 2026 — Icône du site (Google, onglets, téléphone)
+
+- Le blason officiel, en grand, sur une tuile noire avec une légère lueur dorée : c'est l'icône que
+  Google affiche à côté de « SOLAR CAR 37 » dans ses résultats (dans un rond), celle de l'onglet du
+  navigateur et de l'écran d'accueil du téléphone. Avant : petit blason sur fond transparent, flou
+  en 16 px. Fichiers : favicon.ico (16, 32, 48), favicon-32/48/96/192.png, apple-touch-icon.png,
+  icon-192/512.png (« maskable »), faits par scripts/favicons.mjs.
+- Adresses versionnées (?v=2) : les navigateurs et Google reprennent la nouvelle icône sans attendre.
+
 ## 1er décembre 2026 — SEO 2027 : réalisations, pages Tours, catalogue, six guides
 
 Après l'analyse des concurrents de Tours (L'Atelier du Detailing 37, Sunglass Auto, AM Custom Car,

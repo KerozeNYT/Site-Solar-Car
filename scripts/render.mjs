@@ -188,8 +188,9 @@ export async function renderSite(out, assets) {
         background_color: '#07080a',
         theme_color: '#07080a',
         icons: [
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          // the shield inside the safe zone: also fit to be cut round or square by the phone (scripts/favicons.mjs)
+          { src: '/icon-192.png?v=2', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: '/icon-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
       null,

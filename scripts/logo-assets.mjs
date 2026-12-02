@@ -88,6 +88,7 @@ const pad = (buf, size, bg) =>
       background: bg || { r: 0, g: 0, b: 0, alpha: 0 },
     })
     .png();
+// (the site's icons are now made by scripts/favicons.mjs, 2 December 2026: run it after this one)
 await (await pad(shield, 32)).toFile(path.join(pub, 'favicon-32.png'));
 await (await pad(shield, 48)).toFile(path.join(pub, 'favicon-48.png'));
 for (const [name, size] of [
