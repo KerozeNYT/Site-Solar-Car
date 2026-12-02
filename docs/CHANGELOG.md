@@ -4,6 +4,25 @@
 
 - Page d'un RDV : bouton « Dépôt du véhicule » en haut, et un encadré pour choisir le jour et l'heure (par défaut la veille à 18 h). Noté dans l'agenda comme « Dépôt — voiture · plaque — client », en temps libre : ce n'est pas un rendez-vous, il ne bloque aucun créneau. Changer l'heure déplace le même dépôt ; « Retirer le dépôt » l'enlève ; annuler le RDV retire aussi son dépôt.
 
+## 2 décembre 2026 — Réalisations : un texte « ce que nous avons fait » sur chaque page
+
+- Les 18 pages de réalisation ont leur texte (environ 300 à 350 mots, section « La réalisation »
+  entre les photos et « La prestation en bref ») : ce qui a été fait sur la voiture, d'après sa
+  fiche et ses photos seulement, puis la façon de travailler de l'atelier pour cette prestation,
+  avec les mots que l'on cherche (le modèle, la prestation, Tours, Vouvray). Un angle différent
+  pour chaque voiture d'une même prestation. Rien d'inventé : ni teinte posée, ni nombre
+  d'étoiles, ni durée, ni marque du film de vitres teintées. Les pages passent d'environ 230 à
+  540 mots. Textes : content/realisations-texts/<id>.js.
+
+## 2 décembre 2026 — Icône du site (Google, onglets, téléphone)
+
+- Le blason officiel, en grand, sur une tuile noire avec une légère lueur dorée : c'est l'icône que
+  Google affiche à côté de « SOLAR CAR 37 » dans ses résultats (dans un rond), celle de l'onglet du
+  navigateur et de l'écran d'accueil du téléphone. Avant : petit blason sur fond transparent, flou
+  en 16 px. Fichiers : favicon.ico (16, 32, 48), favicon-32/48/96/192.png, apple-touch-icon.png,
+  icon-192/512.png (« maskable »), faits par scripts/favicons.mjs.
+- Adresses versionnées (?v=2) : les navigateurs et Google reprennent la nouvelle icône sans attendre.
+
 ## 1er décembre 2026 — SEO 2027 : réalisations, pages Tours, catalogue, six guides
 
 Après l'analyse des concurrents de Tours (L'Atelier du Detailing 37, Sunglass Auto, AM Custom Car,

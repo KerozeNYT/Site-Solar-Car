@@ -1,0 +1,11 @@
+/** « Ce que nous avons fait » : /realisations/ — volvo-xc90-renovation-phares (content/realisations-texts.js) */
+export const text = {
+  h2: 'Rénovation de phares jaunis sur une Volvo XC90',
+  p: [
+    'La photo coupée en deux résume le travail : à gauche, le phare avant de la Volvo XC90 avant rénovation, jauni et voilé ; à droite, la même optique, claire et transparente. Le comparateur avant / après permet de juger sur un cadrage identique.',
+    'Ce jaunissement n’a rien d’exceptionnel. Les optiques de phares modernes sont en polycarbonate, protégé en usine par un vernis anti-UV ; avec le soleil, les intempéries, les lavages et les projections de la route, ce vernis s’use, et le plastique s’oxyde, jaunit puis devient mat. L’altération ne touche toutefois que la surface extérieure de l’optique, ce qui rend la rénovation possible sans changer le phare. Au-delà de l’allure, l’enjeu est la sécurité : la couche opaque absorbe et disperse la lumière, le faisceau s’affaiblit et éblouit davantage les autres conducteurs. Sur un grand SUV comme le XC90, des optiques jaunies vieillissent aussi toute la face avant.',
+    'À l’atelier, la *rénovation de phares jaunis* suit toujours le même ordre. Un diagnostic d’abord, pour vérifier que le défaut est bien en surface : buée intérieure, réflecteur terni ou optique fendue relèvent d’une réparation ou d’un remplacement du bloc, et nous le disons avant d’intervenir. Puis la peinture et les joints autour du phare sont masqués, l’optique est poncée à l’eau, du grain le plus gros au plus fin, polie jusqu’à retrouver sa transparence, et protégée contre les UV. Un traitement céramique est proposé en option pour ajouter une couche de protection.',
+    'Pour faire durer le résultat, lavez les optiques sans produit abrasif et sans frotter à sec. Une voiture qui dort dehors, plein sud, verra le jaunissement revenir plus vite qu’une voiture garée à l’abri : c’est tout l’intérêt de la protection finale.',
+    'Vos phares ont pris la même teinte ? L’atelier SOLAR CAR 37 les rénove à Vouvray, près de Tours, pour les conducteurs de toute l’Indre-et-Loire. Le tarif et le détail de la prestation sont sur la page [rénovation de phares](/renovation-phares/) ; pour fixer un créneau, [contactez-nous](/contact/).',
+  ],
+};

@@ -42,13 +42,15 @@ export async function renderSite(out, assets) {
   // a service's own page for Tours (« detailing Tours », « covering Tours »), content/landings.js
   const { landings } = await load('content/landings.js');
   const { realisations: allJobs, realisationsPage, jobSlug } = await load('content/realisations.js');
+  // the text of each job's page (« ce que nous avons fait »)
+  const { jobTexts } = await load('content/realisations-texts.js');
   // a job photo is published only once scripts/photos.mjs has written its web versions; a job
   // without any published photo (or before / after) is left out
   const published = (p) => p.src || fs.existsSync(path.join(root, 'public', 'img', 'realisations', `${p.id}-1280.webp`));
   // `wide`: a 16:9 crop exists for page headers (scripts/photos.mjs, "wide")
   const wide = (p) => fs.existsSync(path.join(root, 'public', 'img', 'realisations', `${p.id}-wide-1600.webp`));
   const realisations = allJobs
-    .map((r) => ({ ...r, slug: jobSlug(r), photos: (r.photos || []).filter(published).map((p) => ({ ...p, wide: wide(p) })) }))
+    .map((r) => ({ ...r, slug: jobSlug(r), story: jobTexts[r.id] || null, photos: (r.photos || []).filter(published).map((p) => ({ ...p, wide: wide(p) })) }))
     .filter((r) => r.photos.length || r.beforeAfter);
   // every distinct 3D model credit (tour car + simulator cars)
   const credits = [...new Map([car, ...Object.values(vehicles).map((v) => v.config)].filter((c) => c?.credit).map((c) => [c.credit.text, c.credit])).values()];
@@ -188,8 +190,9 @@ export async function renderSite(out, assets) {
         background_color: '#07080a',
         theme_color: '#07080a',
         icons: [
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          // the shield inside the safe zone: also fit to be cut round or square by the phone (scripts/favicons.mjs)
+          { src: '/icon-192.png?v=2', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: '/icon-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
       null,

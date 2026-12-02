@@ -1,0 +1,11 @@
+/** « Ce que nous avons fait » : /realisations/ — mazda-3 (content/realisations-texts.js) */
+export const text = {
+  h2: 'Mazda 3 gris clair : le detailing d’une compacte',
+  p: [
+    'Le detailing n’est pas réservé aux sportives. Une compacte n’échappe pas plus qu’une autre aux lavages en station, à la poussière de frein, à la sève et aux fientes : avec le temps, toute peinture perd de son éclat. Sur les photos, cette Mazda 3 gris clair se détache du bardage sombre de l’atelier de Vouvray, puis apparaît de profil devant la porte.',
+    'Sur un gris clair, les micro-rayures se remarquent moins que sur un noir. En revanche, les particules incrustées dans le vernis, limaille et poussière de frein, finissent par en ternir la surface, et un lavage classique les laisse en place. C’est le rôle de la *décontamination* : après le prélavage à la mousse active et le lavage manuel au gant, le décontaminant ferreux dissout les particules métalliques, un détachant traite les points de goudron si besoin, puis l’argile termine le travail. La peinture redevient lisse au toucher.',
+    'Pour une voiture du quotidien, la suite dépend de l’état du vernis. Une peinture saine, peu marquée, se contente d’un nettoyage en profondeur sans polissage, suivi d’une protection légère. Une peinture un peu terne ou légèrement micro-rayée gagne à un *polissage* en une étape, qui ravive les reflets et redonne de la profondeur à la teinte. Et si vous comptez garder la voiture longtemps, un revêtement céramique rend ensuite les lavages plus simples. Nous vous orientons vers le bon niveau après avoir vu la peinture, pas avant.',
+    'Dans tous les cas, jantes, pneus et vitres extérieures sont nettoyés eux aussi. Pour garder le résultat, quelques habitudes suffisent : lavage à la main avec un shampoing au pH neutre, séchage à la microfibre, et en station, la haute pression sans contact plutôt que les rouleaux.',
+    'L’atelier se trouve à Vouvray, dans la ZA de l’Étang Vignon, au nord-est de Tours, et accueille des conducteurs de toute l’Indre-et-Loire. Le trajet et les horaires depuis la ville sont sur la page [detailing à Tours](/detailing-tours/) ; pour votre compacte, [demandez un devis](/contact/).',
+  ],
+};

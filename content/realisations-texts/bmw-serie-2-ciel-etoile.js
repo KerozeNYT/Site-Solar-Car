@@ -1,0 +1,11 @@
+/** « Ce que nous avons fait » : /realisations/ — bmw-serie-2-ciel-etoile (content/realisations-texts.js) */
+export const text = {
+  h2: 'Un ciel de toit étoilé dans la BMW Série 2',
+  p: [
+    'Dans cette BMW Série 2, les étoiles et la lumière d’ambiance bleue forment un seul et même décor. Les photos montrent le pavillon constellé d’étoiles en fibre optique, puis l’habitacle de nuit, le ciel au-dessus des sièges avant. Comme dans tout *ciel de toit étoilé* de ce type, aucun spot ni bandeau n’est posé sur le tissu : chaque étoile est la pointe d’une fibre optique qui traverse le garnissage du pavillon.',
+    'Ces fibres se rejoignent toutes vers un générateur à LED de petite taille, installé hors de la vue. Aucun fil électrique n’aboutit aux étoiles elles-mêmes : c’est le générateur qui fixe la teinte, la luminosité et les animations, tandis que le tissu se contente de laisser passer la lumière. La couleur se choisit donc au moment de la configuration, selon le kit retenu ; l’accorder à l’éclairage d’ambiance, comme ici, n’est qu’une possibilité parmi d’autres.',
+    'À l’atelier, la pose demande d’ouvrir l’habitacle avec méthode. Selon le modèle, pare-soleil, poignées, plafonnier et garnitures de montants sont démontés, puis le ciel de toit est descendu et sorti de la voiture. Les zones à garder libres sont marquées en premier, à commencer par les bords où logent les airbags rideaux ; les points sont ensuite répartis selon la densité choisie. Chaque point est percé, une fibre y est glissée et collée au dos du garnissage, puis coupée au ras du tissu. Le faisceau rejoint enfin le générateur, et chaque garniture reprend sa place avant les essais.',
+    'Un ciel étoilé se décide à tête reposée : le garnissage est percé à chaque étoile et ne retrouve pas son aspect d’origine. C’est pourquoi la densité, les couleurs et les effets sont validés avec vous avant le premier perçage.',
+    'Pour préparer le vôtre, composez votre ciel dans le simulateur de la page [ciel étoilé](/ciel-etoile/) et envoyez la configuration avec votre demande. La pose se fait dans notre atelier de Vouvray, près de Tours, pour les conducteurs de toute l’Indre-et-Loire, et le prix est établi sur devis.',
+  ],
+};
