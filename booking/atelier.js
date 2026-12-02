@@ -158,7 +158,8 @@ const redirect = (to, extra = {}) => new Response(null, { status: 303, headers: 
 /** back to a page with its message (?ok=, ?err=), before its anchor (#cadeaux) */
 const back = (path, q) => {
   const [where, anchor] = String(path).split('#');
-  return redirect(`${where}${q ? `?${new URLSearchParams(q)}` : ''}${anchor ? `#${anchor}` : ''}`);
+  // (a page with its own query, « /atelier/devis?statut=relancer »: the message added to it)
+  return redirect(`${where}${q ? `${where.includes('?') ? '&' : '?'}${new URLSearchParams(q)}` : ''}${anchor ? `#${anchor}` : ''}`);
 };
 
 // ---------------------------------------------------------------- the page around
@@ -600,6 +601,9 @@ export async function atelier(req, env, url, now) {
     const r = await db(env, 'quote/status', { now, id: Number(dm[1]), status: String(f.get('statut') || ''), amount: String(f.get('montant') ?? '') });
     // slid from the list (a phone): back to the list
     if (f.get('retour') === 'liste') return back('/atelier/devis', r.ok ? { ok: `Devis n°${dm[1]} : ${QUOTE_STATUS[String(f.get('statut'))] || 'statut changé'}.` } : { err: r.error });
+    // put away from the list « À relancer »: back to it
+    if (f.get('retour') === 'relancer') return back('/atelier/devis?statut=relancer', r.ok ? { ok: `Devis n°${dm[1]} classé sans suite. S’il répond un jour, il reviendra tout seul dans les devis en cours.` } : { err: r.error });
+    if (r.ok && String(f.get('statut')) === 'sans_suite' && !f.has('montant')) return back(`/atelier/devis/${dm[1]}`, { ok: 'Classé sans suite. Si le client répond un jour, la demande revient toute seule en « Réponse reçue ».' });
     return back(`/atelier/devis/${dm[1]}`, r.ok ? { ok: 'Suivi enregistré.' } : { err: r.error });
   }
   const fm = path.match(/^\/atelier\/fichier\/(\d+)$/);
@@ -1160,7 +1164,13 @@ ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le clie
     .map(([k, v]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${esc(v)}</option>`)
     .join('')}</select>
 <label for="q-amount2">Montant (€)</label><input id="q-amount2" name="montant" inputmode="decimal" value="${r.amount ? esc(String(r.amount).replace('.', ',')) : ''}">
-<button class="small">Enregistrer</button></form>
+<button class="small">Enregistrer</button>${
+    r.status === 'sans_suite' ? `<p class="hint" style="margin:12px 0 0">Classé sans suite : s’il répond, la demande revient toute seule en « ${esc(QUOTE_STATUS.reponse)} ».</p>` : ''
+  }</form>${
+    !['sans_suite', 'valide'].includes(r.status)
+      ? `<form method="post" action="/atelier/devis/${r.id}/statut" class="card"><input type="hidden" name="statut" value="sans_suite"><p class="dim" style="margin:0 0 10px">Déjà relancé, pas de réponse ? Rangez la demande : plus de relance ; s’il répond un jour, elle revient toute seule dans les devis en cours.</p><button class="ghost small">${ico('check')} Classer sans suite</button></form>`
+      : ''
+  }
 <form class="card" method="post" action="/atelier/devis/${r.id}/supprimer"><details><summary class="danger-link">${ico('trash')} Supprimer cette demande</summary>
 <p class="hint">La demande, ses messages et ses photos sont effacés ; la fiche du client reste.</p>
 <div class="checks"><label><input type="checkbox" name="confirme" value="1" required> Je confirme</label></div><button class="danger small">Supprimer définitivement</button></details></form>`;
@@ -1569,8 +1579,12 @@ const relanceNext = (q, d, now) => {
 /** the two buttons of a quote to follow up: see the e-mail first, or send it */
 const relanceActs = (q, back) =>
   q.email
-    ? `<div class="qrel"><span>${ico('clock')} Relance prête</span><a class="btn ghost small" href="/atelier/devis/${q.id}/relance" target="_blank" rel="noopener">${ico('search')} Voir la relance</a><form method="post" action="/atelier/devis/${q.id}/relance"><input type="hidden" name="retour" value="${esc(back)}"><button class="small" data-confirm="${esc(`Envoyer la relance à ${q.first || name(q)} (${q.email}) ?`)}">${ico('send')} Envoyer la relance</button></form></div>`
-    : '';
+    ? `<div class="qrel"><span>${ico('clock')} Relance prête</span><a class="btn ghost small" href="/atelier/devis/${q.id}/relance" target="_blank" rel="noopener">${ico('search')} Voir la relance</a><form method="post" action="/atelier/devis/${q.id}/relance"><input type="hidden" name="retour" value="${esc(back)}"><button class="small" data-confirm="${esc(`Envoyer la relance à ${q.first || name(q)} (${q.email}) ?`)}">${ico('send')} Envoyer la relance</button></form>${sansSuite(q, back === 'liste' ? 'relancer' : '')}</div>`
+    : sansSuite(q, back === 'liste' ? 'relancer' : '', true);
+/** « Classer sans suite » (1 December 2026: already followed up, no answer — no third time): the
+ *  quote put away in one tap; the client writes one day: it comes back by itself (« Réponse reçue ») */
+const sansSuite = (q, back, alone) =>
+  `${alone ? '<div class="qrel">' : ''}<form method="post" action="/atelier/devis/${q.id}/statut"><input type="hidden" name="statut" value="sans_suite">${back ? `<input type="hidden" name="retour" value="${esc(back)}">` : ''}<button class="ghost small" title="Plus de relance : s’il répond un jour, la demande revient toute seule dans les devis en cours">${ico('check')} Classer sans suite</button></form>${alone ? '</div>' : ''}`;
 
 /** how long the car stays, for the client, from the work time: a few hours, the day (8 h → 17 h),
  *  or several days, the periods one after the other (8 h – 12 h, 13 h – 17 h, then the next day) */

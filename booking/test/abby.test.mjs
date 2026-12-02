@@ -220,6 +220,8 @@ test('« Suivi J+7 »: the appointments honoured a week ago on the home page, ea
   sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Yanis', 'Avis', 'yanis.avis@example.com', '0611000001', 1, 1), ('Zoé', 'Recente', 'zoe.recente@example.com', '0611000002', 1, 1), ('Hugo', 'Annule', 'hugo.annule@example.com', '0611000003', 1, 1)");
   const id = (e) => env.ATELIER.db.prepare('SELECT id FROM clients WHERE email = ?').get(e).id;
   const add = (session, email, date, extra = '') => sql(`INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created${extra ? ', cancelled' : ''}) VALUES (?, ?, ?, '09:00', 120, '[{"label":"Vitres teintées — 3/4 arrière","price":270}]', 270, 'deposit', 81, 'Peugeot 208', 1${extra ? ', 1' : ''})`, session, id(email), date);
+  // (the other tests' appointments, on fixed days, come into the window as the days go: set aside)
+  sql('UPDATE bookings SET followup_at = 1 WHERE followup_at = 0');
   add('cs_avis_yanis_1', 'yanis.avis@example.com', day(8));
   // (more than a month ago: no longer followed up)
   add('cs_avis_yanis_0', 'yanis.avis@example.com', day(40));

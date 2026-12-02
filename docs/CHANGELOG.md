@@ -49,6 +49,7 @@ Zelyts) : SOLAR CAR est le seul à afficher ses prix et la réservation en ligne
 - Aperçus d'e-mail (« Voir l'e-mail », « Aperçu de l'e-mail au client », suivi J+7, campagne, demande d'acompte, mise à jour de RDV, certificats) : ouverts par-dessus la page avec « Fermer » en haut, au lieu d'une nouvelle fenêtre (dans l'appli posée sur l'écran d'accueil du téléphone, elle n'avait pas de retour : il fallait fermer l'appli).
 - Campagne : « Envoyer tout de suite à quelqu'un » (une adresse ; un client du fichier, ou un nouveau avec son prénom, ajouté au fichier) : l'e-mail part à l'instant avec sa carte cadeau, compté avec les autres ; jamais deux fois, jamais à quelqu'un qui a demandé à ne plus recevoir les offres.
 - Appli : le message après un formulaire (« … envoyé », « Enregistré ») reste affiché quand la page se met à jour toute seule juste après.
+- Devis : « Classer sans suite » d'un geste, à côté de « Envoyer la relance » (liste « À relancer » et page du devis) et sur la page de chaque devis en cours : plus de relance ; si le client répond un jour, la demande revient toute seule en « Réponse reçue ».
 - Story Instagram/TikTok de Noël (1080 × 1920, 16 s) : le site en mode Noël dans un téléphone, la carte cadeau Noël, puis « −15 % avec le code NOEL ».
 
 ## 30 novembre 2026 — Campagnes e-mail, et la fiche Google via Metricool
