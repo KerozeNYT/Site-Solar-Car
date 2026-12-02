@@ -1681,6 +1681,45 @@ test('a quote written with a promotion code and the gift card of the client (Cl�
   assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 0);
 });
 
+test('« Dépôt du véhicule » on an appointment (2 December 2026): the evening before by default, in the agenda as a « Dépôt » in free time (never an appointment), changed, taken off', async () => {
+  let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 55);
+  while ([0, 1, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
+  const r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { prenom: 'Denis', nom: 'Depot', email: 'denis.depot@example.com', tel: '0698711666', canal: 'telephone', marque: 'Peugeot', modele: '3008', plaque: 'dd-123-dd', x_label: 'Vitres teintées — Complet', x_prix: '350', x_min: '240', date: day, heure: '08:00', mode: 'none', force: '1' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  const bk = sql("SELECT b.* FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = 'denis.depot@example.com'")[0];
+  const href = `/atelier/rdv/r/${bk.session}`;
+  let page = await (await go(href)).text();
+  assert.match(page, /href="#depot">[^]*?Dépôt du véhicule<\/a>/);
+  assert.match(page, new RegExp(`action="${href}/depot" id="depot"[^]*?name="date" type="date" value="${addDays(day, -1)}" max="${day}"[^]*?name="heure" type="time" step="900" value="18:00"`));
+  // noted the evening before at 18 h: a « Dépôt » in free time, linked to the appointment
+  let res = await go(`${href}/depot`, { method: 'POST', form: { date: addDays(day, -1), heure: '18:00', note: 'clés dans la boîte' } });
+  assert.match(where(res).searchParams.get('ok'), /^Dépôt noté la veille à 18 h 00 \(.+\) : dans l’agenda, il ne bloque aucun créneau\.$/);
+  let b2 = sql('SELECT depot_at, depot_event FROM bookings WHERE session = ?', bk.session)[0];
+  const ev = cal[CAR].find((e) => e.id === b2.depot_event);
+  assert.match(ev.summary, /^Dépôt — Peugeot 3008 · DD-123-DD — Denis Depot$/);
+  assert.equal(ev.transparency, 'transparent');
+  assert.equal(ev.start.dateTime, new Date(zonedToUtc(addDays(day, -1), '18:00', TZ)).toISOString());
+  assert.match(ev.description, /clés dans la boîte/);
+  page = await (await go(href)).text();
+  assert.match(page, /Dépôt prévu <b>la veille à 18 h 00<\/b>/);
+  assert.match(page, /href="#depot">[^]*?Dépôt la veille à 18 h 00<\/a>/);
+  // never after the appointment
+  res = await go(`${href}/depot`, { method: 'POST', form: { date: addDays(day, 1), heure: '08:00' } });
+  assert.match(where(res).searchParams.get('err'), /avant le rendez-vous/);
+  // changed: the same event, moved to the morning itself
+  res = await go(`${href}/depot`, { method: 'POST', form: { date: day, heure: '07:30' } });
+  assert.match(where(res).searchParams.get('ok'), /^Dépôt noté le jour même à 7 h 30/);
+  const b3 = sql('SELECT depot_at, depot_event FROM bookings WHERE session = ?', bk.session)[0];
+  assert.equal(b3.depot_event, b2.depot_event);
+  assert.equal(cal[CAR].find((e) => e.id === b3.depot_event).start.dateTime, new Date(zonedToUtc(day, '07:30', TZ)).toISOString());
+  // taken off
+  res = await go(`${href}/depot-retirer`, { method: 'POST', form: {} });
+  assert.match(where(res).searchParams.get('ok'), /Dépôt retiré/);
+  b2 = sql('SELECT depot_at, depot_event FROM bookings WHERE session = ?', bk.session)[0];
+  assert.deepEqual([b2.depot_at, b2.depot_event], [0, '']);
+  assert.ok(!cal[CAR].some((e) => e.id === b3.depot_event));
+});
+
 test('« Nouveau RDV » from a quote with a gift card: the card there, spent with the appointment', async () => {
   const { db } = await import('../store.js');
   const q = await ask({ firstName: 'Inès', lastName: 'Carte', email: 'ines.carte@example.com', phone: '0698711333' });

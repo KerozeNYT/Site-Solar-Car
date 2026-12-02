@@ -1,5 +1,9 @@
 # Journal des changements
 
+## 2 décembre 2026 — Dépôt du véhicule depuis le RDV
+
+- Page d'un RDV : bouton « Dépôt du véhicule » en haut, et un encadré pour choisir le jour et l'heure (par défaut la veille à 18 h). Noté dans l'agenda comme « Dépôt — voiture · plaque — client », en temps libre : ce n'est pas un rendez-vous, il ne bloque aucun créneau. Changer l'heure déplace le même dépôt ; « Retirer le dépôt » l'enlève ; annuler le RDV retire aussi son dépôt.
+
 ## 1er décembre 2026 — SEO 2027 : réalisations, pages Tours, catalogue, six guides
 
 Après l'analyse des concurrents de Tours (L'Atelier du Detailing 37, Sunglass Auto, AM Custom Car,

@@ -528,6 +528,10 @@ export class Atelier {
       // « Suivi J+7 » sent (27 November 2026): its day, and the voucher's code given with it
       ['followup_at', 'INTEGER NOT NULL DEFAULT 0'],
       ['voucher', "TEXT NOT NULL DEFAULT ''"],
+      // the car dropped off before (2 December 2026): when, and its agenda event (« Dépôt — … »,
+      // free time: it never blocks a slot)
+      ['depot_at', 'INTEGER NOT NULL DEFAULT 0'],
+      ['depot_event', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -2655,6 +2659,9 @@ export class Atelier {
         this.run('UPDATE clients SET notes = ? WHERE id = ?', `${c.notes ? `${c.notes}\n` : ''}${day} : ${clip(b.text, 300)}`.slice(-4000), c.id);
         return { ok: true };
       }
+      case 'booking/depot':
+        this.run('UPDATE bookings SET depot_at = ?, depot_event = ? WHERE session = ?', Number(b.at) || 0, clip(b.event, 200), clip(b.session, 120));
+        return { ok: true };
       case 'booking/review':
         this.run('UPDATE bookings SET review_at = ? WHERE session = ?', now, clip(b.session, 120));
         return { ok: true };

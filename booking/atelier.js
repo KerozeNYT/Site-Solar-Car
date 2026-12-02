@@ -798,8 +798,9 @@ export async function atelier(req, env, url, now) {
     await db(env, 'rdv/file/delete', { id: Number(rf[2]), session: rf[1] });
     return back(bookingHref(rf[1]), { ok: 'Photo supprimée.' });
   }
-  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau|credit|acompte|acompte-annuler))?$/);
+  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau|credit|acompte|acompte-annuler|depot|depot-retirer))?$/);
   if (rm && req.method === 'GET' && !rm[2]) return bookingPage(env, url, rm[1], now);
+  if (rm && req.method === 'POST' && (rm[2] === 'depot' || rm[2] === 'depot-retirer')) return bookingDepotPost(req, env, rm[1], rm[2], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
   const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal|\/apercu|\/renvoyer|\/agenda)?$/);
   // its blocks taken out of the agenda by hand: written back (same link, same card set aside)
@@ -2677,7 +2678,7 @@ async function bookingPage(env, url, session, now) {
     .join('');
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
 <div class="qhead"><span class="avatar" aria-hidden="true">${esc(initials(b))}</span><div><h1>${esc(whoCo)}</h1><span class="dim">${esc([b.vehicle, when].filter(Boolean).join(' · '))}</span></div>${mem?.active ? `${PREMIUM_TAG} ${lvl(mem.tier.id)}` : ''}${b.live ? '' : '<span class="right tag tag--off">test</span>'}</div>
-<div class="btns rdvacts">${b.phone ? `<a class="btn small" href="tel:${esc(tel(b.phone))}">${ico('phone')} Appeler</a><a class="btn ghost small" href="sms:${esc(tel(b.phone))}">${ico('chat')} SMS</a>` : ''}${b.client_id ? `<a class="btn ghost small" href="/atelier/clients/${b.client_id}">${ico('user')} Fiche client</a>` : ''}${b.cancelled ? '' : `<a class="btn ghost small" href="#deplacer" data-opendetails>${ico('cal')} Déplacer</a><a class="btn ghost small" href="#annuler" data-opendetails>${ico('trash')} Annuler</a>`}</div>
+<div class="btns rdvacts">${b.phone ? `<a class="btn small" href="tel:${esc(tel(b.phone))}">${ico('phone')} Appeler</a><a class="btn ghost small" href="sms:${esc(tel(b.phone))}">${ico('chat')} SMS</a>` : ''}${b.client_id ? `<a class="btn ghost small" href="/atelier/clients/${b.client_id}">${ico('user')} Fiche client</a>` : ''}${b.cancelled ? '' : `<a class="btn ghost small" href="#depot">${ico('car')} ${b.depot_at ? `Dépôt ${esc(depotWhen(b.depot_at, b.date))}` : 'Dépôt du véhicule'}</a><a class="btn ghost small" href="#deplacer" data-opendetails>${ico('cal')} Déplacer</a><a class="btn ghost small" href="#annuler" data-opendetails>${ico('trash')} Annuler</a>`}</div>
 ${mem ? giftsDue(mem, `/atelier/rdv/r/${encodeURIComponent(b.session)}`) : ''}
 ${coming ? `<div class="giftdue" style="--c:${esc(tierById(coming.id).color)}"><div><b>${ico('gift')} Cadeau à prévoir pour ce RDV · ${lvl(coming.id)}</b><small>${esc(coming.gift)} · sa ${ordinal(coming.visits)} prestation en tant que membre : le niveau s’ouvre le jour du RDV.</small></div></div>` : ''}
 ${b.member && b.counted < 0 ? '<p class="dim">Ce RDV n’a pas compté pour les niveaux Premium (retiré de l’agenda avant son jour, ou sous le montant minimum).</p>' : ''}
@@ -2701,6 +2702,7 @@ ${sent?.ok ? `<p class="msg msg--link" style="margin-top:14px">${ico('briefcase'
 <div class="checks"><label><input type="checkbox" name="allonger" value="1"> Allonger le RDV dans l’agenda de cette durée</label></div>
 <button>${ico('plus')} Ajouter</button>
 <p class="hint">Rien ne part au client : ajoutez tout ce qui a été convenu, puis « Prévenir le client » ci-dessous.</p></form></div>
+${b.cancelled ? '' : depotCard(b, now)}
 ${notifyCard(b, items, due)}
 ${depositCard(b, due, plans, now)}`;
   return page(`RDV ${who}`, '/atelier/rdv', body, url, { now });
@@ -4832,6 +4834,11 @@ async function rdvDay(req, env, url, session, what, now) {
   if (what === 'annuler' && POST) {
     if (!f.get('confirme')) return back(href, { err: 'Cochez « Je confirme l’annulation ».' });
     const r = await atelierCancelBooking(env, session, { deposit: g('acompte'), mail: !!f.get('prevenir'), note: g('note') }, now);
+    // its drop-off goes with it
+    if (r.ok && b.depot_event) {
+      await deleteEvent(env, env.CALENDAR_WRITE, b.depot_event).catch(() => {});
+      await db(env, 'booking/depot', { session, at: 0, event: '' });
+    }
     return back(href, r.ok ? { ok: `Rendez-vous annulé${r.refunded ? `, ${eur(r.refunded)} remboursés en ligne` : ''}${r.mailed ? ', client prévenu' : ''}.` } : { err: r.error });
   }
   // « Suivi J+7 »: the e-mail prepared (news, the voucher, the Google review), adjusted, sent by hand
@@ -5242,6 +5249,68 @@ async function meetPage(req, env, url, now) {
 <label for="p-note">Note (facultatif)</label><textarea id="p-note" name="note" style="min-height:70px" placeholder="ex. covering noir satiné, il apporte des photos"></textarea>
 <button>${ico('cal')} Noter le rendez-vous</button></form>`;
   return page('RDV sans prestation', '/atelier/ecran', body, url, { now });
+}
+
+// ---------------------------------------------------------------- an appointment's drop-off (2 December 2026)
+// « Dépôt du véhicule » on the appointment's page: the day and the hour the client leaves the car
+// (the evening before, early in the morning), written in the agenda as « Dépôt — … » in free time:
+// never an appointment, it blocks no slot (worker.js busyFor, DROP_OFF); changed or taken off here.
+/** « la veille à 18 h 00 », « le jour même à 7 h 30 », « lundi 7 déc. à 18 h 00 » */
+const depotWhen = (at, rdvDate) => {
+  const t = paris(at);
+  const day = t.date === rdvDate ? 'le jour même' : t.date === addDays(rdvDate, -1) ? 'la veille' : dayLabel(t.date, { weekday: 'long', day: 'numeric', month: 'short' });
+  return `${day} à ${hour(t.time)}`;
+};
+function depotCard(b, now) {
+  const href = bookingHref(b.session);
+  const at = b.depot_at ? paris(b.depot_at) : null;
+  const date = at ? at.date : addDays(b.date, -1);
+  const time = at ? at.time : '18:00';
+  return `<form class="card" method="post" action="${href}/depot" id="depot"><h2>${ico('car')} Dépôt du véhicule</h2>
+${at ? `<p class="msg msg--link" style="margin:-4px 0 12px">${ico('check')} Dépôt prévu <b>${esc(depotWhen(b.depot_at, b.date))}</b> (${esc(dayLabel(at.date, { weekday: 'long', day: 'numeric', month: 'long' }))}) : noté dans l’agenda.</p>` : `<p class="dim" style="margin:-6px 0 12px">${esc(b.first || 'Le client')} dépose sa voiture la veille ou tôt le matin ? Choisissez le jour et l’heure : c’est noté dans l’agenda (« Dépôt »), sans compter comme un rendez-vous ni bloquer de créneau.</p>`}
+<div class="row"><div><label for="dp-date">Jour du dépôt</label><input id="dp-date" name="date" type="date" value="${esc(date)}" max="${esc(b.date)}" required></div><div><label for="dp-heure">Heure</label><input id="dp-heure" name="heure" type="time" step="900" value="${esc(time)}" required></div></div>
+<label for="dp-note">Note (facultatif)</label><input id="dp-note" name="note" autocomplete="off" maxlength="200" placeholder="ex. clés dans la boîte aux lettres">
+<div class="btns"><button>${ico('car')} ${at ? 'Changer le dépôt' : 'Noter le dépôt'}</button>${at ? `<button class="ghost small" formaction="${href}/depot-retirer" formnovalidate data-confirm="Retirer le dépôt de l’agenda ?">${ico('trash')} Retirer le dépôt</button>` : ''}</div>
+<p class="hint">Le créneau reste libre dans l’agenda : un client peut toujours réserver à cette heure-là.</p></form>`;
+}
+async function bookingDepotPost(req, env, session, what, now) {
+  const { booking: b } = await db(env, 'booking/get', { session });
+  const href = bookingHref(session);
+  if (!b) return back('/atelier/rdv', { err: 'Rendez-vous introuvable.' });
+  const cal = env.CALENDAR_WRITE;
+  if (what === 'depot-retirer') {
+    if (b.depot_event) await deleteEvent(env, cal, b.depot_event).catch(() => {});
+    await db(env, 'booking/depot', { session, at: 0, event: '' });
+    return back(`${href}#depot`, { ok: 'Dépôt retiré de l’agenda.' });
+  }
+  const f = await req.formData();
+  const g = (k) => String(f.get(k) ?? '').trim();
+  const date = ymd(g('date')) ? g('date') : '';
+  const time = /^\d{2}:\d{2}$/.test(g('heure')) ? g('heure') : '';
+  if (!date || !time) return back(`${href}#depot`, { err: 'Choisissez le jour et l’heure du dépôt.' });
+  if (date > b.date) return back(`${href}#depot`, { err: 'Le dépôt se fait avant le rendez-vous (ou le jour même).' });
+  const start = zonedToUtcAt(date, time);
+  const who = name(b);
+  const car = [b.vehicle, b.plate].filter(Boolean).join(' · ');
+  const event = {
+    summary: `Dépôt — ${[car, who].filter(Boolean).join(' — ')}`.slice(0, 200),
+    description: [`Client : ${who}`, b.phone && `Téléphone : ${b.phone}`, car && `Véhicule : ${car}`, `Pour le RDV du ${dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' })} à ${hour(b.time)}.`, g('note') && `\n${g('note').slice(0, 200)}`, '\nNoté depuis l’espace atelier (ne bloque aucun créneau).'].filter(Boolean).join('\n'),
+    colorId: '8',
+    transparency: 'transparent',
+    start: { dateTime: new Date(start).toISOString(), timeZone: R.timeZone },
+    end: { dateTime: new Date(start + 30 * 60000).toISOString(), timeZone: R.timeZone },
+    extendedProperties: { private: { depotOf: session } },
+  };
+  // changed: the same event moved (written anew if it was taken out of the agenda by hand)
+  let id = b.depot_event;
+  const moved = id ? await patchEvent(env, cal, id, { ...event, status: 'confirmed' }).then(() => true).catch(() => false) : false;
+  if (!moved) {
+    const ev = await insertEvent(env, cal, event).catch((err) => (console.error('[depot]', err.message), null));
+    if (!ev) return back(`${href}#depot`, { err: 'L’agenda Google n’a pas répondu : réessayez dans un instant.' });
+    id = ev.id;
+  }
+  await db(env, 'booking/depot', { session, at: start, event: id });
+  return back(`${href}#depot`, { ok: `Dépôt noté ${depotWhen(start, b.date)} (${dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })}) : dans l’agenda, il ne bloque aucun créneau.` });
 }
 
 // ---------------------------------------------------------------- a car dropped off (21 November 2026)
