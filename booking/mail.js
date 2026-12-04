@@ -281,6 +281,36 @@ ${small(`Réservation à distance : vous disposez d’un droit de rétractation 
 }
 
 /**
+ * An appointment without a service (4 December 2026: a client comes to see the workshop, to talk
+ * about his car in front of it — « je pense être chez vous vers 15 h »): its confirmation, the day,
+ * the hour, what for, the address, the event for the client's agenda. No price, no payment.
+ * b: { c: { firstName, email, vehicle, plate }, date, time, start, end, what, minutes, extra, dry }
+ */
+export async function sendMeetingConfirmation(env, b) {
+  const { c, date, time, start, end, what, minutes, extra } = b;
+  const me = String(B.owner || '').split(' ')[0] || '';
+  const day = dayLabel(date).replace(/ \d{4}$/, '');
+  const text = [`Bonjour ${c.firstName || ''},`.replace(' ,', ','), `Comme convenu, je vous confirme notre rendez-vous à l’atelier ${day} à ${hour(time)}.`, String(extra || '').trim(), `À très vite,\n${me}`].filter(Boolean).join('\n\n');
+  const mail = {
+    to: [c.email],
+    reply_to: B.email,
+    subject: `Votre rendez-vous du ${day} à ${hour(time)} à l’atelier`,
+    html: card(
+      { badge: ['Rendez-vous confirmé', 'ok'], kicker: 'Votre rendez-vous', ...bandWhen(date, time, end) },
+      `${intro(esc(text))}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;font-size:14px">${rows([['Objet', esc(what || 'Rendez-vous')], ['Durée', minutes ? esc(minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60}` : ''}` : `${minutes} min`) : '']])}</table>
+${practical(c)}
+${small(`Un empêchement ou un retard ? Prévenez-nous au ${tel()}.`)}
+${small('Le rendez-vous est joint à cet e-mail : ouvrez le fichier pour l’ajouter à votre agenda.')}`
+    ),
+    attachments: [{ filename: 'rendez-vous-solar-car-37.ics', content: btoa(unescape(encodeURIComponent(ics({ id: `rencontre-${start}`, start, end, title: `${B.name} — ${what || 'rendez-vous'}`, text: `${what || 'Rendez-vous'}. ${B.phone}` })))) }],
+  };
+  if (b.dry) return mail;
+  await send(env, mail);
+  return mail;
+}
+
+/**
  * An appointment booked now, its deposit asked later (a date agreed with the client): the slot is
  * kept for them, the link comes on that day, to pay within 24 h. b: { q, c, date, time, end, due,
  * mode, payOn ('YYYY-MM-DD'), note }

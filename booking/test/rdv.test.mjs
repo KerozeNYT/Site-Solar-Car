@@ -1681,6 +1681,52 @@ test('a quote written with a promotion code and the gift card of the client (Cl�
   assert.equal(sql('SELECT balance FROM gifts WHERE code = ?', card)[0].balance, 0);
 });
 
+test('« RDV sans prestation » from a quote (Cédric, 4 December 2026): the client filled in, 30 min blocked in the agenda, no deposit; the confirmation seen first, then sent with the event; noted in the quote', async () => {
+  const q = await ask({ firstName: 'Cédric', lastName: 'Tété', email: 'cedric.tt@example.com', phone: '0698711777', services: 'Vitres teintées' });
+  // the quote page: the button
+  let page = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(page, new RegExp(`href="/atelier/rencontre\\?devis=${q.id}"[^>]*>[^]*?RDV sans prestation`));
+  // the form: the client, his e-mail and a reason written already; the confirmation ticked
+  page = await (await go(`/atelier/rencontre?devis=${q.id}`)).text();
+  assert.match(page, /name="devis" value="\d+"/);
+  assert.match(page, /name="client" required autocomplete="off" placeholder="Prénom Nom" value="Cédric Tété"/);
+  assert.match(page, /name="email" type="email" autocomplete="off" value="cedric\.tt@example\.com"/);
+  assert.match(page, /value="Renseignements face au véhicule \(Vitres teintées\)"/);
+  assert.match(page, /name="confirmer" value="1" checked/);
+  let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 12);
+  while (new Date(`${day}T12:00:00Z`).getUTCDay() !== 2) day = addDays(day, 1);
+  const form = { devis: String(q.id), date: day, heure: '15:00', duree: '30', objet: 'Renseignements face au véhicule', client: 'Cédric Tété', tel: '0698711777', email: 'cedric.tt@example.com', vehicule: 'Audi TT', confirmer: '1', mot: 'Pensez à venir avec la voiture propre.' };
+  // seen first: nothing sent, nothing in the agenda
+  mails.length = 0;
+  const n0 = cal[CAR].length;
+  const seen = await (await go('/atelier/rencontre/apercu', { method: 'POST', form })).text();
+  assert.match(seen, /Comme convenu, je vous confirme notre rendez-vous à l’atelier mardi \d+ \S+ à 15 h 00\./);
+  assert.match(seen, /Pensez à venir avec la voiture propre\./);
+  assert.equal(mails.length, 0);
+  assert.equal(cal[CAR].length, n0);
+  // noted: 30 min blocked, the confirmation sent with the event, back on the quote, a note there
+  const res = await go('/atelier/rencontre', { method: 'POST', form });
+  assert.equal(where(res).pathname, `/atelier/devis/${q.id}`);
+  assert.match(where(res).searchParams.get('ok'), /^RDV noté le mardi \d+ \S+ à 15 h 00 \(30 min\) avec Cédric Tété : le créneau est bloqué, confirmation envoyée à cedric\.tt@example\.com\.$/);
+  const ev = cal[CAR].at(-1);
+  assert.match(ev.summary, /^RDV Renseignements face au véhicule — Cédric Tété$/);
+  assert.notEqual(ev.transparency, 'transparent');
+  assert.equal(Date.parse(ev.end.dateTime) - Date.parse(ev.start.dateTime), 30 * 60000);
+  assert.equal(ev.start.dateTime, new Date(zonedToUtc(day, '15:00', TZ)).toISOString());
+  const m = mails.find((x) => x.to[0] === 'cedric.tt@example.com');
+  assert.match(m.subject, /^Votre rendez-vous du mardi \d+ \S+ à 15 h 00 à l’atelier$/);
+  assert.match(m.html, /Rendez-vous confirmé/);
+  assert.match(m.html, /Objet[\s\S]*Renseignements face au véhicule/);
+  assert.doesNotMatch(m.html, /acompte|€/);
+  assert.equal(m.attachments[0].filename, 'rendez-vous-solar-car-37.ics');
+  assert.match(sql("SELECT text FROM messages WHERE request_id = ? AND dir = 'note' ORDER BY id DESC LIMIT 1", q.id)[0].text, /Rendez-vous sans prestation noté le mardi .+ à 15 h 00 \(30 min\) : Renseignements face au véhicule\. Confirmation envoyée à cedric\.tt@example\.com\./);
+  // unticked: in the agenda only, nothing sent
+  mails.length = 0;
+  const quiet = await go('/atelier/rencontre', { method: 'POST', form: { ...form, heure: '16:00', confirmer: '' } });
+  assert.match(where(quiet).searchParams.get('ok'), /rien n’a été envoyé au client/);
+  assert.equal(mails.length, 0);
+});
+
 test('« Dépôt du véhicule » on an appointment (2 December 2026): the evening before by default, in the agenda as a « Dépôt » in free time (never an appointment), changed, taken off', async () => {
   let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 55);
   while ([0, 1, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);

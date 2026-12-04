@@ -2517,6 +2517,12 @@ export class Atelier {
         }
         return { ok: true, imported, incoming };
       }
+      // a word of the workshop in a quote's discussion (an appointment noted for it, 4 December 2026)
+      case 'quote/note': {
+        if (!this.request(b.id) || !clip(b.text, 2000)) return { ok: false };
+        this.addMessage(Number(b.id), { at: now, dir: 'note', text: clip(b.text, 2000) });
+        return { ok: true };
+      }
       case 'quote/status': {
         const r = this.request(b.id);
         if (!r) return { ok: false, error: 'Demande introuvable.' };
