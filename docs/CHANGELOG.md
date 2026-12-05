@@ -9,6 +9,16 @@
 - Une seule demande à Google par page : la ligne du haut et le bloc d'avis plus bas la partagent.
   Elle part une fois la page chargée (plus seulement quand on descend jusqu'aux avis).
 
+## 4 décembre 2026 — RDV sans prestation depuis un devis, avec confirmation au client
+
+- Page d'un devis : bouton « RDV sans prestation » (à côté de « RDV + lien d'acompte » / « Caler le rendez-vous ») : le client, son e-mail et un motif sont déjà remplis ; date, heure, durée (30 min par défaut). Le créneau est bloqué dans l'agenda, sans prix ni acompte.
+- La confirmation au client (cochée d'office quand il a un e-mail) : « Comme convenu, je vous confirme notre rendez-vous à l'atelier [jour] à [heure]. », un mot en plus au choix, l'objet, la durée, l'adresse et l'itinéraire, et le rendez-vous à ajouter à son agenda (.ics). « Voir l'e-mail » avant (rien ne part). Le RDV est noté dans la discussion du devis.
+- La page « RDV sans prestation » du menu « Nouveau » propose aussi l'envoi de la confirmation.
+
+## 2 décembre 2026 — Dépôt du véhicule depuis le RDV
+
+- Page d'un RDV : bouton « Dépôt du véhicule » en haut, et un encadré pour choisir le jour et l'heure (par défaut la veille à 18 h). Noté dans l'agenda comme « Dépôt — voiture · plaque — client », en temps libre : ce n'est pas un rendez-vous, il ne bloque aucun créneau. Changer l'heure déplace le même dépôt ; « Retirer le dépôt » l'enlève ; annuler le RDV retire aussi son dépôt.
+
 ## 2 décembre 2026 — Réalisations : un texte « ce que nous avons fait » sur chaque page
 
 - Les 18 pages de réalisation ont leur texte (environ 300 à 350 mots, section « La réalisation »
