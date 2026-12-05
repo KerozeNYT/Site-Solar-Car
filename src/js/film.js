@@ -4,9 +4,9 @@ import { openFrames } from './film-frames.js';
  * Home film: the scroll moves the video forward and back (content/film.js, section [data-film]).
  * - Once the page has loaded, a light version (540p, about 4 MB) is downloaded and kept in
  *   memory: the film answers the scroll within a second or two; the sharpest one the screen can
- *   show (1080p, 1440p or 4K, or the 9:16 film on tall screens, 720p on phones unless the
- *   connection is fast) follows at once on computers, at the first scroll on phones, and takes
- *   over with a cross-fade. Until the visitor scrolls, the opening image stays on screen: it is
+ *   show and the device can hold (1080p, 1440p or 4K, or the 9:16 film on tall screens, 720p on
+ *   phones unless the connection is fast and the phone has memory) follows at the first scroll,
+ *   and takes over with a cross-fade. Until the visitor scrolls, the opening image stays on screen: it is
  *   the film's first picture at full sharpness, the video would show it softer. The film is decoded picture by picture and drawn on a canvas (src/js/film-frames.js,
  *   WebCodecs): the picture follows the scroll at the screen's refresh rate, both ways. Where the
  *   browser cannot do that, the <video> element is moved by seeking (some 20 pictures a second);
@@ -75,9 +75,17 @@ export function startFilm(section) {
     const w = r.width || innerWidth;
     const h = r.height || innerHeight;
     const need = (tall ? Math.max(w, (h * 9) / 16) : Math.max(w, (h * 16) / 9)) * Math.min(devicePixelRatio || 1, 3);
-    // little memory (2 GB or less): never the largest version, the film is kept in memory
-    let top = navigator.deviceMemory && navigator.deviceMemory <= 2 && list.length > 1 ? list.length - 2 : list.length - 1;
-    if (tall && !fast) top = 0;
+    // the film is kept in memory and decoded picture by picture: the largest versions only where
+    // the device has room for them (5 December 2026). Computers: 4K with 8 GB and 8 cores at least,
+    // 1080p at most with 4 GB or less, else 1440p (also where the browser says nothing of the
+    // memory, Safari); phones: 1080p only on a fast connection with 6 GB at least, else 720p
+    const mem = navigator.deviceMemory || 0;
+    const cores = navigator.hardwareConcurrency || 0;
+    const cap = tall ? (fast && mem >= 6 ? 1080 : 720) : mem && mem <= 4 ? 1920 : mem >= 8 && cores >= 8 ? Infinity : 2560;
+    let top = 0;
+    list.forEach((t, k) => {
+      if (t.w <= cap) top = k;
+    });
     let i = list.findIndex((t) => t.w >= need * 0.9);
     i = i < 0 ? top : Math.min(i, top);
     return list.slice(0, i + 1).reverse().map((t) => t.src);
@@ -306,11 +314,12 @@ export function startFilm(section) {
     view = first;
     loaded = true;
     if (current > start + 0.01) show();
-    // the sharp version, quietly in the background: at once on computers, once the visitor starts
-    // the film on phones (a phone visit that stays on the first screen never downloads it); if
-    // the device cannot play it (decoder, memory), the next smaller one; if none, the light
-    // version stays and the film works
-    if (tall) await engaged;
+    // the sharp version, quietly in the background, once the visitor starts the film (the first
+    // scroll), on computers as on phones since 5 December 2026: a visit that stays on the first
+    // screen never downloads it (25 to 44 MB were fetched in the first seconds of every visit on
+    // a computer, in the way of the page); if the device cannot play it (decoder, memory), the
+    // next smaller one; if none, the light version stays and the film works
+    await engaged;
     for (const src of sharps) {
       if (src === light) return;
       const b = await blobOf(src).catch(() => null);

@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 5 décembre 2026 — Film d'accueil plus léger au lancement
+
+- La version nette du film n'est plus téléchargée dès l'arrivée sur un ordinateur (25 à 44 Mo dans
+  les premières secondes de chaque visite) : elle part au premier défilement, comme sur téléphone.
+  Une visite qui reste sur le premier écran ne charge que la version légère (4 Mo).
+- Taille de la version nette selon l'appareil : 4K seulement avec 8 Go de mémoire et 8 cœurs au
+  moins, 1080p au plus avec 4 Go ou moins, sinon 1440p ; téléphones : 1080p seulement en connexion
+  rapide avec 6 Go au moins, sinon 720p.
+
 ## 5 décembre 2026 — La note Google en haut des pages des villes et des pages Tours
 
 - Sous les boutons des 26 pages des communes et des pages detailing / covering Tours : « 5,0 ★★★★★
