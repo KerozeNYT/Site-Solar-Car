@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 5 décembre 2026 — La note Google en haut des pages des villes et des pages Tours
+
+- Sous les boutons des 26 pages des communes et des pages detailing / covering Tours : « 5,0 ★★★★★
+  304 avis Google », chargés en direct depuis Google à la visite (src/js/reviews.js, showRating),
+  lien vers les avis. Sans réponse de Google, le lien « Voir nos avis Google » reste. Jamais un
+  chiffre écrit par le site.
+- Une seule demande à Google par page : la ligne du haut et le bloc d'avis plus bas la partagent.
+  Elle part une fois la page chargée (plus seulement quand on descend jusqu'aux avis).
+
 ## 2 décembre 2026 — Réalisations : un texte « ce que nous avons fait » sur chaque page
 
 - Les 18 pages de réalisation ont leur texte (environ 300 à 350 mots, section « La réalisation »

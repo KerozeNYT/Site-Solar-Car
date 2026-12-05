@@ -338,6 +338,20 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
     .forEach((el) => io.observe(el));
 }
 
+// ---------------------------------------------------------------- Google rating at the top of a page
+// (town pages, the Tours pages): asked once the page is loaded and idle, the same request as the
+// reviews further down
+const ratingLinks = [...document.querySelectorAll('[data-rating]')];
+if (ratingLinks.length) {
+  const go = () =>
+    import('./reviews.js')
+      .then((m) => m.showRating(ratingLinks))
+      .catch((err) => console.warn('[rating] link kept', err));
+  const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1200));
+  if (document.readyState === 'complete') idle();
+  else addEventListener('load', idle, { once: true });
+}
+
 // ---------------------------------------------------------------- live Google reviews (lazy)
 const reviewsEl = document.querySelector('[data-reviews]');
 if (reviewsEl && 'IntersectionObserver' in window) {

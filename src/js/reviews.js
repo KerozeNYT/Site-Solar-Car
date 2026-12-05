@@ -25,12 +25,41 @@ const stars = (n) => {
     .join('')}</span>`;
 };
 
+/** the Google profile (rating, count, reviews), asked once per page: the rating line at the top
+ *  of a page and the reviews further down share the same request */
+let asked = null;
+function placeData(key, id) {
+  asked ||= (async () => {
+    await loadMaps(key);
+    const { Place } = await window.google.maps.importLibrary('places');
+    const place = new Place({ id, requestedLanguage: 'fr' });
+    await place.fetchFields({ fields: ['displayName', 'rating', 'userRatingCount', 'reviews', 'googleMapsURI'] });
+    return place;
+  })();
+  return asked;
+}
+
+/**
+ * The rating line at the top of a page (`[data-rating]`, 5 December 2026): Google's own rating and
+ * number of reviews, as Google gives them at the visit; the link « Voir nos avis Google » stays as
+ * it is if Google does not answer.
+ */
+export async function showRating(links) {
+  const first = links[0];
+  const place = await placeData(first.dataset.key, first.dataset.place);
+  const count = place.userRatingCount || 0;
+  if (!place.rating || !count) return;
+  const score = place.rating.toFixed(1).replace('.', ',');
+  for (const a of links) {
+    a.innerHTML = `<strong>${score}</strong>${stars(place.rating)}<span>${count} avis Google</span>`;
+    a.setAttribute('aria-label', `Note Google : ${score} sur 5, ${count} avis`);
+    a.classList.add('is-live');
+  }
+}
+
 export async function showReviews(section) {
   const list = section.querySelector('[data-reviews-list]');
-  await loadMaps(section.dataset.key);
-  const { Place } = await window.google.maps.importLibrary('places');
-  const place = new Place({ id: section.dataset.place, requestedLanguage: 'fr' });
-  await place.fetchFields({ fields: ['displayName', 'rating', 'userRatingCount', 'reviews', 'googleMapsURI'] });
+  const place = await placeData(section.dataset.key, section.dataset.place);
   const reviews = [...(place.reviews || [])].sort((a, b) => new Date(b.publishTime || 0) - new Date(a.publishTime || 0)).slice(0, 5);
   if (!reviews.length) return;
   const count = place.userRatingCount || 0;

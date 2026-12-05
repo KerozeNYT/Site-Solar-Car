@@ -8877,3 +8877,30 @@ html[data-saison='noel'] .site-footer {
   overflow-x: auto;
   margin: 18px 0;
 }
+
+/* the Google rating line at the top of the town and Tours pages (src/js/reviews.js, showRating) */
+.rating-line {
+  margin: 18px 0 0;
+}
+.rating-line a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink, #f4f1ea);
+  text-decoration: none;
+  font-size: 0.95rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+.rating-line a:hover,
+.rating-line a:focus-visible {
+  border-color: rgba(var(--accent-rgb, 201, 146, 42), 0.6);
+}
+.rating-line a.is-live strong {
+  font-size: 1.05rem;
+}
+.rating-line .stars {
+  font-size: 0.95rem;
+}

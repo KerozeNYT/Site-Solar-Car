@@ -570,6 +570,15 @@ function partnersBlock(ctx) {
 </section>`;
 }
 
+/** the rating line at the top of a page: a link to the Google reviews, filled at the visit with
+ *  Google's own rating and number of reviews (src/js/reviews.js, showRating); never a figure of ours */
+function ratingLine(ctx, tag = 'p') {
+  const b = ctx.business;
+  const live = b.google?.placeId && b.google?.mapsApiKey;
+  const attrs = live ? ` data-rating data-place="${esc(b.google.placeId)}" data-key="${esc(b.google.mapsApiKey)}"` : '';
+  return `<${tag} class="rating-line"><a href="${esc(placeLinks(b).maps)}" target="_blank" rel="noopener"${attrs}><span>Voir nos avis Google</span></a></${tag}>`;
+}
+
 /** Google reviews: links to the real profile, never a made-up rating. */
 function reviewsBlock(ctx) {
   const b = ctx.business;
@@ -1821,7 +1830,8 @@ export function landingPage(ctx, l) {
         <h1>${rich(l.h1)}</h1>
         <p class="lead">${esc(l.lead)}</p>
         <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
-        <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}<li><a href="${esc(placeLinks(b).maps)}" target="_blank" rel="noopener">Nos avis Google</a></li></ul>
+        <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        ${ratingLine(ctx)}
       </div>
     </header>
     ${richSections(ctx, { ...l, slug: s.slug })}
@@ -2339,6 +2349,7 @@ export function zonePage(ctx, z) {
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
       <p class="lead">${esc(fill(z.lead))}</p>
       <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
+      ${ratingLine(ctx)}
     </div>
   </section>
   <section class="section" aria-labelledby="zone-prix">
