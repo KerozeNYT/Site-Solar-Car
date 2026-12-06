@@ -31,8 +31,11 @@ tu proposes après la phase 1, à partir de mes positions de départ réelles.
 - **Déjà en place** (à vérifier, pas à refaire) : environ 80 pages dans le plan du site
   (7 prestations, pages de communes « vitres teintées <ville> », guides, réalisations), titre,
   description et H1 uniques, données structurées (`AutoBodyShop` avec catalogue de prix, `Service`,
-  `FAQPage`, `BreadcrumbList`, `WebSite`), redirections 301, Search Console validée, fiche Google
-  alimentée d'une photo par semaine par un robot.
+  `FAQPage`, `BreadcrumbList`, `WebSite`, `Article` sur les guides, `CreativeWork` sur les
+  réalisations), redirections 301, Search Console validée, fiche Google alimentée d'une photo par
+  semaine par un robot.
+- **Le relevé précédent** : `docs/SEO-SUIVI.md` (carte des mots-clés, mesures, actions proposées).
+  Pars de là : ne remesure pas ce qui n'a pas changé, compare.
 - **À lire d'abord** : `docs/SEO-LOCAL.md` (ce qui se joue hors du site), `docs/FICHE-GOOGLE-AUTO.md`,
   `docs/fiche-google/PROMPT-CLAUDE-NAVIGATEUR.md`, `docs/STATISTIQUES.md`, les dernières entrées de
   `docs/CHANGELOG.md`.
@@ -135,9 +138,10 @@ que les miennes n'ont pas, sans rien copier.
 
 ### C. Réparer et accélérer
 
-**6. Screaming Frog** (gratuit jusqu'à 500 adresses, le site en a environ 80). Fais l'équivalent
-toi-même : parcours le site en ligne depuis `sitemap.xml` en suivant les liens internes, et
-compare avec `dist/`. Contrôle : codes de réponse (404, 5xx), chaînes de redirection, liens et
+**6. Screaming Frog** (gratuit jusqu'à 500 adresses, le site en a environ 80). L'équivalent est
+dans le dépôt : `npm run build`, puis `node scripts/seo-audit.mjs --live https://www.solarcar37.fr`
+(ajoute `--json <fichier>` pour le détail page par page). Il lit `dist/` et parcourt le site en
+ligne depuis `sitemap.xml`. Contrôle : codes de réponse (404, 5xx), chaînes de redirection, liens et
 images cassés, liens internes pointant vers une adresse redirigée, titres, descriptions et H1
 manquants ou en double, adresse canonique, `noindex` égaré, pages orphelines (dans le plan du site
 mais sans lien), profondeur de clic, images sans texte alternatif ou trop lourdes, http → https et
@@ -145,8 +149,9 @@ domaine nu → `www` en une seule redirection, page 404 qui répond bien 404, ch
 `content/redirects.js`. Si je te fournis un export Screaming Frog, recoupe. Tout se corrige dans
 le code, jamais à la main dans `dist/`.
 
-**7. PageSpeed Insights** : mobile d'abord, puis ordinateur, sur un exemplaire de chaque gabarit
-(accueil, `/vitres-teintees/`, une page de commune, un guide, une réalisation, `/reservation/`).
+**7. PageSpeed Insights** : mobile d'abord, puis ordinateur, sur les six pages témoins du relevé
+précédent (accueil, `/vitres-teintees/`, `/vitres-teintees-tours/`, `/guides/vitres-teintees-loi/`,
+`/realisations/mclaren-720s-covering/`, `/reservation/`), pour pouvoir comparer.
 Distingue les **données réelles** (souvent absentes pour un site récent ; à défaut : Signaux Web
 essentiels de Search Console et Cloudflare Web Analytics) de la mesure en laboratoire. Seuils :
 LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1. Donne les causes mesurées, pas une liste de conseils
@@ -155,9 +160,10 @@ génériques.
 **8. Test des résultats enrichis** (search.google.com/test/rich-results) et validator.schema.org :
 une adresse par gabarit. Attendu : établissement local et fil d'Ariane valides, zéro erreur. Les
 FAQ restent utiles aux moteurs et aux IA même si Google ne les affiche plus en résultat enrichi
-pour les sites commerciaux. À évaluer et à me proposer : `Article` avec auteur et dates sur les
-guides, `VideoObject` pour le film, `ImageObject` sur les réalisations, et le type d'entreprise
-déclaré (`AutoBodyShop` désigne une carrosserie : est-ce le plus juste ?). Étoiles : règle 2.
+pour les sites commerciaux. À évaluer et à me proposer : le type d'entreprise déclaré
+(`AutoBodyShop` désigne une carrosserie : est-ce le plus juste ?) et la description de l'entreprise
+sur les pages de prestations. Le film d'accueil est un décor, pas une vidéo à regarder : pas de
+`VideoObject`. Étoiles : règle 2.
 
 ### D. Nettoyer toutes les pages
 
