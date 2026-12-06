@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 6 décembre 2026 — Logo des e-mails rétabli
+
+- Le logo en tête des e-mails (clients, atelier, notifications) ne s'affichait plus : son adresse
+  (`R.api/atelier/logo.png`, l'adresse technique workers.dev) renvoyait vers atelier.solarcar37.fr,
+  et le robot d'images des messageries (proxy de Gmail…) ne suit pas toujours une redirection ni
+  les contrôles du domaine. L'adresse technique sert de nouveau elle-même le logo et les icônes
+  (`BRAND_ASSET`, booking/atelier.js) ; le reste de l'espace atelier y renvoie toujours vers
+  atelier.solarcar37.fr. Les e-mails déjà envoyés retrouvent leur logo.
+
 ## 6 décembre 2026 — Pages de test de l'accueil retirées
 
 - Les deux prototypes (« chiffon magique », « film poids plume ») n'ont pas été retenus par
