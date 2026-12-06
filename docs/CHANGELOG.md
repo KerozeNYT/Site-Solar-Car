@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 6 décembre 2026 — Pages de test de l'accueil retirées
+
+- Les deux prototypes (« chiffon magique », « film poids plume ») n'ont pas été retenus par
+  l'atelier : `/design/accueil-tests/` est retiré du site, avec ses sources. L'accueil garde son
+  film, allégé au lancement le 5 décembre.
+
 ## 6 décembre 2026 — Deux pages de test pour l'accueil (adresse cachée)
 
 - `/design/accueil-tests/` : deux prototypes à essayer en conditions réelles, sans toucher à
