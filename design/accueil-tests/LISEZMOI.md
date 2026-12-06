@@ -6,8 +6,8 @@ cachée, pour être essayés en conditions réelles sur téléphone et ordinateu
 - https://www.solarcar37.fr/design/accueil-tests/ (la liste des deux tests)
 - https://www.solarcar37.fr/design/accueil-tests/v1/ et …/v2/
 
-Rien n'y mène depuis le site, `robots.txt` interdit `/design/` et chaque page porte `noindex` ;
-pas de mesure d'audience. Les pages sont des fichiers statiques (`public/design/accueil-tests/`),
+Rien n'y mène depuis le site, `robots.txt` interdit `/design/` et chaque page porte `noindex`.
+Les visites de ces pages apparaissent dans les statistiques Cloudflare (script ajouté par Cloudflare). Les pages sont des fichiers statiques (`public/design/accueil-tests/`),
 hors des gabarits du site : l'accueil en ligne n'est pas modifié. Pour les retirer : supprimer ce
 dossier de `public/`.
 

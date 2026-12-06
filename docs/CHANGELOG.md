@@ -6,8 +6,7 @@
   l'accueil. v1 « Le chiffon magique » : la voiture poussiéreuse, essuyée au doigt ou à la souris,
   deux images (environ 0,2 Mo). v2 « Le film poids plume » : le film actuel en 139 images légères
   sur un canvas (1 Mo à l'arrivée, environ 4 Mo en tout), sans vidéo à décoder.
-- Pages cachées : rien n'y mène, `robots.txt` interdit `/design/`, `noindex`, pas de mesure
-  d'audience. Détails et commandes : `design/accueil-tests/LISEZMOI.md`.
+- Pages cachées : rien n'y mène, `robots.txt` interdit `/design/`, `noindex`. Détails et commandes : `design/accueil-tests/LISEZMOI.md`.
 
 ## 5 décembre 2026 — Film d'accueil plus léger au lancement
 
