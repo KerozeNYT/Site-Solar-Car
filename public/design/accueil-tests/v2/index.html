@@ -1,7 +1,15 @@
-<title>Film poids plume SOLAR CAR</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07080a">
+<title>Film poids plume SOLAR CAR — page de test</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..800&family=Geist:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
-<style>
+<style>html{-webkit-text-size-adjust:100%}body{margin:0}img{max-width:100%}[hidden]{display:none!important}
+
   /* Layout: one pinned stage. The film's pictures fill the screen and follow the scroll; each
      service's words sit low on the left while its pictures pass; a row of tabs jumps to a service. */
   :root {
@@ -31,7 +39,7 @@
 
   .top { position: absolute; z-index: 4; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 14px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); background: linear-gradient(to bottom, rgba(4, 5, 7, 0.7), rgba(4, 5, 7, 0)); pointer-events: none; }
   .top img { height: 34px; width: auto; display: block; }
-  .top__tag { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); border: 1px solid rgba(233, 205, 130, 0.45); border-radius: 999px; padding: 5px 11px; background: rgba(9, 10, 13, 0.6); white-space: nowrap; }
+  .top__tag { pointer-events: auto; text-decoration: none;  font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); border: 1px solid rgba(233, 205, 130, 0.45); border-radius: 999px; padding: 5px 11px; background: rgba(9, 10, 13, 0.6); white-space: nowrap; }
   .load { position: absolute; z-index: 4; right: var(--gutter-r); top: 62px; font-size: 11px; color: rgba(244, 241, 234, 0.6); font-variant-numeric: tabular-nums; text-align: right; pointer-events: none; }
 
   .chapters { position: absolute; z-index: 3; left: 0; right: 0; bottom: 74px; padding-left: var(--gutter-l); padding-right: var(--gutter-r); pointer-events: none; }
@@ -75,7 +83,9 @@
     .chapter p.text { display: none; }
   }
 </style>
-
+</head>
+<body>
+<!-- page de test, hors du site (pas de mesure d'audience : cloudflareinsights non ajouté) -->
 <section class="film" data-film style="--screens: 6.7">
   <div class="film__stage" data-stage>
     <picture class="film__poster">
@@ -86,7 +96,7 @@
 
     <div class="top">
       <img src="img/logo.webp" width="400" height="186" alt="SOLAR CAR">
-      <span class="top__tag">Page de test</span>
+      <a class="top__tag" href="../">Page de test · retour</a>
     </div>
     <p class="load" data-load>Images : 0 / 139</p>
 
@@ -95,7 +105,7 @@
         <p class="kicker">Atelier à Vouvray · à 13 km de Tours</p>
         <h1>Vitres teintées, detailing &amp; covering <em>près de Tours</em></h1>
         <p class="text">Faites défiler : la voiture passe par chaque prestation de l’atelier.</p>
-        <div class="ctas"><a class="btn btn--gold" href="https://www.solarcar37.fr/reservation/">Prendre RDV</a><a class="btn" href="https://www.solarcar37.fr/contact/">Demander un devis</a></div>
+        <div class="ctas"><a class="btn btn--gold" href="/reservation/">Prendre RDV</a><a class="btn" href="/contact/">Demander un devis</a></div>
       </article>
       <article class="chapter" data-id="detailing" data-from="7.3" data-to="12">
         <p class="kicker">Detailing carrosserie</p>
@@ -131,7 +141,7 @@
         <p class="kicker">SOLAR CAR 37</p>
         <h2>Prenez rendez-vous <em>à l’atelier</em></h2>
         <p class="text">Vitres ou feux teintés : choisissez votre créneau en ligne.</p>
-        <div class="ctas"><a class="btn btn--gold" href="https://www.solarcar37.fr/reservation/">Prendre RDV</a><a class="btn" href="https://www.solarcar37.fr/contact/">Demander un devis</a></div>
+        <div class="ctas"><a class="btn btn--gold" href="/reservation/">Prendre RDV</a><a class="btn" href="/contact/">Demander un devis</a></div>
       </article>
     </div>
 
@@ -156,199 +166,6 @@
     <li><b>Le compromis :</b> pendant le mouvement, le film passe d’une image à l’autre en fondu, moins net qu’une vidéo ; à l’arrêt, il se cale sur une image nette. On peut doubler le nombre d’images pour environ deux fois le poids.</li>
   </ul>
 </section>
-
-<script>
-(() => {
-  const N = 139;            // pictures of the film, one every 8 frames (3 a second)
-  const PER_S = 3;
-  const DURATION = 46.125;
-  const HOLD = 0.15;        // screens before the film starts moving
-  const RATE = 0.12;        // screens of scroll for a second of film
-  const section = document.querySelector('[data-film]');
-  const stage = section.querySelector('[data-stage]');
-  const canvas = section.querySelector('[data-canvas]');
-  const ctx = canvas.getContext('2d');
-  const loadEl = section.querySelector('[data-load]');
-  const progressEl = section.querySelector('[data-progress]');
-  const chapters = [...section.querySelectorAll('.chapter')].map((el) => ({ el, id: el.dataset.id, from: +el.dataset.from, to: +el.dataset.to, first: el.classList.contains('is-first'), last: el.classList.contains('is-last') }));
-  const tabs = [...section.querySelectorAll('[data-tab]')];
-  const tall = matchMedia('(max-aspect-ratio: 2/3)').matches;
-  const url = (i) => `f/${tall ? 't' : 'w'}-${String(i + 1).padStart(3, '0')}.webp`;
-  canvas.width = tall ? 720 : 1280;
-  canvas.height = tall ? 1280 : 720;
-  section.style.setProperty('--screens', (HOLD + DURATION * RATE + 1).toFixed(2));
-  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const mo = (b) => `${(b / 1e6).toFixed(1).replace('.', ',')} Mo`;
-
-  // ------------------------------------------------------------- the pictures
-  // kept compressed (a few MB in all); decoded only around the picture on screen, so the memory
-  // stays small whatever the phone
-  const blobs = new Array(N).fill(null);
-  const bitmaps = new Map();
-  const decoding = new Set();
-  let got = 0;
-  let bytes = 0;
-  let startBytes = 0;
-  let cur = 0;              // picture on screen (float)
-  const AHEAD = 12;
-  const BACK = 8;
-  const KEEP = 22;
-  const anchor = (i) => i % 16 === 0; // a few pictures always ready: a jump shows something at once
-  const toBitmap = self.createImageBitmap
-    ? (b) => createImageBitmap(b)
-    : (b) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(b); });
-
-  function wanted() {
-    const c = Math.round(cur);
-    for (let d = 0; d <= AHEAD; d++) {
-      for (const i of d ? [c + d, c - d] : [c]) {
-        if (i < 0 || i >= N || (i < c && c - i > BACK)) continue;
-        if (blobs[i] && !bitmaps.has(i) && !decoding.has(i)) return i;
-      }
-    }
-    for (let i = 0; i < N; i += 16) if (blobs[i] && !bitmaps.has(i) && !decoding.has(i)) return i;
-    return -1;
-  }
-  function pump() {
-    while (decoding.size < 3) {
-      const i = wanted();
-      if (i < 0) break;
-      decoding.add(i);
-      toBitmap(blobs[i]).then((bm) => { bitmaps.set(i, bm); }, () => {}).finally(() => { decoding.delete(i); dirty = true; wake(); pump(); });
-    }
-    const c = Math.round(cur);
-    for (const [i, bm] of bitmaps) if (Math.abs(i - c) > KEEP && !anchor(i)) { bm.close?.(); bitmaps.delete(i); }
-  }
-
-  let started = false;      // the first scroll: the rest of the pictures
-  const queue = [];
-  let fetching = 0;
-  function next() {
-    while (fetching < 6 && queue.length) {
-      // nearest to the picture on screen first
-      let k = 0;
-      if (started) for (let j = 1; j < queue.length; j++) if (Math.abs(queue[j] - cur) < Math.abs(queue[k] - cur)) k = j;
-      const i = queue.splice(k, 1)[0];
-      fetching++;
-      fetch(url(i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then((b) => {
-        blobs[i] = b;
-        got++;
-        bytes += b.size;
-        loadEl.textContent = `Images : ${got} / ${N} · ${mo(bytes)}`;
-        if (!started) startBytes = bytes;
-        report();
-        pump();
-      }, () => {}).finally(() => { fetching--; next(); });
-    }
-  }
-  function report() {
-    document.querySelector('[data-w-start]').textContent = mo(startBytes || bytes);
-    document.querySelector('[data-w-total]').textContent = got === N ? mo(bytes) : `${mo(bytes)} (en cours)`;
-  }
-  // at once: one picture in 4 (35 pictures); at the first scroll: all the others
-  for (let i = 0; i < N; i += 8) queue.push(i);
-  for (let i = 4; i < N; i += 8) queue.push(i);
-  const startAll = () => {
-    if (started) return;
-    started = true;
-    for (let i = 0; i < N; i++) if (!blobs[i] && !queue.includes(i) && i % 4) queue.push(i);
-    next();
-  };
-
-  // ------------------------------------------------------------- scroll <-> film
-  let vh = 1;
-  let top = 0;
-  const measure = () => { vh = stage.clientHeight || innerHeight; top = section.getBoundingClientRect().top + scrollY; };
-  const timeAt = (y) => clamp(((y - top) / vh - HOLD) / RATE, 0, DURATION - 0.05);
-  const scrollFor = (t) => top + (HOLD + t * RATE) * vh;
-  const glide = matchMedia('(pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 0;
-  let t = 0;
-  let dirty = true;
-  let lastNow = 0;
-  let drawn = '';
-
-  function draw() {
-    const x = clamp(cur, 0, N - 1);
-    let lo = -1;
-    let hi = -1;
-    for (let i = Math.floor(x); i >= 0; i--) if (bitmaps.has(i)) { lo = i; break; }
-    for (let i = Math.ceil(x); i < N; i++) if (bitmaps.has(i)) { hi = i; break; }
-    if (lo < 0 && hi < 0) return;
-    if (lo < 0) lo = hi;
-    if (hi < 0) hi = lo;
-    const a = hi === lo ? 0 : (x - lo) / (hi - lo);
-    const key = `${lo}-${hi}-${a.toFixed(3)}`;
-    if (key === drawn) return;
-    drawn = key;
-    ctx.globalAlpha = 1;
-    ctx.drawImage(bitmaps.get(lo), 0, 0, canvas.width, canvas.height);
-    if (a > 0.004) { ctx.globalAlpha = a; ctx.drawImage(bitmaps.get(hi), 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1; }
-  }
-  let activeTab = null;
-  function copy() {
-    for (const c of chapters) {
-      const o = clamp(Math.min(c.first ? 1 : (t - c.from) / 0.6, c.last ? 1 : (c.to - t) / 0.6));
-      c.el.style.opacity = o.toFixed(3);
-      c.el.style.transform = `translateY(${((1 - o) * 14).toFixed(1)}px)`;
-      c.el.style.visibility = o > 0.01 ? 'visible' : 'hidden';
-    }
-    const on = chapters.find((c) => c.id && t >= c.from - 0.4 && t <= c.to + 0.4)?.id || null;
-    if (on !== activeTab) {
-      activeTab = on;
-      for (const b of tabs) {
-        const yes = b.dataset.tab === on;
-        b.setAttribute('aria-current', yes ? 'true' : 'false');
-        if (yes) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-      }
-    }
-    progressEl.style.transform = `scaleX(${(t / DURATION).toFixed(4)})`;
-  }
-
-  let running = false;
-  function frame(now) {
-    const target = timeAt(scrollY);
-    const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
-    lastNow = now;
-    const before = t;
-    if (!glide || Math.abs(target - t) > 6) t = target;
-    else {
-      t += (target - t) * (1 - Math.exp(-dt / glide));
-      if (Math.abs(target - t) < 0.004) t = target;
-    }
-    // while the film moves, two pictures dissolve into each other; once it rests, it settles on
-    // the nearest whole picture: a still frame is always sharp, never a double exposure
-    let want = t * PER_S;
-    if (t === target) {
-      const whole = Math.min(N - 1, Math.round(want));
-      want = Math.abs(cur - whole) < 0.01 ? whole : cur + (whole - cur) * (dt ? 1 - Math.exp(-dt / 0.09) : 1);
-    }
-    if (want !== cur || t !== before || dirty) {
-      cur = want;
-      pump();
-      draw();
-      copy();
-      dirty = false;
-    }
-    if (t !== target || decoding.size || cur !== Math.min(N - 1, Math.round(t * PER_S))) requestAnimationFrame(frame);
-    else { running = false; lastNow = 0; }
-  }
-  function wake() {
-    if (running) return;
-    running = true;
-    requestAnimationFrame(frame);
-  }
-  addEventListener('scroll', () => { if (scrollY > top + 2) startAll(); wake(); }, { passive: true });
-  addEventListener('resize', () => { measure(); dirty = true; wake(); });
-  for (const b of tabs)
-    b.addEventListener('click', () => {
-      const c = chapters.find((x) => x.id === b.dataset.tab);
-      startAll();
-      measure();
-      scrollTo({ top: scrollFor(c.from + 1.2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    });
-  measure();
-  copy();
-  next();
-  wake();
-})();
-</script>
+<script src="app.js" defer></script>
+</body>
+</html>

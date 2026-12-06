@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07080a">
+<title>Tests de l’accueil — SOLAR CAR 37</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..800&family=Geist:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
+<style>
+  :root { color-scheme: dark; --bg: #07080a; --ink: #f4f1ea; --muted: #a8a399; --gold: #e9cd82; --line: rgba(255, 255, 255, 0.14); }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px max(20px, env(safe-area-inset-right, 0px)) 64px max(20px, env(safe-area-inset-left, 0px)); display: grid; gap: 22px; }
+  img.logo { height: 40px; width: auto; }
+  h1 { font-family: 'Archivo', 'Arial Narrow', system-ui, sans-serif; font-stretch: 116%; font-weight: 800; font-size: clamp(28px, 6vw, 44px); line-height: 1.05; margin: 0; text-wrap: balance; }
+  h1 em { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-stretch: 100%; color: var(--gold); }
+  p { margin: 0; color: var(--muted); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  a.card { display: grid; gap: 6px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 18px; text-decoration: none; color: inherit; background: rgba(255, 255, 255, 0.03); }
+  a.card:hover, a.card:focus-visible { border-color: var(--gold); outline: none; }
+  a.card b { font-family: 'Archivo', 'Arial Narrow', system-ui, sans-serif; font-stretch: 112%; font-size: 21px; }
+  a.card small { color: var(--gold); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+  a.back { color: var(--gold); }
+</style>
+</head>
+<body>
+<!-- page de test, hors du site (pas de mesure d'audience : cloudflareinsights non ajouté) -->
+<main>
+  <img class="logo" src="v1/img/logo.webp" width="400" height="186" alt="SOLAR CAR">
+  <h1>Deux idées pour <em>l’accueil</em></h1>
+  <p>Pages de test : rien n’y mène depuis le site et Google ne les référence pas. À essayer sur téléphone et sur ordinateur.</p>
+  <ul>
+    <li><a class="card" href="v1/"><small>Version 1 · environ 0,2 Mo</small><b>Le chiffon magique</b><span>La voiture arrive poussiéreuse : le doigt ou la souris l’essuie, le défilement termine le nettoyage.</span></a></li>
+    <li><a class="card" href="v2/"><small>Version 2 · environ 4 Mo</small><b>Le film poids plume</b><span>Le film actuel en 139 images légères qui suivent le défilement, sans vidéo à décoder.</span></a></li>
+  </ul>
+  <p>Pour comparer : l’accueil actuel charge 4 Mo à l’arrivée, puis 12 à 25 Mo de vidéo au premier défilement. <a class="back" href="/">Voir l’accueil actuel</a></p>
+</main>
+</body>
+</html>

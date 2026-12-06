@@ -1,10 +1,17 @@
 # Pages de test de l'accueil (6 décembre 2026)
 
-Deux prototypes pour remplacer ou alléger le film d'accueil. **Rien ici n'est construit ni mis en
-ligne** : `scripts/build.mjs` ne lit pas ce dossier. Les pages ont été publiées en privé pour être
-essayées sur téléphone et ordinateur.
+Deux prototypes pour remplacer ou alléger le film d'accueil. Ils sont en ligne à une adresse
+cachée, pour être essayés en conditions réelles sur téléphone et ordinateur :
 
-## v1 — « Le chiffon magique » (`v1-chiffon-magique.html`)
+- https://www.solarcar37.fr/design/accueil-tests/ (la liste des deux tests)
+- https://www.solarcar37.fr/design/accueil-tests/v1/ et …/v2/
+
+Rien n'y mène depuis le site, `robots.txt` interdit `/design/` et chaque page porte `noindex` ;
+pas de mesure d'audience. Les pages sont des fichiers statiques (`public/design/accueil-tests/`),
+hors des gabarits du site : l'accueil en ligne n'est pas modifié. Pour les retirer : supprimer ce
+dossier de `public/`.
+
+## v1 — « Le chiffon magique » (`public/design/accueil-tests/v1/`)
 
 La voiture poussiéreuse en plein écran ; le doigt ou la souris essuie la poussière et révèle la
 voiture propre, un reflet suit le geste, les étiquettes des prestations apparaissent ; le
@@ -18,7 +25,7 @@ défilement termine le nettoyage. Deux images (environ 0,15 Mo sur téléphone, 
   `apres-tall-…`, et `logo.webp`.
 - Pour le site : idéalement une vraie paire de photos avant / après prises au trépied.
 
-## v2 — « Le film poids plume » (`v2-film-poids-plume.html`)
+## v2 — « Le film poids plume » (`public/design/accueil-tests/v2/`)
 
 Le film actuel en 139 images WebP (une image sur 8) dessinées sur un canvas selon le défilement :
 plus de vidéo à décoder. Environ 1 Mo à l'arrivée (une image sur 4), 4,1 Mo en large et 3,6 Mo en
@@ -29,6 +36,3 @@ Images (dans `f/`) :
 
     ffmpeg -i public/video/accueil-v5-1440p.mp4 -vf "select='not(mod(n\,8))',scale=1280:720:flags=lanczos" -vsync vfr -c:v libwebp -quality 52 -compression_level 6 -preset photo f/w-%03d.webp
     ffmpeg -i public/video/accueil-v5-mobile-1080.mp4 -vf "select='not(mod(n\,8))',scale=720:1280:flags=lanczos" -vsync vfr -c:v libwebp -quality 50 -compression_level 6 -preset photo f/t-%03d.webp
-
-Les deux pages sont écrites sans `<html>` ni `<head>` (format des pages publiées en privé) : pour
-un essai local, les envelopper dans un document HTML minimal.
