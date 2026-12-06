@@ -719,9 +719,11 @@ export const legalPage = {
     title: 'Mentions légales et confidentialité | SOLAR CAR 37',
     description: 'Mentions légales de SOLAR CAR 37 (Vouvray, Indre-et-Loire) : éditeur, hébergement, tarifs indicatifs, médiation et politique de confidentialité du site.',
   },
-  // Host details are required by French law (LCEN). The site is published with GitHub Pages;
-  // change this if it moves to another host.
-  host: { name: 'GitHub, Inc. (GitHub Pages)', address: '88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis', phone: null },
+  // Host details are required by French law (LCEN). The public site (www.solarcar37.fr) is served
+  // by Cloudflare Pages since 17 November 2026; GitHub Pages only serves the noindex preview.
+  // Name and address as written in Cloudflare's own terms (checked 6 December 2026); change this
+  // if the site moves to another host.
+  host: { name: 'Cloudflare, Inc. (Cloudflare Pages)', address: '101 Townsend Street, San Francisco, CA 94107, États-Unis', phone: null },
   publisher: 'Nicolas MALAGA', // directeur de la publication
   // Consumer mediator (mandatory for services sold to private customers, Code de la consommation
   // L612-1): { name, url, address }. Unknown for now: the page shows « à compléter ».
