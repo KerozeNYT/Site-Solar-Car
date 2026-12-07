@@ -62,6 +62,8 @@ export const business = {
     // Live reviews (the latest Google gives, up to 5, refreshed on every visit). Needs the
     // Place ID of the profile (Google "Place ID Finder") and a Maps JavaScript API key with
     // the Places API (New) enabled, restricted to the site's domain (HTTP referrers).
+    // The pages ask the Places API (New) directly (src/js/reviews.js, one small request); the
+    // Maps JavaScript library is only loaded if that request is refused: keep both APIs on the key.
     // same profile as the review link above (both carry the place's CID 0xc0f526f622b5935e)
     placeId: 'ChIJoTNtbwnN_EcRXpO1IvYm9cA',
     // the profile's permanent Google Maps address (its CID 0xc0f526f622b5935e, in decimal): cited
