@@ -2,8 +2,7 @@
 
 ## 7 décembre 2026 — Référencement : les six actions du relevé du 6 décembre
 
-Sur la branche de travail ; pas encore en ligne (décision de l'atelier). Détail et mesures :
-`docs/SEO-SUIVI.md`.
+En ligne le 7 décembre 2026 (accord de l'atelier). Détail et mesures : `docs/SEO-SUIVI.md`.
 
 - **Bandeau promotionnel sans saut de page** (CLS mobile de 0,11 à 0 sur les pages témoins, mesuré
   avec le bandeau de Noël). Sa place est faite d'un coup, le défilement décalé d'autant dans la
@@ -13,6 +12,12 @@ Sur la branche de travail ; pas encore en ligne (décision de l'atelier). Détai
   `src/templates/pages.js` (`bandScript`). Le film de l'accueil ignore ce défilement
   (`src/js/film.js`, classe `band-roll`) : la version nette attend toujours le premier vrai
   défilement du visiteur.
+- **Correction du bandeau après la mise en ligne** : Lighthouse relevait encore 0,124 sur
+  `/reservation/`, deux passages sur trois. Quand le navigateur est occupé, le premier pas du
+  glissement tombait dans la même image que la mise en place, et Chrome comptait toute la hauteur
+  du bandeau. `bandRoll.glide` laisse maintenant passer une image avant de bouger, et `hide` retire
+  la place dans une image à part. Mesuré sur le site après correction : CLS 0 sur les sept pages
+  témoins (cinq passages sur `/reservation/`).
 - **Pages « Tours » mieux liées** : `/covering-tours/` et `/detailing-tours/` dans le pied de page,
   sur l'accueil et sur la page des zones.
 - **Données structurées** : `AutomotiveBusiness` à la place de `AutoBodyShop` ; l'entreprise décrite

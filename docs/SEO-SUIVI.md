@@ -122,8 +122,8 @@ positions de départ des requêtes « achat local » de la carte.
 
 ### Actions réalisées le 7 décembre 2026
 
-Accord de l'atelier donné le 7 décembre (« lance les étapes »). Fait sur la branche de travail ;
-**la mise en ligne reste à décider par l'atelier.**
+Accord de l'atelier donné le 7 décembre (« lance les étapes »), puis pour la mise en ligne
+(« mets tout en ligne ») : **en ligne depuis le 7 décembre 2026** (mesures sur le site plus bas).
 
 1. **Bandeau promotionnel sans décalage de page.** La place du bandeau est faite d'un coup, avec
    le défilement décalé d'autant dans la même image : à l'écran rien ne bouge ; la page remonte
@@ -133,6 +133,7 @@ Accord de l'atelier donné le 7 décembre (« lance les étapes »). Fait sur la
    encore compté comme un décalage par Chrome sur les pages à photo d'en-tête : abandonné.
    Le film de l'accueil ne prend pas ce défilement pour celui du visiteur (la version nette n'est
    toujours téléchargée qu'au premier vrai défilement, vérifié).
+   Corrigé le jour même après la mise en ligne : voir « Mise en ligne et mesure sur le site ».
 2. **Liens vers `/covering-tours/` et `/detailing-tours/`** depuis le pied de page de toutes les
    pages, l'accueil (« Vous venez de Tours ? ») et la page des zones : 90 pages y mènent, contre
    5 et 4.
@@ -173,12 +174,64 @@ guide et `/vitres-teintees/`) : CLS de 0,09 – 0,10 à 0, LCP inchangé (3,0 s 
 ces conditions), score de 88 – 92 à 90 – 94. Contrôle
 technique (`node scripts/seo-audit.mjs`) : 83 pages au plan du site, zéro erreur.
 
+### Mise en ligne et mesure sur le site (7 décembre 2026)
+
+Mis en ligne en deux fois : les six actions à 9 h 50 (UTC), puis une correction du bandeau à
+10 h 32. Vérifié sur le site : `/traitement-ceramique/` et `/llms.txt` répondent, la page est au
+plan du site, `AutomotiveBusiness` est en place (plus aucun `AutoBodyShop`), l'hébergeur des
+mentions légales est Cloudflare, le contrôle technique en ligne
+(`node scripts/seo-audit.mjs --live https://www.solarcar37.fr`) ne signale rien sur 83 adresses et
+212 liens internes.
+
+**La correction.** Après la première mise en ligne, Lighthouse relevait encore un CLS de 0,124 sur
+`/reservation/`, deux passages sur trois, alors que les autres pages étaient à 0. Cause trouvée
+dans la trace : quand le navigateur est occupé au moment où le bandeau prend sa place, le premier
+pas du glissement tombait dans la même image que la mise en place ; Chrome compte alors toute la
+hauteur du bandeau comme un décalage, même si l'écran ne montre qu'un glissement. Toutes les pages
+étaient exposées, pas seulement la réservation ; les essais du matin ne le voyaient pas parce que
+le navigateur d'essai rend ses images autrement que le Chrome complet de Lighthouse. Corrigé : le
+glissement laisse passer une image avant de bouger, et à la fermeture la place est retirée dans
+une image à part. Reproduit puis vérifié dans Chrome complet avec un navigateur ralenti (image en
+retard de 40 ms) : 0,124 avant, 0 après ; puis, mobile et ordinateur, première vue, croix et
+bandeau retiré : 0 partout, sur onze types de pages en local et sur quatre pages du site.
+
+Lighthouse 13.7 sur le site en ligne après la correction, mobile simulé, avec le bandeau « Offre
+de Noël » :
+
+| Page | Passages | Score | LCP | Temps de blocage | CLS | CLS le 6 déc. |
+|---|---|---|---|---|---|---|
+| Accueil | 6 | 98 – 99 (94 – 95 sur deux) | 1,2 s (2,8 s sur deux) | 80 – 160 ms | 0 | 0,115 |
+| `/vitres-teintees/` | 1 | 96 | 2,0 s | 200 ms | 0 | 0,113 |
+| `/vitres-teintees-tours/` | 1 | 90 | 1,4 s | 390 ms | 0 | 0,115 |
+| `/guides/vitres-teintees-loi/` | 1 | 99 | 2,0 s | 40 ms | 0 | 0,113 |
+| `/realisations/mclaren-720s-covering/` | 1 | 100 | 1,4 s | 20 ms | 0 | 0,114 |
+| `/reservation/` | 5 | 97 – 100 | 1,1 s (2,1 s sur un) | 70 – 170 ms | 0 | 0,112 |
+| `/traitement-ceramique/` | 1 | 90 | 2,1 s | 380 ms | 0 | — |
+
+Sur ordinateur (accueil, `/vitres-teintees/`, `/reservation/`) : 100, CLS 0. SEO et accessibilité :
+100 partout. « Bonnes pratiques » : 96, à cause du poste de mesure (son réseau bloque la balise
+de statistiques de Cloudflare, d'où une erreur en console) et non du site. Deux passages
+(un sur `/reservation/`, un sur l'accueil) ont échoué côté outil (`NO_NAVSTART`) et ne comptent pas.
+
+**À surveiller : le plus grand élément de l'accueil.** Sur deux des six passages de l'accueil
+(les deux premiers après la mise en ligne), Chrome a retenu comme « plus grand élément affiché »
+l'emblème qui tourne dans le décor, dessiné après le chargement, au lieu du texte d'introduction :
+LCP simulé de 2,8 s au lieu de 1,2 s. Ce n'est pas la correction du bandeau : ancienne et nouvelle
+version donnent le même résultat sur des copies de laboratoire (quatre passages chacune : le
+texte d'introduction retenu à chaque fois, même LCP, scores de 97 – 98 des deux côtés) et les
+quatre passages suivants sur le site sont revenus à 1,2 s.
+Fréquence chez de vrais visiteurs : non mesuré. Si le rapport d'expérience de Chrome (Search
+Console, Core Web Vitals) montre un LCP mobile dégradé sur l'accueil, la piste est là : faire en
+sorte que cet emblème ne compte pas (décision à prendre avec l'atelier, rien n'a été changé).
+
+Ces chiffres sont des mesures de laboratoire. Les données de vrais visiteurs (CrUX) : non mesuré.
+
 ### Reste à faire
 
-Par l'atelier : relire `/traitement-ceramique/` ; décider de la mise en ligne ; brancher Search
-Console au connecteur ; Bing Webmaster Tools et Crawler Hints ; réglage des robots d'IA dans
-Cloudflare ; test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic,
-Ubersuggest ; statistiques de la fiche Google ; décision sur Sorank.
+Par l'atelier : relire `/traitement-ceramique/` (elle est en ligne) ; brancher Search Console au
+connecteur ; Bing Webmaster Tools et Crawler Hints ; réglage des robots d'IA dans Cloudflare ;
+test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic, Ubersuggest ;
+statistiques de la fiche Google ; décision sur Sorank.
 
-Au prochain relevé : CLS et vitesse sur le site en ligne ; positions de départ (Search Console) ;
-indexation de `/traitement-ceramique/`.
+Au prochain relevé : Core Web Vitals des vrais visiteurs (Search Console) ; positions de départ ;
+indexation de `/traitement-ceramique/` ; LCP de l'accueil (voir « À surveiller »).
