@@ -1,5 +1,22 @@
 # Journal des changements
 
+## 7 décembre 2026 — Vitesse : emblème du décor retiré, avis Google sans la bibliothèque Maps
+
+En ligne le 7 décembre 2026 (accord de l'atelier). Mesures : `docs/SEO-SUIVI.md`.
+
+- **L'emblème qui tournait en arrière-plan est retiré.** Il obligeait le navigateur à redessiner
+  une grande surface à chaque image (sur le poste de mesure, sans carte graphique : 21 – 24 images
+  par seconde avec, 57 – 60 sans, mobile simulé). `src/templates/pages.js` (`CREST`),
+  `src/js/ambient.js` (`buildCrest`), `src/styles/main.css` (bloc « crest »),
+  `public/img/saisons/bonnet.svg`. Le voile, le reflet, la poussière et la neige de saison restent.
+  Pour le remettre : annuler le commit `f315cdf`.
+- **Note et avis Google** : demandés directement à Google (Places API (New), une requête) au lieu
+  de charger la bibliothèque Maps (8 scripts, environ 340 Ko) sur les 34 pages concernées. La
+  bibliothèque reste en secours : garder « Maps JavaScript API » et « Places API (New) » sur la
+  clé. `src/js/reviews.js`, `content/site.js`.
+- **Contrôle SEO** (`scripts/seo-audit.mjs`) : les photos avant/après, dont le cadre a un format
+  fixe, ne sont plus signalées « sans dimensions ».
+
 ## 7 décembre 2026 — Référencement : les six actions du relevé du 6 décembre
 
 En ligne le 7 décembre 2026 (accord de l'atelier). Détail et mesures : `docs/SEO-SUIVI.md`.

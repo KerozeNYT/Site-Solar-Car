@@ -213,18 +213,92 @@ Sur ordinateur (accueil, `/vitres-teintees/`, `/reservation/`) : 100, CLS 0. SEO
 de statistiques de Cloudflare, d'où une erreur en console) et non du site. Deux passages
 (un sur `/reservation/`, un sur l'accueil) ont échoué côté outil (`NO_NAVSTART`) et ne comptent pas.
 
-**À surveiller : le plus grand élément de l'accueil.** Sur deux des six passages de l'accueil
-(les deux premiers après la mise en ligne), Chrome a retenu comme « plus grand élément affiché »
-l'emblème qui tourne dans le décor, dessiné après le chargement, au lieu du texte d'introduction :
-LCP simulé de 2,8 s au lieu de 1,2 s. Ce n'est pas la correction du bandeau : ancienne et nouvelle
-version donnent le même résultat sur des copies de laboratoire (quatre passages chacune : le
-texte d'introduction retenu à chaque fois, même LCP, scores de 97 – 98 des deux côtés) et les
-quatre passages suivants sur le site sont revenus à 1,2 s.
-Fréquence chez de vrais visiteurs : non mesuré. Si le rapport d'expérience de Chrome (Search
-Console, Core Web Vitals) montre un LCP mobile dégradé sur l'accueil, la piste est là : faire en
-sorte que cet emblème ne compte pas (décision à prendre avec l'atelier, rien n'a été changé).
+**Le plus grand élément de l'accueil.** Sur deux des six passages de l'accueil (les deux premiers
+après la mise en ligne), Chrome a retenu comme « plus grand élément affiché » l'emblème qui
+tournait dans le décor, dessiné après le chargement, au lieu du texte d'introduction : LCP simulé
+de 2,8 s au lieu de 1,2 s. Ce n'était pas la correction du bandeau (ancienne et nouvelle version
+identiques sur des copies de laboratoire, quatre passages chacune). Fréquence chez de vrais
+visiteurs : non mesuré. Le cas ne peut plus se produire : l'emblème a été retiré le jour même
+(section suivante).
 
 Ces chiffres sont des mesures de laboratoire. Les données de vrais visiteurs (CrUX) : non mesuré.
+
+### Vitesse : emblème du décor retiré, avis Google allégés (7 décembre 2026)
+
+En ligne à 12 h 15 (UTC), avec l'accord de l'atelier (« si le logo qui tourne en arrière-plan est
+trop gourmand, on l'enlève »).
+
+**L'emblème du décor : mesuré, puis retiré.** Le grand emblème en relief qui tournait derrière
+toutes les pages obligeait le navigateur à redessiner une grande surface à chaque image. Même page
+avec et sans lui, sur le poste de mesure : 21 – 24 images par seconde avec, 57 – 60 sans (mobile
+simulé) ; 9 avec, 29 sans (ordinateur). Ce poste n'a pas de carte graphique : ces chiffres valent
+comme comparaison entre les deux versions, pas comme ce que voit un visiteur (cadence sur de vrais
+téléphones : non mesuré). Retirés : le dessin de
+l'emblème (`src/templates/pages.js`), sa mise en mouvement (`src/js/ambient.js`), ses styles
+(`src/styles/main.css`, 176 lignes) et `public/img/saisons/bonnet.svg`, qui ne servait qu'à lui.
+Gardés : le voile de lumière, le reflet qui passe, la poussière et la neige de saison. Feuille de
+style : 153,7 → 150,1 Ko ; script : 37,3 → 36,2 Ko ; l'image de l'emblème (38 Ko) n'est plus
+chargée sur chaque page. Pour le remettre : annuler le commit `f315cdf`.
+
+**Note et avis Google sans la bibliothèque Maps.** Les 34 pages qui affichent la note ou les avis
+chargeaient toute la bibliothèque Google Maps pour une seule réponse : 8 scripts, environ 340 Ko,
+trois tâches longues. Elles posent maintenant la question directement à Google (Places API (New),
+une petite requête, mêmes champs, même clé, même comptage côté Google : une demande par page). La
+bibliothèque reste en secours si cette requête est refusée : garder les deux API sur la clé
+(`src/js/reviews.js`, note dans `content/site.js`). Vérifié sur le site : la note et les cinq avis
+s'affichent, aucun script Maps n'est chargé ; secours vérifié en bloquant la requête directe.
+
+**Contrôle technique.** `scripts/seo-audit.mjs` ne signale plus les photos des comparaisons
+avant/après comme « sans dimensions » : leur cadre a un format fixé par la feuille de style, elles
+ne peuvent pas déplacer la page. Le contrôle ne signale plus rien, en local comme sur le site
+(83 adresses, 212 liens internes).
+
+Vérifié avant la mise en ligne : 27 types de pages sur mobile et ordinateur sans erreur ; essais
+du bandeau, du film de l'accueil et des avis repassés.
+
+Lighthouse 13.7 sur le site après cette mise en ligne, mobile simulé. « Avant » : les passages du
+matin (tableau précédent).
+
+| Page | Passages | Score | LCP | Temps de blocage | Poids | Avant |
+|---|---|---|---|---|---|---|
+| Accueil | 2 | 99 | 1,2 s | 100 – 115 ms | 4,1 Mo | 94 – 99 ; 1,2 s (2,8 s sur deux) ; 80 – 160 ms |
+| `/vitres-teintees/` | 1 | 96 | 2,0 s | 205 ms | 818 Ko | 96 ; 2,0 s ; 200 ms ; 860 Ko |
+| `/vitres-teintees-tours/` | 2 | 97 – 99 | 1,2 – 1,3 s | 110 – 165 ms | 237 Ko | 90 ; 1,4 s ; 390 ms ; 616 Ko |
+| `/vitres-teintees-amboise/` | 1 | 99 | 1,5 s | 55 ms | 249 Ko | non mesuré |
+| `/traitement-ceramique/` | 2 | 99 | 1,8 – 1,9 s | 50 – 75 ms | 306 Ko | 90 ; 2,1 s ; 380 ms ; 684 Ko |
+| `/guides/vitres-teintees-loi/` | 3 | 94 – 99 | 2,0 s | 40 – 255 ms | 320 Ko | 99 ; 2,0 s ; 40 ms ; 360 Ko |
+| `/realisations/mclaren-720s-covering/` | 3 | 97 – 100 | 1,4 s | 60 – 190 ms | 399 Ko | 100 ; 1,4 s ; 20 ms ; 440 Ko |
+| `/reservation/` | 2 | 97 – 99 | 1,1 s | 115 – 185 ms | 241 Ko | 97 – 100 ; 1,1 s ; 70 – 170 ms ; 281 Ko |
+
+CLS : 0 sur tous les passages. Ordinateur (accueil, `/vitres-teintees-tours/`) : 100. SEO et
+accessibilité : 100. Deux passages ont échoué côté outil (`NO_NAVSTART`) et ne comptent pas.
+
+Lecture :
+
+- **Pages avec la note Google** (`/vitres-teintees-tours/`, `/traitement-ceramique/`) : le gain
+  est net et vient surtout de la bibliothèque Maps en moins. Score de 90 à 97 – 99, temps de
+  blocage de 380 – 390 ms à 50 – 165 ms, 380 Ko de moins à charger.
+- **Autres pages** : 40 Ko de moins, même LCP. Le temps de blocage varie beaucoup d'un passage à
+  l'autre sur la même page (40 à 255 ms sur le guide, trois passages identiques) : les valeurs du
+  matin, relevées sur un seul passage, sont dans le bas de cette fourchette. Sur des copies de
+  laboratoire mesurées en alternance (quatre pages, deux passages chacune), la moyenne est de
+  91 ms avec l'emblème et de 75 ms sans. Conclusion : sur ces pages, ni gain ni perte démontrés
+  sur ce chiffre ; ce que le retrait de l'emblème apporte est la fluidité du défilement, que
+  Lighthouse ne note pas.
+
+Laissé en l'état, après examen :
+
+- la neige de saison et l'animation du bandeau : un peu de travail à chaque image, mais ce sont
+  des choix de décor de l'atelier ;
+- le poids des photos et du film de l'accueil (3,6 Mo en version légère sur mobile) : choix de
+  qualité de l'atelier ; le film ne retarde pas l'affichage du texte ;
+- les images gardées 7 jours seulement par le navigateur : leurs noms ne changent pas quand une
+  photo est remplacée, une durée plus longue montrerait d'anciennes photos ;
+- la feuille de style unique (36 Ko compressée), dont une partie ne sert pas à chaque page : la
+  découper demanderait de revoir toute la construction du site pour un gain non mesuré.
+
+Constat annexe : Google renvoie « Solar Car Tours (37) » comme nom de la fiche. Rien n'a été
+modifié sur la fiche.
 
 ### Reste à faire
 
@@ -234,4 +308,4 @@ test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic,
 statistiques de la fiche Google ; décision sur Sorank.
 
 Au prochain relevé : Core Web Vitals des vrais visiteurs (Search Console) ; positions de départ ;
-indexation de `/traitement-ceramique/` ; LCP de l'accueil (voir « À surveiller »).
+indexation de `/traitement-ceramique/`.
