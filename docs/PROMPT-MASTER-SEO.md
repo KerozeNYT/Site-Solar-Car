@@ -85,10 +85,13 @@ Pour chaque outil, dans cet ordre : (1) un connecteur de la session s'il existe 
 clics exact. **Regroupe toutes tes demandes d'exports en un seul message** et avance pendant ce
 temps sur ce que tu peux faire seul (outils 6 à 9).
 
-État des accès au 6 décembre 2026 :
-- connecteur Adspirer : **Google Ads branché** (Keyword Planner par `research_keywords`), **Search
-  Console pas encore branchée** (Adspirer → Settings → Connections → Google Search Console) ; quota
-  d'environ 15 appels par mois : regroupe les requêtes en un ou deux appels ;
+État des accès au 8 décembre 2026 :
+- connecteur Adspirer : **Google Ads branché** (Keyword Planner par `research_keywords`) ; quota
+  d'environ 15 appels par mois : regroupe les requêtes en un ou deux appels. **Search Console n'y
+  est pas branchée** : Adspirer la réserve à sa formule payante « Plus » ;
+- Search Console (propriété `solarcar37.fr`, Domaine) : par le navigateur de l'atelier. Faire
+  exporter « Performances » vers Google Sheets, puis lire la feuille avec le connecteur Google
+  Sheets ; le reste (indexation, plan du site, Signaux Web essentiels, liens) se lit à l'écran ;
 - PageSpeed Insights : l'accès sans clé est souvent saturé ; lance Lighthouse toi-même avec le
   Chromium de la session ;
 - Trends, AnswerThePublic, Ubersuggest, Test des résultats enrichis, Sorank, fiche Google : pas de

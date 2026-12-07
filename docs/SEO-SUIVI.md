@@ -10,19 +10,20 @@ accessible ce jour-là, pas que la valeur est nulle.
 mois en moyenne, relevé du 6 décembre 2026. Google donne le même chiffre à toutes les variantes
 d'une même requête (« vitre teinté », « vitre teintée », « vitres teintees »…) : une ligne = une
 famille, les chiffres ne s'additionnent pas. **Concurrence** : celle des annonces Google Ads, pas la
-difficulté en référencement naturel (Ubersuggest : non mesuré). **Position, clics** : non mesuré
-(Search Console pas encore branchée). **Saison, tendance** (Google Trends) : non mesuré.
+difficulté en référencement naturel (Ubersuggest : non mesuré). **Position, clics** : Search Console, du
+16 novembre au 5 décembre 2026 (relevé du 8 décembre, détail plus bas) ; position moyenne,
+impressions entre parenthèses. **Saison, tendance** (Google Trends) : non mesuré.
 
 ### Achat local (Tours et alentours)
 
 | Requête | Volume / mois | Concurrence | Page cible | Position | Action |
 |---|---|---|---|---|---|
-| vitre teinté tours, vitres teintées tours | 90 et 20 | faible | `/vitres-teintees-tours/` | non mesuré | vérifier dans Search Console que Google choisit bien cette page et non `/vitres-teintees/` |
-| covering tours, covering voiture tours, covering tours 37 | 90, 30 et 10 | faible | `/covering-tours/` | non mesuré | liée depuis toutes les pages depuis le 7 décembre 2026 (elle ne l'était que depuis 5) |
-| detailing tours | 50 | faible | `/detailing-tours/` | non mesuré | liée depuis toutes les pages depuis le 7 décembre 2026 (elle ne l'était que depuis 4) |
-| pose film solaire voiture tours | 10 | — | `/vitres-teintees-tours/` | non mesuré | — |
+| vitre teinté tours, vitres teintées tours | 90 et 20 | faible | `/vitres-teintees-tours/` | 15,1 (69 impr., 2 clics) ; « vitre teintée tours » 6,5 (11) | vérifier dans Search Console que Google choisit bien cette page et non `/vitres-teintees/` |
+| covering tours, covering voiture tours, covering tours 37 | 90, 30 et 10 | faible | `/covering-tours/` | 16,6 (55 impr.) ; « covering voiture tours » 6,1 (9) | liée depuis toutes les pages depuis le 7 décembre 2026 (elle ne l'était que depuis 5) |
+| detailing tours | 50 | faible | `/detailing-tours/` | 9,0 (3 impr.) | liée depuis toutes les pages depuis le 7 décembre 2026 (elle ne l'était que depuis 4) |
+| pose film solaire voiture tours | 10 | — | `/vitres-teintees-tours/` | « pose film solaire tours » 54,0 (27 impr.) | — |
 | rénovation phares tours, polissage voiture tours, traitement céramique tours, ciel étoilé voiture tours | 0 (sous le seuil de mesure) | — | pages des prestations | non mesuré | pas de page « Tours » à créer pour ces prestations |
-| covering voiture, recherché depuis l'Indre-et-Loire | 110 | forte | `/covering-dechromage/` | non mesuré | seule requête pour laquelle l'outil a renvoyé un volume départemental |
+| covering voiture, recherché depuis l'Indre-et-Loire | 110 | forte | `/covering-dechromage/` | « covering voiture » 8,1 (15 impr., tous lieux confondus) | seule requête pour laquelle l'outil a renvoyé un volume départemental |
 
 Ces volumes sont petits : l'essentiel de la demande locale passe par des recherches sans nom de
 ville (« vitre teintée », « covering voiture ») faites depuis la Touraine, où Google affiche la
@@ -304,10 +305,119 @@ modifié sur la fiche.
 
 `/traitement-ceramique/` : relue et validée par l'atelier le 7 décembre 2026.
 
-Par l'atelier : brancher Search Console au
-connecteur ; Bing Webmaster Tools et Crawler Hints ; réglage des robots d'IA dans Cloudflare ;
+Search Console : relevée le 8 décembre 2026 par le navigateur (section plus bas). Le branchement
+dans Adspirer demande leur formule payante « Plus » : non pris.
+
+Par l'atelier : Bing Webmaster Tools et Crawler Hints ; réglage des robots d'IA dans Cloudflare ;
 test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic, Ubersuggest ;
 statistiques de la fiche Google ; décision sur Sorank.
 
-Au prochain relevé : Core Web Vitals des vrais visiteurs (Search Console) ; positions de départ ;
-indexation de `/traitement-ceramique/`.
+Au prochain relevé : voir « Relevé Search Console du 8 décembre 2026 ».
+
+---
+
+## Relevé Search Console du 8 décembre 2026
+
+Propriété `solarcar37.fr` (Domaine), validée. Relevé fait dans Search Console par l'assistant de
+navigation de l'atelier ; rapport « Performances » exporté vers Google Sheets
+(`solarcar37.fr-Performance-on-Search-2026-12-08`, dans le Drive de l'atelier) et lu en entier.
+Recherche Web. Les données commencent le 16 novembre 2026 et vont jusqu'au 5 décembre : 20 jours.
+
+### Vue d'ensemble
+
+| | Clics | Impressions | CTR | Position moyenne |
+|---|---|---|---|---|
+| Total | 149 | 6 769 | 2,2 % | 12,7 |
+| Mobile | 107 | 4 581 | 2,3 % | 11,5 |
+| Ordinateur | 41 | 2 056 | 2,0 % | 14,0 |
+| France | 144 | 6 037 | 2,4 % | 12,8 |
+
+Les impressions montent chaque semaine : 115 par jour le 16 novembre, 247 le 22, 361 le 29,
+562 le 5 décembre. Les clics restent entre 1 et 17 par jour (7 à 9 la dernière semaine).
+
+### D'où viennent les clics
+
+- **Le nom de l'atelier** : « solar car 37 » (22 clics, position 1,2), « solarcar » (11, position
+  1,0), « solar car » (6 clics pour 301 impressions, position 5,0 : la plupart cherchent une
+  voiture solaire).
+- **La fiche Google** : l'adresse `/?utm_source=fiche-google` (le lien « site Web » de la fiche)
+  totalise 39 clics et 895 impressions, position 4,6. Un clic sur quatre vient de la fiche.
+- **L'accueil** : 55 clics, 1 213 impressions.
+- **Les guides et prestations** : `/guides/feux-teintes-legal/` 7 clics (364 impr., position 6,3),
+  `/renovation-phares/` 5 (142 ; 11,9), `/guides/choisir-teinte-vitres/` 4 (410 ; 11,4),
+  `/guides/film-nano-ceramique/` 4 (215 ; 8,0), `/guides/ciel-etoile-voiture/` 3 (1 697 ; 10,0),
+  `/ciel-etoile/` 3 (68 ; 4,5), `/vitres-teintees-blois/` 3 (60 ; 11,5).
+
+Google ne nomme la requête que pour 46 des 149 clics ; le reste est masqué (requêtes rares).
+
+### Positions des requêtes de la carte (hors « achat local », reporté dans la carte)
+
+| Requête | Impressions | Clics | Position | Page vue par Google |
+|---|---|---|---|---|
+| ciel étoilé voiture (et « ciel etoiles voiture », « ciel etoile voiture »…) | 329 + 422 + 85, plus de 1 000 avec les variantes | 0 | 10,3 à 11,1 | `/guides/ciel-etoile-voiture/` (1 697 impr., position 10,0) |
+| loi, réglementation des vitres teintées (« loi vitres teintés », « réglementation vitres teintées », « loi sur les vitres teintés »…) | 16 à 19 par variante | 0 | 16,5 à 37,8 | `/guides/vitres-teintees-loi/` (826 impr., position 14,5, 1 clic) |
+| pourcentage de teinte (« pourcentage teinte vitre », « vitre teinté pourcentage ») | 24 ; 19 | 0 | 17,2 ; 48,3 | `/guides/choisir-teinte-vitres/` (410 impr., position 11,4) |
+| feux teintés et loi (« feux arrière teinté légal france », « teinter feux arrière légal ») | 4 ; 4 | 0 | 7,0 ; 10,8 | `/guides/feux-teintes-legal/` (364 impr., position 6,3) |
+| film nano-céramique (« film nano ceramique », « film nano céramique voiture ») | 22 ; 10 | 0 | 5,7 ; 8,0 | `/guides/film-nano-ceramique/` (215 impr., position 8,0) |
+| vitre teintée, vitres teintées voiture (sans ville) | 16 ; 3 | 0 | 2,9 ; 7,3 | peu d'impressions pour 12 100 recherches par mois : le site n'apparaît qu'aux recherches faites près de Tours |
+| covering voiture ; prix covering voiture | 15 ; 2 (+ 6 pour « covering voiture prix ») | 0 | 8,1 ; 35,0 (46,3) | `/covering-dechromage/` (54 impr., position 27,7) ; `/guides/covering-voiture-prix/` (58 ; 32,4) |
+| rénovation phares (« phares jaunis », « rénovation optique de phare loire ») | 6 ; 67 | 0 | 9,2 ; 35,5 | `/renovation-phares/` (142 ; 11,9), `/guides/phares-jaunis-renovation/` (127 ; 7,9) |
+| detailing voiture (« detailing automobile ») | 22 | 0 | 32,5 | `/detailing-carrosserie/` (56 impr., position 11,4) |
+| déchromage voiture | 2 | 0 | 29,0 | `/dechromage/` (32 impr., position 11,8) |
+| traitement céramique, lustrage voiture, polir voiture | aucune impression relevée | — | non mesuré | `/traitement-ceramique/` a été créée le 7 décembre, après la fin des données |
+
+### Constats
+
+1. **Le ciel étoilé est le premier sujet du site dans Google** : un quart des impressions
+   (1 697 sur 6 769) pour le seul guide, en position 10, à la limite de la première page, et
+   3 clics. Les annonces n'en donnaient aucun volume (carte : « non mesuré »). Le guide ne donne pas
+   de prix : la prestation est « sur devis », la fourchette de `content/pricing.js` n'est pas
+   validée par l'atelier.
+2. **Tours** : « vitre teinté tours » est en position 15 (69 impressions, 2 clics), « covering
+   tours » en 16,6 (55 impressions, 0 clic), « pose film solaire tours » en 54 (27 impressions).
+   La page `/vitres-teintees-tours/` elle-même est en position moyenne 30 (77 impressions) : à
+   vérifier, requête par requête, quelle page Google affiche (non relevé). Le mot « solaire »
+   n'apparaît pas une fois sur cette page.
+3. **Les guides sur la loi sont vus mais peu cliqués** : 826 impressions et 1 clic pour le guide
+   sur la loi des vitres teintées, en deuxième page (position 14,5).
+4. **Indexation saine** : 80 pages indexées. 45 non indexées, toutes pour un motif attendu ou à
+   vérifier : 22 « autre page avec balise canonique correcte », 12 redirections (les anciennes
+   adresses, toutes redirigées : vérifié), 7 introuvables (404, liste non relevée), 3 « noindex »,
+   1 bloquée par `robots.txt` (`/design/`, à confirmer). Aucune page « explorée, non indexée ».
+   Plan du site lu le 3 décembre, 82 pages découvertes. `/traitement-ceramique/` : déjà indexée
+   le 8 décembre, le lendemain de sa mise en ligne.
+5. **Anciennes adresses encore affichées** par Google (`/vitres-teintees` sans barre finale
+   228 impressions, `/renovation-des-optiques-de-phares` 119, `/feux-teintes` 44, `/contact` 44) :
+   toutes redirigent vers la bonne page, Google les remplacera de lui-même.
+6. **Vrais visiteurs, mobile (rapport d'expérience Chrome, mis à jour le 6 décembre)** : 29 adresses
+   « à améliorer », aucune « bonne », aucune « médiocre ». Mesure en cause (LCP, INP ou CLS) : non
+   relevé. Ces données datent d'avant les corrections du 7 décembre (bandeau, emblème, avis) et
+   portent sur 28 jours glissants : le rapport ne peut pas refléter les corrections avant
+   janvier. Ordinateur : pas assez de données.
+7. **Aucune action manuelle, aucun problème de sécurité.**
+8. **Liens** : 30 liens externes venant de 14 sites, surtout des annuaires (infobel.com,
+   infobel.fr, societeinfo.com, infonet.fr, mygarages.fr) ; c'est peu.
+9. **Requêtes sans rapport** : des villes lointaines (Limoges, Caen, Brive, Torcy, Poitiers…) en
+   position 30 à 90, et « panneaux solaires à Vouvray ». Elles tirent la position moyenne vers le
+   bas et ne demandent aucune action (pas de pages pour ces villes).
+
+### Objectifs (point de départ : ce relevé)
+
+| Requête | Départ | Cible au relevé de février 2027 |
+|---|---|---|
+| vitre teinté tours | position 15,1 | première page (10 ou mieux) |
+| covering tours | position 16,6 | première page (10 ou mieux) |
+| ciel étoilé voiture (guide) | position 10,0 ; CTR 0,2 % | position 8 ou mieux ; CTR au-dessus de 1 % |
+| guide sur la loi des vitres teintées | position 14,5 | première page (10 ou mieux) |
+| Signaux Web essentiels, mobile | 29 adresses « à améliorer » | adresses « bonnes » |
+
+Ce sont des cibles, pas des promesses : le site a trois semaines, les positions bougent encore.
+
+### À relever ensuite
+
+Dans Search Console : la mesure en cause dans les Signaux Web essentiels ; la liste des 7 adresses
+introuvables ; pour « vitre teinté tours », « covering tours » et « pose film solaire tours », la
+page que Google affiche ; les requêtes de l'adresse `/?utm_source=fiche-google`.
+
+Décision de l'atelier : valider ou non une fourchette de prix pour le ciel étoilé.
+
