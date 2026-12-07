@@ -337,9 +337,13 @@ export function startFilm(section) {
     }
   }
   // the first scroll (a tab, a link to a chapter, the keyboard: all of them scroll)
+  // (the visitor's own: not the few pixels the promotion band scrolls the page by to make its
+  // room without a jump, marked `band-roll` by src/js/main.js)
   const engaged = new Promise((resolve) => {
-    if (scrollY > 0) return resolve();
+    const band = () => document.documentElement.classList.contains('band-roll');
+    if (scrollY > 0 && !band()) return resolve();
     const go = () => {
+      if (band()) return;
       removeEventListener('scroll', go);
       resolve();
     };

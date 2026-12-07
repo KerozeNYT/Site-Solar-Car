@@ -1,4 +1,4 @@
-// Renders every HTML page, the sitemap, robots.txt and the web manifest into `out`.
+// Renders every HTML page, the sitemap, robots.txt, llms.txt and the web manifest into `out`.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -178,6 +178,45 @@ export async function renderSite(out, assets) {
       .join('\n')}\n</urlset>\n`
   );
   fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /design/\n\nSitemap: ${base}/sitemap.xml\n`);
+  // llms.txt (llmstxt.org, 7 December 2026): the site in one plain page for the AI assistants
+  // that read it — who the workshop is, where, when, and one line per page that matters. Only
+  // what the pages themselves say (names, descriptions, prices of content/pricing.js); no
+  // search engine has said it uses the file: it costs nothing and promises nothing.
+  const biz = site.business;
+  const plain = (t) => String(t || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+  const line = (name, u, text) => `- [${plain(name)}](${base}${u})${text ? `: ${plain(text)}` : ''}`;
+  fs.writeFileSync(
+    path.join(out, 'llms.txt'),
+    [
+      `# ${biz.name}`,
+      '',
+      `> ${plain(site.home.seo.description)}`,
+      '',
+      `${biz.name} est un atelier indépendant situé ${biz.address.street}, ${biz.address.postalCode} ${biz.address.city} (${biz.department}, France), près de Tours. ${biz.hoursText}, sur rendez-vous. Téléphone : ${biz.phone}. E-mail : ${biz.email}.`,
+      '',
+      'Les prix affichés sur le site sont ceux de l’atelier ; une prestation « sur devis » n’a pas de prix public. Les règles de droit citées (vitres teintées, feux) sont celles de la réglementation française.',
+      '',
+      '## Prestations',
+      ...site.services.map((x) => line(x.name, `/${x.slug}/`, x.seo.description)),
+      ...models.map((m) => line(`Vitres teintées ${m.name}`, `/${m.slug}/`, m.seo?.description)),
+      ...landings.map((l) => line(l.local === false ? l.name : `${l.name} près de Tours`, `/${l.slug}/`, l.seo.description)),
+      '',
+      '## Informations pratiques',
+      line('L’atelier : adresse, horaires, itinéraire', '/atelier-vouvray/', site.atelierPage?.seo?.description),
+      ...(booking.bookingRules.api ? [line('Réservation en ligne', '/reservation/', 'vitres teintées et feux teintés, créneaux et prix affichés')] : []),
+      line('Contact et demande de devis', '/contact/'),
+      line('Zones d’intervention', '/zones-intervention/', 'les communes d’Indre-et-Loire d’où viennent nos clients, avec distance et temps de trajet'),
+      ...(realisations.length ? [line('Réalisations', '/realisations/', 'des véhicules passés par l’atelier, en photos')] : []),
+      '',
+      '## Guides',
+      ...guides.map((g) => line(g.title, `/guides/${g.slug}/`, g.seo?.description)),
+      '',
+      '## Optional',
+      line('Mentions légales', '/mentions-legales/'),
+      line('Plan du site (XML)', '/sitemap.xml'),
+      '',
+    ].join('\n')
+  );
   fs.writeFileSync(
     path.join(out, 'site.webmanifest'),
     JSON.stringify(

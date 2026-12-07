@@ -537,7 +537,10 @@ de confirmation) ; la demande, ses messages et ses photos sont effacés, la fich
   réservation (même champ que le parrainage, un seul code par réservation) ; l'acompte de 30 % porte
   sur le prix remisé.
 - **Bandeaux** : une banderole **animée en haut de toutes les pages** du site, juste sous l'en-tête
-  (elle descend comme une pop-up, son texte défile, le titre et le bouton bougent), affichée toute
+  (elle descend de sous l'en-tête avec la page, son texte défile, le titre et le bouton bougent ;
+  depuis le 7 décembre 2026 elle ne fait plus sauter la page : sa place est faite d'un coup, la
+  page remonte ensuite doucement pour la montrer, et sur les pages suivantes de la visite elle est
+  déjà là à l'ouverture), affichée toute
   seule entre ses deux dates ; on peut en programmer plusieurs (si deux se chevauchent, la plus
   récente passe devant). Chacun a un **style** : Classique (noir et or), **Noël** (rouge, or, neige
   qui tombe), **Néon** (coucher de soleil, palmiers, néons : un dessin original, sans image ni logo

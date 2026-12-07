@@ -78,12 +78,18 @@ export function placeLabel(b) {
 }
 
 // ------------------------------------------------------------------------- structured data
-function localBusiness(ctx) {
+/**
+ * The workshop as schema.org data. `AutomotiveBusiness` since 7 December 2026: `AutoBodyShop`
+ * means a body repair shop, which the workshop is not (window tint, covering, detailing, lights).
+ * `brief`: the same business without its catalogue of offers, for the pages of a service, whose
+ * `provider` would otherwise be a bare reference that no search engine follows to another page.
+ */
+function localBusiness(ctx, brief = false) {
   const b = ctx.business;
   const links = placeLinks(b);
   const data = {
     '@context': 'https://schema.org',
-    '@type': 'AutoBodyShop',
+    '@type': 'AutomotiveBusiness',
     '@id': abs(b, '/#entreprise'),
     name: b.name,
     description: ctx.home.seo.description,
@@ -100,12 +106,16 @@ function localBusiness(ctx) {
       ...[...new Set([...(b.nearby || []), ...(ctx.zones || []).filter((z) => z.minutes <= 60).sort((a, c) => a.roadKm - c.roadKm).map((z) => z.town)])].map((n) => ({ '@type': 'City', name: n })),
     ],
     knowsAbout: ctx.services.map((s) => s.name),
-    makesOffer: ctx.services.map((s) => ({
-      '@type': 'Offer',
-      itemOffered: { '@type': 'Service', name: s.name, url: abs(b, `/${s.slug}/`) },
-      ...offerPrice(ctx, s.slug),
-    })),
-    hasOfferCatalog: offerCatalog(ctx),
+    ...(brief
+      ? {}
+      : {
+          makesOffer: ctx.services.map((s) => ({
+            '@type': 'Offer',
+            itemOffered: { '@type': 'Service', name: s.name, url: abs(b, `/${s.slug}/`) },
+            ...offerPrice(ctx, s.slug),
+          })),
+          hasOfferCatalog: offerCatalog(ctx),
+        }),
   };
   if (b.legalName) data.legalName = b.legalName;
   if (b.phone) data.telephone = intlPhone(b.phone);
@@ -223,6 +233,10 @@ const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).re
 // The seasonal look (content/themes.js): data-saison on <html>, set before the first paint from the
 // day in Paris, or ?apercu-theme=<id> (kept for the visit; « aucun » goes back to the dates).
 const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z]+)/.exec(location.search);try{if(q){if(q[1]==='aucun')sessionStorage.removeItem('sc37-theme');else sessionStorage.setItem('sc37-theme',q[1])}id=sessionStorage.getItem('sc37-theme')}catch(e){}if(!id){var t=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());for(var i=0;i<T.length;i++)if(t>=T[i][1]&&t<=T[i][2])id=T[i][0]}for(var j=0;j<T.length;j++)if(T[j][0]===id){d.documentElement.setAttribute('data-saison',id);var m=d.querySelector('meta[name="theme-color"]');if(m)m.content=T[j][3]}})(document,${JSON.stringify(siteThemes.map((t) => [t.id, t.starts, t.ends, t.color]))})</script>`;
+// The promotion band (src/js/main.js, showBand) seen on a previous page is kept in the browser for
+// twelve hours with its height: its room is made here, before the first paint, so that nothing
+// jumps when it is shown again (not once closed, nor past its end, nor on another screen width).
+const bandScript = `<script>(function(d){try{if(/\\/(reservation\\/confirmee|devis)\\//.test(location.pathname)||/[?&]apercu-bandeau=/.test(location.search))return;var k=JSON.parse(localStorage.getItem('sc37-band-kept')),n=Date.now();if(!k||!k.b||!k.h||n-k.t>432e5||k.b.ends<n||k.w!==innerWidth||sessionStorage.getItem('sc37-band')===k.b.id)return;var e=d.documentElement;e.style.setProperty('--band-h',k.h+'px');e.classList.add('has-band')}catch(e){}})(document)</script>`;
 function head(ctx, { title, description, path, image = '/stills/og.jpg', preload = '', noindex = false, extra = '', manifest = '/site.webmanifest', touchIcon = '/apple-touch-icon.png?v=2' }) {
   const b = ctx.business;
   return `<!doctype html>
@@ -256,6 +270,7 @@ ${preload}
 <link rel="stylesheet" href="${ctx.assets.css}">
 <script>(function(d){var c=d.documentElement.classList,n=navigator.connection;c.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(n&&(n.saveData||/2g|3g/.test(n.effectiveType||'')))&&!/[?&]static\\b/.test(location.search))c.add('tour-live')})(document)</script>
 ${themeScript}
+${bandScript}
 <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/design/*"}}]},"eagerness":"moderate"}]}</script>
 ${extra}
 </head>`;
@@ -408,11 +423,11 @@ function footer(ctx) {
     </div>
     <nav aria-label="Prestations">
       <h2 class="site-footer__title">Prestations</h2>
-      <ul>${ctx.services.map((s) => `<li><a href="/${s.slug}/">${esc(s.name)}</a></li>`).join('')}</ul>
+      <ul>${ctx.services.map((s) => `<li><a href="/${s.slug}/">${esc(s.name)}</a></li>`).join('')}${jobPages(ctx).map((l) => `<li><a href="/${esc(l.slug)}/">${esc(l.name)}</a></li>`).join('')}</ul>
     </nav>
     ${ctx.zones?.length ? `<nav aria-label="Zones d’intervention">
       <h2 class="site-footer__title">Zones d’intervention</h2>
-      <ul class="site-footer__zones">${[...ctx.zones].filter((z) => z.minutes <= 60).sort((a, c) => c.population - a.population).slice(0, 10).map((z) => `<li><a href="/${z.slug}/">${esc(z.town)}</a></li>`).join('')}<li><a href="${ctx.zonesPage.path}">Toutes les communes</a></li></ul>
+      <ul class="site-footer__zones">${[...ctx.zones].filter((z) => z.minutes <= 60).sort((a, c) => c.population - a.population).slice(0, 10).map((z) => `<li><a href="/${z.slug}/">${esc(z.town)}</a></li>`).join('')}${toursPages(ctx).map((l) => `<li><a href="/${esc(l.slug)}/">${esc(l.name)} à Tours</a></li>`).join('')}<li><a href="${ctx.zonesPage.path}">Toutes les communes</a></li></ul>
     </nav>` : ''}
     <nav aria-label="Informations">
       <h2 class="site-footer__title">Informations</h2>
@@ -920,6 +935,7 @@ export function homePage(ctx) {
   </section>
 
   ${visitBlock(ctx, { title: `Votre atelier à ${b.address?.city || b.department}, près de Tours` })}
+  ${toursLine(ctx)}
   ${realisationsBlock(ctx)}
   ${partnersBlock(ctx)}
   ${reviewsBlock(ctx)}
@@ -953,6 +969,11 @@ export function homePage(ctx) {
 /** Structured prices, only for grids validated by the business (never the example prices). */
 // ------------------------------------------------------------------------- rich service sections
 /** text with *emphasis* and [internal links](/path/) */
+/** the pages written for Tours (content/landings.js), and the pages of one job of a service (`local: false`) */
+const toursPages = (ctx) => (ctx.landings || []).filter((l) => l.local !== false);
+const jobPages = (ctx) => (ctx.landings || []).filter((l) => l.local === false);
+/** « a, b et c » */
+const frList = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}` : items.join(''));
 const inline = (t = '') => rich(t).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
 const cell = (v) => (v === true ? '<span class="yes" aria-label="oui">✓</span>' : v === false ? '<span class="no" aria-label="non">—</span>' : inline(String(v)));
 
@@ -1156,7 +1177,7 @@ export function servicePage(ctx, s) {
       path: `/${s.slug}/`,
       image: shareImage(hero, s),
       bodyClass: 'page-service',
-      extra: [ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
+      extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
       preload: hero
         ? heroPreload(hero)
         : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`,
@@ -1215,7 +1236,7 @@ export function modelPage(ctx, m) {
       path: `/${m.slug}/`,
       image: `/img/vitres/${m.image.id}-og.jpg${tintPicturesQuery()}`,
       bodyClass: 'page-service',
-      extra: [ld(serviceLd), ld(faqLd(m.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Vitres teintées', path: '/vitres-teintees/' }, { name: m.name, path: `/${m.slug}/` }]))].join('\n'),
+      extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(m.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Vitres teintées', path: '/vitres-teintees/' }, { name: m.name, path: `/${m.slug}/` }]))].join('\n'),
       preload: `<link rel="preload" as="image" href="${img(1600)}" imagesrcset="${img(960)} 960w, ${img(1600)} 1600w" imagesizes="100vw" fetchpriority="high">`,
     },
     body
@@ -1380,7 +1401,7 @@ function coveringServicePage(ctx, s) {
       path: `/${s.slug}/`,
       image: shareImage(hero, s),
       bodyClass: 'page-service page-covering',
-      extra: [ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
+      extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
       preload: hero
         ? heroPreload(hero)
         : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`,
@@ -1788,9 +1809,17 @@ export function realisationsPage(ctx) {
   return page(ctx, { title: p.seo.title, description: p.seo.description, path: '/realisations/', extra: ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Réalisations', path: '/realisations/' }])) }, body);
 }
 
+/** the home page's way to the pages written for Tours: the window tint one and each service's own (content/landings.js) */
+function toursLine(ctx) {
+  const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
+  const links = [tours && `<a href="/${esc(tours.slug)}/">les vitres teintées</a>`, ...toursPages(ctx).map((l) => `<a href="/${esc(l.slug)}/">le ${esc(l.name.toLowerCase())}</a>`)].filter(Boolean);
+  if (!links.length) return '';
+  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Chaque prestation a sa page pour vous : ${frList(links)}, avec le trajet jusqu’à l’atelier.</p></div></section>`;
+}
+
 /** the Tours page of a service (content/landings.js), said on its service page: « Vous venez de Tours ? » */
 function landingLine(ctx, slug) {
-  const l = (ctx.landings || []).find((x) => x.service === slug);
+  const l = toursPages(ctx).find((x) => x.service === slug);
   if (!l) return '';
   return `<section class="section section--gift" aria-label="${esc(l.name)} près de Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ou de son agglomération ? Tout est expliqué sur notre page <a href="/${esc(l.slug)}/">${esc(l.name.toLowerCase())} près de Tours</a> : forfaits, déroulé, trajet jusqu’à l’atelier de Vouvray.</p></div></section>`;
 }
@@ -1810,7 +1839,7 @@ export function landingPage(ctx, l) {
   const serviceLd = {
     '@context': 'https://schema.org',
     '@type': 'Service',
-    name: `${l.name} près de Tours`,
+    name: l.local === false ? l.name : `${l.name} près de Tours`,
     serviceType: s.name,
     description: l.seo.description,
     provider: { '@id': abs(b, '/#entreprise') },
@@ -1818,6 +1847,8 @@ export function landingPage(ctx, l) {
     url: abs(b, `/${l.slug}/`),
     ...(heroP ? { image: abs(b, `${RP}${heroP.id}-1280.webp`) } : {}),
   };
+  // a page for Tours says so in its name; the page of a job keeps its plain name
+  const label = l.local === false ? l.name : `${l.name} près de Tours`;
   const proof = [...(l.proof || []), tours && `À ${kmFr(tours.roadKm)} km de Tours`].filter(Boolean);
   const first = l.sections?.[0];
   const body = `
@@ -1825,7 +1856,7 @@ export function landingPage(ctx, l) {
     <header class="service-hero">
       <div class="service-hero__media">${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
       <div class="container service-hero__copy">
-        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(l.name)} près de Tours</li></ol></nav>
+        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(label)}</li></ol></nav>
         <p class="kicker">${esc(l.kicker)}</p>
         <h1>${rich(l.h1)}</h1>
         <p class="lead">${esc(l.lead)}</p>
@@ -1835,10 +1866,10 @@ export function landingPage(ctx, l) {
       </div>
     </header>
     ${richSections(ctx, { ...l, slug: s.slug })}
-    ${realisationsBlock(ctx, { service: s.slug, title: `${l.name} : nos réalisations` })}
+    ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations` })}
     ${reviewsBlock(ctx)}
     ${giftLine(`Un passionné d’automobile à Tours ?`)}
-    ${faqBlock(l.faq, `${l.name} près de Tours : vos questions`)}
+    ${faqBlock(l.faq, `${label} : vos questions`)}
   </article>
   ${visitBlock(ctx, { title: `${l.name} à ${b.address?.city || b.department}, à quelques minutes de Tours`, id: 'atelier', map: false })}
   ${ctaBand(ctx)}`;
@@ -1850,7 +1881,7 @@ export function landingPage(ctx, l) {
       path: `/${l.slug}/`,
       ...(heroP?.wide ? { image: `${RP}${heroP.id}-wide-1600.jpg`, preload: heroPreload(heroP) } : {}),
       bodyClass: 'page-service',
-      extra: [ld(serviceLd), ld(faqLd(l.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }, { name: `${l.name} près de Tours`, path: `/${l.slug}/` }]))].join('\n'),
+      extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(l.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }, { name: label, path: `/${l.slug}/` }]))].join('\n'),
     },
     body
   );
@@ -2419,7 +2450,7 @@ export function zonePage(ctx, z) {
       : ''
   }
   ${reviewsBlock(ctx)}
-  ${z.town === 'Tours' && (ctx.landings || []).length ? `<section class="section section--gift" aria-label="Autres prestations à Tours"><div class="container container--narrow"><p class="gift-line">Aussi pour les conducteurs de Tours : ${(ctx.landings || []).map((l) => `<a href="/${esc(l.slug)}/">le ${esc(l.name.toLowerCase())}</a>`).join(' et ')}, à l’atelier de ${esc(b.address?.city || '')}.</p></div></section>` : ''}
+  ${z.town === 'Tours' && toursPages(ctx).length ? `<section class="section section--gift" aria-label="Autres prestations à Tours"><div class="container container--narrow"><p class="gift-line">Aussi pour les conducteurs de Tours : ${frList(toursPages(ctx).map((l) => `<a href="/${esc(l.slug)}/">le ${esc(l.name.toLowerCase())}</a>`))}, à l’atelier de ${esc(b.address?.city || '')}.</p></div></section>` : ''}
   ${giftLine(`Un cadeau pour un proche ${esc(from)} ?`)}
   ${faqBlock(faq, `Questions de nos clients ${from}`)}
   <section class="section related" aria-labelledby="zones-near">
@@ -2484,6 +2515,7 @@ export function zonesIndexPage(ctx) {
       }
     </div>
   </section>
+  ${toursPages(ctx).length ? `<section class="section section--gift" aria-label="Autres prestations près de Tours"><div class="container container--narrow"><p class="gift-line">Ces pages parlent des vitres teintées. Pour les autres prestations près de Tours : ${frList(toursPages(ctx).map((l) => `<a href="/${esc(l.slug)}/">le ${esc(l.name.toLowerCase())} à Tours</a>`))}, à l’atelier de ${esc(b.address?.city || '')}.</p></div></section>` : ''}
   ${visitBlock(ctx, { title: 'L’atelier, à Vouvray', id: 'atelier' })}
   ${ctaBand(ctx)}`;
   return page(

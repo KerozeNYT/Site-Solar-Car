@@ -1,5 +1,29 @@
 # Journal des changements
 
+## 7 décembre 2026 — Référencement : les six actions du relevé du 6 décembre
+
+Sur la branche de travail ; pas encore en ligne (décision de l'atelier). Détail et mesures :
+`docs/SEO-SUIVI.md`.
+
+- **Bandeau promotionnel sans saut de page** (CLS mobile de 0,11 à 0 sur les pages témoins, mesuré
+  avec le bandeau de Noël). Sa place est faite d'un coup, le défilement décalé d'autant dans la
+  même image, puis la page remonte pour le montrer ; sur les pages suivantes de la visite, la place
+  est réservée avant le premier affichage (script dans l'en-tête de chaque page, bandeau gardé
+  douze heures dans le navigateur). `src/js/main.js` (`bandRoll`, `showBand`), `src/styles/main.css`,
+  `src/templates/pages.js` (`bandScript`). Le film de l'accueil ignore ce défilement
+  (`src/js/film.js`, classe `band-roll`) : la version nette attend toujours le premier vrai
+  défilement du visiteur.
+- **Pages « Tours » mieux liées** : `/covering-tours/` et `/detailing-tours/` dans le pied de page,
+  sur l'accueil et sur la page des zones.
+- **Données structurées** : `AutomotiveBusiness` à la place de `AutoBodyShop` ; l'entreprise décrite
+  sur les pages de prestations (`localBusiness(ctx, true)`).
+- **Mots des clients** : « vitres fumées », « film anti-chaleur », « phares opaques », « lustrage »,
+  là où ils sont exacts.
+- **Nouvelle page `/traitement-ceramique/`** (`content/landings/traitement-ceramique.js`,
+  `local: false` : listée avec les prestations). Faits déjà présents sur le site uniquement, « sur
+  devis ». À relire par l'atelier.
+- **`llms.txt`** produit au build (`scripts/render.mjs`).
+
 ## 6 décembre 2026 — Logo des e-mails rétabli
 
 - Le logo en tête des e-mails (clients, atelier, notifications) ne s'affichait plus : son adresse

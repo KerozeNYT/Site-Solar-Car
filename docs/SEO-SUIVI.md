@@ -4,7 +4,7 @@ Tenu par le prompt maître (`docs/PROMPT-MASTER-SEO.md`) : la carte des mots-cl�
 à chaque passage. Chaque chiffre porte sa source ; « non mesuré » veut dire que l'outil n'était pas
 accessible ce jour-là, pas que la valeur est nulle.
 
-## Carte des mots-clés (mise à jour : 6 décembre 2026)
+## Carte des mots-clés (mise à jour : 7 décembre 2026)
 
 **Volumes** : Keyword Planner du compte Google Ads de l'atelier, France, français, recherches par
 mois en moyenne, relevé du 6 décembre 2026. Google donne le même chiffre à toutes les variantes
@@ -18,8 +18,8 @@ difficulté en référencement naturel (Ubersuggest : non mesuré). **Position, 
 | Requête | Volume / mois | Concurrence | Page cible | Position | Action |
 |---|---|---|---|---|---|
 | vitre teinté tours, vitres teintées tours | 90 et 20 | faible | `/vitres-teintees-tours/` | non mesuré | vérifier dans Search Console que Google choisit bien cette page et non `/vitres-teintees/` |
-| covering tours, covering voiture tours, covering tours 37 | 90, 30 et 10 | faible | `/covering-tours/` | non mesuré | page peu liée (5 pages du site y mènent) : renforcer le maillage |
-| detailing tours | 50 | faible | `/detailing-tours/` | non mesuré | page peu liée (4 pages y mènent) : renforcer le maillage |
+| covering tours, covering voiture tours, covering tours 37 | 90, 30 et 10 | faible | `/covering-tours/` | non mesuré | liée depuis toutes les pages depuis le 7 décembre 2026 (elle ne l'était que depuis 5) |
+| detailing tours | 50 | faible | `/detailing-tours/` | non mesuré | liée depuis toutes les pages depuis le 7 décembre 2026 (elle ne l'était que depuis 4) |
 | pose film solaire voiture tours | 10 | — | `/vitres-teintees-tours/` | non mesuré | — |
 | rénovation phares tours, polissage voiture tours, traitement céramique tours, ciel étoilé voiture tours | 0 (sous le seuil de mesure) | — | pages des prestations | non mesuré | pas de page « Tours » à créer pour ces prestations |
 | covering voiture, recherché depuis l'Indre-et-Loire | 110 | forte | `/covering-dechromage/` | non mesuré | seule requête pour laquelle l'outil a renvoyé un volume départemental |
@@ -35,9 +35,9 @@ carte. C'est donc la fiche Google qui pèse le plus.
 | covering voiture | 14 800 | forte | `/covering-dechromage/` | — |
 | vitre teintée (et variantes) | 12 100 | moyenne | `/vitres-teintees/` | — |
 | vitres teintées voiture, teinte vitre voiture | 8 100 | forte | `/vitres-teintees/` | — |
-| lustrage voiture (prix, tarif, professionnel) | 2 400 | forte | `/detailing-carrosserie/` | mot presque absent du site (5 pages, aucun titre) : à employer là où il est juste |
+| lustrage voiture (prix, tarif, professionnel) | 2 400 | forte | `/detailing-carrosserie/` | mot employé depuis le 7 décembre 2026 dans la description et la présentation des forfaits (le « lustrage » des clients est le forfait Éclat) |
 | film teinté voiture ; film vitre teinté | 1 900 ; 1 600 | forte | `/vitres-teintees/` | — |
-| traitement céramique auto ; céramique voiture ; traitement céramique voiture ; protection céramique voiture | 1 000 ; 880 ; 590 ; 590 | forte | aucune page dédiée (forfait Signature de `/detailing-carrosserie/`, guide polissage-céramique-cire) | page de prestation à envisager |
+| traitement céramique auto ; céramique voiture ; traitement céramique voiture ; protection céramique voiture | 1 000 ; 880 ; 590 ; 590 | forte | `/traitement-ceramique/` (créée le 7 décembre 2026) | texte à relire par l'atelier ; prix « sur devis » tant qu'aucun tarif n'est validé |
 | detailing voiture | 720 | forte | `/detailing-carrosserie/` | — |
 | déchromage voiture | 260 | moyenne | `/dechromage/` | — |
 | feu teinté ; teinte feux arrière ; film teinté phare homologué | 140 ; 110 ; 140 | forte | `/feux-arriere-teintes/`, `/guides/feux-teintes-legal/` | — |
@@ -54,7 +54,8 @@ carte. C'est donc la fiche Google qui pèse le plus.
 
 Mots que les clients tapent et que le site n'emploie pas ou presque (recherche dans le texte des
 82 pages) : « anti-chaleur » (0 page), « vitre fumée » (0), « phare opaque » (0, le site écrit
-« jaunis ou opaques »), « lustrage » (5 pages), « protection céramique » (1 page).
+« jaunis ou opaques »), « lustrage » (5 pages), « protection céramique » (1 page). Relevé du
+6 décembre ; ces mots ont été ajoutés le 7 décembre là où ils sont exacts (voir plus bas).
 
 ---
 
@@ -119,20 +120,65 @@ point de départ. Objectifs mesurables dès maintenant : CLS mobile sous 0,1 sur
 témoins avec un bandeau actif ; contrôle technique toujours à zéro erreur ; au prochain relevé,
 positions de départ des requêtes « achat local » de la carte.
 
-### Actions proposées (en attente d'accord)
+### Actions réalisées le 7 décembre 2026
 
-Dans le code :
-1. Bandeau promotionnel sans décalage de page.
-2. Liens vers `/covering-tours/` et `/detailing-tours/` depuis le pied de page, l'accueil et la
-   page des zones.
-3. Type d'entreprise `AutomotiveBusiness`, et description de l'entreprise sur les pages de
-   prestations.
-4. Vocabulaire des clients dans les textes existants (lustrage, anti-chaleur, vitres fumées,
-   phares opaques, protection céramique), là où il est exact.
-5. Page de prestation « traitement céramique » (texte et prix à valider par l'atelier).
-6. `llms.txt` produit au build (effet non démontré).
+Accord de l'atelier donné le 7 décembre (« lance les étapes »). Fait sur la branche de travail ;
+**la mise en ligne reste à décider par l'atelier.**
 
-Hors du site (atelier) : brancher Search Console au connecteur ; Bing Webmaster Tools et Crawler
-Hints ; réglage des robots d'IA dans Cloudflare ; test des résultats enrichis sur six adresses ;
-exports Trends, AnswerThePublic, Ubersuggest ; statistiques de la fiche Google ; décision sur
-Sorank.
+1. **Bandeau promotionnel sans décalage de page.** La place du bandeau est faite d'un coup, avec
+   le défilement décalé d'autant dans la même image : à l'écran rien ne bouge ; la page remonte
+   ensuite pour montrer le bandeau. Sur les pages suivantes de la visite, la place est réservée
+   avant le premier affichage (le bandeau est gardé douze heures dans le navigateur). Un premier
+   essai, qui faisait glisser la page puis échangeait le glissement contre la vraie place, était
+   encore compté comme un décalage par Chrome sur les pages à photo d'en-tête : abandonné.
+   Le film de l'accueil ne prend pas ce défilement pour celui du visiteur (la version nette n'est
+   toujours téléchargée qu'au premier vrai défilement, vérifié).
+2. **Liens vers `/covering-tours/` et `/detailing-tours/`** depuis le pied de page de toutes les
+   pages, l'accueil (« Vous venez de Tours ? ») et la page des zones : 90 pages y mènent, contre
+   5 et 4.
+3. **Type d'entreprise `AutomotiveBusiness`** à la place de `AutoBodyShop`, et l'entreprise décrite
+   (nom, adresse, téléphone, horaires, zone) sur les pages de prestations, qui ne faisaient que la
+   citer.
+4. **Vocabulaire des clients**, là où il est exact : « vitres fumées » et « film anti-chaleur »
+   (une question de plus sur `/vitres-teintees/`), « phares opaques » (`/renovation-phares/`),
+   « lustrage » (`/detailing-carrosserie/` : c'est le forfait Éclat).
+5. **Page `/traitement-ceramique/`**, écrite uniquement avec ce que le site disait déjà (forfait
+   Signature céramique, déroulé, limites, entretien, option céramique des phares au prix de
+   `content/pricing.js`). Aucun prix, aucune marque, aucune durée, aucune garantie : rien de cela
+   n'est validé. **À relire par l'atelier**, puisqu'elle décrit son travail. C'est une page de
+   prestation, pas une page « Tours » : « traitement céramique tours » n'a pas de volume mesuré.
+6. **`llms.txt`** produit au build (l'atelier, ses prestations, ses guides, une ligne par page).
+   Aucun moteur n'a dit s'en servir : effet non démontré.
+
+Mesure après, en laboratoire (Lighthouse 13.7, mobile simulé, un passage par page), sur une copie
+locale du site avec le vrai bandeau « Offre de Noël » :
+
+| Page | CLS avant (en ligne, 6 déc.) | CLS après (copie locale, 7 déc.) |
+|---|---|---|
+| Accueil | 0,115 | 0 |
+| `/vitres-teintees/` | 0,113 | 0 |
+| `/vitres-teintees-tours/` | 0,115 | 0 |
+| `/guides/vitres-teintees-loi/` | 0,113 | 0 |
+| `/realisations/mclaren-720s-covering/` | 0,114 | 0 |
+| `/reservation/` | 0,112 | 0 |
+| `/traitement-ceramique/` (nouvelle) | — | 0 |
+
+Sur ordinateur : 0 (0,04 avant). Vérifié aussi hors Lighthouse, sur dix types de pages, mobile et
+ordinateur : première vue, fermeture par la croix, bandeau retiré par l'atelier pendant la visite,
+visiteur déjà plus bas dans la page : 0 partout. SEO et accessibilité : 100 sur les sept pages.
+Les autres chiffres de vitesse (LCP, temps de blocage) ne se comparent pas entre le site en ligne
+et une copie locale : à relever de nouveau sur le site une fois la mise en ligne faite. À
+conditions égales (ancienne et nouvelle version sur la même copie locale, deux passages chacune,
+guide et `/vitres-teintees/`) : CLS de 0,09 – 0,10 à 0, LCP inchangé (3,0 s et 3,1 – 3,2 s dans
+ces conditions), score de 88 – 92 à 90 – 94. Contrôle
+technique (`node scripts/seo-audit.mjs`) : 83 pages au plan du site, zéro erreur.
+
+### Reste à faire
+
+Par l'atelier : relire `/traitement-ceramique/` ; décider de la mise en ligne ; brancher Search
+Console au connecteur ; Bing Webmaster Tools et Crawler Hints ; réglage des robots d'IA dans
+Cloudflare ; test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic,
+Ubersuggest ; statistiques de la fiche Google ; décision sur Sorank.
+
+Au prochain relevé : CLS et vitesse sur le site en ligne ; positions de départ (Search Console) ;
+indexation de `/traitement-ceramique/`.

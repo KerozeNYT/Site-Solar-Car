@@ -30,7 +30,7 @@ tu proposes après la phase 1, à partir de mes positions de départ réelles.
   recul : dis-le quand une donnée est trop jeune pour conclure.
 - **Déjà en place** (à vérifier, pas à refaire) : environ 80 pages dans le plan du site
   (7 prestations, pages de communes « vitres teintées <ville> », guides, réalisations), titre,
-  description et H1 uniques, données structurées (`AutoBodyShop` avec catalogue de prix, `Service`,
+  description et H1 uniques, données structurées (`AutomotiveBusiness` avec catalogue de prix, `Service`,
   `FAQPage`, `BreadcrumbList`, `WebSite`, `Article` sur les guides, `CreativeWork` sur les
   réalisations), redirections 301, Search Console validée, fiche Google alimentée d'une photo par
   semaine par un robot.
@@ -160,9 +160,9 @@ génériques.
 **8. Test des résultats enrichis** (search.google.com/test/rich-results) et validator.schema.org :
 une adresse par gabarit. Attendu : établissement local et fil d'Ariane valides, zéro erreur. Les
 FAQ restent utiles aux moteurs et aux IA même si Google ne les affiche plus en résultat enrichi
-pour les sites commerciaux. À évaluer et à me proposer : le type d'entreprise déclaré
-(`AutoBodyShop` désigne une carrosserie : est-ce le plus juste ?) et la description de l'entreprise
-sur les pages de prestations. Le film d'accueil est un décor, pas une vidéo à regarder : pas de
+pour les sites commerciaux. Le type d'entreprise déclaré est `AutomotiveBusiness` depuis le
+7 décembre 2026 (`AutoBodyShop` désignait une carrosserie) et l'entreprise est décrite sur les
+pages de prestations : à vérifier, pas à refaire. Le film d'accueil est un décor, pas une vidéo à regarder : pas de
 `VideoObject`. Étoiles : règle 2.
 
 ### D. Nettoyer toutes les pages
@@ -214,8 +214,8 @@ Ce qui fait citer, à vérifier puis à travailler :
 - **une identité claire** : qui, où, depuis quand, SIRET, marques posées, réalisations datées ;
 - **être cité ailleurs** : avis Google, annuaires, sites des marques, presse et clubs locaux. Les
   IA reprennent ce que d'autres sites disent de l'atelier ;
-- `llms.txt` : absent du site. Peu coûteux à produire au build, effet non démontré : propose-le
-  sans le survendre.
+- `llms.txt` : produit au build depuis le 7 décembre 2026 (`scripts/render.mjs`). Effet non
+  démontré : vérifie seulement qu'il est à jour, sans le survendre.
 
 ---
 

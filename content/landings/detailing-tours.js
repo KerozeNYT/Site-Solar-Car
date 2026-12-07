@@ -5,7 +5,8 @@
  */
 /**
  * Local page « detailing Tours » (/detailing-tours/): also aimed at « polissage Tours »,
- * « traitement céramique Tours », « lavage esthétique Tours ».
+ * « lavage esthétique Tours ». « Traitement céramique » has its own page since 7 December 2026
+ * (content/landings/traitement-ceramique.js), linked from here.
  *
  * Facts from content/sections/detailing-carrosserie.js (forfaits, steps, care, limits of
  * polishing), content/pricing.js (`detailing`: no validated price, everything « sur devis »),
@@ -156,7 +157,7 @@ export const landing = {
         'Le *traitement céramique* se pose au-dessus. Il ne corrige rien : il fige l’état de la peinture sous une couche qui résiste mieux aux salissures et simplifie les lavages. Sur un vernis voilé, les micro-rayures resteraient visibles dessous, d’où la correction qui ouvre le forfait Signature. Sur une peinture neuve ou impeccable, en revanche, la céramique peut se poser sans polissage, si l’examen le confirme.',
         'Deux limites à connaître. Sur une voiture récente, le vernis ne mesure souvent que quelques dizaines de microns : une rayure qui accroche l’ongle sera atténuée plus qu’effacée. Et ni l’un ni l’autre n’arrête un gravillon : seul un film de protection de peinture (PPF) est conçu pour les impacts.',
       ],
-      note: 'Pour aller plus loin : notre guide [polissage, céramique ou cire](/guides/polissage-ceramique-cire/).',
+      note: 'Pour aller plus loin : la page [traitement céramique](/traitement-ceramique/) et notre guide [polissage, céramique ou cire](/guides/polissage-ceramique-cire/).',
     },
     {
       type: 'blocks',

@@ -6059,10 +6059,11 @@ button.cal__day.is-on {
    message scrolling. The page makes room for it (main goes down by its height, --band-h, set by
    src/js/main.js) and it scrolls away with the page, under the header: it never hides a title, nor
    the sticky blocks. Looks: classique (black and gold), noel (red, falling snow), neon (sunset,
-   original palm trees: no game's images or logo). */
-#contenu {
-  transition: padding-top 0.7s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
+   original palm trees: no game's images or logo).
+   Nothing may jump (layout shift, 7 December 2026): the room is real padding; it comes and goes
+   with the scroll offset moved by as much in the same frame, the page then scrolling to show the
+   band (src/js/main.js), and the band already seen during the visit has its room before the
+   first paint (script in the head of every page). */
 .has-band #contenu {
   padding-top: var(--band-h, 0px);
 }
@@ -6097,6 +6098,11 @@ button.cal__day.is-on {
 .promo-band.is-in {
   visibility: visible;
   animation: band-drop 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.25) both, band-shift 9s linear 0.9s infinite;
+}
+/* it is simply there: the page scrolls to show it, or its room was kept from a previous page */
+.promo-band.is-kept.is-in {
+  transform: none;
+  animation: band-shift 9s linear infinite;
 }
 .promo-band.is-out {
   animation: band-up 0.45s ease-in both;
@@ -6369,10 +6375,8 @@ button.cal__day.is-on {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #contenu {
-    transition: none;
-  }
-  .promo-band.is-in {
+  .promo-band.is-in,
+  .promo-band.is-kept.is-in {
     animation: none;
     transform: none;
   }

@@ -359,6 +359,12 @@ export const services = [
         a: `Techniquement oui (film athermique ${P.windshield('athermique')}, film irisé ${P.windshield('irise')}), mais le pare-brise doit laisser passer au moins ${G.frontMin} % de la lumière, film compris. Un film annoncé à 70 % posé sur un pare-brise d’origine donne en général moins que ce seuil : la conformité dépend du film et du vitrage, et ne peut pas être promise sans mesure. Un film plus foncé n’est pas autorisé sur route. Le film irisé (effet caméléon bleu-violet, jaune doré ou rouge) réduit lui aussi la transmission : sa référence et sa transmission figurent sur le devis.`,
       },
       {
+        // the words customers type (Keyword Planner, 6 December 2026): answered once, with facts
+        // already on this page (film on the inner face, nano-ceramic only, infrared)
+        q: 'Vitres teintées, vitres fumées, film anti-chaleur : est-ce la même chose ?',
+        a: 'Oui : ces trois expressions désignent un film solaire posé sur la face intérieure de la vitre. « Vitres fumées » se dit plutôt d’une teinte sombre, choisie pour l’intimité à l’arrière. « Film anti-chaleur » insiste sur le confort : le film nano-céramique que nous posons agit sur l’infrarouge, la part du rayonnement solaire qui chauffe l’habitacle, et même une teinte claire apporte du confort.',
+      },
+      {
         q: 'Puis-je baisser mes vitres juste après la pose ?',
         a: 'Il faut laisser le film sécher quelques jours avant de manœuvrer les vitres. Nous vous donnons le délai exact selon le film et la saison.',
       },
@@ -427,7 +433,7 @@ export const services = [
     seo: {
       title: 'Detailing et céramique à Vouvray (Tours) | SOLAR CAR 37',
       description:
-        'Detailing à Vouvray, près de Tours : lavage, décontamination, polissage anti micro-rayures et hologrammes, protection céramique. Forfaits sur devis.',
+        'Detailing à Vouvray, près de Tours : décontamination, lustrage et polissage anti micro-rayures et hologrammes, protection céramique. Forfaits sur devis.',
     },
     h1: 'Detailing et *correction de peinture*',
     intro:
@@ -580,7 +586,7 @@ export const services = [
     heroPhoto: 'volvo-xc90-phares-avant-apres',
     still: 'headlights',
     name: 'Rénovation de phares',
-    short: 'Phares jaunis ou ternes : ponçage, polissage et protection anti-UV.',
+    short: 'Phares jaunis, ternes ou opaques : ponçage, polissage et protection anti-UV.',
     seo: {
       title: `Rénovation de phares à Vouvray (Tours) : ${P.headlights} | SOLAR CAR 37`,
       description:

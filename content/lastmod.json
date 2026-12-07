@@ -1,7 +1,7 @@
 {
  "/": {
-  "hash": "bf0839f3f16ddabb",
-  "date": "2026-12-06"
+  "hash": "9631941612ca04e2",
+  "date": "2026-12-07"
  },
  "/404.html": {
   "hash": "faae89d5f8097654",
@@ -12,8 +12,8 @@
   "date": "2026-11-26"
  },
  "/carte-cadeau/": {
-  "hash": "ee7f4d75a8fae6fc",
-  "date": "2026-12-06"
+  "hash": "dd41c30c45665f4e",
+  "date": "2026-12-07"
  },
  "/carte-cadeau/merci/": {
   "hash": "9862bce2bf12ceca",
@@ -60,12 +60,12 @@
   "date": "2026-11-18"
  },
  "/detailing-carrosserie/": {
-  "hash": "2c10eb1a4f38b214",
-  "date": "2026-12-01"
+  "hash": "77debc6988ee2062",
+  "date": "2026-12-07"
  },
  "/detailing-tours/": {
-  "hash": "174d1897861f87c5",
-  "date": "2026-12-05"
+  "hash": "16cb1c280eb7f6c9",
+  "date": "2026-12-07"
  },
  "/devis/": {
   "hash": "e65ca12134e9b728",
@@ -116,8 +116,8 @@
   "date": "2026-12-01"
  },
  "/guides/polissage-ceramique-cire/": {
-  "hash": "cdf32b321339ff00",
-  "date": "2026-12-01"
+  "hash": "a79596f2f24d3a67",
+  "date": "2026-12-07"
  },
  "/guides/prix-vitres-teintees-tours/": {
   "hash": "c75297b3c1c7e187",
@@ -228,8 +228,8 @@
   "date": "2026-12-02"
  },
  "/renovation-phares/": {
-  "hash": "eba4ae582a845a4e",
-  "date": "2026-12-01"
+  "hash": "8d3497131acbf3ea",
+  "date": "2026-12-07"
  },
  "/reservation/": {
   "hash": "44eed7de117938ab",
@@ -238,6 +238,10 @@
  "/reservation/confirmee/": {
   "hash": "84c09403b4909125",
   "date": "2026-11-19"
+ },
+ "/traitement-ceramique/": {
+  "hash": "7a6296f329cbf7ab",
+  "date": "2026-12-07"
  },
  "/vitres-teintees-amboise/": {
   "hash": "ac1b3ff4b86e7d02",
@@ -345,7 +349,7 @@
  },
  "/vitres-teintees-tours/": {
   "hash": "6adf06c3cb3e0089",
-  "date": "2026-12-05"
+  "date": "2026-12-07"
  },
  "/vitres-teintees-veigne/": {
   "hash": "3df162d749c0843a",
@@ -360,11 +364,11 @@
   "date": "2026-12-05"
  },
  "/vitres-teintees/": {
-  "hash": "a827a8ac07275caa",
-  "date": "2026-12-01"
+  "hash": "8cddd2beab99d357",
+  "date": "2026-12-07"
  },
  "/zones-intervention/": {
-  "hash": "66e399f8fa722a98",
-  "date": "2026-11-26"
+  "hash": "1f1f59087e67cd9d",
+  "date": "2026-12-07"
  }
 }
