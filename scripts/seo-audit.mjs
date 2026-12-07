@@ -47,7 +47,9 @@ export function readPage(html) {
     src: attr(m[0], 'src'),
     alt: attr(m[0], 'alt'),
     lazy: attr(m[0], 'loading') === 'lazy',
-    sized: attr(m[0], 'width') != null && attr(m[0], 'height') != null,
+    // the two photos of a before / after slider fill a frame whose ratio the style sheet fixes
+    // (.ba__frame, 4 / 3): they cannot move the page, with or without attributes
+    sized: (attr(m[0], 'width') != null && attr(m[0], 'height') != null) || /\bba__img\b/.test(attr(m[0], 'class') || ''),
   }));
   const links = [...html.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)]
     .map((m) => ({ href: unesc(attr(m[0], 'href')), text: strip(m[1]) || attr(m[0], 'aria-label') || '', inMain: false, raw: m[0] }))
