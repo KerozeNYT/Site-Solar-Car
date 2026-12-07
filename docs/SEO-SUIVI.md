@@ -302,7 +302,9 @@ modifié sur la fiche.
 
 ### Reste à faire
 
-Par l'atelier : relire `/traitement-ceramique/` (elle est en ligne) ; brancher Search Console au
+`/traitement-ceramique/` : relue et validée par l'atelier le 7 décembre 2026.
+
+Par l'atelier : brancher Search Console au
 connecteur ; Bing Webmaster Tools et Crawler Hints ; réglage des robots d'IA dans Cloudflare ;
 test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic, Ubersuggest ;
 statistiques de la fiche Google ; décision sur Sorank.
