@@ -643,16 +643,10 @@ function instagramBlock(ctx) {
 </section>`;
 }
 
-/** the workshop's crest in the backdrop: the official emblem stacked into a thin gold coin that
- * turns slowly, a light sweeping its face, a few sparks (CSS only, src/styles/main.css "crest") */
-// the emblem turning in the backdrop: built by src/js/ambient.js once the page has loaded (it
-// shows only then), from these files; nothing of it is downloaded before
-const CREST = '<div class="crest-wrap" data-crest data-src="/img/brand/embleme-256.webp" data-srcset="/img/brand/embleme-256.webp 256w, /img/brand/embleme-512.webp 512w" data-emblem="/img/brand/embleme-512.webp"></div>';
-
 function page(ctx, opts, body) {
   return `${head(ctx, opts)}
 <body class="${opts.bodyClass || ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}>
-<div class="ambient" data-ambient aria-hidden="true"><div class="ambient__haze" data-haze></div><div class="ambient__sweep"></div>${CREST}</div>
+<div class="ambient" data-ambient aria-hidden="true"><div class="ambient__haze" data-haze></div><div class="ambient__sweep"></div></div>
 ${header(ctx, opts.path)}
 <main id="contenu">
 ${body}
