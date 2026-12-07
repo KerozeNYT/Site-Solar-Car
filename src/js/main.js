@@ -635,14 +635,19 @@ const bandRoll = (() => {
       to(Math.max(0, y + (on ? h : -h)));
       requestAnimationFrame(() => requestAnimationFrame(() => (html.style.overflowAnchor = '')));
     },
-    /** the page scrolled to `y`; the visitor's own wheel, finger or key takes over at once */
+    /**
+     * The page scrolled to `y`; the visitor's own wheel, finger or key takes over at once.
+     * The first frame is left alone and the clock starts with it: that frame is the one showing
+     * what `swap` has just laid out, and Chrome counts the whole room as a layout shift as soon as
+     * a scroll of ours lands in it too (seen by Lighthouse on a busy main thread, 0.12 on a phone).
+     */
     glide(y, ms = 650) {
       return new Promise((done) => {
         stop();
-        const from = scrollY;
-        const t0 = performance.now();
         const TAKE = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
         let raf = 0;
+        let from = 0;
+        let t0 = 0;
         const end = () => {
           stop = () => {};
           cancelAnimationFrame(raf);
@@ -657,7 +662,13 @@ const bandRoll = (() => {
         };
         stop = end;
         for (const ev of TAKE) addEventListener(ev, end, { passive: true });
-        raf = requestAnimationFrame(step);
+        mark();
+        raf = requestAnimationFrame((t) => {
+          mark();
+          from = scrollY;
+          t0 = t;
+          raf = requestAnimationFrame(step);
+        });
       });
     },
   };
@@ -730,7 +741,10 @@ function showBand(b, preview) {
     if (still) {
       bandRoll.to(h);
       requestAnimationFrame(() => requestAnimationFrame(done));
-    } else bandRoll.glide(h).then(done);
+    } else {
+      // its room goes in a frame of its own, after the one that ends the glide (see `glide`)
+      bandRoll.glide(h).then(() => requestAnimationFrame(done));
+    }
   }
   el.querySelector('button').addEventListener('click', () => {
     hide();
