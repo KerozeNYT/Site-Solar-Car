@@ -21,6 +21,10 @@ Relevé et mesures : `docs/SEO-SUIVI.md` (« Relevé Search Console du 8 décemb
   (le `robots.txt` reste celui du site) ; les robots d'IA étaient déjà autorisés. **Dans Bing
   Webmaster Tools** : site ajouté par import depuis Search Console, plan du site envoyé. Détail
   dans `docs/SEO-SUIVI.md` (« Actions du 8 décembre 2026 »).
+- **Réalisation BMW or chromé** : lien dans le texte vers `/covering-tours/`
+  (`content/realisations-texts/bmw-or-chrome.js`). Google affichait cette réalisation sur
+  « covering tours » à la place de la page écrite pour la ville (`docs/SEO-SUIVI.md`, « Relevé des
+  résultats Google et de la fiche »).
 
 ## 7 décembre 2026 — Vitesse : emblème du décor retiré, avis Google sans la bibliothèque Maps
 

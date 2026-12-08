@@ -311,8 +311,11 @@ dans Adspirer demande leur formule payante « Plus » : non pris.
 Cloudflare (Crawler Hints, robots d'IA) et Bing Webmaster Tools : faits le 8 décembre 2026
 (« Actions du 8 décembre 2026 », plus bas).
 
+Statistiques de la fiche Google et concurrents de la carte : relevés le 8 décembre 2026 (« Relevé
+des résultats Google et de la fiche », en fin de document).
+
 Par l'atelier : test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic,
-Ubersuggest ; statistiques de la fiche Google ; décision sur Sorank.
+Ubersuggest ; décision sur Sorank ; décisions listées à la fin du relevé des résultats Google.
 
 Au prochain relevé : voir « Relevé Search Console du 8 décembre 2026 ».
 
@@ -534,3 +537,97 @@ l'INP mobile (le rapport porte sur 28 jours glissants : les corrections des 7 et
 pèseront pleinement qu'à partir du 5 janvier) ; les premières impressions de
 `/traitement-ceramique/` ; dans Bing Webmaster Tools, l'état du plan du site, le nombre de pages
 indexées et les premières requêtes.
+
+---
+
+## Relevé des résultats Google et de la fiche (8 décembre 2026)
+
+Relevé par l'assistant de navigation de l'atelier, en lecture seule. **Limite** : l'extension ne
+peut pas ouvrir de fenêtre privée ; les recherches ont été faites dans un onglet connecté au compte
+de l'atelier, et Google l'indique (« Les résultats sont personnalisés »). Un client ne voit pas
+exactement la même chose : pour la place du site, la mesure de référence reste Search Console
+(accueil en position 7,6 sur « vitre teinté tours » et 7,1 sur « covering tours »). Lieu retenu par
+Google : Saint-Cyr-sur-Loire (adresse IP).
+
+### La carte et les résultats, recherche par recherche
+
+| Recherche | Ateliers de la carte, dans l'ordre (note, avis) | La fiche | Le site (page affichée) |
+|---|---|---|---|
+| vitre teintée tours | Sun Glass Auto Tours (4,8 ; 92) · **Solar Car Tours (37)** (5,0 ; 304) · AM Custom Car – Detailing (4,9 ; 138) | 2e | 1er (accueil), puis 6e (`/vitres-teintees-tours/`) |
+| covering tours | pas de carte ; un aperçu IA cite l'atelier en 3e ; panneau d'AM Custom Car à droite | — | 3e (`/realisations/bmw-or-chrome-covering/`), derrière L'Atelier du Detailing 37 (`/services/covering`) et AM Custom Car |
+| detailing tours | NETTOYAGE AUTO DETAILING CHAMBRAY (4,9 ; 110) · Auto Detailing 37 (4,4 ; 22) · Best Auto Service (4,7 ; 76) | **absente**, y compris du second bloc d'ateliers | 2e (`/detailing-carrosserie/`), derrière L'Atelier du Detailing 37 |
+| vitre teintée | **Solar Car Tours (37)** · AM Custom Car – Detailing · Sun Glass Auto Tours | 1re | absent de la première page (sites nationaux : Variance Auto, Mon film teinté, Glastint, France Pare-Brise, XPEL) |
+| covering voiture | AM Custom Car – Detailing · **Solar Car Tours (37)** · L'ATELIER DU DÉTAILING 37 (5,0 ; 66) | 2e | absent de la première page (Covering.fr, Variance Auto, Elite Covering, Fleasting, 3M) |
+
+### La fiche Google : performances
+
+Seule période proposée : juillet à décembre 2026 (décembre partiel).
+
+| Indicateur | Chiffre |
+|---|---|
+| Interactions | 994 |
+| Appels | 174 |
+| Demandes d'itinéraire | 366 |
+| Clics vers le site | 425 |
+| Chat et réservations (onglets non ouverts) | 29 |
+| Personnes ayant vu la fiche | 3 445 : recherche Google sur mobile 2 581 (75 %), sur ordinateur 449 (13 %) ; Google Maps sur mobile 308 (9 %), sur ordinateur 107 (3 %) |
+
+628 recherches ont affiché la fiche. Les dix premières : « covering voiture » 120, « vitre teinté »
+106, « covering » 98, « vitre teinté tours » 76, « vitre teinté voiture » 70, « solar » 65, le nom et
+l'adresse de la fiche 41, « solar car » 18, « film solaire voiture » 17, « film teinté voiture » 17.
+Les 51 suivantes sont à « moins de 15 » chacune : variantes de vitres teintées et de film solaire
+(« film solaire anti chaleur », « pose de film solaire voiture », « teinter vitre voiture »),
+communes (Tours, Joué-lès-Tours, Chambray-lès-Tours, Amboise), « covering voiture 37 »,
+« installateur ppf tours 37 », et des films pour vitrages sans mention de voiture (« film pour
+vitre », « film teinté fenêtre », « films pour vitrage », « film vitrage tours »).
+
+### Constats
+
+1. **Sur la carte, l'atelier est 1er ou 2e pour les vitres teintées et le covering.** Il a trois
+   fois plus d'avis que le deuxième de la liste (304 contre 138, 92 et 66) et la meilleure note.
+   Devant lui sur « vitre teintée tours » : un atelier installé à Tours même.
+2. **Le covering pèse autant que les vitres teintées sur la fiche** : « covering voiture » et
+   « covering » totalisent 218 affichages, les trois premières recherches de vitres teintées 252.
+3. **Le detailing est le trou** : aucune recherche de detailing parmi les 61 qui affichent la
+   fiche, et la fiche est absente de la carte sur « detailing tours ». Les catégories et les
+   services réellement enregistrés sur la fiche ne sont pas connus (non relevé) : à lire avant
+   toute modification.
+4. **Le site est dans les trois premiers sur les trois recherches « Tours »** dans ce relevé
+   personnalisé, mais Google n'affiche jamais la page écrite pour la ville : l'accueil, une
+   réalisation, la page de la prestation. Les liens vers `/covering-tours/` et `/detailing-tours/`
+   datent du 7 décembre : à juger en janvier.
+5. **Sans nom de ville, le site est absent de la première page** (« vitre teintée », « covering
+   voiture ») : ce sont des sites nationaux. C'est la fiche qui répond à ces recherches.
+6. **Vocabulaire** : les mots de ces recherches sont employés sur le site (« film solaire »,
+   « film teinté », « face intérieure », « anti-chaleur », pages de Joué-lès-Tours,
+   Chambray-lès-Tours et Amboise). Le PPF n'est proposé que teinté, sur les feux ; les films pour
+   vitrages de bâtiment ne figurent pas sur le site (l'atelier en pose-t-il ? non renseigné).
+
+### Anomalies hors du site
+
+- **Nom de la fiche** : Google affiche « Solar Car Tours (37) ». Le site, les mentions légales et la
+  règle 4 du prompt maître disent « SOLAR CAR 37 ». Décision de l'atelier ; rien n'a été modifié.
+- **Google Ads** : la campagne est marquée « non éligible » (solde à réapprovisionner, validation
+  d'annonceur demandée) ; l'annonce n'est pas diffusée. Décision de l'atelier (dépense).
+- **PagesJaunes** : l'atelier est placé à Vernou-sur-Brenne, en catégorie « Coursiers ».
+- **MyGarages** : l'atelier est présenté comme un garage de révision et de vidange.
+- **Pappers** : une société « SOLAR CAR » (SIREN 998 956 106) est indiquée inactive depuis le
+  14 août 2026. Ce n'est pas le SIREN de l'atelier (890 162 761, mentions légales) : lien avec
+  l'atelier non vérifié.
+
+### Action sur le site
+
+- `/realisations/bmw-or-chrome-covering/` (la page que Google a affichée sur « covering tours »)
+  renvoie désormais, dans son texte, vers `/covering-tours/`, comme les réalisations de l'Audi A6
+  Allroad et de la BMW M2 (`content/realisations-texts/bmw-or-chrome.js`).
+- Aucun titre ni aucune page n'a été modifié : l'accueil est la page que Google affiche sur
+  « vitre teintée tours » et « covering tours », et rien dans ce relevé ne montre un défaut du site.
+
+### À faire ensuite
+
+1. Lire la fiche Google (catégories, services, description, dernière photo, avis sans réponse),
+   puis proposer à l'atelier les ajouts pour le detailing.
+2. Lire les fiches PagesJaunes et MyGarages et le code d'activité (APE) de l'entreprise dans
+   l'Annuaire des entreprises, puis corriger les annuaires.
+3. Décisions de l'atelier : nom de la fiche ; campagne Google Ads ; films pour vitrages de bâtiment.
+
