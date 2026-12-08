@@ -1,6 +1,6 @@
 {
  "/": {
-  "hash": "d0a0986b4d48814e",
+  "hash": "068141758422bab8",
   "date": "2026-12-08"
  },
  "/404.html": {
@@ -8,8 +8,8 @@
   "date": "2026-10-13"
  },
  "/atelier-vouvray/": {
-  "hash": "fbe0c51e6e247d0d",
-  "date": "2026-11-26"
+  "hash": "541aedccf11b46d8",
+  "date": "2026-12-08"
  },
  "/carte-cadeau/": {
   "hash": "ae2400f3db3b902a",
@@ -24,7 +24,7 @@
   "date": "2026-12-08"
  },
  "/ciel-etoile/": {
-  "hash": "3e10b52ab7004bef",
+  "hash": "c3ad349ff80759c5",
   "date": "2026-12-08"
  },
  "/conditions-reservation/": {
@@ -32,24 +32,24 @@
   "date": "2026-11-23"
  },
  "/contact/": {
-  "hash": "4cbd71274f8d37aa",
-  "date": "2026-11-26"
+  "hash": "ee0f65831ba6e8b0",
+  "date": "2026-12-08"
  },
  "/contact/merci/": {
   "hash": "2f49fcb7239e0a4a",
   "date": "2026-10-13"
  },
  "/covering-dechromage/": {
-  "hash": "82f487f07342c549",
-  "date": "2026-12-01"
+  "hash": "4acb362631b43cc0",
+  "date": "2026-12-08"
  },
  "/covering-tours/": {
-  "hash": "f1b1033946f4635c",
-  "date": "2026-12-05"
+  "hash": "f27abd49d83ecbc5",
+  "date": "2026-12-08"
  },
  "/dechromage/": {
-  "hash": "9edaaeb0a0c6238e",
-  "date": "2026-12-01"
+  "hash": "be75b14cc39700d9",
+  "date": "2026-12-08"
  },
  "/design/style-tile/": {
   "hash": "54dab516c9786ec9",
@@ -60,20 +60,20 @@
   "date": "2026-11-18"
  },
  "/detailing-carrosserie/": {
-  "hash": "77debc6988ee2062",
-  "date": "2026-12-07"
+  "hash": "ff182955a16081c3",
+  "date": "2026-12-08"
  },
  "/detailing-tours/": {
-  "hash": "16cb1c280eb7f6c9",
-  "date": "2026-12-07"
+  "hash": "f3009c9a8d6542da",
+  "date": "2026-12-08"
  },
  "/devis/": {
   "hash": "e65ca12134e9b728",
   "date": "2026-12-01"
  },
  "/feux-arriere-teintes/": {
-  "hash": "62bfc9d044b2e051",
-  "date": "2026-12-01"
+  "hash": "109f6d5cb32ac35a",
+  "date": "2026-12-08"
  },
  "/guides/": {
   "hash": "dcce8c64e1b0b051",
@@ -228,8 +228,8 @@
   "date": "2026-12-02"
  },
  "/renovation-phares/": {
-  "hash": "8d3497131acbf3ea",
-  "date": "2026-12-07"
+  "hash": "0b70921ee5bb9455",
+  "date": "2026-12-08"
  },
  "/reservation/": {
   "hash": "44eed7de117938ab",
@@ -240,8 +240,8 @@
   "date": "2026-11-19"
  },
  "/traitement-ceramique/": {
-  "hash": "7a6296f329cbf7ab",
-  "date": "2026-12-07"
+  "hash": "9859fb3748118f36",
+  "date": "2026-12-08"
  },
  "/vitres-teintees-amboise/": {
   "hash": "73884d2a58841ac0",
@@ -344,8 +344,8 @@
   "date": "2026-12-08"
  },
  "/vitres-teintees-tesla-model-3/": {
-  "hash": "73f7807fec91a748",
-  "date": "2026-12-01"
+  "hash": "0a7d6416d3a135fb",
+  "date": "2026-12-08"
  },
  "/vitres-teintees-tours/": {
   "hash": "f9a0ad90295e9328",
@@ -364,11 +364,11 @@
   "date": "2026-12-08"
  },
  "/vitres-teintees/": {
-  "hash": "8cddd2beab99d357",
-  "date": "2026-12-07"
+  "hash": "3d0cf1f9154da959",
+  "date": "2026-12-08"
  },
  "/zones-intervention/": {
-  "hash": "1f1f59087e67cd9d",
-  "date": "2026-12-07"
+  "hash": "c8cca7db4957b75a",
+  "date": "2026-12-08"
  }
 }

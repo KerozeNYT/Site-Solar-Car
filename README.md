@@ -20,6 +20,7 @@ npm run preview    # sert dist/ sur http://localhost:4173
 | Fichier | Contenu |
 |---|---|
 | `content/site.js` | Coordonnées, textes, SEO, FAQ, pages prestations (champs `null` = à compléter, non affichés) |
+| `content/site.js`, `closures` | Fermetures exceptionnelles (congés, jours fériés), aux mêmes dates que la fiche Google : la prochaine s'affiche sous les horaires (pied de page, contact, bloc « L'atelier ») de 30 jours avant (`closureNoticeDays`) jusqu'à son dernier jour, puis disparaît seule. Le choix se fait dans le navigateur du visiteur (`src/js/closures.js`), sans reconstruire le site ; les dates sont aussi dans les données structurées (`specialOpeningHoursSpecification`) |
 | `content/pricing.js` | Tarifs des simulateurs (`validated: false` = tarifs d’exemple, signalés comme tels) |
 | `content/flight.js` | Vol de la caméra : images clés, temps forts du scroll (`beats`), effets |
 | `content/car.js` | Voiture du studio (visite 3D, feux, phares, ciel étoilé, detailing) et correspondance de ses pièces |

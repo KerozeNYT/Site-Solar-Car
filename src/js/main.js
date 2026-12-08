@@ -2,9 +2,15 @@
 import { startAmbient } from './ambient.js';
 import { startSnow } from './snow.js';
 import { deadlineText, runCountdown } from './countdown.js';
+import { startClosures } from './closures.js';
 
 const html = document.documentElement;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------------------------------------------------------------- exceptional closures
+// the next one, written under the opening hours (first: the line it adds is there before the
+// rest of this file touches the page)
+startClosures();
 
 // ---------------------------------------------------------------- garage ambience (backdrop)
 startAmbient();

@@ -3069,6 +3069,12 @@ p {
 .chapter .contact-lines .label {
   color: var(--on-dark-muted);
 }
+/* the next exceptional closure, written under the opening hours (src/js/closures.js) */
+.hours-closure {
+  display: block;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
 .prose h2 {
   font-size: 1.35rem;
   margin-top: 1.6em;

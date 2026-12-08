@@ -48,6 +48,25 @@ export const business = {
     { days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '13:00', closes: '17:00' },
   ],
   hoursText: 'Du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h',
+  // Exceptional closures (leave, public holidays that fall on an opening day): the same dates as
+  // on the Google profile (docs/SEO-LOCAL.md: the profile and the site say the same thing). Only
+  // dates the workshop has confirmed (the four below: confirmed on 8 December 2026).
+  //   from, to: the first and the last day closed (YYYY-MM-DD, both included; a single day: the
+  //             same date twice, or `from` alone);
+  //   label:    optional, shown in brackets after the dates, so written as inside a sentence
+  //             (« lundi de Pâques », « Ascension »).
+  // The pages announce the next one beside the opening hours (« Fermé du 23 décembre au 3 janvier
+  // inclus »), from `closureNoticeDays` days before its first day until its last day. The choice
+  // is made in the visitor's browser, from the day in Paris (src/js/closures.js): the line comes
+  // and goes by itself, the site does not have to be rebuilt. Every entry is also given to the
+  // search engines (specialOpeningHoursSpecification). An entry that is over can be deleted.
+  closures: [
+    { from: '2026-12-23', to: '2027-01-03' },
+    { from: '2027-03-29', to: '2027-03-29', label: 'lundi de Pâques' },
+    { from: '2027-05-06', to: '2027-05-06', label: 'Ascension' },
+    { from: '2027-05-17', to: '2027-05-17', label: 'lundi de Pentecôte' },
+  ],
+  closureNoticeDays: 30,
   social: {
     instagram: 'https://www.instagram.com/solarcar37/',
     tiktok: 'https://www.tiktok.com/@solarcar37',

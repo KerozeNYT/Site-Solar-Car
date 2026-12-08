@@ -1,5 +1,40 @@
 # Journal des changements
 
+## 8 décembre 2026 — Fermetures exceptionnelles annoncées sous les horaires
+
+Mise en ligne le 8 décembre 2026 (accord de l'atelier).
+
+Raison : la fiche Google enregistre des fermetures exceptionnelles (du 23 décembre 2026 au
+3 janvier 2027, puis les 29 mars, 6 mai et 17 mai 2027) et le site n'affichait que les horaires
+habituels. Règle de `docs/SEO-LOCAL.md` : la fiche et le site disent la même chose.
+
+- **Liste des fermetures** dans `content/site.js` (`closures` : premier jour, dernier jour,
+  libellé facultatif ; `closureNoticeDays` : 30). Dates lues sur la fiche le 8 décembre et
+  confirmées par l'atelier le même jour, avant la mise en ligne. Une date illisible, une fin
+  avant le début ou deux fermetures qui se chevauchent arrêtent le build (`closuresOf`,
+  `src/templates/pages.js`).
+- **La prochaine fermeture s'affiche sous les horaires**, partout où ils sont affichés : pied de
+  page (toutes les pages), carte « Nous joindre » de `/contact/`, bloc « L'atelier » (accueil,
+  prestations, `/atelier-vouvray/`, `/contact/`, `/zones-intervention/`). De 30 jours avant le
+  premier jour jusqu'au dernier jour, puis plus rien : « Fermé du 23 décembre au 3 janvier
+  inclus », « Fermé jusqu'au 3 janvier inclus » pendant la fermeture, « Fermé le 6 mai
+  (Ascension) », « Fermé aujourd'hui (Ascension) ».
+- **Le choix se fait dans le navigateur du visiteur**, d'après le jour à Paris
+  (`src/js/closures.js`, appelé en tête de `src/js/main.js`) : le site n'a pas à être reconstruit
+  pour que l'annonce paraisse ou disparaisse. La liste voyage dans `<body data-closures>` ; les
+  lignes d'horaires portent `data-hours`. Aucun script en ligne ajouté : la politique CSP ne
+  change pas. Sans JavaScript, les horaires habituels restent affichés, sans l'annonce.
+- **Données structurées** : `specialOpeningHoursSpecification` sur l'entreprise, à côté de
+  `openingHoursSpecification` (une entrée par fermeture, `validFrom`, `validThrough`, `opens` et
+  `closes` à 00:00, la forme que Google documente pour « fermé toute la journée »).
+- **Vérifié** dans Chrome (horloge simulée) : affichage et disparition à 11 dates entre le
+  22 novembre 2026 et le 18 mai 2027, minuit à Paris compris, navigateur réglé sur Los Angeles et
+  Auckland ; aucun décalage de mise en page ajouté (CLS 0 avec et sans la ligne sur l'accueil,
+  `/contact/` et `/atelier-vouvray/`, téléphone et ordinateur).
+- `content/lastmod.json` : les 15 pages dont le contenu principal porte les horaires.
+- La réservation n'est pas touchée : ses créneaux viennent de l'agenda Google, et elle ferme déjà
+  les jours fériés (`booking/schedule.js`).
+
 ## 8 décembre 2026 — Ciel étoilé : fourchette de prix ; premier relevé Search Console
 
 Relevé et mesures : `docs/SEO-SUIVI.md` (« Relevé Search Console du 8 décembre 2026 »).

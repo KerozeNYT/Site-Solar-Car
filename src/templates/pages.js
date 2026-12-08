@@ -79,6 +79,34 @@ export function placeLabel(b) {
 
 // ------------------------------------------------------------------------- structured data
 /**
+ * The exceptional closures of content/site.js (`business.closures`), checked and in order of date.
+ * A wrong entry stops the build: a closure announced on the wrong day is worse than none.
+ */
+export function closuresOf(b) {
+  // a real day of the calendar (« 2027-02-30 » is refused)
+  const day = (d) => {
+    if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    const t = new Date(`${d}T12:00:00Z`);
+    return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+  };
+  const list = (b.closures || []).map((c) => ({ from: c.from, to: c.to ?? c.from, label: c.label || '' }));
+  for (const c of list) {
+    if (!day(c.from) || !day(c.to)) throw new Error(`content/site.js, closures : date illisible (${JSON.stringify(c)}), attendu AAAA-MM-JJ`);
+    if (c.to < c.from) throw new Error(`content/site.js, closures : la fin (${c.to}) précède le début (${c.from})`);
+  }
+  list.sort((a, c) => (a.from < c.from ? -1 : a.from > c.from ? 1 : 0));
+  list.forEach((c, i) => {
+    if (i && c.from <= list[i - 1].to) throw new Error(`content/site.js, closures : ${list[i - 1].from} – ${list[i - 1].to} et ${c.from} – ${c.to} se chevauchent`);
+  });
+  return list;
+}
+/** what src/js/closures.js needs to announce the next closure: on <body> (page()), nothing when the list is empty */
+function closuresAttr(b) {
+  const list = closuresOf(b);
+  return list.length ? ` data-closures="${esc(JSON.stringify({ days: b.closureNoticeDays ?? 30, list: list.map((c) => [c.from, c.to, c.label]) }))}"` : '';
+}
+
+/**
  * The workshop as schema.org data. `AutomotiveBusiness` since 7 December 2026: `AutoBodyShop`
  * means a body repair shop, which the workshop is not (window tint, covering, detailing, lights).
  * `brief`: the same business without its catalogue of offers, for the pages of a service, whose
@@ -148,6 +176,17 @@ function localBusiness(ctx, brief = false) {
       dayOfWeek: h.days,
       opens: h.opens,
       closes: h.closes,
+    }));
+  // the exceptional closures, each with its dates. « Closed all day » is written the way Google
+  // documents it for a business: opens and closes both at 00:00.
+  const closed = closuresOf(b);
+  if (closed.length)
+    data.specialOpeningHoursSpecification = closed.map((c) => ({
+      '@type': 'OpeningHoursSpecification',
+      validFrom: c.from,
+      validThrough: c.to,
+      opens: '00:00',
+      closes: '00:00',
     }));
   const same = [...new Set([...Object.values(b.social || {}), b.google?.mapsUrl, b.google?.profileUrl].filter(Boolean))];
   if (b.google?.mapsUrl) data.hasMap = b.google.mapsUrl;
@@ -390,7 +429,8 @@ function contactLines(b, { compact = false } = {}) {
   if (addr) rows.push(`<li><span class="label">Adresse</span> ${esc(addr)}</li>`);
   if (b.phone) rows.push(`<li><span class="label">Téléphone</span> <a href="${telHref(b.phone)}">${esc(b.phone)}</a></li>`);
   if (b.email) rows.push(`<li><span class="label">E-mail</span> <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.emailAlt && !compact ? `<br><a href="mailto:${esc(b.emailAlt)}">${esc(b.emailAlt)}</a>` : ''}</li>`);
-  if (b.hoursText && !compact) rows.push(`<li><span class="label">Horaires</span> ${esc(b.hoursText)}</li>`);
+  // [data-hours]: src/js/closures.js adds the next exceptional closure there
+  if (b.hoursText && !compact) rows.push(`<li data-hours><span class="label">Horaires</span> ${esc(b.hoursText)}</li>`);
   if (!rows.length && !compact)
     rows.push(`<li class="todo">Coordonnées de l’atelier à compléter (adresse, téléphone, e-mail).</li>`);
   return rows.length ? `<ul class="contact-lines">${rows.join('')}</ul>` : '';
@@ -529,7 +569,7 @@ export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', heading
       <p class="kicker">${esc(b.address?.city || '')} · ${esc(b.department)} (${esc(b.departmentCode)})</p>
       <${H} id="${id}-title">${esc(title)}</${H}>
       <address class="visit__address">${esc(b.name)}<br>${esc(b.address?.street || '')}<br>${esc(b.address?.postalCode || '')} ${esc(b.address?.city || '')}</address>
-      ${b.hoursText ? `<p class="visit__hours"><span class="label">Horaires</span> ${esc(b.hoursText)}</p>` : ''}
+      ${b.hoursText ? `<p class="visit__hours" data-hours><span class="label">Horaires</span> ${esc(b.hoursText)}</p>` : ''}
       ${near.length ? `<p class="visit__near">À une dizaine de kilomètres de Tours, facile d’accès depuis ${esc(near.slice(1).join(', '))}…</p>` : ''}
       <div class="visit__actions">
         <a class="btn btn--primary" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
@@ -645,7 +685,7 @@ function instagramBlock(ctx) {
 
 function page(ctx, opts, body) {
   return `${head(ctx, opts)}
-<body class="${opts.bodyClass || ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}>
+<body class="${opts.bodyClass || ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}>
 <div class="ambient" data-ambient aria-hidden="true"><div class="ambient__haze" data-haze></div><div class="ambient__sweep"></div></div>
 ${header(ctx, opts.path)}
 <main id="contenu">
