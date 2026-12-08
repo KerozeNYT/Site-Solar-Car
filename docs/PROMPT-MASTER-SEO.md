@@ -92,6 +92,10 @@ temps sur ce que tu peux faire seul (outils 6 à 9).
 - Search Console (propriété `solarcar37.fr`, Domaine) : par le navigateur de l'atelier. Faire
   exporter « Performances » vers Google Sheets, puis lire la feuille avec le connecteur Google
   Sheets ; le reste (indexation, plan du site, Signaux Web essentiels, liens) se lit à l'écran ;
+- Bing Webmaster Tools : site `https://solarcar37.fr/` ajouté le 8 décembre 2026 (import depuis
+  Search Console, plan du site envoyé) ; se lit par le navigateur de l'atelier ;
+- Cloudflare, réglages du domaine (Crawler Hints, robots d'IA) : l'API de la session ne les lit
+  pas ; ils se lisent et se changent dans le tableau de bord, par le navigateur de l'atelier ;
 - PageSpeed Insights : l'accès sans clé est souvent saturé ; lance Lighthouse toi-même avec le
   Chromium de la session ;
 - Trends, AnswerThePublic, Ubersuggest, Test des résultats enrichis, Sorank, fiche Google : pas de
@@ -207,10 +211,12 @@ citer. Son rôle ici :
 Ce qui fait citer, à vérifier puis à travailler :
 - **être lisible par leurs robots** : `robots.txt` ouvert (c'est le cas) et, dans Cloudflare
   (Sécurité → Bots), l'option qui bloque les robots d'IA désactivée. Test du 6 décembre 2026 : les
-  agents GPTBot, OAI-SearchBot, ClaudeBot et PerplexityBot reçoivent bien la page (à confirmer
-  dans le tableau de bord) ;
+  agents GPTBot, OAI-SearchBot, ClaudeBot et PerplexityBot reçoivent bien la page. Confirmé dans
+  le tableau de bord le 8 décembre 2026 : tous les robots d'IA sur « Allow », AI Labyrinth
+  désactivé, « Bot Preference Sync » désactivé (le `robots.txt` reste celui du site) ;
 - **être dans Bing** (Copilot et une partie des réponses de ChatGPT s'y appuient) : Bing Webmaster
-  Tools, plan du site envoyé, option Crawler Hints de Cloudflare (IndexNow) ;
+  Tools, plan du site envoyé, option Crawler Hints de Cloudflare (IndexNow). Fait le 8 décembre
+  2026 ;
 - **des réponses qu'on peut citer** : en tête de chaque page et de chaque guide, la réponse en deux
   ou trois phrases avec des faits (prix, durée, règle légale et sa source, date de mise à jour),
   des tableaux, des questions en intertitres ;

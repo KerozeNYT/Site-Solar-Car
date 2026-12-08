@@ -17,6 +17,10 @@ Relevé et mesures : `docs/SEO-SUIVI.md` (« Relevé Search Console du 8 décemb
   et la page n'employait pas le mot.
 - **Search Console** se relève par le navigateur de l'atelier (export vers Google Sheets) : le
   branchement dans Adspirer est réservé à leur formule payante. `docs/PROMPT-MASTER-SEO.md`.
+- **Hors du dépôt, dans Cloudflare** : « Crawler Hints » activé, « Bot Preference Sync » désactivé
+  (le `robots.txt` reste celui du site) ; les robots d'IA étaient déjà autorisés. **Dans Bing
+  Webmaster Tools** : site ajouté par import depuis Search Console, plan du site envoyé. Détail
+  dans `docs/SEO-SUIVI.md` (« Actions du 8 décembre 2026 »).
 
 ## 7 décembre 2026 — Vitesse : emblème du décor retiré, avis Google sans la bibliothèque Maps
 

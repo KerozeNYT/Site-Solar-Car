@@ -308,9 +308,11 @@ modifié sur la fiche.
 Search Console : relevée le 8 décembre 2026 par le navigateur (section plus bas). Le branchement
 dans Adspirer demande leur formule payante « Plus » : non pris.
 
-Par l'atelier : Bing Webmaster Tools et Crawler Hints ; réglage des robots d'IA dans Cloudflare ;
-test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic, Ubersuggest ;
-statistiques de la fiche Google ; décision sur Sorank.
+Cloudflare (Crawler Hints, robots d'IA) et Bing Webmaster Tools : faits le 8 décembre 2026
+(« Actions du 8 décembre 2026 », plus bas).
+
+Par l'atelier : test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic,
+Ubersuggest ; statistiques de la fiche Google ; décision sur Sorank.
 
 Au prochain relevé : voir « Relevé Search Console du 8 décembre 2026 ».
 
@@ -504,6 +506,25 @@ Lecture :
 - **Mise en ligne et indexation** : en ligne le 8 décembre à 0 h 42 (UTC). Indexation demandée le
   même jour dans Search Console pour `/guides/ciel-etoile-voiture/` et `/ciel-etoile/` : les deux
   demandes sont acceptées (file d'exploration prioritaire). Les deux pages étaient déjà indexées.
+- **Cloudflare, réglages du domaine** (tableau de bord, par l'assistant de navigation) :
+
+  | Réglage (nom à l'écran) | Avant | Après |
+  |---|---|---|
+  | Crawler Hints (Beta) | désactivé | **activé** |
+  | AI Crawler and Agent access policies (Search, Training, Agents ; robots de Claude, OpenAI, Gemini, Meta) | « Allow » partout | inchangé |
+  | AI Labyrinth (Beta) | désactivé | inchangé |
+  | Enable Bot Preference Sync (Cloudflare écrit ses réglages en tête du `robots.txt`) | activé | **désactivé** |
+  | Bot fight mode | désactivé | pas touché |
+
+  Rien ne bloquait les robots d'IA. Crawler Hints prévient Bing et les moteurs partenaires
+  (IndexNow) quand une page change ; son activation vaut acceptation des conditions
+  complémentaires de Cloudflare pour ce service. `robots.txt` en ligne relu après coup : c'est
+  celui du site, sans ajout de Cloudflare.
+- **Bing Webmaster Tools** : site `https://solarcar37.fr/` ajouté par import depuis Search Console,
+  avec le compte Google de l'atelier (seule autorisation accordée : lecture des données Search
+  Console ; rôle « Administrator » ; aucune validation demandée). Plan du site
+  `https://www.solarcar37.fr/sitemap.xml` envoyé, état « Processing ». Bing annonce jusqu'à
+  48 heures avant les premières données. Ni clé IndexNow, ni envoi d'adresses, ni publicité.
 
 ### À relever ensuite
 
@@ -511,4 +532,5 @@ Au relevé de janvier 2027 : le taux de clics et la position du guide du ciel é
 Google affiche pour « vitre teinté tours » et « covering tours » ; « pose film solaire tours » ;
 l'INP mobile (le rapport porte sur 28 jours glissants : les corrections des 7 et 8 décembre n'y
 pèseront pleinement qu'à partir du 5 janvier) ; les premières impressions de
-`/traitement-ceramique/`.
+`/traitement-ceramique/` ; dans Bing Webmaster Tools, l'état du plan du site, le nombre de pages
+indexées et les premières requêtes.
