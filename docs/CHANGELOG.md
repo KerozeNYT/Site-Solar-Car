@@ -1,5 +1,23 @@
 # Journal des changements
 
+## 8 décembre 2026 — Ciel étoilé : fourchette de prix ; premier relevé Search Console
+
+Relevé et mesures : `docs/SEO-SUIVI.md` (« Relevé Search Console du 8 décembre 2026 »).
+
+- **Ciel étoilé : de 990 à 1 490 €, utilitaires sur devis** (fourchette validée par l'atelier le
+  8 décembre). `content/pricing.js` (`starlight.range`, `quoteOnly`), guide
+  `/guides/ciel-etoile-voiture/` (titre, description, section « Le prix », question fréquente),
+  page `/ciel-etoile/` (section prix, description, question fréquente, données structurées),
+  simulateur (`src/templates/sims.js`, `src/js/sim/starlight.js` : « Sur devis » pour un
+  utilitaire), lignes de prix courtes (`priceHint`, `src/templates/pages.js`). Le montant exact
+  reste fixé par devis. Raison : le guide est la page la plus vue du site dans Google
+  (1 697 impressions en 20 jours, position 10) et presque personne ne clique (3 clics).
+- **« Film solaire »** dans l'introduction de `/vitres-teintees-tours/` et dans la phrase de prix
+  des pages de communes (`content/zones.js`) : « pose film solaire tours » était en position 54
+  et la page n'employait pas le mot.
+- **Search Console** se relève par le navigateur de l'atelier (export vers Google Sheets) : le
+  branchement dans Adspirer est réservé à leur formule payante. `docs/PROMPT-MASTER-SEO.md`.
+
 ## 7 décembre 2026 — Vitesse : emblème du décor retiré, avis Google sans la bibliothèque Maps
 
 En ligne le 7 décembre 2026 (accord de l'atelier). Mesures : `docs/SEO-SUIVI.md`.

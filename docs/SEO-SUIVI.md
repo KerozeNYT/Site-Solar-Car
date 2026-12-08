@@ -21,7 +21,7 @@ impressions entre parenthèses. **Saison, tendance** (Google Trends) : non mesur
 | vitre teinté tours, vitres teintées tours | 90 et 20 | faible | `/vitres-teintees-tours/` | 15,1 (69 impr., 2 clics) ; « vitre teintée tours » 6,5 (11) | vérifier dans Search Console que Google choisit bien cette page et non `/vitres-teintees/` |
 | covering tours, covering voiture tours, covering tours 37 | 90, 30 et 10 | faible | `/covering-tours/` | 16,6 (55 impr.) ; « covering voiture tours » 6,1 (9) | liée depuis toutes les pages depuis le 7 décembre 2026 (elle ne l'était que depuis 5) |
 | detailing tours | 50 | faible | `/detailing-tours/` | 9,0 (3 impr.) | liée depuis toutes les pages depuis le 7 décembre 2026 (elle ne l'était que depuis 4) |
-| pose film solaire voiture tours | 10 | — | `/vitres-teintees-tours/` | « pose film solaire tours » 54,0 (27 impr.) | — |
+| pose film solaire voiture tours | 10 | — | `/vitres-teintees-tours/` | « pose film solaire tours » 54,0 (27 impr.) | « film solaire » ajouté à la page le 8 décembre 2026 (elle ne l'employait pas) |
 | rénovation phares tours, polissage voiture tours, traitement céramique tours, ciel étoilé voiture tours | 0 (sous le seuil de mesure) | — | pages des prestations | non mesuré | pas de page « Tours » à créer pour ces prestations |
 | covering voiture, recherché depuis l'Indre-et-Loire | 110 | forte | `/covering-dechromage/` | « covering voiture » 8,1 (15 impr., tous lieux confondus) | seule requête pour laquelle l'outil a renvoyé un volume départemental |
 
@@ -42,7 +42,7 @@ carte. C'est donc la fiche Google qui pèse le plus.
 | detailing voiture | 720 | forte | `/detailing-carrosserie/` | — |
 | déchromage voiture | 260 | moyenne | `/dechromage/` | — |
 | feu teinté ; teinte feux arrière ; film teinté phare homologué | 140 ; 110 ; 140 | forte | `/feux-arriere-teintes/`, `/guides/feux-teintes-legal/` | — |
-| ciel étoilé voiture | non mesuré (aucun volume renvoyé) | — | `/ciel-etoile/` | — |
+| ciel étoilé voiture | non mesuré (aucun volume renvoyé) | — | `/guides/ciel-etoile-voiture/` (c'est elle que Google affiche), `/ciel-etoile/` | premier sujet du site dans Search Console ; fourchette de prix affichée depuis le 8 décembre 2026 |
 
 ### Questions et conseils (France entière)
 
@@ -413,11 +413,64 @@ Google ne nomme la requête que pour 46 des 149 clics ; le reste est masqué (re
 
 Ce sont des cibles, pas des promesses : le site a trois semaines, les positions bougent encore.
 
+### Seconde lecture, le même jour
+
+Relevé par l'assistant de navigation, en lecture seule.
+
+**La page que Google affiche, requête par requête** (3 mois, filtre « requête exacte ») :
+
+| Requête | Page affichée le plus souvent | Position de cette page | La page prévue pour la requête |
+|---|---|---|---|
+| vitre teinté tours | l'accueil (38 impr.) ; le lien de la fiche Google (29 impr., 1 clic) | 7,6 ; 2,4 | `/vitres-teintees-tours/` : 4 impressions, position 77,5 |
+| covering tours | l'accueil (38 impr.) | 7,1 | `/covering-tours/` : 5 impressions, position 5,2 |
+| pose film solaire tours | `/vitres-teintees-joue-les-tours/` (11 impr.), `/vitres-teintees-tours/` (10) | 53,3 ; 62,0 | `/vitres-teintees-tours/` |
+| ciel étoilé voiture | `/guides/ciel-etoile-voiture/` seule (329 impr., 0 clic) | 10,8 | — |
+
+Pour Tours, Google préfère aujourd'hui l'accueil aux pages écrites pour la ville : la position
+moyenne de 15 à 17 relevée par requête mélange l'accueil (première page, position 7) et des
+pages secondaires très loin. La page `/covering-tours/` sort en position 5 quand elle sort. À
+suivre au prochain relevé avant de toucher à quoi que ce soit : le site a trois semaines.
+
+**Le lien de la fiche Google** (`/?utm_source=fiche-google`, 141 requêtes, 39 clics) : après le nom
+de l'atelier, il sort sur « vitre teinté tours » (position 2,4), « pose film solaire blois » (1,1),
+« covering » (2,1), « vitre teinté » (3,0), « covering voiture » (3,3), « film solaire voiture »
+(3,9). Ce sont les recherches faites près de l'atelier, où Google affiche la carte : la fiche est
+bien le premier levier local.
+
+**Les 7 adresses introuvables** : cinq sont d'anciennes adresses du site précédent
+(`/covering`, `/stickage-publicitaire`, `/eclairage-d-ambiance-interieur`,
+`/changement-tissus-ciel-de-toit`, `/nettoyage-auto`), vues en 404 entre août et le 21 novembre
+et **redirigées depuis** (vérifié le 8 décembre : toutes répondent 301 vers la bonne page) ; Google
+les retirera à son prochain passage. Les deux autres sont du bruit (`/*`,
+`/cdn-cgi/l/email-protection`). Rien à corriger.
+
+**Les 3 « noindex »** : l'espace de l'atelier (`atelier.solarcar37.fr`), voulu. **La page bloquée
+par `robots.txt`** : `/design/*`, voulu. **Les 22 « autre page avec balise canonique
+correcte »** : les adresses à paramètres de la réservation et du contact
+(`/reservation/?prestation=…`, `/contact/?prestation=…`), que Google rattache bien à la page
+principale. Rien à corriger.
+
+**Vrais visiteurs, mobile : c'est l'INP** (le temps de réponse au toucher). 268 ms pour le groupe
+des 29 adresses, seuil à 200 ms, détecté le 29 novembre. Ni le LCP ni le CLS ne sont en cause.
+Mesure en laboratoire : en cours le 8 décembre (résultats à la suite de cette section).
+
+### Actions du 8 décembre 2026
+
+- **Ciel étoilé : fourchette de prix affichée.** L'atelier a validé « de 990 à 1 490 €,
+  utilitaires sur devis » (`content/pricing.js`, `starlight.range`). Elle paraît dans le guide
+  (titre « Ciel étoilé voiture : prix (990 à 1 490 €) et pose », description, section « Le prix »,
+  nouvelle question « Combien coûte un ciel étoilé dans une voiture ? »), sur `/ciel-etoile/`
+  (section prix, description, question fréquente, données structurées `AggregateOffer`), dans le
+  simulateur (« Sur devis » quand un utilitaire est choisi) et dans les lignes de prix courtes
+  (pages de communes, réalisations). Le montant exact reste fixé par devis. À juger au prochain
+  relevé : le taux de clics du guide (0,2 % au départ).
+- **« Film solaire » sur les pages vitres teintées des communes** : dans l'introduction de la
+  page de Tours et dans la phrase de prix commune (« Film solaire et pose compris »).
+
 ### À relever ensuite
 
-Dans Search Console : la mesure en cause dans les Signaux Web essentiels ; la liste des 7 adresses
-introuvables ; pour « vitre teinté tours », « covering tours » et « pose film solaire tours », la
-page que Google affiche ; les requêtes de l'adresse `/?utm_source=fiche-google`.
-
-Décision de l'atelier : valider ou non une fourchette de prix pour le ciel étoilé.
-
+Au relevé de janvier 2027 : le taux de clics et la position du guide du ciel étoilé ; la page que
+Google affiche pour « vitre teinté tours » et « covering tours » ; « pose film solaire tours » ;
+l'INP mobile (le rapport porte sur 28 jours glissants : les corrections des 7 et 8 décembre n'y
+pèseront pleinement qu'à partir du 5 janvier) ; les premières impressions de
+`/traitement-ceramique/`.
