@@ -612,8 +612,8 @@ vitre », « film teinté fenêtre », « films pour vitrage », « film vitrage
 - **PagesJaunes** : l'atelier est placé à Vernou-sur-Brenne, en catégorie « Coursiers ».
 - **MyGarages** : l'atelier est présenté comme un garage de révision et de vidange.
 - **Pappers** : une société « SOLAR CAR » (SIREN 998 956 106) est indiquée inactive depuis le
-  14 août 2026. Ce n'est pas le SIREN de l'atelier (890 162 761, mentions légales) : lien avec
-  l'atelier non vérifié.
+  14 août 2026. Ce n'est pas le SIREN de l'atelier (890 162 761, mentions légales). Vérifié
+  ensuite (« Lecture de la fiche et des annuaires ») : c'est l'ancienne société de l'atelier.
 
 ### Action sur le site
 
@@ -623,11 +623,67 @@ vitre », « film teinté fenêtre », « films pour vitrage », « film vitrage
 - Aucun titre ni aucune page n'a été modifié : l'accueil est la page que Google affiche sur
   « vitre teintée tours » et « covering tours », et rien dans ce relevé ne montre un défaut du site.
 
+### Lecture de la fiche et des annuaires (le même jour)
+
+Relevé en lecture seule par l'assistant de navigation ; rien n'a été modifié ni envoyé.
+
+**Fiche Google**
+
+- **Nom** : « Solar Car Tours (37) ».
+- **Catégories** : principale « Service de teinte de vitres automobiles » ; secondaires « Service
+  d'esthétique automobile », « Prestataire spécialisé dans les vitres teintées », « Service
+  d'habillage de véhicules ». La liste de Google ne propose aucun libellé pour « detailing »,
+  « covering », « céramique » ni « phares » : il n'y a rien à ajouter.
+- **Services** : teinte de vitres (cinq, aux prix du site) ; esthétique automobile (dix, dont
+  « Rénovation de phares » à 79 €, « Detailing carrosserie », « Correction de peinture et
+  polissage », « Protection céramique », « Ciel étoilé en fibre optique », sans prix) ; habillage
+  (« Covering complet ou partiel », « Déchromage », sans prix). Le ciel étoilé n'affiche pas la
+  fourchette publiée sur le site le 8 décembre.
+- **Description** : celle rédigée le 16 novembre 2026, inchangée.
+- **Coordonnées** : adresse, téléphone et horaires identiques à ceux du site ; lien
+  `https://www.solarcar37.fr/?utm_source=fiche-google` ; zones desservies : Tours et
+  Indre-et-Loire. Fermetures exceptionnelles enregistrées : du 23 décembre 2026 au 3 janvier
+  2027, 29 mars, 6 mai et 17 mai 2027. **Le site n'annonce pas la fermeture de fin d'année.**
+- **Avis** : 304, note 5,0, aucun sans réponse. **Dernière publication** : « Offre NOEL », le
+  6 décembre 2026.
+- **Photos** : la plus récente de la galerie de l'établissement est datée de novembre 2024 par
+  l'assistant. À confirmer : douze photos ont été envoyées à la main le 16 novembre 2026
+  (`content/fiche-google.js`, `sentByHand`).
+- **Robot « une photo par semaine »** (`docs/FICHE-GOOGLE-AUTO.md`) : il n'a rien publié. Le
+  serveur a écrit à l'atelier le 23 novembre 2026 : « le robot attend Google » (quota de l'API
+  à 0, demande d'accès sans réponse). Aucun message de Google sur cette demande dans la boîte de
+  l'atelier au 8 décembre : on ne sait pas si elle a été envoyée. 22 photos sont en attente.
+  Le message est parti un lundi : la règle `17 8 * * 2` vaut « lundi » chez Cloudflare, pas
+  « mardi » comme l'annonce la documentation.
+
+**Le detailing et la carte** : la catégorie existe déjà sur la fiche. L'absence sur « detailing
+tours » ne vient donc pas d'un réglage manquant. Les ateliers affichés portent le mot dans leur
+nom ; le nom de la fiche ne se bourre pas de mots-clés (règle 4). Leviers restants : des avis de
+clients venus pour un detailing, des photos et des publications de detailing.
+
+**Annuaire des entreprises** : le SIRET des mentions légales est en activité, code 45.20A
+(entretien et réparation de véhicules automobiles légers), à l'adresse de Vouvray. L'erreur de
+PagesJaunes ne vient donc pas du code d'activité.
+
+**PagesJaunes** : « Solar Car 37 », Zone d'Activité de Foujoin, Vernou-sur-Brenne, catégorie
+« Coursiers », ni téléphone, ni site, ni horaires. Correction possible sans compte (« Suggérer une
+modification » puis « Modifier les coordonnées » ; un e-mail de suivi est obligatoire ; pas de champ
+pour le téléphone).
+
+**MyGarages** : nom de la fiche Google, bonne adresse, bons horaires, site en `http://`, catégorie
+« Garage » avec un texte sur la révision et la vidange. La correction passe par un espace PRO
+payant (à partir de 1,49 € par mois) : non pris.
+
+**Pappers, Société.com** : la société « SOLAR CAR » (SIREN 998 956 106), radiée, est l'ancienne
+société de l'atelier, à la même adresse. L'activité se poursuit sous l'entreprise individuelle
+(SIREN 890 162 761), dont le SIRET figure aux mentions légales du site. Rien à corriger sur le
+site ; ces annuaires reprennent le registre.
+
 ### À faire ensuite
 
-1. Lire la fiche Google (catégories, services, description, dernière photo, avis sans réponse),
-   puis proposer à l'atelier les ajouts pour le detailing.
-2. Lire les fiches PagesJaunes et MyGarages et le code d'activité (APE) de l'entreprise dans
-   l'Annuaire des entreprises, puis corriger les annuaires.
-3. Décisions de l'atelier : nom de la fiche ; campagne Google Ads ; films pour vitrages de bâtiment.
+1. PagesJaunes : envoyer la correction (nom, adresse, activités, site).
+2. Fiche Google : prix du ciel étoilé « à partir de 990 € » ; photos récentes.
+3. Robot photo : lire sa page de suivi, retrouver la demande d'accès à l'API ou la refaire.
+4. Site : annoncer la fermeture de fin d'année (tâche proposée à part).
+5. Décisions de l'atelier : nom de la fiche ; campagne Google Ads ; films pour vitrages de bâtiment.
 
