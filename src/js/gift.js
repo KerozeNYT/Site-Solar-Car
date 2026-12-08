@@ -16,12 +16,6 @@ const addDays = (date, n) => {
   return d.toISOString().slice(0, 10);
 };
 const dayText = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
-/** the day a card bought now ends */
-const until = () => {
-  const d = new Date();
-  d.setMonth(d.getMonth() + giftCard.months);
-  return longDate(d.getTime());
-};
 const cardAmount = (n) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n).replace(/\u202f/g, ' ');
 /** the amount on the card ([data-len] sizes it) */
 function setAmount(card, n) {
@@ -55,7 +49,7 @@ export function startGift(root) {
   dateInput.min = today;
   dateInput.max = addDays(today, giftCard.sendDays);
   if (!dateInput.value) dateInput.value = today;
-  card.set('until', until());
+  // (the day a card bought now would end is on the card since it was mounted: src/js/card3d.js)
   // the « De la part de » follows the buyer's first name until the visitor writes their own
   let senderTouched = false;
 

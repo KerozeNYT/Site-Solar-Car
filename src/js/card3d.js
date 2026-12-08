@@ -8,6 +8,8 @@
  *   mountCard(stage) → { flip(state?), set(key, value), look(id), tier(id) }
  * stage: an element [data-card3d] holding .card3d (and optionally a [data-card-flip] button).
  * The fields of the card are [data-c="key"] elements; set() writes their text.
+ * The validity of a gift card not sold yet ([data-c="until"][data-months]) is written when the
+ * card is mounted: today plus that many months.
  */
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -141,6 +143,14 @@ export function mountCard(stage) {
   paint();
   wake();
   flip(flipped);
+  // a gift card not sold yet: the day it would end if it were bought today, [data-months] later
+  // (content/offers.js). Written here and not in the page, which would change with the day of
+  // its build; a card already sold gets its own date afterwards (set('until'), src/js/gift.js)
+  for (const el of card.querySelectorAll('[data-c="until"][data-months]')) {
+    const d = new Date();
+    d.setMonth(d.getMonth() + Number(el.dataset.months));
+    el.textContent = longDate(d.getTime());
+  }
 
   const api = {
     flip,
