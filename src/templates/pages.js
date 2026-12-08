@@ -2837,18 +2837,17 @@ const flipButton = (label = 'Retourner la carte') => `<button class="card3d-flip
 const cardAmount = (n) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n).replace(/\u202f/g, ' ');
 /** « 1 000 € » (French spacing, for the text of the pages) */
 const eurosFr = (n) => `${cardAmount(n)} €`;
-/** the day a card bought today would end (the purchase page; the script sets it again in the browser) */
-const giftUntil = () => {
-  const d = new Date();
-  d.setMonth(d.getMonth() + giftCard.months);
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
-};
 
 /**
  * The gift card in 3D (front: the amount and the recipient; back: the message, the sender, the
  * code, the validity). Every field is a [data-c] the scripts fill in (src/js/card3d.js, set()).
+ * The validity is not written here: the day a card bought today would end changes every day, and
+ * a page must not change with the day of its build (content/lastmod.json, the sitemap's
+ * lastmod). The page says how long a card lasts ([data-months]) and the card's script writes
+ * the date in the browser (src/js/card3d.js, mountCard); a card already sold gets its own date
+ * from the booking server (src/js/gift.js).
  */
-export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender = '', message = '', code = 'CADEAU-····-····', until = giftUntil(), flipped = false, flip = true, cls = '', hint = '' } = {}) {
+export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender = '', message = '', code = 'CADEAU-····-····', until = '', flipped = false, flip = true, cls = '', hint = '' } = {}) {
   const amt = cardAmount(amount);
   const site = ctx.business.siteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
   // flip: false = a picture of the card (in a link, a teaser): it moves, it does not turn over
@@ -2870,7 +2869,7 @@ export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender =
         <p class="card3d__message" data-c="message" data-empty="Un petit mot pour accompagner votre cadeau…">${esc(message || 'Un petit mot pour accompagner votre cadeau…')}</p>
         <p class="card3d__from"><span class="card3d__label">De la part de</span><span class="card3d__name" data-c="sender" data-empty="…">${esc(sender || '…')}</span></p>
         <p class="card3d__code"><span class="card3d__label">Code</span><span data-c="code">${esc(code)}</span></p>
-        <p class="card3d__valid"><span>Valable jusqu’au <span data-c="until">${esc(until)}</span></span><span>${esc(site)}</span></p>
+        <p class="card3d__valid"><span>Valable jusqu’au <span data-c="until"${until ? '' : ` data-months="${giftCard.months}"`}>${esc(until || '…')}</span></span><span>${esc(site)}</span></p>
         <span class="card3d__sheen" aria-hidden="true"></span>
       </div>
     </div></div>

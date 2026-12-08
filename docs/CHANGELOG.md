@@ -1,5 +1,29 @@
 # Journal des changements
 
+## 8 décembre 2026 — Plan du site : la date de la carte cadeau ne change plus l'empreinte des pages
+
+Pas encore en ligne : à mettre en production avec l'accord de l'atelier.
+
+- **Constat** : un build fait un autre jour, sans aucune modification, changeait l'empreinte de
+  cinq pages dans `content/lastmod.json` (`/`, `/carte-cadeau/`, `/carte-cadeau/merci/`,
+  `/carte-cadeau/voir/`, `/premium/`), donc leur date `lastmod` dans le plan du site. Cause : le
+  dos de la carte cadeau portait « Valable jusqu'au … », calculé au moment du build
+  (`giftUntil()`, `src/templates/pages.js`).
+- **Correction** : la page n'écrit plus de date. Elle indique la durée de validité
+  (`data-months`, lue dans `content/offers.js`) et un texte neutre (« … ») ; le script de la
+  carte écrit la date dans le navigateur dès que la carte est montée (`src/js/card3d.js`,
+  `mountCard`), sur toutes les pages qui l'affichent. Une carte vendue garde sa propre date,
+  donnée par le serveur de réservation (`src/js/gift.js`, inchangé sur ce point).
+- **Pour le visiteur, rien ne change** : la date se lit au dos de la carte, qui ne se montre
+  qu'après le chargement du script (page d'achat, carte reçue). Vérifié dans le navigateur : même
+  date qu'avant, page d'achat identique au pixel, aucun saut de mise en page.
+- **Vérifié** : builds aux dates du 8, du 9 et du 25 décembre 2026 : `content/lastmod.json`
+  identique. `content/lastmod.json` de ce commit porte la nouvelle empreinte des cinq pages (leur
+  date reste le 8 décembre).
+- **Reste, une fois par an** : la page `/contact/` change au premier build d'une nouvelle année
+  (l'année maximale acceptée pour le véhicule dans la demande de devis). C'est une vraie
+  modification du formulaire, laissée telle quelle.
+
 ## 8 décembre 2026 — Ciel étoilé : fourchette de prix ; premier relevé Search Console
 
 Relevé et mesures : `docs/SEO-SUIVI.md` (« Relevé Search Console du 8 décembre 2026 »).
