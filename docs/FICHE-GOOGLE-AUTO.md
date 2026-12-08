@@ -15,6 +15,17 @@ fiche Google (API Business Profile, au nom du compte Google propriétaire)
    + e-mail « nouvelle photo publiée » (ou « problème ») à l'atelier
 ```
 
+## Le jour et l'heure
+
+La règle est écrite à deux endroits, à changer **ensemble** : `crons` dans `booking/wrangler.toml`
+et `FICHE_CRON` dans `booking/fiche-google.js` (le serveur compare l'une à l'autre, et la page de
+suivi en tire la date de la prochaine photo). Elle vaut `17 8 * * 3` : 8 h 17 UTC, le mardi.
+
+Chez Cloudflare, le jour de la semaine se compte de **1 (dimanche) à 7 (samedi)**, et non à partir
+de 0 comme dans un cron habituel : mardi s'écrit `3`. Du 16 novembre au 8 décembre 2026, la règle
+portait `2` et le robot passait en réalité le **lundi** (passages des 23 novembre et 7 décembre).
+Après un changement : `npm run test:booking`, puis redéployer le serveur.
+
 ## L'ordre des photos
 
 - La file d'attente, ce sont les **photos des réalisations du site** (`content/realisations.js`),

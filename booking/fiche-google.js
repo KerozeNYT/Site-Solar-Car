@@ -22,8 +22,12 @@
 import { business as B } from '../content/site.js';
 import { send, shell } from './mail.js';
 
-/** every Tuesday at 8:17 UTC (9:17 in Paris in winter, 10:17 in summer): booking/wrangler.toml */
-export const FICHE_CRON = '17 8 * * 2';
+/** every Tuesday at 8:17 UTC (9:17 in Paris in winter, 10:17 in summer): booking/wrangler.toml.
+ *  Cloudflare counts the days of the week from 1 (Sunday) to 7 (Saturday), not from 0 like the
+ *  usual cron: Tuesday is 3. With 2, until 8 December 2026, the robot ran on Mondays. Kept as a
+ *  number: the server compares this text to the one Cloudflare hands back (booking/worker.js,
+ *  scheduled), and nextRun() reads the day from it. */
+export const FICHE_CRON = '17 8 * * 3';
 
 const DAY = 86400000;
 const SCOPE = 'https://www.googleapis.com/auth/business.manage';
@@ -342,12 +346,14 @@ const when = (ms) =>
     .replace(/(\d{1,2}):(\d{2})/, (m, h, mm) => `${Number(h)} h ${mm}`);
 const day = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(new Date(ms));
 
-/** the next time the cron fires (Tuesday 8:17 UTC) */
+/** the next time the cron fires (Tuesday 8:17 UTC), read from FICHE_CRON the way Cloudflare reads
+ *  it: its day of the week (1 = Sunday) is one more than JavaScript's getUTCDay() (0 = Sunday) */
 export function nextRun(now) {
-  const [min, hour] = FICHE_CRON.split(' ').map(Number);
+  const [min, hour, , , weekday] = FICHE_CRON.split(' ').map(Number);
   const d = new Date(now);
   d.setUTCHours(hour, min, 0, 0);
-  while (d.getUTCDay() !== 2 || d.getTime() <= now) d.setUTCDate(d.getUTCDate() + 1);
+  d.setUTCDate(d.getUTCDate() + ((weekday - 1 - d.getUTCDay() + 7) % 7));
+  if (d.getTime() <= now) d.setUTCDate(d.getUTCDate() + 7);
   return d.getTime();
 }
 
