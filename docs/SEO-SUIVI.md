@@ -452,7 +452,42 @@ principale. Rien à corriger.
 
 **Vrais visiteurs, mobile : c'est l'INP** (le temps de réponse au toucher). 268 ms pour le groupe
 des 29 adresses, seuil à 200 ms, détecté le 29 novembre. Ni le LCP ni le CLS ne sont en cause.
-Mesure en laboratoire : en cours le 8 décembre (résultats à la suite de cette section).
+Mesure en laboratoire : « Réactivité au toucher », plus bas.
+
+### Réactivité au toucher (INP) : mesure en laboratoire
+
+Méthode : Chrome complet, profil de téléphone, processeur ralenti quatre fois, bandeau « Offre de
+Noël » et neige de saison actifs. Sur chaque page, une série fixe de touchers (texte, menu,
+question de la FAQ) ; pour chacun, la durée que Chrome attribue à l'interaction (attente, traitement,
+image suivante). Trois passages par variante, variantes alternées. Le poste n'a pas de carte
+graphique : les valeurs comparent les variantes entre elles, elles ne prédisent pas le chiffre de
+Google.
+
+Durée au 75e centile des touchers, en millisecondes :
+
+| Page | Avec l'emblème (avant le 7 décembre) | Site actuel | Sans la neige | Sans le bandeau | Sans les deux |
+|---|---|---|---|---|---|
+| Accueil | 312 | 192 | 144 | 168 | 136 |
+| `/vitres-teintees-tours/` | 280 | 136 | 112 | 120 | 104 |
+| `/guides/vitres-teintees-loi/` | 304 | 136 | 104 | 104 | 88 |
+
+Lecture :
+
+- **Le retrait de l'emblème (7 décembre) est la correction principale** : de 40 à 55 % de temps de
+  réponse en moins. Dans toutes les variantes, le toucher ne déclenche presque aucun calcul
+  (traitement : 0 à 3 ms) : le temps est perdu à attendre que la page finisse de dessiner son décor.
+- **La neige pèse encore** : 25 à 30 % du temps restant. C'est un décor de saison, qui s'arrête
+  le 31 décembre.
+- **Le bandeau : rien à gagner en le modifiant.** Une seconde série (accueil et guide, trois
+  passages) a comparé le site actuel au même site avec les animations de fond du bandeau arrêtées :
+  176 et 176 ms sur l'accueil, 120 et 128 ms sur le guide. L'écart de la première série (12 à 24 %
+  sans bandeau) est du même ordre que la variation d'une série à l'autre (192 puis 176 ms pour le
+  même site, 136 puis 120 ms). Le bandeau n'a pas été modifié.
+- **Décision** : aucune autre modification. Si l'INP de Google reste au-dessus de 200 ms au relevé
+  de janvier (neige et bandeau de Noël terminés), chercher du côté du reste du décor (voile,
+  poussière) et du film de l'accueil.
+- Le chiffre de Google (268 ms, données d'avant le 7 décembre) porte sur 28 jours glissants : il
+  ne reflétera pleinement les corrections qu'à partir du 5 janvier 2027.
 
 ### Actions du 8 décembre 2026
 
