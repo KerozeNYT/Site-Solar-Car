@@ -2,6 +2,10 @@
 
 ## 8 décembre 2026 — Fiche Google : le robot passe vraiment le mardi
 
+En ligne le 8 décembre 2026 (accord de l'atelier). Ce déploiement a aussi mis en ligne le correctif
+du logo des e-mails du 6 décembre, resté jusque-là dans le dépôt : le serveur en ligne datait du
+4 décembre.
+
 - Le robot « une photo par semaine » était annoncé le mardi (page de suivi, espace atelier,
   documentation) mais passait le **lundi** à 8 h 17 UTC : chez Cloudflare, le jour de la semaine se
   compte de 1 (dimanche) à 7 (samedi), et la règle portait `2`. Preuves : l'e-mail « le robot
