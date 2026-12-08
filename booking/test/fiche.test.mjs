@@ -132,8 +132,15 @@ test('the cron of wrangler.toml is the one the server answers to, every Tuesday'
   const toml = fs.readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   assert.ok(toml.includes(`"${FICHE_CRON}"`));
   assert.match(toml, /class_name = "Fiche"/);
-  assert.equal(nextRun(Date.parse('2026-11-23T10:00:00Z')), T0);
+  // Cloudflare counts the days of the week from 1 (Sunday) to 7 (Saturday): Tuesday is 3. With 2,
+  // the robot ran on Mondays (23 November and 7 December 2026). nextRun reads the day from the rule
+  // the same way, so a rule for another day fails here.
+  assert.equal(FICHE_CRON.split(' ')[4], '3');
+  assert.equal(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'UTC' }).format(T0), 'mardi');
+  assert.equal(nextRun(Date.parse('2026-11-23T10:00:00Z')), T0); // from the Monday
+  assert.equal(nextRun(T0 - 60000), T0); // from the Tuesday, a minute before
   assert.equal(nextRun(T0), T0 + 7 * DAY);
+  assert.equal(nextRun(T0 + DAY), T0 + 7 * DAY); // from the Wednesday
 });
 
 test('pages: the key is required, the consent link asks for offline access to the profile', async () => {

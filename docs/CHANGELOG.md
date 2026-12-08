@@ -1,5 +1,20 @@
 # Journal des changements
 
+## 8 décembre 2026 — Fiche Google : le robot passe vraiment le mardi
+
+- Le robot « une photo par semaine » était annoncé le mardi (page de suivi, espace atelier,
+  documentation) mais passait le **lundi** à 8 h 17 UTC : chez Cloudflare, le jour de la semaine se
+  compte de 1 (dimanche) à 7 (samedi), et la règle portait `2`. Preuves : l'e-mail « le robot
+  attend Google » du lundi 23 novembre et le journal du serveur du lundi 7 décembre. La règle
+  devient `17 8 * * 3`, dans `booking/wrangler.toml` et dans `FICHE_CRON`
+  (`booking/fiche-google.js`).
+- La date « Publication prévue » de la page de suivi se calcule à partir de la règle elle-même
+  (`nextRun`), lue comme Cloudflare la lit : elle ne peut plus annoncer un autre jour que celui du
+  passage. Test : `booking/test/fiche.test.mjs`.
+- Sans effet sur les publications pour l'instant : Google n'a pas ouvert l'accès à son API (quota
+  à 0), le robot ne publie encore rien.
+- Documentation : `docs/FICHE-GOOGLE-AUTO.md` (« Le jour et l'heure »).
+
 ## 8 décembre 2026 — Ciel étoilé : fourchette de prix ; premier relevé Search Console
 
 Relevé et mesures : `docs/SEO-SUIVI.md` (« Relevé Search Console du 8 décembre 2026 »).
