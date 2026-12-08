@@ -501,6 +501,9 @@ Lecture :
   relevé : le taux de clics du guide (0,2 % au départ).
 - **« Film solaire » sur les pages vitres teintées des communes** : dans l'introduction de la
   page de Tours et dans la phrase de prix commune (« Film solaire et pose compris »).
+- **Mise en ligne et indexation** : en ligne le 8 décembre à 0 h 42 (UTC). Indexation demandée le
+  même jour dans Search Console pour `/guides/ciel-etoile-voiture/` et `/ciel-etoile/` : les deux
+  demandes sont acceptées (file d'exploration prioritaire). Les deux pages étaient déjà indexées.
 
 ### À relever ensuite
 
