@@ -4,9 +4,11 @@
  *
  * Facts used here come from content/site.js (service entry, business), content/pricing.js
  * (`starlight`: quote only, star counts of the simulator) and src/templates/sims.js (colours,
- * intensity, effects and constellations offered by the configurator). No price, warranty,
- * duration, kit brand or certification may be added here: the price is set on quote.
+ * intensity, effects and constellations offered by the configurator). The only price is the
+ * range of content/pricing.js (`priceText.starlight`, null until the workshop validates it): the
+ * exact price is set on quote. No warranty, duration, kit brand or certification may be added.
  */
+import { priceText as P } from '../pricing.js';
 
 export const sections = [
   {
@@ -196,9 +198,11 @@ export const sections = [
     type: 'prose',
     id: 'prix-devis',
     kicker: 'Tarif',
-    title: 'Le prix d’un ciel étoilé, *établi sur devis*',
+    title: P.starlight ? `Le prix d’un ciel étoilé : *de ${P.starlight}*` : 'Le prix d’un ciel étoilé, *établi sur devis*',
     text: [
-      'Il n’existe pas de tarif unique pour un pavillon étoilé : deux voitures de même catégorie peuvent demander un travail très différent selon leur toit et leurs équipements. Le prix est donc calculé sur devis, une fois le véhicule et la configuration connus.',
+      P.starlight
+        ? `Un ciel étoilé posé à l’atelier coûte de ${P.starlight} ; pour un utilitaire, le prix est établi sur devis. Il n’existe pas de tarif unique pour un pavillon étoilé : deux voitures de même catégorie peuvent demander un travail très différent selon leur toit et leurs équipements. Le montant exact est donc fixé par un devis, une fois le véhicule et la configuration connus.`
+        : 'Il n’existe pas de tarif unique pour un pavillon étoilé : deux voitures de même catégorie peuvent demander un travail très différent selon leur toit et leurs équipements. Le prix est donc calculé sur devis, une fois le véhicule et la configuration connus.',
       'Le simulateur vous aide à préparer cette demande : le ciel que vous composez (nombre d’étoiles, couleurs, intensité, effets) part avec votre [demande de devis](/contact/?prestation=ciel-etoile). Ajoutez le modèle et l’année du véhicule, quelques photos du pavillon et du toit ouvrant s’il y en a un : nous revenons vers vous avec un chiffrage détaillé.',
     ],
     points: [
@@ -223,6 +227,14 @@ export const sections = [
 ];
 
 export const faq = [
+  ...(P.starlight
+    ? [
+        {
+          q: 'Combien coûte un ciel étoilé ?',
+          a: `De ${P.starlight}, selon le véhicule, le nombre d’étoiles et les options retenues ; pour un utilitaire, le prix est établi sur devis. Le montant exact figure sur le devis, établi à partir de votre configuration.`,
+        },
+      ]
+    : []),
   {
     q: 'Combien d’étoiles prévoir dans une voiture ?',
     a: 'Il n’y a pas de chiffre idéal : tout dépend de la surface du pavillon et de l’ambiance voulue. Le simulateur propose de 150 à 1 200 étoiles ; un petit toit atteint vite une forte densité, alors qu’un grand pavillon en demande davantage pour paraître rempli. Nous arrêtons le nombre avec vous au moment du devis.',

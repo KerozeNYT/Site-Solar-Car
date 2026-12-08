@@ -1019,7 +1019,7 @@ function richSections(ctx, s) {
 }
 
 function offersFor(ctx, slug) {
-  const { tint, vehicleTypes, lights, headlights } = ctx.pricing;
+  const { tint, vehicleTypes, lights, headlights, starlight } = ctx.pricing;
   const ttc = { '@type': 'PriceSpecification', priceCurrency: 'EUR' };
   if (slug === 'feux-arriere-teintes')
     return {
@@ -1031,6 +1031,10 @@ function offersFor(ctx, slug) {
         { '@type': 'Offer', name: 'Rénovation des deux phares', price: String(headlights.renovation), priceCurrency: 'EUR', priceSpecification: { ...ttc, price: headlights.renovation } },
         ...headlights.options.map((o) => ({ '@type': 'Offer', name: `Option : ${o.label}`, price: String(o.price), priceCurrency: 'EUR', priceSpecification: { ...ttc, price: o.price } })),
       ],
+    };
+  if (slug === 'ciel-etoile' && starlight.range.validated)
+    return {
+      offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: String(starlight.range.min), highPrice: String(starlight.range.max), description: 'Ciel étoilé en fibre optique : fourchette selon le véhicule et la configuration, montant fixé par devis ; utilitaires sur devis' },
     };
   if (slug !== 'vitres-teintees' || !tint.validated) return {};
   const offer = (name, price) => ({ '@type': 'Offer', name, price: String(price), priceCurrency: tint.currency, availability: 'https://schema.org/InStock', priceSpecification: { ...ttc, price } });
@@ -1069,7 +1073,7 @@ function heroProof(ctx, s) {
   const online = ctx?.booking?.bookingRules.api && ['vitres-teintees', 'feux-arriere-teintes'].includes(s.slug);
   const items = [
     s.slug === 'vitres-teintees' && 'Film nano-céramique garanti à vie',
-    priceHint(ctx, s.slug) !== 'sur devis' ? 'Prix affichés' : 'Devis détaillé',
+    quoted(ctx, s.slug) ? 'Devis détaillé' : 'Prix affichés',
     online && 'Réservation en ligne',
     tours && `À ${kmFr(tours.roadKm)} km de Tours`,
   ].filter(Boolean);
@@ -2031,8 +2035,11 @@ function priceHint(ctx, slug) {
   if (slug === 'vitres-teintees') return `dès ${f(Math.min(...Object.values(P.tint.rearPackage)))}`;
   if (slug === 'feux-arriere-teintes') return P.lights.perPair.min === P.lights.perPair.max ? `${f(P.lights.perPair.max)} la paire` : `${P.lights.perPair.min} à ${f(P.lights.perPair.max)} la paire`;
   if (slug === 'renovation-phares') return `${f(P.headlights.renovation)} les deux phares`;
+  if (slug === 'ciel-etoile' && P.starlight.range.validated) return `de ${P.starlight.range.min} à ${f(P.starlight.range.max)}`;
   return 'sur devis';
 }
+/** a range is published, but the exact price is still set by a quote (the starlight headliner) */
+const quoted = (ctx, slug) => priceHint(ctx, slug) === 'sur devis' || (slug === 'ciel-etoile' && !!ctx.pricing.starlight.quote);
 
 /** minutes → « 12 min », « 1 h 22 » */
 const timeFr = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);

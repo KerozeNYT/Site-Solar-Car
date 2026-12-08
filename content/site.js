@@ -545,8 +545,9 @@ export const services = [
     short: 'Ciel de toit en fibre optique : une nuit étoilée au-dessus de vos têtes.',
     seo: {
       title: 'Ciel étoilé voiture à Vouvray, près de Tours | SOLAR CAR 37',
-      description:
-        'Ciel étoilé en fibre optique posé à Vouvray, près de Tours : densité, bicolore, scintillement, étoiles filantes, constellation. Configurateur 3D et devis.',
+      description: P.starlight
+        ? `Ciel étoilé en fibre optique posé à Vouvray, près de Tours, de ${P.starlight} : densité, bicolore, scintillement, étoiles filantes. Configurateur 3D et devis.`
+        : 'Ciel étoilé en fibre optique posé à Vouvray, près de Tours : densité, bicolore, scintillement, étoiles filantes, constellation. Configurateur 3D et devis.',
     },
     h1: 'Ciel étoilé *en fibre optique*',
     intro:

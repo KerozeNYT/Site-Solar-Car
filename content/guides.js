@@ -208,17 +208,19 @@ const baseGuides = [
     slug: 'ciel-etoile-voiture',
     title: 'Ciel étoilé dans la voiture : comment ça marche ?',
     seo: {
-      title: 'Ciel étoilé voiture : fonctionnement et options | SOLAR CAR 37',
-      description:
-        'Fibre optique, générateur LED, scintillement, étoiles filantes, constellation : comment se pose un ciel étoilé dans le pavillon d’une voiture.',
+      // the price range once the workshop has validated it (content/pricing.js), else no figure
+      title: P.starlight ? `Ciel étoilé voiture : prix (${P.starlight}) et pose | SOLAR CAR 37` : 'Ciel étoilé voiture : fonctionnement et options | SOLAR CAR 37',
+      description: P.starlight
+        ? `Ciel étoilé en fibre optique : de ${P.starlight} selon la voiture, utilitaires sur devis. Pose étape par étape, options et simulateur 3D pour composer le vôtre.`
+        : 'Fibre optique, générateur LED, scintillement, étoiles filantes, constellation : comment se pose un ciel étoilé dans le pavillon d’une voiture.',
     },
     kicker: 'Personnalisation',
-    updated: '2026-10-13',
+    updated: '2026-12-08',
     service: 'ciel-etoile',
     photo: { id: 'audi-s1-ciel-etoile', focus: '50% 32%', alt: 'Ciel étoilé en fibre optique dans le pavillon d’une Audi S1, étoiles blanches, violettes et rouges' },
     still: 'stars',
     intro:
-      'Popularisé par les voitures de grand luxe, le ciel étoilé transforme le pavillon en voûte céleste. Voici comment il est conçu et posé, et les options à choisir.',
+      'Popularisé par les voitures de grand luxe, le ciel étoilé transforme le pavillon en voûte céleste. Voici comment il est conçu et posé, les options à choisir et ce qu’il coûte.',
     sections: [
       {
         h2: 'Le principe : la fibre optique',
@@ -251,11 +253,21 @@ const baseGuides = [
       {
         h2: 'Le prix',
         p: [
-          'Le tarif dépend du véhicule, de la surface du pavillon et des options : il est établi sur devis. Configurez votre ciel dans le simulateur, puis envoyez-le : l’atelier vous répond avec un chiffrage précis.',
+          P.starlight
+            ? `Comptez de ${P.starlight} pour un ciel étoilé posé à l’atelier ; pour un utilitaire, le prix est établi sur devis. Le montant dépend du véhicule, de la surface du pavillon et des options : il est fixé par un devis. Configurez votre ciel dans le simulateur, puis envoyez-le : l’atelier vous répond avec un chiffrage précis.`
+            : 'Le tarif dépend du véhicule, de la surface du pavillon et des options : il est établi sur devis. Configurez votre ciel dans le simulateur, puis envoyez-le : l’atelier vous répond avec un chiffrage précis.',
         ],
       },
     ],
     faq: [
+      ...(P.starlight
+        ? [
+            {
+              q: 'Combien coûte un ciel étoilé dans une voiture ?',
+              a: `De ${P.starlight} à l’atelier SOLAR CAR 37, selon le véhicule, la surface du pavillon et les options retenues ; pour un utilitaire, le prix est établi sur devis. Le montant exact vous est donné par devis, à partir de votre configuration.`,
+            },
+          ]
+        : []),
       {
         q: 'Le ciel étoilé gêne-t-il la conduite de nuit ?',
         a: 'L’intensité se règle : l’ambiance reste douce et ne doit pas éblouir le conducteur.',

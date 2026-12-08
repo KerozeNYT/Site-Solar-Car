@@ -127,11 +127,13 @@ export const headlights = {
   options: [{ id: 'ceramic', label: 'Traitement céramique', price: 30 }],
 };
 
-// Starlight headliner: priced on quote (the configurator sends the chosen setup). The range is
-// the V2 brief's order of magnitude, shown only once validated.
+// Starlight headliner: the exact price is set by a quote (the configurator sends the chosen
+// setup), inside a range given by SOLAR CAR 37 on 8 December 2026: 990 to 1 490 € depending on
+// the vehicle and the setup; utility vehicles on quote only (`quoteOnly`: ids of vehicleTypes).
 export const starlight = {
   quote: true,
-  range: { min: 1090, max: 1490, validated: false },
+  range: { min: 990, max: 1490, validated: true },
+  quoteOnly: ['utilitaire'],
   starSteps: [150, 300, 450, 600, 800, 1000, 1200],
 };
 
