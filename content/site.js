@@ -168,7 +168,7 @@ export const home = {
   seo: {
     title: 'Vitres teintées & detailing à Vouvray (Tours) | SOLAR CAR 37',
     description:
-      `Atelier à Vouvray, près de Tours : vitres teintées dès ${P.tintFrom}, feux fumés, phares ${P.headlights} la paire, detailing, covering, ciel étoilé. Simulateurs 3D.`,
+      `Atelier à Vouvray, près de Tours : vitres teintées dès ${P.tintFrom}, feux fumés, phares ${P.headlights} la paire, detailing, covering, ciel étoilé. Réservation en ligne.`,
   },
   // the film at the top of the page (timings and video files: content/film.js)
   film: {
@@ -213,6 +213,7 @@ export const home = {
         title: 'Un regard plus sombre, des feux *toujours lisibles*',
         text: 'Film fumé découpé sur mesure, du voile léger au noir profond. Nous vous conseillons l’intensité adaptée et le cadre réglementaire avant toute pose.',
         link: { label: 'Découvrir les feux teintés', href: '/feux-arriere-teintes/' },
+        linkHint: 'Tarifs · réalisations · questions fréquentes',
         side: 'right',
       },
       detailing: {
@@ -326,10 +327,10 @@ export const services = [
     tagline: 'Intimité, fraîcheur, UV filtrés',
     // several wordings: the four guides on window film each get their own
     simPitch: [
-      'Comparez les teintes sur votre catégorie de véhicule et voyez le prix s’afficher.',
-      'Passez de 70 % à 5 % sur la voiture 3D : le rendu et le tarif changent en direct.',
-      'Choisissez vitres arrière, avant ou pare-brise : le simulateur affiche le prix.',
-      'Voyez votre véhicule de l’extérieur et depuis l’habitacle, teinte par teinte.',
+      'Choisissez votre type de véhicule et vos vitres : le prix s’affiche aussitôt.',
+      'Citadine, berline, SUV, utilitaire : voyez le tarif de votre catégorie en deux clics.',
+      'Vitres arrière, vitres avant ou toutes les vitres : le simulateur affiche le prix.',
+      'Voyez sur la photo quelles vitres sont comprises, et leur prix, avant de réserver.',
     ],
     // header photo: a real job (content/realisations.js), used once its web version exists
     heroPhoto: 'porsche-panamera-vitres-teintees',
@@ -342,7 +343,7 @@ export const services = [
     seo: {
       title: `Vitres teintées à Vouvray (Tours) dès ${P.tintFrom} | SOLAR CAR 37`,
       description:
-        `Films solaires posés à Vouvray, près de Tours : 3/4 arrière dès ${P.tintFrom}, teintes de 5 à 70 %, simulateur 3D avec prix en direct et conseil sur la loi.`,
+        `Films solaires posés à Vouvray, près de Tours : 3/4 arrière dès ${P.tintFrom}, teintes de 5 à 70 %, prix en deux clics, réservation en ligne.`,
     },
     h1: 'Vitres teintées *et films solaires*',
     intro:
@@ -395,11 +396,10 @@ export const services = [
     slug: 'feux-arriere-teintes',
     shortName: 'Feux teintés',
     tagline: 'Un regard plus sombre',
-    simPitch: 'Jugez le fumé 50 % ou 80 %, feux allumés et au freinage, avant de vous décider.',
     chapter: 'tail',
     // photo of the card on the home page (« Un atelier, six savoir-faire »)
     cardPhoto: { id: 'porsche-cayenne-feux-arriere-fonces', focus: '50% 56%' },
-    // the page header: a real job (content/realisations.js); the 3D simulator stays below it
+    // the page header: a real job (content/realisations.js); the price table stays below it
     heroPhoto: 'porsche-cayenne-feux-arriere-fonces',
     still: 'tail',
     name: 'Feux arrière teintés',
@@ -407,7 +407,7 @@ export const services = [
     seo: {
       title: `Feux teintés à Vouvray (Tours) : ${P.lightsPair} | SOLAR CAR 37`,
       description:
-        `Film fumé 50 % ou 80 % ou PPF teinté sur vos feux, posé à Vouvray près de Tours : ${P.lightsPair} la paire. Simulateur 3D feux allumés et au freinage.`,
+        `Film fumé 50 % ou 80 % ou PPF teinté sur vos feux, posé à Vouvray près de Tours : ${P.lightsPair} la paire, pose comprise. Réservation en ligne.`,
     },
     h1: 'Feux arrière *teintés*',
     intro:
@@ -426,7 +426,7 @@ export const services = [
     ],
     law: [
       'Les feux sont des dispositifs homologués : un film modifie la lumière émise et peut les rendre non conformes pour circuler sur la voie publique, surtout à l’avant.',
-      'Un feu filmé peut être relevé au contrôle technique ou lors d’un contrôle routier. Nous vous expliquons ce cadre avant la pose ; la simulation 3D montre un rendu, elle ne prouve pas la conformité.',
+      'Un feu filmé peut être relevé au contrôle technique ou lors d’un contrôle routier. Nous vous expliquons ce cadre avant la pose.',
     ],
     faq: [
       {

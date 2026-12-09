@@ -1,3 +1,6 @@
+// NOTE (9 December 2026): the 3D tint simulator this script drives was taken off the site. The six
+// pictures it made are kept in booking/assets/; to make them again, run it on a checkout from before
+// that day.
 // Renders the six window shades (5 to 70 % of light) from the site's 3D tint simulator, for the
 // partnership file of the workshop's space (booking/pro-sheet.js): booking/assets/teinte-<n>.jpg.
 // Requires a build in dist/. Usage: node scripts/render-tint-shades.mjs

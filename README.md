@@ -9,7 +9,7 @@ npm install
 npm run dev        # serveur de développement : http://localhost:5173
 npm run build      # site de production dans dist/
 npm run stills     # régénère les images fixes (posters, cartes, image sociale) depuis la scène 3D
-npm run posters    # régénère les aperçus des simulateurs (images affichées avant le chargement de la 3D)
+npm run posters    # régénère l'aperçu du simulateur 3D du ciel étoilé (image affichée avant le chargement de la 3D)
 npm run preview    # sert dist/ sur http://localhost:4173
 ```
 

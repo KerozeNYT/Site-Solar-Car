@@ -1,8 +1,8 @@
 /**
  * Window tint simulator, simple mode (/vitres-teintees/, src/templates/sims.js simTintSimple):
  * a visual of a car of the chosen category with the chosen windows in gold (60 pictures,
- * content/tint-photos.js), cross-faded on every change, and the price at once. The
- * 3D simulator stays one click away (section #simulateur-3d, loaded only when shown).
+ * content/tint-photos.js), cross-faded on every change, and the price at once. (The 3D simulator
+ * that stood behind a switch was taken off on 9 December 2026.)
  */
 const fmt = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
 const ZONES = {
@@ -21,8 +21,6 @@ export function startTintSimple(section) {
   const law = section.querySelector('[data-law]');
   const quote = section.querySelector('[data-quote]');
   const book = section.querySelector('[data-book]');
-  const layout = section.querySelector('.tsim__layout');
-  const three = document.getElementById('simulateur-3d');
   // the site may live in a sub-folder: take the prefix from the first picture
   const src0 = layers[0].getAttribute('src');
   const prefix = src0.slice(0, src0.indexOf('img/vitres/'));
@@ -104,18 +102,6 @@ export function startTintSimple(section) {
       for (const x of section.querySelectorAll('[data-view]')) x.setAttribute('aria-pressed', String(x === b));
       update();
     });
-  // simple mode / 3D: the 3D section appears in place of the photo
-  const modeBtns = [...section.querySelectorAll('[data-mode]')];
-  function mode(m) {
-    for (const b of modeBtns.filter((x) => x.classList.contains('tsim__mode'))) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
-    layout.hidden = m === '3d';
-    if (three) {
-      three.hidden = m !== '3d';
-      if (m === '3d') three.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    }
-  }
-  for (const b of modeBtns) b.addEventListener('click', () => mode(b.dataset.mode));
-  if (location.hash === '#simulateur-3d') mode('3d');
   update();
   // the other visuals of the chosen car, ready before the visitor asks for them
   const warm = () => {

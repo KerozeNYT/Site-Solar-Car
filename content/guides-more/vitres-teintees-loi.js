@@ -31,7 +31,7 @@ export const sections = [
     after: 'La règle des 70 % à l’avant',
     p: [
       `Le pare-brise suit exactement la même règle que les vitres avant : au moins ${G.frontMin} % de lumière, film compris. Comme un pare-brise d’origine ne laisse déjà pas passer toute la lumière, même un film clair fait le plus souvent descendre l’ensemble sous ce seuil.`,
-      `À l’atelier, le film athermique (${P.windshield('athermique')}) et le film irisé à effet caméléon (${P.windshield('irise')}) sont chiffrés à part, et leur référence comme leur transmission figurent sur le devis. Un film teinté plus sombre, à 50 % par exemple, n’est pas autorisé sur route : dans notre simulateur, il sert seulement à visualiser un rendu. Le détail des tarifs est dans notre guide sur le [prix des vitres teintées](/guides/prix-vitres-teintees-tours/).`,
+      `À l’atelier, le film athermique (${P.windshield('athermique')}) et le film irisé à effet caméléon (${P.windshield('irise')}) sont chiffrés à part, et leur référence comme leur transmission figurent sur le devis. Un film teinté plus sombre, à 50 % par exemple, n’est pas autorisé sur route pour un pare-brise. Le détail des tarifs est dans notre guide sur le [prix des vitres teintées](/guides/prix-vitres-teintees-tours/).`,
     ],
   },
   {

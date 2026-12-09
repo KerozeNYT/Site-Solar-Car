@@ -261,7 +261,7 @@ const breadcrumbLd = (b, items) => ({
 });
 
 /** service pages that carry a 3D simulator (src/templates/sims.js) */
-const SIMS = new Set(['vitres-teintees', 'feux-arriere-teintes', 'ciel-etoile']);
+const SIMS = new Set(['vitres-teintees', 'ciel-etoile']);
 
 const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
 
@@ -1123,8 +1123,11 @@ function heroProof(ctx, s) {
 function heroCtas(s, ctx) {
   // window tint and tinted lights are booked online once the booking server is there
   const book = ctx?.booking?.bookingRules.api && { 'vitres-teintees': 'vitres', 'feux-arriere-teintes': 'feux' }[s.slug];
-  if (book) return `<a class="btn btn--primary" href="/reservation/?prestation=${book}">Prendre RDV</a><a class="btn btn--ghost" href="#simulateur" data-scroll>Simuler et voir le prix</a>`;
+  // tinted lights: a price table (no simulator since 9 December 2026)
+  const prices = s.slug === 'feux-arriere-teintes';
+  if (book) return `<a class="btn btn--primary" href="/reservation/?prestation=${book}">Prendre RDV</a><a class="btn btn--ghost" href="${prices ? '#tarifs' : '#simulateur'}" data-scroll>${prices ? 'Voir les tarifs' : 'Simuler et voir le prix'}</a>`;
   const quote = `<a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a>`;
+  if (prices) return `${quote}<a class="btn btn--ghost" href="#tarifs" data-scroll>Voir les tarifs</a>`;
   if (s.heroCta) return `${quote}<a class="btn btn--ghost" href="${esc(s.heroCta.href)}" data-scroll>${esc(s.heroCta.label)}</a>`;
   if (s.slug === 'renovation-phares') return `${quote}<a class="btn btn--ghost" href="#tarifs" data-scroll>Voir les tarifs</a>`;
   return `<a class="btn btn--primary" href="#simulateur" data-scroll>Simuler et voir le prix</a><a class="btn btn--ghost" href="/contact/?prestation=${s.slug}">Demander un devis</a>`;
@@ -1739,7 +1742,7 @@ export function guidePage(ctx, x) {
     <div class="section section--tight">
       <div class="container container--narrow prose">
         ${x.sections.map(section).join('\n        ')}
-        ${service ? `<div class="guide__cta"><p><strong>${esc(service.name)} à ${esc(b.address?.city || '')}, près de Tours.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur 3D et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="/${service.slug}/#simulateur">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
+        ${service ? `<div class="guide__cta"><p><strong>${esc(service.name)} à ${esc(b.address?.city || '')}, près de Tours.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="/${service.slug}/#simulateur">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
       </div>
     </div>
     ${x.faq?.length ? faqBlock(x.faq) : ''}

@@ -80,7 +80,7 @@ const baseGuides = [
           '25 % à 15 % : intimité nette, le choix le plus courant à l’arrière ;',
           '5 % : noir profond, intimité maximale.',
         ],
-        p: ['Le simulateur 3D de notre page vitres teintées vous permet de comparer ces teintes sur votre catégorie de véhicule et d’afficher le prix immédiatement.'],
+        p: ['Le simulateur de notre page vitres teintées affiche le prix de votre catégorie de véhicule en deux clics ; les teintes, elles, se comparent à l’atelier, échantillons posés sur votre vitre.'],
       },
     ],
     faq: [
@@ -133,7 +133,7 @@ const baseGuides = [
         h2: 'Nos recommandations',
         list: [
           'privilégier un fumé 50 % plutôt qu’un 80 % si le véhicule circule beaucoup de nuit ;',
-          'vérifier la visibilité feux allumés et au freinage avant de valider (notre simulateur 3D le montre) ;',
+          'vérifier la visibilité feux allumés et au freinage : nous le faisons avec vous à l’atelier, après la pose ;',
           'retenir qu’une simulation montre un rendu : elle ne prouve pas qu’un feu filmé reste conforme.',
         ],
         p: [`À l’atelier, le covering fumé est facturé ${P.lightsPair} la paire de feux selon le véhicule ; le PPF teinté, plus épais, est chiffré sur devis.`],
@@ -369,7 +369,7 @@ const baseGuides = [
       {
         h2: 'Obtenir votre prix exact',
         p: [
-          'Le simulateur 3D de la page vitres teintées affiche le tarif de votre catégorie en direct, avec la teinte choisie. Le devis confirme ensuite le prix après un coup d’œil au véhicule.',
+          'Le simulateur de la page vitres teintées affiche le tarif de votre catégorie en direct, selon les vitres choisies. Le devis confirme ensuite le prix après un coup d’œil au véhicule.',
         ],
       },
     ],
@@ -431,7 +431,7 @@ const baseGuides = [
     ],
     faq: [
       { q: 'Quelle teinte pour l’intimité sans trop assombrir ?', a: 'Le 15 % à 25 % à l’arrière est le compromis le plus demandé : bonne intimité, visibilité correcte vers l’extérieur.' },
-      { q: 'Peut-on voir le rendu avant la pose ?', a: 'Oui : le simulateur 3D montre chaque teinte sur votre catégorie de véhicule, de l’extérieur et depuis l’habitacle, et nous vous montrons les échantillons à l’atelier.' },
+      { q: 'Peut-on voir le rendu avant la pose ?', a: 'Oui : à l’atelier, nous vous montrons les échantillons de chaque teinte, posés sur votre vitre et à la lumière du jour. Nos réalisations donnent aussi une idée du rendu sur des voitures comparables.' },
     ],
   },
   {

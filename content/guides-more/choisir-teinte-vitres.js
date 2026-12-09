@@ -78,7 +78,7 @@ export const sections = [
   {
     h2: 'Comparer les teintes à l’atelier, près de Tours',
     p: [
-      'Le simulateur 3D permet un premier tri ; pour décider, rien ne vaut l’échantillon posé sur votre propre vitre. Nous les comparons avec vous à l’atelier de la ZA de l’Étang Vignon, à Vouvray, à une dizaine de kilomètres de Tours, ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Accès et plan sont sur la page de [l’atelier](/atelier-vouvray/), et les vitres teintées se [réservent en ligne](/reservation/).',
+      'Les photos de nos réalisations permettent un premier tri ; pour décider, rien ne vaut l’échantillon posé sur votre propre vitre. Nous les comparons avec vous à l’atelier de la ZA de l’Étang Vignon, à Vouvray, à une dizaine de kilomètres de Tours, ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Accès et plan sont sur la page de [l’atelier](/atelier-vouvray/), et les vitres teintées se [réservent en ligne](/reservation/).',
       'Quelques conseils pour bien comparer :',
     ],
     list: [

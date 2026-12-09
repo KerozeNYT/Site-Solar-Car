@@ -1,10 +1,11 @@
 /**
- * Simulator sections for the service pages. The panels are plain HTML forms (indexable,
- * usable without WebGL); src/js/sim/*.js binds them to the 3D viewer and computes prices.
+ * Simulator and price sections of the service pages. The 3D simulator of the starlight headliner:
+ * a plain HTML form (indexable, usable without WebGL) that src/js/sim/*.js binds to the 3D viewer.
+ * Window tint: the photo simulator only (price by category, src/js/tint-simple.js); tinted lights:
+ * a price table. Their 3D simulators were taken off on 9 December 2026 (too heavy, too few cars).
  */
 import { esc } from './pages.js';
-import { glazing, glazingReminder, lightsRule, roadStatus } from '../../content/regulation.js';
-import vehicles from '../../content/vehicles.js';
+import { glazing, lightsRule } from '../../content/regulation.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -39,12 +40,6 @@ function shell({ kind, title, intro, poster, posterAlt, views, panel, tag = '', 
 </section>`;
 }
 
-/** road status line of a window zone (updated live by src/js/sim/tint.js) */
-const road = (zone, vlt) => {
-  const r = roadStatus(zone, vlt);
-  return `<p class="road road--${r.id}" data-road="${zone}"><strong>${esc(r.label)}</strong> <span>${esc(r.note)}</span></p>`;
-};
-
 const chips = (name, items, checked, type = 'radio') =>
   `<div class="chips">${items
     .map(
@@ -78,81 +73,6 @@ const actions = (slug, extra = '', book = false) => `<div class="sim__actions">
           ${extra}
           <button type="reset" class="sim__reset">Réinitialiser</button>
         </div>`;
-
-// ------------------------------------------------------------------------- window tint
-export function simTint(ctx, { hidden = false } = {}) {
-  const { tint, vehicleTypes } = ctx.pricing;
-  const shadeItems = tint.shades.map((v) => ({ value: String(v), label: `${v} %`, swatch: `rgba(10,14,20,${(1 - v / 100) * 0.95 + 0.04})` }));
-  const panel = `
-        ${vehicleGroup(ctx.pricing, 'Votre véhicule', 'coupe')}
-        <fieldset class="sim__group">
-          <legend>Vitres à teinter</legend>
-          <div class="zone" data-zone="rear">
-            <label class="zone__toggle"><input type="checkbox" name="rear" checked> 3/4 arrière <small>vitres latérales arrière + lunette</small></label>
-            ${chips('rearShade', shadeItems, '15')}
-            ${road('rear', 15)}
-          </div>
-          <div class="zone is-off" data-zone="front">
-            <label class="zone__toggle"><input type="checkbox" name="front"> Vitres avant <small>conducteur + passager</small></label>
-            ${chips('frontShade', shadeItems, '70')}
-            ${road('front', 70)}
-          </div>
-          <div class="zone is-off" data-zone="windshield">
-            <label class="zone__toggle"><input type="checkbox" name="windshield"> Pare-brise <small>film athermique ou irisé</small></label>
-            ${chips(
-              'windshieldFilm',
-              tint.windshield.films.map((f) => ({ value: f.id, label: `${f.label} · ${fmt(f.price)}`, swatch: f.iridescent ? 'linear-gradient(135deg,#3d6cff,#9b46ff 45%,#f7da78)' : `rgba(10,14,20,${(1 - f.vlt / 100) * 0.95 + 0.04})` })),
-              'athermique'
-            )}
-            <div class="zone__more" data-irise hidden>
-              <p class="zone__label">Couleur du film irisé</p>
-              ${chips('iriseColor', tint.windshield.colors.map((c) => ({ value: c.id, label: c.label, swatch: c.swatch })), tint.windshield.colors[0].id)}
-              <p class="zone__note">Effet caméléon : la teinte change selon l’angle et la lumière. La référence du film et sa transmission figurent sur le devis.</p>
-            </div>
-            ${road('windshield', tint.windshield.films[0].vlt)}
-          </div>
-          <div class="warning" data-front-warning hidden>
-            <p><strong>Réglementation (${esc(glazing.article)}) :</strong> ${esc(glazingReminder)}</p>
-            <p>Les configurations marquées « visualisation esthétique » sont montrées pour le rendu : elles ne sont pas autorisées sur la voie publique. L’atelier vous conseille une alternative adaptée.</p>
-          </div>
-        </fieldset>
-        <fieldset class="sim__group">
-          <legend>Couleur de la carrosserie</legend>
-          ${chips(
-            'paint',
-            [
-              { value: '#0c1c44', label: 'Bleu nuit', swatch: '#14295e' },
-              { value: '#c9ccd1', label: 'Gris argent', swatch: '#c9ccd1' },
-              { value: '#f2f2f0', label: 'Blanc', swatch: '#f2f2f0' },
-              { value: '#101215', label: 'Noir', swatch: '#101215' },
-              { value: '#8a1d1d', label: 'Rouge', swatch: '#8a1d1d' },
-            ],
-            '#0c1c44'
-          )}
-        </fieldset>
-        ${total('Choisissez vos vitres', { value: fmt(tint.rearPackage.coupe) })}
-        ${actions('vitres-teintees', '<button type="button" class="btn btn--ghost" data-compare aria-pressed="false">Avant / après</button>', !!ctx.booking?.bookingRules.api)}
-        <p class="price-note">Prix indicatifs (TVA non applicable, art. 293 B du CGI), confirmés par le devis après vérification du véhicule. Rendu 3D indicatif : il ne mesure pas la transmission lumineuse réelle. Véhicules 3D présentés à titre d’illustration de chaque catégorie ; le tarif dépend de la catégorie, pas du modèle. Crédits des modèles : <a href="/mentions-legales/">mentions légales</a>.</p>`;
-  return shell({
-    kind: 'tint',
-    title: 'Simulez la teinte de vos vitres et votre prix',
-    intro: 'Choisissez votre type de véhicule, les vitres à teinter et l’intensité du film : le rendu change en direct sur la voiture et le prix s’affiche immédiatement. Tournez autour, passez à l’intérieur pour voir la route à travers le film.',
-    poster: 'tint',
-    posterAlt: 'Aperçu du simulateur de vitres teintées',
-    views: [
-      ['34arriere', '3/4 arrière'],
-      ['profil', 'Profil'],
-      ['34avant', '3/4 avant'],
-      ['arriere', 'Arrière'],
-      ['interieur', 'Intérieur'],
-      ['dessus', 'Vue drone'],
-    ],
-    tag: '<span class="badge-demo" data-model-tag hidden>Silhouette provisoire</span>',
-    panel,
-    // behind the simple mode: hidden, its 3D loads only once shown
-    ...(hidden ? { id: 'simulateur-3d', attrs: ' hidden data-sim-lazy', kicker: 'Simulateur 3D en temps réel' } : {}),
-  });
-}
 
 // ------------------------------------------------------------------------- tint, simple mode
 /**
@@ -193,11 +113,7 @@ export function simTintSimple(ctx, pictures) {
     <div class="sim__head">
       <p class="kicker" style="color:var(--gold-300)">Simulateur · prix immédiat</p>
       <h2 id="tsim-title">Votre prix en deux clics</h2>
-      <p>Choisissez votre type de véhicule et les vitres à teinter : elles apparaissent en doré sur la photo et le prix s’affiche aussitôt. Envie de tourner autour de la voiture et d’essayer les teintes ? Passez au simulateur 3D.</p>
-    </div>
-    <div class="tsim__modes" role="group" aria-label="Mode du simulateur">
-      <button type="button" class="tsim__mode" aria-pressed="true" data-mode="simple">Simulateur photo</button>
-      <button type="button" class="tsim__mode" aria-pressed="false" data-mode="3d">Simulateur 3D</button>
+      <p>Choisissez votre type de véhicule et les vitres à teinter : elles apparaissent en doré sur la photo et le prix s’affiche aussitôt.</p>
     </div>
     <div class="tsim__layout">
       <div class="tsim__stage">
@@ -231,7 +147,6 @@ export function simTintSimple(ctx, pictures) {
         <div class="ctas">
           ${ctx.booking?.bookingRules.api ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres" data-book>Prendre RDV</a>' : ''}
           <a class="btn ${ctx.booking?.bookingRules.api ? 'btn--ghost' : 'btn--primary'}" href="/contact/?prestation=vitres-teintees" data-quote>Demander ce devis</a>
-          <button type="button" class="btn btn--ghost" data-mode="3d">Voir en 3D</button>
         </div>
         <p class="price-note">Prix indicatifs (TVA non applicable, art. 293 B du CGI), confirmés par le devis après vérification du véhicule. Visuels de véhicules représentatifs de chaque catégorie ; le tarif dépend de la catégorie, pas du modèle exact.</p>
       </form>
@@ -240,14 +155,13 @@ export function simTintSimple(ctx, pictures) {
 </section>`;
 }
 
-/** the tint simulators of the page: the simple mode first when its pictures exist, the 3D one behind a switch */
+/** the tint simulator of the page: the photo simulator, once every category has its pictures
+ *  (until then the price grid of the page stands alone) */
 export function tintSims(ctx) {
   const pictures = tintPictures();
   const ok = pictures && ctx.pricing.tintVehicles.every((v) => pictures.cars?.[v.id]);
-  if (!ok) return simTint(ctx);
-  return simTintSimple(ctx, pictures) + simTint(ctx, { hidden: true });
+  return ok ? simTintSimple(ctx, pictures) : '';
 }
-
 
 export function tintPriceTable(ctx) {
   const { tint, vehicleTypes } = ctx.pricing;
@@ -275,61 +189,32 @@ export function tintPriceTable(ctx) {
 }
 
 // ------------------------------------------------------------------------- tinted lights
-export function simLights(ctx) {
+/** Tinted lights: prices and what to know (the 3D simulator was taken off on 9 December 2026;
+ *  pictures of the two shades will come from the workshop). Smoked vinyl by the pair, booked
+ *  online; tinted PPF on quote (content/pricing.js `lights`, content/booking.js `lightsBooking`). */
+export function lightsPriceTable(ctx) {
   const L = ctx.pricing.lights;
-  const shades = L.shades.map((s) => ({ value: String(s.id), label: s.label, swatch: `rgba(12,10,12,${s.smoke})` }));
-  const pairPrice = (m) => (m.validated ? (m.perPair.min === m.perPair.max ? fmt(m.perPair.min) : `${m.perPair.min} à ${fmt(m.perPair.max)}`) : 'sur devis');
-  const panel = `
-        <fieldset class="sim__group">
-          <legend>Matériau</legend>
-          ${chips(
-            'material',
-            L.materials.map((m) => ({ value: m.id, label: `${m.label} · ${pairPrice(m)}` })),
-            L.materials[0].id
-          )}
-          ${L.materials.map((m) => `<p class="zone__note" data-material-note="${m.id}"${m.id === L.materials[0].id ? '' : ' hidden'}>${esc(m.text)}</p>`).join('')}
-        </fieldset>
-        <fieldset class="sim__group">
-          <legend>Feux à teinter</legend>
-          <div class="zone" data-zone="rear">
-            <label class="zone__toggle"><input type="checkbox" name="rear" checked> Feux arrière</label>
-            ${chips('rearShade', shades, '50')}
-          </div>
-          <div class="zone is-off" data-zone="front">
-            <label class="zone__toggle"><input type="checkbox" name="front"> Feux avant</label>
-            ${chips('frontShade', shades, '50')}
-          </div>
-        </fieldset>
-        <fieldset class="sim__group">
-          <legend>Éclairage</legend>
-          ${chips(
-            'lightsOn',
-            [
-              { value: 'on', label: 'Feux allumés' },
-              { value: 'brake', label: 'Freinage' },
-              { value: 'off', label: 'Éteints' },
-            ],
-            'on'
-          )}
-        </fieldset>
-        <div class="warning"><p><strong>Réglementation :</strong> ${esc(lightsRule)}</p></div>
-        ${total('Choisissez vos feux', { value: pairPrice(L.materials[0]) })}
-        <p class="price-note">${L.materials.map((m) => `${esc(m.label)} : ${pairPrice(m)}${m.validated ? ' la paire' : ''}`).join(' · ')}. Prix indicatifs selon le véhicule, confirmés par le devis.</p>
-        ${actions('feux-arriere-teintes', '<button type="button" class="btn btn--ghost" data-compare aria-pressed="false">Avant / après</button>', !!ctx.booking?.bookingRules.api)}`;
-  return shell({
-    kind: 'lights',
-    title: 'Simulez vos feux fumés',
-    intro: `Covering ou PPF, feux avant ou arrière, fumé 50 % ou 80 % : voyez le rendu sur le BMW X6 du studio, allumez les feux ou freinez pour juger la visibilité, et obtenez votre tarif indicatif : covering ${pairPrice(L.materials[0])} la paire.`,
-    poster: 'tail',
-    posterAlt: 'Feux arrière fumés sur le BMW X6 du studio',
-    views: [
-      ['arriere', 'Arrière'],
-      ['34arriere', '3/4 arrière'],
-      ['avant', 'Avant'],
-      ['34avant', '3/4 avant'],
-    ],
-    panel,
-  });
+  const B = ctx.booking;
+  const online = !!B?.bookingRules.api;
+  const vinyl = L.materials[0];
+  const pairs = B?.lightsBooking?.pairs || [{ label: 'La paire de feux', count: 1 }];
+  const others = L.materials.slice(1);
+  return `<section class="section" id="tarifs" aria-labelledby="tarifs-title">
+  <div class="container container--narrow">
+    <h2 id="tarifs-title">Tarifs des feux teintés</h2>
+    <table class="price-table">
+      <caption>${esc(vinyl.label)}, pose comprise, à l’atelier</caption>
+      <thead><tr><th scope="col">Feux à teinter</th><th scope="col" class="num">Prix</th></tr></thead>
+      <tbody>
+        ${pairs.map((p) => `<tr><th scope="row">${esc(p.label)}<small>${p.count > 1 ? 'Les deux paires' : 'La paire'}</small></th><td class="num">${fmt(vinyl.perPair.max * p.count)}</td></tr>`).join('')}
+        ${others.map((m) => `<tr><th scope="row">${esc(m.label)}<small>${esc(m.text)}</small></th><td class="num">${m.validated ? `${fmt(m.perPair.max)} la paire` : 'Sur devis'}</td></tr>`).join('')}
+      </tbody>
+    </table>
+    <p class="price-note">Deux intensités au même prix, ${L.shades.map((x) => esc(x.label.toLowerCase())).join(' ou ')} : elle se choisit à l’atelier, voiture sous les yeux. Prix nets (TVA non applicable, art. 293 B du CGI).</p>
+    <div class="warning"><p><strong>Réglementation :</strong> ${esc(lightsRule)}</p></div>
+    <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=feux">Prendre RDV</a>' : ''}<a class="btn ${online ? 'btn--ghost' : 'btn--primary'}" href="/contact/?prestation=feux-arriere-teintes">Demander un devis</a></div>
+  </div>
+</section>`;
 }
 
 // ------------------------------------------------------------------------- headlights
@@ -416,7 +301,7 @@ export function simFor(ctx, slug) {
     case 'vitres-teintees':
       return tintSims(ctx); // the price grid of every category is a section of the page (content/sections/vitres-teintees.js)
     case 'feux-arriere-teintes':
-      return simLights(ctx);
+      return lightsPriceTable(ctx);
     case 'renovation-phares':
       return headlightsPriceTable(ctx);
     case 'ciel-etoile':

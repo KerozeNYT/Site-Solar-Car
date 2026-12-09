@@ -23,7 +23,7 @@ export const sections = [
     p: [
       'Le mot décrit ce que contient le film : un polyester multicouche dans lequel sont dispersées des particules céramiques de taille nanométrique. Ce sont elles qui filtrent une part du rayonnement infrarouge, sans aucune couche de métal.',
       'La différence se voit. Un film teinté dans la masse assombrit la vitre mais agit moins sur la chaleur, à teinte égale. Un film métallisé renvoie l’énergie grâce au métal, avec un reflet miroir. Le nano-céramique garde un aspect neutre et peu réfléchissant : la vitre paraît teintée, pas chromée.',
-      'À l’atelier, nous ne posons que ce type de film, un nano-céramique haut de gamme, en six teintes, de 70 % à 5 %. Vous pouvez les comparer dans le simulateur de la page [vitres teintées](/vitres-teintees/).',
+      'À l’atelier, nous ne posons que ce type de film, un nano-céramique haut de gamme, en six teintes, de 70 % à 5 %. Elles se comparent à l’atelier, échantillons en main ; le prix pour votre véhicule s’affiche dans le simulateur de la page [vitres teintées](/vitres-teintees/).',
     ],
   },
   {

@@ -5396,29 +5396,6 @@ p {
 }
 
 /* ------------------------------------------------------------------ window tint simulator, simple mode */
-.tsim__modes {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  margin: 0 0 22px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-}
-.tsim__mode {
-  border: 0;
-  border-radius: 999px;
-  padding: 9px 18px;
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tsim__mode[aria-pressed='true'] {
-  background: var(--gold-soft);
-  color: #17140c;
-}
 .tsim__layout {
   display: grid;
   gap: clamp(18px, 3vw, 36px);

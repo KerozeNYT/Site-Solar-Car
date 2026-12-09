@@ -1,5 +1,23 @@
 # Journal des changements
 
+## 9 décembre 2026 — Simulateurs 3D des vitres teintées et des feux teintés retirés
+
+Demande de l'atelier : trop gadget, lents à charger, pas assez de voitures. Le simulateur 3D du
+ciel étoilé reste.
+
+- **Vitres teintées** : le simulateur photo seul (type de véhicule, vitres en doré, prix aussitôt).
+  Plus de bouton « Simulateur 3D » ni « Voir en 3D ».
+- **Feux teintés** : à la place du simulateur, un bloc « Tarifs des feux teintés » (vinyle fumé
+  arrière, avant, les deux ; PPF teinté sur devis ; rappel de la réglementation ; « Prendre RDV »).
+  Le bouton du haut de page devient « Voir les tarifs ». Des images des deux intensités viendront
+  de l'atelier.
+- Textes mis à jour partout où ces simulateurs étaient cités (guides loi, feux, prix, teinte, film,
+  FAQ, page Peugeot 206, descriptions pour Google) : les teintes se comparent à l'atelier,
+  échantillons posés sur la vitre.
+- Retirés : `src/js/sim/tint.js`, `src/js/sim/lights.js`, les aperçus `sim-tint-*` et `sim-lights-*`.
+  `scripts/render-tint-shades.mjs` (teintes du dossier partenaire) ne peut plus tourner tel quel :
+  ses six images sont conservées dans `booking/assets/`.
+
 ## 9 décembre 2026 — Nouveau RDV : les cartes cadeaux du client à toucher, déduites partout
 
 - « Nouveau RDV » pour un client du fichier : sous « Carte cadeau », ses cartes actives (code · solde) ; un toucher remplit le champ, plus besoin de chercher le code (au choix du client, ou ouvert depuis sa fiche ou un devis).
