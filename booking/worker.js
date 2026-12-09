@@ -64,7 +64,7 @@ import { sendMonthly, monthRoute } from './stats-report.js';
 import { ficheRoute, runFiche, FICHE_CRON } from './fiche-google.js';
 import { db, referralFor, checkCode, redeemReferral, atelierFetch, atelierStub } from './store.js';
 import { calendarSync } from './calendar-cache.js';
-import { atelier, monthlyBackup, prepareDraft, sentQuotePdf } from './atelier.js';
+import { atelier, monthlyBackup, prepareDraft, sentQuotePdf, BRAND_ASSET } from './atelier.js';
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
 import { proSpace } from './pro-space.js';
@@ -2224,6 +2224,10 @@ export default {
         // the workshop's space lives on its own address only (its protections are set there): from
         // the technical address (workers.dev), a GET goes there, anything else is refused
         if (url.hostname.endsWith('.workers.dev')) {
+          // except the logo and the icons: every e-mail shows the logo from this address
+          // (R.api/atelier/logo.png), and a mail app's image robot (Gmail's proxy…) does not
+          // always follow a redirect, nor pass the checks of the domain (Browser Integrity Check)
+          if ((req.method === 'GET' || req.method === 'HEAD') && BRAND_ASSET.test(url.pathname)) return await atelier(req, env, url, now);
           if (req.method !== 'GET') return new Response('Utilisez https://atelier.solarcar37.fr', { status: 403 });
           return Response.redirect(`https://atelier.solarcar37.fr${url.pathname}${url.search}`, 301);
         }

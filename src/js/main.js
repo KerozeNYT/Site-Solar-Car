@@ -2,9 +2,15 @@
 import { startAmbient } from './ambient.js';
 import { startSnow } from './snow.js';
 import { deadlineText, runCountdown } from './countdown.js';
+import { startClosures } from './closures.js';
 
 const html = document.documentElement;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------------------------------------------------------------- exceptional closures
+// the next one, written under the opening hours (first: the line it adds is there before the
+// rest of this file touches the page)
+startClosures();
 
 // ---------------------------------------------------------------- garage ambience (backdrop)
 startAmbient();
@@ -338,6 +344,20 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
     .forEach((el) => io.observe(el));
 }
 
+// ---------------------------------------------------------------- Google rating at the top of a page
+// (town pages, the Tours pages): asked once the page is loaded and idle, the same request as the
+// reviews further down
+const ratingLinks = [...document.querySelectorAll('[data-rating]')];
+if (ratingLinks.length) {
+  const go = () =>
+    import('./reviews.js')
+      .then((m) => m.showRating(ratingLinks))
+      .catch((err) => console.warn('[rating] link kept', err));
+  const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1200));
+  if (document.readyState === 'complete') idle();
+  else addEventListener('load', idle, { once: true });
+}
+
 // ---------------------------------------------------------------- live Google reviews (lazy)
 const reviewsEl = document.querySelector('[data-reviews]');
 if (reviewsEl && 'IntersectionObserver' in window) {
@@ -582,6 +602,97 @@ function fileRequest(d, { prestations, wish }) {
 // for the rest of the visit. It makes room for itself (the page goes down by its height, `--band-h`)
 // and scrolls away with the page: it never hides a title. ?apercu-bandeau=<id>: that band,
 // whatever its dates (preview).
+// Nothing jumps (layout shift, 7 December 2026): the band is kept in the browser for twelve hours
+// with its height, so that on the next pages its room is there before the first paint (script in
+// the head, src/templates/pages.js) and it is simply shown. A band seen for the first time gets
+// its room (real padding) with the scroll offset moved by as much in the same frame: on screen
+// nothing has moved; the page then scrolls back up to show it, and the other way round when it
+// goes. Scrolling is not a jump, where sliding the page with a transform and swapping it for
+// padding was still counted as one by Chrome for every clipped block in view (photo headers,
+// buttons). `band-roll` on <html> marks these scrolls as the band's own, not the visitor's (the
+// film of the home page waits for a real one before it downloads its sharp version).
+const bandRoll = (() => {
+  const html = document.documentElement;
+  let off = 0;
+  let stop = () => {};
+  const mark = () => {
+    html.classList.add('band-roll');
+    cancelAnimationFrame(off);
+    // a scroll is told to the page on the next frame: the mark stays two more
+    off = requestAnimationFrame(() => (off = requestAnimationFrame(() => (off = requestAnimationFrame(() => html.classList.remove('band-roll'))))));
+  };
+  const to = (y) => {
+    mark();
+    try {
+      scrollTo({ top: y, behavior: 'instant' });
+    } catch {
+      scrollTo(0, y);
+    }
+  };
+  return {
+    to,
+    /** the room made (or taken away) and the scroll offset moved by as much, at once */
+    swap(on, h) {
+      const y = scrollY;
+      stop();
+      // the browser's own scroll anchoring would do the same a second time
+      html.style.overflowAnchor = 'none';
+      html.classList.toggle('has-band', on);
+      to(Math.max(0, y + (on ? h : -h)));
+      requestAnimationFrame(() => requestAnimationFrame(() => (html.style.overflowAnchor = '')));
+    },
+    /**
+     * The page scrolled to `y`; the visitor's own wheel, finger or key takes over at once.
+     * The first frame is left alone and the clock starts with it: that frame is the one showing
+     * what `swap` has just laid out, and Chrome counts the whole room as a layout shift as soon as
+     * a scroll of ours lands in it too (seen by Lighthouse on a busy main thread, 0.12 on a phone).
+     */
+    glide(y, ms = 650) {
+      return new Promise((done) => {
+        stop();
+        const TAKE = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+        let raf = 0;
+        let from = 0;
+        let t0 = 0;
+        const end = () => {
+          stop = () => {};
+          cancelAnimationFrame(raf);
+          for (const ev of TAKE) removeEventListener(ev, end);
+          done();
+        };
+        const step = (t) => {
+          const p = Math.min(1, Math.max(0, (t - t0) / ms));
+          to(from + (y - from) * (1 - (1 - p) ** 3));
+          if (p < 1) raf = requestAnimationFrame(step);
+          else end();
+        };
+        stop = end;
+        for (const ev of TAKE) addEventListener(ev, end, { passive: true });
+        mark();
+        raf = requestAnimationFrame((t) => {
+          mark();
+          from = scrollY;
+          t0 = t;
+          raf = requestAnimationFrame(step);
+        });
+      });
+    },
+  };
+})();
+const BAND_KEPT = 'sc37-band-kept';
+function keepBand(b, h) {
+  try {
+    localStorage.setItem(BAND_KEPT, JSON.stringify({ b, h, w: innerWidth, t: Date.now() }));
+  } catch {}
+}
+function keptBand() {
+  try {
+    const k = JSON.parse(localStorage.getItem(BAND_KEPT));
+    return k?.b?.id && Date.now() - k.t < 432e5 && !(k.b.ends < Date.now()) ? k.b : null;
+  } catch {
+    return null;
+  }
+}
 function showBand(b, preview) {
   const root = new URL(document.querySelector('.site-header__logo')?.getAttribute('href') || '/', location.href);
   const el = document.createElement('aside');
@@ -612,13 +723,34 @@ function showBand(b, preview) {
     runCountdown(left.querySelector('[role=timer]'), b.ends, () => hide());
   }
   const html = document.documentElement;
-  const room = () => html.style.setProperty('--band-h', `${el.offsetHeight}px`);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const room = () => {
+    html.style.setProperty('--band-h', `${el.offsetHeight}px`);
+    if (!preview) keepBand(b, el.offsetHeight);
+  };
   const watch = 'ResizeObserver' in window ? new ResizeObserver(room) : null;
+  let gone = false;
   function hide() {
-    el.classList.add('is-out');
-    html.classList.remove('has-band');
+    // once; and a band already replaced by another one has nothing left to undo
+    if (gone || !el.isConnected) return;
+    gone = true;
     watch?.disconnect();
-    setTimeout(() => el.remove(), 450);
+    const h = el.offsetHeight;
+    const done = () => {
+      if (html.classList.contains('has-band')) bandRoll.swap(false, h);
+      el.remove();
+    };
+    // out of view (the page is further down): its room goes at once, unseen
+    if (!html.classList.contains('has-band') || scrollY >= h) return done();
+    // in view: the page first scrolls up over it, then its room goes
+    el.classList.add('is-out');
+    if (still) {
+      bandRoll.to(h);
+      requestAnimationFrame(() => requestAnimationFrame(done));
+    } else {
+      // its room goes in a frame of its own, after the one that ends the glide (see `glide`)
+      bandRoll.glide(h).then(() => requestAnimationFrame(done));
+    }
   }
   el.querySelector('button').addEventListener('click', () => {
     hide();
@@ -628,27 +760,71 @@ function showBand(b, preview) {
       } catch {}
   });
   document.body.append(el);
+  // its room is already there (kept from a previous page, or a band it replaces): shown as it is
+  const kept = html.classList.contains('has-band');
   room();
-  html.classList.add('has-band');
   watch?.observe(el);
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-in')));
+  el.classList.add('is-kept', 'is-in');
+  if (!kept) {
+    const top = scrollY < 1;
+    bandRoll.swap(true, el.offsetHeight);
+    // at the top of the page, it scrolls back up to show the band; a visitor already reading
+    // further down is left alone (the band is above, and on the next pages)
+    if (top) {
+      if (still) requestAnimationFrame(() => requestAnimationFrame(() => bandRoll.to(0)));
+      else bandRoll.glide(0);
+    }
+  }
+  return {
+    b,
+    hide,
+    // taken away for the band that replaces it, the room staying as it is
+    drop() {
+      watch?.disconnect();
+      el.remove();
+    },
+  };
 }
 // not on the pages that close a booking or a quote
 if (api && !/\/(reservation\/confirmee|devis)\//.test(location.pathname)) {
   const preview = new URLSearchParams(location.search).get('apercu-bandeau');
+  const closed = (id) => {
+    try {
+      return sessionStorage.getItem('sc37-band') === id;
+    } catch {
+      return false;
+    }
+  };
+  const html = document.documentElement;
+  // the band of the previous pages, at once; the server then says whether it still stands
+  const before = preview ? null : keptBand();
+  let shown = before && !closed(before.id) ? showBand(before, false) : null;
+  // room made in the head for a band that is not shown after all
+  if (!shown) html.classList.remove('has-band');
   fetch(`${api}/api/promo${preview ? `?apercu=${encodeURIComponent(preview)}` : ''}`)
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       const b = j?.banner;
-      if (!b) return;
-      if (!preview)
-        try {
-          if (sessionStorage.getItem('sc37-band') === b.id) return;
-        } catch {}
-      showBand(b, !!preview);
+      if (!b) {
+        // no band any more: the one kept goes
+        if (j && shown) {
+          shown.hide();
+          try {
+            localStorage.removeItem(BAND_KEPT);
+          } catch {}
+        }
+        return;
+      }
+      if (!preview && closed(b.id)) return;
+      if (shown) {
+        if (JSON.stringify(shown.b) === JSON.stringify(b)) return;
+        // another band, or new words: it takes the place of the first, in the same room
+        shown.drop();
+      }
+      shown = showBand(b, !!preview);
     })
     .catch(() => {});
-}
+} else document.documentElement.classList.remove('has-band');
 
 // ---------------------------------------------------------------- contact form
 /** « Comment nous avez-vous connus ? » as one line: the ticked boxes, « Autre : … » with its text */

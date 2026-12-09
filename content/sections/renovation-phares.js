@@ -20,8 +20,8 @@ export const sections = [
   {
     type: 'prose',
     id: 'phares-pourquoi',
-    kicker: 'Phares jaunis',
-    title: 'Pourquoi vos phares *jaunissent*',
+    kicker: 'Phares jaunis ou opaques',
+    title: 'Pourquoi vos phares *jaunissent et deviennent opaques*',
     text: [
       'Les optiques de phares modernes sont en polycarbonate, un plastique léger et solide, protégé en usine par un vernis anti-UV. Avec le soleil, les intempéries, les lavages et les projections de la route, ce vernis s’use : le plastique s’oxyde, jaunit, devient mat et finit par se microfissurer en surface.',
       'Le jaunissement ne touche que la surface extérieure de l’optique. C’est ce qui rend la rénovation possible : en retirant la couche abîmée puis en protégeant le plastique, on lui rend sa transparence sans changer le phare.',

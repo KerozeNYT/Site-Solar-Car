@@ -395,7 +395,7 @@ export function simStarlight(ctx) {
           <p class="zone__note">Couleurs, bicolore, étoiles filantes et constellations dépendent du kit posé : leur disponibilité pour votre véhicule est confirmée sur le devis.</p>
         </fieldset>
         ${vehicleGroup(ctx.pricing, 'Votre véhicule')}
-        ${total('Tarif établi selon le véhicule et la configuration choisie', { quote: true })}
+        ${S.range.validated ? total('Selon le véhicule et la configuration ; le montant exact figure sur le devis', { value: ctx.pricing.priceText.starlight }) : total('Tarif établi selon le véhicule et la configuration choisie', { quote: true })}
         ${actions('ciel-etoile', '<button type="button" class="btn btn--ghost" data-compare aria-pressed="false">Éteindre</button>')}`;
   return shell({
     kind: 'starlight',

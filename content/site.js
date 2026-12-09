@@ -48,6 +48,25 @@ export const business = {
     { days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '13:00', closes: '17:00' },
   ],
   hoursText: 'Du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h',
+  // Exceptional closures (leave, public holidays that fall on an opening day): the same dates as
+  // on the Google profile (docs/SEO-LOCAL.md: the profile and the site say the same thing). Only
+  // dates the workshop has confirmed (the four below: confirmed on 8 December 2026).
+  //   from, to: the first and the last day closed (YYYY-MM-DD, both included; a single day: the
+  //             same date twice, or `from` alone);
+  //   label:    optional, shown in brackets after the dates, so written as inside a sentence
+  //             (« lundi de Pâques », « Ascension »).
+  // The pages announce the next one beside the opening hours (« Fermé du 23 décembre au 3 janvier
+  // inclus »), from `closureNoticeDays` days before its first day until its last day. The choice
+  // is made in the visitor's browser, from the day in Paris (src/js/closures.js): the line comes
+  // and goes by itself, the site does not have to be rebuilt. Every entry is also given to the
+  // search engines (specialOpeningHoursSpecification). An entry that is over can be deleted.
+  closures: [
+    { from: '2026-12-23', to: '2027-01-03' },
+    { from: '2027-03-29', to: '2027-03-29', label: 'lundi de Pâques' },
+    { from: '2027-05-06', to: '2027-05-06', label: 'Ascension' },
+    { from: '2027-05-17', to: '2027-05-17', label: 'lundi de Pentecôte' },
+  ],
+  closureNoticeDays: 30,
   social: {
     instagram: 'https://www.instagram.com/solarcar37/',
     tiktok: 'https://www.tiktok.com/@solarcar37',
@@ -62,6 +81,8 @@ export const business = {
     // Live reviews (the latest Google gives, up to 5, refreshed on every visit). Needs the
     // Place ID of the profile (Google "Place ID Finder") and a Maps JavaScript API key with
     // the Places API (New) enabled, restricted to the site's domain (HTTP referrers).
+    // The pages ask the Places API (New) directly (src/js/reviews.js, one small request); the
+    // Maps JavaScript library is only loaded if that request is refused: keep both APIs on the key.
     // same profile as the review link above (both carry the place's CID 0xc0f526f622b5935e)
     placeId: 'ChIJoTNtbwnN_EcRXpO1IvYm9cA',
     // the profile's permanent Google Maps address (its CID 0xc0f526f622b5935e, in decimal): cited
@@ -359,6 +380,12 @@ export const services = [
         a: `Techniquement oui (film athermique ${P.windshield('athermique')}, film irisé ${P.windshield('irise')}), mais le pare-brise doit laisser passer au moins ${G.frontMin} % de la lumière, film compris. Un film annoncé à 70 % posé sur un pare-brise d’origine donne en général moins que ce seuil : la conformité dépend du film et du vitrage, et ne peut pas être promise sans mesure. Un film plus foncé n’est pas autorisé sur route. Le film irisé (effet caméléon bleu-violet, jaune doré ou rouge) réduit lui aussi la transmission : sa référence et sa transmission figurent sur le devis.`,
       },
       {
+        // the words customers type (Keyword Planner, 6 December 2026): answered once, with facts
+        // already on this page (film on the inner face, nano-ceramic only, infrared)
+        q: 'Vitres teintées, vitres fumées, film anti-chaleur : est-ce la même chose ?',
+        a: 'Oui : ces trois expressions désignent un film solaire posé sur la face intérieure de la vitre. « Vitres fumées » se dit plutôt d’une teinte sombre, choisie pour l’intimité à l’arrière. « Film anti-chaleur » insiste sur le confort : le film nano-céramique que nous posons agit sur l’infrarouge, la part du rayonnement solaire qui chauffe l’habitacle, et même une teinte claire apporte du confort.',
+      },
+      {
         q: 'Puis-je baisser mes vitres juste après la pose ?',
         a: 'Il faut laisser le film sécher quelques jours avant de manœuvrer les vitres. Nous vous donnons le délai exact selon le film et la saison.',
       },
@@ -427,7 +454,7 @@ export const services = [
     seo: {
       title: 'Detailing et céramique à Vouvray (Tours) | SOLAR CAR 37',
       description:
-        'Detailing à Vouvray, près de Tours : lavage, décontamination, polissage anti micro-rayures et hologrammes, protection céramique. Forfaits sur devis.',
+        'Detailing à Vouvray, près de Tours : décontamination, lustrage et polissage anti micro-rayures et hologrammes, protection céramique. Forfaits sur devis.',
     },
     h1: 'Detailing et *correction de peinture*',
     intro:
@@ -537,8 +564,9 @@ export const services = [
     short: 'Ciel de toit en fibre optique : une nuit étoilée au-dessus de vos têtes.',
     seo: {
       title: 'Ciel étoilé voiture à Vouvray, près de Tours | SOLAR CAR 37',
-      description:
-        'Ciel étoilé en fibre optique posé à Vouvray, près de Tours : densité, bicolore, scintillement, étoiles filantes, constellation. Configurateur 3D et devis.',
+      description: P.starlight
+        ? `Ciel étoilé en fibre optique posé à Vouvray, près de Tours, de ${P.starlight} : densité, bicolore, scintillement, étoiles filantes. Configurateur 3D et devis.`
+        : 'Ciel étoilé en fibre optique posé à Vouvray, près de Tours : densité, bicolore, scintillement, étoiles filantes, constellation. Configurateur 3D et devis.',
     },
     h1: 'Ciel étoilé *en fibre optique*',
     intro:
@@ -580,7 +608,7 @@ export const services = [
     heroPhoto: 'volvo-xc90-phares-avant-apres',
     still: 'headlights',
     name: 'Rénovation de phares',
-    short: 'Phares jaunis ou ternes : ponçage, polissage et protection anti-UV.',
+    short: 'Phares jaunis, ternes ou opaques : ponçage, polissage et protection anti-UV.',
     seo: {
       title: `Rénovation de phares à Vouvray (Tours) : ${P.headlights} | SOLAR CAR 37`,
       description:
@@ -719,9 +747,11 @@ export const legalPage = {
     title: 'Mentions légales et confidentialité | SOLAR CAR 37',
     description: 'Mentions légales de SOLAR CAR 37 (Vouvray, Indre-et-Loire) : éditeur, hébergement, tarifs indicatifs, médiation et politique de confidentialité du site.',
   },
-  // Host details are required by French law (LCEN). The site is published with GitHub Pages;
-  // change this if it moves to another host.
-  host: { name: 'GitHub, Inc. (GitHub Pages)', address: '88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis', phone: null },
+  // Host details are required by French law (LCEN). The public site (www.solarcar37.fr) is served
+  // by Cloudflare Pages since 17 November 2026; GitHub Pages only serves the noindex preview.
+  // Name and address as written in Cloudflare's own terms (checked 6 December 2026); change this
+  // if the site moves to another host.
+  host: { name: 'Cloudflare, Inc. (Cloudflare Pages)', address: '101 Townsend Street, San Francisco, CA 94107, États-Unis', phone: null },
   publisher: 'Nicolas MALAGA', // directeur de la publication
   // Consumer mediator (mandatory for services sold to private customers, Code de la consommation
   // L612-1): { name, url, address }. Unknown for now: the page shows « à compléter ».

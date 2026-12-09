@@ -164,38 +164,6 @@ function drawDust(c) {
   }
 }
 
-/** the gold emblem of the backdrop: a thick coin made of stacked layers (src/styles/main.css,
- *  "crest"); the faces bright, the edge layers lit like a bevel (brighter near each face) */
-function buildCrest(wrap) {
-  if (!wrap || wrap.firstChild) return;
-  const LAYERS = 19;
-  const last = LAYERS - 1;
-  const el = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
-  const crest = el('div', 'crest');
-  for (let i = 0; i < LAYERS; i++) {
-    const role = i === 0 ? ' crest__face' : i === last ? ' crest__back' : '';
-    const edge = Math.abs(i - last / 2) / (last / 2); // 0 in the middle of the edge, 1 at a face
-    const img = el('img', `crest__layer${role}`);
-    Object.assign(img, { alt: '', width: 256, height: 308, decoding: 'async', draggable: false });
-    img.sizes = '(max-width: 760px) 62vmin, min(44vmin, 420px)';
-    img.srcset = wrap.dataset.srcset;
-    img.src = wrap.dataset.src;
-    img.style.setProperty('--z', `${(last / 2 - i) * 1.7}px`);
-    img.style.setProperty('--b', (0.42 + 0.5 * edge * edge).toFixed(2));
-    crest.append(img);
-  }
-  crest.append(el('i', 'crest__shine'), el('i', 'crest__shine crest__shine--back'));
-  // December (look « noel »): a Santa hat on the shield's corner, turning with it (its two faces)
-  if (document.documentElement.dataset.saison === 'noel')
-    for (const side of ['', ' crest__hat--back']) {
-      const hat = el('img', `crest__hat${side}`);
-      Object.assign(hat, { alt: '', src: '/img/saisons/bonnet.svg', width: 200, height: 200, decoding: 'async', draggable: false });
-      crest.append(hat);
-    }
-  wrap.style.setProperty('--emblem', `url("${wrap.dataset.emblem}")`);
-  wrap.append(el('i', 'crest__halo'), crest, el('i', 'crest__sparks'), el('i', 'crest__sparks crest__sparks--b'));
-}
-
 export function startAmbient() {
   const host = document.querySelector('[data-ambient]');
   if (!host || host.dataset.on) return;
@@ -234,7 +202,6 @@ export function startAmbient() {
       dust.className = 'ambient__dust';
       drawDust(dust);
       host.querySelector('[data-haze]').after(dust);
-      buildCrest(host.querySelector('[data-crest]'));
       host.classList.add('is-live');
     });
   afterLoad(go);

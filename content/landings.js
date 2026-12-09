@@ -6,12 +6,19 @@
  * One file per page in content/landings/ (`export const landing`): slug, service (the service
  * page's slug), name, seo { title, description }, kicker, h1, lead, photo { id of a real job's
  * photo, alt, focus }, proof (short facts under the buttons), sections (the rich sections of a
- * service page: prose, blocks, packages, steps, compare), faq (plain text answers).
+ * service page: prose, blocks, packages, steps, compare), faq (plain text answers), jobsTitle
+ * (optional: the heading of the jobs shown under the page, when they are not all of that kind),
+ * local (optional, `false`: a page of one job of the service, not written for Tours).
+ * Since 7 December 2026 a service may have such a page for one of its jobs (the ceramic coating,
+ * /traitement-ceramique/, `local: false`): it is listed with the services, not with the pages
+ * for Tours, and each page keeps one main search of its own.
  *
  * Facts come from the service pages, content/pricing.js and content/booking.js only: detailing and
  * covering are priced on quote (no figure until the workshop validates one).
  */
 import { landing as detailing } from './landings/detailing-tours.js';
 import { landing as covering } from './landings/covering-tours.js';
+import { landing as ceramic } from './landings/traitement-ceramique.js';
 
-export const landings = [detailing, covering];
+// the first page of a service is the one its service page sends the visitors from Tours to
+export const landings = [detailing, covering, ceramic];

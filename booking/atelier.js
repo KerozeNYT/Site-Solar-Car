@@ -330,12 +330,15 @@ async function sendLoginCode(env, now, who = { label: '', place: '', ip: '' }) {
 }
 
 // ---------------------------------------------------------------- the routes
+/** the logo and the app icons (booking/brand.js): public images, served on both addresses */
+export const BRAND_ASSET = /^\/atelier\/(logo\.webp|logo\.png|logo-sombre\.png|icone-512\.png|icone-180\.png)$/;
+
 export async function atelier(req, env, url, now) {
   const path = url.pathname.replace(/\/+$/, '') || '/atelier';
   if (path === '/atelier/manifest.webmanifest')
     return new Response(JSON.stringify({ name: `Atelier ${B.name}`, short_name: 'Atelier', start_url: '/atelier', scope: '/atelier', display: 'standalone', background_color: '#050608', theme_color: '#050608', icons: [{ src: '/atelier/icone-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/atelier/icone-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/atelier/icone-180.png?v=2', sizes: '180x180', type: 'image/png', purpose: 'any' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
   // the logo and the app icon (booking/brand.js)
-  const asset = path.match(/^\/atelier\/(logo\.webp|logo\.png|logo-sombre\.png|icone-512\.png|icone-180\.png)$/);
+  const asset = path.match(BRAND_ASSET);
   if (asset) {
     const { BRAND } = await import('./brand.js');
     const [data, type] = BRAND[asset[1]];

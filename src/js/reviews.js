@@ -1,8 +1,13 @@
 /**
  * Live Google reviews: up to 5 reviews of the Google profile (as many as Google returns),
- * newest first, fetched on every visit with the Maps JavaScript API (Places). Configured in
- * content/site.js (business.google.placeId / mapsApiKey). Reviews are shown as Google gives
- * them, with the author's name and Google's attribution; nothing is stored by the site.
+ * newest first, fetched on every visit from Google's Places API. Configured in content/site.js
+ * (business.google.placeId / mapsApiKey). Reviews are shown as Google gives them, with the
+ * author's name and Google's attribution; nothing is stored by the site.
+ *
+ * The profile is asked straight at Google's Place Details address: one answer of about 10 KB,
+ * with the same key and the same fields as before, and still one request per page. The Maps
+ * JavaScript library (340 KB of script, most of the blocking time of the town pages) is only
+ * loaded if that address refuses.
  */
 function loadMaps(key) {
   if (window.google?.maps?.importLibrary) return Promise.resolve();
@@ -25,12 +30,62 @@ const stars = (n) => {
     .join('')}</span>`;
 };
 
+const FIELDS = 'displayName,rating,userRatingCount,reviews,googleMapsUri';
+/** Place Details (New), read as the pages use it (the names the Maps library gives) */
+async function placeDirect(key, id) {
+  const r = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=fr&regionCode=FR&fields=${FIELDS}&key=${encodeURIComponent(key)}`);
+  if (!r.ok) throw new Error(`places ${r.status}`);
+  const p = await r.json();
+  return {
+    rating: p.rating,
+    userRatingCount: p.userRatingCount,
+    googleMapsURI: p.googleMapsUri,
+    reviews: (p.reviews || []).map((v) => ({
+      rating: v.rating,
+      text: v.text?.text || v.originalText?.text || '',
+      publishTime: v.publishTime,
+      relativePublishTimeDescription: v.relativePublishTimeDescription,
+      authorAttribution: { displayName: v.authorAttribution?.displayName, uri: v.authorAttribution?.uri, photoURI: v.authorAttribution?.photoUri },
+    })),
+  };
+}
+async function placeLibrary(key, id) {
+  await loadMaps(key);
+  const { Place } = await window.google.maps.importLibrary('places');
+  const place = new Place({ id, requestedLanguage: 'fr' });
+  await place.fetchFields({ fields: ['displayName', 'rating', 'userRatingCount', 'reviews', 'googleMapsURI'] });
+  return place;
+}
+
+/** the Google profile (rating, count, reviews), asked once per page: the rating line at the top
+ *  of a page and the reviews further down share the same request */
+let asked = null;
+function placeData(key, id) {
+  asked ||= placeDirect(key, id).catch(() => placeLibrary(key, id));
+  return asked;
+}
+
+/**
+ * The rating line at the top of a page (`[data-rating]`, 5 December 2026): Google's own rating and
+ * number of reviews, as Google gives them at the visit; the link « Voir nos avis Google » stays as
+ * it is if Google does not answer.
+ */
+export async function showRating(links) {
+  const first = links[0];
+  const place = await placeData(first.dataset.key, first.dataset.place);
+  const count = place.userRatingCount || 0;
+  if (!place.rating || !count) return;
+  const score = place.rating.toFixed(1).replace('.', ',');
+  for (const a of links) {
+    a.innerHTML = `<strong>${score}</strong>${stars(place.rating)}<span>${count} avis Google</span>`;
+    a.setAttribute('aria-label', `Note Google : ${score} sur 5, ${count} avis`);
+    a.classList.add('is-live');
+  }
+}
+
 export async function showReviews(section) {
   const list = section.querySelector('[data-reviews-list]');
-  await loadMaps(section.dataset.key);
-  const { Place } = await window.google.maps.importLibrary('places');
-  const place = new Place({ id: section.dataset.place, requestedLanguage: 'fr' });
-  await place.fetchFields({ fields: ['displayName', 'rating', 'userRatingCount', 'reviews', 'googleMapsURI'] });
+  const place = await placeData(section.dataset.key, section.dataset.place);
   const reviews = [...(place.reviews || [])].sort((a, b) => new Date(b.publishTime || 0) - new Date(a.publishTime || 0)).slice(0, 5);
   if (!reviews.length) return;
   const count = place.userRatingCount || 0;

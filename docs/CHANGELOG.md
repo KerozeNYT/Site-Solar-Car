@@ -6,6 +6,146 @@
 - Ensuite, les mêmes étapes qu'une facture de RDV : « Créer le brouillon dans Abby » (le client retrouvé ou créé dans Abby), « Voir le brouillon (PDF) », « Valider la facture » (son numéro pour de bon, les paiements notés dans Abby : acquittée), « Envoyer la facture au client » (son PDF Abby). Sans TVA (art. 293 B du CGI), comme les autres.
 - La liste : les factures sans RDV et celles des RDV (faites depuis leur fiche), avec leur numéro, leur total et leur état (à faire, brouillon Abby, validée, acquittée, envoyée).
 
+## 8 décembre 2026 — Fermetures exceptionnelles annoncées sous les horaires
+
+Mise en ligne le 8 décembre 2026 (accord de l'atelier).
+
+Raison : la fiche Google enregistre des fermetures exceptionnelles (du 23 décembre 2026 au
+3 janvier 2027, puis les 29 mars, 6 mai et 17 mai 2027) et le site n'affichait que les horaires
+habituels. Règle de `docs/SEO-LOCAL.md` : la fiche et le site disent la même chose.
+
+- **Liste des fermetures** dans `content/site.js` (`closures` : premier jour, dernier jour,
+  libellé facultatif ; `closureNoticeDays` : 30). Dates lues sur la fiche le 8 décembre et
+  confirmées par l'atelier le même jour, avant la mise en ligne. Une date illisible, une fin
+  avant le début ou deux fermetures qui se chevauchent arrêtent le build (`closuresOf`,
+  `src/templates/pages.js`).
+- **La prochaine fermeture s'affiche sous les horaires**, partout où ils sont affichés : pied de
+  page (toutes les pages), carte « Nous joindre » de `/contact/`, bloc « L'atelier » (accueil,
+  prestations, `/atelier-vouvray/`, `/contact/`, `/zones-intervention/`). De 30 jours avant le
+  premier jour jusqu'au dernier jour, puis plus rien : « Fermé du 23 décembre au 3 janvier
+  inclus », « Fermé jusqu'au 3 janvier inclus » pendant la fermeture, « Fermé le 6 mai
+  (Ascension) », « Fermé aujourd'hui (Ascension) ».
+- **Le choix se fait dans le navigateur du visiteur**, d'après le jour à Paris
+  (`src/js/closures.js`, appelé en tête de `src/js/main.js`) : le site n'a pas à être reconstruit
+  pour que l'annonce paraisse ou disparaisse. La liste voyage dans `<body data-closures>` ; les
+  lignes d'horaires portent `data-hours`. Aucun script en ligne ajouté : la politique CSP ne
+  change pas. Sans JavaScript, les horaires habituels restent affichés, sans l'annonce.
+- **Données structurées** : `specialOpeningHoursSpecification` sur l'entreprise, à côté de
+  `openingHoursSpecification` (une entrée par fermeture, `validFrom`, `validThrough`, `opens` et
+  `closes` à 00:00, la forme que Google documente pour « fermé toute la journée »).
+- **Vérifié** dans Chrome (horloge simulée) : affichage et disparition à 11 dates entre le
+  22 novembre 2026 et le 18 mai 2027, minuit à Paris compris, navigateur réglé sur Los Angeles et
+  Auckland ; aucun décalage de mise en page ajouté (CLS 0 avec et sans la ligne sur l'accueil,
+  `/contact/` et `/atelier-vouvray/`, téléphone et ordinateur).
+- `content/lastmod.json` : les 15 pages dont le contenu principal porte les horaires.
+- La réservation n'est pas touchée : ses créneaux viennent de l'agenda Google, et elle ferme déjà
+  les jours fériés (`booking/schedule.js`).
+
+## 8 décembre 2026 — Ciel étoilé : fourchette de prix ; premier relevé Search Console
+
+Relevé et mesures : `docs/SEO-SUIVI.md` (« Relevé Search Console du 8 décembre 2026 »).
+
+- **Ciel étoilé : de 990 à 1 490 €, utilitaires sur devis** (fourchette validée par l'atelier le
+  8 décembre). `content/pricing.js` (`starlight.range`, `quoteOnly`), guide
+  `/guides/ciel-etoile-voiture/` (titre, description, section « Le prix », question fréquente),
+  page `/ciel-etoile/` (section prix, description, question fréquente, données structurées),
+  simulateur (`src/templates/sims.js`, `src/js/sim/starlight.js` : « Sur devis » pour un
+  utilitaire), lignes de prix courtes (`priceHint`, `src/templates/pages.js`). Le montant exact
+  reste fixé par devis. Raison : le guide est la page la plus vue du site dans Google
+  (1 697 impressions en 20 jours, position 10) et presque personne ne clique (3 clics).
+- **« Film solaire »** dans l'introduction de `/vitres-teintees-tours/` et dans la phrase de prix
+  des pages de communes (`content/zones.js`) : « pose film solaire tours » était en position 54
+  et la page n'employait pas le mot.
+- **Search Console** se relève par le navigateur de l'atelier (export vers Google Sheets) : le
+  branchement dans Adspirer est réservé à leur formule payante. `docs/PROMPT-MASTER-SEO.md`.
+
+## 7 décembre 2026 — Vitesse : emblème du décor retiré, avis Google sans la bibliothèque Maps
+
+En ligne le 7 décembre 2026 (accord de l'atelier). Mesures : `docs/SEO-SUIVI.md`.
+
+- **L'emblème qui tournait en arrière-plan est retiré.** Il obligeait le navigateur à redessiner
+  une grande surface à chaque image (sur le poste de mesure, sans carte graphique : 21 – 24 images
+  par seconde avec, 57 – 60 sans, mobile simulé). `src/templates/pages.js` (`CREST`),
+  `src/js/ambient.js` (`buildCrest`), `src/styles/main.css` (bloc « crest »),
+  `public/img/saisons/bonnet.svg`. Le voile, le reflet, la poussière et la neige de saison restent.
+  Pour le remettre : annuler le commit `f315cdf`.
+- **Note et avis Google** : demandés directement à Google (Places API (New), une requête) au lieu
+  de charger la bibliothèque Maps (8 scripts, environ 340 Ko) sur les 34 pages concernées. La
+  bibliothèque reste en secours : garder « Maps JavaScript API » et « Places API (New) » sur la
+  clé. `src/js/reviews.js`, `content/site.js`.
+- **Contrôle SEO** (`scripts/seo-audit.mjs`) : les photos avant/après, dont le cadre a un format
+  fixe, ne sont plus signalées « sans dimensions ».
+
+## 7 décembre 2026 — Référencement : les six actions du relevé du 6 décembre
+
+En ligne le 7 décembre 2026 (accord de l'atelier). Détail et mesures : `docs/SEO-SUIVI.md`.
+
+- **Bandeau promotionnel sans saut de page** (CLS mobile de 0,11 à 0 sur les pages témoins, mesuré
+  avec le bandeau de Noël). Sa place est faite d'un coup, le défilement décalé d'autant dans la
+  même image, puis la page remonte pour le montrer ; sur les pages suivantes de la visite, la place
+  est réservée avant le premier affichage (script dans l'en-tête de chaque page, bandeau gardé
+  douze heures dans le navigateur). `src/js/main.js` (`bandRoll`, `showBand`), `src/styles/main.css`,
+  `src/templates/pages.js` (`bandScript`). Le film de l'accueil ignore ce défilement
+  (`src/js/film.js`, classe `band-roll`) : la version nette attend toujours le premier vrai
+  défilement du visiteur.
+- **Correction du bandeau après la mise en ligne** : Lighthouse relevait encore 0,124 sur
+  `/reservation/`, deux passages sur trois. Quand le navigateur est occupé, le premier pas du
+  glissement tombait dans la même image que la mise en place, et Chrome comptait toute la hauteur
+  du bandeau. `bandRoll.glide` laisse maintenant passer une image avant de bouger, et `hide` retire
+  la place dans une image à part. Mesuré sur le site après correction : CLS 0 sur les sept pages
+  témoins (cinq passages sur `/reservation/`).
+- **Pages « Tours » mieux liées** : `/covering-tours/` et `/detailing-tours/` dans le pied de page,
+  sur l'accueil et sur la page des zones.
+- **Données structurées** : `AutomotiveBusiness` à la place de `AutoBodyShop` ; l'entreprise décrite
+  sur les pages de prestations (`localBusiness(ctx, true)`).
+- **Mots des clients** : « vitres fumées », « film anti-chaleur », « phares opaques », « lustrage »,
+  là où ils sont exacts.
+- **Nouvelle page `/traitement-ceramique/`** (`content/landings/traitement-ceramique.js`,
+  `local: false` : listée avec les prestations). Faits déjà présents sur le site uniquement, « sur
+  devis ». À relire par l'atelier.
+- **`llms.txt`** produit au build (`scripts/render.mjs`).
+
+## 6 décembre 2026 — Logo des e-mails rétabli
+
+- Le logo en tête des e-mails (clients, atelier, notifications) ne s'affichait plus : son adresse
+  (`R.api/atelier/logo.png`, l'adresse technique workers.dev) renvoyait vers atelier.solarcar37.fr,
+  et le robot d'images des messageries (proxy de Gmail…) ne suit pas toujours une redirection ni
+  les contrôles du domaine. L'adresse technique sert de nouveau elle-même le logo et les icônes
+  (`BRAND_ASSET`, booking/atelier.js) ; le reste de l'espace atelier y renvoie toujours vers
+  atelier.solarcar37.fr. Les e-mails déjà envoyés retrouvent leur logo.
+
+## 6 décembre 2026 — Pages de test de l'accueil retirées
+
+- Les deux prototypes (« chiffon magique », « film poids plume ») n'ont pas été retenus par
+  l'atelier : `/design/accueil-tests/` est retiré du site, avec ses sources. L'accueil garde son
+  film, allégé au lancement le 5 décembre.
+
+## 6 décembre 2026 — Deux pages de test pour l'accueil (adresse cachée)
+
+- `/design/accueil-tests/` : deux prototypes à essayer en conditions réelles, sans toucher à
+  l'accueil. v1 « Le chiffon magique » : la voiture poussiéreuse, essuyée au doigt ou à la souris,
+  deux images (environ 0,2 Mo). v2 « Le film poids plume » : le film actuel en 139 images légères
+  sur un canvas (1 Mo à l'arrivée, environ 4 Mo en tout), sans vidéo à décoder.
+- Pages cachées : rien n'y mène, `robots.txt` interdit `/design/`, `noindex`. Détails et commandes : `design/accueil-tests/LISEZMOI.md`.
+
+## 5 décembre 2026 — Film d'accueil plus léger au lancement
+
+- La version nette du film n'est plus téléchargée dès l'arrivée sur un ordinateur (25 à 44 Mo dans
+  les premières secondes de chaque visite) : elle part au premier défilement, comme sur téléphone.
+  Une visite qui reste sur le premier écran ne charge que la version légère (4 Mo).
+- Taille de la version nette selon l'appareil : 4K seulement avec 8 Go de mémoire et 8 cœurs au
+  moins, 1080p au plus avec 4 Go ou moins, sinon 1440p ; téléphones : 1080p seulement en connexion
+  rapide avec 6 Go au moins, sinon 720p.
+
+## 5 décembre 2026 — La note Google en haut des pages des villes et des pages Tours
+
+- Sous les boutons des 26 pages des communes et des pages detailing / covering Tours : « 5,0 ★★★★★
+  304 avis Google », chargés en direct depuis Google à la visite (src/js/reviews.js, showRating),
+  lien vers les avis. Sans réponse de Google, le lien « Voir nos avis Google » reste. Jamais un
+  chiffre écrit par le site.
+- Une seule demande à Google par page : la ligne du haut et le bloc d'avis plus bas la partagent.
+  Elle part une fois la page chargée (plus seulement quand on descend jusqu'aux avis).
+
 ## 4 décembre 2026 — RDV sans prestation depuis un devis, avec confirmation au client
 
 - Page d'un devis : bouton « RDV sans prestation » (à côté de « RDV + lien d'acompte » / « Caler le rendez-vous ») : le client, son e-mail et un motif sont déjà remplis ; date, heure, durée (30 min par défaut). Le créneau est bloqué dans l'agenda, sans prix ni acompte.

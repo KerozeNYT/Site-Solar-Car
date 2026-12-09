@@ -80,7 +80,7 @@ export const sections = [
   {
     h2: 'Après une céramique : l’entretien au quotidien',
     p: [
-      'Une céramique rend le lavage plus simple, elle ne le supprime pas. Les premiers jours, le revêtement continue de durcir : nous vous donnons à la restitution la consigne exacte du produit posé. Ensuite, quelques habitudes suffisent à garder le résultat :',
+      'Une céramique rend le lavage plus simple, elle ne le supprime pas. Les premiers jours, le revêtement continue de durcir : nous vous donnons à la restitution la consigne exacte du produit posé (la pose elle-même est décrite sur la page [traitement céramique](/traitement-ceramique/)). Ensuite, quelques habitudes suffisent à garder le résultat :',
     ],
     list: [
       'lavage à la main, méthode des deux seaux : l’un pour le shampoing, l’autre pour rincer le gant ;',

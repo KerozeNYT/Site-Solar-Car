@@ -42,6 +42,9 @@ la fiche Google, les avis, les sites qui citent l'atelier. Cette liste est à su
 - **Publications** : une par semaine ou deux (réalisation, offre, conseil), avec un lien vers
   la page de la prestation sur le site.
 - Horaires à jour (jours fériés, congés) : la fiche et le site doivent dire la même chose.
+  Une fermeture exceptionnelle saisie dans la fiche se reporte dans `content/site.js`
+  (`closures` : premier jour, dernier jour, libellé facultatif), une fois confirmée par
+  l'atelier. Le site l'annonce sous les horaires 30 jours avant, jusqu'à son dernier jour.
 
 ## 3. Annuaires et citations (à faire une fois, avec exactement le même nom/adresse/téléphone)
 

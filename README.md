@@ -20,6 +20,7 @@ npm run preview    # sert dist/ sur http://localhost:4173
 | Fichier | Contenu |
 |---|---|
 | `content/site.js` | Coordonnées, textes, SEO, FAQ, pages prestations (champs `null` = à compléter, non affichés) |
+| `content/site.js`, `closures` | Fermetures exceptionnelles (congés, jours fériés), aux mêmes dates que la fiche Google : la prochaine s'affiche sous les horaires (pied de page, contact, bloc « L'atelier ») de 30 jours avant (`closureNoticeDays`) jusqu'à son dernier jour, puis disparaît seule. Le choix se fait dans le navigateur du visiteur (`src/js/closures.js`), sans reconstruire le site ; les dates sont aussi dans les données structurées (`specialOpeningHoursSpecification`) |
 | `content/pricing.js` | Tarifs des simulateurs (`validated: false` = tarifs d’exemple, signalés comme tels) |
 | `content/flight.js` | Vol de la caméra : images clés, temps forts du scroll (`beats`), effets |
 | `content/car.js` | Voiture du studio (visite 3D, feux, phares, ciel étoilé, detailing) et correspondance de ses pièces |
@@ -89,7 +90,7 @@ Les fichiers sources (`.glb`, `.usdz`) restent hors du dépôt ; seuls les modè
 
 `content/lastmod.json` : empreinte du contenu de chaque page, mise à jour par le build ; la commiter avec le contenu (le sitemap date ainsi les vraies modifications).
 
-Sécurité : `scripts/security.mjs` écrit au build la Content-Security-Policy de chaque page (balise meta) et, pour la production, `_headers` (Netlify, Cloudflare Pages), les en-têtes de `.htaccess` (Apache, OVH) et `/.well-known/security.txt` ; un service externe ajouté dans `content/site.js` (réservation, flux Instagram) y est autorisé automatiquement. Détails et actions hors code : `docs/SECURITE.md`. Référencement local hors du site (fiche Google, avis, annuaires) : `docs/SEO-LOCAL.md`.
+Sécurité : `scripts/security.mjs` écrit au build la Content-Security-Policy de chaque page (balise meta) et, pour la production, `_headers` (Netlify, Cloudflare Pages), les en-têtes de `.htaccess` (Apache, OVH) et `/.well-known/security.txt` ; un service externe ajouté dans `content/site.js` (réservation, flux Instagram) y est autorisé automatiquement. Détails et actions hors code : `docs/SECURITE.md`. Référencement local hors du site (fiche Google, avis, annuaires) : `docs/SEO-LOCAL.md`. Prompt maître du référencement (Search Console, mots-clés, contrôle technique, fiche Google, citations par les IA), à relancer chaque mois : `docs/PROMPT-MASTER-SEO.md` ; il tient la carte des mots-clés et un relevé daté dans `docs/SEO-SUIVI.md`, et son contrôle technique (liens, redirections, titres, données structurées, sur `dist/` et sur le site en ligne) est `node scripts/seo-audit.mjs --live https://www.solarcar37.fr`.
 
 Statistiques de visite (sans cookie, comptées par le serveur de réservation, page `/stats` réservée à l'atelier) : `docs/STATISTIQUES.md`.
 

@@ -16,7 +16,7 @@ export const sections = [
     type: 'packages',
     id: 'forfaits',
     title: 'Quatre forfaits, du nettoyage en profondeur à la *céramique*',
-    lead: 'Chaque forfait reprend le précédent et va un peu plus loin. Nous vous orientons vers le bon niveau après avoir vu la peinture : polir un vernis qui n’en a pas besoin ne sert à rien.',
+    lead: 'Chaque forfait reprend le précédent et va un peu plus loin. Nous vous orientons vers le bon niveau après avoir vu la peinture : polir un vernis qui n’en a pas besoin ne sert à rien. Vous cherchez un « lustrage » ? C’est le forfait Éclat : un polissage en une étape, qui ravive les reflets.',
     items: [
       {
         id: 'essentiel',
@@ -77,7 +77,7 @@ export const sections = [
         forWho: 'une voiture que vous gardez longtemps, une peinture neuve à protéger dès le départ, ou des lavages plus simples au quotidien.',
       },
     ],
-    note: 'Tous les forfaits sont établis *sur devis* : le prix dépend de l’état de la peinture et du gabarit du véhicule. Il est confirmé après examen de la carrosserie à l’atelier de Vouvray, tout comme la durée d’immobilisation, qui dépend elle aussi de l’état du vernis.',
+    note: 'Tous les forfaits sont établis *sur devis* : le prix dépend de l’état de la peinture et du gabarit du véhicule. Il est confirmé après examen de la carrosserie à l’atelier de Vouvray, tout comme la durée d’immobilisation, qui dépend elle aussi de l’état du vernis. Le revêtement céramique a sa propre page : [traitement céramique](/traitement-ceramique/).',
   },
   {
     type: 'compare',

@@ -1,4 +1,4 @@
-import { starlight, vehicleTypes } from '../../../content/pricing.js';
+import { starlight, priceText, vehicleTypes } from '../../../content/pricing.js';
 import { readForm, vehicleLabel, setQuote, stateBadge } from './util.js';
 
 const OPTIONS = [
@@ -12,6 +12,7 @@ const CONSTELLATIONS = { 'grande-ourse': 'Grande Ourse', orion: 'Orion', cassiop
 /** Fibre-optic headliner in the studio Porsche: density, colours, twinkle, shooting stars. */
 export function setup({ section, form }) {
   const detailEl = section.querySelector('[data-detail]');
+  const totalEl = section.querySelector('[data-total]');
   const countLabel = section.querySelector('[data-count-label]');
   const c2 = section.querySelector('[data-c2]');
   const steps = starlight.starSteps;
@@ -73,6 +74,8 @@ export function setup({ section, form }) {
     const optLabels = opts.map((o) => (o.id === 'constellation' ? `constellation ${CONSTELLATIONS[s.constellation]}` : o.label));
     const label = vehicleLabel(vehicleTypes, s.vehicle);
     detailEl.textContent = `${count} étoiles${optLabels.length ? ' · ' + optLabels.join(' · ') : ''} · ${label}`;
+    // the published range, except for the vehicles priced on quote only (utility vehicles)
+    if (totalEl && priceText.starlight) totalEl.textContent = (starlight.quoteOnly || []).includes(s.vehicle) ? 'Sur devis' : priceText.starlight;
     setQuote(section, {
       prestation: 'ciel-etoile',
       vehicle: label,

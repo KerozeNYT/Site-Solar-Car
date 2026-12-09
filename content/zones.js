@@ -52,7 +52,7 @@ const DEFAULTS = {
   kicker: '{town} · {km} km · {time}',
   h1: 'Vitres teintées {town} : l’atelier est à {time}, à Vouvray',
   priceTitle: 'Prix des vitres teintées pour les conducteurs {ofTown}',
-  priceIntro: 'Le prix dépend de la taille de la voiture et des vitres traitées, jamais de la teinte choisie. Film et pose compris.',
+  priceIntro: 'Le prix dépend de la taille de la voiture et des vitres traitées, jamais de la teinte choisie. Film solaire et pose compris.',
   includedTitle: 'Ce qui est compris dans le prix',
   included: [
     ['Un film nano-céramique, garanti à vie', 'C’est le seul film posé à l’atelier. Sans métal, il ne gêne ni le GPS, ni le téléphone, ni le télépéage, et sa teinte ne vire pas au violet. La garantie couvre le film et la pose.'],
@@ -76,7 +76,7 @@ const PAGES = [
     description: 'Vitres teintées pour Tours : atelier à {km} km (Vouvray), 3/4 arrière dès {priceFrom}, film nano-céramique garanti à vie, prix affichés et réservation en ligne.',
     kicker: 'Tours · atelier à {km} km',
     h1: 'Vitres teintées Tours : votre atelier est à {km} km, à Vouvray',
-    lead: 'Vous cherchez où faire teinter vos vitres près de Tours ? L’atelier SOLAR CAR 37 est à {km} km du centre, {dir} de Tours, sur la rive droite de la Loire. Les prix sont affichés par type de voiture, le film nano-céramique est garanti à vie, et le créneau se réserve en ligne.',
+    lead: 'Vous cherchez où faire teinter vos vitres ou poser un film solaire près de Tours ? L’atelier SOLAR CAR 37 est à {km} km du centre, {dir} de Tours, sur la rive droite de la Loire. Les prix sont affichés par type de voiture, le film nano-céramique est garanti à vie, et le créneau se réserve en ligne.',
     intro:
       'Depuis le centre de Tours, l’atelier est à l’est, en amont sur la Loire : on passe sur la rive droite, puis on longe le fleuve par le quai de la Loire, à travers Rochecorbon, jusqu’à Vouvray. L’atelier n’est pas dans le bourg mais au nord, dans la zone d’activités de l’Étang Vignon, sur la route de Monnaie.',
     about: {
