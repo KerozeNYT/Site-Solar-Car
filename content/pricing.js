@@ -81,6 +81,8 @@ export const tint = {
     ],
     colors: [
       { id: 'bleu-violet', label: 'Bleu-violet', swatch: 'linear-gradient(135deg,#3d6cff,#9b46ff)', colors: ['#3d6cff', '#b04dff'], film: [380, 460] },
+      // a plain blue, same film and same price (asked by the workshop, 9 December 2026)
+      { id: 'bleu', label: 'Bleu', swatch: 'linear-gradient(135deg,#5aa2ff,#1d4fd8)', colors: ['#3b82ff', '#1d4fd8'], film: [430, 500] },
       { id: 'jaune-dore', label: 'Jaune doré', swatch: 'linear-gradient(135deg,#f7da78,#c4860f)', colors: ['#f2c94c', '#c77a12'], film: [180, 250] },
       { id: 'rouge', label: 'Rouge', swatch: 'linear-gradient(135deg,#ff6a4d,#b0124f)', colors: ['#ff5a3c', '#c0145a'], film: [290, 350] },
     ],

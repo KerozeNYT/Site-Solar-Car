@@ -1,5 +1,9 @@
 # Journal des changements
 
+## 9 décembre 2026 — Pare-brise irisé : couleur « Bleu »
+
+- Film irisé de pare-brise : nouvelle couleur « Bleu » (après « Bleu-violet »), même film et même tarif (350 €). Partout où les couleurs sont proposées : simulateur du site, réservation en ligne, Nouveau RDV, devis, certificat de pose, guide des prix.
+
 ## 9 décembre 2026 — Onglet « Factures » : une facture sans RDV, rédigée dans l'appli
 
 - Nouvel onglet « Factures » (dans « Plus » sur le téléphone, et « Nouveau → Nouvelle facture ») : une facture sans rendez-vous (un produit vendu, un travail convenu sur place…), rédigée ici au lieu d'aller dans Abby. Le client du fichier (ou un nouveau, ajouté au fichier), le véhicule, le jour de la prestation, les lignes (désignation, description, quantité, prix ; une prestation du catalogue met son prix toute seule), une remise, ce qui est déjà réglé (moyen, montant, jour), l'en-tête et une mention. Le total se calcule en direct.

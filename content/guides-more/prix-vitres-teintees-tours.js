@@ -53,7 +53,7 @@ export const sections = [
     p: ['Certaines demandes sortent des deux forfaits :'],
     list: [
       `les deux vitres avant et les deux petites vitres de custode, sans le reste de l’arrière : ${tint.frontQuarters} €, quel que soit le véhicule ;`,
-      `le film de pare-brise irisé, à effet caméléon bleu-violet, jaune doré ou rouge : ${P.windshield('irise')} ; comme le film athermique, il reste soumis à la règle des ${G.frontMin} %, à vérifier par une mesure ;`,
+      `le film de pare-brise irisé, à effet caméléon bleu-violet, bleu, jaune doré ou rouge : ${P.windshield('irise')} ; comme le film athermique, il reste soumis à la règle des ${G.frontMin} %, à vérifier par une mesure ;`,
       `la lunette entière de la Tesla Model 3 : ${tint.wholeRearWindow} € de plus que le forfait berline, et la voiture reste la journée à l’atelier ;`,
       'une seule vitre, par exemple après le remplacement d’une vitre cassée : sur devis, dans la teinte des autres ;',
       'le toit vitré et le Peugeot RCZ : un forfait spécifique, établi sur devis, qui ne se réserve pas en ligne.',
