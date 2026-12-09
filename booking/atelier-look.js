@@ -709,6 +709,8 @@ body[data-screen] .scr__tlcard{display:flex;flex-direction:column}body[data-scre
 .prog{list-style:none;margin:0;padding:0}.prog li+li{border-top:1px solid var(--line)}.prog a{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:2px 16px;align-items:baseline;padding:11px 0;color:var(--text);text-decoration:none}.prog time{color:var(--gold);font-weight:700;font-size:14px;white-space:nowrap}.prog span{min-width:0}.prog small{grid-column:2;color:var(--dim);font-size:13px}
 @media (max-width:640px){.prog a{grid-template-columns:minmax(0,1fr)}.prog small{grid-column:1}}
 .sheet{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#0b0c0f;animation:toast-in .3s var(--ease)}.sheet__bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}.sheet__bar b{font-size:14px;color:var(--text-2)}.sheet__frame{flex:1;width:100%;border:0;background:#f4f2ee}.has-sheet,.has-sheet body{overflow:hidden}.is-busy,.is-busy *{cursor:progress}
+.invrow{padding:12px 0;border-top:1px solid var(--line)}.invrow__top{display:grid;grid-template-columns:minmax(0,1fr) 76px 130px;gap:10px}.invrow textarea{min-height:44px;margin-top:6px}.invtot{margin:8px 0 0;font-size:22px;font-weight:800;color:var(--gold)}
+@media (max-width:640px){.invrow__top{grid-template-columns:minmax(0,1fr) 64px 110px}}
 .toast--note{pointer-events:none}.toast--note span{white-space:normal}
 tr.is-leaving{opacity:.25;pointer-events:none;transition:opacity .2s}
 @keyframes toast-in{from{opacity:0;transform:translateY(16px) scale(.97)}}
@@ -1992,6 +1994,37 @@ export const JS = String.raw`(function () {
     box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(function () { var i = box.querySelector('input'); if (i) i.focus({ preventScroll: true }); }, 350);
   });
+  // « Nouvelle facture » (9 December 2026): a service of the catalogue fills in its price and its
+  // words; the total follows what is typed
+  onPage(function () {
+    var f = d.querySelector('form[data-invcat]');
+    if (!f) return;
+    var cat = {};
+    try { cat = JSON.parse(f.getAttribute('data-invcat') || '{}'); } catch (e) {}
+    var num = function (v) { var n = parseFloat(String(v || '').replace(/\s|€/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+    var out = f.querySelector('[data-invtot]');
+    function total() {
+      var t = 0;
+      Array.prototype.forEach.call(f.querySelectorAll('.invrow'), function (r) {
+        var l = r.querySelector('[name="l_label"]'), q = r.querySelector('[name="l_qty"]'), u = r.querySelector('[name="l_unit"]');
+        if (l && l.value.trim()) t += (num(q && q.value) || 1) * num(u && u.value);
+      });
+      var rem = f.querySelector('[name="remise"]');
+      t = Math.max(0, t - Math.min(t, num(rem && rem.value)));
+      if (out) out.textContent = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Math.round(t * 100) / 100);
+    }
+    f.addEventListener('input', total);
+    f.addEventListener('change', function (e) {
+      var el = e.target;
+      if (!el || el.name !== 'l_label') return;
+      var c = cat[el.value.trim()], row = el.closest('.invrow');
+      if (!c || !row) return;
+      var u = row.querySelector('[name="l_unit"]'), dt = row.querySelector('[name="l_detail"]');
+      if (u && !u.value && c.unit !== '' && c.unit != null) u.value = String(c.unit).replace('.', ',');
+      if (dt && !dt.value && c.detail) dt.value = c.detail;
+      total();
+    });
+  });
   // « Dépôt de véhicule »: a client of the file, its name, phone and car filled in
   onPage(function () {
     var q = d.querySelector('[data-depotpick]'), out = d.querySelector('[data-depotres]'), t;
@@ -2016,6 +2049,11 @@ export const JS = String.raw`(function () {
               set('p-mail', c.email || '');
               set('p-veh', [car.make, car.model].filter(Boolean).join(' ') || car.label || '');
               set('p-plaque', car.plate || c.plate || '');
+              // (« Nouvelle facture »: the first and last names apart, the company, the client's card)
+              set('p-prenom', c.first || '');
+              set('p-nom', c.last || '');
+              set('p-societe', c.company || '');
+              set('p-clientid', c.id || '');
               out.textContent = '';
               var ok = d.createElement('p'); ok.className = 'picked-client'; var bb = d.createElement('b'); bb.textContent = '✓ ' + b.textContent; ok.appendChild(bb); out.appendChild(ok);
               q.value = '';

@@ -484,6 +484,10 @@ export class Atelier {
     // e-mails to a client planned for later by the workshop (1 December 2026: « Demander l’acompte »
     // of an appointment, sent at the day and time chosen): kind, the options as typed, when (ms);
     // status programme -> envoye | annule | echec
+    // invoices written in the space for a job without an appointment (« Factures », 9 December
+    // 2026): what is invoiced (data: the client, the lines, the discount, the payments, the words),
+    // and its life in Abby (abby: draft id, number, state, paid, sent)
+    x(`CREATE TABLE IF NOT EXISTS invoices (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT '{}', abby TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL DEFAULT 0)`);
     x(`CREATE TABLE IF NOT EXISTS planned_mails (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL, opts TEXT NOT NULL DEFAULT '{}', send_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'programme', error TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)`);
     x('CREATE INDEX IF NOT EXISTS planned_mails_due ON planned_mails (status, send_at)');
     x('CREATE INDEX IF NOT EXISTS planned_mails_session ON planned_mails (session)');
@@ -2539,6 +2543,40 @@ export class Atelier {
         this.run('UPDATE bookings SET invoice = ? WHERE session = ?', b.invoice ? JSON.stringify(b.invoice).slice(0, 8000) : '', clip(b.session, 120));
         return { ok: true };
       // a client linked to its card in Abby
+      // ------------------------------------------------ invoices without an appointment (9 December 2026)
+      // the list: those written here, and those of the appointments (made from their page)
+      case 'invoices/list':
+        return {
+          solo: this.all('SELECT i.id, i.client_id, i.data, i.abby, i.created, i.updated FROM invoices i ORDER BY i.id DESC LIMIT 200'),
+          booked: this.all("SELECT b.session, b.date, b.total, b.invoice, c.first, c.last, c.company FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.invoice LIKE '%\"id\"%' ORDER BY b.date DESC LIMIT 200"),
+        };
+      case 'invoice/get':
+        return { invoice: this.one('SELECT i.*, c.abby_id AS client_abby FROM invoices i LEFT JOIN clients c ON c.id = i.client_id WHERE i.id = ?', Number(b.id) || 0) };
+      // written or changed (never once numbered); the client of the file, or added to it (an e-mail
+      // or a phone given)
+      case 'invoice/save': {
+        const d = b.data || {};
+        const id = Number(b.id) || 0;
+        const row = id ? this.one('SELECT * FROM invoices WHERE id = ?', id) : null;
+        if (id && !row) return { ok: false, error: 'Facture introuvable.' };
+        if (row && JSON.parse(row.abby || '{}').number) return { ok: false, error: 'Cette facture est validée : elle ne change plus (un avoir, dans Abby, l’annule).' };
+        let clientId = Number(d.clientId) && this.one('SELECT id FROM clients WHERE id = ?', Number(d.clientId)) ? Number(d.clientId) : 0;
+        if (!clientId && (d.email || d.phone)) clientId = this.upsertClient({ firstName: d.first, lastName: d.last, email: d.email, phone: d.phone, vehicle: d.vehicle, plate: d.plate, company: d.company }, now, 'facture');
+        const data = JSON.stringify({ ...d, clientId }).slice(0, 60000);
+        if (row) this.run('UPDATE invoices SET client_id = ?, data = ?, updated = ? WHERE id = ?', clientId, data, now, id);
+        else this.run('INSERT INTO invoices (client_id, data, created, updated) VALUES (?, ?, ?, ?)', clientId, data, now, now);
+        return { ok: true, id: row ? id : this.one('SELECT last_insert_rowid() AS id').id, clientId };
+      }
+      case 'invoice/abby':
+        this.run('UPDATE invoices SET abby = ?, updated = ? WHERE id = ?', b.abby ? JSON.stringify(b.abby).slice(0, 4000) : '', now, Number(b.id) || 0);
+        return { ok: true };
+      case 'invoice/delete': {
+        const row = this.one('SELECT abby FROM invoices WHERE id = ?', Number(b.id) || 0);
+        if (!row) return { ok: false, error: 'Facture introuvable.' };
+        if (JSON.parse(row.abby || '{}').number) return { ok: false, error: 'Une facture validée ne se supprime pas : elle s’annule par un avoir, dans Abby.' };
+        this.run('DELETE FROM invoices WHERE id = ?', Number(b.id) || 0);
+        return { ok: true };
+      }
       case 'client/abby':
         this.run('UPDATE clients SET abby_id = ? WHERE id = ?', clip(b.abby, 80), Number(b.id) || 0);
         return { ok: true };

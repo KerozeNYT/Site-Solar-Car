@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 9 décembre 2026 — Onglet « Factures » : une facture sans RDV, rédigée dans l'appli
+
+- Nouvel onglet « Factures » (dans « Plus » sur le téléphone, et « Nouveau → Nouvelle facture ») : une facture sans rendez-vous (un produit vendu, un travail convenu sur place…), rédigée ici au lieu d'aller dans Abby. Le client du fichier (ou un nouveau, ajouté au fichier), le véhicule, le jour de la prestation, les lignes (désignation, description, quantité, prix ; une prestation du catalogue met son prix toute seule), une remise, ce qui est déjà réglé (moyen, montant, jour), l'en-tête et une mention. Le total se calcule en direct.
+- Ensuite, les mêmes étapes qu'une facture de RDV : « Créer le brouillon dans Abby » (le client retrouvé ou créé dans Abby), « Voir le brouillon (PDF) », « Valider la facture » (son numéro pour de bon, les paiements notés dans Abby : acquittée), « Envoyer la facture au client » (son PDF Abby). Sans TVA (art. 293 B du CGI), comme les autres.
+- La liste : les factures sans RDV et celles des RDV (faites depuis leur fiche), avec leur numéro, leur total et leur état (à faire, brouillon Abby, validée, acquittée, envoyée).
+
 ## 4 décembre 2026 — RDV sans prestation depuis un devis, avec confirmation au client
 
 - Page d'un devis : bouton « RDV sans prestation » (à côté de « RDV + lien d'acompte » / « Caler le rendez-vous ») : le client, son e-mail et un motif sont déjà remplis ; date, heure, durée (30 min par défaut). Le créneau est bloqué dans l'agenda, sans prix ni acompte.

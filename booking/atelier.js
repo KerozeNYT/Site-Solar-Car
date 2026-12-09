@@ -217,6 +217,7 @@ const TABS = [
   ['/atelier/agenda', 'Agenda', 'cal', 'Agenda'],
   ['/atelier/devis', 'Devis', 'chat', 'Devis'],
   ['/atelier/rdv', 'Rendez-vous', 'cal', 'RDV'],
+  ['/atelier/factures', 'Factures', 'doc', 'Factures'],
   ['/atelier/clients', 'Clients', 'users', 'Clients'],
   ['/atelier/pros', 'Pros', 'briefcase', 'Pros'],
   '',
@@ -231,7 +232,7 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
-const UNDER_PLUS = new Set(['/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set(['/atelier/factures', '/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -239,6 +240,7 @@ const NEW = [
   ['/atelier/clients/nouveau', 'user', 'Nouveau client', 'Venu par téléphone ou à l’atelier'],
   ['/atelier/rencontre', 'chat', 'RDV sans prestation', 'Une discussion, un projet : bloqué dans l’agenda'],
   ['/atelier/depot', 'car', 'Dépôt de véhicule', 'Noté dans l’agenda sans bloquer de créneau'],
+  ['/atelier/factures/nouvelle', 'doc', 'Nouvelle facture', 'Sans RDV : rédigée ici, faite dans Abby'],
   ['/atelier/reseaux/contenu/nouveau', 'video', 'Idée de vidéo', 'Dans le calendrier des réseaux'],
 ];
 /** the site's seasonal look of the day (content/themes.js): the garage's tubes take its colours */
@@ -756,6 +758,10 @@ export async function atelier(req, env, url, now) {
   const nm = path.match(/^\/atelier\/ecran\/note\/([A-Za-z0-9_-]{4,200})\/(fait|supprimer|modifier)$/);
   if (nm && req.method === 'POST') return screenNotePost(req, env, now, nm[1], nm[2]);
   if (path === '/atelier/depot') return depotPage(req, env, url, now);
+  // invoices without an appointment (9 December 2026)
+  if (path === '/atelier/factures' && req.method === 'GET') return invoicesPage(env, url, now);
+  const fx = path.match(/^\/atelier\/factures\/(nouvelle|\d{1,9})(?:\/(enregistrer|brouillon|valider|envoyer|supprimer|facture\.pdf))?$/);
+  if (fx) return soloRoute(req, await withKeys(env), url, fx[1], fx[2] || '', now);
   if (path === '/atelier/rencontre' || (path === '/atelier/rencontre/apercu' && req.method === 'POST')) return meetPage(req, env, url, now);
   if (path === '/atelier/ecran' && req.method === 'GET') return screenPage(env, url, now);
   if (path === '/atelier/suivi' && req.method === 'GET') return followPage(env, url, now);
@@ -2603,6 +2609,7 @@ ${group('Clients et partenaires', [
   tile('/atelier/recherche', 'search', 'Rechercher', 'Nom, plaque, téléphone, code'),
 ])}
 ${group('Argent', [
+  tile('/atelier/factures', 'doc', 'Factures', 'Une facture sans RDV, rédigée ici, faite dans Abby'),
   tile('/atelier/recettes', 'euro', 'Livre des recettes', 'Chaque encaissement, export Excel, sauvegarde'),
   tile('/atelier/stripe', 'card', 'Paiements Stripe', 'Acomptes en ligne, virements vers votre banque'),
   tile('/atelier/codes', 'tag', 'Codes et promos', 'Bandeau du site, code promo, parrainage'),
@@ -5280,6 +5287,265 @@ ${q ? '' : `<div class="clientpick"><label for="p-find">Client du fichier</label
 <p class="hint" style="margin:-4px 0 12px">L’e-mail dit : « Comme convenu, je vous confirme notre rendez-vous à l’atelier [jour] à [heure]. », votre mot, l’objet, la durée, l’adresse et l’itinéraire, et le rendez-vous à ajouter à son agenda.</p>
 <div class="btns"><button>${ico('cal')} Noter le rendez-vous</button><button class="ghost" formaction="/atelier/rencontre/apercu" formtarget="_blank">${ico('search')} Voir l’e-mail</button></div></form>`;
   return page('RDV sans prestation', '/atelier/ecran', body, url, { now });
+}
+
+// ---------------------------------------------------------------- invoices without an appointment (9 December 2026)
+// « Factures »: an invoice written here for a job that had no appointment in the app (a product
+// sold, a job agreed on the spot…): the client (of the file, or new), the lines, a discount, the
+// payments received, the words; then the same steps as an appointment's invoice in Abby — a draft,
+// « Valider » (its number), « Envoyer au client » (its PDF). Abby stays the invoicing software.
+const SOLO_HOW = [['tpe', 'Carte bancaire (TPE)'], ['especes', 'Espèces'], ['virement', 'Virement'], ['cheque', 'Chèque'], ['autre', 'Autre']];
+const soloHref = (id) => `/atelier/factures/${id}`;
+/** what an invoice without an appointment says: its lines, discount, total, payments, words */
+function soloOf(d) {
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const lines = (d.lines || []).filter((l) => l.label).map((l) => ({ label: l.label, detail: l.detail || '', qty: Number(l.qty) || 1, unit: r2(l.unit) }));
+  const gross = r2(lines.reduce((a, l) => a + l.qty * l.unit, 0));
+  const discount = r2(Math.min(Math.max(0, Number(d.discount) || 0), gross));
+  const total = r2(gross - discount);
+  const fr = (date) => (date ? date.split('-').reverse().join('/') : '');
+  const payments = (d.payments || [])
+    .filter((p) => Number(p.amount) > 0)
+    .map((p) => ({ label: `Réglé ${{ especes: 'en espèces', tpe: 'par carte bancaire (TPE)', virement: 'par virement', cheque: 'par chèque' }[p.how] || ''}`.trim(), amount: r2(p.amount), date: p.date || '', at: p.date ? zonedToUtcAt(p.date, '12:00') : 0, method: PAY_METHOD[p.how] || 'other', ...(PAY_METHOD[p.how] ? {} : { other: 'Autre' }) }));
+  const paid = r2(payments.reduce((a, p) => a + p.amount, 0));
+  if (payments.length > 1 && Math.abs(paid - total) < 0.01) payments[payments.length - 1].label = payments[payments.length - 1].label.replace(/^Réglé/, 'Solde réglé');
+  const plate = d.plate ? ` (${d.plate})` : '';
+  const auto = [d.vehicle ? `Véhicule : ${d.vehicle}${plate}` : '', d.date ? `Prestation réalisée le ${fr(d.date)} à l’atelier, ${B.address.street}, ${B.address.postalCode} ${B.address.city}` : ''].filter(Boolean).join('\n');
+  const header = d.header || auto;
+  const footer = [
+    d.note || '',
+    discount > 0 ? `Remise de ${eur(discount)} déduite du total.` : '',
+    ...payments.map((p) => `${p.label}${p.date ? ` le ${fr(p.date)}` : ''} : ${eur(p.amount)}.`),
+    paid >= total - 0.004 && total > 0 ? `Facture acquittée : ${eur(total)} réglés.` : paid > 0 ? `Déjà réglé : ${eur(paid)} · reste à régler : ${eur(r2(total - paid))}.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const methods = [...new Set(payments.map((p) => p.method))];
+  const key = JSON.stringify([lines, discount, total, payments.map((p) => [p.amount, p.method, p.date]), header, footer]);
+  return { lines, gross, discount, total, payments, paid, due: r2(Math.max(0, total - paid)), header, auto, footer, methods, key };
+}
+const soloName = (d) => [[d.first, d.last].filter(Boolean).join(' '), d.company].filter(Boolean).join(' · ') || 'Client';
+/** the state of an invoice in a word, and its colour */
+const soloState = (a) => (!a?.id ? ['à faire dans Abby', 'tag--off'] : !a.number ? ['brouillon Abby', 'tag--warn'] : a.sentAt ? ['envoyée', 'tag--ok'] : a.paid ? ['acquittée', 'tag--ok'] : ['validée', 'tag--gold']);
+
+async function invoicesPage(env, url, now) {
+  const { solo, booked } = await db(env, 'invoices/list');
+  const soloRows = solo
+    .map((r) => {
+      const d = jsonOf(r.data, {});
+      const a = jsonOf(r.abby, null);
+      const st = soloState(a);
+      return `<tr><td><a href="${soloHref(r.id)}"><b>${esc(a?.number ? `N° ${a.number}` : 'Brouillon')}</b></a><small>${esc(soloName(d))}</small></td><td class="hide-s">${esc(d.date ? dateOf(zonedToUtcAt(d.date, '12:00')) : dateOf(r.created))}</td><td class="n">${eur(soloOf(d).total)}</td><td class="n"><span class="tag ${st[1]}">${esc(st[0])}</span></td></tr>`;
+    })
+    .join('');
+  const bookedRows = booked
+    .map((b) => {
+      const a = jsonOf(b.invoice, null);
+      const st = soloState(a);
+      return `<tr><td><a href="${bookingHref(b.session)}/facture"><b>${esc(a?.number ? `N° ${a.number}` : 'Brouillon')}</b></a><small>${esc([[b.first, b.last].filter(Boolean).join(' '), b.company].filter(Boolean).join(' · ') || 'Client')}</small></td><td class="hide-s">${esc(dayLabel(b.date, { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td class="n">${eur(a?.total ?? b.total)}</td><td class="n"><span class="tag ${st[1]}">${esc(st[0])}</span></td></tr>`;
+    })
+    .join('');
+  const table = (rows, empty) => (rows ? `<table><thead><tr><th>Facture</th><th class="hide-s">Date</th><th class="n">Total</th><th class="n">État</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="empty">${empty}</p>`);
+  const body = `<div class="pagehead"><h1><em>Factures</em></h1><a class="btn small" href="/atelier/factures/nouvelle">${ico('plus')} Nouvelle facture</a></div>
+<p class="lead">Une facture sans rendez-vous (un produit vendu, un travail convenu sur place…) : rédigée ici, faite dans Abby (brouillon, puis numéro), envoyée au client. Celle d’un rendez-vous se fait depuis sa fiche.</p>
+${env.ABBY_API_KEY ? '' : '<p class="msg msg--err">Abby n’est pas branché : collez sa clé dans <a href="/atelier/connexions">Connexions</a> pour faire les factures.</p>'}
+<section class="card"><h2>${ico('doc')} Factures sans rendez-vous</h2>${table(soloRows, 'Aucune pour l’instant : « Nouvelle facture ».')}</section>
+<section class="card"><h2>${ico('cal')} Factures des rendez-vous</h2>${table(bookedRows, 'Aucune : elles se préparent depuis la fiche de chaque rendez-vous (« Préparer la facture »).')}</section>`;
+  return page('Factures', '/atelier/factures', body, url, { now });
+}
+
+/** the form read: the client, the car, the day, the lines, the discount, the payments, the words */
+function soloRead(f) {
+  const g = (k) => String(f.get(k) ?? '').trim();
+  const text = (k, max) => String(f.get(k) ?? '').replace(/\r\n?/g, '\n').trim().slice(0, max);
+  const num = (v) => Math.round((Number(String(v ?? '').replace(/\s|€/g, '').replace(',', '.')) || 0) * 100) / 100;
+  const all = (k) => f.getAll(k).map((v) => String(v));
+  const [labels, details, qtys, units] = [all('l_label'), all('l_detail'), all('l_qty'), all('l_unit')];
+  const lines = labels
+    .map((l, n) => ({ label: l.trim().slice(0, 250), detail: String(details[n] || '').replace(/\r\n?/g, '\n').trim().slice(0, 1000), qty: num(qtys[n]) > 0 ? num(qtys[n]) : 1, unit: num(units[n]) }))
+    .filter((l) => l.label);
+  const [hows, amounts, dates] = [all('p_how'), all('p_amount'), all('p_date')];
+  const payments = hows.map((h, n) => ({ how: SOLO_HOW.some(([k]) => k === h) ? h : 'autre', amount: num(amounts[n]), date: ymd(dates[n]) ? dates[n] : '' })).filter((p) => p.amount > 0);
+  return {
+    clientId: Number(g('client_id')) || 0,
+    first: g('prenom').slice(0, 60),
+    last: g('nom').slice(0, 60),
+    company: g('societe').slice(0, 120),
+    email: g('email').toLowerCase().slice(0, 120),
+    phone: g('tel').slice(0, 30),
+    vehicle: g('vehicule').slice(0, 80),
+    plate: g('plaque').toUpperCase().slice(0, 15),
+    date: ymd(g('date')) ? g('date') : '',
+    lines,
+    discount: num(g('remise')),
+    payments,
+    header: text('entete', 1000),
+    note: text('mention', 1000),
+  };
+}
+
+async function soloRoute(req, env, url, which, what, now) {
+  const isNew = which === 'nouvelle';
+  let row = isNew ? null : (await db(env, 'invoice/get', { id: Number(which) })).invoice;
+  if (!isNew && !row) return back('/atelier/factures', { err: 'Facture introuvable.' });
+  // (a draft deleted in Abby, or numbered there: told here)
+  if (row && !what && req.method === 'GET') row = await soloSync(env, row);
+  if (what === 'facture.pdf' && req.method === 'GET') {
+    const a = jsonOf(row.abby, null);
+    const bytes = a?.id ? await abbyPdf(env, a.id) : null;
+    if (!bytes) return back(soloHref(row.id), { err: 'Le PDF n’a pas pu être lu dans Abby : réessayez.' });
+    return new Response(bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="Facture ${a.number || 'brouillon'} - ${B.name}.pdf"`, 'cache-control': 'no-store' } });
+  }
+  if (req.method === 'GET') return soloPage(env, url, row, now);
+  const f = await req.formData();
+  return soloStep(env, row, isNew ? 'enregistrer' : what, f, now);
+}
+/** the draft as Abby has it: deleted there, made again from here; numbered there, its number here */
+async function soloSync(env, row) {
+  const a = jsonOf(row.abby, null);
+  if (!a?.id || a.number || !env.ABBY_API_KEY) return row;
+  const r = await abbyDoc(env, a.id);
+  if (r.status === 404) {
+    await db(env, 'invoice/abby', { id: row.id, abby: null });
+    return { ...row, abby: '', gone: true };
+  }
+  if (r.ok && r.data?.number && r.data.state && r.data.state !== 'draft') {
+    const v = { ...a, number: r.data.number, state: r.data.state, finalizedAt: Date.now(), paid: r.data.state === 'paid' || a.paid };
+    await db(env, 'invoice/abby', { id: row.id, abby: v });
+    return { ...row, abby: JSON.stringify(v) };
+  }
+  return row;
+}
+
+function soloPage(env, url, row, now) {
+  const d = row ? jsonOf(row.data, {}) : { date: paris(now).date, lines: [], payments: [] };
+  // (from a client card: « Nouvelle facture » with the client filled in) — the form's own fields
+  const a = row ? jsonOf(row.abby, null) : null;
+  const x = soloOf(d);
+  const on = !!env.ABBY_API_KEY;
+  const done = !!a?.number;
+  const href = row ? soloHref(row.id) : '/atelier/factures/nouvelle';
+  const v = (k) => esc(d[k] || '');
+  const cat = catalog();
+  const catMap = {};
+  for (const c of cat) if (c.label && !catMap[c.label]) catMap[c.label] = { unit: c.unit ?? '', detail: c.detail || '' };
+  const lineRow = (l, n) => `<div class="invrow"><div class="invrow__top"><div class="invrow__l"><label for="sl-${n}">Désignation</label><input id="sl-${n}" name="l_label" list="inv-cat" value="${esc(l.label || '')}" maxlength="250" autocomplete="off" data-noemoji placeholder="ex. Rénovation de phares"></div><div class="invrow__q"><label for="sq-${n}">Qté</label><input id="sq-${n}" name="l_qty" inputmode="decimal" value="${esc(String(l.qty || 1).replace('.', ','))}"></div><div class="invrow__u"><label for="su-${n}">Prix unitaire (€)</label><input id="su-${n}" name="l_unit" inputmode="decimal" value="${l.unit ? esc(String(l.unit).replace('.', ',')) : ''}" placeholder="0,00"></div></div><textarea name="l_detail" aria-label="Description de la ligne ${n + 1}" data-noemoji maxlength="1000" placeholder="Description (facultatif)">${esc(l.detail || '')}</textarea></div>`;
+  const lines = [...(d.lines || []), ...Array(Math.max(2, 4 - (d.lines || []).length)).fill({})];
+  const payRow = (p, n) => `<div class="row3 invpay"><div><label for="pm-${n}">Moyen</label><select id="pm-${n}" name="p_how">${SOLO_HOW.map(([k, l]) => `<option value="${k}"${(p.how || 'tpe') === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div><div><label for="pa-${n}">Montant (€)</label><input id="pa-${n}" name="p_amount" inputmode="decimal" value="${p.amount ? esc(String(p.amount).replace('.', ',')) : ''}" placeholder="0,00"></div><div><label for="pd-${n}">Le</label><input id="pd-${n}" name="p_date" type="date" value="${esc(p.date || paris(now).date)}"></div></div>`;
+  const pays = [...(d.payments || []), {}];
+  const form = done
+    ? ''
+    : `<form class="card" method="post" action="${row ? `${href}/enregistrer` : href}" data-invcat="${esc(JSON.stringify(catMap))}"><h2>${ico('doc')} ${row ? 'La facture' : 'Nouvelle facture'}</h2>
+<datalist id="inv-cat">${Object.keys(catMap).map((l) => `<option value="${esc(l)}">`).join('')}</datalist>
+<input type="hidden" name="client_id" id="p-clientid" value="${d.clientId || ''}">
+<div class="clientpick"><label for="p-find">Client du fichier</label><div class="pickbox"><input id="p-find" data-depotpick placeholder="Nom, téléphone ou plaque…" autocomplete="off" enterkeyhint="search">${ico('search')}</div><div class="pickres" data-depotres></div><p class="hint" style="margin:6px 0 14px">Touchez le client : ses coordonnées et sa voiture se remplissent. Sinon, écrivez-les : il est ajouté au fichier.</p></div>
+<div class="row"><div><label for="p-prenom">Prénom</label><input id="p-prenom" name="prenom" value="${v('first')}" autocomplete="off"></div><div><label for="p-nom">Nom</label><input id="p-nom" name="nom" value="${v('last')}" autocomplete="off"></div></div>
+<label for="p-societe">Société (un pro, facultatif)</label><input id="p-societe" name="societe" value="${v('company')}" autocomplete="off">
+<div class="row"><div><label for="p-mail">E-mail (pour l’envoyer)</label><input id="p-mail" name="email" type="email" value="${v('email')}" autocomplete="off"></div><div><label for="p-tel">Téléphone</label><input id="p-tel" name="tel" type="tel" inputmode="tel" value="${v('phone')}" autocomplete="off"></div></div>
+<div class="row3"><div><label for="p-veh">Véhicule (facultatif)</label><input id="p-veh" name="vehicule" value="${v('vehicle')}" autocomplete="off"></div><div><label for="p-plaque">Immatriculation</label><input id="p-plaque" name="plaque" value="${v('plate')}" autocomplete="off" style="text-transform:uppercase"></div><div><label for="p-date">Prestation du</label><input id="p-date" name="date" type="date" value="${v('date')}"></div></div>
+<h3 style="margin:18px 0 8px">Ce qui est facturé</h3>
+${lines.map(lineRow).join('')}
+<p class="hint" style="margin:-4px 0 12px">Une prestation du catalogue : son prix se met tout seul. Les lignes vides ne comptent pas ; enregistrez pour en avoir d’autres.</p>
+<div class="row"><div><label for="p-remise">Remise (€, facultatif)</label><input id="p-remise" name="remise" inputmode="decimal" value="${d.discount ? esc(String(d.discount).replace('.', ',')) : ''}" placeholder="0"></div><div><label>Total</label><p class="invtot" data-invtot>${eur(x.total)}</p></div></div>
+<h3 style="margin:18px 0 8px">Déjà réglé (facultatif)</h3>
+${pays.map(payRow).join('')}
+<p class="hint" style="margin:-4px 0 12px">Écrit au pied de la facture ; tout réglé : « Facture acquittée ».</p>
+<label for="p-entete">En tête de la facture (facultatif)</label><textarea id="p-entete" name="entete" data-noemoji maxlength="1000" style="min-height:70px" placeholder="${esc(x.auto || 'ex. Véhicule : Peugeot 3008 (AB-123-CD)')}">${esc(d.header || '')}</textarea>
+<label for="p-mention">Mention au pied (facultatif)</label><textarea id="p-mention" name="mention" data-noemoji maxlength="1000" style="min-height:56px" placeholder="ex. Garantie à vie sur le film et la pose.">${v('note')}</textarea>
+<p class="hint">Pas de TVA (TVA non applicable, art. 293 B du CGI), comme les autres factures.</p>
+<div class="btns"><button class="ghost" name="suite" value="enregistrer">${ico('check')} Enregistrer</button>${on ? `<button name="suite" value="brouillon">${ico('doc')} ${a?.id ? 'Mettre à jour le brouillon dans Abby' : 'Créer le brouillon dans Abby'}</button>` : ''}</div></form>`;
+  const summary = `<section class="card"><h2>${ico('doc')} ${done ? `Facture n° ${esc(a.number)}` : 'Le compte'}</h2><p class="dim" style="margin:-6px 0 12px">${esc([soloName(d), d.email, d.vehicle && `${d.vehicle}${d.plate ? ` (${d.plate})` : ''}`].filter(Boolean).join(' · ') || 'Client à écrire')}</p>
+<ul class="recap">${x.lines.map((l) => `<li><span>${esc(l.label)}${l.qty !== 1 ? ` × ${esc(String(l.qty).replace('.', ','))}` : ''}${l.detail ? `<small>${esc(l.detail)}</small>` : ''}</span><b>${eur(l.qty * l.unit)}</b></li>`).join('') || '<li><span class="dim">Aucune ligne pour l’instant.</span></li>'}</ul>
+${x.discount ? `<div class="recap__due"><span>Remise</span><b>−${eur(x.discount)}</b></div>` : ''}<div class="recap__tot"><span>Total</span><b>${eur(x.total)}</b></div>${x.payments.map((p) => `<div class="recap__due"><span>${esc(p.label)}${p.date ? ` <small>le ${esc(dateOf(p.at))}</small>` : ''}</span><b>${eur(p.amount)}</b></div>`).join('')}
+${x.total ? `<div class="recap__tot recap__left"><span>${x.due > 0 ? 'Reste à régler' : 'Facture acquittée'}</span><b>${eur(x.due)}</b></div>` : ''}</section>`;
+  let act = '';
+  if (!row) act = '';
+  else if (!on) act = `<section class="card"><p class="msg msg--err">Abby n’est pas branché : collez sa clé dans <a href="/atelier/connexions">Connexions</a>.</p></section>`;
+  else if (!a?.id)
+    act = `<section class="card"><h2>${ico('doc')} 1. Le brouillon dans Abby</h2><p class="dim" style="margin:0">${row.gone ? 'Le brouillon a été supprimé dans Abby. ' : ''}« Créer le brouillon dans Abby », en bas de la facture : le client est retrouvé dans Abby (ou créé), la facture y est écrite en brouillon. Rien n’est numéroté ni envoyé.</p></section>
+<form method="post" action="${href}/supprimer" class="card"><button class="ghost small" data-confirm="Supprimer cette facture (rien n’a été fait dans Abby) ?">${ico('trash')} Supprimer</button></form>`;
+  else if (!done) {
+    const changed = a.key !== x.key;
+    act = `<section class="card"><h2>${ico('check')} 2. Vérifier, puis valider</h2>${changed ? '<p class="msg msg--warn">La facture a changé depuis le brouillon : « Mettre à jour le brouillon dans Abby » avant de valider.</p>' : ''}<div class="btns"><a class="btn ghost" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('doc')} Voir le brouillon (PDF)</a></div>
+${changed ? '' : `<form method="post" action="${href}/valider" style="margin-top:14px"><div class="checks"><label><input type="checkbox" name="paiements" value="1"${x.paid > 0 ? ' checked' : ' disabled'}> Noter dans Abby les paiements reçus (${eur(x.paid)})${x.due > 0 ? '' : ' : la facture sera acquittée'}</label></div><button data-confirm="Valider la facture ? Son numéro est donné pour de bon : elle ne pourra plus changer (seulement être annulée par un avoir, dans Abby).">${ico('check')} Valider la facture</button><p class="hint">Valider ne l’envoie pas au client.</p></form>`}
+<form method="post" action="${href}/supprimer" style="margin-top:14px"><button class="ghost small" data-confirm="Supprimer le brouillon dans Abby et cette facture ?">${ico('trash')} Supprimer le brouillon</button></form></section>`;
+  } else {
+    const { to, mail } = docMail({ first: d.first, email: d.email, vehicle: d.vehicle, invoice: row.abby }, 'facture', null);
+    act = `<section class="card"><h2>${ico('check')} Facture n° ${esc(a.number)}</h2><p class="dim" style="margin:-6px 0 12px">Validée le ${esc(dateOf(a.finalizedAt || a.at))}${a.paid ? ' · acquittée, paiements notés dans Abby' : a.payErr ? ` · paiements non notés : ${esc(a.payErr)}` : ''}${a.sentAt ? ` · envoyée le ${esc(dateOf(a.sentAt))}` : ''}.</p>
+<div class="pdfview"><iframe src="${href}/facture.pdf#view=FitH" title="Facture (PDF)" loading="lazy"></iframe></div><div class="btns"><a class="btn ghost" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('download')} Ouvrir le PDF</a></div></section>
+<section class="card mailprev"><h2>${ico('send')} L’e-mail au client</h2><p class="mailprev__row"><span>À</span><b>${esc(to || 'pas d’adresse e-mail')}</b></p><p class="mailprev__row"><span>Objet</span><b>${esc(mail.title)}</b></p><p class="mailprev__txt">Bonjour ${esc(mail.c.firstName || '')},<br>${esc(mail.text)}</p><p class="dim" style="margin:6px 0 12px">Pièce jointe : la facture (PDF d’Abby).</p>
+${to ? `<form method="post" action="${href}/envoyer"><button data-confirm="Envoyer la facture à ${esc(to)} ?">${ico('send')} ${a.sentAt ? 'Renvoyer' : 'Envoyer'} la facture au client</button></form>` : '<p class="msg msg--err">Pas d’adresse e-mail pour ce client.</p>'}</section>`;
+  }
+  const body = `<a class="crumb" href="/atelier/factures">${ico('back')} Factures</a><h1>Facture <em>${done ? `n° ${esc(a.number)}` : row ? 'à faire' : 'sans rendez-vous'}</em></h1>
+<div class="grid">${form || summary}<div>${form ? summary : ''}${act}</div></div>`;
+  return page('Facture', '/atelier/factures', body, url, { now });
+}
+
+/** the steps: saved (and the draft made in Abby), « Valider », « Envoyer », deleted */
+async function soloStep(env, row, what, f, now) {
+  const a = row ? jsonOf(row.abby, null) : null;
+  if (what === 'enregistrer') {
+    const d = soloRead(f);
+    if (!d.first && !d.last && !d.company) return back(row ? soloHref(row.id) : '/atelier/factures/nouvelle', { err: 'Indiquez le client (son nom, ou sa société).' });
+    const r = await db(env, 'invoice/save', { id: row?.id || 0, data: d, now });
+    if (!r.ok) return back(row ? soloHref(row.id) : '/atelier/factures', { err: r.error });
+    if (f.get('suite') !== 'brouillon') return back(soloHref(r.id), { ok: `Facture enregistrée (${eur(soloOf(d).total)}).${env.ABBY_API_KEY ? ' « Créer le brouillon dans Abby » quand elle est prête.' : ''}` });
+    const { invoice } = await db(env, 'invoice/get', { id: r.id });
+    return soloStep(env, invoice, 'brouillon', f, now);
+  }
+  const href = soloHref(row.id);
+  const d = jsonOf(row.data, {});
+  const x = soloOf(d);
+  const save = (v) => db(env, 'invoice/abby', { id: row.id, abby: v });
+  if (what === 'brouillon') {
+    if (a?.number) return back(href, { err: 'Cette facture est déjà validée.' });
+    if (!x.lines.length || !(x.total > 0)) return back(href, { err: 'Ajoutez au moins une ligne avec son prix.' });
+    const c = await abbyContact(env, { abbyId: row.client_abby, first: d.first, last: d.last, email: d.email, phone: d.phone, company: d.company });
+    if (!c.ok) return back(href, { err: c.error });
+    if (c.id !== row.client_abby && row.client_id) await db(env, 'client/abby', { id: row.client_id, abby: c.id });
+    const dr = await abbyDraft(env, c.id, x, a?.id || '');
+    if (dr.id && !a?.id) await save({ id: dr.id, contact: c.id, at: now, key: '', total: x.total });
+    if (!dr.ok) return back(href, { err: dr.error });
+    await save({ ...(a || {}), id: dr.id, contact: c.id, at: a?.at || now, key: x.key, total: x.total, state: 'draft' });
+    return back(href, { ok: `Brouillon ${a?.id ? 'mis à jour' : 'créé'} dans Abby${c.made ? ` (${d.first || d.company || 'le client'} ajouté à vos clients Abby)` : ''} : vérifiez-le, puis validez.${dr.warnings?.length ? ` Abby signale : ${dr.warnings.join(' ; ')}` : ''}` });
+  }
+  if (what === 'valider') {
+    if (!a?.id) return back(href, { err: 'Créez d’abord le brouillon dans Abby.' });
+    if (a.number) return back(href, { ok: `Facture n° ${a.number} déjà validée.` });
+    if (a.key !== x.key) return back(href, { err: 'La facture a changé depuis le brouillon : mettez-le à jour avant de valider.' });
+    const fin = await abbyFinalize(env, a.id);
+    if (!fin.ok) return back(href, { err: fin.error });
+    const done = { ...a, number: fin.number, state: fin.state, finalizedAt: now, total: x.total };
+    if (f?.get('paiements') && x.payments.length) {
+      const p = await abbyPaid(env, a.id, x.payments.map((q) => ({ ...q, at: q.at || now })));
+      if (p.ok) Object.assign(done, { paid: x.due <= 0.004, paidAt: now, state: x.due <= 0.004 ? 'paid' : done.state });
+      else done.payErr = p.error;
+    }
+    await save(done);
+    return back(href, done.payErr ? { err: `Facture n° ${done.number} validée, mais ${done.payErr}` } : { ok: `Facture n° ${done.number} validée${done.paid ? ', acquittée' : ''}. Rien n’est parti au client.` });
+  }
+  if (what === 'envoyer') {
+    if (!a?.number) return back(href, { err: 'Validez d’abord la facture.' });
+    const bytes = await abbyPdf(env, a.id);
+    if (!bytes) return back(href, { err: 'Le PDF n’a pas pu être lu dans Abby : réessayez.' });
+    const { to, mail } = docMail({ first: d.first, email: d.email, vehicle: d.vehicle, invoice: row.abby }, 'facture', bytes);
+    if (!to) return back(href, { err: 'Pas d’adresse e-mail pour ce client.' });
+    const ok = await sendRdvDocuments(env, mail)
+      .then(() => true)
+      .catch((err) => (console.error('[mail] facture', err.message), false));
+    if (ok) await save({ ...a, sentAt: now });
+    return back(href, ok ? { ok: `Facture n° ${a.number} envoyée à ${to}.` } : { err: 'L’e-mail n’est pas parti : réessayez.' });
+  }
+  if (what === 'supprimer') {
+    if (a?.number) return back(href, { err: 'Une facture validée ne se supprime pas : elle s’annule par un avoir, dans Abby.' });
+    if (a?.id) {
+      const del = await abbyDelete(env, a.id);
+      if (!del.ok) return back(href, { err: del.error });
+    }
+    const r = await db(env, 'invoice/delete', { id: row.id });
+    return back('/atelier/factures', r.ok ? { ok: 'Facture supprimée.' } : { err: r.error });
+  }
+  return back(href, {});
 }
 
 // ---------------------------------------------------------------- an appointment's drop-off (2 December 2026)

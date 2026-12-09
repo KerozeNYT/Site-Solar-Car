@@ -96,6 +96,14 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (req.method === 'POST' && url.pathname === '/v2/accounting-billing/invoice/inv_1/reconciliate') return json({});
   if (req.method === 'GET' && url.pathname === '/v2/billing/inv_1/download') return new Response(new TextEncoder().encode('%PDF-1.4 facture'), { headers: { 'content-type': 'application/pdf' } });
+  // (the other invoices, « Factures » without an appointment: numbered, paid, read the same way)
+  if (req.method === 'PATCH' && /^\/v2\/billing\/invoice\/inv_\d+\/finalize$/.test(url.pathname)) {
+    const id = url.pathname.split('/')[4];
+    docs[id] = { id, number: `F-2026-000${id.split('_')[1]}`, state: 'finalized' };
+    return json(docs[id]);
+  }
+  if (req.method === 'POST' && /^\/v2\/accounting-billing\/invoice\/inv_\d+\/reconciliate$/.test(url.pathname)) return json({});
+  if (req.method === 'GET' && /^\/v2\/billing\/inv_\d+\/download$/.test(url.pathname)) return new Response(new TextEncoder().encode('%PDF-1.4 facture'), { headers: { 'content-type': 'application/pdf' } });
   return json({ message: 'inconnu' }, 404);
 };
 
@@ -527,4 +535,76 @@ test('a request answered before any quote: the discussion opens on « Répondre 
   } finally {
     if (key) env.ANTHROPIC_API_KEY = key;
   }
+});
+
+test('« Factures » (9 December 2026): an invoice without an appointment written in the space — a client added, the lines (a quantity), a discount, a payment — then its draft in Abby, « Valider » (its number, the payment noted), the e-mail with its PDF; listed', async () => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  let p = await (await go('/atelier/factures')).text();
+  assert.match(p, /Factures sans rendez-vous/);
+  assert.match(p, /href="\/atelier\/factures\/nouvelle"/);
+  p = await (await go('/atelier/factures/nouvelle')).text();
+  assert.match(p, /<datalist id="inv-cat">[^]*?value="Rénovation de phares"/);
+  assert.match(p, /data-depotpick/);
+  const form = [
+    ['prenom', 'Paul'], ['nom', 'Vente'], ['email', 'paul.vente@example.com'], ['tel', '0611000099'], ['vehicule', 'Clio 4'], ['plaque', 'ab-123-cd'], ['date', today],
+    ['l_label', 'Rénovation de phares'], ['l_detail', 'Polissage et protection UV'], ['l_qty', '1'], ['l_unit', '79'],
+    ['l_label', 'Kit nettoyage vitres'], ['l_detail', ''], ['l_qty', '2'], ['l_unit', '15,50'],
+    ['l_label', ''], ['l_detail', ''], ['l_qty', '1'], ['l_unit', ''],
+    ['remise', '4'],
+    ['p_how', 'especes'], ['p_amount', '106'], ['p_date', today],
+    ['p_how', 'tpe'], ['p_amount', ''], ['p_date', today],
+    ['entete', ''], ['mention', 'Merci pour votre confiance.'],
+  ];
+  const post = (path, extra = []) => worker.fetch(new Request(`${SELF}${path}`, { method: 'POST', body: new URLSearchParams([...form, ...extra]), redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  // a client is needed
+  let r = await worker.fetch(new Request(`${SELF}/atelier/factures/nouvelle`, { method: 'POST', body: new URLSearchParams([['l_label', 'X'], ['l_unit', '10']]), redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.match(flash(r, 'err'), /Indiquez le client/);
+  // saved: 79 + 2 × 15,50 − 4 = 106 €; the client added to the file
+  r = await post('/atelier/factures/nouvelle', [['suite', 'enregistrer']]);
+  assert.match(flash(r, 'ok'), /^Facture enregistrée \(106\s€\)/);
+  const id = Number(new URL(r.headers.get('location'), SELF).pathname.split('/').pop());
+  assert.ok(id > 0);
+  assert.ok(env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'paul.vente@example.com'").get());
+  p = await (await go(`/atelier/factures/${id}`)).text();
+  assert.match(p, /Créer le brouillon dans Abby/);
+  assert.match(p, /Facture acquittée/);
+  // the draft in Abby: the lines with their quantity, the discount, the head and the foot
+  calls.length = 0;
+  r = await post(`/atelier/factures/${id}/enregistrer`, [['suite', 'brouillon']]);
+  assert.match(flash(r, 'ok'), /Brouillon créé dans Abby/);
+  const lines = calls.find((c) => c.path.endsWith('/lines')).body;
+  assert.deepEqual(lines.lines.map((l) => [l.designation, l.unitPrice, l.quantity]), [['Rénovation de phares', 7900, 1], ['Kit nettoyage vitres', 1550, 2]]);
+  assert.deepEqual(lines.discount, { mode: 'AMOUNT', amount: 400 });
+  const info = calls.find((c) => c.path.endsWith('/general-informations')).body;
+  assert.match(info.headerNote, /^Véhicule : Clio 4 \(AB-123-CD\)\nPrestation réalisée le \d\d\/\d\d\/\d{4} à l’atelier/);
+  assert.match(info.footerNote.replace(/[\u00a0\u202f]/g, ' '), /Merci pour votre confiance\.\nRemise de 4 € déduite du total\.\nRéglé en espèces le \d\d\/\d\d\/\d{4} : 106 €\.\nFacture acquittée : 106 € réglés\./);
+  assert.deepEqual(info.paymentMethods, ['cash']);
+  p = await (await go(`/atelier/factures/${id}`)).text();
+  assert.match(p, /Valider la facture/);
+  assert.match(p, new RegExp(`href="/atelier/factures/${id}/facture\\.pdf"`));
+  // validated: its number, the payment noted; nothing sent
+  mails.length = 0;
+  r = await worker.fetch(new Request(`${SELF}/atelier/factures/${id}/valider`, { method: 'POST', body: new URLSearchParams({ paiements: '1' }), redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.match(flash(r, 'ok'), /^Facture n° F-2026-000\d+ validée, acquittée\. Rien n’est parti au client\.$/);
+  const number = flash(r, 'ok').match(/F-2026-000\d+/)[0];
+  assert.equal(calls.filter((c) => /reconciliate$/.test(c.path)).at(-1).body.payments[0].method, 'cash');
+  assert.equal(mails.length, 0);
+  // no longer changed
+  r = await post(`/atelier/factures/${id}/enregistrer`, [['suite', 'enregistrer']]);
+  assert.match(flash(r, 'err'), /validée : elle ne change plus/);
+  // sent with its PDF
+  r = await worker.fetch(new Request(`${SELF}/atelier/factures/${id}/envoyer`, { method: 'POST', body: new URLSearchParams({}), redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.match(flash(r, 'ok'), new RegExp(`Facture n° ${number} envoyée à paul\\.vente@example\\.com`));
+  const m = mails.find((x) => x.to[0] === 'paul.vente@example.com');
+  assert.match(m.subject, new RegExp(`Votre facture n° ${number}`));
+  assert.equal(m.attachments[0].filename, `Facture ${number} - SOLAR CAR 37.pdf`);
+  // the list: its number, sent
+  p = await (await go('/atelier/factures')).text();
+  assert.match(p, new RegExp(`N° ${number}</b></a><small>Paul Vente</small>[^]*?106\\s€[^]*?envoyée`));
+  // another, deleted before Abby
+  r = await post('/atelier/factures/nouvelle', [['suite', 'enregistrer']]);
+  const id2 = Number(new URL(r.headers.get('location'), SELF).pathname.split('/').pop());
+  r = await worker.fetch(new Request(`${SELF}/atelier/factures/${id2}/supprimer`, { method: 'POST', body: new URLSearchParams({}), redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.match(flash(r, 'ok'), /Facture supprimée/);
+  assert.equal(env.ATELIER.db.prepare('SELECT COUNT(*) AS n FROM invoices WHERE id = ?').get(id2).n, 0);
 });
