@@ -19,7 +19,7 @@ const big = (n) => n.toLocaleString("fr-FR");
 export const sections = [
   {
     h2: 'Vitres déjà surteintées d’usine : partir d’un verre foncé',
-    after: 'Que veut dire le pourcentage ?',
+    after: 'Que veut dire le pourcentage d’une vitre teintée ?',
     p: [
       'Si vos vitres arrière sont déjà foncées d’origine, le film vient s’ajouter à cette teinte : à pourcentage égal, la vitre paraîtra plus sombre que sur une voiture aux vitres claires. Pour obtenir un rendu donné, un film plus clair peut donc suffire.',
       'Le film garde tout son intérêt côté confort : une vitre surteintée d’usine assombrit la vue, mais n’agit pas toujours beaucoup sur la chaleur. Cas particulier, la [Tesla Model 3](/vitres-teintees-tesla-model-3/) : le haut de sa grande lunette est déjà foncé d’usine, et nous la teintons soit jusqu’à cette bande, soit en entier.',

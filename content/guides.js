@@ -34,39 +34,45 @@ const baseGuides = [
     slug: 'vitres-teintees-loi',
     title: 'Vitres teintées : ce que dit la loi en France',
     seo: {
-      title: 'Vitres teintées et loi : règle des 70 %, sanctions | SOLAR CAR 37',
-      description:
-        'Pare-brise et vitres avant : 70 % de lumière minimum depuis 2017. Sanctions, vitres arrière libres, dérogation médicale : tout savoir avant de teinter.',
+      // the words people type (Search Console, December 2026): « loi vitres teintées », « pourcentage », « amende »
+      title: `Loi vitres teintées : ${G.frontMin} % à l’avant, amende ${G.fine} € | SOLAR CAR 37`,
+      description: `Loi sur les vitres teintées : ${G.frontMin} % de lumière minimum au pare-brise et aux vitres avant, sinon ${G.fine} € et ${G.points} points. Vitres arrière libres, dérogations, contrôle.`,
     },
     kicker: 'Réglementation',
-    updated: '2026-10-13',
+    updated: '2026-12-09',
     service: 'vitres-teintees',
+    brief: [
+      `À l’avant (pare-brise, vitres conducteur et passager) : au moins ${G.frontMin} % de lumière, vitre et film mesurés ensemble.`,
+      'À l’arrière (vitres latérales et lunette) : aucun pourcentage imposé, avec deux rétroviseurs extérieurs.',
+      `En dessous du seuil à l’avant : amende forfaitaire de ${G.fine} € et retrait de ${G.points} points.`,
+      'Pour la teinte elle-même : notre guide pour [choisir son pourcentage](/guides/choisir-teinte-vitres/), et les [prix des vitres teintées](/vitres-teintees/).',
+    ],
     photo: { id: 'audi-a7-sportback-vitres-teintees', focus: '50% 60%', alt: 'Audi A7 Sportback grise aux vitres arrière teintées, devant l’atelier SOLAR CAR 37' },
     still: 'tint',
     intro:
       'Teinter ses vitres est légal, à condition de respecter une règle simple pour l’avant du véhicule. Voici ce que prévoit la réglementation française et comment choisir une teinte en connaissance de cause.',
     sections: [
       {
-        h2: 'La règle des 70 % à l’avant',
+        h2: 'Quel pourcentage de teinte à l’avant ? La règle des 70 %',
         p: [
           'Depuis le 1er janvier 2017 (décret n° 2016-448 du 13 avril 2016), le pare-brise et les vitres latérales avant, côté conducteur et côté passager, doivent laisser passer au moins 70 % de la lumière visible.',
           'Ce taux se mesure sur l’ensemble vitre + film : une vitre d’origine ne laisse déjà pas passer 100 % de la lumière, si bien qu’un film même clair peut faire descendre l’ensemble sous la barre des 70 %. C’est pour cela que nous vous conseillons avant toute pose à l’avant.',
         ],
       },
       {
-        h2: 'À l’arrière, aucune limite',
+        h2: 'Vitres arrière : aucun pourcentage imposé',
         p: [
           'Les vitres latérales arrière et la lunette arrière ne sont pas concernées par cette règle, à condition que le véhicule dispose de deux rétroviseurs extérieurs : vous pouvez choisir la teinte que vous voulez, jusqu’aux films les plus sombres (5 % de transmission).',
           'C’est la configuration la plus demandée : « 3/4 arrière » teinté pour l’intimité et le confort des passagers, vitres avant laissées claires.',
         ],
       },
       {
-        h2: 'Les sanctions en cas de vitres avant trop sombres',
+        h2: 'Quelle amende pour des vitres avant trop teintées ?',
         p: ['Rouler avec des vitres avant ou un pare-brise sous le seuil des 70 % expose le conducteur à :'],
         list: [`une amende forfaitaire de ${G.fine} € ;`, `un retrait de ${G.points} points sur le permis de conduire ;`, 'une possible immobilisation du véhicule.'],
       },
       {
-        h2: 'Les dérogations',
+        h2: 'Dérogations : raisons médicales et véhicules blindés',
         p: [
           'Les dérogations sont limitées : elles concernent les véhicules blindés homologués, et les véhicules transportant une personne atteinte de l’une des affections listées par l’arrêté du 18 octobre 2016 (protoporphyrie érythropoïétique, porphyrie érythropoïétique congénitale, xeroderma pigmentosum). Une simple gêne à la lumière ne suffit pas.',
           'En dehors de ces cas, une teinte plus sombre à l’avant n’est pas autorisée sur la voie publique, même si le client l’accepte : son accord ne remplace pas la règle. Nous vous conseillons une solution adaptée à un usage routier.',
@@ -103,8 +109,14 @@ const baseGuides = [
         'Film fumé sur les feux : homologation, visibilité, contrôle technique, réversibilité. Ce qu’il faut savoir avant de teinter vos feux.',
     },
     kicker: 'Réglementation',
-    updated: '2026-10-13',
+    updated: '2026-12-09',
     service: 'feux-arriere-teintes',
+    brief: [
+      'Les feux sont homologués : un film change la lumière qu’ils émettent et peut les rendre non conformes sur la voie publique.',
+      'Plus le film est foncé, plus le risque est élevé : feux stop et clignotants doivent rester bien visibles, de jour comme de nuit.',
+      'Un feu altéré peut être relevé au contrôle technique ou lors d’un contrôle routier ; en principe, un film de qualité se retire sans abîmer l’optique.',
+      `À l’atelier : fumé 50 % ou 80 %, ${P.lightsPair} la paire en covering, pose comprise. Voir les [tarifs des feux teintés](/feux-arriere-teintes/#tarifs).`,
+    ],
     photo: { id: 'peugeot-206-feux-arriere-fonces', focus: '50% 50%', alt: 'Peugeot 206 blanche aux feux arrière foncés, vue de trois quarts arrière' },
     still: 'tail',
     intro:
@@ -134,7 +146,7 @@ const baseGuides = [
         list: [
           'privilégier un fumé 50 % plutôt qu’un 80 % si le véhicule circule beaucoup de nuit ;',
           'vérifier la visibilité feux allumés et au freinage : nous le faisons avec vous à l’atelier, après la pose ;',
-          'retenir qu’une simulation montre un rendu : elle ne prouve pas qu’un feu filmé reste conforme.',
+          'retenir qu’une photo montre une allure : elle ne prouve pas qu’un feu filmé reste conforme.',
         ],
         p: [`À l’atelier, le covering fumé est facturé ${P.lightsPair} la paire de feux selon le véhicule ; le PPF teinté, plus épais, est chiffré sur devis.`],
       },
@@ -155,8 +167,13 @@ const baseGuides = [
         `Pourquoi les optiques jaunissent, ce que change une rénovation (ponçage, polissage, protection), quand remplacer le phare. Les deux phares : ${P.headlights}.`,
     },
     kicker: 'Entretien',
-    updated: '2026-10-13',
+    updated: '2026-12-09',
     service: 'renovation-phares',
+    brief: [
+      'Les optiques en plastique jaunissent quand leur vernis anti-UV d’origine s’use : le polycarbonate s’oxyde et se voile.',
+      'Une rénovation ponce la couche abîmée, polit l’optique, puis la protège de nouveau.',
+      `À l’atelier : ${P.headlights} les deux phares, protection céramique en option (${P.headlightsCeramic}). Voir la [rénovation de phares](/renovation-phares/).`,
+    ],
     // the before / after of a real job (content/realisations.js, Volvo XC90), framed wide for the guide
     photo: { id: 'volvo-xc90-phares-avant-apres-large', focus: '50% 50%', alt: 'Phare avant de Volvo XC90 coupé en deux : jauni et voilé avant rénovation, clair et transparent après' },
     still: 'headlights',
@@ -206,17 +223,23 @@ const baseGuides = [
   },
   {
     slug: 'ciel-etoile-voiture',
-    title: 'Ciel étoilé dans la voiture : comment ça marche ?',
+    title: 'Ciel étoilé dans la voiture : comment ça marche, combien ça coûte ?',
     seo: {
       // the price range once the workshop has validated it (content/pricing.js), else no figure
       title: P.starlight ? `Ciel étoilé voiture : prix (${P.starlight}) et pose | SOLAR CAR 37` : 'Ciel étoilé voiture : fonctionnement et options | SOLAR CAR 37',
       description: P.starlight
-        ? `Ciel étoilé en fibre optique : de ${P.starlight} selon la voiture, utilitaires sur devis. Pose étape par étape, options et simulateur 3D pour composer le vôtre.`
+        ? `Ciel étoilé voiture en fibre optique : de ${P.starlight} posé à Vouvray, près de Tours (utilitaires sur devis). Pose pas à pas, options, photos, simulateur 3D.`
         : 'Fibre optique, générateur LED, scintillement, étoiles filantes, constellation : comment se pose un ciel étoilé dans le pavillon d’une voiture.',
     },
     kicker: 'Personnalisation',
-    updated: '2026-12-08',
+    updated: '2026-12-09',
     service: 'ciel-etoile',
+    brief: [
+      'Chaque étoile est la pointe d’une fibre optique, éclairée par un générateur à LED caché dans le pavillon.',
+      ...(P.starlight ? [`Prix : de ${P.starlight} posé à l’atelier, selon la voiture et les options ; utilitaires sur devis.`] : []),
+      'La pose se fait à Vouvray, près de Tours : voir la prestation [ciel étoilé](/ciel-etoile/) et son simulateur 3D.',
+      'Deux voitures passées à l’atelier, en photos : la [BMW Série 2](/realisations/bmw-serie-2-ciel-etoile/) et l’[Audi S1](/realisations/audi-s1-ciel-etoile/).',
+    ],
     photo: { id: 'audi-s1-ciel-etoile', focus: '50% 32%', alt: 'Ciel étoilé en fibre optique dans le pavillon d’une Audi S1, étoiles blanches, violettes et rouges' },
     still: 'stars',
     intro:
@@ -254,7 +277,7 @@ const baseGuides = [
         h2: 'Le prix',
         p: [
           P.starlight
-            ? `Comptez de ${P.starlight} pour un ciel étoilé posé à l’atelier ; pour un utilitaire, le prix est établi sur devis. Le montant dépend du véhicule, de la surface du pavillon et des options : il est fixé par un devis. Configurez votre ciel dans le simulateur, puis envoyez-le : l’atelier vous répond avec un chiffrage précis.`
+            ? `Comptez de ${P.starlight} pour un ciel étoilé posé à l’atelier ; pour un utilitaire, le prix est établi sur devis. Le montant dépend du véhicule, de la surface du pavillon et des options : il est fixé par un devis. Configurez votre ciel dans le [simulateur 3D](/ciel-etoile/#simulateur), puis envoyez-le : l’atelier vous répond avec un chiffrage précis.`
             : 'Le tarif dépend du véhicule, de la surface du pavillon et des options : il est établi sur devis. Configurez votre ciel dans le simulateur, puis envoyez-le : l’atelier vous répond avec un chiffrage précis.',
         ],
       },
@@ -276,14 +299,21 @@ const baseGuides = [
   },
   {
     slug: 'polissage-ceramique-cire',
-    title: 'Polissage, céramique ou cire : quelle protection pour votre peinture ?',
+    title: 'Polissage, lustrage, céramique ou cire : que faut-il à votre peinture ?',
     seo: {
-      title: 'Polissage, céramique ou cire : les différences | SOLAR CAR 37',
+      // « lustrage voiture » is the word customers type (Keyword Planner, December 2026)
+      title: 'Polissage ou lustrage voiture, céramique, cire | SOLAR CAR 37',
       description:
-        'Micro-rayures, hologrammes, perte de brillance : ce que corrige un polissage, et ce qu’apportent cire, scellant et protection céramique.',
+        'Lustrage, polissage, cire, scellant ou céramique : ce que chacun corrige ou protège sur une peinture terne ou micro-rayée, et dans quel ordre les faire.',
     },
     kicker: 'Detailing',
-    updated: '2026-10-13',
+    updated: '2026-12-09',
+    brief: [
+      'Le polissage corrige : il retire une très fine épaisseur de vernis pour effacer micro-rayures et hologrammes.',
+      'Le « lustrage » désigne le plus souvent une passe légère qui ravive la brillance : à l’atelier, c’est le forfait Éclat, un polissage en une étape.',
+      'Cire, scellant et céramique protègent : quelques semaines pour une cire, quelques mois pour un scellant, plus longtemps pour une céramique.',
+      'L’ordre : décontaminer, polir, puis protéger. Voir les [forfaits de detailing](/detailing-carrosserie/) et le [traitement céramique](/traitement-ceramique/), sur devis.',
+    ],
     service: 'detailing-carrosserie',
     photo: { id: 'bmw-m2-detailing-lustrage-avant', focus: '50% 68%', alt: 'BMW M2 noire après detailing : reflets nets sur le capot et les ailes' },
     still: 'detailing',
@@ -337,8 +367,14 @@ const baseGuides = [
       description: `Tarifs de pose de films solaires à Vouvray, près de Tours : 3/4 arrière dès ${P.tintFrom} selon la catégorie, vitres avant, pare-brise. Ce qui fait varier le prix.`,
     },
     kicker: 'Tarifs',
-    updated: '2026-10-13',
+    updated: '2026-12-09',
     service: 'vitres-teintees',
+    brief: [
+      `Forfait 3/4 arrière (vitres arrière et lunette) : de ${Math.min(...Object.values(tint.rearPackage))} à ${Math.max(...Object.values(tint.rearPackage))} € selon la catégorie du véhicule, film et pose compris.`,
+      `Deux vitres avant : ${P.tintFrontOnly} seules, ${P.tintFrontWithRear} ajoutées au forfait arrière.`,
+      'Toutes les teintes sont au même prix ; un seul film posé, nano-céramique, garanti à vie.',
+      'Votre prix exact en deux clics, puis la réservation en ligne : [vitres teintées](/vitres-teintees/). Vous venez de Tours ? Le trajet est sur la page [vitres teintées pour Tours](/vitres-teintees-tours/).',
+    ],
     photo: { id: 'porsche-cayenne-coupe-vitres-teintees-34', focus: '50% 64%', alt: 'Porsche Cayenne Coupé aux vitres arrière teintées devant la campagne tourangelle' },
     still: 'tint',
     intro:
@@ -382,19 +418,25 @@ const baseGuides = [
     slug: 'choisir-teinte-vitres',
     title: 'Vitres teintées : 5 %, 15 %, 25 %, 35 % ou 50 %, quelle teinte choisir ?',
     seo: {
-      title: 'Teinte de vitres : 5, 15, 25 ou 35 % ? | SOLAR CAR 37',
-      description: 'Ce que veut dire le pourcentage d’un film teinté, le rendu de chaque teinte, la visibilité de nuit, la chaleur et la règle des 70 % à l’avant.',
+      title: 'Pourcentage vitres teintées : 5, 15, 25 ou 35 % ? | SOLAR CAR 37',
+      description: 'Pourcentage de teinte des vitres : ce que veut dire 5, 15, 25, 35 ou 50 %, le rendu de chaque teinte, la vision de nuit et la règle des 70 % à l’avant.',
     },
     kicker: 'Conseils',
-    updated: '2026-10-13',
+    updated: '2026-12-09',
     service: 'vitres-teintees',
+    brief: [
+      'Le pourcentage est la part de lumière qui traverse le film : plus le chiffre est bas, plus la vitre est sombre.',
+      '15 % à 25 % : le choix le plus courant à l’arrière ; 5 % : noir profond ; 35 % à 50 % : teinte visible, route très lisible.',
+      `À l’avant, la loi impose au moins ${G.frontMin} % de lumière, film compris : voir [ce que dit la loi](/guides/vitres-teintees-loi/).`,
+      'Le prix ne dépend pas de la teinte : voir les [prix des vitres teintées](/vitres-teintees/) par catégorie de véhicule.',
+    ],
     photo: { id: 'mercedes-c63-break-vitres-teintees', focus: '50% 62%', alt: 'Mercedes-AMG C 63 Break blanche aux vitres arrière noires : un contraste marqué' },
     still: 'tint',
     intro:
       'Le pourcentage d’un film teinté n’est pas une intensité de « noir » : c’est la part de lumière visible qui le traverse. Plus le chiffre est bas, plus la vitre est sombre. Voici comment choisir.',
     sections: [
       {
-        h2: 'Que veut dire le pourcentage ?',
+        h2: 'Que veut dire le pourcentage d’une vitre teintée ?',
         p: [
           'Un film à 15 % laisse passer environ 15 % de la lumière visible ; un film à 50 % en laisse passer la moitié. Posé sur une vitre, le film s’ajoute à la teinte d’origine du verre : le vitrage complet est donc toujours un peu plus sombre que le chiffre du film seul.',
         ],
@@ -442,8 +484,14 @@ const baseGuides = [
       description: 'Film teinté, métallisé ou nano-céramique : comment chacun agit sur la lumière et la chaleur, et pourquoi le pourcentage de teinte ne dit pas tout.',
     },
     kicker: 'Technologie',
-    updated: '2026-10-13',
+    updated: '2026-12-09',
     service: 'vitres-teintees',
+    brief: [
+      'Un film nano-céramique filtre une partie des infrarouges, donc de la chaleur, grâce à des particules céramiques.',
+      'Il ne contient pas de métal : il ne gêne ni le téléphone, ni le GPS, ni le télépéage.',
+      'D’après la fiche technique du fabricant, le film posé à l’atelier rejette 85 % des infrarouges, de la teinte la plus claire à la plus sombre.',
+      'C’est le seul film que nous posons : voir les [prix des vitres teintées](/vitres-teintees/).',
+    ],
     photo: { id: 'porsche-panamera-vitres-teintees-arriere', focus: '50% 68%', alt: 'Arrière d’une Porsche Panamera noire, lunette teintée' },
     still: 'tint',
     intro:

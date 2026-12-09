@@ -1,5 +1,28 @@
 # Journal des changements
 
+## 9 décembre 2026 — Guides : réponse courte en tête, réalisations, titres calés sur les recherches
+
+Suite à la lecture de l'export Search Console du 16 novembre au 7 décembre (détail dans
+`docs/SEO-SUIVI.md`, « Lecture du 9 décembre »).
+
+- **« En bref » en tête de huit guides** (loi, pourcentage de teinte, prix, film nano-céramique,
+  feux teintés, phares jaunis, ciel étoilé, polissage) : trois ou quatre lignes qui donnent la
+  réponse et les prix déjà publiés, avec un lien vers la prestation. Champ `brief` dans
+  `content/guides.js`, rendu par `guidePage` (`src/templates/pages.js`).
+- **Réalisations de l'atelier sous chaque guide** : les voitures de la même prestation, en photos,
+  avec le lien vers leur page (les guides ne menaient pas aux pages des réalisations).
+- **Ciel étoilé** (premier sujet du site dans Google) : liens vers la prestation, le simulateur, la
+  BMW Série 2 et l'Audi S1 ; « près de Tours » dans la description ; section et question « Kit à
+  poser soi-même ou pose en atelier ? » ; grand titre « comment ça marche, combien ça coûte ? ».
+- **Loi** : titre « Loi vitres teintées : 70 % à l'avant, amende 135 € », intertitres en forme de
+  questions (pourcentage à l'avant, amende, vitres arrière, dérogations). Chiffres de
+  `content/regulation.js`, inchangés.
+- **Pourcentage de teinte** : le mot « pourcentage » dans le titre et le premier intertitre.
+- **Polissage** : « lustrage » dans le titre et le grand titre (c'est le mot que tapent les clients).
+- **Tesla Model 3** : « près de Tours » au lieu de « à Tours » dans le titre (l'atelier est à Vouvray).
+- Guide des feux : la recommandation qui citait « une simulation » parle maintenant d'une photo
+  (le simulateur des feux a été retiré le même jour).
+
 ## 9 décembre 2026 — Simulateurs 3D des vitres teintées et des feux teintés retirés
 
 Demande de l'atelier : trop gadget, lents à charger, pas assez de voitures. Le simulateur 3D du
