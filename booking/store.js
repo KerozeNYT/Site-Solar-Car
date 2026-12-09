@@ -1886,8 +1886,18 @@ export class Atelier {
         return { ok: true };
       }
       // a client's gift cards still to spend (its own, its campaign's, its J+7 vouchers): the quote's editor
+      // the gift cards of several clients at once (« Nouveau RDV »'s client search, 9 December 2026)
+      case 'clients/cards': {
+        const out = {};
+        for (const id of (b.ids || []).map(Number).filter(Boolean).slice(0, 20)) {
+          const cards = this.route('client/cards', { id }, now).cards;
+          if (cards.length) out[id] = cards;
+        }
+        return { cards: out };
+      }
       case 'client/cards': {
-        const id = Number(b.id) || 0;
+        // (or found by its e-mail: « Nouveau RDV » opened from a quote)
+        const id = Number(b.id) || (b.email ? this.one('SELECT id FROM clients WHERE lower(email) = ? ORDER BY id LIMIT 1', String(b.email).trim().toLowerCase())?.id || 0 : 0);
         const cards = this.all("SELECT code, balance, amount, expires, source, note FROM gifts WHERE client_id = ? AND live = 1 AND balance > 0.009 AND expires > ? ORDER BY expires", id, now).map((g) => ({ code: g.code, balance: round2(g.balance), expires: g.expires, label: g.source === 'campagne' ? g.note || 'Campagne' : g.source === 'suivi' ? 'Bon d’achat J+7' : g.source === 'niveau' ? 'Cadeau Premium' : 'Carte cadeau' }));
         // (the J+7 vouchers not yet typed anywhere: still in the codes)
         for (const c of this.all("SELECT code, expires FROM codes WHERE client_id = ? AND origin LIKE 'bon:%' AND used = 0 AND expires > ?", id, now)) if (!cards.some((x) => x.code === c.code)) cards.push({ code: c.code, balance: R.referral.amount, expires: c.expires, label: 'Bon d’achat J+7' });

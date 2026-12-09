@@ -2025,6 +2025,17 @@ export const JS = String.raw`(function () {
       total();
     });
   });
+  // « Nouveau RDV »: a gift card of the client touched, the field filled (the recap follows)
+  d.addEventListener('click', function (e) {
+    var k = e.target.closest && e.target.closest('[data-cardchips] [data-card]');
+    if (!k) return;
+    var inp = d.getElementById('r-carte');
+    if (!inp) return;
+    inp.value = k.getAttribute('data-card');
+    Array.prototype.forEach.call(k.parentNode.querySelectorAll('[data-card]'), function (x) { x.classList.toggle('is-on', x === k); });
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   // « Dépôt de véhicule »: a client of the file, its name, phone and car filled in
   onPage(function () {
     var q = d.querySelector('[data-depotpick]'), out = d.querySelector('[data-depotres]'), t;
@@ -2184,6 +2195,19 @@ export const JS = String.raw`(function () {
       out.appendChild(p);
       var sec = d.getElementById('rdv-client');
       if (sec) sec.classList.add('is-picked');
+      // (its active gift cards, under « Carte cadeau »: one touch fills it in — 9 December 2026)
+      var chips = d.querySelector('[data-cardchips]');
+      if (chips) {
+        chips.textContent = '';
+        if ((c.gifts || []).length) {
+          var hp = d.createElement('p'); hp.className = 'hint'; hp.style.margin = '6px 0 4px'; hp.textContent = 'Ses cartes actives :'; chips.appendChild(hp);
+          c.gifts.forEach(function (g) {
+            var k = d.createElement('button'); k.type = 'button'; k.className = 'slot'; k.setAttribute('data-card', g.code);
+            k.textContent = g.code + ' · ' + new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(g.balance);
+            chips.appendChild(k);
+          });
+        }
+      }
       q.value = '';
       var m = d.getElementById('r-prenom');
       if (m) m.dispatchEvent(new Event('input', { bubbles: true }));

@@ -724,8 +724,10 @@ export async function atelier(req, env, url, now) {
           const [car, plate] = x.split(' — ');
           return { label: x, ...splitCar(car), plate: (plate || '').trim() };
         });
+    // (their active gift cards: picked in « Nouveau RDV » without typing the code — 9 December 2026)
+    const gifts = r.clients.length ? (await db(env, 'clients/cards', { ids: r.clients.map((c) => c.id) }).catch(() => ({ cards: {} }))).cards : {};
     const out = {
-      clients: r.clients.map((c) => ({ id: c.id, company: c.company || '', ctype: c.ctype || '', first: c.first, last: c.last, phone: c.phone, email: c.email, plate: c.plate, cars: cars(c) })),
+      clients: r.clients.map((c) => ({ id: c.id, company: c.company || '', ctype: c.ctype || '', first: c.first, last: c.last, phone: c.phone, email: c.email, plate: c.plate, cars: cars(c), gifts: (gifts[c.id] || []).map((g) => ({ code: g.code, balance: g.balance, label: g.label })) })),
       pros: r.pros.map((p) => ({ id: p.id, name: p.name, contact: p.contact, code: hasPlan(p, 'revente') ? p.code : '' })),
     };
     return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -3061,9 +3063,10 @@ async function bookingPreview(env, b, now) {
   const box = { ...env, CAPTURE: [], MAIL_CLIENTS: '1', RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
   const base = { q, c, date: b.date, time: b.time, start, end, note: b.note, code: b.code, remise: p.remise || 0, canal: b.canal };
   const hours = Math.max(1, Math.min(24, Math.round(Number(b.hours) || 24)));
-  if ((b.mode === 'deposit' || b.mode === 'full') && b.payOn) await sendDepositLater(box, { ...base, due: p.due, mode: b.mode, payOn: /^\d{4}-\d{2}-\d{2}$/.test(b.payOn) ? b.payOn : addDays(paris(now).date, 1) });
-  else if ((b.mode === 'deposit' || b.mode === 'full') && p.due >= 0.5) await sendPaymentLink(box, { ...base, due: p.due, mode: b.mode, url: '#apercu', expires: now + hours * 3600000 });
-  else await sendBookingMails(box, { ...base, mode: b.mode === 'tpe' && p.due > 0 ? 'tpe' : 'none', paid: b.mode === 'tpe' ? p.due : 0, sessionId: 'apercu', clientMail: true });
+  const gift = p.gift?.amount > 0 ? p.gift : null;
+  if ((b.mode === 'deposit' || b.mode === 'full') && b.payOn) await sendDepositLater(box, { ...base, due: p.due, mode: b.mode, payOn: /^\d{4}-\d{2}-\d{2}$/.test(b.payOn) ? b.payOn : addDays(paris(now).date, 1), gift });
+  else if ((b.mode === 'deposit' || b.mode === 'full') && p.due >= 0.5) await sendPaymentLink(box, { ...base, due: p.due, mode: b.mode, url: '#apercu', expires: now + hours * 3600000, gift });
+  else await sendBookingMails(box, { ...base, mode: b.mode === 'tpe' && p.due > 0 ? 'tpe' : 'none', paid: Math.round(((b.mode === 'tpe' ? p.due : 0) + (gift?.amount || 0)) * 100) / 100, sessionId: 'apercu', clientMail: true, gift });
   const mail = box.CAPTURE.find((m) => [m.to].flat()[0] === c.email) || box.CAPTURE[0];
   if (!mail) return page('<p style="padding:24px">Aucun e-mail pour ce rendez-vous.</p>');
   return page(`<div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Objet : <b style="color:#111">${esc(mail.subject)}</b></p></div>${String(mail.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}`);
@@ -3084,8 +3087,25 @@ async function bookingPrice(env, b, now) {
   // the workshop's own discount, on what the code leaves (worker.js, atelierBooking: the same sums)
   const remise = manualDiscount(q.total - off, b.remise?.type, b.remise?.value);
   if (off + remise) q = withDiscount(q, Math.round((off + remise) * 100) / 100);
-  const due = b.mode === 'none' ? 0 : b.mode === 'full' ? q.total : b.mode === 'tpe' ? tpeAmount(b.tpe, q) : b.deposit > 0 ? Math.min(q.total, Math.round(b.deposit * 100) / 100) : b.depositPct > 0 ? Math.round(q.total * b.depositPct) / 100 : q.deposit;
-  return { items: q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price, minutes: i.minutes })), total: q.total, minutes: q.minutes, duration: formatDuration(q.minutes), deposit: q.deposit, due, chosen: b.mode === 'deposit' && (b.deposit > 0 || b.depositPct > 0), discount: q.discount || 0, codeNote, remise };
+  let due = b.mode === 'none' ? 0 : b.mode === 'full' ? q.total : b.mode === 'tpe' ? tpeAmount(b.tpe, q) : b.deposit > 0 ? Math.min(q.total, Math.round(b.deposit * 100) / 100) : b.depositPct > 0 ? Math.round(q.total * b.depositPct) / 100 : q.deposit;
+  // the client's gift card (9 December 2026): taken off as worker.js atelierBooking does — online,
+  // on what is due now first (all of it covered: confirmed at once); else spent with the booking
+  let gift = null;
+  let giftNote = '';
+  if (b.gift) {
+    const g = await checkCode(env, b.gift, now).catch(() => ({ ok: false, error: 'Carte à vérifier' }));
+    if (g.ok && g.kind === 'cadeau') gift = { code: g.code, amount: Math.round(Math.min(g.balance, q.total) * 100) / 100 };
+    else giftNote = g.ok ? `${referralCode(b.gift)} n’est pas une carte cadeau.` : g.error || 'Carte cadeau à vérifier.';
+  }
+  const r2 = (n) => Math.round(n * 100) / 100;
+  if (gift) {
+    if (b.mode === 'deposit' || b.mode === 'full') {
+      const rest = r2(Math.max(0, due - gift.amount));
+      due = rest < 0.5 ? 0 : rest;
+    } else gift.amount = r2(Math.min(gift.amount, q.total - due));
+  }
+  const left = r2(Math.max(0, q.total - due - (gift?.amount || 0)));
+  return { items: q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price, minutes: i.minutes })), total: q.total, minutes: q.minutes, duration: formatDuration(q.minutes), deposit: q.deposit, due, chosen: b.mode === 'deposit' && (b.deposit > 0 || b.depositPct > 0), discount: q.discount || 0, codeNote, remise, gift, giftNote, left };
 }
 
 /** the word for the client, drafted from the form (the workshop changes it as it likes): the car,
@@ -3100,13 +3120,15 @@ function draftNote(b, p) {
   const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} et ${what.at(-1)}` : what[0];
   const when = /^\d{4}-\d{2}-\d{2}$/.test(b.date) && /^\d{2}:\d{2}$/.test(b.time) ? `le ${dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' })} à ${hour(b.time)}` : '';
   const car = b.customer.vehicle ? `votre ${b.customer.vehicle}` : 'votre véhicule';
-  const left = Math.round((p.total - p.due) * 100) / 100;
+  const left = p.left ?? Math.round((p.total - p.due) * 100) / 100;
+  const card = p.gift?.amount > 0 ? p.gift.amount : 0;
   const later = /^\d{4}-\d{2}-\d{2}$/.test(b.payOn || '') ? dayLabel(b.payOn, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   const pay = later
-    ? `Votre créneau est bien réservé. Comme convenu, le lien de l’acompte (${eur(p.due)}) vous sera envoyé par e-mail le ${later} : il sera à régler sous 24 h pour confirmer le rendez-vous ; le reste, ${eur(Math.round((p.total - p.due) * 100) / 100)}, se règle à l’atelier le jour du rendez-vous.`
-    :
-    b.mode === 'none'
-      ? 'Le règlement se fait à l’atelier, le jour du rendez-vous.'
+    ? `Votre créneau est bien réservé. Comme convenu, le lien de l’acompte (${eur(p.due)}) vous sera envoyé par e-mail le ${later} : il sera à régler sous 24 h pour confirmer le rendez-vous ; le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.`
+    : card && (b.mode === 'deposit' || b.mode === 'full') && !(p.due > 0)
+      ? `Votre carte cadeau règle ${b.mode === 'full' ? 'le tout' : 'l’acompte'} : votre rendez-vous est confirmé.${left > 0 ? ` Le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.` : ''}`
+    : b.mode === 'none'
+      ? card ? (left > 0 ? `Le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.` : 'Votre carte cadeau règle tout : rien à payer à l’atelier.') : 'Le règlement se fait à l’atelier, le jour du rendez-vous.'
       : b.mode === 'tpe'
         ? `Votre acompte de ${eur(p.due)} est bien réglé : votre rendez-vous est confirmé.${left > 0 ? ` Le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.` : ''}`
       : b.mode === 'full'
@@ -3115,7 +3137,8 @@ function draftNote(b, p) {
   const shade = p.items.some((i) => /teint|pare-brise/i.test(i.label)) ? '\n\nLa teinte se choisit ensemble à l’atelier, le jour du rendez-vous.' : '';
   // (the same words whatever the way it was taken)
   const opening = `Comme convenu, ${when ? `je vous réserve ${when}` : 'voici votre rendez-vous'}`;
-  return `Bonjour ${b.customer.firstName || ''},\n\n${opening} pour ${car} : ${list}, soit ${eur(p.total)} au total${p.discount ? ` (remise de ${eur(p.discount)} comprise)` : ''}.\n\n${pay}${shade}\n\nÀ très vite,\n${(B.owner || '').split(' ')[0]}`;
+  const cardLine = card ? ` Votre carte cadeau de ${eur(card)} est déduite : il reste ${eur(Math.round((p.total - card) * 100) / 100)}.` : '';
+  return `Bonjour ${b.customer.firstName || ''},\n\n${opening} pour ${car} : ${list}, soit ${eur(p.total)} au total${p.discount ? ` (remise de ${eur(p.discount)} comprise)` : ''}.${cardLine}\n\n${pay}${shade}\n\nÀ très vite,\n${(B.owner || '').split(' ')[0]}`;
 }
 
 /** the lengths of a service typed at the workshop: every quarter of an hour, up to 10 h */
@@ -3127,9 +3150,17 @@ function recapHtml(p, mode, b = {}) {
   if (!p || p.error || !p.items?.length) return `<p class="empty">${esc(p?.error || 'Choisissez les prestations : le total s’affiche ici.')}</p>`;
   return `<ul class="recap">${p.items.map((i) => `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span><b>${eur(i.price)}</b></li>`).join('')}</ul>
 ${p.codeNote ? `<p class="dim" style="margin:8px 0 0">${esc(p.codeNote)}</p>` : ''}${p.remise ? `<ul class="recap"><li><span>Remise</span><b>−${eur(p.remise)}</b></li></ul>` : ''}
-<div class="recap__tot"><span>Total · ${esc(p.duration)}</span><b>${eur(p.total)}</b></div>
-<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? (b.tpeHow && b.tpeHow !== 'tpe' ? `Acompte déjà reçu (${PAID_HOW[b.tpeHow] || ''})` : 'Acompte réglé au TPE') : `${b.payOn ? 'Acompte programmé' : 'Acompte en ligne'} (${b.depositPct > 0 ? `${String(b.depositPct).replace('.', ',')} %` : p.chosen ? 'montant choisi' : `${Math.round(R.depositRate * 100)} %`})`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>`;
+<div class="recap__tot"><span>Total · ${esc(p.duration)}</span><b>${eur(p.total)}</b></div>${
+    p.gift?.amount > 0 ? `<div class="recap__due"><span>Carte cadeau <span class="code">${esc(p.gift.code)}</span></span><b>−${eur(p.gift.amount)}</b></div><div class="recap__tot"><span>Reste à payer</span><b>${eur(r2m(p.total - p.gift.amount))}</b></div>` : p.giftNote ? `<p class="msg msg--err" style="margin:8px 0">${esc(p.giftNote)}</p>` : ''
+  }
+<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? (b.tpeHow && b.tpeHow !== 'tpe' ? `Acompte déjà reçu (${PAID_HOW[b.tpeHow] || ''})` : 'Acompte réglé au TPE') : `${b.payOn ? 'Acompte programmé' : 'Acompte en ligne'} (${b.depositPct > 0 ? `${String(b.depositPct).replace('.', ',')} %` : p.chosen ? 'montant choisi' : `${Math.round(R.depositRate * 100)} %`})`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>${p.gift?.amount > 0 ? `<div class="recap__due"><span>À régler à l’atelier</span><b>${eur(p.left)}</b></div>` : ''}`;
 }
+const r2m = (n) => Math.round(n * 100) / 100;
+/** the client's active gift cards under « Carte cadeau » (9 December 2026): one touch fills it in */
+const cardChips = (cards) =>
+  cards?.length
+    ? `<p class="hint" style="margin:6px 0 4px">Ses cartes actives :</p>${cards.map((c) => `<button type="button" class="slot" data-card="${esc(c.code)}">${esc(c.code)} · ${eur(c.balance)}</button>`).join('')}`
+    : '';
 
 async function bookingForm(env, url, now, values = null, error = '') {
   const f = values || new URLSearchParams();
@@ -3151,6 +3182,9 @@ async function bookingForm(env, url, now, values = null, error = '') {
       for (const [k, x] of [['prenom', c.first], ['nom', c.last], ['tel', c.phone], ['email', c.email], ['marque', car.make], ['modele', car.model], ['annee', car.year], ['plaque', c.plate]]) f.set(k, x || '');
     }
   }
+  // (the client's active gift cards, shown under « Carte cadeau »: one touch fills it in) — read
+  // further down, once the form is filled (from a client card, a quote, or sent back)
+  let clientCards = [];
   // from a quote: its number kept with the link (the quote follows: link sent, then validated), and
   // what it says (28 November 2026): the client, the car, its lines with their price, its time on
   // the first line, its discount — the appointment blocked without typing it all again
@@ -3202,6 +3236,7 @@ async function bookingForm(env, url, now, values = null, error = '') {
   }).join('');
   const b = values ? bookingOf(values) : null;
   const price = b ? await bookingPrice(env, b, now) : null;
+  if (f.get('email')) clientCards = (await db(env, 'client/cards', { email: f.get('email') }).catch(() => ({ cards: [] }))).cards;
   const today = paris(now).date;
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
 <h1>Nouveau <em>rendez-vous</em></h1><p class="lead">Le client reçoit le récapitulatif et, s’il y a un acompte, le lien de paiement : le RDV se confirme tout seul quand il a payé. Pas de prestation (une discussion, un projet) ? <a href="/atelier/rencontre${url.searchParams.get('date') ? `?date=${esc(url.searchParams.get('date'))}${url.searchParams.get('heure') ? `&amp;heure=${esc(url.searchParams.get('heure'))}` : ''}` : ''}">RDV sans prestation</a>.</p>
@@ -3255,7 +3290,7 @@ ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Aj
 <div class="depbox"><p class="seg__q">Montant de l’acompte</p><div class="seg seg--2" role="radiogroup" aria-label="Montant de l’acompte">${[['pct', `${Math.round(R.depositRate * 100)} % du total`, price?.deposit ? `soit ${eur(price.deposit)}` : 'calculé tout seul'], ['montant', 'Au choix', 'en % ou en €']].map(([id, label, hint]) => `<label><input type="radio" name="acompte_choix" value="${id}"${(f.get('acompte_choix') || 'pct') === id ? ' checked' : ''}><span><b>${esc(label)}</b><small${id === 'pct' ? ' data-dep30' : ''}>${esc(hint)}</small></span></label>`).join('')}</div>
 <div class="depbox__amount"><label for="r-acompte">Acompte demandé</label><div class="remise"><input id="r-acompte" name="acompte" inputmode="decimal" value="${v('acompte')}" placeholder="ex. 50"><select name="acompte_unite" aria-label="Acompte en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('acompte_unite') || 'percent')}</select></div></div>
 <div class="laterbox"><label for="r-lien">Le lien d’acompte part le (au matin)</label><input id="r-lien" name="lien_le" type="date" min="${addDays(today, 1)}" value="${v('lien_le')}"><p class="hint" style="margin:4px 0 0">Le créneau est bloqué dès maintenant ; le client reçoit un e-mail de réservation, puis le lien ce jour-là, à régler sous 24 h (sinon le RDV est retiré et vous êtes prévenu).</p></div></div>
-<div class="row"><div><label for="r-carte">Carte cadeau</label><input id="r-carte" name="carte" value="${v('carte')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif : CADEAU-XXXX-XXXX ou bon d’achat"></div><div><p class="hint" style="margin:24px 0 0">Débitée avec ce RDV : quand le client paie son lien (elle règle l’acompte d’abord), ou tout de suite si rien ne se paie en ligne. Une seule carte ; elle se cumule avec un code promo.</p></div></div>
+<div class="row"><div><label for="r-carte">Carte cadeau</label><input id="r-carte" name="carte" value="${v('carte')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif : CADEAU-XXXX-XXXX ou bon d’achat"><div class="cardchips" data-cardchips>${cardChips(clientCards)}</div></div><div><p class="hint" style="margin:24px 0 0">Débitée avec ce RDV : quand le client paie son lien (elle règle l’acompte d’abord), ou tout de suite si rien ne se paie en ligne. Une seule carte ; elle se cumule avec un code promo.</p></div></div>
 <div class="row"><div><label for="r-code">Code promo ou parrainage</label><input id="r-code" name="code" value="${v('code')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"></div>
 <div><label for="r-remise">Remise (cas exceptionnel)</label><div class="remise"><input id="r-remise" name="remise" inputmode="decimal" value="${v('remise')}" placeholder="facultatif"><select name="remise_type" aria-label="Remise en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('remise_type') || 'percent')}</select></div></div></div>
 <div class="checks" style="margin:-4px 0 12px"><input type="hidden" name="premium" value="0"><label><input type="checkbox" name="premium" value="1"${values && values.has('premium') && !values.getAll('premium').includes('1') ? '' : ' checked'}> Appliquer la carte Premium si le client est membre</label></div><p class="hint" style="margin:-8px 0 14px">Décochez pour ce RDV quand vous lui faites une autre remise : sa remise membre ne s’ajoute pas.</p>

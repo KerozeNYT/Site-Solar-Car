@@ -1,5 +1,10 @@
 # Journal des changements
 
+## 9 décembre 2026 — Nouveau RDV : les cartes cadeaux du client à toucher, déduites partout
+
+- « Nouveau RDV » pour un client du fichier : sous « Carte cadeau », ses cartes actives (code · solde) ; un toucher remplit le champ, plus besoin de chercher le code (au choix du client, ou ouvert depuis sa fiche ou un devis).
+- La carte se déduit tout de suite : le récapitulatif montre la carte, le reste à payer, l'acompte en ligne (la carte le règle d'abord) et ce qui reste à l'atelier ; le message rédigé dit « Votre carte cadeau de 20 € est déduite : il reste 337 € » et des montants justes ; l'aperçu de l'e-mail aussi. Une carte inconnue est signalée.
+
 ## 9 décembre 2026 — Pare-brise irisé : couleur « Bleu »
 
 - Film irisé de pare-brise : nouvelle couleur « Bleu » (après « Bleu-violet »), même film et même tarif (350 €). Partout où les couleurs sont proposées : simulateur du site, réservation en ligne, Nouveau RDV, devis, certificat de pose, guide des prix.

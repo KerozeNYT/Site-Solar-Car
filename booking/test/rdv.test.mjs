@@ -1727,6 +1727,40 @@ test('« RDV sans prestation » from a quote (Cédric, 4 December 2026): the cli
   assert.equal(mails.length, 0);
 });
 
+test('« Nouveau RDV » for a client with a gift card (9 December 2026): its active cards offered (search and page), one touch; the card taken off the recap, the word drafted and the e-mail', async () => {
+  const { db } = await import('../store.js');
+  const q = await ask({ firstName: 'Gaëlle', lastName: 'Carton', email: 'gaelle.carton@example.com', phone: '0698711888' });
+  const clientId = sql('SELECT client_id FROM requests WHERE id = ?', q.id)[0].client_id;
+  const card = (await db(env, 'gift/create', { amount: 20, paid: 0, look: 'noel', toName: 'Gaëlle Carton', delivery: 'moi', clientId, source: 'campagne', now: Date.now() })).row.code;
+  // the client search: her cards with her
+  const found = await (await go('/atelier/rdv/clients?q=Carton')).json();
+  assert.deepEqual(found.clients.find((c) => c.id === clientId).gifts.map((g) => [g.code, g.balance]), [[card, 20]]);
+  // the page opened for her: the card to touch under « Carte cadeau »
+  const page = await (await go(`/atelier/rdv/nouveau?client=${clientId}`)).text();
+  assert.match(page, new RegExp(`data-cardchips><p class="hint"[^>]*>Ses cartes actives :</p><button type="button" class="slot" data-card="${card}">${card} · 20\\s€`));
+  let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 60);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
+  const form = { prenom: 'Gaëlle', nom: 'Carton', email: 'gaelle.carton@example.com', tel: '0698711888', canal: 'telephone', marque: 'Tesla', modele: 'Model 3', x_label: 'Vitres teintées — Complet', x_prix: '357', x_min: '480', date: day, heure: '08:00', mode: 'deposit', carte: card };
+  // the recap and the word: 357 €, the card −20 €, 337 € left, 87,10 € online, 249,90 € at the workshop
+  const pr = await (await go('/atelier/rdv/prix', { method: 'POST', form })).json();
+  assert.match(pr.html, new RegExp(`Carte cadeau <span class="code">${card}</span></span><b>−20\\s€`));
+  assert.match(pr.html, /Reste à payer<\/span><b>337\s€/);
+  assert.match(pr.html, /Acompte en ligne \(30 %\)<\/span><b>87,10\s€/);
+  assert.match(pr.html, /À régler à l’atelier<\/span><b>249,90\s€/);
+  assert.match(pr.draft, /soit 357\s€ au total\. Votre carte cadeau de 20\s€ est déduite : il reste 337\s€\./);
+  assert.match(pr.draft, /régler l’acompte de 87,10\s€ avec le bouton ci-dessous ; le reste, 249,90\s€, se règle à l’atelier/);
+  // the e-mail seen first: the card in it, the right rest
+  const seen = await (await go('/atelier/rdv/apercu', { method: 'POST', form })).text();
+  assert.match(seen, /Carte cadeau[\s\S]*−\s20\s€/);
+  assert.match(seen, /À régler à l’atelier[\s\S]*249,90\s€/);
+  // on the spot: the card spent with the booking, the rest at the workshop
+  const none = await (await go('/atelier/rdv/prix', { method: 'POST', form: { ...form, mode: 'none' } })).json();
+  assert.match(none.draft, /Votre carte cadeau de 20\s€ est déduite : il reste 337\s€\.\n\nLe reste, 337\s€, se règle à l’atelier le jour du rendez-vous\./);
+  // a code that is not a card: said
+  const bad = await (await go('/atelier/rdv/prix', { method: 'POST', form: { ...form, carte: 'FAUX-CODE' } })).json();
+  assert.match(bad.html, /msg--err/);
+});
+
 test('« Dépôt du véhicule » on an appointment (2 December 2026): the evening before by default, in the agenda as a « Dépôt » in free time (never an appointment), changed, taken off', async () => {
   let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 55);
   while ([0, 1, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
