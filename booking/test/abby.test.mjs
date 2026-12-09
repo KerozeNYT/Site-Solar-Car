@@ -541,6 +541,8 @@ test('« Factures » (9 December 2026): an invoice without an appointment writte
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   let p = await (await go('/atelier/factures')).text();
   assert.match(p, /Factures sans rendez-vous/);
+  // (the key pasted in « Connexions »: Abby is plugged in, the list says nothing else)
+  assert.doesNotMatch(p, /Abby n’est pas branché/);
   assert.match(p, /href="\/atelier\/factures\/nouvelle"/);
   p = await (await go('/atelier/factures/nouvelle')).text();
   assert.match(p, /<datalist id="inv-cat">[^]*?value="Rénovation de phares"/);

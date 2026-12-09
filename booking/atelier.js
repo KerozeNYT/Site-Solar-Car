@@ -762,7 +762,8 @@ export async function atelier(req, env, url, now) {
   if (nm && req.method === 'POST') return screenNotePost(req, env, now, nm[1], nm[2]);
   if (path === '/atelier/depot') return depotPage(req, env, url, now);
   // invoices without an appointment (9 December 2026)
-  if (path === '/atelier/factures' && req.method === 'GET') return invoicesPage(env, url, now);
+  // (Abby's key pasted in « Connexions » is kept in the database: read with it)
+  if (path === '/atelier/factures' && req.method === 'GET') return invoicesPage(await withKeys(env), url, now);
   const fx = path.match(/^\/atelier\/factures\/(nouvelle|\d{1,9})(?:\/(enregistrer|brouillon|valider|envoyer|supprimer|facture\.pdf))?$/);
   if (fx) return soloRoute(req, await withKeys(env), url, fx[1], fx[2] || '', now);
   if (path === '/atelier/rencontre' || (path === '/atelier/rencontre/apercu' && req.method === 'POST')) return meetPage(req, env, url, now);
