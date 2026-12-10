@@ -687,3 +687,42 @@ site ; ces annuaires reprennent le registre.
 4. Site : annoncer la fermeture de fin d'année (tâche proposée à part).
 5. Décisions de l'atelier : nom de la fiche ; campagne Google Ads ; films pour vitrages de bâtiment.
 
+---
+
+## Relevé Search Console du 10 décembre 2026 (données jusqu'au 8 décembre)
+
+Export « Performances », 28 derniers jours, Recherche Web, vers Google Sheets
+(`1spndodhicw0iHD7fWOc1nc2hfSm0jLuzxh-bCgpQIaI`, Drive de l'atelier). 23 jours de données (du
+16 novembre au 8 décembre) : **190 clics, 8 534 impressions**. Le 8 décembre est sans doute
+incomplet (dernier jour publié par Google).
+
+### Par semaine
+
+| Période | Impressions par jour | Position moyenne (pondérée) | Clics par jour |
+|---|---|---|---|
+| 16 au 22 novembre | 193 | 14,6 | 7,0 |
+| 23 au 29 novembre | 331 | 12,4 | 6,9 |
+| 30 novembre au 6 décembre | 530 | 11,8 | 9,9 |
+| 7 et 8 décembre (2 jours) | 579 | 12,1 | 12,0 |
+
+Les 6 et 7 décembre sont les deux meilleurs jours depuis l'ouverture : 607 et 679 impressions,
+17 et 16 clics.
+
+### Ce qui a bougé depuis le relevé arrêté au 5 décembre
+
+| | Au 5 décembre | Au 8 décembre |
+|---|---|---|
+| `/guides/ciel-etoile-voiture/` | 1 697 impr., 3 clics, position 10,0 | 2 087 impr., 6 clics, position 9,9 |
+| « covering tours » | 55 impr., 0 clic, position 16,6 | 64 impr., 2 clics, position 14,9 (les 9 nouvelles impressions : position 4 environ) |
+| « vitre teinté tours » | 69 impr., 2 clics, position 15,1 | 72 impr., 2 clics, position 15,0 |
+| `/guides/vitres-teintees-loi/` | 826 impr., 1 clic, position 14,5 | 1 062 impr., 2 clics, position 14,6 |
+| Accueil | 1 213 impr., 55 clics | 1 383 impr., 63 clics |
+| Lien de la fiche Google | 895 impr., 39 clics, position 4,6 | 1 041 impr., 49 clics, position 4,5 |
+| `/traitement-ceramique/` | absente | 1 impression, 1 clic, position 2 |
+| « solar car 37 » | 67 impr., 22 clics, position 1,2 | 82 impr., 24 clics, position 2,7 |
+
+Lecture : la visibilité et les clics montent ; la position moyenne se tient autour de 12. Trois
+jours ne suffisent pas à attribuer un effet à la fourchette de prix du ciel étoilé (en ligne le
+8 décembre). **À surveiller** : sur le nom « solar car 37 », les 15 dernières impressions sont en
+position 9 environ ; l'échantillon est petit, à revoir au prochain export.
+
