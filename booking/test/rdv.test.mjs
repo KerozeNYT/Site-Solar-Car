@@ -295,7 +295,7 @@ test('a slot taken in the calendar is refused unless kept on purpose; a link can
 test('paid on the spot: written in the calendar at once; a code that covers everything needs no payment either', async () => {
   mails.length = 0;
   const res = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ mode: 'none', canal: 'atelier', heure: '15:00', email: '', prenom: 'Marc', tel: '06 22 22 22 22', x_preset: '', vt_formule: '', feux: 'rear' }) });
-  assert.match(where(res).searchParams.get('ok'), /^Rendez-vous inscrit dans l’agenda\.$/);
+  assert.match(where(res).searchParams.get('ok'), /^Rendez-vous inscrit dans l’agenda\. Devis D-\d{6}-\d{4} rédigé automatiquement \(onglet Devis\)\.$/);
   const link = sql("SELECT * FROM links WHERE status = 'confirme'")[0];
   assert.deepEqual([link.total, link.due], [120, 0]);
   const ev = cal[CAR].find((e) => e.id === link.event);
@@ -1737,7 +1737,20 @@ test('« Nouveau RDV » for a client with a gift card (9 December 2026): its act
   assert.deepEqual(found.clients.find((c) => c.id === clientId).gifts.map((g) => [g.code, g.balance]), [[card, 20]]);
   // the page opened for her: the card to touch under « Carte cadeau »
   const page = await (await go(`/atelier/rdv/nouveau?client=${clientId}`)).text();
-  assert.match(page, new RegExp(`data-cardchips><p class="hint"[^>]*>Ses cartes actives :</p><button type="button" class="slot" data-card="${card}">${card} · 20\\s€`));
+  assert.match(page, new RegExp(`data-cardchips><p class="hint"[^>]*>Ses cartes actives \\(touchez pour l’utiliser\\) :</p><button type="button" class="slot" aria-pressed="false" data-card="${card}">${card} · 20\\s€`));
+  // the promotion codes going on: one touch (10 December 2026); the members' ones and those used up not offered
+  const today = utcToZoned(Date.now(), 'Europe/Paris').date;
+  await db(env, 'promo/save', { code: 'TOUCHE15', label: 'Test', percent: 15, services: ['tint'], starts: today, ends: addDays(today, 5) });
+  await db(env, 'promo/save', { code: 'MEMBRE10', label: 'Test', percent: 10, starts: today, ends: addDays(today, 5), members: true });
+  await db(env, 'promo/save', { code: 'FINI20', label: 'Test', amount: 20, maxUses: 1, starts: today, ends: addDays(today, 5) });
+  env.ATELIER.db.prepare("UPDATE promos SET uses = 1 WHERE code = 'FINI20'").run();
+  const withCode = await (await go(`/atelier/rdv/nouveau?client=${clientId}`)).text();
+  assert.match(withCode, /data-codechips><p class="hint"[^>]*>Codes en cours \(touchez pour l’appliquer\) :<\/p>[^]*?<button type="button" class="slot" aria-pressed="false" data-code="TOUCHE15">TOUCHE15 · −15 % <small>\(Vitres teintées\)<\/small><\/button>/);
+  assert.doesNotMatch(withCode, /data-code="MEMBRE10"|data-code="FINI20"/);
+  // chosen already (the form sent back): lit
+  const back2 = await (await go('/atelier/rdv/nouveau', { method: 'POST', form: { prenom: 'Gaëlle', email: 'gaelle.carton@example.com', code: 'TOUCHE15', carte: card } })).text();
+  assert.match(back2, /class="slot is-on" aria-pressed="true" data-code="TOUCHE15"/);
+  assert.match(back2, new RegExp(`class="slot is-on" aria-pressed="true" data-card="${card}"`));
   let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 60);
   while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
   const form = { prenom: 'Gaëlle', nom: 'Carton', email: 'gaelle.carton@example.com', tel: '0698711888', canal: 'telephone', marque: 'Tesla', modele: 'Model 3', x_label: 'Vitres teintées — Complet', x_prix: '357', x_min: '480', date: day, heure: '08:00', mode: 'deposit', carte: card };
@@ -1759,6 +1772,104 @@ test('« Nouveau RDV » for a client with a gift card (9 December 2026): its act
   // a code that is not a card: said
   const bad = await (await go('/atelier/rdv/prix', { method: 'POST', form: { ...form, carte: 'FAUX-CODE' } })).json();
   assert.match(bad.html, /msg--err/);
+});
+
+test('« Modifier le rendez-vous » (Lucas, 10 December 2026): a booking sent without its gift card and discount, opened again filled in, sent again — the old link cancelled, the card taken this time; « Enregistrer et envoyer » asks first', async () => {
+  const { db } = await import('../store.js');
+  const q = await ask({ firstName: 'Lucas', lastName: 'Echevin', email: 'lucas.echevin@example.com', phone: '0698711999' });
+  const clientId = sql('SELECT client_id FROM requests WHERE id = ?', q.id)[0].client_id;
+  const card = (await db(env, 'gift/create', { amount: 20, paid: 0, look: 'noel', toName: 'Lucas Echevin', delivery: 'moi', clientId, source: 'campagne', now: Date.now() })).row.code;
+  let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 130);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
+  // the page: « Enregistrer et envoyer » asks first
+  let page = await (await go('/atelier/rdv/nouveau')).text();
+  assert.equal((page.match(/data-confirm="Envoyer ce rendez-vous au client maintenant \? Vérifiez avant : la carte cadeau, le code promo, la remise et l’acompte\."/g) || []).length, 2);
+  // sent without the card nor the discount: 300 €, 90 € online
+  let r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { prenom: 'Lucas', nom: 'Echevin', email: 'lucas.echevin@example.com', tel: '0698711999', canal: 'telephone', marque: 'Audi', modele: 'A3', x_label: 'Vitres teintées — 3/4 arrière', x_prix: '300', x_min: '240', date: day, heure: '08:00', mode: 'deposit', force: '1' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  const first = sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'lucas.echevin@example.com'")[0];
+  assert.deepEqual([first.total, first.due, first.status], [300, 90, 'attente']);
+  // « Modifier le rendez-vous » on its page, the form filled in again
+  page = await (await go(`/atelier/rdv/lien/${first.id}`)).text();
+  assert.match(page, new RegExp(`href="/atelier/rdv/nouveau\\?remplace=${first.id}"`));
+  page = await (await go(`/atelier/rdv/nouveau?remplace=${first.id}`)).text();
+  assert.match(page, new RegExp(`name="remplace" value="${first.id}"`));
+  assert.match(page, /Vous modifiez un rendez-vous déjà envoyé/);
+  assert.match(page, /name="prenom" value="Lucas"/);
+  assert.match(page, /name="x_label"[^>]*value="Vitres teintées — 3\/4 arrière"/);
+  assert.match(page, new RegExp(`name="date"[^>]*value="${day}"`));
+  // his card and a 10 % discount this time: 270 €, card −20 €, 81 − 20 = 61 € online
+  mails.length = 0;
+  r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { remplace: String(first.id), prenom: 'Lucas', nom: 'Echevin', email: 'lucas.echevin@example.com', tel: '0698711999', canal: 'telephone', marque: 'Audi', modele: 'A3', x_label: 'Vitres teintées — 3/4 arrière', x_prix: '300', x_min: '240', date: day, heure: '08:00', mode: 'deposit', carte: card, remise: '10', remise_type: 'percent', note: '' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  assert.match(where(r).searchParams.get('ok'), /^Rendez-vous corrigé : l’ancien lien est annulé, le client a reçu le rendez-vous corrigé avec son nouveau lien\.$/);
+  const links = sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'lucas.echevin@example.com' ORDER BY l.id");
+  assert.deepEqual(links.map((x) => x.status), ['annule', 'attente']);
+  assert.deepEqual([links[1].total, links[1].due, links[1].gift, links[1].gift_amount], [270, 61, card, 20]);
+  // the old slot freed, one only in the agenda
+  assert.ok(!cal[CAR].some((e) => e.id === first.event));
+  const m = mails.find((x) => x.to[0] === 'lucas.echevin@example.com');
+  assert.match(m.html, /Voici votre rendez-vous corrigé/);
+  assert.match(m.html, /Le lien de paiement envoyé précédemment n’est plus valable/);
+  assert.match(m.html, /Carte cadeau[\s\S]*−\s20\s€/);
+  // paid meanwhile: nothing replaced
+  const done = links[1];
+  env.ATELIER.db.prepare('UPDATE links SET status = ? WHERE id = ?').run('paye', done.id);
+  r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { remplace: String(done.id), prenom: 'Lucas', nom: 'Echevin', email: 'lucas.echevin@example.com', x_label: 'X', x_prix: '10', x_min: '60', date: day, heure: '08:00', mode: 'deposit' } });
+  assert.match(await r.text(), /vient d’être payé par le client/);
+});
+
+test('a « Nouveau RDV » answering no quote (10 December 2026): its quote written by itself in « Devis » — the services, the discount, the gift card — linked to the appointment; corrected with it, never twice', async () => {
+  const { db } = await import('../store.js');
+  let day = addDays(utcToZoned(Date.now(), 'Europe/Paris').date, 140);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
+  const month = utcToZoned(Date.now(), 'Europe/Paris').date.slice(0, 7);
+  const asked0 = (await db(env, 'month/summary', { month })).asked;
+  const base = { prenom: 'Inès', nom: 'Autodevis', email: 'ines.autodevis@example.com', tel: '0698711401', canal: 'telephone', marque: 'Renault', modele: 'Clio', plaque: 'ab-123-cd', date: day, heure: '08:00', mode: 'deposit', force: '1', note: '' };
+  let r = await go('/atelier/rdv/nouveau', { method: 'POST', form: [...Object.entries({ ...base, remise: '50', remise_type: 'amount' }), ['x_label', 'Vitres teintées — 3/4 arrière'], ['x_prix', '300'], ['x_min', '240'], ['x_label', 'Feux arrière teintés'], ['x_prix', '100'], ['x_min', '60']] });
+  assert.equal(r.status, 303, await r.clone().text());
+  const link = sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'ines.autodevis@example.com'")[0];
+  assert.deepEqual([link.total, link.status], [350, 'attente']);
+  let quotes = sql("SELECT q.* FROM requests q JOIN clients c ON c.id = q.client_id WHERE c.email = 'ines.autodevis@example.com'");
+  assert.equal(quotes.length, 1);
+  const q = quotes[0];
+  assert.match(where(r).searchParams.get('ok'), new RegExp(`Devis D-\\d{6}-${String(q.id).padStart(4, '0')} rédigé automatiquement \\(onglet Devis\\)\\.$`));
+  assert.deepEqual([q.status, q.link, q.amount, q.unread], ['lien', link.id, 350, 0]);
+  let d = JSON.parse(q.devis);
+  assert.deepEqual(d.lines.map((l) => [l.label, l.qty, l.unit]), [['Vitres teintées — 3/4 arrière', 1, 300], ['Feux arrière teintés', 1, 100]]);
+  assert.deepEqual([d.auto, d.accept, d.remiseType, d.remise, d.vehicle, d.plate], [true, false, 'amount', 50, 'Renault Clio', 'AB-123-CD']);
+  // not a quote asked: the month's quotes (asked, won) without it
+  assert.equal((await db(env, 'month/summary', { month })).asked, asked0);
+  // the quote page: its lines, its total as the appointment's, « Lien de paiement envoyé »
+  let page = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(page, /Devis rédigé automatiquement avec le rendez-vous/);
+  assert.match(page, /Lien de paiement envoyé/);
+  page = await (await go(`/atelier/devis/${q.id}/rediger`)).text();
+  assert.match(page, /name="l_label" value="Vitres teintées — 3\/4 arrière"/);
+  assert.match(page, /name="l_label" value="Feux arrière teintés"/);
+  // corrected (« Modifier le rendez-vous »): the same quote written again, a card this time
+  const card = (await db(env, 'gift/create', { amount: 20, paid: 0, look: 'noel', toName: 'Inès Autodevis', delivery: 'moi', clientId: link.client_id, source: 'campagne', now: Date.now() })).row.code;
+  page = await (await go(`/atelier/rdv/nouveau?remplace=${link.id}`)).text();
+  assert.match(page, new RegExp(`name="devis" value="${q.id}"`));
+  r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...base, remplace: String(link.id), devis: String(q.id), x_label: 'Vitres teintées — 3/4 arrière', x_prix: '300', x_min: '240', carte: card } });
+  assert.equal(r.status, 303, await r.clone().text());
+  assert.match(where(r).searchParams.get('ok'), /Son devis est mis à jour\.$/);
+  quotes = sql("SELECT q.* FROM requests q JOIN clients c ON c.id = q.client_id WHERE c.email = 'ines.autodevis@example.com'");
+  assert.equal(quotes.length, 1);
+  const links = sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'ines.autodevis@example.com' ORDER BY l.id");
+  assert.deepEqual(links.map((x) => x.status), ['annule', 'attente']);
+  assert.deepEqual([quotes[0].status, quotes[0].link, quotes[0].amount], ['lien', links[1].id, 300]);
+  d = JSON.parse(quotes[0].devis);
+  assert.equal(d.number, JSON.parse(q.devis).number);
+  assert.deepEqual(d.lines.map((l) => l.label), ['Vitres teintées — 3/4 arrière']);
+  assert.deepEqual([d.remise, d.gift, d.giftAmount], ['', card, 20]);
+  // an appointment answering a quote of the client: no second quote
+  const other = await ask({ firstName: 'Paul', lastName: 'Demande', email: 'paul.demande@example.com', phone: '0698711402' });
+  r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...base, prenom: 'Paul', nom: 'Demande', email: 'paul.demande@example.com', tel: '0698711402', heure: '14:00', devis: String(other.id), x_label: 'Feux arrière teintés', x_prix: '100', x_min: '60' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  assert.doesNotMatch(where(r).searchParams.get('ok'), /Devis/);
+  assert.equal(sql("SELECT COUNT(*) AS n FROM requests q JOIN clients c ON c.id = q.client_id WHERE c.email = 'paul.demande@example.com'")[0].n, 1);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', other.id)[0].status, 'lien');
 });
 
 test('« Dépôt du véhicule » on an appointment (2 December 2026): the evening before by default, in the agenda as a « Dépôt » in free time (never an appointment), changed, taken off', async () => {

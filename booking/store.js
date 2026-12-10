@@ -291,6 +291,9 @@ export const QUOTE_STATUS = { nouveau: 'Nouveau', envoye: 'Devis envoyé', repon
 const CONFIRMED = "(SELECT MIN(t) FROM (SELECT NULLIF(c.client_since, 0) AS t UNION ALL SELECT created FROM bookings WHERE client_id = c.id UNION ALL SELECT status_at FROM requests WHERE client_id = c.id AND status = 'valide'))";
 /** the quotes still open (a payment link may answer them) */
 const OPEN = "('nouveau', 'envoye', 'reponse', 'lien', 'sans_suite')";
+/** a quote asked or written for a client, not the one written by itself with an appointment
+ *  (« Nouveau RDV » answering no quote): the figures of the quotes (asked, won) without them */
+const ASKED = `COALESCE(devis, '') NOT LIKE '%"auto":true%'`;
 /** 357 → « 357 € », 107.1 → « 107,10 € » */
 const eurText = (n) => `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(Number(n) || 0)} €`;
 /** '2026-12-28', '08:00' → « lundi 28 décembre à 8 h 00 » */
@@ -2867,8 +2870,8 @@ export class Atelier {
         const paid = Math.round(kept.reduce((a, r) => a + (Number(r.paid) || 0), 0) * 100) / 100;
         const start = zonedToUtc(`${m}-01`, '00:00', R.timeZone);
         const end = zonedToUtc(addDays(`${m}-01`, 32).slice(0, 7) + '-01', '00:00', R.timeZone);
-        const asked = this.one('SELECT COUNT(*) AS n FROM requests WHERE at >= ? AND at < ?', start, end).n;
-        const won = this.one("SELECT COUNT(*) AS n FROM requests WHERE at >= ? AND at < ? AND status = 'valide'", start, end).n;
+        const asked = this.one(`SELECT COUNT(*) AS n FROM requests WHERE at >= ? AND at < ? AND ${ASKED}`, start, end).n;
+        const won = this.one(`SELECT COUNT(*) AS n FROM requests WHERE at >= ? AND at < ? AND status = 'valide' AND ${ASKED}`, start, end).n;
         return { month: m, n: kept.length, cancelled: rows.length - kept.length, ca, paid, left: Math.max(0, Math.round((ca - paid) * 100) / 100), basket: kept.length ? Math.round((ca / kept.length) * 100) / 100 : 0, asked, won, sources, goal: Number(this.setting('monthGoal', 0)) || 0 };
       }
       case 'month/goal':
@@ -3023,7 +3026,7 @@ export class Atelier {
         return {
           bookings: this.one('SELECT COUNT(*) AS n, COALESCE(SUM(paid), 0) AS paid, COALESCE(SUM(total - paid), 0) AS due, COALESCE(SUM(discount), 0) AS discount FROM bookings WHERE live = 1 AND date(created / 1000, ?) >= ? AND date(created / 1000, ?) <= ?', 'unixepoch', from, 'unixepoch', to),
           clients: this.one('SELECT COUNT(*) AS n FROM clients WHERE created BETWEEN ? AND ?', dayStart(from), dayEnd(to)).n,
-          requests: this.one('SELECT COUNT(*) AS n FROM requests WHERE at BETWEEN ? AND ?', dayStart(from), dayEnd(to)).n,
+          requests: this.one(`SELECT COUNT(*) AS n FROM requests WHERE at BETWEEN ? AND ? AND ${ASKED}`, dayStart(from), dayEnd(to)).n,
           quotes: {
             open: this.one("SELECT COUNT(*) AS n FROM requests WHERE status = 'nouveau'").n,
             reply: this.one("SELECT COUNT(*) AS n FROM requests WHERE status = 'reponse'").n,
@@ -3031,7 +3034,7 @@ export class Atelier {
             link: this.one("SELECT COUNT(*) AS n FROM requests WHERE status = 'lien'").n,
             lost: this.one("SELECT COUNT(*) AS n FROM requests WHERE status = 'sans_suite' AND status_at BETWEEN ? AND ?", dayStart(from), dayEnd(to)).n,
             unread: this.one('SELECT COUNT(*) AS n FROM requests WHERE unread > 0').n,
-            won: this.one("SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amount FROM requests WHERE status = 'valide' AND status_at BETWEEN ? AND ?", dayStart(from), dayEnd(to)),
+            won: this.one(`SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amount FROM requests WHERE status = 'valide' AND status_at BETWEEN ? AND ? AND ${ASKED}`, dayStart(from), dayEnd(to)),
           },
           totalClients: this.one('SELECT COUNT(*) AS n FROM clients').n,
           promoUses: this.all("SELECT code, COUNT(*) AS n FROM bookings WHERE code_kind = 'promo' AND date(created / 1000, ?) BETWEEN ? AND ? GROUP BY code", 'unixepoch', from, to),
@@ -3113,6 +3116,33 @@ export class Atelier {
         const quotes = this.quotesFor(link, Number(b.request) || 0);
         for (const id of quotes) this.linkQuote(id, link, now);
         return { ok: true, id: linkId, clientId, quotes };
+      }
+      // the quote written by itself for an appointment taken without one (10 December 2026): in
+      // « Devis », linked to its link (« Lien de paiement envoyé », then « Validé »). The link
+      // answering a quote already: nothing new (the one written for an appointment corrected since:
+      // its lines written again)
+      case 'link/devis': {
+        const link = this.one('SELECT * FROM links WHERE id = ?', Number(b.id) || 0);
+        if (!link?.client_id || !b.devis?.lines?.length) return { ok: false };
+        const had = this.one('SELECT id, devis FROM requests WHERE link = ? ORDER BY id DESC LIMIT 1', link.id);
+        if (had) {
+          let old = {};
+          try {
+            old = JSON.parse(had.devis || '{}') || {};
+          } catch {}
+          if (!old.auto) return { ok: true, requestId: had.id, created: false };
+          this.run('UPDATE requests SET devis = ?, services = ? WHERE id = ?', JSON.stringify({ ...old, ...b.devis, number: old.number || b.devis.number || '' }).slice(0, 50000), clip(b.services, 300), had.id);
+          return { ok: true, requestId: had.id, created: false, updated: true };
+        }
+        this.run("INSERT INTO requests (client_id, at, services, vehicle, wish, message, source) VALUES (?, ?, ?, ?, '', '', '')", link.client_id, now, clip(b.services, 300), clip(b.devis.vehicle, 80));
+        const requestId = this.one('SELECT last_insert_rowid() AS id').id;
+        const number = `D-${utcToZoned(now, R.timeZone).date.slice(0, 7).replace('-', '')}-${String(requestId).padStart(4, '0')}`;
+        this.run("UPDATE requests SET unread = 0, status = 'nouveau', status_at = ?, devis = ? WHERE id = ?", now, JSON.stringify({ ...b.devis, number }).slice(0, 50000), requestId);
+        this.addMessage(requestId, { at: now, dir: 'note', text: 'Devis rédigé automatiquement avec le rendez-vous (« Nouveau RDV ») : prestations, remise et carte cadeau du rendez-vous.' });
+        this.linkQuote(requestId, link, now);
+        // (a deposit sent later: its link waits, the quote with it)
+        if (this.one('SELECT status FROM requests WHERE id = ?', requestId)?.status === 'nouveau') this.setStatus(requestId, 'lien', now);
+        return { ok: true, requestId, created: true, number };
       }
       // its held slot written again in the agenda under a new event (« Remettre les blocs »)
       case 'link/event':

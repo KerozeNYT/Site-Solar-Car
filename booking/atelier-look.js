@@ -2025,16 +2025,53 @@ export const JS = String.raw`(function () {
       total();
     });
   });
-  // « Nouveau RDV »: a gift card of the client touched, the field filled (the recap follows)
+  // « Nouveau RDV »: a gift card of the client, or a promotion code going on, touched: the field
+  // filled (the recap follows); touched again: emptied (10 December 2026)
+  var CHIPS = [['[data-cardchips]', 'data-card', 'r-carte'], ['[data-codechips]', 'data-code', 'r-code']];
+  function chipsMark(box, attr, v) {
+    Array.prototype.forEach.call(d.querySelectorAll(box + ' [' + attr + ']'), function (x) { x.classList.toggle('is-on', !!v && x.getAttribute(attr) === v); x.setAttribute('aria-pressed', !!v && x.getAttribute(attr) === v ? 'true' : 'false'); });
+  }
   d.addEventListener('click', function (e) {
-    var k = e.target.closest && e.target.closest('[data-cardchips] [data-card]');
-    if (!k) return;
-    var inp = d.getElementById('r-carte');
-    if (!inp) return;
-    inp.value = k.getAttribute('data-card');
-    Array.prototype.forEach.call(k.parentNode.querySelectorAll('[data-card]'), function (x) { x.classList.toggle('is-on', x === k); });
-    inp.dispatchEvent(new Event('input', { bubbles: true }));
-    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    CHIPS.forEach(function (c) {
+      var k = e.target.closest && e.target.closest(c[0] + ' [' + c[1] + ']');
+      if (!k) return;
+      var inp = d.getElementById(c[2]);
+      if (!inp) return;
+      inp.value = k.classList.contains('is-on') ? '' : k.getAttribute(c[1]);
+      chipsMark(c[0], c[1], inp.value);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+  // (typed by hand: the chip of the same code lit)
+  d.addEventListener('input', function (e) {
+    CHIPS.forEach(function (c) { if (e.target && e.target.id === c[2]) chipsMark(c[0], c[1], e.target.value.trim().toUpperCase()); });
+  });
+  /** the client's active gift cards under « Carte cadeau »: one touch fills it in */
+  function giftChips(list) {
+    var chips = d.querySelector('[data-cardchips]');
+    if (!chips) return;
+    chips.textContent = '';
+    if (!(list || []).length) return;
+    var hp = d.createElement('p'); hp.className = 'hint'; hp.style.margin = '6px 0 4px'; hp.textContent = 'Ses cartes actives (touchez pour l’utiliser) :'; chips.appendChild(hp);
+    var cur = (d.getElementById('r-carte') || {}).value || '';
+    list.forEach(function (g) {
+      var k = d.createElement('button'); k.type = 'button'; k.className = 'slot' + (cur.toUpperCase() === g.code ? ' is-on' : ''); k.setAttribute('data-card', g.code); k.setAttribute('aria-pressed', cur.toUpperCase() === g.code ? 'true' : 'false');
+      k.textContent = g.code + ' · ' + new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(g.balance);
+      chips.appendChild(k);
+    });
+  }
+  // a client typed by hand: its gift cards found by its e-mail
+  d.addEventListener('change', function (e) {
+    var m = e.target;
+    if (!m || m.id !== 'r-email' || !d.querySelector('[data-cardchips]')) return;
+    var v = m.value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return;
+    fetch('/atelier/rdv/clients?q=' + encodeURIComponent(v), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (m.value.trim().toLowerCase() !== v) return;
+      var c = (j.clients || []).filter(function (x) { return String(x.email || '').toLowerCase() === v; })[0];
+      giftChips(c ? c.gifts : []);
+    }).catch(function () {});
   });
   // « Dépôt de véhicule »: a client of the file, its name, phone and car filled in
   onPage(function () {
@@ -2196,18 +2233,7 @@ export const JS = String.raw`(function () {
       var sec = d.getElementById('rdv-client');
       if (sec) sec.classList.add('is-picked');
       // (its active gift cards, under « Carte cadeau »: one touch fills it in — 9 December 2026)
-      var chips = d.querySelector('[data-cardchips]');
-      if (chips) {
-        chips.textContent = '';
-        if ((c.gifts || []).length) {
-          var hp = d.createElement('p'); hp.className = 'hint'; hp.style.margin = '6px 0 4px'; hp.textContent = 'Ses cartes actives :'; chips.appendChild(hp);
-          c.gifts.forEach(function (g) {
-            var k = d.createElement('button'); k.type = 'button'; k.className = 'slot'; k.setAttribute('data-card', g.code);
-            k.textContent = g.code + ' · ' + new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(g.balance);
-            chips.appendChild(k);
-          });
-        }
-      }
+      giftChips(c.gifts);
       q.value = '';
       var m = d.getElementById('r-prenom');
       if (m) m.dispatchEvent(new Event('input', { bubbles: true }));

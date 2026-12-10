@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 10 décembre 2026 — Nouveau RDV : confirmation avant l'envoi, « Modifier le rendez-vous », devis rédigé tout seul, codes et cartes à toucher
+
+- **Confirmation avant l'envoi** : « Enregistrer et envoyer » (et le bouton du bas) demandent d'abord « Envoyer ce rendez-vous au client maintenant ? Vérifiez avant : la carte cadeau, le code promo, la remise et l'acompte. » Rien ne part sans ce deuxième « OK ». (Cas de Lucas Échevin, envoyé sans sa carte ni sa remise.)
+- **« Modifier le rendez-vous »** sur la page d'un RDV en attente de paiement (ou d'acompte programmé) : le formulaire « Nouveau RDV » s'ouvre rempli (client, prestations, prix, date, heure, mode, code, remise, carte). « Enregistrer et envoyer » annule l'ancien lien (le créneau et la carte sont libérés), crée le nouveau et envoie au client le rendez-vous corrigé : « Voici votre rendez-vous corrigé… Le lien de paiement envoyé précédemment n'est plus valable : merci d'utiliser celui de cet e-mail. » Déjà payé entre-temps : rien n'est remplacé.
+- **Devis rédigé automatiquement** : un RDV créé depuis « Nouveau RDV » sans devis crée sa fiche dans « Devis » (numéro D-AAAAMM-NNNN), avec les prestations, leurs prix, la remise, le code promo, la carte cadeau et l'acompte du RDV, reliée au rendez-vous (« Lien de paiement envoyé », puis « Validé » au paiement). Rien n'est envoyé en plus au client ; le devis peut être ouvert, téléchargé ou envoyé ensuite. Corrigé avec « Modifier le rendez-vous » : le même devis est réécrit (pas de doublon). Un RDV qui répond déjà à un devis (ou à une demande du client) n'en crée pas d'autre. Ces devis ne comptent pas dans les demandes de devis du mois ni dans le taux de transformation.
+- **Codes promo et cartes cadeaux à toucher** : sous « Code promo », les codes en cours (ex. « NOEL · −15 % ») ; sous « Carte cadeau », les cartes actives du client, aussi quand son e-mail est tapé à la main. Un toucher remplit le champ et recalcule le récapitulatif, un second toucher l'enlève. Les codes réservés aux membres Premium (appliqués tout seuls) et les codes épuisés ne sont pas proposés.
+
 ## 9 décembre 2026 — Nouveau RDV : les cartes cadeaux du client à toucher, déduites partout
 
 - « Nouveau RDV » pour un client du fichier : sous « Carte cadeau », ses cartes actives (code · solde) ; un toucher remplit le champ, plus besoin de chercher le code (au choix du client, ou ouvert depuis sa fiche ou un devis).
