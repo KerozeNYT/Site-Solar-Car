@@ -56,7 +56,7 @@ export const sections = [
     type: 'blocks',
     id: 'feux-teintes-intensite',
     title: 'Fumé 50 % ou 80 % : *lequel choisir*',
-    lead: 'L’intensité se choisit voiture sous les yeux. Le simulateur 3D, plus haut, montre les deux teintes feux éteints, allumés et au freinage.',
+    lead: 'L’intensité se choisit à l’atelier, voiture sous les yeux : nous comparons les deux teintes sur vos feux avant la pose.',
     items: [
       {
         title: 'Fumé 50 %',

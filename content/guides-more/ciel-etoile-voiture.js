@@ -44,9 +44,19 @@ export const sections = [
     h2: 'Couleurs, intensité, commande : ce qui se règle',
     after: 'Les options',
     p: [
-      'Le configurateur propose six teintes : blanc pur, blanc chaud, bleu glacier, violet, ambre et rouge. En bicolore, deux d’entre elles se partagent le pavillon. Le choix se fait souvent en regardant l’habitacle : sur la BMW Série 2 passée à l’atelier, les étoiles s’accordent à l’éclairage d’ambiance bleu de l’habitacle ; sur une Audi S1, le pavillon mêle des étoiles blanches, violettes et rouges. Les deux sont à voir dans nos [réalisations](/realisations/).',
+      'Le configurateur propose six teintes : blanc pur, blanc chaud, bleu glacier, violet, ambre et rouge. En bicolore, deux d’entre elles se partagent le pavillon. Le choix se fait souvent en regardant l’habitacle : sur la [BMW Série 2 passée à l’atelier](/realisations/bmw-serie-2-ciel-etoile/), les étoiles s’accordent à l’éclairage d’ambiance bleu de l’habitacle ; sur une [Audi S1](/realisations/audi-s1-ciel-etoile/), le pavillon mêle des étoiles blanches, violettes et rouges. Les photos des deux voitures sont sur leur page.',
       'L’intensité va de douce à maximale. Pour rouler de nuit, une lumière modérée garde l’ambiance sans attirer l’œil vers le plafond ; la pleine puissance se savoure plutôt une fois la voiture arrêtée.',
       'Au quotidien, vous allumez, éteignez et dosez la lumière ; couleurs et animations se pilotent aussi lorsque le kit le permet. Le mode de commande (télécommande, application ou interrupteur) dépend du matériel retenu : il figure sur le devis, et nous vous montrons comment vous en servir lors des essais, à la restitution.',
+    ],
+  },
+  {
+    // added on 9 December 2026: many searches are for a kit; same facts as the sections above
+    h2: 'Kit à poser soi-même ou pose en atelier ?',
+    after: 'Le prix',
+    p: [
+      'Des kits de fibre optique se vendent au détail, et le principe de la pose reste le même : déposer le ciel de toit, le percer point par point, coller chaque fibre, la couper au ras du tissu, puis raccorder le générateur. Le matériel n’est donc qu’une partie du travail : l’essentiel se joue dans la dépose du garnissage et dans plusieurs centaines de perçages, qui sont définitifs.',
+      'Avant de vous lancer seul, posez-vous les trois questions que nous réglons avant le moindre trou : le garnissage est-il assez sain pour retenir les fibres, où passent les airbags rideaux le long du pavillon, et quels équipements (plafonnier, poignées, pare-soleil, console de toit) faut-il démonter puis remonter ?',
+      'À l’atelier, la densité, le tracé et l’éventuelle constellation sont validés avec vous avant le perçage, et les essais se font ensemble à la restitution. Les photos de la [BMW Série 2](/realisations/bmw-serie-2-ciel-etoile/) et de l’[Audi S1](/realisations/audi-s1-ciel-etoile/) montrent le résultat, allumé.',
     ],
   },
   {
@@ -89,6 +99,10 @@ export const sections = [
 ];
 // NEW FAQ entries only (3 to 5), plain text: no markdown, no links
 export const faq = [
+  {
+    q: 'Peut-on poser un kit de ciel étoilé soi-même ?',
+    a: 'Le principe est le même qu’en atelier : déposer le ciel de toit, le percer point par point, coller puis couper chaque fibre, raccorder le générateur. Les perçages sont définitifs et les airbags rideaux longent souvent les bords du pavillon : ce sont les deux points à ne pas improviser. À l’atelier, le tracé est validé avec vous avant le premier trou.',
+  },
   {
     q: 'Peut-on voir le rendu avant la pose ?',
     a: 'Oui : le simulateur permet de composer votre pavillon (nombre d’étoiles, couleurs, intensité, scintillement, étoiles filantes, constellation) et de comparer le rendu allumé et éteint. La configuration part ensuite avec votre demande de devis ; la disponibilité de chaque option dépend du kit posé et figure sur le devis.',

@@ -19,7 +19,7 @@ const big = (n) => n.toLocaleString("fr-FR");
 export const sections = [
   {
     h2: 'Vitres déjà surteintées d’usine : partir d’un verre foncé',
-    after: 'Que veut dire le pourcentage ?',
+    after: 'Que veut dire le pourcentage d’une vitre teintée ?',
     p: [
       'Si vos vitres arrière sont déjà foncées d’origine, le film vient s’ajouter à cette teinte : à pourcentage égal, la vitre paraîtra plus sombre que sur une voiture aux vitres claires. Pour obtenir un rendu donné, un film plus clair peut donc suffire.',
       'Le film garde tout son intérêt côté confort : une vitre surteintée d’usine assombrit la vue, mais n’agit pas toujours beaucoup sur la chaleur. Cas particulier, la [Tesla Model 3](/vitres-teintees-tesla-model-3/) : le haut de sa grande lunette est déjà foncé d’usine, et nous la teintons soit jusqu’à cette bande, soit en entier.',
@@ -78,7 +78,7 @@ export const sections = [
   {
     h2: 'Comparer les teintes à l’atelier, près de Tours',
     p: [
-      'Le simulateur 3D permet un premier tri ; pour décider, rien ne vaut l’échantillon posé sur votre propre vitre. Nous les comparons avec vous à l’atelier de la ZA de l’Étang Vignon, à Vouvray, à une dizaine de kilomètres de Tours, ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Accès et plan sont sur la page de [l’atelier](/atelier-vouvray/), et les vitres teintées se [réservent en ligne](/reservation/).',
+      'Les photos de nos réalisations permettent un premier tri ; pour décider, rien ne vaut l’échantillon posé sur votre propre vitre. Nous les comparons avec vous à l’atelier de la ZA de l’Étang Vignon, à Vouvray, à une dizaine de kilomètres de Tours, ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Accès et plan sont sur la page de [l’atelier](/atelier-vouvray/), et les vitres teintées se [réservent en ligne](/reservation/).',
       'Quelques conseils pour bien comparer :',
     ],
     list: [

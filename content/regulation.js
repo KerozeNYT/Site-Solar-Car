@@ -26,7 +26,7 @@ export const glazing = {
 export const onTypicalGlass = (filmVlt) => Math.round((filmVlt * glazing.typicalGlass) / 100);
 
 /**
- * Road status of a film on a zone ('rear' | 'front' | 'windshield'), as shown by the simulator:
+ * Road status of a film on a zone ('rear' | 'front' | 'windshield'), as shown on the window tint page:
  * - ok:    allowed (rear windows have no threshold when the car has two exterior mirrors)
  * - check: may stay above the threshold on clear glass: only a measurement on the car can tell
  * - risk:  below the threshold on most factory glass (e.g. a "70 %" film)
@@ -59,8 +59,8 @@ export function roadStatus(zone, filmVlt) {
   };
 }
 
-/** One-paragraph reminder used under the simulator and on the service page. */
+/** One-paragraph reminder used on the service page. */
 export const glazingReminder = `Depuis le ${glazing.since} (${glazing.decree}), le pare-brise et les vitres latérales avant doivent laisser passer au moins ${glazing.frontMin} % de la lumière, mesurés sur la vitre et son film ensemble. En dessous : amende de ${glazing.fine} €, retrait de ${glazing.points} points et immobilisation possible. Seules dérogations : ${glazing.exemptions}. L’accord du client ne remplace pas cette règle.`;
 
 export const lightsRule =
-  'Les feux sont des dispositifs homologués : leur couleur et leur intensité sont encadrées. Un film modifie la lumière émise et peut rendre un feu non conforme pour circuler sur la voie publique, surtout à l’avant. Le simulateur montre un rendu, il ne prouve pas la conformité.';
+  'Les feux sont des dispositifs homologués : leur couleur et leur intensité sont encadrées. Un film modifie la lumière émise et peut rendre un feu non conforme pour circuler sur la voie publique, surtout à l’avant.';

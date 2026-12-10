@@ -509,3 +509,49 @@ Google affiche pour « vitre teinté tours » et « covering tours » ; « pose 
 l'INP mobile (le rapport porte sur 28 jours glissants : les corrections des 7 et 8 décembre n'y
 pèseront pleinement qu'à partir du 5 janvier) ; les premières impressions de
 `/traitement-ceramique/`.
+
+---
+
+## Lecture du 9 décembre 2026 (export du 16 novembre au 7 décembre)
+
+L'atelier a transmis l'analyse d'un export Search Console de 22 jours : 182 clics, environ
+8 050 impressions, position moyenne 12, 75 % sur mobile ; impressions de 115 à 679 par jour.
+Chaque point a été vérifié sur le site avant d'agir.
+
+### Ce que l'analyse demandait et qui était déjà en place
+
+| Point de l'analyse | Vérification du 9 décembre |
+|---|---|
+| Rediriger `/vitres-teintees`, `/contact` (sans barre finale) | 308 vers l'adresse avec barre : en place |
+| Rediriger `/feux-teintes`, `/renovation-des-optiques-de-phares` | 301 vers la bonne page : en place |
+| `http://solarcar37.fr/` vers `https://www.` | 301 en une étape : en place |
+| Adresse canonique de l'accueil (`?utm_source=fiche-google`) | canonique = `https://www.solarcar37.fr/` : juste. Search Console affiche le lien de la fiche à part, c'est normal et utile (il mesure la fiche) |
+| Prix dans le titre du guide du ciel étoilé | fait le 8 décembre, donc après la fin de l'export : le taux de clics de 0,25 % date d'avant |
+| Tableaux de prix sur les pages de prestations | présents partout où un prix est validé (vitres, feux, phares, ciel étoilé) ; detailing et covering restent « sur devis » |
+
+### Ce que l'analyse voyait mal
+
+- **« Cannibalisation » sur « vitres teintées Tours »** : les positions par page sont des moyennes
+  sur toutes les requêtes de chaque page. Requête par requête (relevé du 8 décembre), Google
+  affiche l'accueil en position 7,6 et le lien de la fiche en 2,4. Décision maintenue : ne rien
+  déplacer avant le relevé de janvier.
+- **Pages en première page sans clic** (`/reservation/`, `/premium/`, `/atelier-vouvray/`,
+  `/contact/`) : elles sortent sur le nom de l'atelier, sous l'accueil, qui prend le clic. Leurs
+  titres n'ont pas été modifiés.
+
+### Actions du 9 décembre 2026
+
+Voir `docs/CHANGELOG.md`, même date : réponse courte en tête de huit guides, réalisations sous
+chaque guide, liens du guide du ciel étoilé vers la prestation et les deux réalisations, titres et
+intertitres des guides « loi », « pourcentage » et « polissage » calés sur les mots relevés.
+
+Non fait, faute d'élément : le renvoi des recherches « film pour bâtiment » (Blois, Châteauroux)
+vers SOLAR HOME 37 (adresse du site à fournir par l'atelier) ; des prix « à partir de » pour le
+detailing et le covering (à valider par l'atelier).
+
+### À relever en janvier 2027, en plus de la liste précédente
+
+Position et taux de clics de `/guides/vitres-teintees-loi/` (départ : 14,5 ; 1 clic pour
+826 impressions) et de `/guides/choisir-teinte-vitres/` (11,4 ; 4 clics pour 410 impressions) ;
+premières impressions sur « lustrage voiture » ; clics des pages de réalisations du ciel étoilé.
+

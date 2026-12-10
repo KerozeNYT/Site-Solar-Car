@@ -13,15 +13,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 
 // page, then what to set before the shot
 const POSTERS = {
-  tint: { slug: 'vitres-teintees', setup: async (p) => p.locator('input[name="rearShade"][value="5"]').check({ force: true }) },
-  lights: {
-    slug: 'feux-arriere-teintes',
-    setup: async (p) => {
-      await p.locator('input[name="rearShade"][value="80"]').check({ force: true });
-      await p.locator('input[name="lightsOn"][value="brake"]').check({ force: true });
-      await p.evaluate(() => window.__sim.viewer.setView('34arriere', { instant: true }));
-    },
-  },
+  // (window tint and tinted lights: their 3D simulators were taken off on 9 December 2026)
   starlight: {
     slug: 'ciel-etoile',
     setup: async (p) => {

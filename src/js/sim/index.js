@@ -4,9 +4,8 @@
  */
 import { restoreForm, saveForm, forgetForm } from './util.js';
 
+// (window tint and tinted lights had their 3D simulators until 9 December 2026)
 const loaders = {
-  tint: () => import('./tint.js'),
-  lights: () => import('./lights.js'),
   starlight: () => import('./starlight.js'),
 };
 

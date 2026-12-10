@@ -29,7 +29,7 @@ export const sections = [
     h2: 'Faut-il retirer le film avant le contrôle technique ?',
     after: 'Contrôle technique et contrôles routiers',
     p: [
-      'Nous ne pouvons pas vous promettre qu’un feu filmé passera un contrôle sans remarque : un film atténue toujours la lumière, et plus il est foncé, plus le risque d’être relevé augmente. Le simulateur 3D de la page [feux arrière teintés](/feux-arriere-teintes/) montre le rendu feux allumés et au freinage, mais il ne prouve pas la conformité.',
+      'Nous ne pouvons pas vous promettre qu’un feu filmé passera un contrôle sans remarque : un film atténue toujours la lumière, et plus il est foncé, plus le risque d’être relevé augmente. Après la pose, nous allumons les feux avec vous pour juger leur visibilité ; ce contrôle à l’œil ne prouve pas la conformité. Tarifs et déroulé sont sur la page [feux arrière teintés](/feux-arriere-teintes/).',
       'Si un contrôle approche et que vous préférez présenter des feux d’origine, le film se dépose à chaud, sans forcer, puis l’optique est nettoyée. Prévenez-nous : nous vous indiquons les précautions à prendre selon le matériau posé, vinyle ou PPF.',
     ],
   },
@@ -109,8 +109,8 @@ export const faq = [
     a: 'Plus le film est foncé, plus la lumière est atténuée. Après la pose, nous allumons les feux, les clignotants et les feux stop pour vérifier le rendu avec vous, et nous vous déconseillons les teintes qui rendraient vos feux peu visibles.',
   },
   {
-    q: 'Le simulateur 3D garantit-il que mes feux seront conformes ?',
-    a: 'Non. Il montre le rendu du fumé 50 % et 80 %, feux éteints, allumés et au freinage, pour vous aider à choisir. Il ne prouve pas qu’un feu filmé reste conforme pour circuler sur la voie publique.',
+    q: 'Peut-on voir le rendu avant de se décider ?',
+    a: 'Oui, à l’atelier : nous comparons les deux intensités, fumé 50 % et 80 %, sur vos feux avant la pose, et nos réalisations montrent le rendu sur d’autres voitures. Cela aide à choisir, sans prouver qu’un feu filmé reste conforme pour circuler sur la voie publique.',
   },
   {
     q: 'Existe-t-il un film qui protège aussi les feux ?',

@@ -19,7 +19,7 @@ const big = (n) => n.toLocaleString("fr-FR");
 export const sections = [
   {
     h2: 'Comment le taux est-il calculé et contrôlé ?',
-    after: 'La règle des 70 % à l’avant',
+    after: 'Quel pourcentage de teinte à l’avant ? La règle des 70 %',
     p: [
       `La règle figure à l’${G.article}. Elle ne vise pas le pourcentage écrit sur le film, mais la lumière qui traverse réellement la vitre équipée. En première approche, les deux valeurs se multiplient : avec un verre qui laisse passer environ ${G.typicalGlass} % de la lumière et un film annoncé à 70 %, le vitrage obtenu tourne autour de 60 %. Le film affiche le bon chiffre, la vitre est pourtant sous le seuil.`,
       'Lors d’un contrôle routier, les forces de l’ordre disposent d’appareils qui mesurent cette transmission sur place. Ce qui compte est donc le résultat de cette mesure, pas la fiche du film ni la facture de pose.',
@@ -28,15 +28,15 @@ export const sections = [
   },
   {
     h2: 'Et le film sur le pare-brise ?',
-    after: 'La règle des 70 % à l’avant',
+    after: 'Quel pourcentage de teinte à l’avant ? La règle des 70 %',
     p: [
       `Le pare-brise suit exactement la même règle que les vitres avant : au moins ${G.frontMin} % de lumière, film compris. Comme un pare-brise d’origine ne laisse déjà pas passer toute la lumière, même un film clair fait le plus souvent descendre l’ensemble sous ce seuil.`,
-      `À l’atelier, le film athermique (${P.windshield('athermique')}) et le film irisé à effet caméléon (${P.windshield('irise')}) sont chiffrés à part, et leur référence comme leur transmission figurent sur le devis. Un film teinté plus sombre, à 50 % par exemple, n’est pas autorisé sur route : dans notre simulateur, il sert seulement à visualiser un rendu. Le détail des tarifs est dans notre guide sur le [prix des vitres teintées](/guides/prix-vitres-teintees-tours/).`,
+      `À l’atelier, le film athermique (${P.windshield('athermique')}) et le film irisé à effet caméléon (${P.windshield('irise')}) sont chiffrés à part, et leur référence comme leur transmission figurent sur le devis. Un film teinté plus sombre, à 50 % par exemple, n’est pas autorisé sur route pour un pare-brise. Le détail des tarifs est dans notre guide sur le [prix des vitres teintées](/guides/prix-vitres-teintees-tours/).`,
     ],
   },
   {
     h2: 'Vitre par vitre : ce que la loi permet',
-    after: 'À l’arrière, aucune limite',
+    after: 'Vitres arrière : aucun pourcentage imposé',
     p: ['Pour savoir d’un coup d’œil ce qui est possible sur chaque vitre de votre voiture :'],
     table: {
       caption: 'Règle applicable et pratique de l’atelier, selon la vitre',
@@ -52,7 +52,7 @@ export const sections = [
   },
   {
     h2: 'Vitres surteintées d’usine : ce qui change',
-    after: 'À l’arrière, aucune limite',
+    after: 'Vitres arrière : aucun pourcentage imposé',
     p: [
       'Certaines voitures sortent d’usine avec des vitres arrière déjà foncées. À l’arrière, cela ne pose aucune question légale : il n’y a pas de seuil, vous pouvez donc ajouter un film par-dessus. Le film s’ajoute à la teinte du verre, et le résultat est plus sombre que le pourcentage du film seul.',
       `À l’avant, en revanche, le verre d’origine entre dans le calcul. Plus il est teinté, moins il reste de marge avant les ${G.frontMin} % : un film qui pourrait passer sur un verre très clair ne passera plus forcément sur un verre déjà légèrement teinté. Là encore, c’est la mesure sur votre voiture qui tranche. Pour le rendu d’un film sur un verre déjà foncé, voyez notre guide [choisir sa teinte](/guides/choisir-teinte-vitres/).`,
@@ -60,7 +60,7 @@ export const sections = [
   },
   {
     h2: 'Voiture achetée avec des vitres avant trop foncées : que faire ?',
-    after: 'Les sanctions en cas de vitres avant trop sombres',
+    after: 'Quelle amende pour des vitres avant trop teintées ?',
     p: [
       'Les sanctions visent le conducteur : si vous roulez avec ces vitres, c’est vous qui êtes exposé lors d’un contrôle. Le plus sûr est de régulariser sans attendre :',
     ],

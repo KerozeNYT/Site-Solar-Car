@@ -6,6 +6,46 @@
 - **« Modifier le rendez-vous »** sur la page d'un RDV en attente de paiement (ou d'acompte programmé) : le formulaire « Nouveau RDV » s'ouvre rempli (client, prestations, prix, date, heure, mode, code, remise, carte). « Enregistrer et envoyer » annule l'ancien lien (le créneau et la carte sont libérés), crée le nouveau et envoie au client le rendez-vous corrigé : « Voici votre rendez-vous corrigé… Le lien de paiement envoyé précédemment n'est plus valable : merci d'utiliser celui de cet e-mail. » Déjà payé entre-temps : rien n'est remplacé.
 - **Devis rédigé automatiquement** : un RDV créé depuis « Nouveau RDV » sans devis crée sa fiche dans « Devis » (numéro D-AAAAMM-NNNN), avec les prestations, leurs prix, la remise, le code promo, la carte cadeau et l'acompte du RDV, reliée au rendez-vous (« Lien de paiement envoyé », puis « Validé » au paiement). Rien n'est envoyé en plus au client ; le devis peut être ouvert, téléchargé ou envoyé ensuite. Corrigé avec « Modifier le rendez-vous » : le même devis est réécrit (pas de doublon). Un RDV qui répond déjà à un devis (ou à une demande du client) n'en crée pas d'autre. Ces devis ne comptent pas dans les demandes de devis du mois ni dans le taux de transformation.
 - **Codes promo et cartes cadeaux à toucher** : sous « Code promo », les codes en cours (ex. « NOEL · −15 % ») ; sous « Carte cadeau », les cartes actives du client, aussi quand son e-mail est tapé à la main. Un toucher remplit le champ et recalcule le récapitulatif, un second toucher l'enlève. Les codes réservés aux membres Premium (appliqués tout seuls) et les codes épuisés ne sont pas proposés.
+## 9 décembre 2026 — Guides : réponse courte en tête, réalisations, titres calés sur les recherches
+
+Suite à la lecture de l'export Search Console du 16 novembre au 7 décembre (détail dans
+`docs/SEO-SUIVI.md`, « Lecture du 9 décembre »).
+
+- **« En bref » en tête de huit guides** (loi, pourcentage de teinte, prix, film nano-céramique,
+  feux teintés, phares jaunis, ciel étoilé, polissage) : trois ou quatre lignes qui donnent la
+  réponse et les prix déjà publiés, avec un lien vers la prestation. Champ `brief` dans
+  `content/guides.js`, rendu par `guidePage` (`src/templates/pages.js`).
+- **Réalisations de l'atelier sous chaque guide** : les voitures de la même prestation, en photos,
+  avec le lien vers leur page (les guides ne menaient pas aux pages des réalisations).
+- **Ciel étoilé** (premier sujet du site dans Google) : liens vers la prestation, le simulateur, la
+  BMW Série 2 et l'Audi S1 ; « près de Tours » dans la description ; section et question « Kit à
+  poser soi-même ou pose en atelier ? » ; grand titre « comment ça marche, combien ça coûte ? ».
+- **Loi** : titre « Loi vitres teintées : 70 % à l'avant, amende 135 € », intertitres en forme de
+  questions (pourcentage à l'avant, amende, vitres arrière, dérogations). Chiffres de
+  `content/regulation.js`, inchangés.
+- **Pourcentage de teinte** : le mot « pourcentage » dans le titre et le premier intertitre.
+- **Polissage** : « lustrage » dans le titre et le grand titre (c'est le mot que tapent les clients).
+- **Tesla Model 3** : « près de Tours » au lieu de « à Tours » dans le titre (l'atelier est à Vouvray).
+- Guide des feux : la recommandation qui citait « une simulation » parle maintenant d'une photo
+  (le simulateur des feux a été retiré le même jour).
+
+## 9 décembre 2026 — Simulateurs 3D des vitres teintées et des feux teintés retirés
+
+Demande de l'atelier : trop gadget, lents à charger, pas assez de voitures. Le simulateur 3D du
+ciel étoilé reste.
+
+- **Vitres teintées** : le simulateur photo seul (type de véhicule, vitres en doré, prix aussitôt).
+  Plus de bouton « Simulateur 3D » ni « Voir en 3D ».
+- **Feux teintés** : à la place du simulateur, un bloc « Tarifs des feux teintés » (vinyle fumé
+  arrière, avant, les deux ; PPF teinté sur devis ; rappel de la réglementation ; « Prendre RDV »).
+  Le bouton du haut de page devient « Voir les tarifs ». Des images des deux intensités viendront
+  de l'atelier.
+- Textes mis à jour partout où ces simulateurs étaient cités (guides loi, feux, prix, teinte, film,
+  FAQ, page Peugeot 206, descriptions pour Google) : les teintes se comparent à l'atelier,
+  échantillons posés sur la vitre.
+- Retirés : `src/js/sim/tint.js`, `src/js/sim/lights.js`, les aperçus `sim-tint-*` et `sim-lights-*`.
+  `scripts/render-tint-shades.mjs` (teintes du dossier partenaire) ne peut plus tourner tel quel :
+  ses six images sont conservées dans `booking/assets/`.
 
 ## 9 décembre 2026 — Nouveau RDV : les cartes cadeaux du client à toucher, déduites partout
 

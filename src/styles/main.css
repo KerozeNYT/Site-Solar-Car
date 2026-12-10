@@ -4765,6 +4765,29 @@ p {
 .guide__cta strong {
   color: var(--text);
 }
+/* the short answer at the top of a guide (content/guides.js, `brief`) */
+.guide__brief {
+  margin: 28px 0;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  background: var(--surface);
+}
+.guide__brief-title {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.guide__brief ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.guide__brief li {
+  margin: 0.3em 0;
+}
 .guide__cta .btn--ghost {
   color: var(--text);
   border-color: rgba(255, 255, 255, 0.35);
@@ -5396,29 +5419,6 @@ p {
 }
 
 /* ------------------------------------------------------------------ window tint simulator, simple mode */
-.tsim__modes {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  margin: 0 0 22px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-}
-.tsim__mode {
-  border: 0;
-  border-radius: 999px;
-  padding: 9px 18px;
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tsim__mode[aria-pressed='true'] {
-  background: var(--gold-soft);
-  color: #17140c;
-}
 .tsim__layout {
   display: grid;
   gap: clamp(18px, 3vw, 36px);
