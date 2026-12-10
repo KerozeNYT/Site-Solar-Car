@@ -80,7 +80,21 @@ Effacement au bout de 25 mois. Les mentions légales (`/mentions-legales/#confid
 décrivent le comptage. C'est le cadre des mesures d'audience que la CNIL dispense de consentement ;
 le faire relire en même temps que les autres mentions si besoin.
 
-## Cloudflare Web Analytics (en place depuis le 17 novembre 2026)
+## Cloudflare Web Analytics (coupé le 10 décembre 2026, à recréer)
+
+> **État au 10 décembre 2026.** Le compte Cloudflare ne contient plus de site Web Analytics pour
+> `www.solarcar37.fr` (la liste ne montre que `solarhome37.fr`) : le jeton qui figurait dans
+> `content/site.js` n'enregistrait donc plus rien. Le script a été retiré des pages
+> (`cloudflareToken: null`). Le jeton d'API de l'atelier ne permet pas de créer le site (lecture
+> seule sur Web Analytics) : il se recrée à la main, en deux minutes.
+>
+> **Pour le remettre** : tableau de bord Cloudflare → Analytics & Logs → Web Analytics → « Add a
+> site » → nom d'hôte `www.solarcar37.fr` → choisir l'installation **manuelle** (extrait
+> JavaScript, pas d'injection automatique) → copier la valeur `token` de l'extrait (32 caractères,
+> publique par nature) dans `content/site.js` → `business.stats.cloudflareToken`, puis publier.
+> En attendant, la vitesse se suit par Lighthouse et par la Search Console (Signaux Web
+> essentiels), les visites par le compteur du site ci-dessus.
+
 
 En complément, pour la **vitesse réelle des pages** chez les visiteurs (Core Web Vitals), les pays
 et les navigateurs. Gratuit, sans cookie. Les chiffres se lisent dans le tableau de bord

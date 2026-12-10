@@ -122,12 +122,14 @@ export const business = {
   // Visit statistics (docs/STATISTIQUES.md), without cookie: each page sends its view and the
   // visitor's actions to the booking server (`endpoint`), read on its /stats page.
   // `cloudflareToken`: Cloudflare Web Analytics (cookieless; real page speed, countries), added to
-  // the production build only, and allowed by the Content-Security-Policy; the site token of
-  // www.solarcar37.fr (the one Cloudflare's automatic setup put in its own script). Cloudflare's
-  // automatic injection must stay off: the build adds the script itself (docs/STATISTIQUES.md).
+  // the production build only, and allowed by the Content-Security-Policy: the public token of a
+  // Web Analytics site « www.solarcar37.fr » created with the manual JS snippet (Cloudflare's
+  // automatic injection must stay off: the build adds the script itself, docs/STATISTIQUES.md).
+  // null since 10 December 2026: the site behind the former token (4a0b…1ebd) no longer exists on
+  // the Cloudflare account, so the script was sending its measures nowhere.
   stats: {
     endpoint: 'https://solarcar37-reservation.contact-solarcar37.workers.dev/api/stats',
-    cloudflareToken: '4a0b5421049446689e639957a1658ebd',
+    cloudflareToken: null,
   },
   // Advertising measurement (docs/PUBLICITE.md): Meta pixel and Google Ads tag, loaded only after
   // the visitor accepts the cookie banner. Everything stays off (no banner, no script) while both

@@ -1,7 +1,7 @@
 {
  "/": {
-  "hash": "aef58cebcbbb4c40",
-  "date": "2026-12-09"
+  "hash": "6c30f87243d8db38",
+  "date": "2026-12-10"
  },
  "/404.html": {
   "hash": "faae89d5f8097654",
@@ -12,16 +12,16 @@
   "date": "2026-12-08"
  },
  "/carte-cadeau/": {
-  "hash": "e3c6fc39c35e997f",
-  "date": "2026-12-09"
+  "hash": "59f89d56725f1461",
+  "date": "2026-12-10"
  },
  "/carte-cadeau/merci/": {
-  "hash": "f2105815806b26a5",
-  "date": "2026-12-09"
+  "hash": "f937a7ff781a79db",
+  "date": "2026-12-10"
  },
  "/carte-cadeau/voir/": {
-  "hash": "6edea2a71792b71f",
-  "date": "2026-12-09"
+  "hash": "27ca4e1413a6962a",
+  "date": "2026-12-10"
  },
  "/ciel-etoile/": {
   "hash": "eba6a2d3f7f267e5",
@@ -58,6 +58,10 @@
  "/design/visite-3d/": {
   "hash": "8cf6455f99ab1173",
   "date": "2026-12-09"
+ },
+ "/design/vitres-teintees-chapitres/": {
+  "hash": "c0c5203084962f4d",
+  "date": "2026-12-10"
  },
  "/detailing-carrosserie/": {
   "hash": "e11caa27dbec85ee",
@@ -136,12 +140,12 @@
   "date": "2026-12-09"
  },
  "/mentions-legales/": {
-  "hash": "2cd41d9d8d3a948c",
-  "date": "2026-12-06"
+  "hash": "65c094589a22af71",
+  "date": "2026-12-10"
  },
  "/premium/": {
-  "hash": "5bc0764cda747e59",
-  "date": "2026-12-09"
+  "hash": "0f37fc549f235198",
+  "date": "2026-12-10"
  },
  "/premium/bienvenue/": {
   "hash": "52a787a1b2f5197c",
