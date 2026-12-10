@@ -25,7 +25,7 @@ import { referralCode, bookingRules as R, codeServices, formatEuros, formatDurat
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
-import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
+import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, certClient, cardOf, poseDay, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
 import { business as B } from '../content/site.js';
@@ -3706,7 +3706,11 @@ ${field('company', 'Société (client professionnel)', v.company, 'placeholder="
   const cars = String(c.vehicles || '').split(' · ').map((t) => t.trim()).filter(Boolean);
   const certTags = (x) => [x.cert ? `<span class="tag tag--ok">vitres · ${esc(certState(jsonOf(x.cert, null)))}</span>` : '', x.cert_feux ? '<span class="tag tag--gold">feux teintés</span>' : ''].filter(Boolean).join(' ');
   const certList = [
-    ...c.papers.map((p) => ({ href: bookingHref(`papier-${p.id}`), at: p.created, title: `${p.vehicle || 'Véhicule à préciser'}${p.plate ? ` — ${p.plate}` : ''}`, sub: `sans rendez-vous · ouvert le ${dateOf(p.created)}`, x: p })),
+    ...c.papers.map((p) => {
+      const done = jsonOf(p.cert, null) || jsonOf(p.cert_feux, null);
+      const day = done ? poseDay(done) : '';
+      return { href: bookingHref(`papier-${p.id}`), at: day ? Date.parse(`${day}T12:00:00Z`) : p.created, title: `${p.vehicle || 'Véhicule à préciser'}${p.plate ? ` — ${p.plate}` : ''}`, sub: `sans rendez-vous · ${day ? `pose du ${dayLabel(day, { day: 'numeric', month: 'short', year: 'numeric' })}` : `ouvert le ${dateOf(p.created)}`}`, x: p };
+    }),
     ...c.bookings.filter((b) => b.cert || b.cert_feux).map((b) => ({ href: `${bookingHref(b.session)}#photos`, at: Date.parse(b.date) || 0, title: b.vehicle || 'Rendez-vous', sub: `rendez-vous du ${dayLabel(b.date, { day: 'numeric', month: 'short', year: 'numeric' })}`, x: b })),
   ].sort((a, b) => b.at - a.at);
   const certs = `<section class="card" id="certificats"><h2>${ico('doc')} Certificats de pose</h2>${
@@ -4727,7 +4731,7 @@ const R_FRONT = glazing.frontMin;
 const ymd = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 
 /** a certificate in « Papiers et photos »: to fill, else its state, « Modifier », « Aperçu et envoi » */
-const certRow = (href, doc, title, c, sub) => `<div class="docs"><div><b>${esc(title)}</b><small>${c ? `fait le ${esc(dateOf(c.at))} · ${esc(sub)}` : esc(sub)}</small></div><div class="btns"><a class="btn ${c ? 'ghost ' : ''}small" href="${href}/${doc}">${c ? 'Modifier' : 'Faire le certificat'}</a>${c ? `<a class="btn small" href="${href}/${doc}/apercu">${ico('eye')} Aperçu et envoi</a>` : ''}</div></div>`;
+const certRow = (href, doc, title, c, sub) => `<div class="docs"><div><b>${esc(title)}</b><small>${c ? `pose du ${esc(dayLabel(poseDay(c), { day: 'numeric', month: 'short', year: 'numeric' }))} · ${esc(sub)}` : esc(sub)}</small></div><div class="btns"><a class="btn ${c ? 'ghost ' : ''}small" href="${href}/${doc}">${c ? 'Modifier' : 'Faire le certificat'}</a>${c ? `<a class="btn small" href="${href}/${doc}/apercu">${ico('eye')} Aperçu et envoi</a>` : ''}</div></div>`;
 /** the two certificates of a fitting made without an appointment, on their own page */
 const certState = (c) => (c ? (conformity(c).ok ? 'conforme' : 'non conforme, décharge') : '');
 function paperPage(url, b, now) {
@@ -5239,9 +5243,14 @@ async function rdvDay(req, env, url, session, what, now) {
     const old = jsonOf(feux ? b.cert_feux : b.cert, {}) || {};
     // the client and the car, as checked on the form (filled from the appointment)
     const mail = g('c_email');
-    const client = { name: g('c_nom').slice(0, 80), phone: g('c_tel').slice(0, 30), email: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(mail) ? mail.slice(0, 120) : '' };
+    // (with the card as it was: what was only copied from it follows the card later, see certClient)
+    const client = { name: g('c_nom').slice(0, 80), phone: g('c_tel').slice(0, 30), email: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(mail) ? mail.slice(0, 120) : '', card: cardOf(b) };
+    // « Date de pose »: the day printed on the certificate (empty: the appointment's day, else today)
+    const day = g('pose_le');
+    if (day && !poseOk(day, now)) return back(`${href}/${what}`, { err: 'La date de pose n’est pas valide : choisissez un jour (au plus tard dans un an).' });
+    const posedOn = day || poseDefault(b, old, now);
     const vehicle = [g('marque'), g('modele')].filter(Boolean).join(' ').slice(0, 80);
-    const base = { at: old.at || now, plate: g('plaque').toUpperCase().slice(0, 15), year: g('annee').replace(/\D/g, '').slice(0, 4), ...(f.has('c_nom') ? { client } : {}), ...(vehicle ? { vehicle } : {}), notes: g('notes').slice(0, 1000) };
+    const base = { at: old.at || now, plate: g('plaque').toUpperCase().slice(0, 15), year: g('annee').replace(/\D/g, '').slice(0, 4), ...(f.has('c_nom') ? { client } : {}), ...(vehicle ? { vehicle } : {}), ...(f.has('pose_le') ? { posedOn } : old.posedOn ? { posedOn: old.posedOn } : {}), notes: g('notes').slice(0, 1000) };
     const clientSign = /^data:image\/png;base64,/.test(g('client_image')) ? g('client_image').slice(0, 200000) : old.clientSign || '';
     const ackAt = f.get('ack') ? old.ackAt || now : 0;
     let cert;
@@ -5325,7 +5334,7 @@ function docMail(b, doc, bytes) {
   }
   const cert = doc === 'etat' ? null : jsonOf(doc === 'feux' ? b.cert_feux : b.cert, null);
   const v = cert ? withCert(b, cert) : b;
-  const first = cert?.client?.name ? cert.client.name.split(/\s+/)[0] : b.first;
+  const first = v.first !== b.first ? String(v.first || '').split(/\s+/)[0] : b.first;
   const waiver = doc === 'certificat' && cert && !conformity(cert).ok;
   const text = {
     etat: 'voici le bon de dépôt de votre véhicule, avec l’état constaté à son arrivée à l’atelier.',
@@ -5365,7 +5374,7 @@ async function docPreview(env, url, b, doc, now) {
   const conf = doc === 'feux' ? { ok: false } : conformity(cert);
   const pdf = `${href}/${doc}.pdf`;
   const body = `<a class="crumb" href="${href}">${ico('back')} ${esc(name(b))}</a>
-<h1>Aperçu du <em>certificat</em></h1><p class="lead">${doc === 'feux' ? 'Feux teintés' : 'Vitres teintées'} · ${conf.ok ? '<b class="okc">conforme</b>' : '<b class="badc">non conforme</b>, décharge incluse'}${cert.ackAt ? ' (acceptée par le client)' : ''}. Vérifiez le PDF : c’est exactement ce que recevra le client.</p>
+<h1>Aperçu du <em>certificat</em></h1><p class="lead">${doc === 'feux' ? 'Feux teintés · posés' : 'Vitres teintées · posées'} le ${esc(dayLabel(poseDay(cert), { day: 'numeric', month: 'long', year: 'numeric' }))} · ${conf.ok ? '<b class="okc">conforme</b>' : '<b class="badc">non conforme</b>, décharge incluse'}${cert.ackAt ? ' (acceptée par le client)' : ''}. Vérifiez le PDF : c’est exactement ce que recevra le client.</p>
 <a class="btn pdfopen" href="${pdf}" target="_blank" rel="noopener">${ico('doc')} Voir le certificat (PDF)</a><p class="hint pdfopen__h">Il s’ouvre dans un nouvel onglet : revenez ici pour l’envoyer.</p>
 <div class="pdfview"><iframe src="${pdf}#view=FitH" title="Certificat de pose (PDF)" loading="lazy"></iframe></div>
 <div class="btns"><a class="btn ghost" href="${pdf}" target="_blank" rel="noopener">${ico('doc')} Ouvrir le PDF</a><a class="btn ghost" href="${href}/${doc}">Modifier</a></div>
@@ -5421,11 +5430,23 @@ function plannedTint(b) {
 }
 
 /** the client and the car of a certificate, filled from the appointment (and the check-in) */
-function whoCard(b, cert) {
+function whoCard(b, cert, now) {
   const car = splitCar(cert.vehicle || b.vehicle);
-  const c = cert.client || {};
-  return `<section class="card"><h2>${ico('user')} Le client</h2><div class="row"><div><label for="t-nom">Nom</label><input id="t-nom" name="c_nom" value="${esc(c.name || name(b))}" autocomplete="off"></div><div><label for="t-tel">Téléphone</label><input id="t-tel" name="c_tel" type="tel" value="${esc(c.phone || b.phone || '')}" autocomplete="off"></div></div><label for="t-mail">E-mail (le certificat lui est envoyé)</label><input id="t-mail" name="c_email" type="email" value="${esc(c.email || b.email || '')}" autocomplete="off"></section>
-<section class="card"><h2>${ico('car')} Le véhicule</h2><div class="row"><div><label for="t-marque">Marque</label><input id="t-marque" name="marque" value="${esc(car.make)}" autocomplete="off"></div><div><label for="t-modele">Modèle</label><input id="t-modele" name="modele" value="${esc(car.model)}" autocomplete="off"></div></div><div class="row"><div><label for="t-annee">Année</label><input id="t-annee" name="annee" inputmode="numeric" maxlength="4" value="${esc(cert.year || car.year || splitCar(b.vehicle).year)}" placeholder="facultatif"></div><div><label for="t-plaque">Immatriculation</label><input id="t-plaque" name="plaque" value="${esc(cert.plate || jsonOf(b.checkin, {})?.plate || b.plate || '')}" style="text-transform:uppercase" autocomplete="off" placeholder="facultatif"></div></div></section>`;
+  const c = certClient(b, cert);
+  return `<section class="card"><h2>${ico('user')} Le client</h2><div class="row"><div><label for="t-nom">Nom</label><input id="t-nom" name="c_nom" value="${esc(c.name || name(b))}" autocomplete="off"></div><div><label for="t-tel">Téléphone</label><input id="t-tel" name="c_tel" type="tel" value="${esc(c.phone)}" autocomplete="off"></div></div><label for="t-mail">E-mail (le certificat lui est envoyé)</label><input id="t-mail" name="c_email" type="email" value="${esc(c.email)}" autocomplete="off"><p class="hint" style="margin:6px 0 0">Repris de la fiche du client : changé sur sa fiche, il suit. Une adresse tapée ici, différente de la fiche, reste celle du certificat.</p></section>
+<section class="card"><h2>${ico('car')} Le véhicule</h2><div class="row"><div><label for="t-marque">Marque</label><input id="t-marque" name="marque" value="${esc(car.make)}" autocomplete="off"></div><div><label for="t-modele">Modèle</label><input id="t-modele" name="modele" value="${esc(car.model)}" autocomplete="off"></div></div><div class="row"><div><label for="t-annee">Année</label><input id="t-annee" name="annee" inputmode="numeric" maxlength="4" value="${esc(cert.year || car.year || splitCar(b.vehicle).year)}" placeholder="facultatif"></div><div><label for="t-plaque">Immatriculation</label><input id="t-plaque" name="plaque" value="${esc(cert.plate || jsonOf(b.checkin, {})?.plate || b.plate || '')}" style="text-transform:uppercase" autocomplete="off" placeholder="facultatif"></div></div><label for="t-pose">Date de pose</label><input id="t-pose" name="pose_le" type="date" value="${esc(cert.posedOn || poseDefault(b, cert, now))}" max="${esc(addDays(paris(now).date, 365))}" style="max-width:220px"><p class="hint" style="margin:6px 0 0">Imprimée sur le certificat (« posées le … », signatures, référence).${b.date && !b.paper ? ' D’office, le jour du rendez-vous.' : ''}</p></section>`;
+}
+/** the day of fitting proposed: the one already printed (a certificate saved before the field), else the
+ *  appointment's day, else today */
+function poseDefault(b, cert, now) {
+  if (cert?.posedOn || cert?.at) return poseDay(cert);
+  return ymd(b.date) && !b.paper ? b.date : paris(now).date;
+}
+/** a day of fitting typed: a real day, not before 2000, a year ahead at most */
+function poseOk(d, now) {
+  if (!ymd(d)) return false;
+  const t = Date.parse(`${d}T12:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d && d >= '2000-01-01' && d <= addDays(paris(now).date, 365);
 }
 
 /** the waiver read to the client (front below the law, tinted lights): ticked, signed */
@@ -5471,7 +5492,7 @@ async function certPage(env, url, b, now) {
   const body = `<a class="crumb" href="${href}">${ico('back')} ${esc(name(b))}</a>
 <h1>Certificat de <em>pose</em></h1><p class="lead">Vitres teintées · ${esc(tintFilm.brand)} ${esc(tintFilm.product)} (${esc(tintFilm.family)}) : la teinte de chaque vitre, la fiche technique du film, la conformité, les garanties à vie. Tout est rempli d’après le rendez-vous : vérifiez, puis voyez le certificat avant de l’envoyer.</p>
 <form method="post" action="${href}/certificat" class="cert" data-cert data-min="${R_FRONT}">
-${whoCard(b, cert)}
+${whoCard(b, cert, now)}
 <section class="card"><h2>${ico('star')} Les teintes posées</h2>
 <label for="t-rear">3/4 arrière d’un coup (vitres arrière, custodes, lunette)</label><select id="t-rear" data-rear><option value="">— choisir —</option>${SHADES.map((n) => `<option value="${n}">${n} %</option>`).join('')}</select>
 <div class="certgrid">${groups}</div>
@@ -5502,7 +5523,7 @@ async function lightsPage(env, url, b, now) {
   const body = `<a class="crumb" href="${href}">${ico('back')} ${esc(name(b))}</a>
 <h1>Certificat de pose — <em>feux teintés</em></h1><p class="lead">Les feux teintés ne sont pas conformes pour la voie publique : le certificat le dit, avec la décharge acceptée et signée par le client. Tout est rempli d’après le rendez-vous.</p>
 <form method="post" action="${href}/feux" class="cert">
-${whoCard(b, cert)}
+${whoCard(b, cert, now)}
 <section class="card"><h2>${ico('star')} Les feux teintés</h2><div class="certgrid">${LIGHT_PLACES.map(([k, label]) => `<div class="certg"><label for="l-${k}">${esc(label)}${planned[k] ? ' <span class="tag tag--gold">prévu</span>' : ''}</label><select id="l-${k}" name="l_${k}"><option value="">Non teintés</option>${Object.entries(LIGHT_SHADES)
     .map(([v, l]) => `<option value="${v}"${places[k] === v ? ' selected' : ''}>${esc(l)}</option>`)
     .join('')}</select></div>`).join('')}<div class="certg"><label for="l-film">Film posé</label><select id="l-film" name="film">${Object.entries(LIGHT_FILMS)

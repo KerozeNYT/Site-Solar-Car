@@ -658,7 +658,7 @@ test('« Ma journée »: the stages (« prêt » e-mailed), the rest taken, the 
   assert.equal(pdf3.slice(0, 5).toString(), '%PDF-');
   // « Papiers et photos »: its state, the preview; no lights booked: no lights' certificate
   const rp = await (await go(href)).text();
-  assert.match(rp, /Certificat de pose — vitres teintées<\/b><small>fait le [^<]* · non conforme, décharge/);
+  assert.match(rp, /Certificat de pose — vitres teintées<\/b><small>pose du [^<]* · non conforme, décharge/);
   assert.match(rp, /href="[^"]+\/certificat\/apercu"/);
   assert.doesNotMatch(rp, /feux teintés<\/b>/);
   // sent from the preview
@@ -669,7 +669,7 @@ test('« Ma journée »: the stages (« prêt » e-mailed), the rest taken, the 
   assert.match(where(r).searchParams.get('err'), /les feux teintés ne sont pas conformes/);
   r = await go(`${href}/feux`, { method: 'POST', form: { c_nom: 'Hugo Leroy', c_email: 'hugo@example.com', marque: 'Peugeot', modele: '308', l_avant: '', l_arriere: '80', film: 'covering', ack: '1', suite: 'voir' } });
   assert.equal(where(r).pathname, `${href}/feux/apercu`);
-  assert.match(await (await go(`${href}/feux/apercu`)).text(), /Feux teintés · <b class="badc">non conforme<\/b>/);
+  assert.match(await (await go(`${href}/feux/apercu`)).text(), /Feux teintés · posés le \d+ \S+ \d{4} · <b class="badc">non conforme<\/b>/);
   const lp = Buffer.from(await (await go(`${href}/feux.pdf`)).arrayBuffer());
   assert.equal(lp.slice(0, 5).toString(), '%PDF-');
   mails.length = 0;
@@ -2838,7 +2838,7 @@ test('a certificate from the client card, without an appointment: the car chosen
   const pg = await (await go(href)).text();
   assert.match(pg, /Certificat <em>sans rendez-vous<\/em>/);
   assert.match(pg, /Tesla Model 3 · MM-555-NN/);
-  assert.match(pg, /Certificat de pose — vitres teintées<\/b><small>fait le [^<]* · conforme/);
+  assert.match(pg, /Certificat de pose — vitres teintées<\/b><small>pose du [^<]* · conforme/);
   assert.match(pg, new RegExp(`href="/atelier/clients/${id}"`));
   assert.match(await (await go(`${href}/certificat/apercu`)).text(), /<iframe src="[^"]+\/certificat\.pdf/);
   const pdf = Buffer.from(await (await go(`${href}/certificat.pdf`)).arrayBuffer());
@@ -2852,7 +2852,7 @@ test('a certificate from the client card, without an appointment: the car chosen
   assert.match(m.html, /Tesla Model 3/);
   // on the card, with its state; no appointment was made, nothing in the agenda
   card = await (await go(`/atelier/clients/${id}`)).text();
-  assert.match(card, /id="certificats"[^]*?<b>Tesla Model 3 — MM-555-NN<\/b><br><span class="dim">sans rendez-vous · ouvert le [^<]*<\/span><\/a><span><span class="tag tag--ok">vitres · conforme<\/span>/);
+  assert.match(card, /id="certificats"[^]*?<b>Tesla Model 3 — MM-555-NN<\/b><br><span class="dim">sans rendez-vous · pose du [^<]*<\/span><\/a><span><span class="tag tag--ok">vitres · conforme<\/span>/);
   assert.equal(sql('SELECT COUNT(*) AS n FROM bookings WHERE client_id = ?', id)[0].n, 0);
   // the rest of an appointment's page is not reachable from a paper
   for (const what of ['etape', 'encaisser', 'annuler', 'facture/brouillon', 'ajout']) {
@@ -2941,4 +2941,66 @@ test('« RDV fixé + acompte » (10 December 2026): the day set in the quote edi
   r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['rdv_date', day1], ['rdv_heure', '15:00'], ['action', 'envoyer']] });
   assert.match(where(r).searchParams.get('err'), /déjà son rendez-vous, réglé/);
   assert.equal(mails.slice(n1).filter((x) => x.to[0] === 'fabien.fixe@example.com').length, 0);
+});
+
+test('the certificate follows the client card (Max, 10 December 2026): the e-mail changed on the card after the certificate was saved is the one it goes to, older certificates too; an address typed apart stays; « Date de pose » chosen, printed, checked', async () => {
+  const { poseDay, certClient } = await import('../rdv-docs.js');
+  const cardForm = (email) => ({ firstName: 'Max', lastName: 'Carte-Suit', email, phone: '06 98 71 15 07', marque: 'Audi', modele: 'A3', annee: '2020', plate: 'mx-100-cs', source: '', notes: '', type: 'particulier' });
+  const made = await go('/atelier/clients', { method: 'POST', form: cardForm('max.ancien@example.com') });
+  const id = Number(where(made).pathname.split('/').pop());
+  const r0 = await go(`/atelier/clients/${id}/certificat`, { method: 'POST', form: { doc: 'certificat' } });
+  const href = where(r0).pathname.replace(/\/certificat$/, '');
+  const paper = Number(href.split('-').pop());
+  // no appointment: the day of fitting is today by default
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  let fp = await (await go(`${href}/certificat`)).text();
+  assert.match(fp, new RegExp(`name="pose_le" type="date" value="${today}"`));
+  const form = { c_nom: 'Max Carte-Suit', c_tel: '06 98 71 15 07', c_email: 'max.ancien@example.com', marque: 'Audi', modele: 'A3', annee: '2020', plaque: 'mx-100-cs', g_pare_brise: '', g_avant: '70', g_arriere: '15', g_custodes: '15', g_lunette: '15', mesure: '', notes: '', pose_le: '2026-12-03' };
+  let r = await go(`${href}/certificat`, { method: 'POST', form });
+  assert.ok(where(r).searchParams.get('ok'), where(r).search);
+  const certOf = () => JSON.parse(sql('SELECT cert FROM papers WHERE id = ?', paper)[0].cert);
+  assert.equal(certOf().posedOn, '2026-12-03');
+  assert.equal(certOf().client.card.email, 'max.ancien@example.com');
+  // the card changed afterwards: the form, the preview and the sending follow it
+  await go('/atelier/clients', { method: 'POST', form: { id: String(id), ...cardForm('max.nouveau@example.com') } });
+  fp = await (await go(`${href}/certificat`)).text();
+  assert.match(fp, /name="c_email" type="email" value="max\.nouveau@example\.com"/);
+  assert.match(fp, /name="pose_le" type="date" value="2026-12-03"/);
+  const pv = await (await go(`${href}/certificat/apercu`)).text();
+  assert.match(pv, /Vitres teintées · posées le 3 décembre 2026/);
+  assert.match(pv, /Envoyer le certificat à max\.nouveau@example\.com/);
+  assert.match(await (await go(href)).text(), /<small>pose du 3 déc\. 2026 · conforme/);
+  mails.length = 0;
+  r = await go(`${href}/envoyer`, { method: 'POST', form: { doc: 'certificat' } });
+  assert.match(where(r).searchParams.get('ok'), /Certificat envoyé à max\.nouveau@example\.com/);
+  assert.deepEqual(mails.map((m) => m.to[0]), ['max.nouveau@example.com']);
+  // a certificate saved before (no copy of the card, the old address typed): it follows the card too
+  const legacy = certOf();
+  delete legacy.client.card;
+  delete legacy.posedOn;
+  sql('UPDATE papers SET cert = ? WHERE id = ?', JSON.stringify(legacy), paper);
+  mails.length = 0;
+  r = await go(`${href}/envoyer`, { method: 'POST', form: { doc: 'certificat' } });
+  assert.match(where(r).searchParams.get('ok'), /Certificat envoyé à max\.nouveau@example\.com/);
+  // its day stays the one it printed (the day it was saved)
+  assert.equal(poseDay(legacy), new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(legacy.at)));
+  // an address typed on the certificate, apart from the card: it stays, even when the card changes again
+  r = await go(`${href}/certificat`, { method: 'POST', form: { ...form, c_email: 'max.bureau@example.com' } });
+  await go('/atelier/clients', { method: 'POST', form: { id: String(id), ...cardForm('max.encore@example.com') } });
+  mails.length = 0;
+  r = await go(`${href}/envoyer`, { method: 'POST', form: { doc: 'certificat' } });
+  assert.match(where(r).searchParams.get('ok'), /Certificat envoyé à max\.bureau@example\.com/);
+  // the e-mail emptied on the form: the card's
+  assert.deepEqual(certClient({ first: 'Max', last: 'Carte-Suit', email: 'a@example.com', phone: '' }, { client: { name: 'Max Carte-Suit', email: '' } }), { name: 'Max Carte-Suit', phone: '', email: 'a@example.com' });
+  // the day checked: a day that does not exist, more than a year ahead: refused, nothing changed
+  for (const bad of ['2026-02-31', '2031-01-01', 'demain']) {
+    r = await go(`${href}/certificat`, { method: 'POST', form: { ...form, pose_le: bad } });
+    assert.match(where(r).searchParams.get('err') || '', /La date de pose n’est pas valide/, bad);
+  }
+  assert.equal(certOf().posedOn, '2026-12-03');
+  // the front below the law, the waiver ticked today for a fitting on the 3rd: the PDF still made
+  r = await go(`${href}/certificat`, { method: 'POST', form: { ...form, g_avant: '15', ack: '1' } });
+  assert.equal(certOf().posedOn, '2026-12-03');
+  const pdf = Buffer.from(await (await go(`${href}/certificat.pdf`)).arrayBuffer());
+  assert.equal(pdf.slice(0, 5).toString(), '%PDF-');
 });

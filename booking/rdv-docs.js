@@ -373,17 +373,49 @@ const BAD_LINE = hex('#f0c9c4');
 const OK_SOFT = hex('#edf6f0');
 const OK_LINE = hex('#c7e3d1');
 
-/** the booking as the certificate says it: the client and the car as corrected on the form */
-export function withCert(bk, cert) {
+/** the client's card as it is now (the appointment's client) */
+export const cardOf = (bk) => ({ name: [bk.first, bk.last].filter(Boolean).join(' '), phone: String(bk.phone || ''), email: String(bk.email || '') });
+
+/** the client a certificate is for. What was typed on the form wins only when it differs from the
+ *  card at the time it was saved (a deliberate correction); else the card as it is now, so an e-mail
+ *  changed on the card afterwards is the one the certificate goes to (10 December 2026). Older
+ *  certificates kept no copy of the card: their e-mail and phone follow the card, their name stays. */
+export function certClient(bk, cert) {
   const c = cert?.client || {};
+  const card = cardOf(bk);
+  const then = c.card;
+  const pick = (k) => {
+    const typed = String(c[k] || '').trim();
+    if (!typed || !card[k]) return typed || card[k];
+    if (then) return typed === String(then[k] || '').trim() ? card[k] : typed;
+    return k === 'name' ? typed : card[k];
+  };
+  return { name: pick('name'), phone: pick('phone'), email: pick('email') };
+}
+
+/** the booking as the certificate says it: the client (see certClient) and the car as corrected on the form */
+export function withCert(bk, cert) {
+  const c = certClient(bk, cert);
   return {
     ...bk,
-    ...(c.name ? { first: c.name, last: '' } : {}),
-    ...(c.phone ? { phone: c.phone } : {}),
-    ...(c.email ? { email: c.email } : {}),
+    ...(c.name && c.name !== cardOf(bk).name ? { first: c.name, last: '' } : {}),
+    phone: c.phone,
+    email: c.email,
     vehicle: cert?.vehicle || bk.vehicle,
   };
 }
+
+/** a day in Paris, 'YYYY-MM-DD' */
+const parisDay = (ms) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: R.timeZone }).format(new Date(ms));
+/** the day the film was fitted, as the certificate prints it: « Date de pose » chosen on the form,
+ *  else (certificates made before it) the day the certificate was first saved */
+export function poseDay(cert) {
+  const d = String(cert?.posedOn || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : parisDay(Number(cert?.at) || Date.now());
+}
+/** the waiver's line under the client's signature: accepted before the fitting; a certificate filled in
+ *  after the fitting (its date chosen earlier) does not print a later day */
+const ackLine = (cert, at) => (parisDay(cert.ackAt) <= poseDay(cert) ? `Décharge acceptée le ${dayFr(cert.ackAt)}, avant la pose` : `Décharge acceptée avant la pose du ${dayFr(at)}`);
 
 /** the helpers both certificates share: a page break when short of room, a stamp, a signature */
 function certTools(k, head, sub) {
@@ -468,9 +500,9 @@ export async function certificatePdf(bk0, cert, opts = {}) {
   const bk = withCert(bk0, cert);
   const k = await sheet(`Certificat de pose — ${who(bk)}`);
   k.logo = opts.logo ? await k.doc.embedPng(opts.logo).catch(() => null) : null;
-  const at = Number(cert.at) || Date.now();
+  const at = Date.parse(`${poseDay(cert)}T12:00:00Z`);
   const plate = String(cert.plate || bk.plate || '').toUpperCase();
-  const ref = `CP-${new Date(at).toISOString().slice(0, 10).replace(/-/g, '')}${plate ? `-${plate.replace(/[^A-Z0-9]/g, '')}` : ''}`;
+  const ref = `CP-${poseDay(cert).replace(/-/g, '')}${plate ? `-${plate.replace(/[^A-Z0-9]/g, '')}` : ''}`;
   certTools(k, 'CERTIFICAT DE POSE', `Vitres teintées · Réf. ${ref}`);
   const conf = conformity(cert);
   k.newPage('CERTIFICAT DE POSE', `Vitres teintées · posées le ${dayFr(at)} · Réf. ${ref}`);
@@ -560,7 +592,7 @@ export async function certificatePdf(bk0, cert, opts = {}) {
     k.y -= wh + 20;
     k.list('Ce que dit la loi, ce que le client risque', GLAZING_WAIVER.risks, { color: BAD });
     k.list('Déclaration et décharge de responsabilité du client', GLAZING_WAIVER.pledge, { color: INK, whole: 100 });
-    await k.sign('LU ET APPROUVÉ — LE CLIENT', [who(bk), cert.ackAt ? `Décharge acceptée le ${dayFr(cert.ackAt)}, avant la pose` : `Le ${dayFr(at)} · « Lu et approuvé »`, `Réf. ${ref}`], cert.clientSign);
+    await k.sign('LU ET APPROUVÉ — LE CLIENT', [who(bk), cert.ackAt ? ackLine(cert, at) : `Le ${dayFr(at)} · « Lu et approuvé »`, `Réf. ${ref}`], cert.clientSign);
   }
 
   // the film's figures, the guarantees, the care, the signature
@@ -647,9 +679,9 @@ export async function lightsCertificatePdf(bk0, cert, opts = {}) {
   const bk = withCert(bk0, cert);
   const k = await sheet(`Certificat de pose feux teintés — ${who(bk)}`);
   k.logo = opts.logo ? await k.doc.embedPng(opts.logo).catch(() => null) : null;
-  const at = Number(cert.at) || Date.now();
+  const at = Date.parse(`${poseDay(cert)}T12:00:00Z`);
   const plate = String(cert.plate || bk.plate || '').toUpperCase();
-  const ref = `CF-${new Date(at).toISOString().slice(0, 10).replace(/-/g, '')}${plate ? `-${plate.replace(/[^A-Z0-9]/g, '')}` : ''}`;
+  const ref = `CF-${poseDay(cert).replace(/-/g, '')}${plate ? `-${plate.replace(/[^A-Z0-9]/g, '')}` : ''}`;
   certTools(k, 'CERTIFICAT DE POSE', `Feux teintés · Réf. ${ref}`);
   k.newPage('CERTIFICAT DE POSE', `Feux teintés · posés le ${dayFr(at)} · Réf. ${ref}`);
   k.cards([
@@ -681,7 +713,7 @@ export async function lightsCertificatePdf(bk0, cert, opts = {}) {
   }
   k.list('Ce que dit la loi, ce que le client risque', LIGHTS_WAIVER.risks, { color: BAD });
   k.list('Déclaration et décharge de responsabilité du client', LIGHTS_WAIVER.pledge, { color: INK, whole: 100 });
-  await k.sign('LU ET APPROUVÉ — LE CLIENT', [who(bk), cert.ackAt ? `Décharge acceptée le ${dayFr(cert.ackAt)}, avant la pose` : `Le ${dayFr(at)} · « Lu et approuvé »`, `Réf. ${ref}`], cert.clientSign);
+  await k.sign('LU ET APPROUVÉ — LE CLIENT', [who(bk), cert.ackAt ? ackLine(cert, at) : `Le ${dayFr(at)} · « Lu et approuvé »`, `Réf. ${ref}`], cert.clientSign);
   k.list('Entretien de vos feux teintés', LIGHTS_CARE);
   k.y -= 6;
   await k.sign('POSÉ PAR', [`${B.owner}, ${B.name}`, `${B.address.street}, ${B.address.postalCode} ${B.address.city} · ${B.phone}`, `Le ${dayFr(at)} · Réf. ${ref}`], opts.sign);

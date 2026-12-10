@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 10 décembre 2026 — Certificat de pose : l'e-mail suit la fiche du client, et la date de pose au choix
+
+- **Bug corrigé (Max Roucheau)** : le certificat gardait l'adresse e-mail (et le téléphone) tapés au premier enregistrement ; changer l'e-mail sur la fiche du client ne changeait pas l'envoi. Désormais le certificat suit la fiche : l'adresse, le téléphone et le nom repris de la fiche sont ceux de la fiche **actuelle** (formulaire, PDF, aperçu, envoi). Une adresse tapée exprès sur le certificat, différente de la fiche, reste celle du certificat. Les certificats déjà faits suivent la fiche pour l'e-mail et le téléphone (leur nom ne change pas).
+- **Date de pose** : nouveau champ « Date de pose » dans les deux certificats (vitres et feux), sous le véhicule. D'office : le jour du rendez-vous (aujourd'hui pour un certificat sans RDV ; pour un certificat déjà fait, le jour qu'il imprimait). Elle est imprimée partout sur le PDF (« posées le … », signatures, référence CP-AAAAMMJJ-…) et affichée sur la fiche du RDV (« pose du … »), la fiche du client et l'aperçu. Un jour qui n'existe pas ou à plus d'un an est refusé, rien n'est changé.
+- Décharge acceptée après la date de pose choisie (certificat rempli après coup) : le PDF dit « Décharge acceptée avant la pose du … » plutôt qu'une date postérieure à la pose.
+
 ## 10 décembre 2026 — Certificat sans RDV depuis la fiche client, et devis « RDV fixé + acompte » en un seul e-mail
 
 - **Certificat de pose sans rendez-vous** : sur la fiche d'un client, nouvelle carte « Certificats de pose » (bouton « Certificat de pose » en haut de la fiche) : « Certificat vitres teintées » ou « Certificat feux teintés », pour une pose qui n'était pas dans l'agenda. Le véhicule se choisit quand le client en a plusieurs ; le formulaire est le même qu'après un RDV (prérempli avec le client et le véhicule), avec le même PDF, le même aperçu et le même envoi. Le certificat a sa petite page (« Papiers ») et peut être supprimé. La carte liste aussi les certificats faits sur les RDV du client. Rien n'est créé dans l'agenda ni dans le chiffre du mois.
