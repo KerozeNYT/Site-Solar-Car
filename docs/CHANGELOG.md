@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 10 décembre 2026 — Factures : « Mettre à jour depuis Abby », et la carte cadeau acceptée par Abby
+
+- **Bug corrigé** : le brouillon de facture d'un RDV réglé en partie avec une carte cadeau (ou un crédit partenaire, ou « Autre » sur une facture sans RDV) était refusé par Abby (« Les informations de la facture n'ont pas pu être écrites dans Abby : Validation failed »). Abby demande le nom du moyen de paiement « autre » (`otherPaymentMethod`) : il est maintenant envoyé (« Carte cadeau », « Crédit partenaire », « Autre »). Ce n'étaient pas les prestations ajoutées sur la facture.
+- **« Mettre à jour depuis Abby »** (onglet Factures) : relit dans Abby les factures pas encore payées (celles des RDV et celles sans RDV) et met l'appli à jour : validée dans Abby (son numéro, son total), marquée « Payée » dans Abby (« acquittée » ici), annulée, brouillon supprimé dans Abby (à refaire depuis la fiche). 15 factures par appui, les plus récentes d'abord.
+- La page d'une facture relit aussi Abby à l'ouverture, jusqu'à ce qu'elle soit payée (avant : seulement tant qu'elle était en brouillon).
+- Sur la fiche du RDV : une facture payée dans Abby alors que le solde n'est pas noté dans l'appli le dit (« Payée dans Abby, mais 260 € ne sont pas encore notés ici : encaissez le solde »), pour la caisse et le chiffre du mois.
+- Liste des factures : « acquittée » passe avant « envoyée » ; « annulée » quand Abby l'a annulée.
+
 ## 10 décembre 2026 — Nouveau RDV : confirmation avant l'envoi, « Modifier le rendez-vous », devis rédigé tout seul, codes et cartes à toucher
 
 - **Confirmation avant l'envoi** : « Enregistrer et envoyer » (et le bouton du bas) demandent d'abord « Envoyer ce rendez-vous au client maintenant ? Vérifiez avant : la carte cadeau, le code promo, la remise et l'acompte. » Rien ne part sans ce deuxième « OK ». (Cas de Lucas Échevin, envoyé sans sa carte ni sa remise.)

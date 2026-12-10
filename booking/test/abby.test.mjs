@@ -79,6 +79,9 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (req.method === 'PATCH' && /^\/v2\/billing\/invoice\/inv_\d+\/(lines|general-informations)$/.test(url.pathname) && !docs[url.pathname.split('/')[4]]) return json({ message: 'Not found' }, 404);
   if (req.method === 'PATCH' && /^\/v2\/billing\/invoice\/inv_\d+\/lines$/.test(url.pathname)) return json({ id: url.pathname.split('/')[4] });
+  // (as Abby, 10 December 2026: « other » among the ways paid wants its name)
+  if (req.method === 'PATCH' && /\/general-informations$/.test(url.pathname) && (body?.paymentMethods || []).includes('other') && !String(body.otherPaymentMethod || '').trim())
+    return json({ statusCode: 400, message: 'Validation failed', errors: [{ property: 'otherPaymentMethod', constraints: { isNotBlank: 'otherPaymentMethod should not be blank' } }] }, 400);
   if (req.method === 'PATCH' && /^\/v2\/billing\/invoice\/inv_\d+\/general-informations$/.test(url.pathname)) return json({ id: url.pathname.split('/')[4], total: { amountWithTaxAfterDiscount: 37200 }, warnings: [] });
   if (req.method === 'PATCH' && url.pathname === '/v2/billing/invoice/inv_1/finalize') {
     if (finalizeFails) return json({ message: 'Informations manquantes' }, 400);
@@ -610,3 +613,51 @@ test('« Factures » (9 December 2026): an invoice without an appointment writte
   assert.match(flash(r, 'ok'), /Facture supprimée/);
   assert.equal(env.ATELIER.db.prepare('SELECT COUNT(*) AS n FROM invoices WHERE id = ?').get(id2).n, 0);
 });
+
+test('an appointment paid in part with a gift card (10 December 2026): its draft accepted by Abby (« other » named « Carte cadeau »); made final and marked paid in Abby, « Mettre à jour depuis Abby » brings it back « acquittée »; the rest not noted here said on the appointment', async () => {
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen, abby_id) VALUES ('Hugo', 'Cadeau', 'hugo.cadeau@example.com', '0611000014', 1, 1, 'ct_florent')");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'hugo.cadeau@example.com'").get().id;
+  sql("INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, gift, gift_amount, vehicle, created, stage) VALUES ('cs_cadeau_hugo', ?, '2026-12-10', '09:00', 240, ?, 400, 'deposit', 140, 'CADEAU-HUGO-0001', 20, 'Audi A3', 1, 'rendu')", cid, JSON.stringify([{ label: 'Vitres teintées — 3/4 arrière', price: 300 }, { label: 'Rénovation de phares', price: 79, added: 1 }, { label: 'Feux arrière teintés', price: 21, added: 1 }]));
+  const href = '/atelier/rdv/r/cs_cadeau_hugo';
+  calls.length = 0;
+  let r = await go(`${href}/facture/brouillon`, { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /Brouillon créé dans Abby/);
+  const info = calls.filter((c) => c.path.endsWith('/general-informations')).at(-1).body;
+  assert.ok(info.paymentMethods.includes('other'));
+  assert.equal(info.otherPaymentMethod, 'Carte cadeau');
+  const inv = JSON.parse(env.ATELIER.db.prepare("SELECT invoice FROM bookings WHERE session = 'cs_cadeau_hugo'").get().invoice);
+  // an invoice without an appointment paid « Autre »: named too
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const solo = new URLSearchParams([['prenom', 'Hugo'], ['nom', 'Cadeau'], ['email', 'hugo.cadeau@example.com'], ['date', today], ['l_label', 'Kit entretien'], ['l_qty', '1'], ['l_unit', '30'], ['p_how', 'autre'], ['p_amount', '30'], ['p_date', today], ['suite', 'enregistrer']]);
+  r = await go('/atelier/factures/nouvelle', { method: 'POST', form: solo });
+  const sid = Number(new URL(r.headers.get('location'), SELF).pathname.split('/').pop());
+  solo.set('suite', 'brouillon');
+  r = await go(`/atelier/factures/${sid}/enregistrer`, { method: 'POST', form: solo });
+  assert.match(flash(r, 'ok'), /Brouillon créé dans Abby/);
+  assert.deepEqual([calls.filter((c) => c.path.endsWith('/general-informations')).at(-1).body.paymentMethods, calls.filter((c) => c.path.endsWith('/general-informations')).at(-1).body.otherPaymentMethod], [['other'], 'Autre']);
+  const sAbby = JSON.parse(env.ATELIER.db.prepare('SELECT abby FROM invoices WHERE id = ?').get(sid).abby);
+  delete docs[sAbby.id];
+  // made final in Abby itself, then marked paid there: the list still says « brouillon » until read again
+  docs[inv.id] = { id: inv.id, number: 'F-2026-0042', state: 'finalized', total: { amountWithTaxAfterDiscount: 40000 } };
+  let p = await (await go('/atelier/factures')).text();
+  assert.match(p, /action="\/atelier\/factures\/abby"[^]*?Mettre à jour depuis Abby/);
+  r = await go('/atelier/factures/abby', { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /^Abby relu : 1 validée dans Abby \(n° F-2026-0042\)/);
+  docs[inv.id].state = 'paid';
+  r = await go('/atelier/factures/abby', { method: 'POST', form: {} });
+  assert.match(flash(r, 'ok'), /^Abby relu : 1 facture acquittée \(n° F-2026-0042\)\./);
+  const now = JSON.parse(env.ATELIER.db.prepare("SELECT invoice FROM bookings WHERE session = 'cs_cadeau_hugo'").get().invoice);
+  assert.deepEqual([now.number, now.state, now.paid, now.total], ['F-2026-0042', 'paid', true, 400]);
+  p = await (await go('/atelier/factures')).text();
+  assert.match(p, /N° F-2026-0042<\/b><\/a><small>Hugo Cadeau<\/small>[^]*?acquittée/);
+  // the appointment: paid in Abby, 260 € not noted here
+  p = await (await go(href)).text();
+  assert.match(p, /Facture n° F-2026-0042<\/b>[^]*?acquittée/);
+  assert.match(p.replace(/[\u00a0\u202f]/g, ' '), /Payée dans Abby, mais 260 € ne sont pas encore notés ici : <a href="#encaisser">encaissez le solde<\/a>/);
+  // read again: nothing left to read for it
+  const n = calls.length;
+  r = await go('/atelier/factures/abby', { method: 'POST', form: {} });
+  assert.ok(!calls.slice(n).some((c) => c.path === `/v2/billing/${inv.id}`));
+  assert.match(flash(r, 'ok'), /^Abby relu/);
+});
+

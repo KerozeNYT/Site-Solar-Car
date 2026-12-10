@@ -48,7 +48,7 @@ import { notify, vapidKeys, SW } from './push.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
 import { draftOn, writeDraft, checkDraftKey, SYSTEM_REPLY } from './redaction.js';
-import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe, abbyEstimate, abbyFinalizeDoc, abbyDoc, abbyDelete } from './abby.js';
+import { withKeys, keysState, saveKey, abbyMe, abbyContact, abbyDraft, abbyFinalize, abbyPaid, abbyPdf, abbyProducts, abbyDescribe, abbyEstimate, abbyFinalizeDoc, abbyDoc, abbyDelete, abbyInvoiceState } from './abby.js';
 
 const COOKIE = 'sc37_atelier';
 const SESSION_DAYS = 30;
@@ -785,6 +785,7 @@ export async function atelier(req, env, url, now) {
   // invoices without an appointment (9 December 2026)
   // (Abby's key pasted in « Connexions » is kept in the database: read with it)
   if (path === '/atelier/factures' && req.method === 'GET') return invoicesPage(await withKeys(env), url, now);
+  if (path === '/atelier/factures/abby' && req.method === 'POST') return invoicesSync(await withKeys(env), now);
   const fx = path.match(/^\/atelier\/factures\/(nouvelle|\d{1,9})(?:\/(enregistrer|brouillon|valider|envoyer|supprimer|facture\.pdf))?$/);
   if (fx) return soloRoute(req, await withKeys(env), url, fx[1], fx[2] || '', now);
   if (path === '/atelier/rencontre' || (path === '/atelier/rencontre/apercu' && req.method === 'POST')) return meetPage(req, env, url, now);
@@ -4733,25 +4734,37 @@ function invoiceOf(b) {
   const key = JSON.stringify([lines, discount, total, out.map((p) => [p.amount, p.method]), header, footer]);
   return { lines, gross, discount, total, payments: out, paid, due: r2(Math.max(0, total - paid)), header, footer, note: ed?.note || '', edited: !!ed, methods, key };
 }
-/** the invoice's draft as Abby has it (27 November 2026): deleted there, the appointment can make
- *  one again (the text changed here kept); numbered there, its number written here */
-async function syncInvoice(env, b) {
+/** the invoice as Abby has it (27 November 2026): its draft deleted there, the appointment can make
+ *  one again (the text changed here kept); numbered there, its number written here. `again`
+ *  (10 December 2026: « Mettre à jour depuis Abby », its page opened): a numbered one read again
+ *  until it is paid (marked « Payée » in Abby: « acquittée » here). b.synced: what changed */
+async function syncInvoice(env, b, again = false) {
   const inv = jsonOf(b.invoice, null);
-  if (!inv?.id || inv.number) return b;
+  if (!inv?.id || (inv.number && (!again || inv.paid || inv.cancelled))) return b;
   const live = await withKeys(env);
   if (!live.ABBY_API_KEY) return b;
   const r = await abbyDoc(live, inv.id);
-  if (r.status === 404) {
+  if (r.status === 404 && !inv.number) {
     const v = inv.edits ? { edits: inv.edits } : null;
     await db(env, 'booking/invoice', { session: b.session, invoice: v });
-    return { ...b, invoice: v ? JSON.stringify(v) : '', invoiceGone: true };
+    return { ...b, invoice: v ? JSON.stringify(v) : '', invoiceGone: true, synced: 'gone' };
   }
-  if (r.ok && r.data?.number && r.data.state && r.data.state !== 'draft') {
-    const v = { ...inv, number: r.data.number, state: r.data.state, finalizedAt: Date.now(), paid: r.data.state === 'paid' || inv.paid };
-    await db(env, 'booking/invoice', { session: b.session, invoice: v });
-    return { ...b, invoice: JSON.stringify(v) };
-  }
-  return b;
+  if (!r.ok) return { ...b, synced: r.status === 404 ? 'missing' : 'error' };
+  const v = abbyMerged(inv, r.data);
+  if (!v) return b;
+  await db(env, 'booking/invoice', { session: b.session, invoice: v.inv });
+  return { ...b, invoice: JSON.stringify(v.inv), synced: v.what };
+}
+/** what Abby says of an invoice, written on ours: numbered, paid, cancelled, its total; null: as it was */
+function abbyMerged(a, data) {
+  const s = abbyInvoiceState(data);
+  console.log('[abby] facture relue', a.id, s.state || '(sans état)', s.number || '(sans numéro)');
+  if (!s.number || /^draft$/i.test(s.state)) return null;
+  const v = { ...a, number: s.number, state: s.state, finalizedAt: a.finalizedAt || Date.now(), ...(s.total != null ? { total: s.total } : {}) };
+  if (s.paid && !a.paid) Object.assign(v, { paid: true, paidAt: Date.now() });
+  if (s.cancelled) v.cancelled = true;
+  const what = s.cancelled && !a.cancelled ? 'cancelled' : s.paid && !a.paid ? 'paid' : !a.number ? 'numbered' : '';
+  return what || v.total !== a.total || v.state !== a.state ? { inv: v, what } : null;
 }
 /** the invoice of an appointment, on its page: to prepare, a draft, or made (its number) */
 function invoiceCard(b) {
@@ -4763,7 +4776,7 @@ function invoiceCard(b) {
       ? `<p class="dim" style="margin:-6px 0 12px">Faite dans Abby, avec les lignes du rendez-vous (celles du devis convenu), la remise, l’acompte et chaque paiement reçu.</p><a class="btn small" href="${href}/facture">${ico('doc')} ${inv ? 'Reprendre la facture' : 'Préparer la facture'}</a>`
       : !done
         ? `<p class="dim" style="margin:-6px 0 12px">Brouillon dans Abby, pas encore numéroté ni envoyé.</p><a class="btn small" href="${href}/facture">${ico('check')} Voir et valider</a>`
-        : `<p style="margin:-6px 0 12px"><b>Facture n° ${esc(inv.number)}</b> · ${eur(inv.total || 0)}${inv.paid ? ' · <span class="ok">acquittée</span>' : ''}${inv.sentAt ? ` · envoyée le ${esc(dateOf(inv.sentAt))}` : ''}</p><div class="btns"><a class="btn ghost small" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('download')} PDF</a><a class="btn small" href="${href}/facture">${ico('send')} ${inv.sentAt ? 'Renvoyer' : 'Envoyer'} au client</a></div>`
+        : `<p style="margin:-6px 0 12px"><b>Facture n° ${esc(inv.number)}</b> · ${eur(inv.total || 0)}${inv.cancelled ? ' · <span class="dim">annulée dans Abby</span>' : inv.paid ? ' · <span class="ok">acquittée</span>' : ''}${inv.sentAt ? ` · envoyée le ${esc(dateOf(inv.sentAt))}` : ''}</p>${inv.paid && Number(b.total) - Number(b.paid) > 0.01 ? `<p class="msg msg--warn" style="margin:-4px 0 12px">Payée dans Abby, mais ${eur(Math.round((Number(b.total) - Number(b.paid)) * 100) / 100)} ne sont pas encore notés ici : <a href="#encaisser">encaissez le solde</a> (espèces, TPE…) pour la caisse et le chiffre du mois.</p>` : ''}<div class="btns"><a class="btn ghost small" href="${href}/facture.pdf" target="_blank" rel="noopener">${ico('download')} PDF</a><a class="btn small" href="${href}/facture">${ico('send')} ${inv.sentAt ? 'Renvoyer' : 'Envoyer'} au client</a></div>`
   }</section>`;
 }
 /** « Facture »: what will be invoiced, then the draft in Abby, then « Valider », then « Envoyer » */
@@ -4967,7 +4980,7 @@ async function rdvDay(req, env, url, session, what, now) {
   const g = (k) => String(f?.get(k) ?? '').trim();
   // the invoice (Abby)
   if (what === 'facture' && !POST) {
-    const nb = await syncInvoice(env, b).catch(() => b);
+    const nb = await syncInvoice(env, b, true).catch(() => b);
     if (nb.invoiceGone && !url.searchParams.get('err')) url.searchParams.set('ok', 'Le brouillon a été supprimé dans Abby : vous pouvez en créer un nouveau.');
     return invoicePage(env, url, nb, now);
   }
@@ -5492,7 +5505,43 @@ function soloOf(d) {
 }
 const soloName = (d) => [[d.first, d.last].filter(Boolean).join(' '), d.company].filter(Boolean).join(' · ') || 'Client';
 /** the state of an invoice in a word, and its colour */
-const soloState = (a) => (!a?.id ? ['à faire dans Abby', 'tag--off'] : !a.number ? ['brouillon Abby', 'tag--warn'] : a.sentAt ? ['envoyée', 'tag--ok'] : a.paid ? ['acquittée', 'tag--ok'] : ['validée', 'tag--gold']);
+const soloState = (a) => (!a?.id ? ['à faire dans Abby', 'tag--off'] : !a.number ? ['brouillon Abby', 'tag--warn'] : a.cancelled ? ['annulée', 'tag--off'] : a.paid ? [a.sentAt ? 'acquittée · envoyée' : 'acquittée', 'tag--ok'] : a.sentAt ? ['envoyée', 'tag--gold'] : ['validée', 'tag--gold']);
+
+/**
+ * « Mettre à jour depuis Abby » (10 December 2026): every invoice not paid yet read again in Abby —
+ * made final there (its number), marked « Payée » there (« acquittée » here), cancelled, a draft
+ * deleted there. The most recent first, a few at a time (each is a call to Abby).
+ */
+const SYNC_AT_ONCE = 15;
+async function invoicesSync(env, now) {
+  if (!env.ABBY_API_KEY) return back('/atelier/factures', { err: 'Abby n’est pas branché : collez sa clé dans Connexions.' });
+  const { solo, booked } = await db(env, 'invoices/list');
+  const open = (a) => a?.id && !a.paid && !a.cancelled;
+  const todo = [...booked.filter((b) => open(jsonOf(b.invoice, null))).map((b) => ({ b })), ...solo.filter((r) => open(jsonOf(r.abby, null))).map((r) => ({ r }))];
+  const done = { numbered: [], paid: [], cancelled: [], gone: 0, missing: 0, error: 0 };
+  for (const t of todo.slice(0, SYNC_AT_ONCE)) {
+    const x = t.b ? await syncInvoice(env, t.b, true).catch(() => ({ synced: 'error' })) : await soloSync(env, t.r, true).catch(() => ({ synced: 'error' }));
+    const num = jsonOf(t.b ? x.invoice : x.abby, null)?.number || '';
+    if (['numbered', 'paid', 'cancelled'].includes(x.synced)) done[x.synced].push(num);
+    else if (x.synced) done[x.synced]++;
+  }
+  const list = (a) => (a.filter(Boolean).length ? ` (n° ${a.filter(Boolean).join(', ')})` : '');
+  const said = [
+    done.paid.length ? `${done.paid.length} facture${done.paid.length > 1 ? 's' : ''} acquittée${done.paid.length > 1 ? 's' : ''}${list(done.paid)}` : '',
+    done.numbered.length ? `${done.numbered.length} validée${done.numbered.length > 1 ? 's' : ''} dans Abby${list(done.numbered)}` : '',
+    done.cancelled.length ? `${done.cancelled.length} annulée${done.cancelled.length > 1 ? 's' : ''}${list(done.cancelled)}` : '',
+    done.gone ? `${done.gone} brouillon${done.gone > 1 ? 's' : ''} supprimé${done.gone > 1 ? 's' : ''} dans Abby (à refaire depuis la fiche)` : '',
+  ].filter(Boolean);
+  if (!todo.length) return back('/atelier/factures', { ok: 'Abby relu : toutes les factures sont déjà à jour (acquittées).' });
+  const read = Math.min(todo.length, SYNC_AT_ONCE);
+  const failed = done.error + done.missing;
+  if (!said.length && failed === read) return back('/atelier/factures', { err: 'Abby n’a pas pu être lu : réessayez dans un moment.' });
+  const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+  const head = said.length ? `Abby relu : ${said.join(', ')}.` : `Abby relu : rien n’a changé (${pl(read, 'facture')} pas encore payée${read > 1 ? 's' : ''} dans Abby).`;
+  const more = todo.length > read ? ` Encore ${todo.length - read} à relire : touchez à nouveau « Mettre à jour depuis Abby ».` : '';
+  const trouble = failed ? ` ${pl(failed, 'facture')} n’${failed > 1 ? 'ont' : 'a'} pas pu être lue${failed > 1 ? 's' : ''} : réessayez dans un moment.` : '';
+  return back('/atelier/factures', { ok: `${head}${more}${trouble}` });
+}
 
 async function invoicesPage(env, url, now) {
   const { solo, booked } = await db(env, 'invoices/list');
@@ -5512,7 +5561,7 @@ async function invoicesPage(env, url, now) {
     })
     .join('');
   const table = (rows, empty) => (rows ? `<table><thead><tr><th>Facture</th><th class="hide-s">Date</th><th class="n">Total</th><th class="n">État</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="empty">${empty}</p>`);
-  const body = `<div class="pagehead"><h1><em>Factures</em></h1><a class="btn small" href="/atelier/factures/nouvelle">${ico('plus')} Nouvelle facture</a></div>
+  const body = `<div class="pagehead"><h1><em>Factures</em></h1><div class="btns">${env.ABBY_API_KEY ? `<form method="post" action="/atelier/factures/abby" class="inline"><button class="ghost small" title="Relit dans Abby les factures pas encore payées : validées, payées, annulées">${ico('check')} Mettre à jour depuis Abby</button></form>` : ''}<a class="btn small" href="/atelier/factures/nouvelle">${ico('plus')} Nouvelle facture</a></div></div>
 <p class="lead">Une facture sans rendez-vous (un produit vendu, un travail convenu sur place…) : rédigée ici, faite dans Abby (brouillon, puis numéro), envoyée au client. Celle d’un rendez-vous se fait depuis sa fiche.</p>
 ${env.ABBY_API_KEY ? '' : '<p class="msg msg--err">Abby n’est pas branché : collez sa clé dans <a href="/atelier/connexions">Connexions</a> pour faire les factures.</p>'}
 <section class="card"><h2>${ico('doc')} Factures sans rendez-vous</h2>${table(soloRows, 'Aucune pour l’instant : « Nouvelle facture ».')}</section>
@@ -5555,7 +5604,7 @@ async function soloRoute(req, env, url, which, what, now) {
   let row = isNew ? null : (await db(env, 'invoice/get', { id: Number(which) })).invoice;
   if (!isNew && !row) return back('/atelier/factures', { err: 'Facture introuvable.' });
   // (a draft deleted in Abby, or numbered there: told here)
-  if (row && !what && req.method === 'GET') row = await soloSync(env, row);
+  if (row && !what && req.method === 'GET') row = await soloSync(env, row, true).catch(() => row);
   if (what === 'facture.pdf' && req.method === 'GET') {
     const a = jsonOf(row.abby, null);
     const bytes = a?.id ? await abbyPdf(env, a.id) : null;
@@ -5566,21 +5615,21 @@ async function soloRoute(req, env, url, which, what, now) {
   const f = await req.formData();
   return soloStep(env, row, isNew ? 'enregistrer' : what, f, now);
 }
-/** the draft as Abby has it: deleted there, made again from here; numbered there, its number here */
-async function soloSync(env, row) {
+/** the draft as Abby has it: deleted there, made again from here; numbered there, its number here;
+ *  `again`: a numbered one read again until it is paid (10 December 2026). row.synced: what changed */
+async function soloSync(env, row, again = false) {
   const a = jsonOf(row.abby, null);
-  if (!a?.id || a.number || !env.ABBY_API_KEY) return row;
+  if (!a?.id || (a.number && (!again || a.paid || a.cancelled)) || !env.ABBY_API_KEY) return row;
   const r = await abbyDoc(env, a.id);
-  if (r.status === 404) {
+  if (r.status === 404 && !a.number) {
     await db(env, 'invoice/abby', { id: row.id, abby: null });
-    return { ...row, abby: '', gone: true };
+    return { ...row, abby: '', gone: true, synced: 'gone' };
   }
-  if (r.ok && r.data?.number && r.data.state && r.data.state !== 'draft') {
-    const v = { ...a, number: r.data.number, state: r.data.state, finalizedAt: Date.now(), paid: r.data.state === 'paid' || a.paid };
-    await db(env, 'invoice/abby', { id: row.id, abby: v });
-    return { ...row, abby: JSON.stringify(v) };
-  }
-  return row;
+  if (!r.ok) return { ...row, synced: r.status === 404 ? 'missing' : 'error' };
+  const v = abbyMerged(a, r.data);
+  if (!v) return row;
+  await db(env, 'invoice/abby', { id: row.id, abby: v.inv });
+  return { ...row, abby: JSON.stringify(v.inv), synced: v.what };
 }
 
 function soloPage(env, url, row, now) {

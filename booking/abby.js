@@ -132,14 +132,21 @@ const lineOf = (l) => ({
   type: 'commercial_or_craft_services',
   vatCode: 'FR_00HT',
 });
+/** the name of the « other » ways an invoice was paid: « Carte cadeau », « Crédit partenaire »… */
+export const otherMethod = (inv) =>
+  [...new Set((inv.payments || []).filter((p) => p.method === 'other').map((p) => String(p.other || p.label || '').trim()).filter(Boolean))].join(', ').slice(0, 100) || 'Autre';
 async function fillDraft(env, id, inv) {
   const lines = inv.lines.map(lineOf);
   const l = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/lines`, { lines, ...(inv.discount > 0 ? { discount: { mode: 'AMOUNT', amount: cents(inv.discount) } } : {}) });
   if (!l.ok) return { ok: false, status: l.status, error: said(l, 'Les lignes n’ont pas pu être écrites dans Abby') };
+  // (« other », a gift card or a partner's credit: Abby wants its name — 10 December 2026, refused
+  // without it: « otherPaymentMethod should not be blank »)
+  const other = otherMethod(inv);
   const g = await abby(env, 'PATCH', `/v2/billing/invoice/${id}/general-informations`, {
     ...(inv.header ? { headerNote: inv.header } : {}),
     ...(inv.footer ? { footerNote: inv.footer } : {}),
     ...(inv.methods?.length ? { paymentMethods: inv.methods } : {}),
+    ...(inv.methods?.includes('other') ? { otherPaymentMethod: other } : {}),
   });
   if (!g.ok) return { ok: false, error: said(g, 'Les informations de la facture n’ont pas pu être écrites dans Abby') };
   return { ok: true, invoice: g.data };
@@ -258,6 +265,23 @@ export async function abbyFinalizeDoc(env, id) {
   const r = await abby(env, 'PATCH', `/v2/billing/${id}/finalize`);
   if (!r.ok) return { ok: false, error: said(r, 'Le devis n’a pas pu être validé dans Abby') };
   return { ok: true, number: r.data?.number || '', state: r.data?.state || 'finalized' };
+}
+
+/** an invoice of Abby as it stands (10 December 2026): its number, its state, paid or not (made
+ *  final in Abby, marked « Payée » there), cancelled, its total (EUR, null when not said) */
+export function abbyInvoiceState(d) {
+  const state = String(d?.state ?? d?.status ?? '').trim();
+  const st = state.toLowerCase();
+  const t = d?.total || {};
+  const c = t.amountWithTaxAfterDiscount ?? t.amountWithoutTaxAfterDiscount ?? null;
+  const left = d?.remainingAmount ?? d?.amountRemaining ?? d?.total?.remainingAmount ?? null;
+  return {
+    number: String(d?.number || ''),
+    state,
+    paid: ['paid', 'payee', 'payée', 'acquitted', 'settled'].includes(st) || d?.isPaid === true || (!/partial/.test(st) && st !== 'draft' && left === 0),
+    cancelled: /cancel|annul/.test(st),
+    total: c != null && Number.isFinite(Number(c)) ? Number(c) / 100 : null,
+  };
 }
 
 /** a document of Abby as it stands (a draft deleted there: { ok: false, status: 404 }) */
