@@ -143,6 +143,14 @@ export function startQuoteAccept(box) {
         $('[data-qa-files]').hidden = false;
       }
       if (info.booked) return done('Rendez-vous réservé', 'Ce devis a déjà son rendez-vous : vous avez reçu la confirmation par e-mail. À bientôt à l’atelier !');
+      // « RDV fixé + acompte »: the appointment set by the workshop, held until its deposit is paid
+      if (info.rdv) {
+        const pay = el('a', 'btn btn--primary', `Régler l’acompte de ${euros(info.rdv.due)}`);
+        pay.href = info.rdv.url;
+        card.querySelector('.ctas').append(pay);
+        const rest = Math.max(0, Math.round((info.total - info.rdv.due - (info.gift?.amount || 0)) * 100) / 100);
+        return done('Votre rendez-vous', `${info.firstName ? `${info.firstName}, votre` : 'Votre'} rendez-vous du ${dayLabel(info.rdv.date).toLowerCase()} à ${hourLabel(info.rdv.time)} vous est réservé : réglez l’acompte de ${euros(info.rdv.due)} pour le confirmer.${rest > 0 ? ` Le reste, ${euros(rest)}, se règle à l’atelier.` : ''}`);
+      }
       // « Devis seul »: its appointment already agreed with the workshop
       if (info.seul) return done('Votre devis', `${info.firstName ? `${info.firstName}, voici` : 'Voici'} votre devis. Votre rendez-vous est bien noté de notre côté : à bientôt à l’atelier !`);
       if (info.status === 'valide' && !info.bookable) return done('Devis accepté', 'Ce devis est déjà accepté : nous vous appelons pour fixer la date du rendez-vous.');

@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 10 décembre 2026 — Certificat sans RDV depuis la fiche client, et devis « RDV fixé + acompte » en un seul e-mail
+
+- **Certificat de pose sans rendez-vous** : sur la fiche d'un client, nouvelle carte « Certificats de pose » (bouton « Certificat de pose » en haut de la fiche) : « Certificat vitres teintées » ou « Certificat feux teintés », pour une pose qui n'était pas dans l'agenda. Le véhicule se choisit quand le client en a plusieurs ; le formulaire est le même qu'après un RDV (prérempli avec le client et le véhicule), avec le même PDF, le même aperçu et le même envoi. Le certificat a sa petite page (« Papiers ») et peut être supprimé. La carte liste aussi les certificats faits sur les RDV du client. Rien n'est créé dans l'agenda ni dans le chiffre du mois.
+- **Devis « RDV fixé + acompte »** : troisième choix dans l'éditeur de devis (« Avec le devis »), à côté de « Il réserve en ligne » et « Devis seul ». Vous choisissez la date et l'heure (au choix, même hors horaires en cochant « Garder ce créneau »). À l'envoi, le créneau (la durée du devis) est bloqué dans l'agenda et le client reçoit **un seul e-mail** : le message, « Voir mon devis en ligne », l'encadré « Votre rendez-vous » (la date, l'adresse) et le bouton « Régler l'acompte de X € » (valable 24 h ; ensuite le créneau est libéré). Payé : le rendez-vous est confirmé et le devis passe en « Validé », comme une réservation en ligne. Carte cadeau, code promo et remise du devis comptent ; une carte qui couvre l'acompte confirme tout de suite.
+- Renvoyer ce devis avec une autre date annule le premier créneau et son lien ; un devis dont l'acompte est déjà réglé ne se renvoie plus (le rendez-vous se change depuis sa fiche). Si l'e-mail ne part pas, le créneau est libéré.
+- Le message proposé dit la date (« Comme convenu, nous vous réservons le **vendredi 22 janvier à 9 h** : pour confirmer ce rendez-vous, il vous suffit de régler l'acompte… »). L'aperçu du devis et « Voir l'e-mail exact » montrent le rendez-vous et le bouton.
+- La page du devis du client (www.solarcar37.fr/devis/) montre le rendez-vous réservé et le bouton « Régler l'acompte » tant que le lien est valable ; une fois expiré, le client peut de nouveau choisir lui-même un créneau.
+- Sur une demande, nouvelle tuile « Devis + RDV fixé + acompte » qui ouvre l'éditeur dans ce mode.
+
 ## 10 décembre 2026 — Factures : « Mettre à jour depuis Abby », et la carte cadeau acceptée par Abby
 
 - **Bug corrigé** : le brouillon de facture d'un RDV réglé en partie avec une carte cadeau (ou un crédit partenaire, ou « Autre » sur une facture sans RDV) était refusé par Abby (« Les informations de la facture n'ont pas pu être écrites dans Abby : Validation failed »). Abby demande le nom du moyen de paiement « autre » (`otherPaymentMethod`) : il est maintenant envoyé (« Carte cadeau », « Crédit partenaire », « Autre »). Ce n'étaient pas les prestations ajoutées sur la facture.

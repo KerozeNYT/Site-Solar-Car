@@ -207,6 +207,8 @@ export const redeemReferral = (env, code, { by, ref, where }, now = Date.now()) 
 export const publicBanner = (env, now = Date.now()) => db(env, 'banner/public', { now });
 
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+/** « papier-N »: a certificate made without an appointment (its number), else 0 */
+const paperId = (session) => Number(/^papier-(\d+)$/.exec(String(session || ''))?.[1]) || 0;
 /** a text of several paragraphs: its line breaks kept */
 const longText = (v, n) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').trim().slice(0, n);
 const EMAIL_OK = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/;
@@ -598,6 +600,9 @@ export class Atelier {
     // the photos of an appointment: before (the check-in) and after
     x('CREATE TABLE IF NOT EXISTS rdv_files (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL DEFAULT \'avant\', name TEXT NOT NULL DEFAULT \'\', type TEXT NOT NULL DEFAULT \'\', size INTEGER NOT NULL DEFAULT 0, data BLOB, at INTEGER NOT NULL)');
     x('CREATE INDEX IF NOT EXISTS rdv_files_session ON rdv_files (session)');
+    // a certificate made from a client's card, without an appointment in the agenda (10 December
+    // 2026): the same papers as an appointment's (« papier-N » stands for its session)
+    x(`CREATE TABLE IF NOT EXISTS papers (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL DEFAULT 0, vehicle TEXT NOT NULL DEFAULT '', plate TEXT NOT NULL DEFAULT '', cert TEXT NOT NULL DEFAULT '', cert_feux TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`);
     // a photo published on the Google profile from the space: when (24 November 2026)
     try {
       x('ALTER TABLE rdv_files ADD COLUMN google_at INTEGER NOT NULL DEFAULT 0');
@@ -1294,6 +1299,14 @@ export class Atelier {
     return row.id;
   }
 
+  /** a certificate without an appointment, shaped as one (its client, its car, its papers) */
+  paperRow(id) {
+    const p = this.one('SELECT p.*, c.first, c.last, c.phone, c.email, c.plate AS client_plate, c.company, c.vehicles AS client_vehicles, c.abby_id AS client_abby FROM papers p LEFT JOIN clients c ON c.id = p.client_id WHERE p.id = ?', id);
+    if (!p) return null;
+    const { id: n, client_plate, ...rest } = p;
+    return { ...rest, session: `papier-${n}`, paper: n, plate: p.plate || client_plate || '', date: '', time: '', minutes: 0, items: '[]', total: 0, discount: 0, paid: 0, payments: '[]', code: '', code_kind: '', mode: 'none', event: '', live: 1, stage: 'rendu', checkin: '', invoice: '' };
+  }
+
   clientCard(id) {
     const c = this.one(`SELECT c.*, ${CONFIRMED} AS confirmed FROM clients c WHERE c.id = ?`, id);
     if (!c) return null;
@@ -1301,6 +1314,7 @@ export class Atelier {
       ...c,
       bookings: this.all('SELECT * FROM bookings WHERE client_id = ? ORDER BY date DESC, time DESC', id),
       requests: this.all('SELECT * FROM requests WHERE client_id = ? ORDER BY at DESC', id),
+      papers: this.all('SELECT * FROM papers WHERE client_id = ? ORDER BY created DESC', id),
       codes: this.all('SELECT * FROM codes WHERE client_id = ? OR (email <> ? AND email = ?) ORDER BY created DESC', id, '', c.email || '#'),
       gifts: this.all("SELECT * FROM gifts WHERE client_id = ? OR (buyer_email <> '' AND buyer_email = ?) ORDER BY created DESC", id, c.email || '#'),
       member: (() => {
@@ -1749,8 +1763,15 @@ export class Atelier {
       slots = bookable ? JSON.parse(String(f.get('creneaux') || '[]')) : [];
     } catch {}
     slots = (Array.isArray(slots) ? slots : []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x?.date || '') && /^\d{2}:\d{2}$/.test(x?.time || '')).slice(0, 4).map((x) => ({ date: x.date, time: x.time, end: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(x.end || '') ? x.end : '' }));
+    // « RDV fixé + acompte »: the appointment set by the workshop (held in the agenda), its deposit's
+    // payment page, in this same e-mail (10 December 2026)
+    let rdv = null;
     try {
-      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, slots, viewUrl: f.get('voir') === '1' ? acceptUrl(this.env, r) : '', bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
+      rdv = JSON.parse(String(f.get('rdv') || 'null'));
+    } catch {}
+    rdv = rdv && /^\d{4}-\d{2}-\d{2}$/.test(rdv.date || '') && /^\d{2}:\d{2}$/.test(rdv.time || '') ? { date: rdv.date, time: rdv.time, end: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(rdv.end || '') ? rdv.end : '', due: round2(rdv.due), total: round2(rdv.total), gift: round2(rdv.gift), url: /^https:\/\//.test(rdv.url || '') ? clip(rdv.url, 1000) : '', confirmed: !!rdv.confirmed, hours: Number(rdv.hours) || 0 } : null;
+    try {
+      await sendToClient(this.env, r, { text, files: files.map((x) => ({ filename: x.filename, content: toBase64(x.bytes) })), acceptUrl: accept ? acceptUrl(this.env, r) : '', bookable, slots, viewUrl: f.get('voir') === '1' ? acceptUrl(this.env, r) : '', rdv, bcc: ownerAddresses(this.env), refs: refsOf(r.refs) });
     } catch (err) {
       console.error('[quote] reply', err.message);
       return { ok: false, status: 502, error: 'L’e-mail n’est pas parti : réessayez dans un instant.' };
@@ -2379,11 +2400,15 @@ export class Atelier {
         const total = lines.length ? round2(gross - off) : r.amount;
         const minutes = offer ? offer.minutes : Number(d?.minutes) || lines.reduce((a, l) => a + (l.minutes || 60) * Math.max(1, Math.round(l.qty)), 0);
         // (« Devis seul »: its appointment already agreed, nothing to book here)
-        const seul = written && d.accept === false;
+        // (« RDV fixé + acompte »: its appointment set by the workshop, held while its deposit is
+        // waiting: its day, its payment page; the hold over, the client books as usual)
+        const held = written && d.rdv?.link ? this.one('SELECT id, date, time, due, url, expires, status FROM links WHERE id = ?', Number(d.rdv.link)) : null;
+        const fixed = held && held.status === 'attente' && held.url && held.expires > now ? { date: held.date, time: held.time, due: held.due, url: held.url } : null;
+        const seul = written && (d.accept === false && !d.rdvMode);
         // and its gift card (paid with it when the client books: worker.js quoteOffer, atelierBooking)
         const promo = codeOff ? { code: d.code, label: d.codeLabel || `Code ${d.code}`, off: codeOff } : null;
         const gift = written && d.gift && Number(d.giftAmount) > 0 ? { code: d.gift, label: d.giftLabel || 'Carte cadeau', amount: Math.min(total, round2(Number(d.giftAmount))) } : null;
-        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, promo, gift, total, deposit: quoteDeposit(offer || d, total).amount, depositPct: quoteDeposit(offer || d, total).pct, minutes, booked, seul, bookable: lines.length > 0 && !!r.email && !booked && !seul };
+        return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, promo, gift, total, deposit: quoteDeposit(offer || d, total).amount, depositPct: quoteDeposit(offer || d, total).pct, minutes, booked, seul, rdv: booked ? null : fixed, bookable: lines.length > 0 && !!r.email && !booked && !seul && !fixed };
       }
       // « Vu par le client »: its quote's page opened; told (a note, a notification) the first time
       // since the workshop last wrote, or after 12 hours
@@ -2550,6 +2575,7 @@ export class Atelier {
       }
       // ------------------------------------------------ one appointment, changed in the space
       case 'booking/get':
+        if (paperId(b.session)) return { booking: this.paperRow(paperId(b.session)) };
         return { booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.plate, c.company, c.vehicles AS client_vehicles, c.abby_id AS client_abby FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', clip(b.session, 120)) };
       // its invoice in Abby, as it stands
       case 'booking/invoice':
@@ -2706,6 +2732,10 @@ export class Atelier {
         this.run('UPDATE bookings SET checkin = ? WHERE session = ?', JSON.stringify(b.data || {}).slice(0, 300000), clip(b.session, 120));
         return { ok: true, booking: this.bookingRow(b.session) };
       case 'booking/cert':
+        if (paperId(b.session)) {
+          this.run(`UPDATE papers SET ${b.kind === 'feux' ? 'cert_feux' : 'cert'} = ? WHERE id = ?`, JSON.stringify(b.cert || {}).slice(0, 600000), paperId(b.session));
+          return { ok: true, booking: this.paperRow(paperId(b.session)) };
+        }
         this.run(`UPDATE bookings SET ${b.kind === 'feux' ? 'cert_feux' : 'cert'} = ? WHERE session = ?`, JSON.stringify(b.cert || {}).slice(0, 600000), clip(b.session, 120));
         return { ok: true, booking: this.bookingRow(b.session) };
       // a line added to the notes of a client's card (a deposit carried over…)
@@ -2940,6 +2970,19 @@ export class Atelier {
       }
       case 'client/get':
         return { client: this.clientCard(Number(b.id)) };
+      // a certificate without an appointment: its paper, for the client's car (changed on the form)
+      case 'paper/add': {
+        const c = this.one('SELECT id FROM clients WHERE id = ?', Number(b.client) || 0);
+        if (!c) return { ok: false, error: 'Client introuvable.' };
+        this.run('INSERT INTO papers (client_id, vehicle, plate, created) VALUES (?, ?, ?, ?)', c.id, clip(b.vehicle, 90), clip(b.plate, 15).toUpperCase(), now);
+        return { ok: true, id: this.one('SELECT last_insert_rowid() AS id').id };
+      }
+      case 'paper/delete': {
+        const p = this.one('SELECT id, client_id FROM papers WHERE id = ?', Number(b.id) || 0);
+        if (!p) return { ok: false, error: 'Certificat introuvable.' };
+        this.run('DELETE FROM papers WHERE id = ?', p.id);
+        return { ok: true, client: p.client_id };
+      }
       // a car added; taken off (sold, no longer theirs: kept greyed with the day), put back, or
       // erased for good (a car typed by mistake)
       case 'client/status': {
@@ -3009,6 +3052,7 @@ export class Atelier {
         this.forget(this.all('SELECT id FROM requests WHERE client_id = ?', id).map((r) => r.id));
         this.run('UPDATE bookings SET client_id = 0 WHERE client_id = ?', id);
         this.run('UPDATE codes SET client_id = 0, email = ? WHERE client_id = ?', '', id);
+        this.run('DELETE FROM papers WHERE client_id = ?', id);
         this.run('DELETE FROM clients WHERE id = ?', id);
         return { ok: true };
       }

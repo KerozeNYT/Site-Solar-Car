@@ -1446,7 +1446,7 @@ async function quoteSlots(req, env, url, now) {
 }
 
 /** a quote's lines as the workshop's lines (6 at most: the rest gathered) */
-function quoteLines(info) {
+export function quoteLines(info) {
   const lines = info.lines.map((l) => ({ kind: /vitres? teint|pare-brise/i.test(l.label) ? 'tint' : /feux/i.test(l.label) ? 'lights' : 'other', label: `${l.qty > 1 ? `${String(l.qty).replace('.', ',')} × ` : ''}${l.label}`.slice(0, 80), detail: l.detail, price: Math.round(l.qty * l.unit * 100) / 100, minutes: (l.minutes || 60) * Math.max(1, Math.round(l.qty)) }));
   return lines.length > 6 ? [...lines.slice(0, 5), { kind: 'other', label: 'Autres prestations du devis', detail: '', price: lines.slice(5).reduce((a, l) => a + l.price, 0), minutes: lines.slice(5).reduce((a, l) => a + l.minutes, 0) }] : lines;
 }

@@ -449,6 +449,7 @@ html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
 @media (max-width:640px){.paper{padding:16px;font-size:12px}.paper__who{grid-template-columns:1fr}.paper__lines th:nth-child(3),.paper__lines td:nth-child(3){display:none}.paper__head b{font-size:20px}}
 .dayrdv__co{font-size:13px;font-weight:600;color:var(--gold-2);text-transform:none;letter-spacing:0}
 .msghead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 6px}.msghead label{margin:0}
+.drdv{margin:0 0 6px;padding:12px 14px 2px;border:1px solid rgba(var(--gold-rgb),.45);border-radius:14px;background:rgba(var(--gold-rgb),.05)}
 .dmsgbox{position:relative}.dmsgbox textarea{transition:opacity .3s ease}.dmsgbox textarea.is-writing{opacity:.55}
 .dmsgst{margin:-4px 0 12px;font-size:13px;color:var(--dim)}.dmsgst.is-busy{color:var(--gold);animation:dmsg-pulse 1.4s ease-in-out infinite}.dmsgst.is-done{color:var(--gold)}.dmsgst.is-warn{color:var(--amber)}
 @keyframes dmsg-pulse{50%{opacity:.45}}
@@ -1682,7 +1683,12 @@ export const JS = String.raw`(function () {
       st.className = 'dmsgst' + (kind ? ' is-' + kind : '');
     };
     // (the fields the message does not speak of: no new message for them)
-    var speaks = function (el) { return !el || !el.name || /^(l_|remise|acompte|duree|civilite|accepter|apres)/.test(el.name); };
+    var speaks = function (el) { return !el || !el.name || /^(l_|remise|acompte|duree|civilite|accepter|apres|rdv_date|rdv_heure)/.test(el.name); };
+    // « RDV fixé + acompte »: its date and time shown with it only
+    var drdv = form.querySelector('[data-drdv]');
+    if (drdv) form.addEventListener('change', function (e) {
+      if (e.target.name === 'apres') drdv.hidden = e.target.value !== 'rdv';
+    });
     var rewrite = function (e, now) {
       if (!msg || !same() || (e && (e.target === msg || !speaks(e.target)))) return;
       clearTimeout(mt);
@@ -1717,17 +1723,20 @@ export const JS = String.raw`(function () {
     var sl = form.querySelector('[data-dslots]');
     if (sl) {
       var slist = sl.querySelector('[data-dslotlist]'), sst = sl.querySelector('[data-dslotst]'), sseq = 0, stt;
-      var acc = form.querySelector('[name=apres][value=seul]'), on = form.querySelector('[data-dslotson]');
+      var on = form.querySelector('[data-dslotson]');
       var ticked = function () { return slist.querySelectorAll('input[name=creneau]:checked').length; };
       var count = function () {
         var n = ticked();
         if (!slist.querySelector('input[name=creneau]')) return (sst.textContent = '');
         sst.textContent = n ? n + (n > 1 ? ' créneaux proposés' : ' créneau proposé') + ' dans l’e-mail, vérifiés encore à l’envoi.' : 'Aucun créneau coché : le client choisira lui-même dans l’agenda (bouton « Je choisis mon créneau »).';
       };
+      // (« Devis seul » or « RDV fixé + acompte »: no slot proposed)
       var off = function () {
-        var no = !!acc && acc.checked;
+        var cur = form.querySelector('[name=apres]:checked'), no = !!cur && cur.value !== 'reserver';
         sl.classList.toggle('is-off', no);
-        sl.querySelector('.dslots__off').hidden = !no;
+        var w = sl.querySelector('.dslots__off');
+        w.hidden = !no;
+        if (no) w.textContent = cur.value === 'rdv' ? '« RDV fixé + acompte » : le rendez-vous est celui que vous fixez, aucun autre créneau dans l’e-mail.' : '« Devis seul » : aucun créneau ni bouton de réservation dans l’e-mail.';
       };
       var loadSlots = function () {
         var n = ++sseq;

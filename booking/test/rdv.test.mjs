@@ -2813,3 +2813,132 @@ test('« Demander l’acompte » (1 December 2026): an appointment taken with ev
   assert.deepEqual(await sendPlannedMails(env, Date.now() + 180000), { sent: 0, failed: 0, dropped: 1 });
   assert.equal(mails.filter((x) => x.to[0] === 'gregory@example.com').length, 0);
 });
+
+test('a certificate from the client card, without an appointment: the car chosen, the same form, PDF and sending; listed on the card; nothing else of an appointment reachable; deleted', async () => {
+  const made = await go('/atelier/clients', { method: 'POST', form: { firstName: 'Margot', lastName: 'Sans-Rdv', email: 'margot@example.com', phone: '06 98 71 14 03', marque: 'Renault', modele: 'Clio', annee: '2019', plate: 'kk-321-ll', source: '', notes: '', type: 'particulier' } });
+  const id = Number(where(made).pathname.split('/').pop());
+  await go(`/atelier/clients/${id}/vehicule`, { method: 'POST', form: { marque: 'Tesla', modele: 'Model 3', plaque: 'mm-555-nn' } });
+  let card = await (await go(`/atelier/clients/${id}`)).text();
+  assert.match(card, /href="#certificats">[^]*?Certificat de pose/);
+  assert.match(card, /id="certificats"[^]*?<select id="cert-car" name="vehicule"><option value="0">Renault Clio \(2019\) — KK-321-LL<\/option><option value="1">Tesla Model 3 — MM-555-NN<\/option>/);
+  // the second car: its paper opened, then its form, filled from the card
+  const r0 = await go(`/atelier/clients/${id}/certificat`, { method: 'POST', form: { vehicule: '1', doc: 'certificat' } });
+  const href = where(r0).pathname.replace(/\/certificat$/, '');
+  assert.match(href, /^\/atelier\/rdv\/r\/papier-\d+$/);
+  const fp = await (await go(`${href}/certificat`)).text();
+  assert.match(fp, /name="c_nom" value="Margot Sans-Rdv"/);
+  assert.match(fp, /name="c_email" type="email" value="margot@example\.com"/);
+  assert.match(fp, /name="marque" value="Tesla"/);
+  assert.match(fp, /name="plaque" value="MM-555-NN"/);
+  assert.doesNotMatch(fp, /tag--gold">prévu/);
+  // saved: back on its page (« Papiers »), the preview, the PDF, sent with its file
+  let r = await go(`${href}/certificat`, { method: 'POST', form: { c_nom: 'Margot Sans-Rdv', c_tel: '06 98 71 14 03', c_email: 'margot@example.com', marque: 'Tesla', modele: 'Model 3', annee: '2022', plaque: 'mm-555-nn', g_pare_brise: '', g_avant: '70', g_arriere: '15', g_custodes: '15', g_lunette: '15', mesure: '', notes: '' } });
+  assert.equal(where(r).pathname, href);
+  assert.match(where(r).searchParams.get('ok'), /aperçu et envoi depuis « Papiers », ci-dessous/);
+  const pg = await (await go(href)).text();
+  assert.match(pg, /Certificat <em>sans rendez-vous<\/em>/);
+  assert.match(pg, /Tesla Model 3 · MM-555-NN/);
+  assert.match(pg, /Certificat de pose — vitres teintées<\/b><small>fait le [^<]* · conforme/);
+  assert.match(pg, new RegExp(`href="/atelier/clients/${id}"`));
+  assert.match(await (await go(`${href}/certificat/apercu`)).text(), /<iframe src="[^"]+\/certificat\.pdf/);
+  const pdf = Buffer.from(await (await go(`${href}/certificat.pdf`)).arrayBuffer());
+  assert.equal(pdf.slice(0, 5).toString(), '%PDF-');
+  mails.length = 0;
+  r = await go(`${href}/envoyer`, { method: 'POST', form: { doc: 'certificat' } });
+  assert.match(where(r).searchParams.get('ok'), /Certificat envoyé à margot@example\.com/);
+  assert.equal(where(r).pathname, href);
+  const m = mails.find((x) => x.to[0] === 'margot@example.com');
+  assert.equal(m.attachments[0].filename, 'Certificat de pose SOLAR CAR 37.pdf');
+  assert.match(m.html, /Tesla Model 3/);
+  // on the card, with its state; no appointment was made, nothing in the agenda
+  card = await (await go(`/atelier/clients/${id}`)).text();
+  assert.match(card, /id="certificats"[^]*?<b>Tesla Model 3 — MM-555-NN<\/b><br><span class="dim">sans rendez-vous · ouvert le [^<]*<\/span><\/a><span><span class="tag tag--ok">vitres · conforme<\/span>/);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM bookings WHERE client_id = ?', id)[0].n, 0);
+  // the rest of an appointment's page is not reachable from a paper
+  for (const what of ['etape', 'encaisser', 'annuler', 'facture/brouillon', 'ajout']) {
+    r = await go(`${href}/${what}`, { method: 'POST', form: { etape: 'pret' } });
+    assert.equal(where(r).pathname, href, what);
+  }
+  // the lights of the first car (one car only: its plate from the card)
+  r = await go(`/atelier/clients/${id}/certificat`, { method: 'POST', form: { vehicule: '0', doc: 'feux' } });
+  assert.match(where(r).pathname, /^\/atelier\/rdv\/r\/papier-\d+\/feux$/);
+  const lp = await (await go(where(r).pathname)).text();
+  assert.match(lp, /name="marque" value="Renault"/);
+  assert.match(lp, /name="plaque" value="KK-321-LL"/);
+  // deleted: back on the card, gone
+  r = await go(`${href}/supprimer`, { method: 'POST', form: {} });
+  assert.equal(where(r).pathname, `/atelier/clients/${id}`);
+  assert.match(where(r).searchParams.get('ok'), /Certificat supprimé/);
+  assert.doesNotMatch(await (await go(`/atelier/clients/${id}`)).text(), /Tesla Model 3 — MM-555-NN<\/b><br><span class="dim">sans rendez-vous/);
+  assert.match((await (await go(href)).text()), /introuvable/);
+});
+
+test('« RDV fixé + acompte » (10 December 2026): the day set in the quote editor, its slot held, one e-mail (the quote, the appointment, « Régler l’acompte »); sent again: the old hold cancelled; paid: confirmed, « Validé »', async () => {
+  const q = await ask({ firstName: 'Fabien', lastName: 'Fixe', email: 'fabien.fixe@example.com', phone: '0698711788' });
+  const qp = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(qp, new RegExp(`href="/atelier/devis/${q.id}/rediger\\?mode=rdv"[^>]*>[^]*?Devis \\+ RDV fixé \\+ acompte`));
+  const ed = await (await go(`/atelier/devis/${q.id}/rediger?mode=rdv`)).text();
+  assert.match(ed, /name="apres" value="rdv" checked/);
+  assert.match(ed, /class="drdv" data-drdv><div class="row">/);
+  const day1 = addDays(day, 29);
+  const lines = [['l_preset', ''], ['l_label', 'Covering du toit'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '350'], ['vehicule', 'Audi A3'], ['duree', '180'], ['apres', 'rdv'], ['message', 'Bonjour Fabien,\n\nVoici votre devis et votre rendez-vous.']];
+  // no day yet: said, nothing made nor sent
+  const n0 = mails.length;
+  let r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['rdv_date', ''], ['rdv_heure', ''], ['action', 'envoyer']] });
+  assert.match(where(r).searchParams.get('err'), /Choisissez la date et l’heure du rendez-vous/);
+  assert.equal(mails.length, n0);
+  // the e-mail, seen before: the appointment and its button
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['rdv_date', day1], ['rdv_heure', '09:00'], ['action', 'garder']] });
+  const pv = await (await go(`/atelier/devis/${q.id}/apercu`)).text();
+  assert.match(pv, /Votre rendez-vous<\/p><p style="margin:0 0 4px"><b>[^<]+ · 9 h – 12 h<\/b>/);
+  assert.match(pv, /Régler l’acompte de 105\s€/);
+  assert.match(await (await go(`/atelier/devis/${q.id}/apercu-email`)).text(), /VOTRE RENDEZ-VOUS/);
+  assert.equal(mails.length, n0);
+  // sent: held in the agenda, one e-mail to the client
+  r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['rdv_date', day1], ['rdv_heure', '09:00'], ['action', 'envoyer']] });
+  assert.match(where(r).searchParams.get('ok'), /envoyé à Fabien avec son rendez-vous du [^(]+ à 9 h \(bloqué dans l’agenda\) et le bouton pour régler l’acompte de 105\s€, valable 24 h/);
+  const sent = mails.slice(n0).filter((m) => m.to[0] === 'fabien.fixe@example.com');
+  assert.equal(sent.length, 1);
+  const m = sent[0];
+  const s1 = [...sessions.values()].at(-1);
+  assert.equal(s1.amount_total, 10500);
+  assert.match(m.html, /Voir mon devis en ligne/);
+  assert.match(m.html, /VOTRE RENDEZ-VOUS<\/p>\s*<p[^>]*>[^<]+ · 9 h – 12 h<\/p>/);
+  assert.ok(m.html.includes(`href="${s1.url}"`));
+  assert.match(m.html, /Régler l’acompte de 105\s€/);
+  assert.match(m.html, /Le reste, 245\s€, se règle à l’atelier/);
+  assert.match(m.html, /\*\*|nous vous réservons|Bonjour Fabien/);
+  assert.doesNotMatch(m.html, /J’accepte et je choisis mon créneau/);
+  assert.match(m.text, /Régler l’acompte : https:\/\//);
+  const link1 = sql('SELECT * FROM links WHERE id = (SELECT link FROM requests WHERE id = ?)', q.id)[0];
+  assert.deepEqual([link1.status, link1.date, link1.time, link1.due, link1.total], ['attente', day1, '09:00', 105, 350]);
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'lien');
+  const hold1 = cal[CAR].find((e) => e.id === link1.event);
+  assert.ok(hold1 && hold1.status !== 'cancelled');
+  // its page: the appointment held, the deposit to pay (no other slot to choose)
+  const token = sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token;
+  const api = async () => (await worker.fetch(new Request(`${SELF}/api/devis?n=${q.id}&t=${token}&atelier=1`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json();
+  let info = await api();
+  assert.deepEqual([info.rdv?.date, info.rdv?.time, info.rdv?.due, info.rdv?.url, info.bookable], [day1, '09:00', 105, s1.url, false]);
+  // sent again at another hour: the first hold cancelled, a new one
+  r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['rdv_date', day1], ['rdv_heure', '13:00'], ['action', 'envoyer']] });
+  assert.match(where(r).searchParams.get('ok'), /à 13 h \(bloqué dans l’agenda\)/);
+  assert.equal(sql('SELECT status FROM links WHERE id = ?', link1.id)[0].status, 'annule');
+  assert.ok(!cal[CAR].some((e) => e.id === link1.event && e.status !== 'cancelled'));
+  const link2 = sql('SELECT * FROM links WHERE id = (SELECT link FROM requests WHERE id = ?)', q.id)[0];
+  assert.notEqual(link2.id, link1.id);
+  assert.equal(link2.time, '13:00');
+  // paid: the appointment confirmed, the quote « Validé », its page says so
+  const s2 = sessions.get(link2.session);
+  Object.assign(s2, { status: 'complete', payment_status: 'paid' });
+  await hook({ type: 'checkout.session.completed', data: { object: s2 } });
+  assert.equal(sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status, 'valide');
+  assert.equal(sql("SELECT paid FROM bookings WHERE date = ? AND time = '13:00' ORDER BY created DESC LIMIT 1", day1)[0].paid, 105);
+  info = await api();
+  assert.deepEqual([info.booked, info.rdv], [true, null]);
+  // sent once more after it is paid: refused, nothing sent
+  const n1 = mails.length;
+  r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['rdv_date', day1], ['rdv_heure', '15:00'], ['action', 'envoyer']] });
+  assert.match(where(r).searchParams.get('err'), /déjà son rendez-vous, réglé/);
+  assert.equal(mails.slice(n1).filter((x) => x.to[0] === 'fabien.fixe@example.com').length, 0);
+});

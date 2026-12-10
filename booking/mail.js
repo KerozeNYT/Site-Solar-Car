@@ -705,6 +705,25 @@ ${slots.map((s) => `<a href="${esc(slotLink(x.acceptUrl, s))}" style="display:bl
 <a href="${esc(x.bookable ? `${x.acceptUrl}&choix=1` : x.acceptUrl)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:999px">${x.bookable ? 'J’accepte et je choisis mon créneau' : 'J’accepte ce devis'}</a>${x.bookable ? `<p style="margin:14px 0 6px;color:#b9b3a8;font-size:13px">Vous préférez fixer la date avec nous ?</p>${ghost(`${x.acceptUrl}&rappel=1`, 'J’accepte ce devis, rappelez-moi')}` : ''}`
 }</td></tr></table>`
     : '';
+  // « RDV fixé + acompte » (10 December 2026): the appointment set by the workshop, held in its
+  // agenda, and the deposit to pay to confirm it, in the quote's own e-mail (one e-mail)
+  const rdv = x.rdv && /^\d{4}-\d{2}-\d{2}$/.test(x.rdv.date || '') && /^\d{2}:\d{2}$/.test(x.rdv.time || '') ? x.rdv : null;
+  const rdvWhen = rdv ? slotText(rdv) : '';
+  const rdvRest = rdv ? Math.max(0, Math.round((Number(rdv.total) - Number(rdv.due) - (Number(rdv.gift) || 0)) * 100) / 100) : 0;
+  const rdvWords = rdv
+    ? rdv.confirmed
+      ? `Votre rendez-vous est confirmé : votre carte cadeau règle l’acompte.${rdvRest > 0 ? ` Le reste, ${money(rdvRest)}, se règle à l’atelier.` : ''}`
+      : `Nous vous réservons ce créneau : réglez l’acompte de ${money(Number(rdv.due))} en ligne pour confirmer votre rendez-vous${rdv.hours ? ` (sous ${rdv.hours} h, ensuite le créneau est libéré)` : ''}.${rdvRest > 0 ? ` Le reste, ${money(rdvRest)}, se règle à l’atelier.` : ''}`
+    : '';
+  const fixed = rdv
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px;background:#0b0c0f;border:1px solid #e9cd82;border-radius:14px"><tr><td style="padding:18px 20px">
+<p style="margin:0 0 4px;color:#e9cd82;font-size:12px;font-weight:700;letter-spacing:.14em">VOTRE RENDEZ-VOUS</p>
+<p style="margin:0 0 4px;color:#ffffff;font-size:19px;font-weight:800;line-height:1.35">${esc(rdvWhen)}</p>
+<p style="margin:0 0 14px;color:#b9b3a8;font-size:13px">À l’atelier ${esc(B.name)}, ${esc(address)}</p>
+<p style="margin:0 0 14px;color:#ffffff;font-size:15px;line-height:1.5">${esc(rdvWords)}</p>
+${!rdv.confirmed && rdv.url ? `<a href="${esc(rdv.url)}" style="display:inline-block;background:#e9cd82;color:#0b0c0f;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:999px">Régler l’acompte de ${esc(money(Number(rdv.due)))}</a>` : ''}
+<p style="margin:14px 0 0;color:#b9b3a8;font-size:13px">Cette date ne vous convient plus ? Répondez simplement à cet e-mail : nous en fixons une autre ensemble.</p></td></tr></table>`
+    : '';
   const recap = `${dateFr(r.at)} : ${[r.vehicle, r.services].filter(Boolean).join(' · ')}`;
   return send(env, {
     from: `${B.name} <${B.email}>`,
@@ -715,11 +734,11 @@ ${slots.map((s) => `<a href="${esc(slotLink(x.acceptUrl, s))}" style="display:bl
     ...(threadHeaders(x.refs) ? { headers: threadHeaders(x.refs) } : {}),
     html: shell(
       'Votre demande de devis',
-      `${paragraphs(x.text, [r.vehicle, devisOf(r)?.vehicle])}${files.length ? `<p style="margin:0 0 14px;font-size:13px;color:#6b6b6b">${esc(filesLine(files))}</p>` : ''}${view}${accept}
+      `${paragraphs(x.text, [r.vehicle, devisOf(r)?.vehicle])}${files.length ? `<p style="margin:0 0 14px;font-size:13px;color:#6b6b6b">${esc(filesLine(files))}</p>` : ''}${view}${fixed}${accept}
 <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#6b6b6b">Une question ? Répondez simplement à cet e-mail, ou appelez le <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${esc(B.phone)}</a>.</p>
 <p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #eee;font-size:12px;line-height:1.5;color:#8a8a8a">Votre demande du ${esc(recap)}</p>`
     ),
-    text: `${unstar(x.text)}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.viewUrl ? `Voir votre devis en ligne : ${x.viewUrl}\n\n` : ''}${x.acceptUrl ? (slots.length ? `Ce devis vous convient ? Nos prochaines disponibilités (le lien choisit le créneau, l’acompte se règle en ligne) :\n${slots.map((s) => `- ${slotText(s)} : ${slotLink(x.acceptUrl, s)}`).join('\n')}\nChoisir mon créneau dans l’agenda : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : x.bookable ? `Ce devis vous convient ? Choisissez votre créneau et réglez l’acompte en ligne : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
+    text: `${unstar(x.text)}\n\n${files.length ? `${filesLine(files)}\n\n` : ''}${x.viewUrl ? `Voir votre devis en ligne : ${x.viewUrl}\n\n` : ''}${rdv ? `Votre rendez-vous : ${rdvWhen}, à l’atelier ${B.name}.\n${rdvWords}\n${!rdv.confirmed && rdv.url ? `Régler l’acompte : ${rdv.url}\n` : ''}\n` : ''}${x.acceptUrl ? (slots.length ? `Ce devis vous convient ? Nos prochaines disponibilités (le lien choisit le créneau, l’acompte se règle en ligne) :\n${slots.map((s) => `- ${slotText(s)} : ${slotLink(x.acceptUrl, s)}`).join('\n')}\nChoisir mon créneau dans l’agenda : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : x.bookable ? `Ce devis vous convient ? Choisissez votre créneau et réglez l’acompte en ligne : ${x.acceptUrl}&choix=1\nOu acceptez-le et nous vous rappelons : ${x.acceptUrl}&rappel=1\n\n` : `Ce devis vous convient ? Acceptez-le en un clic : ${x.acceptUrl}\n\n`) : ''}Une question ? Répondez simplement à cet e-mail, ou appelez le ${B.phone}.\n\n—\nVotre demande du ${recap}\n`,
     attachments: files.map((f) => ({ filename: f.filename, content: f.content })),
   });
 }

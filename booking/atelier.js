@@ -24,7 +24,7 @@
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
-import { atelierBooking, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
+import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
@@ -540,7 +540,7 @@ export async function atelier(req, env, url, now) {
     if (!r || !d?.lines?.length) return back(`/atelier/devis/${Number(dm[1])}/rediger`, { err: 'Ajoutez au moins une prestation.' });
     const box = { ...env, CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
     const s = devisSums(d);
-    await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: d.attachPdf ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false, slots: d.accept !== false ? await proposedSlots(env, d, now) : [], viewUrl: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` });
+    await sendToClient(box, { ...r, amount: s.total, email: r.email || 'client@exemple.fr' }, { text: d.message || '', files: d.attachPdf ? [{ filename: `Devis ${d.number || devisNumber(r, now)} - ${B.name}.pdf`, content: '' }] : [], acceptUrl: d.accept !== false ? `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` : '', bookable: d.accept !== false, slots: d.accept !== false ? await proposedSlots(env, d, now) : [], rdv: rdvPreview(d, s), viewUrl: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}` });
     const m = box.CAPTURE[0];
     return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif"><div style="position:sticky;top:0;z-index:2;padding:12px 16px;background:#fff4d6;border-bottom:1px solid #e9cd82;font:14px/1.45 Arial,sans-serif;color:#3b3833"><b>Aperçu</b> — rien n’a été envoyé. Le devis PDF est joint à l’e-mail. Touchez « Fermer » (ou fermez cet onglet) pour revenir.</div><div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Objet : <b style="color:#111">${esc(m.subject)}</b></p></div>${String(m.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'", 'x-frame-options': 'DENY' } });
   }
@@ -806,6 +806,13 @@ export async function atelier(req, env, url, now) {
     await db(env, 'month/goal', { goal: String((await req.formData()).get('objectif') ?? '') });
     return back('/atelier', { ok: 'Objectif du mois enregistré.' });
   }
+  // a certificate without an appointment (« papier-N »): its page, its two certificates, deleted
+  const pp = path.match(/^\/atelier\/rdv\/r\/(papier-\d+)(\/.*)?$/);
+  if (pp && pp[2] === '/supprimer' && req.method === 'POST') {
+    const r = await db(env, 'paper/delete', { id: Number(pp[1].slice(7)) });
+    return back(r.ok ? `/atelier/clients/${r.client}` : '/atelier/clients', r.ok ? { ok: 'Certificat supprimé.' } : { err: r.error });
+  }
+  if (pp && pp[2] && !/^\/(certificat|feux)(\.pdf|\/apercu|\/email)?$|^\/envoyer$/.test(pp[2])) return redirect(bookingHref(pp[1]));
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
   const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|suivi|suivi\/apercu|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/supprimer|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
   if (rd) return rdvDay(req, rd[2].startsWith('facture') ? await withKeys(env) : env, url, rd[1], rd[2], now);
@@ -925,7 +932,18 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/clients/import' && req.method === 'GET') return importPage(env, url, now);
   if (path === '/atelier/clients/import' && req.method === 'POST') return importPost(req, env, now);
   if (path === '/atelier/clients' && req.method === 'POST') return clientSave(req, env, now);
-  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis|offres|campagnes))?$/);
+  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis|offres|campagnes|certificat))?$/);
+  // a certificate of fitting for a car that had no appointment in the agenda (10 December 2026)
+  if (m && req.method === 'POST' && m[2] === 'certificat') {
+    const f = await req.formData();
+    const { client: c } = await db(env, 'client/get', { id: Number(m[1]) });
+    if (!c) return back('/atelier/clients', { err: 'Client introuvable.' });
+    const cars = String(c.vehicles || '').split(' · ').map((t) => t.trim()).filter(Boolean);
+    const [car = '', plate = ''] = (cars[Number(f.get('vehicule')) || 0] || '').split(' — ');
+    const r = await db(env, 'paper/add', { client: c.id, vehicle: car.trim(), plate: (plate || (cars.length < 2 ? c.plate : '') || '').trim(), now });
+    if (!r.ok) return back(`/atelier/clients/${m[1]}`, { err: r.error });
+    return redirect(`${bookingHref(`papier-${r.id}`)}/${f.get('doc') === 'feux' ? 'feux' : 'certificat'}`);
+  }
   // taken off the campaigns by the workshop, or put back
   if (m && req.method === 'POST' && m[2] === 'campagnes') {
     const off = (await req.formData()).get('off') === '1';
@@ -1186,6 +1204,7 @@ ${written?.sent ? '' : `<fieldset class="offerbox"><legend>${ico('cal')} Le clie
     tile(`/atelier/devis/${r.id}/rediger?mode=seul`, 'doc', 'Devis seul', 'Rédigé ici (numéroté dans Abby), envoyé sans bouton : déjà accepté, ou pour qu’il l’ait.'),
     tile(`/atelier/devis/${r.id}/rediger?mode=reserver`, 'cal', 'Devis + son créneau', 'Il choisit son créneau en ligne selon le temps que vous estimez, et règle l’acompte.', true),
     tile(`/atelier/rdv/nouveau?client=${r.client_id}&amp;devis=${r.id}`, 'card', 'RDV + lien d’acompte', 'Vous fixez la date (ou les blocs d’un gros chantier) : il reçoit le lien de paiement.'),
+    tile(`/atelier/devis/${r.id}/rediger?mode=rdv`, 'send', 'Devis + RDV fixé + acompte', 'Vous rédigez le devis et fixez la date : un seul e-mail avec le devis, son rendez-vous et le bouton pour régler l’acompte.', false, ' style="grid-column:1/-1"'),
   ].join('')}</div></section>`;
   const composer = r.email
     ? first
@@ -1402,13 +1421,15 @@ function devisRead(f) {
   const g = (k) => String(f.get(k) ?? '').trim();
   const pro = g('type') === 'pro';
   const addr = addrRead(g);
-  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), code: referralCode(g('code_promo')).slice(0, 20), gift: referralCode(g('carte') === 'autre' ? g('carte_autre') : g('carte')).slice(0, 24), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: f.has('apres') ? g('apres') !== 'seul' : f.has('accepter') || !f.has('message') ? true : false, slotsOn: !!f.get('creneaux_on'), attachPdf: !!f.get('joindre_pdf'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
+  return { kind: pro ? 'pro' : 'part', company: pro ? g('societe').slice(0, 120) : '', siret: pro ? g('siret').replace(/[^\d ]/g, '').slice(0, 20) : '', vehicle: (f.has('marque') || f.has('modele') ? [[g('marque'), g('modele')].filter(Boolean).join(' '), /^(19|20)\d{2}$/.test(g('annee')) ? `(${g('annee')})` : ''].filter(Boolean).join(' ') : g('vehicule')).slice(0, 80), plate: g('plaque').toUpperCase().slice(0, 15), addr, address: addrText(addr), lines, remiseType: g('remise_type') === 'amount' ? 'amount' : 'percent', remise: g('remise').slice(0, 12), code: referralCode(g('code_promo')).slice(0, 20), gift: referralCode(g('carte') === 'autre' ? g('carte_autre') : g('carte')).slice(0, 24), acompteType: g('acompte_type') === 'amount' ? 'amount' : 'percent', acompte: g('acompte').slice(0, 12), minutes: g('duree').slice(0, 5), civ: ['Monsieur', 'Madame'].includes(g('civilite')) ? g('civilite') : '', note: g('note').slice(0, 600), message: String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAuto: String(f.get('msg_auto') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 4000), msgAi: String(f.get('msg_ai') ?? '').trim().slice(0, 40), accept: f.has('apres') ? g('apres') === 'reserver' || !['seul', 'rdv'].includes(g('apres')) : f.has('accepter') || !f.has('message') ? true : false, ...(f.has('apres') ? { rdvMode: g('apres') === 'rdv' } : {}), ...(f.has('rdv_date') ? { rdvDate: /^\d{4}-\d{2}-\d{2}$/.test(g('rdv_date')) ? g('rdv_date') : '', rdvTime: /^\d{2}:\d{2}$/.test(g('rdv_heure')) ? g('rdv_heure') : '', rdvForce: !!f.get('rdv_force') } : {}), slotsOn: !!f.get('creneaux_on'), attachPdf: !!f.get('joindre_pdf'), ...(f.get('creneaux_vus') ? { slots: [...new Set(all('creneau').filter((x) => SLOT.test(x)))].sort().slice(0, MAX_SLOTS) } : {}) };
 }
 /** the message of a quote, in the workshop's words (29 November 2026): gratitude for the request,
  *  warm and human, never a price — what the quote covers in words, and the button « Voir mon devis
  *  en ligne » to discover it (to read, download, print); booking from the same page, or the
  *  appointment already agreed (« Devis seul »); a question: reply to this e-mail. The workshop
  *  adjusts it; untouched, it is written again as the quote changes. */
+/** « jeudi 18 décembre à 9 h » (a quote's appointment set by the workshop) */
+const rdvText = (date, time) => `${dayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })} à ${hour(time).replace(/ h 00$/, ' h')}`;
 export function devisMessage(r, d) {
   const lines = d.lines || [];
   const cp = carParts(d.vehicle || r.vehicle || '');
@@ -1432,7 +1453,13 @@ export function devisMessage(r, d) {
     `Nous avons préparé votre devis avec soin${said ? `, pour ${said.replace(/^(vitres|feux)/, 'les $1')}` : ''}. Pour le découvrir, il vous suffit de toucher le bouton **« Voir mon devis en ligne »** juste en dessous : vous pourrez le consulter tranquillement, le télécharger et l’imprimer.`,
   ];
   if (tint) out.push('Nos films nano-céramique sont garantis à vie, et nous vous conseillerons volontiers sur la teinte.');
-  out.push(d.accept !== false ? 'S’il vous convient, vous pourrez choisir votre rendez-vous directement dans notre agenda, depuis la même page.' : 'Votre rendez-vous est bien noté de notre côté : nous avons hâte de nous occuper de votre véhicule.');
+  out.push(
+    d.rdvMode && d.rdvDate && d.rdvTime
+      ? `Comme convenu, nous vous réservons le **${rdvText(d.rdvDate, d.rdvTime)}** : pour confirmer ce rendez-vous, il vous suffit de régler l’acompte avec le bouton juste en dessous. Nous avons hâte de nous occuper de votre véhicule.`
+      : d.accept !== false
+        ? 'S’il vous convient, vous pourrez choisir votre rendez-vous directement dans notre agenda, depuis la même page.'
+        : 'Votre rendez-vous est bien noté de notre côté : nous avons hâte de nous occuper de votre véhicule.'
+  );
   out.push('Et si vous avez la moindre question, ou envie d’ajuster quelque chose, répondez simplement à cet e-mail : nous en parlerons avec plaisir 😊');
   out.push(`Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`);
   return out.join('\n\n');
@@ -1442,7 +1469,7 @@ export function devisMessage(r, d) {
  *  the booking button, the greeting): a message written by Claude is written again when one changes */
 export function devisKey(d) {
   const lines = (d.lines || []).map((l) => [l.preset || '', String(l.label || '').trim(), String(l.detail || '').trim(), Number(l.qty) || 1, Number(l.unit) || 0]);
-  const t = JSON.stringify([lines, d.remiseType === 'amount' ? '€' : '%', String(d.remise ?? '').trim(), d.acompteType === 'amount' ? '€' : '%', String(d.acompte ?? '').trim(), String(d.minutes ?? '').trim(), d.accept !== false, d.civ || '']);
+  const t = JSON.stringify([lines, d.remiseType === 'amount' ? '€' : '%', String(d.remise ?? '').trim(), d.acompteType === 'amount' ? '€' : '%', String(d.acompte ?? '').trim(), String(d.minutes ?? '').trim(), d.accept !== false, d.civ || '', ...(d.rdvMode ? [`rdv ${d.rdvDate || ''} ${d.rdvTime || ''}`] : [])]);
   let h = 5381;
   for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
   return `k${h.toString(36)}${t.length.toString(36)}`;
@@ -1513,7 +1540,11 @@ export function devisFacts(r, d, messages = []) {
     ...(talk.length ? { echanges_depuis: talk.map((m) => ({ de: m.dir === 'in' ? 'client' : 'atelier', le: paris(m.at).date, texte: clip(m.text, 1200) })) } : {}),
     ...(d.prev?.number ? { remplace: `Ce devis remplace le ${d.prev.number} envoyé avant (la demande a été corrigée).` } : {}),
     // « Devis seul » (28 November 2026): accepted, its appointment agreed: the quote sent for the record
-    ...(d.accept === false ? { situation: 'Le client a déjà accepté ce devis et son rendez-vous est déjà fixé avec lui : ce message accompagne simplement le devis, pour qu’il l’ait. Pas de bouton ni de réservation en ligne.' } : {}),
+    ...(d.rdvMode && d.rdvDate && d.rdvTime
+      ? { situation: `Le rendez-vous est fixé avec le client : le ${rdvText(d.rdvDate, d.rdvTime)}. Sous le message, l’e-mail montre un encadré avec cette date et un bouton pour régler l’acompte, qui confirme le rendez-vous. Le message dit simplement que nous lui réservons ce créneau et qu’il le confirme en réglant l’acompte avec le bouton ci-dessous (sans donner de montant).` }
+      : d.accept === false
+        ? { situation: 'Le client a déjà accepté ce devis et son rendez-vous est déjà fixé avec lui : ce message accompagne simplement le devis, pour qu’il l’ait. Pas de bouton ni de réservation en ligne.' }
+        : {}),
     devis: {
       // (29 November 2026: no price, no amount, no deposit figure — the client discovers them on the page)
       lignes: said.map(({ prix, prix_unitaire, ...x }) => x),
@@ -1893,8 +1924,12 @@ async function devisPreview(env, url, id, now) {
   const abbyPaper = env.ABBY_API_KEY ? `<section class="card"><h2>${ico('doc')} Le devis (Abby)</h2><p class="dim" style="margin:-6px 0 12px">Tel qu’Abby le présente${d.abby?.number ? `, n° ${esc(d.abby.number)}` : ' : son numéro définitif lui est donné à l’envoi'}.</p><div class="pdfview"><iframe src="/atelier/devis/${id}/pdf#view=FitH" title="Le devis (PDF Abby)" loading="lazy"></iframe></div><p style="margin:12px 0 0"><a class="btn ghost small" href="/atelier/devis/${id}/pdf" target="_blank" rel="noopener">${ico('doc')} Ouvrir le PDF</a></p></section>` : '';
   // the slots proposed, as they would leave now (still free)
   const slots = r.email && d.accept !== false ? await proposedSlots(env, d, now) : [];
-  const buttons =
-    d.accept === false
+  const rp = rdvPreview(d, s);
+  const buttons = d.rdvMode
+    ? rp
+      ? `<p class="mailprev__lbl">Votre rendez-vous</p><p style="margin:0 0 4px"><b>${esc(slotText(rp))}</b></p><p class="dim" style="margin:0 0 10px">${rp.confirmed ? 'Confirmé tout de suite : sa carte cadeau règle l’acompte.' : `Bloqué dans l’agenda à l’envoi ; l’acompte réglé (sous 24 h), il est confirmé.`}</p>${rp.confirmed ? '' : `<p><span class="mailprev__btn">Régler l’acompte de ${eur(rp.due)}</span></p>`}`
+      : '<p class="msg msg--warn">« RDV fixé + acompte » : choisissez la date et l’heure du rendez-vous avant l’envoi.</p>'
+    : d.accept === false
       ? ''
       : slots.length
         ? `<p class="mailprev__lbl">Nos prochaines disponibilités</p>${slots.map((x) => `<p style="margin:0 0 8px"><span class="mailprev__btn mailprev__btn--slot">${esc(slotText(x))}</span></p>`).join('')}<p class="dim" style="margin:12px 0 6px">Un autre jour vous arrange mieux ?</p><p><span class="mailprev__btn mailprev__btn--ghost">Choisir mon créneau dans l’agenda</span></p><p class="dim" style="margin:0 0 6px">Vous préférez fixer la date avec nous ?</p><p><span class="mailprev__btn mailprev__btn--ghost">J’accepte ce devis, rappelez-moi</span></p><p class="hint" style="margin:8px 0 0"><a href="/atelier/devis/${id}/rediger#d-slots">Changer les créneaux proposés</a></p>`
@@ -2007,8 +2042,11 @@ async function devisEditor(env, url, id, now) {
   if (!r) return page('Devis', '/atelier/devis', '<h1>Demande introuvable</h1><p><a href="/atelier/devis">Retour aux devis</a></p>', url);
   const { saved, here, d, ask, guess, first } = editorState(r, messages);
   // opened from « Devis seul » or « Devis + son créneau » (the request's four ways)
-  if (url.searchParams.get('mode') === 'seul') d.accept = false;
-  else if (url.searchParams.get('mode') === 'reserver') d.accept = true;
+  if (url.searchParams.get('mode') === 'seul') Object.assign(d, { accept: false, rdvMode: false });
+  else if (url.searchParams.get('mode') === 'reserver') Object.assign(d, { accept: true, rdvMode: false });
+  else if (url.searchParams.get('mode') === 'rdv') Object.assign(d, { accept: false, rdvMode: true });
+  // what goes with the quote: the booking online, the appointment set here (« RDV fixé + acompte »), or nothing
+  const mode = d.rdvMode ? 'rdv' : d.accept === false ? 'seul' : 'reserver';
   // the message: written for the client by Claude (kept for these figures), else from the lines;
   // kept as he changed it. Not ready yet: the page asks for it once open (data-dpending)
   let pending = false;
@@ -2083,10 +2121,69 @@ ${r.email ? `<section class="card dslots${d.slotsOn ? '' : ' is-closed'}" id="d-
 <div class="dmsgbox"><textarea id="d-msg" name="message" style="min-height:320px" data-dmsg="/atelier/devis/${r.id}/message"${draftOn(env) ? ` data-dai data-dwho="${esc(r.first || 'le client')}"` : ''}${pending ? ' data-dpending' : ''}>${esc(d.message)}</textarea><p class="dmsgst" data-dmsgst role="status" aria-live="polite"${pending ? '' : ' hidden'}>${pending ? `✍️ Rédaction du message pour ${esc(r.first || 'le client')}…` : ''}</p></div><input type="hidden" name="msg_auto" value="${esc(d.msgAuto || '')}"><input type="hidden" name="msg_ai" value="${esc(d.msgAi || '')}">
 <p class="hint" style="margin:-6px 0 12px">${draftOn(env) ? `Écrit pour ${esc(r.first || 'le client')}, d’après sa demande et le devis : les points importants en gras (**comme ceci**), un smiley. Tant que vous n’y touchez pas, il se réécrit quand les prestations changent. Relisez, ajustez.` : 'Écrit à partir des prestations, du temps de travail et de l’acompte : tant que vous n’y touchez pas, il suit vos changements. Relisez, ajustez. Les mots entre **deux étoiles** partent en gras.'}</p>
 <div class="checks" style="margin:0 0 6px"><label><input type="checkbox" name="joindre_pdf" value="1"${d.attachPdf ? ' checked' : ''}> Joindre aussi le PDF à l’e-mail</label></div><p class="hint" style="margin:-4px 0 12px">Sans pièce jointe, ${esc(r.first || 'le client')} découvre son devis en touchant « Voir mon devis en ligne » (vous êtes prévenu quand il l’ouvre) ; il peut l’y télécharger et l’imprimer.</p>
-<p class="seg__q">Avec le devis</p><div class="seg seg--2 dmode" role="radiogroup" aria-label="Avec le devis">${[['reserver', 'Il réserve en ligne', '« J’accepte et je choisis mon créneau », l’acompte en ligne (ou « rappelez-moi »)'], ['seul', 'Devis seul', 'déjà accepté, RDV fixé : aucun bouton, le devis passe en « Validé »']].map(([id, label, hint]) => `<label><input type="radio" name="apres" value="${id}"${(d.accept === false ? 'seul' : 'reserver') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<p class="seg__q">Avec le devis</p><div class="seg seg--3 dmode" role="radiogroup" aria-label="Avec le devis">${[
+    ['reserver', 'Il réserve en ligne', '« J’accepte et je choisis mon créneau », l’acompte en ligne (ou « rappelez-moi »)'],
+    ['rdv', 'RDV fixé + acompte', 'vous fixez la date : le créneau est bloqué, il règle l’acompte depuis le même e-mail'],
+    ['seul', 'Devis seul', 'déjà accepté, RDV fixé : aucun bouton, le devis passe en « Validé »'],
+  ]
+    .map(([id, label, hint]) => `<label><input type="radio" name="apres" value="${id}"${mode === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`)
+    .join('')}</div>
+<div class="drdv" data-drdv${mode === 'rdv' ? '' : ' hidden'}><div class="row"><div><label for="d-rdate">Date du rendez-vous</label><input id="d-rdate" type="date" name="rdv_date" value="${esc(d.rdvDate || '')}" min="${esc(paris(now).date)}"></div><div><label for="d-rheure">Heure</label><input id="d-rheure" type="time" name="rdv_heure" value="${esc(d.rdvTime || '')}" step="900"></div></div>
+<div class="checks"><label><input type="checkbox" name="rdv_force" value="1"${d.rdvForce ? ' checked' : ''}> Garder ce créneau même s’il chevauche l’agenda ou sort des horaires</label></div>
+<p class="hint" style="margin:-4px 0 12px">À l’envoi, le créneau (${esc(formatDuration(devisMinutes(d) || 60))} de travail) est bloqué dans l’agenda et ${esc(r.first || 'le client')} reçoit un seul e-mail : le devis, son rendez-vous et le bouton « Régler l’acompte de ${esc(eur(s.depositNow))} » (valable 24 h, ensuite le créneau est libéré). Payé : le rendez-vous est confirmé, comme une réservation en ligne.</p>${
+    d.rdv?.link && d.rdv.sent ? `<p class="msg msg--warn" style="margin:0 0 12px">Déjà envoyé avec le rendez-vous du ${esc(rdvText(d.rdv.date, d.rdv.time))}. Envoyer de nouveau annule ce lien et bloque le nouveau créneau.</p>` : ''
+  }</div>
 <div class="btns dsend">${r.email ? `<button name="action" value="envoyer" data-confirm="${esc(`Envoyer le devis à ${r.first || who} (${r.email}) ?`)}">${ico('send')} Envoyer le devis à ${esc(r.first || 'le client')}</button>` : ''}<button name="action" value="apercu"${r.email ? ' class="ghost"' : ''}>${ico('search')} ${r.email ? 'Voir avant l’envoi' : 'Voir le devis'}</button><button name="action" value="garder" class="ghost">${ico('check')} Enregistrer</button><button name="action" value="pdf" class="ghost" formtarget="_blank">${ico('download')} PDF</button></div>
 <p class="hint">${r.email ? `« Envoyer » part tout de suite (le devis PDF joint, les boutons « J’accepte ») ; « Voir avant l’envoi » montre d’abord le devis et l’e-mail tels que ${esc(r.first || 'le client')} les recevra.` : 'Ce client n’a pas d’e-mail : voyez le devis, puis le PDF pour l’imprimer ou l’envoyer vous-même.'}</p></section></form>`;
   return page(`Devis ${who}`, '/atelier/devis', body, url, { now });
+}
+
+/** « RDV fixé + acompte » (10 December 2026): the quote's appointment, on the day and hour the
+ *  workshop set, held in the agenda while its deposit waits (the same booking as the client's own
+ *  from its quote: its lines, its discount, its gift card, its deposit); the one sent before with
+ *  this quote cancelled first. { link, rdv } for the e-mail, or { error } (nothing made). */
+/** the appointment of « RDV fixé + acompte » as its e-mail shows it (its end; its payment page is
+ *  made when it leaves), or null (another way, or no day yet) */
+function rdvPreview(d, s) {
+  if (!d.rdvMode || !d.rdvDate || !d.rdvTime) return null;
+  const span = jobSpan(d.rdvDate, d.rdvTime, devisMinutes(d) || 60, { ...R, spill: true });
+  const end = span?.end ? paris(span.end) : null;
+  return { date: d.rdvDate, time: d.rdvTime, end: end ? `${end.date} ${end.time}` : '', due: s.depositNow, total: s.total, gift: s.gift, url: 'https://checkout.stripe.com/', confirmed: s.gift > 0 && s.depositNow < 0.5, hours: 24 };
+}
+async function holdQuoteSlot(env, r, d, sums, now) {
+  const was = d.rdv?.link ? (await db(env, 'link/get', { id: Number(d.rdv.link) })).link : null;
+  if (was && ['paye', 'confirme'].includes(was.status)) return { error: 'Ce devis a déjà son rendez-vous, réglé : changez-le depuis sa fiche.' };
+  if (was && ['attente', 'planifie'].includes(was.status)) {
+    const c = await atelierCancel(env, was.id);
+    if (!c.ok) return { error: c.error || 'Le rendez-vous envoyé avant n’a pas pu être annulé : réessayez.' };
+  }
+  // (the quote's time of work on its first line: the appointment lasts what the quote says)
+  const extra = quoteLines({ lines: d.lines }).map((l, i) => ({ ...l, minutes: i === 0 ? devisMinutes(d) || 60 : 0 }));
+  const res = await atelierBooking(
+    env,
+    {
+      customer: { firstName: r.first || '', lastName: r.last || '', email: r.email || '', phone: r.phone || '', vehicle: d.vehicle || r.vehicle || '', plate: d.plate || '', company: d.kind === 'pro' ? d.company || '' : '' },
+      config: {},
+      extra,
+      date: d.rdvDate,
+      time: d.rdvTime,
+      force: !!d.rdvForce,
+      mode: 'deposit',
+      canal: 'mail',
+      request: r.id,
+      remise: sums.off ? { type: 'amount', value: String(sums.off) } : undefined,
+      deposit: sums.deposit,
+      gift: sums.gift ? d.gift : '',
+      hours: 24,
+      note: '',
+      selfService: true,
+    },
+    now
+  ).catch((err) => ({ error: err.message }));
+  if (!res?.ok) return { error: res?.error || 'Le rendez-vous n’a pas pu être bloqué : réessayez.' };
+  const { link } = await db(env, 'link/get', { id: res.id }).catch(() => ({}));
+  const confirmed = !!res.confirmed;
+  return { link: res.id, rdv: { ...rdvPreview(d, sums), due: confirmed ? 0 : Number(link?.due ?? sums.depositNow), url: res.url || '', confirmed, hours: confirmed ? 0 : 24 } };
 }
 
 async function devisPost(req, env, id, now) {
@@ -2157,6 +2254,12 @@ async function devisPost(req, env, id, now) {
   if (action === 'envoyer' || action === 'confirmer') {
     if (!r.email) return back2({ err: 'Ce client n’a pas d’adresse e-mail.' });
     if (!d.message) return back2({ err: 'Écrivez le message au client.' });
+    // « RDV fixé + acompte » (10 December 2026): its day and hour, said before anything is made
+    const fixing = !!d.rdvMode;
+    if (fixing && (!d.rdvDate || !d.rdvTime)) {
+      await db(env, 'quote/devis-save', { id, devis: d });
+      return back2({ err: 'Choisissez la date et l’heure du rendez-vous (« RDV fixé + acompte »).' });
+    }
     // the quote made in Abby and numbered there (Abby connected), else the space's own PDF
     const pdf = await quotePdf(env, r, d, now, { final: true });
     if (pdf.abby) d.abby = pdf.abby;
@@ -2165,9 +2268,16 @@ async function devisPost(req, env, id, now) {
       return back2({ err: `${pdf.error} Rien n’est parti au client.` });
     }
     if (pdf.number) d.number = pdf.number;
+    // its appointment held in the agenda and its deposit's payment page (valid 24 h), for the e-mail
+    const held = fixing ? await holdQuoteSlot(env, r, d, sums, now) : null;
+    if (held?.error) {
+      await db(env, 'quote/devis-save', { id, devis: d });
+      return back2({ err: `${held.error} Rien n’est parti au client.` });
+    }
     const fd = new FormData();
     fd.set('message', d.message);
     fd.set('montant', String(sums.total));
+    if (held) fd.set('rdv', JSON.stringify(held.rdv));
     if (d.accept) fd.set('accepter', '1');
     // (a quote written here: the client books its slot from it, the slots ticked proposed, still free;
     // « Voir mon devis en ligne », the workshop told when the client opens it)
@@ -2180,11 +2290,18 @@ async function devisPost(req, env, id, now) {
     const res = await atelierFetch(env, 'quote/reply', { method: 'POST', headers: { 'x-request': String(id), 'x-now': String(now) }, body: fd });
     const out = res.ok ? await res.json() : { ok: false, error: 'Erreur du serveur : réessayez.' };
     if (!out.ok) {
+      // (its slot freed: nothing reached the client)
+      if (held && !held.rdv.confirmed) await atelierCancel(env, held.link).catch(() => {});
       await db(env, 'quote/devis-save', { id, devis: d });
-      return back2({ err: out.error });
+      return back2({ err: held && !held.rdv.confirmed ? `${out.error} Le créneau est libéré.` : out.error });
     }
     // (the quote replaced: no longer the client's; the new one is no longer « blank »)
-    await db(env, 'quote/devis-save', { id, devis: { ...d, sent: now, total: sums.total, proposed: slots, prev: undefined, blank: undefined, replaced: d.prev ? [...(d.replaced || []), { number: d.prev.number, total: d.prev.total, sent: d.prev.sent }] : d.replaced } });
+    await db(env, 'quote/devis-save', { id, devis: { ...d, sent: now, total: sums.total, proposed: slots, prev: undefined, blank: undefined, replaced: d.prev ? [...(d.replaced || []), { number: d.prev.number, total: d.prev.total, sent: d.prev.sent }] : d.replaced, ...(held ? { rdv: { link: held.link, date: d.rdvDate, time: d.rdvTime, due: held.rdv.due, confirmed: held.rdv.confirmed, sent: now } } : {}) } });
+    if (held) {
+      if (held.rdv.confirmed) await db(env, 'quote/status', { id, status: 'valide', now });
+      const when = rdvText(d.rdvDate, d.rdvTime);
+      return back(`/atelier/devis/${id}`, { ok: held.rdv.confirmed ? `Devis ${d.number} envoyé à ${r.first || 'votre client'} avec son rendez-vous du ${when}, confirmé : sa carte cadeau règle l’acompte.` : `Devis ${d.number} envoyé à ${r.first || 'votre client'} avec son rendez-vous du ${when} (bloqué dans l’agenda) et le bouton pour régler l’acompte de ${eur(held.rdv.due)}, valable 24 h. Payé : le rendez-vous est confirmé.` });
+    }
     // « Devis seul »: already accepted, its appointment agreed: « Validé » (no reminder), then the
     // appointment to block in the calendar, from the quote
     if (!d.accept) await db(env, 'quote/status', { id, status: 'valide', now });
@@ -2678,6 +2795,7 @@ const bookingHref = (session) => `/atelier/rdv/r/${encodeURIComponent(session)}`
 async function bookingPage(env, url, session, now) {
   const { booking: kept } = await db(env, 'booking/get', { session });
   if (!kept) return page('Rendez-vous', '/atelier/rdv', '<h1>Rendez-vous introuvable</h1><p><a href="/atelier/rdv">Retour aux rendez-vous</a></p>', url);
+  if (kept.paper) return paperPage(url, kept, now);
   // (its invoice's draft deleted in Abby: « Préparer la facture » again)
   const b = await syncInvoice(env, kept).catch(() => kept);
   const items = itemsOf(b);
@@ -3584,12 +3702,24 @@ ${field('company', 'Société (client professionnel)', v.company, 'placeholder="
   if (!c) return page('Nouveau client', '/atelier/clients', `<h1>Ajouter un client</h1>${form}`, url);
   const bookings = c.bookings.length ? `<table><tbody>${c.bookings.map((b) => `<tr><td><a href="${bookingHref(b.session)}"><b>${esc(dayLabel(b.date, { day: 'numeric', month: 'short', year: '2-digit' }))}</b><small>${esc(hour(b.time))}</small></a></td><td>${esc(itemsOf(b).map((i) => i.label).join(' + '))}${b.code ? `<small>code <span class="code">${esc(b.code)}</span> −${eur(b.discount)}</small>` : ''}</td><td class="n">${eur(b.total)}<small>payé ${eur(b.paid)}</small></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Aucun rendez-vous pour le moment.</p>';
   const requests = c.requests.length ? `<ul class="list">${c.requests.map((r) => `<li><a href="/atelier/devis/${r.id}"><b>n°${r.id} · ${esc(dateOf(r.at))}</b> · ${esc(r.services || 'devis')}${r.vehicle ? ` · ${esc(r.vehicle)}` : ''}${r.message ? `<br><span class="dim">${esc(snippet(r.message, 160))}</span>` : ''}</a>${statusTag(r.status || 'nouveau')}</li>`).join('')}</ul>` : '<p class="empty">Aucune demande de devis.</p>';
+  // the certificates of fitting: those of its appointments, those made without one (10 December 2026)
+  const cars = String(c.vehicles || '').split(' · ').map((t) => t.trim()).filter(Boolean);
+  const certTags = (x) => [x.cert ? `<span class="tag tag--ok">vitres · ${esc(certState(jsonOf(x.cert, null)))}</span>` : '', x.cert_feux ? '<span class="tag tag--gold">feux teintés</span>' : ''].filter(Boolean).join(' ');
+  const certList = [
+    ...c.papers.map((p) => ({ href: bookingHref(`papier-${p.id}`), at: p.created, title: `${p.vehicle || 'Véhicule à préciser'}${p.plate ? ` — ${p.plate}` : ''}`, sub: `sans rendez-vous · ouvert le ${dateOf(p.created)}`, x: p })),
+    ...c.bookings.filter((b) => b.cert || b.cert_feux).map((b) => ({ href: `${bookingHref(b.session)}#photos`, at: Date.parse(b.date) || 0, title: b.vehicle || 'Rendez-vous', sub: `rendez-vous du ${dayLabel(b.date, { day: 'numeric', month: 'short', year: 'numeric' })}`, x: b })),
+  ].sort((a, b) => b.at - a.at);
+  const certs = `<section class="card" id="certificats"><h2>${ico('doc')} Certificats de pose</h2>${
+    certList.length ? `<ul class="list">${certList.map((k) => `<li><a href="${k.href}"><b>${esc(k.title)}</b><br><span class="dim">${esc(k.sub)}</span></a><span>${certTags(k.x) || '<span class="tag tag--off">à remplir</span>'}</span></li>`).join('')}</ul>` : ''
+  }<form method="post" action="/atelier/clients/${c.id}/certificat"><p class="dim" style="margin:${certList.length ? '12px' : '0'} 0 10px">Une pose sans rendez-vous dans l’agenda : le même certificat qu’après un RDV (teintes, conformité, décharge, PDF, envoi au client).</p>${
+    cars.length > 1 ? `<label for="cert-car">Véhicule</label><select id="cert-car" name="vehicule">${cars.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>` : ''
+  }<div class="btns"><button class="small" name="doc" value="certificat">${ico('plus')} Certificat vitres teintées</button><button class="ghost small" name="doc" value="feux">${ico('plus')} Certificat feux teintés</button></div></form></section>`;
   const codes = c.codes.length
     ? `<ul class="list">${c.codes.map((k) => `<li><span class="code">${esc(k.code)}</span><span>${k.used ? `<span class="tag tag--gold">utilisé le ${esc(dateOf(k.used))}</span>` : k.expires < Date.now() ? '<span class="tag tag--off">expiré</span>' : `<span class="tag tag--ok">valable jusqu’au ${esc(dateOf(k.expires))}</span>`}</span></li>`).join('')}</ul>`
     : `<form method="post" action="/atelier/clients/${c.id}/code"><p class="dim">Pas encore de code de parrainage.</p><button class="small">Créer son code (${R.referral.amount} € à offrir)</button></form>`;
   const body = `<h1>${esc(name(c))}${c.company ? ` <span class="dim">· ${esc(c.company)}</span>` : ''} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
-<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a><a class="btn ghost small" href="sms:${esc(tel(c.phone))}">${ico('chat')} SMS</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a><form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="small">${ico('doc')} Nouveau devis</button></form>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
+<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a><a class="btn ghost small" href="sms:${esc(tel(c.phone))}">${ico('chat')} SMS</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a><form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="small">${ico('doc')} Nouveau devis</button></form><a class="btn ghost small" href="#certificats">${ico('star')} Certificat de pose</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
     !c.confirmed
       ? `<form method="post" action="/atelier/clients/${c.id}/statut" class="inline"><input type="hidden" name="client" value="1"><button class="ghost small">${ico('check')} Passer en client</button></form>`
       : c.client_since && !c.bookings.length
@@ -3599,6 +3729,7 @@ ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
 <div class="grid"><section class="card"><h2>${ico('clock')} Dates</h2><dl class="facts"><div><dt>Inscrit le</dt><dd>${esc(dateOf(c.created))}</dd></div><div><dt>Client depuis</dt><dd>${c.confirmed ? esc(dateOf(c.confirmed)) : 'pas encore (prospect)'}</dd></div><div><dt>Dernier contact</dt><dd>${esc(dateOf(c.last_seen))}</dd></div><div><dt>Type</dt><dd>${c.ctype === 'pro' ? 'Professionnel' : c.ctype === 'particulier' ? 'Particulier' : 'non précisé'}</dd></div>${c.email ? `<div><dt>Campagnes e-mail</dt><dd>${c.news_off ? `désinscrit le ${esc(dateOf(c.news_off))} <form method="post" action="/atelier/clients/${c.id}/offres" class="inline"><input type="hidden" name="off" value="0"><button class="ghost small" style="padding:2px 8px">réinscrire</button></form>` : c.camp_off ? `retiré par vous le ${esc(dateOf(c.camp_off))} <form method="post" action="/atelier/clients/${c.id}/campagnes" class="inline"><input type="hidden" name="off" value="0"><button class="ghost small" style="padding:2px 8px">remettre</button></form>` : `${c.confirmed ? 'reçoit les offres' : 'non (prospect)'} <form method="post" action="/atelier/clients/${c.id}/campagnes" class="inline"><input type="hidden" name="off" value="1"><button class="ghost small" style="padding:2px 8px">ne plus envoyer</button></form>`}</dd></div>` : ''}</dl></section>
 ${carsCard(c)}<form method="post" action="/atelier/clients/${c.id}/vehicule"><div class="row"><div><label for="v-marque">Marque</label><input id="v-marque" name="marque" required autocomplete="off"></div><div><label for="v-modele">Modèle</label><input id="v-modele" name="modele" autocomplete="off"></div></div><div class="row"><div><label for="v-annee">Année</label><input id="v-annee" name="annee" inputmode="numeric" maxlength="4"></div><div><label for="v-plaque">Immatriculation</label><input id="v-plaque" name="plaque" style="text-transform:uppercase" autocomplete="off"></div></div><button class="small">${ico('plus')} Ajouter ce véhicule</button></form></details></section></div>
 <div class="grid"><section class="card"><h2>Rendez-vous</h2>${bookings}</section><section class="card"><h2>Demandes de devis</h2>${requests}</section></div>
+${certs}
 <details class="card fold" id="modifier"${url.searchParams.get('err') ? ' open' : ''}><summary><h2>${ico('user')} Modifier la fiche</h2></summary>${form.replace('<form class="card" method="post"', '<form method="post"')}</details>
 <section class="card" id="parrainage"><h2>Parrainage</h2>${codes}</section>
 ${memberCard(c)}
@@ -4597,6 +4728,21 @@ const ymd = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 
 /** a certificate in « Papiers et photos »: to fill, else its state, « Modifier », « Aperçu et envoi » */
 const certRow = (href, doc, title, c, sub) => `<div class="docs"><div><b>${esc(title)}</b><small>${c ? `fait le ${esc(dateOf(c.at))} · ${esc(sub)}` : esc(sub)}</small></div><div class="btns"><a class="btn ${c ? 'ghost ' : ''}small" href="${href}/${doc}">${c ? 'Modifier' : 'Faire le certificat'}</a>${c ? `<a class="btn small" href="${href}/${doc}/apercu">${ico('eye')} Aperçu et envoi</a>` : ''}</div></div>`;
+/** the two certificates of a fitting made without an appointment, on their own page */
+const certState = (c) => (c ? (conformity(c).ok ? 'conforme' : 'non conforme, décharge') : '');
+function paperPage(url, b, now) {
+  const href = bookingHref(b.session);
+  const cert = jsonOf(b.cert, null);
+  const certF = jsonOf(b.cert_feux, null);
+  const card = b.client_id ? `/atelier/clients/${b.client_id}` : '/atelier/clients';
+  const body = `<a class="crumb" href="${card}">${ico('back')} ${esc(name(b))}</a>
+<h1>Certificat <em>sans rendez-vous</em></h1><p class="lead">${esc([withCert(b, cert || certF || {}).vehicle, (cert || certF)?.plate || b.plate].filter(Boolean).join(' · ') || 'Véhicule à préciser dans le certificat')} · ouvert le ${esc(dateOf(b.created))}. Les mêmes certificats que depuis un rendez-vous : à remplir, voir, puis envoyer au client.</p>
+<section class="card" id="photos"><h2>${ico('doc')} Papiers</h2>
+${certRow(href, 'certificat', 'Certificat de pose — vitres teintées', cert, cert ? certState(cert) : 'teinte de chaque vitre, conformité, garanties')}
+${certRow(href, 'feux', 'Certificat de pose — feux teintés', certF, certF ? `non conforme, décharge${certF.ackAt ? ' acceptée' : ' à faire accepter'}` : 'feux teintés, décharge signée par le client')}</section>
+<form class="card" method="post" action="${href}/supprimer"><h2>Supprimer ce certificat</h2><p class="dim">Fait par erreur : il disparaît de la fiche du client (rien n’est envoyé).</p><button class="danger small" data-confirm="Supprimer ce certificat ?">Supprimer</button></form>`;
+  return page('Certificat sans rendez-vous', '/atelier/clients', body, url, { now });
+}
 /** a car at the workshop, not finished: « Arrivé » or « En cours » (only « Prêt » or « Rendu » end it,
  *  whatever the hour: the workshop decides, 26 November 2026) */
 const atWork = (b) => !!b && !b.cancelled && ['arrive', 'encours'].includes(b.stage);
@@ -5123,7 +5269,7 @@ async function rdvDay(req, env, url, session, what, now) {
     if (waiver && !ackAt) return back(page, { err: `Enregistré, mais ${feux ? 'les feux teintés ne sont pas conformes' : 'l’avant n’est pas conforme'} : faites lire la décharge au client et cochez « Le client a lu et accepte la décharge ».` });
     if (f.get('envoyer')) return sendDoc(env, href, session, feux ? 'feux' : 'certificat', now);
     if (g('suite') === 'voir') return redirect(`${page}/apercu`);
-    return back(href, { ok: `Certificat de pose${feux ? ' des feux teintés' : ''} enregistré : aperçu et envoi depuis « Papiers et photos ».` });
+    return back(href, { ok: `Certificat de pose${feux ? ' des feux teintés' : ''} enregistré : aperçu et envoi depuis ${b.paper ? '« Papiers », ci-dessous' : '« Papiers et photos »'}.` });
   }
   if ((what === 'certificat/apercu' || what === 'feux/apercu') && !POST) return docPreview(env, url, b, what.startsWith('feux') ? 'feux' : 'certificat', now);
   if ((what === 'certificat/email' || what === 'feux/email') && !POST) return docMailPreview(env, b, what.startsWith('feux') ? 'feux' : 'certificat');
