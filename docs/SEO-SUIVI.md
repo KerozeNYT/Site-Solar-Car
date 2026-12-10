@@ -726,3 +726,18 @@ jours ne suffisent pas à attribuer un effet à la fourchette de prix du ciel é
 8 décembre). **À surveiller** : sur le nom « solar car 37 », les 15 dernières impressions sont en
 position 9 environ ; l'échantillon est petit, à revoir au prochain export.
 
+### Prévision donnée à l'atelier le 10 décembre 2026
+
+Une estimation, pas un engagement : elle prolonge la pente des trois premières semaines en la
+ralentissant, sans donnée de saison (Google Trends : non mesuré). À comparer aux relevés suivants.
+
+| | Du 2 au 8 décembre (mesuré) | Vers le 20 décembre | Mi-janvier 2027 |
+|---|---|---|---|
+| Impressions par jour | 557 | 700 à 900 | 900 à 1 300 |
+| Clics par jour | 10 | 13 à 18 | 18 à 25 |
+| Position moyenne | 12 | 11 à 12 | 10 à 11 |
+| « vitre teinté tours », « covering tours » | 15 | 12 à 14 | 8 à 12 |
+
+Semaine des fêtes (24 décembre au 3 janvier) : un creux est probable, sans lien avec le
+classement. Sur la carte Google, aucun changement attendu à ces dates.
+
