@@ -80,21 +80,30 @@ Effacement au bout de 25 mois. Les mentions légales (`/mentions-legales/#confid
 décrivent le comptage. C'est le cadre des mesures d'audience que la CNIL dispense de consentement ;
 le faire relire en même temps que les autres mentions si besoin.
 
-## Cloudflare Web Analytics (coupé le 10 décembre 2026, à recréer)
+## Cloudflare Web Analytics (script en place depuis le 17 novembre 2026, aucune mesure reçue)
 
-> **État au 10 décembre 2026.** Le compte Cloudflare ne contient plus de site Web Analytics pour
-> `www.solarcar37.fr` (la liste ne montre que `solarhome37.fr`) : le jeton qui figurait dans
-> `content/site.js` n'enregistrait donc plus rien. Le script a été retiré des pages
-> (`cloudflareToken: null`). Le jeton d'API de l'atelier ne permet pas de créer le site (lecture
-> seule sur Web Analytics) : il se recrée à la main, en deux minutes.
+> **État constaté le 10 décembre 2026** (lecture par l'API Cloudflare) :
 >
-> **Pour le remettre** : tableau de bord Cloudflare → Analytics & Logs → Web Analytics → « Add a
-> site » → nom d'hôte `www.solarcar37.fr` → choisir l'installation **manuelle** (extrait
-> JavaScript, pas d'injection automatique) → copier la valeur `token` de l'extrait (32 caractères,
-> publique par nature) dans `content/site.js` → `business.stats.cloudflareToken`, puis publier.
+> - aucune mesure enregistrée pour `www.solarcar37.fr` depuis le 17 novembre (0 ligne, alors que
+>   le compteur du site a vu plus de 1 000 visites) ; le compte ne liste qu'un site Web Analytics,
+>   `solarhome37.fr` ; le réglage « rum » de la zone `solarcar37.fr` est sur `off`, sans site ;
+> - le réseau de Cloudflare connaît pourtant encore le jeton : quand la page ne porte pas notre
+>   script, il injecte le sien avec ce même jeton (vu depuis une adresse américaine). Retirer le
+>   jeton de `content/site.js` sans rien changer chez Cloudflare fait donc bloquer ce script
+>   injecté par la Content-Security-Policy (erreur dans la console du navigateur) : essayé puis
+>   annulé le 10 décembre ;
+> - le jeton d'API de l'atelier lit ces réglages mais ne peut pas créer un site Web Analytics
+>   (« Authentication error ») ; la documentation Cloudflare n'était pas joignable ce jour-là
+>   pour vérifier l'effet exact du réglage « rum » de la zone, il n'a pas été touché.
+>
+> **Pour réparer** (tableau de bord Cloudflare, compte contact.solarcar37@gmail.com) : Analytics &
+> Logs → Web Analytics. Si `solarcar37.fr` y figure : ouvrir « Manage site » et noter le mode
+> (« Enable », « Enable, excluding visitor data in the EU », « JS snippet », « Disable »). S'il
+> n'y figure pas : « Add a site » → `www.solarcar37.fr`. Dans les deux cas, donner à Claude le
+> mode choisi et, pour l'extrait manuel, la valeur `token` (publique) : le site s'y adapte
+> (jeton dans `content/site.js`, ou injection automatique autorisée sans notre script).
 > En attendant, la vitesse se suit par Lighthouse et par la Search Console (Signaux Web
 > essentiels), les visites par le compteur du site ci-dessus.
-
 
 En complément, pour la **vitesse réelle des pages** chez les visiteurs (Core Web Vitals), les pays
 et les navigateurs. Gratuit, sans cookie. Les chiffres se lisent dans le tableau de bord
