@@ -702,10 +702,12 @@ ${actionBar(ctx)}
 }
 
 /**
- * What reassures at the moment of paying (the booking page): a framed « Paiement 100 % sécurisé »
- * with the card schemes every French Stripe account takes (CB, Visa, Mastercard) and who handles
- * the payment. Another scheme (American Express…) is added here only once the workshop's Stripe
- * account is known to accept it. Visa's wordmark: Simple Icons (CC0); CB and Mastercard drawn here.
+ * What reassures at the moment of paying (the booking page): a panel in the site's own manner
+ * (a gold seal, the sentence about Stripe, then the card schemes every French Stripe account
+ * takes: CB, Visa, Mastercard). Its own layout and wording on purpose: not the dashed
+ * « Paiement 100 % sécurisé » frame seen elsewhere. Another scheme (American Express…) is added
+ * here only once the workshop's Stripe account is known to accept it. Visa's wordmark: Simple
+ * Icons (CC0); CB and Mastercard drawn here.
  */
 const CARD_MARKS = [
   {
@@ -721,12 +723,15 @@ const CARD_MARKS = [
     svg: `<rect width="48" height="32" rx="5" fill="#fff"/><circle cx="18.5" cy="16" r="9" fill="#eb001b"/><circle cx="29.5" cy="16" r="9" fill="#f79e1b"/><path fill="#ff5f00" d="M24 8.876a9 9 0 0 1 0 14.248 9 9 0 0 1 0-14.248z"/>`,
   },
 ];
-const paySafe = (note) =>
+const paySafe = () =>
   `<div class="paysafe">
-            <p class="paysafe__title"><span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></svg>Paiement 100&nbsp;% sécurisé</span></p>
-            <div class="paysafe__box">
+            <div class="paysafe__head">
+              <span class="paysafe__seal" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3zm-1.2 13.6-3.4-3.4 1.4-1.4 2 2 4.4-4.4 1.4 1.4-5.8 5.8z"/></svg></span>
+              <p class="paysafe__text"><b>Paiement sécurisé</b><span>Traité par Stripe : aucune donnée bancaire ne passe par ce site.</span></p>
+            </div>
+            <div class="paysafe__row">
               <ul class="paysafe__cards" aria-label="Cartes bancaires acceptées">${CARD_MARKS.map((c) => `<li><svg viewBox="0 0 48 32" width="48" height="32" role="img" aria-label="${esc(c.name)}">${c.svg}</svg></li>`).join('')}</ul>
-              <p class="paysafe__note">${note}</p>
+              <p class="paysafe__also">Apple Pay et Google Pay acceptés</p>
             </div>
           </div>`;
 
@@ -2814,7 +2819,7 @@ export function reservationPage(ctx) {
           <label class="check" data-early hidden><input type="checkbox" name="early"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <p class="form__summary" role="alert" data-error hidden></p>
           <button class="btn btn--primary btn--lg booking__pay" type="submit" disabled data-pay>Payer <span data-pay-amount></span></button>
-          ${paySafe('Paiement traité par Stripe (carte, Apple Pay, Google Pay). Aucune donnée bancaire ne passe par ce site.')}
+          ${paySafe()}
         </fieldset>
       </form>
 

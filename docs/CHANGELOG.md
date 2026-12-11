@@ -1,8 +1,9 @@
 # Journal des changements
 
-## 11 décembre 2026 — Réservation : encadré « Paiement 100 % sécurisé » sous le bouton « Payer »
+## 11 décembre 2026 — Réservation : panneau « Paiement sécurisé » sous le bouton « Payer »
 
-- Sur `/reservation/`, la ligne de texte grise sous le bouton « Payer » devient un encadré en pointillés dorés : cadenas et titre « Paiement 100 % sécurisé » pris dans le trait du haut, les logos des cartes acceptées (CB, Visa, Mastercard) sur leurs plaques, puis la phrase d'origine (« Paiement traité par Stripe (carte, Apple Pay, Google Pay). Aucune donnée bancaire ne passe par ce site. »).
+- Sur `/reservation/`, la ligne de texte grise sous le bouton « Payer » devient un panneau au style du site : sceau doré, « Paiement sécurisé », « Traité par Stripe : aucune donnée bancaire ne passe par ce site. », puis les logos des cartes acceptées (CB, Visa, Mastercard) et « Apple Pay et Google Pay acceptés ».
+- Une première version (cadre en pointillés, titre « Paiement 100 % sécurisé » pris dans le trait du haut, commit 7e642be) reprenait de trop près l'encadré d'un concurrent : mise en page et formulation refaites le jour même à la demande de l'atelier.
 - American Express n'y figure pas : rien ne permet de vérifier d'ici que le compte Stripe de l'atelier l'accepte. Il s'ajoute dans `CARD_MARKS` (`src/templates/pages.js`) une fois la chose confirmée dans Stripe (Paramètres → Moyens de paiement → Cartes).
 - Technique : `paySafe()` dans `src/templates/pages.js`, styles `.paysafe` dans `src/styles/main.css`. Logos en SVG dans la page, aucune image ni script en plus. Les pages carte cadeau et Premium gardent leur ligne de texte.
 
