@@ -545,6 +545,9 @@ export class Atelier {
       // free time: it never blocks a slot)
       ['depot_at', 'INTEGER NOT NULL DEFAULT 0'],
       ['depot_event', "TEXT NOT NULL DEFAULT ''"],
+      // the services booked changed at the workshop (11 December 2026): [{ at, kind (modifie,
+      // retire, remise), before, after }]
+      ['edits', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -2624,17 +2627,29 @@ export class Atelier {
       case 'client/abby':
         this.run('UPDATE clients SET abby_id = ? WHERE id = ?', clip(b.abby, 80), Number(b.id) || 0);
         return { ok: true };
-      // services added at the workshop (or taken off again): the total follows, what is paid stays
+      // services added at the workshop (or taken off again), and since 11 December 2026 any line
+      // changed (b.edit: { index, label, detail, price }) or taken off, the booking's own too (a
+      // client who took all the windows, finally the front ones only): the total follows, what is paid
+      // stays; the discount follows the services booked (a percentage: in proportion; a fixed amount,
+      // a referral's: kept, never above them), or as typed (b.discount, euros); the time of the
+      // appointment as chosen (b.minutes); each change of a booked line kept (edits: [{ at, kind,
+      // before, after }])
       case 'booking/lines': {
         const row = this.one('SELECT * FROM bookings WHERE session = ?', clip(b.session, 120));
         if (!row) return { ok: false, error: 'Rendez-vous introuvable.' };
-        const items = (() => {
+        const parse = (x, d) => {
           try {
-            return JSON.parse(row.items || '[]');
+            return JSON.parse(x || d);
           } catch {
-            return [];
+            return JSON.parse(d);
           }
-        })();
+        };
+        const items = parse(row.items, '[]');
+        const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+        const booked = (list) => r2(list.filter((i) => !i.added).reduce((a, i) => a + (Number(i.price) || 0), 0));
+        const bookedBefore = booked(items);
+        const edits = parse(row.edits, '[]');
+        const line = (i) => ({ label: String(i.label || ''), detail: String(i.detail || ''), price: r2(i.price) });
         if (b.add) {
           const label = clip(b.add.label, 80);
           const price = Math.round((Number(b.add.price) || 0) * 100) / 100;
@@ -2643,17 +2658,62 @@ export class Atelier {
           if (items.filter((i) => i.added).length >= 12) return { ok: false, error: 'Trop de prestations ajoutées.' };
           items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(4800, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
         }
+        let edited = null;
+        if (b.edit) {
+          const n = Number(b.edit.index);
+          const it = Number.isInteger(n) ? items[n] : null;
+          if (!it) return { ok: false, error: 'Prestation introuvable : rechargez la page.' };
+          const label = clip(b.edit.label, 80);
+          const price = r2(String(b.edit.price ?? '').replace(/\s/g, '').replace(',', '.'));
+          if (!label) return { ok: false, error: 'Écrivez le libellé de la prestation.' };
+          if (!/\d/.test(String(b.edit.price ?? '')) || !(price >= 0) || price > 20000) return { ok: false, error: 'Prix à vérifier.' };
+          const before = line(it);
+          const after = { label, detail: clip(b.edit.detail, 120), price };
+          if (before.label !== after.label || before.detail !== after.detail || before.price !== after.price) {
+            items[n] = { ...it, ...after, edited: now };
+            edited = { before, after, added: !!it.added };
+            if (!it.added) edits.push({ at: now, kind: 'modifie', before, after });
+          }
+        }
         let removed = null;
         if (b.remove != null) {
           const i = Number(b.remove);
-          if (!items[i]?.added) return { ok: false, error: 'Seules les prestations ajoutées à l’atelier se retirent.' };
+          if (!Number.isInteger(i) || !items[i]) return { ok: false, error: 'Prestation introuvable : rechargez la page.' };
+          if (items.length < 2) return { ok: false, error: 'C’est la seule prestation du rendez-vous : modifiez-la, ou annulez le rendez-vous.' };
           removed = items.splice(i, 1)[0];
+          if (!removed.added) edits.push({ at: now, kind: 'retire', before: line(removed) });
         }
-        const total = Math.round(items.reduce((a, i) => a + (Number(i.price) || 0), 0) * 100) / 100 - (Number(row.discount) || 0);
-        // the time of the appointment: what was added to it in the calendar, or taken back
-        const minutes = Math.max(0, (Number(row.minutes) || 0) + (b.add?.lengthened ? Number(items.at(-1).minutes) || 0 : 0) - (removed?.lengthened ? Number(removed.minutes) || 0 : 0));
-        this.run('UPDATE bookings SET items = ?, total = ?, minutes = ? WHERE session = ?', JSON.stringify(items).slice(0, 4000), Math.max(0, Math.round(total * 100) / 100), minutes, row.session);
-        return { ok: true, removed, booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', row.session) };
+        // the discount: on the services booked (those added at the workshop carry their own)
+        const bookedNow = booked(items);
+        const was = r2(row.discount);
+        let discount = was;
+        const typed = String(b.discount ?? '').trim();
+        if (typed !== '') {
+          const v = r2(typed.replace(/\s/g, '').replace(',', '.'));
+          if (!/\d/.test(typed) || !(v >= 0)) return { ok: false, error: 'Remise à vérifier (en euros, 0 pour aucune).' };
+          discount = Math.min(v, bookedNow);
+        } else if (was > 0 && bookedNow !== bookedBefore) {
+          const promo = row.code_kind === 'promo' && row.code ? this.one('SELECT percent, amount FROM promos WHERE code = ?', row.code) : null;
+          const fixed = row.code_kind === 'parrainage' || (promo && !(promo.percent > 0) && promo.amount > 0);
+          discount = Math.min(bookedNow, fixed ? was : bookedBefore > 0 ? r2((was * bookedNow) / bookedBefore) : 0);
+        }
+        if (discount !== was && edits.length) edits.push({ at: now, kind: 'remise', before: { price: was }, after: { price: discount } });
+        const total = r2(items.reduce((a, i) => a + (Number(i.price) || 0), 0) - discount);
+        // the time of the appointment: as chosen, or what was added to it in the calendar, or taken back
+        const old = Number(row.minutes) || 0;
+        const chosen = Math.round(Number(b.minutes) || 0);
+        const minutes = chosen >= 15 && chosen <= 4800 ? chosen : Math.max(0, old + (b.add?.lengthened ? Number(items.at(-1).minutes) || 0 : 0) - (removed?.lengthened ? Number(removed.minutes) || 0 : 0));
+        this.run('UPDATE bookings SET items = ?, total = ?, minutes = ?, discount = ?, edits = ? WHERE session = ?', JSON.stringify(items).slice(0, 8000), Math.max(0, total), minutes, discount, JSON.stringify(edits.slice(-20)), row.session);
+        return {
+          ok: true,
+          removed,
+          edited,
+          discount: { before: was, after: discount },
+          shift: minutes - old,
+          // the services booked changed: the calendar's title follows
+          retitle: !!((edited && !edited.added && edited.before.label !== edited.after.label) || (removed && !removed.added)),
+          booking: this.one('SELECT b.*, c.first, c.last, c.phone, c.email, c.company FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.session = ?', row.session),
+        };
       }
       // a deposit paid for the services added (Stripe, booking/worker.js): added once to what is paid
       // ------------------------------------------------ the agenda kept here (booking/calendar-cache.js)

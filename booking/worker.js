@@ -760,30 +760,26 @@ export async function atelierLinkCanal(env, id, canal) {
 
 /**
  * An appointment changed at the workshop: a service added (change.add: { label, detail, price,
- * minutes, lengthened }) or one added before taken off again (change.remove: its index). The total
- * follows (what was paid stays), the calendar says it (a block « Ajouts à l’atelier » under the
- * description, the appointment lengthened or shortened when asked), the client gets the new recap
- * when change.mail. Returns { ok, booking, mailed } or { ok: false, error }.
+ * minutes, lengthened }), a line changed (change.edit: { index, label, detail, price }, 11 December
+ * 2026: the booking's own too) or taken off (change.remove: its index), the discount typed
+ * (change.discount, euros), the time of the appointment chosen (change.minutes). The total follows
+ * (what was paid stays), the calendar says it (a block under the description, the title when the
+ * services booked changed, the appointment lengthened or shortened), the client gets the new recap
+ * when change.mail. Returns { ok, booking, mailed, discount, shift } or { ok: false, error }.
  */
 export async function atelierBookingChange(env, session, change, now) {
   const add = change.add ? { ...change.add, lengthened: !!(change.lengthen && change.add.minutes > 0) } : undefined;
-  const r = await db(env, 'booking/lines', { session, add, remove: change.remove, now });
+  const r = await db(env, 'booking/lines', { session, add, edit: change.edit, remove: change.remove, discount: change.discount, minutes: change.minutes, now });
   if (!r.ok) return r;
   const bk = r.booking;
-  const items = (() => {
-    try {
-      return JSON.parse(bk.items || '[]');
-    } catch {
-      return [];
-    }
-  })();
-  await refreshEvent(env, bk, (add?.lengthened ? add.minutes : 0) - (r.removed?.lengthened ? Number(r.removed.minutes) || 0 : 0));
+  const items = itemsOfBooking(bk);
+  await refreshEvent(env, bk, Number(r.shift) || 0, { retitle: r.retitle });
   let mailed = false;
   if (change.mail && bk.email)
-    mailed = await sendBookingUpdate(env, { c: { firstName: bk.first, email: bk.email, vehicle: bk.vehicle }, date: bk.date, time: bk.time, items, total: bk.total, paid: bk.paid })
+    mailed = await sendBookingUpdate(env, { c: { firstName: bk.first, email: bk.email, vehicle: bk.vehicle }, date: bk.date, time: bk.time, items, total: bk.total, paid: bk.paid, changed: bookingChanged(bk) })
       .then(() => true)
       .catch((err) => (console.error('[mail] booking update', err.message), false));
-  return { ok: true, booking: bk, mailed };
+  return { ok: true, booking: bk, mailed, discount: r.discount, shift: Number(r.shift) || 0 };
 }
 
 const itemsOfBooking = (bk) => {
@@ -793,14 +789,56 @@ const itemsOfBooking = (bk) => {
     return [];
   }
 };
+/** the changes made at the workshop to the services booked: [{ at, kind, before, after }] */
+const editsOf = (bk) => {
+  try {
+    return JSON.parse(bk.edits || '[]') || [];
+  } catch {
+    return [];
+  }
+};
+/** what the e-mail of an update says: the services booked changed, services added, both */
+export const bookingChanged = (bk) => ({ edited: editsOf(bk).some((e) => e.kind !== 'remise'), added: itemsOfBooking(bk).some((i) => i.added) });
+/**
+ * What « Prévenir le client » compares with what the client was last told: the services and their
+ * prices, the total (a line's detail too once changed at the workshop: kept the same for the others,
+ * so that the appointments already told stay told)
+ */
+export const updateKey = (b) => JSON.stringify([itemsOfBooking(b).map((i) => (i.edited ? [i.label, Number(i.price) || 0, String(i.detail || '')] : [i.label, Number(i.price) || 0])), Number(b.total) || 0]);
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const dayFr = (ms) => new Date(ms).toLocaleDateString('fr-FR', { timeZone: R.timeZone });
+const lineText = (x) => `${x.label}${x.detail ? ` — ${x.detail}` : ''} (${euros(Number(x.price) || 0)})`;
+/** « 11/12/2026 : Vitres teintées — Intégral (290 €) → Vitres teintées — Avant (150 €) » */
+export const editText = (e) =>
+  e.kind === 'retire' ? `${lineText(e.before)} retiré` : e.kind === 'remise' ? `remise ${euros(Number(e.before?.price) || 0)} → ${euros(Number(e.after?.price) || 0)}` : `${lineText(e.before)} → ${lineText(e.after)}`;
 
-/** the appointment's calendar event after a change: the block « Ajouts à l’atelier » under its
- *  description (services added, new total, paid, left), its end moved by `shift` minutes */
-export async function refreshEvent(env, bk, shift = 0) {
+/**
+ * The calendar's title of an appointment whose services booked changed: « RDV Vitres teintées
+ * Avant — Marc Dupont », its prefix (RDV, ⏳ …, ⚠ À vérifier) and its client kept; null when the
+ * title is not one the space wrote
+ */
+export function retitled(summary, bk) {
+  const items = itemsOfBooking(bk);
+  const shown = items.filter((i) => !i.added);
+  const labels = (shown.length ? shown : items).map((i) => String(i.label).replace(' — ', ' ')).join(' + ');
+  const who = ` — ${bk.first || ''} ${bk.last || ''}`.replace(/\s+$/, '');
+  const s = String(summary || '');
+  const at = s.lastIndexOf(who);
+  const head = at > 0 ? s.slice(0, at).match(/^(⚠ À vérifier — )?(RDV |⏳ [^—]*— )/) : null;
+  return head && labels ? `${head[0]}${labels}${s.slice(at)}` : null;
+}
+
+/** the appointment's calendar event after a change: a block under its description (« Prestations
+ *  modifiées à l’atelier »: every line, the new total, paid, left and the changes made; else
+ *  « Ajouts à l’atelier »), its title when the services booked changed (opts.retitle), its end moved
+ *  by `shift` minutes */
+export async function refreshEvent(env, bk, shift = 0, opts = {}) {
   const ev = bk.event ? await getEvent(env, env.CALENDAR_WRITE, bk.event).catch(() => null) : null;
   if (!ev || ev.status === 'cancelled') return;
-  const added = itemsOfBooking(bk).filter((i) => i.added);
-  const base = String(ev.description || '').replace(/\n*— (Ajouts à l’atelier|Règlements depuis la réservation) —[^]*$/, '');
+  const items = itemsOfBooking(bk);
+  const added = items.filter((i) => i.added);
+  const edits = editsOf(bk);
+  const base = String(ev.description || '').replace(/\n*— (Prestations modifiées à l’atelier|Ajouts à l’atelier|Règlements depuis la réservation) —[^]*$/, '');
   // payments since the booking (a deposit asked afterwards, cash at the workshop…), no service added
   const paidSince = (() => {
     try {
@@ -809,18 +847,28 @@ export async function refreshEvent(env, bk, shift = 0) {
       return false;
     }
   })();
-  const block = added.length
-    ? `\n\n— Ajouts à l’atelier —\n${added.map((i) => `• ${i.label}${i.detail ? ` — ${i.detail}` : ''} : ${euros(Number(i.price) || 0)}`).join('\n')}\nNouveau total : ${euros(bk.total)} — déjà réglé : ${euros(bk.paid)} — reste à régler : ${euros(Math.max(0, bk.total - bk.paid))}`
-    : paidSince
-      ? `\n\n— Règlements depuis la réservation —\nDéjà réglé : ${euros(bk.paid)} — reste à régler : ${euros(Math.max(0, bk.total - bk.paid))}`
-      : '';
-  const patch = { description: base + block };
+  const money = `déjà réglé : ${euros(bk.paid)} — ${bk.paid > bk.total + 0.004 ? `trop-perçu à rendre : ${euros(bk.paid - bk.total)}` : `reste à régler : ${euros(Math.max(0, bk.total - bk.paid))}`}`;
+  const block = edits.length
+    ? `\n\n— Prestations modifiées à l’atelier —\n${items.map((i) => `• ${i.label}${i.detail ? ` — ${i.detail}` : ''} : ${euros(Number(i.price) || 0)}${i.added ? ` (ajouté le ${dayFr(i.added)})` : ''}`).join('\n')}${Number(bk.discount) > 0 ? `\nRemises : −${euros(bk.discount)}` : ''}\nNouveau total : ${euros(bk.total)} — durée ${formatDuration(Number(bk.minutes) || 0)}\n${cap(money)}\n${edits
+        .slice(-6)
+        .map((e) => `Modifié le ${dayFr(e.at)} : ${editText(e)}`)
+        .join('\n')}`
+    : added.length
+      ? `\n\n— Ajouts à l’atelier —\n${added.map((i) => `• ${i.label}${i.detail ? ` — ${i.detail}` : ''} : ${euros(Number(i.price) || 0)}`).join('\n')}\nNouveau total : ${euros(bk.total)} — ${money}`
+      : paidSince
+        ? `\n\n— Règlements depuis la réservation —\n${cap(money)}`
+        : '';
+  const summary = opts.retitle ? retitled(ev.summary, bk) : null;
+  const patch = { description: base + block, ...(summary && summary !== ev.summary ? { summary } : {}) };
   await patchEvent(env, env.CALENDAR_WRITE, ev.id, patch).catch((err) => console.error('[atelier] change event', err.message));
-  if (shift && ev.start?.dateTime && ev.extendedProperties?.private?.manualBlocks !== '1') {
+  const moved = shift && ev.start?.dateTime && ev.extendedProperties?.private?.manualBlocks !== '1';
+  if (moved) {
     const span = jobSpan(bk.date, bk.time, Number(bk.minutes) || 60, atelierRules);
-    if (span) await placeBlocks(env, { ...ev, description: patch.description }, span);
+    if (span) await placeBlocks(env, { ...ev, ...patch }, span);
     else if (ev.end?.dateTime) await patchEvent(env, env.CALENDAR_WRITE, ev.id, { end: { dateTime: new Date(Date.parse(ev.end.dateTime) + shift * 60000).toISOString(), timeZone: R.timeZone } }).catch(() => {});
   }
+  // (the suites written again above carry the new title; else they are given it)
+  if (patch.summary && !(moved && jobSpan(bk.date, bk.time, Number(bk.minutes) || 60, atelierRules))) await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary: patch.summary }).catch(() => {});
 }
 
 /** an appointment's blocks written again (moved, lengthened): its first event on the first block,
@@ -873,7 +921,7 @@ export async function atelierBookingNotify(env, session, opts, now) {
     if (!s) return { ok: false, error: 'Stripe n’a pas pu créer le lien de l’acompte : réessayez dans un instant.' };
     pay = { url: s.url, amount: deposit, expires };
   }
-  const mail = { c: { firstName: bk.first, email: bk.email, vehicle: bk.vehicle }, date: bk.date, time: bk.time, items, total: bk.total, paid: bk.paid, note: String(opts.note || '').trim().slice(0, 1500), pay, preview: opts.preview };
+  const mail = { c: { firstName: bk.first, email: bk.email, vehicle: bk.vehicle }, date: bk.date, time: bk.time, items, total: bk.total, paid: bk.paid, note: String(opts.note || '').trim().slice(0, 1500), pay, preview: opts.preview, changed: bookingChanged(bk) };
   const sent = await (asking ? sendDepositRequest(env, mail) : sendBookingUpdate(env, mail))
     .then(() => true)
     .catch((err) => (console.error('[mail] booking update', err.message), false));
@@ -910,7 +958,7 @@ export async function sendPlannedMails(env, now = Date.now()) {
     const r = await atelierBookingNotify(env, m.session, { ...opts, kind: m.kind, preview: null, dry: false }, now).catch((err) => ({ ok: false, error: err.message }));
     await db(env, 'mail/done', { id: m.id, status: r.ok ? 'envoye' : 'echec', error: r.ok ? '' : String(r.error || ''), now });
     // what the client was told (the card « Prévenir le client » waits for the next change)
-    if (r.ok) await db(env, 'booking/notified', { session: m.session, key: JSON.stringify([itemsOfBooking(bk).map((i) => [i.label, Number(i.price) || 0]), Number(bk.total) || 0]), now });
+    if (r.ok) await db(env, 'booking/notified', { session: m.session, key: updateKey(bk), now });
     await notify(env, { title: r.ok ? 'Acompte demandé' : 'Demande d’acompte : e-mail non parti', body: r.ok ? `${who} — ${euros(Number(opts.deposit) || 0)} à régler en ligne sous ${Number(opts.hours) || 24} h` : `${who} — ${r.error || 'erreur'} : renvoyez-la depuis la page du RDV.`, url, tag: `planifie-${m.id}` }, now).catch(() => {});
     if (r.ok) out.sent += 1;
     else out.failed += 1;

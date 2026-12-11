@@ -175,7 +175,7 @@ test('an appointment changed at the workshop: services added, then the client to
   mails.length = 0;
   const end0 = Date.parse(cal[CAR].find((e) => e.id === b.event).end.dateTime);
   let res = await go(`${href}/ajout`, { method: 'POST', form: { label: 'Lame avant noir brillant', prix: '37,50', remise: '20', minutes: '30', allonger: '1' } });
-  assert.match(where(res).searchParams.get('ok'), /^Prestation ajoutée : reste à régler à l’atelier 274,30\s€\.$/);
+  assert.match(where(res).searchParams.get('ok'), /^Prestation ajoutée : total 379\s€, durée du RDV : 4 h, reste à régler à l’atelier 274,30\s€\.$/);
   // the reflectors and the brake light, 30 € net, no time
   res = await go(`${href}/ajout`, { method: 'POST', form: { label: 'Catadioptres + feu stop arrière', prix: '30' } });
   assert.match(where(res).searchParams.get('ok'), /reste à régler à l’atelier 304,30\s€/);
@@ -234,17 +234,106 @@ test('an appointment changed at the workshop: services added, then the client to
   const items = JSON.parse(sql('SELECT items FROM bookings WHERE session = ?', b.session)[0].items);
   const blade = items.findIndex((i) => i.label === 'Lame avant noir brillant');
   res = await go(`${href}/retirer`, { method: 'POST', form: { ligne: String(blade) } });
-  assert.match(where(res).searchParams.get('ok'), /Prestation retirée : reste à régler à l’atelier 256,30\s€/);
+  assert.match(where(res).searchParams.get('ok'), /^Prestation retirée : total 379\s€, durée du RDV : 3 h 30, reste à régler à l’atelier 256,30\s€\. Pensez à prévenir le client\.$/);
   assert.equal(Date.parse(cal[CAR].find((e) => e.id === b.event).end.dateTime), end0);
   assert.doesNotMatch(cal[CAR].find((e) => e.id === b.event).description, /Lame avant/);
   // something changed since the client was told: the card is back, with what was paid since
   page = await (await go(href)).text();
   assert.match(page, /Envoyer la mise à jour au client/);
   assert.match(page, /Acomptes reçus depuis : 18\s€/);
-  // a service booked online is never taken off from here
-  assert.match(where(await go(`${href}/retirer`, { method: 'POST', form: { ligne: '0' } })).searchParams.get('err'), /Seules les prestations ajoutées/);
   // the thank-you page of the deposit
   assert.match(await (await worker.fetch(new Request(`${SELF}/api/paiement/merci`), env)).text(), /votre acompte est bien reçu/);
+});
+
+test('a service booked changed at the workshop (all the windows, finally the front ones only): the line, the total, the discount, the time, the calendar, then the client told', async () => {
+  const [b] = sql("SELECT * FROM bookings WHERE session LIKE 'cs_%'");
+  const href = `/atelier/rdv/r/${b.session}`;
+  const itemsNow = () => JSON.parse(sql('SELECT items FROM bookings WHERE session = ?', b.session)[0].items);
+  const avant = (n) => JSON.stringify([itemsNow()[n].label, itemsNow()[n].price]);
+  const ev = () => cal[CAR].find((e) => e.id === b.event);
+  const [tint, phares, cata] = itemsNow();
+  assert.equal(cata.added > 0, true);
+  // each line opens its form, the booking's own too
+  let page = await (await go(href)).text();
+  assert.match(page, /Touchez une prestation pour la modifier/);
+  assert.match(page, /<details class="lineedit" id="ligne-0"><summary aria-label="Modifier Vitres teintées — Complet">/);
+  assert.match(page, new RegExp(`action="${href}/modifier"><input type="hidden" name="ligne" value="0">`));
+  assert.match(page, /<option value="210" selected>3 h 30 \(actuelle\)<\/option>/);
+  // the windows: the front ones only, 150 €, 2 h in the calendar; nothing sent
+  mails.length = 0;
+  let res = await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: avant(0), label: 'Vitres teintées — Avant', detail: 'Audi A3 Sportback, vitres avant seulement', prix: '150', duree: '120' } });
+  const total1 = 150 + phares.price + cata.price;
+  assert.equal(total1, 259);
+  assert.match(where(res).searchParams.get('ok'), /^Prestation modifiée : total 259\s€, durée du RDV : 2 h, reste à régler à l’atelier 136,30\s€\. Pensez à prévenir le client\.$/);
+  assert.equal(mails.length, 0);
+  let row = sql('SELECT * FROM bookings WHERE session = ?', b.session)[0];
+  assert.deepEqual([row.total, row.paid, row.minutes, row.discount], [total1, 122.7, 120, 0]);
+  const it0 = JSON.parse(row.items)[0];
+  assert.deepEqual([it0.label, it0.detail, it0.price, it0.edited > 0, it0.kind], ['Vitres teintées — Avant', 'Audi A3 Sportback, vitres avant seulement', 150, true, tint.kind]);
+  assert.equal(JSON.parse(row.edits)[0].kind, 'modifie');
+  assert.equal(JSON.parse(row.edits)[0].before.price, tint.price);
+  // the calendar: its title, every line under the description, the change said, 8:00 to 10:00
+  assert.match(ev().summary, /^RDV Vitres teintées Avant \+ Rénovation de phares — Kevin Durand/);
+  assert.match(ev().description, /— Prestations modifiées à l’atelier —\n• Vitres teintées — Avant — Audi A3 Sportback, vitres avant seulement : 150 €\n• Rénovation de phares/);
+  assert.match(ev().description, /• Catadioptres \+ feu stop arrière : 30 € \(ajouté le \d{2}\/\d{2}\/\d{4}\)/);
+  assert.match(ev().description, /Nouveau total : [\d,]+ € — durée 2 h\nDéjà réglé : 122,70 € — reste à régler/);
+  assert.match(ev().description, /Modifié le \d{2}\/\d{2}\/\d{4} : Vitres teintées — Complet — .+ → Vitres teintées — Avant — Audi A3 Sportback, vitres avant seulement \(150 €\)/);
+  assert.doesNotMatch(ev().description, /— Ajouts à l’atelier —/);
+  assert.equal(ev().description.match(/— Prestations modifiées à l’atelier —/g).length, 1);
+  assert.equal(Date.parse(ev().end.dateTime) - Date.parse(ev().start.dateTime), 120 * 60000);
+  // a form shown before the change: refused, nothing changed twice
+  res = await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: JSON.stringify([tint.label, tint.price]), label: 'Vitres teintées — Avant', prix: '120' } });
+  assert.match(where(res).searchParams.get('err'), /Le rendez-vous a changé entre-temps/);
+  assert.match(where(await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', label: 'Vitres', prix: 'abc' } })).searchParams.get('err'), /Prix à vérifier/);
+  assert.match(where(await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', label: '', prix: '10' } })).searchParams.get('err'), /Écrivez le libellé/);
+  // the page: the line said changed, the history; « Prévenir le client » back
+  page = await (await go(href)).text();
+  assert.match(page, /modifié à l’atelier le/);
+  assert.match(page, /Modifié à l’atelier \(1\)/);
+  assert.match(page, /Envoyer la mise à jour au client/);
+  // the e-mail seen first: the services changed and added said so
+  let seen = await (await go(`${href}/maj`, { method: 'POST', form: { envoi: 'voir' } })).text();
+  assert.match(seen, /voici le récapitulatif de votre rendez-vous avec les prestations modifiées et ajoutées\./);
+  assert.match(seen, /Vitres teintées — Avant/);
+  assert.doesNotMatch(seen, /Vitres teintées — Complet/);
+  assert.equal(mails.length, 0);
+  // a booked service taken off (the headlights): the title follows
+  res = await go(`${href}/retirer`, { method: 'POST', form: { ligne: '1', avant: avant(1) } });
+  assert.match(where(res).searchParams.get('ok'), /^Prestation retirée : total 180\s€, reste à régler à l’atelier 57,30\s€\. Pensez à prévenir le client\.$/);
+  assert.match(ev().summary, /^RDV Vitres teintées Avant — Kevin Durand/);
+  assert.match(ev().description, /Modifié le \d{2}\/\d{2}\/\d{4} : Rénovation de phares.* retiré/);
+  // the windows at 50 €: paid beyond the new total, said everywhere
+  res = await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: avant(0), label: 'Vitres teintées — Avant', detail: 'Audi A3 Sportback, vitres avant seulement', prix: '50' } });
+  assert.match(where(res).searchParams.get('ok'), /^Prestation modifiée : total 80\s€, trop-perçu de 42,70\s€ à rendre au client\./);
+  assert.match(await (await go(href)).text(), /Trop-perçu : 42,70\s€ réglés au-delà du nouveau total/);
+  assert.match(ev().description, /Déjà réglé : 122,70 € — trop-perçu à rendre : 42,70 €/);
+  seen = await (await go(`${href}/maj`, { method: 'POST', form: { envoi: 'voir' } })).text();
+  assert.match(seen, /Trop-perçu<\/td><td[^>]*>42,70\s€, réglé avec vous à l’atelier/);
+  // the last line never taken off: changed, or the appointment cancelled
+  await go(`${href}/retirer`, { method: 'POST', form: { ligne: '1', avant: avant(1) } });
+  assert.match(where(await go(`${href}/retirer`, { method: 'POST', form: { ligne: '0', avant: avant(0) } })).searchParams.get('err'), /C’est la seule prestation du rendez-vous/);
+  // a discount: a percentage follows the price, the one typed is kept, a referral keeps its amount
+  sql("UPDATE bookings SET discount = 7.5, code = 'NOEL', code_kind = 'promo', total = 42.5 WHERE session = ?", b.session);
+  assert.match(await (await go(href)).text(), /name="remise" inputmode="decimal" placeholder="vide : elle suit le nouveau prix"><p class="hint"[^>]*>Code NOEL : −7,50\s€ aujourd’hui/);
+  res = await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: avant(0), label: 'Vitres teintées — Avant', prix: '100' } });
+  assert.match(where(res).searchParams.get('ok'), /^Prestation modifiée : total 85\s€, remises recalculées : −15\s€ \(avant −7,50\s€\), trop-perçu de 37,70\s€/);
+  res = await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: avant(0), label: 'Vitres teintées — Avant', prix: '100', remise: '0' } });
+  assert.match(where(res).searchParams.get('ok'), /^Prestation modifiée : total 100\s€, remises retirées \(avant −15\s€\)/);
+  sql("UPDATE bookings SET discount = 20, code = 'MARIE-7K2QX', code_kind = 'parrainage', total = 80 WHERE session = ?", b.session);
+  res = await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: avant(0), label: 'Vitres teintées — Avant', prix: '60' } });
+  assert.match(where(res).searchParams.get('ok'), /^Prestation modifiée : total 40\s€, trop-perçu/);
+  assert.equal(sql('SELECT discount FROM bookings WHERE session = ?', b.session)[0].discount, 20);
+  assert.match(where(await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', label: 'Vitres', prix: '60', remise: 'x' } })).searchParams.get('err'), /Remise à vérifier/);
+  // the client told: the card waits for the next change
+  mails.length = 0;
+  await go(`${href}/maj`, { method: 'POST', form: { envoi: 'client' } });
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].subject, /récapitulatif mis à jour/);
+  assert.match(mails[0].html, /avec les prestations modifiées\./);
+  assert.match(await (await go(href)).text(), /Le client a reçu le récapitulatif à jour le/);
+  // a detail changed alone: something to tell again
+  await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: avant(0), label: 'Vitres teintées — Avant', detail: 'vitres avant, teinte 35 %', prix: '60' } });
+  assert.match(await (await go(href)).text(), /Envoyer la mise à jour au client/);
 });
 
 test('a discount given by hand (an exceptional case), in % or in €: on the price, the payment, the e-mail, the calendar', async () => {

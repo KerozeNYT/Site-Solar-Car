@@ -24,7 +24,7 @@
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
-import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
+import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW, updateKey, editText } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, headlightsCertificatePdf, HEADLIGHT_PLACES, HEADLIGHT_YEARS, warrantyEnd, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, certClient, cardOf, poseDay, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
@@ -207,6 +207,7 @@ const ICONS = {
   card: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
   download: '<path d="M12 4v11M7 10.5l5 5 5-5M4 20h16"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  edit: '<path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V21h14v-8.5M12 8.5V21M12 8.5C10 4 6 4.5 6.8 7.2 7.3 8.6 12 8.5 12 8.5zM12 8.5c2-4.5 6-4 5.2-1.3-.5 1.4-5.2 1.3-5.2 1.3z"/>',
 };
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
@@ -837,7 +838,7 @@ export async function atelier(req, env, url, now) {
     await db(env, 'rdv/file/delete', { id: Number(rf[2]), session: rf[1] });
     return back(bookingHref(rf[1]), { ok: 'Photo supprimée.' });
   }
-  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|retirer|maj|cadeau|credit|acompte|acompte-annuler|depot|depot-retirer))?$/);
+  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|modifier|retirer|maj|cadeau|credit|acompte|acompte-annuler|depot|depot-retirer))?$/);
   if (rm && req.method === 'GET' && !rm[2]) return bookingPage(env, url, rm[1], now);
   if (rm && req.method === 'POST' && (rm[2] === 'depot' || rm[2] === 'depot-retirer')) return bookingDepotPost(req, env, rm[1], rm[2], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
@@ -2819,12 +2820,26 @@ async function bookingPage(env, url, session, now) {
   const credits = creditsR ? creditsR.pros || [] : [];
   const when = `${cap(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${hour(b.time)}`;
   const opt = (list, empty) => `<option value="">${esc(empty)}</option>${list.map((x) => `<option value="${esc(x.id)}">${esc(x.label || 'Autre (à écrire)')}</option>`).join('')}`;
+  // every line changed here (11 December 2026: the booking's own too, a client who took all the
+  // windows and finally the front ones only), or taken off while another one stays: the line
+  // itself opens its form
+  const edits = jsonOf(b.edits, []) || [];
+  const over = Math.round((b.paid - b.total) * 100) / 100;
+  const durs = [...new Set([...DURATIONS, Number(b.minutes) || 0])].filter((m) => m > 0).sort((x, y) => x - y);
+  const lineHead = (i) =>
+    `<span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}${i.added ? `<small>ajouté à l’atelier le ${esc(dateOf(i.added))}${i.lengthened && i.minutes ? ` · RDV allongé de ${esc(formatDuration(i.minutes))}` : ''}</small>` : i.edited ? `<small>modifié à l’atelier le ${esc(dateOf(i.edited))}</small>` : ''}</span><b>${eur(Number(i.price) || 0)}</b>`;
+  const lineForm = (i, n) => `<form method="post" action="${bookingHref(b.session)}/modifier"><input type="hidden" name="ligne" value="${n}"><input type="hidden" name="avant" value="${esc(JSON.stringify([i.label, Number(i.price) || 0]))}">
+<label for="l${n}-label">Libellé</label><input id="l${n}-label" name="label" required maxlength="80" value="${esc(i.label)}">
+<label for="l${n}-detail">Détail (facultatif)</label><input id="l${n}-detail" name="detail" maxlength="120" value="${esc(i.detail || '')}" placeholder="ex. vitres avant seulement">
+<div class="row"><div><label for="l${n}-prix">Prix (€)</label><input id="l${n}-prix" name="prix" inputmode="decimal" required value="${esc(String(Number(i.price) || 0).replace('.', ','))}"></div><div><label for="l${n}-duree">Durée du RDV dans l’agenda</label><select id="l${n}-duree" name="duree">${durs.map((m) => `<option value="${m}"${m === Number(b.minutes) ? ' selected' : ''}>${esc(durationLabel(m))}${m === Number(b.minutes) ? ' (actuelle)' : ''}</option>`).join('')}</select></div></div>
+${!i.added && b.discount ? `<label for="l${n}-remise">Remises du RDV (€)</label><input id="l${n}-remise" name="remise" inputmode="decimal" placeholder="vide : elle suit le nouveau prix"><p class="hint" style="margin:-4px 0 12px">${esc(b.code ? `Code ${b.code}` : 'Remise')} : −${eur(b.discount)} aujourd’hui. Vide, elle suit le nouveau prix (un pourcentage au prorata ; un parrainage garde son montant). Sinon, le montant voulu en euros (0 : aucune).</p>` : ''}
+<div class="btns"><button class="small">${ico('check')} Enregistrer</button>${items.length > 1 ? `<button class="ghost small" formaction="${bookingHref(b.session)}/retirer" formnovalidate data-confirm="${esc(`Retirer « ${i.label} » du rendez-vous ?`)}">${ico('trash')} Retirer</button>` : ''}</div>
+<p class="hint">Le total, le reste à régler et l’agenda suivent (titre, description, durée). Rien ne part au client : ensuite, « Prévenir le client » plus bas, avec l’aperçu de l’e-mail.</p></form>`;
   const lines = items
-    .map(
-      (i, n) =>
-        `<li><span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}${i.added ? `<small>ajouté à l’atelier le ${esc(dateOf(i.added))}${i.lengthened && i.minutes ? ` · RDV allongé de ${esc(formatDuration(i.minutes))}` : ''}</small>` : ''}</span><b>${eur(Number(i.price) || 0)}</b>${
-          i.added ? `<form method="post" action="${bookingHref(b.session)}/retirer" class="inline"><input type="hidden" name="ligne" value="${n}"><button class="ghost small" aria-label="Retirer ${esc(i.label)}">${ico('trash')}</button></form>` : ''
-        }</li>`
+    .map((i, n) =>
+      b.cancelled
+        ? `<li>${lineHead(i)}</li>`
+        : `<li class="le"><details class="lineedit" id="ligne-${n}"><summary aria-label="Modifier ${esc(i.label)}">${lineHead(i)}<span class="pen" aria-hidden="true">${ico('edit')}</span></summary>${lineForm(i, n)}</details></li>`
     )
     .join('');
   const body = `<a class="crumb" href="/atelier/rdv">${ico('back')} Rendez-vous</a>
@@ -2836,10 +2851,13 @@ ${b.member && b.counted < 0 ? '<p class="dim">Ce RDV n’a pas compté pour les 
 ${tools}
 <div class="grid"><section class="card"><h2>${ico('cal')} ${esc(when)}</h2>
 <ul class="recap recap--edit">${lines}</ul>
+${b.cancelled ? '' : `<p class="hint" style="margin:6px 0 0">${ico('edit')} Touchez une prestation pour la modifier (libellé, prix, durée) ou la retirer.</p>`}
 ${b.discount ? `<div class="recap__due"><span>Remises</span><b>−${eur(b.discount)}</b></div>` : ''}
 <div class="recap__tot"><span>Total</span><b>${eur(b.total)}</b></div>
 ${paidRows(b, items)}
 <div class="recap__tot recap__left"><span>Reste à régler à l’atelier</span><b>${eur(due)}</b></div>
+${over > 0 ? `<p class="msg msg--warn" style="margin-top:12px">Trop-perçu : ${eur(over)} réglés au-delà du nouveau total, à rendre au client (ou à garder en avoir, avec son accord).</p>` : ''}
+${edits.length ? `<details class="hist" style="margin-top:12px"><summary class="dim">${ico('clock')} Modifié à l’atelier (${edits.length})</summary><ul class="dim" style="margin:6px 0 0;padding-left:18px;font-size:13px">${edits.map((e) => `<li>${esc(dateOf(e.at))} : ${esc(editText(e))}</li>`).reverse().join('')}</ul></details>` : ''}
 ${due > 0 ? `<form method="post" action="${bookingHref(b.session)}/cadeau" class="row" style="margin-top:14px;align-items:end"><div><label for="g-code">Régler avec une carte cadeau</label><input id="g-code" name="code" required autocomplete="off" placeholder="CADEAU-XXXX-XXXX" style="text-transform:uppercase"></div><div><label for="g-montant">Montant (€)</label><input id="g-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('gift')} Déduire</button></div><p class="hint" style="grid-column:1/-1;margin:0">Une seule carte cadeau par rendez-vous : elle ne se cumule pas avec une autre carte ni avec un bon d’achat (avec un code promo, oui).</p></form>` : ''}
 ${credits.length ? `<form method="post" action="${bookingHref(b.session)}/credit" class="row" style="margin-top:14px;align-items:end"><div><label for="k-pro">Régler avec le crédit d’un partenaire</label><select id="k-pro" name="pro" required><option value="">— Partenaire —</option>${credits.map((p) => `<option value="${p.id}">${esc(p.name)} · ${eur(p.credit)}</option>`).join('')}</select></div><div><label for="k-montant">Montant (€)</label><input id="k-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('briefcase')} Déduire</button></div></form>` : ''}
 ${sent?.ok ? `<p class="msg msg--link" style="margin-top:14px">${ico('briefcase')} Client envoyé par <a href="/atelier/pros/${sent.pro.id}">${esc(sent.pro.name)}</a> (code ${esc(sent.pro.ref_code)}) : ${sent.gain ? `${eur(sent.gain.amount)} crédités au partenaire le ${esc(dateOf(sent.gain.at))}.` : b.cancelled ? 'RDV annulé, rien de crédité.' : `${esc(String(sent.rate).replace('.', ','))} % du prix avant remise seront crédités au partenaire quand le RDV sera soldé (ou « Rendu »).`}</p>` : ''}
@@ -2870,7 +2888,16 @@ async function bookingChangePost(req, env, session, action, now) {
     if (!(price >= 0)) return back(bookingHref(session), { err: 'Prix à vérifier.' });
     const net = Math.round(price * (1 - Math.max(0, Math.min(100, pct)) / 100) * 100) / 100;
     change = { add: { label: g('label'), detail: pct > 0 ? `${eur(price)} − ${String(pct).replace('.', ',')} %` : '', price: net, minutes: Number(g('minutes')) || 0 }, lengthen: !!f.get('allonger') };
-  } else if (action === 'retirer') change = { remove: Number(g('ligne')) };
+  } else if (action === 'modifier' || action === 'retirer') {
+    // the line as it was shown (the page may be old: another change made meanwhile)
+    const { booking: bk } = await db(env, 'booking/get', { session });
+    if (!bk) return back('/atelier/rdv', { err: 'Rendez-vous introuvable.' });
+    const n = Number(g('ligne'));
+    const it = itemsOf(bk)[n];
+    if (g('avant') && (!it || g('avant') !== JSON.stringify([it.label, Number(it.price) || 0]))) return back(bookingHref(session), { err: 'Le rendez-vous a changé entre-temps : vérifiez la prestation et recommencez.' });
+    const minutes = Number(g('duree')) || 0;
+    change = action === 'retirer' ? { remove: n, ...(minutes && minutes !== Number(bk.minutes) ? { minutes } : {}) } : { edit: { index: n, label: g('label'), detail: g('detail'), price: g('prix') }, discount: g('remise'), ...(minutes && minutes !== Number(bk.minutes) ? { minutes } : {}) };
+  }
   // a partner's credit (its clients sent) spent on this appointment
   if (action === 'credit') {
     const { booking: bk } = await db(env, 'booking/get', { session });
@@ -2971,7 +2998,15 @@ async function bookingChangePost(req, env, session, action, now) {
   const r = await atelierBookingChange(env, session, change, now);
   if (!r.ok) return back(bookingHref(session), { err: r.error });
   const left = Math.max(0, Math.round((r.booking.total - r.booking.paid) * 100) / 100);
-  return back(bookingHref(session), { ok: `${action === 'ajout' ? 'Prestation ajoutée' : 'Prestation retirée'} : reste à régler à l’atelier ${eur(left)}.` });
+  const over = Math.round((r.booking.paid - r.booking.total) * 100) / 100;
+  const d = r.discount || {};
+  const said = [
+    `${{ ajout: 'Prestation ajoutée', modifier: 'Prestation modifiée', retirer: 'Prestation retirée' }[action]} : total ${eur(r.booking.total)}`,
+    d.after !== d.before ? `remises ${d.after ? `recalculées : −${eur(d.after)}` : 'retirées'} (avant −${eur(d.before)})` : '',
+    r.shift ? `durée du RDV : ${formatDuration(Number(r.booking.minutes) || 0)}` : '',
+    over > 0 ? `trop-perçu de ${eur(over)} à rendre au client` : `reste à régler à l’atelier ${eur(left)}`,
+  ].filter(Boolean);
+  return back(bookingHref(session), { ok: `${said.join(', ')}.${action === 'ajout' ? '' : ' Pensez à prévenir le client.'}` });
 }
 
 /** « Prévenir le client »: the new recap by e-mail, a deposit for the services added if wanted */
@@ -3021,13 +3056,11 @@ function paidRows(b, items) {
   return out.join('');
 }
 
-/** what an update tells the client: the services and their prices, the total */
-const updateKey = (b) => JSON.stringify([itemsOf(b).map((i) => [i.label, Number(i.price) || 0]), Number(b.total) || 0]);
 /** « Prévenir le client » (27 November 2026): only when the appointment changed since the client was
  *  last told (services added or taken off, the total); the e-mail seen before it leaves */
 function notifyCard(b, items, due) {
   const told = jsonOf(b.notified, null);
-  const changed = told ? told.key !== updateKey(b) : items.some((i) => i.added);
+  const changed = told ? told.key !== updateKey(b) : items.some((i) => i.added || i.edited) || !!(jsonOf(b.edits, []) || []).length;
   if (!changed) return told ? `<p class="dim" id="prevenir" style="margin:0">${ico('check')} Le client a reçu le récapitulatif à jour le ${esc(dateOf(told.at))}.</p>` : '';
   const added = items.filter((i) => i.added);
   const addedTotal = Math.round(added.reduce((a, i) => a + (Number(i.price) || 0), 0) * 100) / 100;
@@ -3044,9 +3077,9 @@ function notifyCard(b, items, due) {
 ${payments.length ? `<p class="dim" style="margin:-6px 0 14px">${payments.some((p) => /^cadeau:/.test(p.ref)) ? 'Réglé depuis' : 'Acomptes reçus depuis'} : ${payments.map((p) => `${eur(p.amount)} le ${esc(dateOf(p.at))}${/^cadeau:/.test(p.ref) ? ` (carte cadeau ${esc(p.ref.split(':')[1])})` : ''}`).join(', ')}.</p>` : ''}
 <div class="checks"><label><input type="checkbox" name="acompte" value="1"> Demander un acompte en ligne (facultatif, à vous de voir)</label></div>
 <div class="row"><div><label for="m-montant">Montant de l’acompte (€)</label><input id="m-montant" name="montant" inputmode="decimal" value="${suggest ? esc(String(suggest).replace('.', ',')) : ''}" placeholder="${suggest ? '' : 'ex. 20'}"></div><div><label for="m-duree">Lien valable</label><select id="m-duree" name="duree"><option value="24">24 heures</option><option value="6">6 heures</option><option value="2">2 heures</option></select></div></div>
-<label for="m-note">Mot pour le client (facultatif, en tête de l’e-mail)</label><textarea id="m-note" name="note" style="min-height:90px" placeholder="Bonjour ${esc(b.first || '')}, comme vu ensemble, j’ai ajouté…"></textarea>
+<label for="m-note">Mot pour le client (facultatif, en tête de l’e-mail)</label><textarea id="m-note" name="note" style="min-height:90px" placeholder="Bonjour ${esc(b.first || '')}, comme vu ensemble, ${(jsonOf(b.edits, []) || []).length ? 'votre rendez-vous est mis à jour :' : 'j’ai ajouté'}…"></textarea>
 <div class="btns"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail avant l’envoi</button><button name="envoi" value="client"${b.email ? ` data-confirm="${esc(`Envoyer la mise à jour à ${b.first || 'ce client'} (${b.email}) ?`)}"` : ' disabled'}>${ico('send')} Envoyer la mise à jour au client</button></div>
-<p class="hint">Proposé : 30 % des prestations ajoutées. Payé, l’acompte s’ajoute tout seul au « déjà réglé » et vous recevez une notification.</p></form>`;
+<p class="hint">${added.length ? 'Proposé : 30 % des prestations ajoutées. ' : ''}Payé, l’acompte s’ajoute tout seul au « déjà réglé » et vous recevez une notification.</p></form>`;
 }
 
 /**

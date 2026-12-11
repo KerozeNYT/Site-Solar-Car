@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 11 décembre 2026 — RDV déjà fixé : modifier ou retirer les prestations d'origine, puis prévenir le client
+
+- Sur la fiche d'un RDV, **chaque prestation se touche pour s'ouvrir** (crayon) : libellé, détail, prix et durée du RDV dans l'agenda. Avant, seules les prestations ajoutées à l'atelier pouvaient se retirer ; maintenant celles réservées au départ aussi (ex. « vitres complètes » qui deviennent « vitres avant »). La dernière prestation ne se retire pas : on la modifie, ou on annule le RDV.
+- **Le total et le reste à régler suivent**, ce qui est déjà payé ne bouge pas. Si le client a déjà payé plus que le nouveau total, la fiche affiche le **trop-perçu** à rendre (ou à garder en avoir avec son accord).
+- **La remise suit** : un pourcentage (code promo, Premium, partenaire) est recalculé au prorata, un parrainage garde son montant. Un champ « Remises du RDV » permet de taper le montant voulu (0 : aucune).
+- **L'agenda Google suit** : titre (« RDV Vitres teintées Avant — … »), durée (blocs replacés), et un encadré « Prestations modifiées à l'atelier » sous la description (toutes les lignes, nouveau total, déjà réglé, reste ou trop-perçu, et chaque changement avec sa date).
+- **Rien ne part tout seul** : la carte « Prévenir le client » réapparaît, avec « Voir l'e-mail avant l'envoi ». L'e-mail dit « avec les prestations modifiées » et montre le trop-perçu s'il y en a un. L'historique des changements reste visible sur la fiche (« Modifié à l'atelier »).
+- Une page restée ouverte pendant qu'un autre changement est fait est refusée (« Le rendez-vous a changé entre-temps ») : rien n'est modifié deux fois.
+
 ## 11 décembre 2026 — Certificat de garantie « Phares + PPF » : film garanti 10 ans
 
 - **Nouveau certificat** pour la rénovation de phares protégée par un film PPF transparent. Il est proposé dans « Papiers et photos » sur un RDV de rénovation de phares, et sur la fiche client (« Garantie phares + PPF ») pour une pose sans RDV.
