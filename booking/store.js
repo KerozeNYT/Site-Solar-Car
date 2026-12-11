@@ -208,6 +208,8 @@ export const publicBanner = (env, now = Date.now()) => db(env, 'banner/public', 
 
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 /** « papier-N »: a certificate made without an appointment (its number), else 0 */
+/** the column of a certificate: the tint (''), the tinted lights, the headlights under a PPF */
+const certColumn = (kind) => ({ feux: 'cert_feux', phares: 'cert_phares' })[kind] || 'cert';
 const paperId = (session) => Number(/^papier-(\d+)$/.exec(String(session || ''))?.[1]) || 0;
 /** a text of several paragraphs: its line breaks kept */
 const longText = (v, n) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').trim().slice(0, n);
@@ -525,6 +527,8 @@ export class Atelier {
       ['cert', "TEXT NOT NULL DEFAULT ''"],
       // the certificate of tinted lights (25 November 2026)
       ['cert_feux', "TEXT NOT NULL DEFAULT ''"],
+      // the certificate of warranty of headlights renovated under a clear PPF (11 December 2026)
+      ['cert_phares', "TEXT NOT NULL DEFAULT ''"],
       ['cancelled', 'INTEGER NOT NULL DEFAULT 0'],
       ['cancel_note', "TEXT NOT NULL DEFAULT ''"],
       ['review_at', 'INTEGER NOT NULL DEFAULT 0'],
@@ -602,7 +606,8 @@ export class Atelier {
     x('CREATE INDEX IF NOT EXISTS rdv_files_session ON rdv_files (session)');
     // a certificate made from a client's card, without an appointment in the agenda (10 December
     // 2026): the same papers as an appointment's (« papier-N » stands for its session)
-    x(`CREATE TABLE IF NOT EXISTS papers (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL DEFAULT 0, vehicle TEXT NOT NULL DEFAULT '', plate TEXT NOT NULL DEFAULT '', cert TEXT NOT NULL DEFAULT '', cert_feux TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`);
+    x(`CREATE TABLE IF NOT EXISTS papers (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL DEFAULT 0, vehicle TEXT NOT NULL DEFAULT '', plate TEXT NOT NULL DEFAULT '', cert TEXT NOT NULL DEFAULT '', cert_feux TEXT NOT NULL DEFAULT '', cert_phares TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`);
+    if (!this.all("SELECT name FROM pragma_table_info('papers')").some((c) => c.name === 'cert_phares')) x("ALTER TABLE papers ADD COLUMN cert_phares TEXT NOT NULL DEFAULT ''");
     // a photo published on the Google profile from the space: when (24 November 2026)
     try {
       x('ALTER TABLE rdv_files ADD COLUMN google_at INTEGER NOT NULL DEFAULT 0');
@@ -2733,10 +2738,10 @@ export class Atelier {
         return { ok: true, booking: this.bookingRow(b.session) };
       case 'booking/cert':
         if (paperId(b.session)) {
-          this.run(`UPDATE papers SET ${b.kind === 'feux' ? 'cert_feux' : 'cert'} = ? WHERE id = ?`, JSON.stringify(b.cert || {}).slice(0, 600000), paperId(b.session));
+          this.run(`UPDATE papers SET ${certColumn(b.kind)} = ? WHERE id = ?`, JSON.stringify(b.cert || {}).slice(0, 600000), paperId(b.session));
           return { ok: true, booking: this.paperRow(paperId(b.session)) };
         }
-        this.run(`UPDATE bookings SET ${b.kind === 'feux' ? 'cert_feux' : 'cert'} = ? WHERE session = ?`, JSON.stringify(b.cert || {}).slice(0, 600000), clip(b.session, 120));
+        this.run(`UPDATE bookings SET ${certColumn(b.kind)} = ? WHERE session = ?`, JSON.stringify(b.cert || {}).slice(0, 600000), clip(b.session, 120));
         return { ok: true, booking: this.bookingRow(b.session) };
       // a line added to the notes of a client's card (a deposit carried over…)
       case 'client/note': {

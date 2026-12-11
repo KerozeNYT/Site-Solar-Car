@@ -25,7 +25,7 @@ import { referralCode, bookingRules as R, codeServices, formatEuros, formatDurat
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW } from './worker.js';
-import { depositPdf, certificatePdf, lightsCertificatePdf, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, certClient, cardOf, poseDay, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
+import { depositPdf, certificatePdf, lightsCertificatePdf, headlightsCertificatePdf, HEADLIGHT_PLACES, HEADLIGHT_YEARS, warrantyEnd, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, certClient, cardOf, poseDay, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
 import { business as B } from '../content/site.js';
@@ -812,9 +812,9 @@ export async function atelier(req, env, url, now) {
     const r = await db(env, 'paper/delete', { id: Number(pp[1].slice(7)) });
     return back(r.ok ? `/atelier/clients/${r.client}` : '/atelier/clients', r.ok ? { ok: 'Certificat supprimé.' } : { err: r.error });
   }
-  if (pp && pp[2] && !/^\/(certificat|feux)(\.pdf|\/apercu|\/email)?$|^\/envoyer$/.test(pp[2])) return redirect(bookingHref(pp[1]));
+  if (pp && pp[2] && !/^\/(certificat|feux|phares)(\.pdf|\/apercu|\/email)?$|^\/envoyer$/.test(pp[2])) return redirect(bookingHref(pp[1]));
   // an appointment's day: its stage, the rest paid, moved, cancelled, its papers, its photos
-  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|avis|avis-ignorer|suivi|suivi\/apercu|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/supprimer|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
+  const rd = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/(etape|encaisser|encaissement-retirer|deplacer|annuler|etat|etat\.pdf|photos|certificat|certificat\.pdf|certificat\/apercu|certificat\/email|feux|feux\.pdf|feux\/apercu|feux\/email|phares|phares\.pdf|phares\/apercu|phares\/email|avis|avis-ignorer|suivi|suivi\/apercu|envoyer|facture|facture\/modifier|facture\/brouillon|facture\/supprimer|facture\/valider|facture\.pdf|facture\/email|facture\/envoyer)$/);
   if (rd) return rdvDay(req, rd[2].startsWith('facture') ? await withKeys(env) : env, url, rd[1], rd[2], now);
   const rf = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/photo\/(\d+)(\/supprimer|\/google)?$/);
   if (rf && req.method === 'GET' && !rf[3]) {
@@ -942,7 +942,7 @@ export async function atelier(req, env, url, now) {
     const [car = '', plate = ''] = (cars[Number(f.get('vehicule')) || 0] || '').split(' — ');
     const r = await db(env, 'paper/add', { client: c.id, vehicle: car.trim(), plate: (plate || (cars.length < 2 ? c.plate : '') || '').trim(), now });
     if (!r.ok) return back(`/atelier/clients/${m[1]}`, { err: r.error });
-    return redirect(`${bookingHref(`papier-${r.id}`)}/${f.get('doc') === 'feux' ? 'feux' : 'certificat'}`);
+    return redirect(`${bookingHref(`papier-${r.id}`)}/${['feux', 'phares'].includes(f.get('doc')) ? f.get('doc') : 'certificat'}`);
   }
   // taken off the campaigns by the workshop, or put back
   if (m && req.method === 'POST' && m[2] === 'campagnes') {
@@ -3704,20 +3704,20 @@ ${field('company', 'Société (client professionnel)', v.company, 'placeholder="
   const requests = c.requests.length ? `<ul class="list">${c.requests.map((r) => `<li><a href="/atelier/devis/${r.id}"><b>n°${r.id} · ${esc(dateOf(r.at))}</b> · ${esc(r.services || 'devis')}${r.vehicle ? ` · ${esc(r.vehicle)}` : ''}${r.message ? `<br><span class="dim">${esc(snippet(r.message, 160))}</span>` : ''}</a>${statusTag(r.status || 'nouveau')}</li>`).join('')}</ul>` : '<p class="empty">Aucune demande de devis.</p>';
   // the certificates of fitting: those of its appointments, those made without one (10 December 2026)
   const cars = String(c.vehicles || '').split(' · ').map((t) => t.trim()).filter(Boolean);
-  const certTags = (x) => [x.cert ? `<span class="tag tag--ok">vitres · ${esc(certState(jsonOf(x.cert, null)))}</span>` : '', x.cert_feux ? '<span class="tag tag--gold">feux teintés</span>' : ''].filter(Boolean).join(' ');
+  const certTags = (x) => [x.cert ? `<span class="tag tag--ok">vitres · ${esc(certState(jsonOf(x.cert, null)))}</span>` : '', x.cert_feux ? '<span class="tag tag--gold">feux teintés</span>' : '', x.cert_phares ? `<span class="tag tag--ok">phares · garantie ${HEADLIGHT_YEARS} ans</span>` : ''].filter(Boolean).join(' ');
   const certList = [
     ...c.papers.map((p) => {
-      const done = jsonOf(p.cert, null) || jsonOf(p.cert_feux, null);
+      const done = jsonOf(p.cert, null) || jsonOf(p.cert_feux, null) || jsonOf(p.cert_phares, null);
       const day = done ? poseDay(done) : '';
       return { href: bookingHref(`papier-${p.id}`), at: day ? Date.parse(`${day}T12:00:00Z`) : p.created, title: `${p.vehicle || 'Véhicule à préciser'}${p.plate ? ` — ${p.plate}` : ''}`, sub: `sans rendez-vous · ${day ? `pose du ${dayLabel(day, { day: 'numeric', month: 'short', year: 'numeric' })}` : `ouvert le ${dateOf(p.created)}`}`, x: p };
     }),
-    ...c.bookings.filter((b) => b.cert || b.cert_feux).map((b) => ({ href: `${bookingHref(b.session)}#photos`, at: Date.parse(b.date) || 0, title: b.vehicle || 'Rendez-vous', sub: `rendez-vous du ${dayLabel(b.date, { day: 'numeric', month: 'short', year: 'numeric' })}`, x: b })),
+    ...c.bookings.filter((b) => b.cert || b.cert_feux || b.cert_phares).map((b) => ({ href: `${bookingHref(b.session)}#photos`, at: Date.parse(b.date) || 0, title: b.vehicle || 'Rendez-vous', sub: `rendez-vous du ${dayLabel(b.date, { day: 'numeric', month: 'short', year: 'numeric' })}`, x: b })),
   ].sort((a, b) => b.at - a.at);
   const certs = `<section class="card" id="certificats"><h2>${ico('doc')} Certificats de pose</h2>${
     certList.length ? `<ul class="list">${certList.map((k) => `<li><a href="${k.href}"><b>${esc(k.title)}</b><br><span class="dim">${esc(k.sub)}</span></a><span>${certTags(k.x) || '<span class="tag tag--off">à remplir</span>'}</span></li>`).join('')}</ul>` : ''
-  }<form method="post" action="/atelier/clients/${c.id}/certificat"><p class="dim" style="margin:${certList.length ? '12px' : '0'} 0 10px">Une pose sans rendez-vous dans l’agenda : le même certificat qu’après un RDV (teintes, conformité, décharge, PDF, envoi au client).</p>${
+  }<form method="post" action="/atelier/clients/${c.id}/certificat"><p class="dim" style="margin:${certList.length ? '12px' : '0'} 0 10px">Une pose sans rendez-vous dans l’agenda : le même certificat qu’après un RDV (PDF, aperçu, envoi au client). La garantie phares + PPF : film garanti ${HEADLIGHT_YEARS} ans.</p>${
     cars.length > 1 ? `<label for="cert-car">Véhicule</label><select id="cert-car" name="vehicule">${cars.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>` : ''
-  }<div class="btns"><button class="small" name="doc" value="certificat">${ico('plus')} Certificat vitres teintées</button><button class="ghost small" name="doc" value="feux">${ico('plus')} Certificat feux teintés</button></div></form></section>`;
+  }<div class="btns"><button class="small" name="doc" value="certificat">${ico('plus')} Certificat vitres teintées</button><button class="ghost small" name="doc" value="feux">${ico('plus')} Certificat feux teintés</button><button class="ghost small" name="doc" value="phares">${ico('plus')} Garantie phares + PPF</button></div></form></section>`;
   const codes = c.codes.length
     ? `<ul class="list">${c.codes.map((k) => `<li><span class="code">${esc(k.code)}</span><span>${k.used ? `<span class="tag tag--gold">utilisé le ${esc(dateOf(k.used))}</span>` : k.expires < Date.now() ? '<span class="tag tag--off">expiré</span>' : `<span class="tag tag--ok">valable jusqu’au ${esc(dateOf(k.expires))}</span>`}</span></li>`).join('')}</ul>`
     : `<form method="post" action="/atelier/clients/${c.id}/code"><p class="dim">Pas encore de code de parrainage.</p><button class="small">Créer son code (${R.referral.amount} € à offrir)</button></form>`;
@@ -4726,6 +4726,13 @@ const zonedToUtcAt = (date, time) => zonedToUtc(date, time, R.timeZone);
  *  windscreen), the lights' one when it tints lights */
 const tinted = (b) => itemsOf(b).some((i) => /vitres?\b|pare-brise|lunette|custode|film solaire|3\/4 arri/i.test(`${i.label} ${i.detail || ''}`) && !/nettoyage|lavage|detailing|polissage/i.test(`${i.label} ${i.detail || ''}`));
 const lit = (b) => itemsOf(b).some((i) => /feux/i.test(`${i.label} ${i.detail || ''}`));
+/** an appointment with its headlights renovated (or a PPF laid on them): the certificate of warranty
+ *  of the film is offered (11 December 2026) */
+const renovated = (b) => itemsOf(b).some((i) => /r[ée]nov\w*[^,]*(phare|optique)|(phare|optique)[^,]*\bppf\b|\bppf\b[^,]*(phare|optique)/i.test(`${i.label} ${i.detail || ''}`));
+/** the column of each certificate of an appointment */
+const CERT_COL = { certificat: 'cert', feux: 'cert_feux', phares: 'cert_phares' };
+/** the state of the headlights' certificate: its warranty, until when */
+const pharesState = (c) => `film garanti ${HEADLIGHT_YEARS} ans, jusqu’au ${dayLabel(warrantyEnd(c), { day: 'numeric', month: 'short', year: 'numeric' })}`;
 /** the front threshold of the law (% of light, glass and film together) */
 const R_FRONT = glazing.frontMin;
 const ymd = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
@@ -4738,12 +4745,14 @@ function paperPage(url, b, now) {
   const href = bookingHref(b.session);
   const cert = jsonOf(b.cert, null);
   const certF = jsonOf(b.cert_feux, null);
+  const certP = jsonOf(b.cert_phares, null);
   const card = b.client_id ? `/atelier/clients/${b.client_id}` : '/atelier/clients';
   const body = `<a class="crumb" href="${card}">${ico('back')} ${esc(name(b))}</a>
-<h1>Certificat <em>sans rendez-vous</em></h1><p class="lead">${esc([withCert(b, cert || certF || {}).vehicle, (cert || certF)?.plate || b.plate].filter(Boolean).join(' · ') || 'Véhicule à préciser dans le certificat')} · ouvert le ${esc(dateOf(b.created))}. Les mêmes certificats que depuis un rendez-vous : à remplir, voir, puis envoyer au client.</p>
+<h1>Certificat <em>sans rendez-vous</em></h1><p class="lead">${esc([withCert(b, cert || certF || certP || {}).vehicle, (cert || certF || certP)?.plate || b.plate].filter(Boolean).join(' · ') || 'Véhicule à préciser dans le certificat')} · ouvert le ${esc(dateOf(b.created))}. Les mêmes certificats que depuis un rendez-vous : à remplir, voir, puis envoyer au client.</p>
 <section class="card" id="photos"><h2>${ico('doc')} Papiers</h2>
 ${certRow(href, 'certificat', 'Certificat de pose — vitres teintées', cert, cert ? certState(cert) : 'teinte de chaque vitre, conformité, garanties')}
-${certRow(href, 'feux', 'Certificat de pose — feux teintés', certF, certF ? `non conforme, décharge${certF.ackAt ? ' acceptée' : ' à faire accepter'}` : 'feux teintés, décharge signée par le client')}</section>
+${certRow(href, 'feux', 'Certificat de pose — feux teintés', certF, certF ? `non conforme, décharge${certF.ackAt ? ' acceptée' : ' à faire accepter'}` : 'feux teintés, décharge signée par le client')}
+${certRow(href, 'phares', 'Certificat de garantie — phares + PPF', certP, certP ? pharesState(certP) : `rénovation des phares + film PPF, garanti ${HEADLIGHT_YEARS} ans`)}</section>
 <form class="card" method="post" action="${href}/supprimer"><h2>Supprimer ce certificat</h2><p class="dim">Fait par erreur : il disparaît de la fiche du client (rien n’est envoyé).</p><button class="danger small" data-confirm="Supprimer ce certificat ?">Supprimer</button></form>`;
   return page('Certificat sans rendez-vous', '/atelier/clients', body, url, { now });
 }
@@ -4775,6 +4784,9 @@ async function rdvTools(env, b, now) {
   const ci = jsonOf(b.checkin, null);
   const cert = jsonOf(b.cert, null);
   const certF = jsonOf(b.cert_feux, null);
+  const certP = jsonOf(b.cert_phares, null);
+  // a certificate the services did not call for: from « Autre certificat »
+  const others = [['certificat', 'vitres teintées', tinted(b) || cert], ['feux', 'feux teintés', lit(b) || certF], ['phares', 'phares + PPF (garantie)', renovated(b) || certP]].filter(([, , shown]) => !shown);
   const pays = jsonOf(b.payments, []);
   const google = (f) => (f.kind !== 'apres' ? '' : f.google_at ? `<span class="thumb__g">${ico('check')} Sur Google</span>` : `<form method="post" action="${href}/photo/${f.id}/google" class="inline thumb__gf"><button class="small thumb__gb" data-confirm="Publier cette photo sur votre fiche Google ?">${ico('pin')} Google</button></form>`);
   const thumbs = (kind) => files.filter((f) => f.kind === kind).map((f) => `<figure class="thumb"><a href="${href}/photo/${f.id}" target="_blank" rel="noopener"><img src="${href}/photo/${f.id}" alt="" loading="lazy"></a>${google(f)}<form method="post" action="${href}/photo/${f.id}/supprimer" class="inline"><button class="ghost small" aria-label="Supprimer la photo">${ico('trash')}</button></form></figure>`).join('');
@@ -4788,8 +4800,10 @@ async function rdvTools(env, b, now) {
   }${pays.length ? `<p class="dim" style="margin:12px 0 4px">Encaissé :</p><ul class="paylist">${pays.map((p) => `<li><span>${eur(p.amount)} ${esc((HOW[p.how] || (String(p.ref).startsWith('cs_') ? HOW.stripe : '')).toLowerCase())} le ${esc(dateOf(p.at))}</span>${['tpe', 'especes', 'virement', 'cheque'].includes(p.how) ? `<form method="post" action="${href}/encaissement-retirer" class="inline"><input type="hidden" name="ref" value="${esc(p.ref)}"><button class="ghost small paylist__x" data-confirm="Retirer cet encaissement de ${esc(eur(p.amount))} (${esc(HOW[p.how].toLowerCase())}) ? Seulement s’il a été noté par erreur ou compté deux fois." aria-label="Retirer cet encaissement">${ico('trash')}</button></form>` : ''}</li>`).join('')}</ul>` : ''}</section>
 <section class="card" id="photos"><h2>${ico('camera')} Papiers et photos</h2>
 <div class="docs"><div><b>État des lieux</b><small>${ci ? `fait le ${esc(dateOf(ci.at))}${ci.checks?.length ? ` · ${ci.checks.length} point${ci.checks.length > 1 ? 's' : ''} noté${ci.checks.length > 1 ? 's' : ''}` : ' · rien à signaler'}` : 'à faire à l’arrivée du véhicule'}</small></div><div class="btns"><a class="btn ${ci ? 'ghost ' : ''}small" href="${href}/etat">${ci ? 'Refaire' : 'Faire l’état des lieux'}</a>${ci ? `<a class="btn ghost small" href="${href}/etat.pdf" target="_blank">PDF</a>${b.email ? `<form method="post" action="${href}/envoyer" class="inline"><input type="hidden" name="doc" value="etat"><button class="ghost small">${ico('send')} Au client</button></form>` : ''}` : ''}</div></div>
-${tinted(b) ? certRow(href, 'certificat', 'Certificat de pose — vitres teintées', cert, cert ? (conformity(cert).ok ? 'conforme' : 'non conforme, décharge') : 'à remplir en fin de prestation : teinte de chaque vitre, conformité') : ''}
-${lit(b) ? certRow(href, 'feux', 'Certificat de pose — feux teintés', certF, certF ? `non conforme, décharge${certF.ackAt ? ' acceptée' : ' à faire accepter'}` : 'à remplir : feux teintés, décharge signée par le client') : ''}
+${tinted(b) || cert ? certRow(href, 'certificat', 'Certificat de pose — vitres teintées', cert, cert ? (conformity(cert).ok ? 'conforme' : 'non conforme, décharge') : 'à remplir en fin de prestation : teinte de chaque vitre, conformité') : ''}
+${lit(b) || certF ? certRow(href, 'feux', 'Certificat de pose — feux teintés', certF, certF ? `non conforme, décharge${certF.ackAt ? ' acceptée' : ' à faire accepter'}` : 'à remplir : feux teintés, décharge signée par le client') : ''}
+${renovated(b) || certP ? certRow(href, 'phares', 'Certificat de garantie — phares + PPF', certP, certP ? pharesState(certP) : `à remplir : film PPF garanti ${HEADLIGHT_YEARS} ans, rénovation, entretien`) : ''}
+${others.length ? `<p class="dim" style="margin:6px 0 10px">Autre certificat : ${others.map(([d, l]) => `<a href="${href}/${d}">${esc(l)}</a>`).join(' · ')}</p>` : ''}
 <h3>Avant <small class="dim">${files.filter((f) => f.kind === 'avant').length}</small></h3><div class="thumbs">${thumbs('avant') || '<p class="dim">Pas encore de photo.</p>'}</div>
 ${(b.stage === 'pret' || b.stage === 'rendu') && !files.some((f) => f.kind === 'apres') ? `<p class="msg msg--warn" style="margin:12px 0 0">${ico('camera')} La voiture est prête : prenez une belle photo (de trois quarts, en pleine lumière, voiture propre). Elle part ensuite sur votre fiche Google d’un geste, avec le bouton « Google » sous la photo.</p>` : ''}
 <h3>Après <small class="dim">${files.filter((f) => f.kind === 'apres').length}</small></h3><div class="thumbs">${thumbs('apres') || '<p class="dim">Pas encore de photo.</p>'}</div>
@@ -5237,10 +5251,11 @@ async function rdvDay(req, env, url, session, what, now) {
     if (!b.stage) await db(env, 'booking/stage', { session, stage: 'arrive', now });
     return back(href, { ok: `État des lieux enregistré${n ? ` avec ${n} photo${n > 1 ? 's' : ''}` : ''} : le bon de dépôt est prêt (PDF).` });
   }
-  if ((what === 'certificat' || what === 'feux') && !POST) return what === 'feux' ? lightsPage(env, url, b, now) : certPage(env, url, b, now);
-  if ((what === 'certificat' || what === 'feux') && POST) {
+  if (CERT_COL[what] && !POST) return what === 'feux' ? lightsPage(env, url, b, now) : what === 'phares' ? pharesPage(env, url, b, now) : certPage(env, url, b, now);
+  if (CERT_COL[what] && POST) {
     const feux = what === 'feux';
-    const old = jsonOf(feux ? b.cert_feux : b.cert, {}) || {};
+    const phares = what === 'phares';
+    const old = jsonOf(b[CERT_COL[what]], {}) || {};
     // the client and the car, as checked on the form (filled from the appointment)
     const mail = g('c_email');
     // (with the card as it was: what was only copied from it follows the card later, see certClient)
@@ -5260,6 +5275,14 @@ async function rdvDay(req, env, url, session, what, now) {
       if (!Object.values(places).some(Boolean)) return back(`${href}/feux`, { err: 'Indiquez au moins une paire de feux teintés.' });
       cert = { ...base, places, film: Object.hasOwn(LIGHT_FILMS, g('film')) ? g('film') : 'covering', ackAt, clientSign };
       waiver = true;
+    } else if (phares) {
+      // the headlights under a clear PPF: which optics, renovated first or not, the film (kept for the next)
+      const places = Object.fromEntries(HEADLIGHT_PLACES.map(([k]) => [k, !!f.get(`p_${k}`)]));
+      if (!Object.values(places).some(Boolean)) return back(`${href}/phares`, { err: 'Cochez au moins un phare.' });
+      const ref = g('ref').slice(0, 120);
+      if (ref) await db(env, 'setting/set', { key: 'ppfRef', value: ref });
+      cert = { ...base, places, renov: !!f.get('renov'), ref };
+      waiver = false;
     } else {
       // a group (« Vitres avant ») gives both sides; a window alone (v_…) as before
       const shades = {};
@@ -5273,17 +5296,17 @@ async function rdvDay(req, env, url, session, what, now) {
       waiver = !conformity(cert).ok;
     }
     if (/^data:image\/png;base64,/.test(g('image'))) await db(env, 'setting/set', { key: 'signature', value: g('image').slice(0, 250000) });
-    await db(env, 'booking/cert', { session, kind: feux ? 'feux' : '', cert });
+    await db(env, 'booking/cert', { session, kind: feux ? 'feux' : phares ? 'phares' : '', cert });
     const page = `${href}/${what}`;
     if (waiver && !ackAt) return back(page, { err: `Enregistré, mais ${feux ? 'les feux teintés ne sont pas conformes' : 'l’avant n’est pas conforme'} : faites lire la décharge au client et cochez « Le client a lu et accepte la décharge ».` });
-    if (f.get('envoyer')) return sendDoc(env, href, session, feux ? 'feux' : 'certificat', now);
+    if (f.get('envoyer')) return sendDoc(env, href, session, what, now);
     if (g('suite') === 'voir') return redirect(`${page}/apercu`);
-    return back(href, { ok: `Certificat de pose${feux ? ' des feux teintés' : ''} enregistré : aperçu et envoi depuis ${b.paper ? '« Papiers », ci-dessous' : '« Papiers et photos »'}.` });
+    return back(href, { ok: `${phares ? 'Certificat de garantie des phares' : `Certificat de pose${feux ? ' des feux teintés' : ''}`} enregistré : aperçu et envoi depuis ${b.paper ? '« Papiers », ci-dessous' : '« Papiers et photos »'}.` });
   }
-  if ((what === 'certificat/apercu' || what === 'feux/apercu') && !POST) return docPreview(env, url, b, what.startsWith('feux') ? 'feux' : 'certificat', now);
-  if ((what === 'certificat/email' || what === 'feux/email') && !POST) return docMailPreview(env, b, what.startsWith('feux') ? 'feux' : 'certificat');
-  if (what === 'envoyer' && POST) return sendDoc(env, href, session, ['etat', 'feux'].includes(g('doc')) ? g('doc') : 'certificat', now);
-  if (what === 'etat.pdf' || what === 'certificat.pdf' || what === 'feux.pdf') {
+  if (/^(certificat|feux|phares)\/apercu$/.test(what) && !POST) return docPreview(env, url, b, what.split('/')[0], now);
+  if (/^(certificat|feux|phares)\/email$/.test(what) && !POST) return docMailPreview(env, b, what.split('/')[0]);
+  if (what === 'envoyer' && POST) return sendDoc(env, href, session, ['etat', 'feux', 'phares'].includes(g('doc')) ? g('doc') : 'certificat', now);
+  if (/^(etat|certificat|feux|phares)\.pdf$/.test(what)) {
     const doc = what.replace('.pdf', '');
     const bytes = await rdvPdf(env, session, doc);
     if (!bytes) return back(href, { err: doc === 'etat' ? 'Faites d’abord l’état des lieux.' : 'Remplissez d’abord le certificat.' });
@@ -5293,7 +5316,7 @@ async function rdvDay(req, env, url, session, what, now) {
 }
 
 /** the names of the papers of an appointment (their files) */
-const DOC_NAMES = { etat: 'Bon de dépôt', certificat: 'Certificat de pose', feux: 'Certificat de pose feux teintés', facture: 'Facture' };
+const DOC_NAMES = { etat: 'Bon de dépôt', certificat: 'Certificat de pose', feux: 'Certificat de pose feux teintés', phares: 'Certificat de garantie phares', facture: 'Facture' };
 
 /** the PDF of an appointment's check-in or certificate (null when not filled in yet) */
 async function rdvPdf(env, session, doc) {
@@ -5310,10 +5333,10 @@ async function rdvPdf(env, session, doc) {
     }
     return depositPdf({ ...b, plate: ci.plate || b.plate }, ci, photos, { logo });
   }
-  const cert = jsonOf(doc === 'feux' ? b?.cert_feux : b?.cert, null);
+  const cert = jsonOf(b?.[CERT_COL[doc]], null);
   if (!cert) return null;
   const sign = (await db(env, 'setting/get', { key: 'signature' })).value || '';
-  return (doc === 'feux' ? lightsCertificatePdf : certificatePdf)(b, cert, { logo, sign });
+  return ({ feux: lightsCertificatePdf, phares: headlightsCertificatePdf }[doc] || certificatePdf)(b, cert, { logo, sign });
 }
 
 /** the e-mail of a paper (its words, its file): the same for the preview and the sending */
@@ -5332,7 +5355,7 @@ function docMail(b, doc, bytes) {
       },
     };
   }
-  const cert = doc === 'etat' ? null : jsonOf(doc === 'feux' ? b.cert_feux : b.cert, null);
+  const cert = doc === 'etat' ? null : jsonOf(b[CERT_COL[doc]], null);
   const v = cert ? withCert(b, cert) : b;
   const first = v.first !== b.first ? String(v.first || '').split(/\s+/)[0] : b.first;
   const waiver = doc === 'certificat' && cert && !conformity(cert).ok;
@@ -5340,13 +5363,14 @@ function docMail(b, doc, bytes) {
     etat: 'voici le bon de dépôt de votre véhicule, avec l’état constaté à son arrivée à l’atelier.',
     certificat: `voici le certificat de pose de vos vitres teintées : la teinte de chaque vitre, la fiche technique du film posé (${tintFilm.brand} ${tintFilm.product})${waiver ? ', la décharge de responsabilité pour l’avant' : ''} et vos garanties à vie. Gardez-le avec les papiers du véhicule.`,
     feux: 'voici le certificat de pose de vos feux teintés, avec le rappel de la réglementation et la décharge de responsabilité. Gardez-le avec les papiers du véhicule.',
+    phares: `voici le certificat de garantie de vos phares : ${cert?.renov === false ? 'le film de protection posé' : 'leur rénovation et le film de protection posé'}, garanti ${HEADLIGHT_YEARS} ans (jusqu’au ${dayLabel(warrantyEnd(cert), { day: 'numeric', month: 'long', year: 'numeric' })}), avec les conseils d’entretien. Gardez-le avec les papiers du véhicule.`,
   }[doc];
   return {
     to: v.email || b.email,
     mail: {
       c: { firstName: first, email: v.email || b.email },
       vehicle: v.vehicle,
-      title: { etat: 'Votre bon de dépôt', certificat: 'Votre certificat de pose', feux: 'Votre certificat de pose — feux teintés' }[doc],
+      title: { etat: 'Votre bon de dépôt', certificat: 'Votre certificat de pose', feux: 'Votre certificat de pose — feux teintés', phares: 'Votre certificat de garantie — phares' }[doc],
       text,
       files: [{ filename: `${DOC_NAMES[doc]} ${B.name}.pdf`, content: bytes ? b64(bytes) : '' }],
     },
@@ -5368,13 +5392,18 @@ async function sendDoc(env, href, session, doc, now) {
 /** before it leaves: the certificate as the client gets it (the PDF, the e-mail), then « Envoyer » */
 async function docPreview(env, url, b, doc, now) {
   const href = bookingHref(b.session);
-  const cert = jsonOf(doc === 'feux' ? b.cert_feux : b.cert, null);
+  const cert = jsonOf(b[CERT_COL[doc]], null);
   if (!cert) return back(`${href}/${doc}`, { err: 'Remplissez d’abord le certificat.' });
   const { to, mail } = docMail(b, doc, null);
-  const conf = doc === 'feux' ? { ok: false } : conformity(cert);
+  const conf = doc === 'feux' ? { ok: false } : doc === 'phares' ? { ok: true } : conformity(cert);
+  const long = (d) => dayLabel(d, { day: 'numeric', month: 'long', year: 'numeric' });
   const pdf = `${href}/${doc}.pdf`;
   const body = `<a class="crumb" href="${href}">${ico('back')} ${esc(name(b))}</a>
-<h1>Aperçu du <em>certificat</em></h1><p class="lead">${doc === 'feux' ? 'Feux teintés · posés' : 'Vitres teintées · posées'} le ${esc(dayLabel(poseDay(cert), { day: 'numeric', month: 'long', year: 'numeric' }))} · ${conf.ok ? '<b class="okc">conforme</b>' : '<b class="badc">non conforme</b>, décharge incluse'}${cert.ackAt ? ' (acceptée par le client)' : ''}. Vérifiez le PDF : c’est exactement ce que recevra le client.</p>
+<h1>Aperçu du <em>certificat</em></h1><p class="lead">${
+    doc === 'phares'
+      ? `Phares + film PPF · posé le ${esc(long(poseDay(cert)))} · <b class="okc">film garanti ${HEADLIGHT_YEARS} ans</b>, jusqu’au ${esc(long(warrantyEnd(cert)))}`
+      : `${doc === 'feux' ? 'Feux teintés · posés' : 'Vitres teintées · posées'} le ${esc(long(poseDay(cert)))} · ${conf.ok ? '<b class="okc">conforme</b>' : '<b class="badc">non conforme</b>, décharge incluse'}${cert.ackAt ? ' (acceptée par le client)' : ''}`
+  }. Vérifiez le PDF : c’est exactement ce que recevra le client.</p>
 <a class="btn pdfopen" href="${pdf}" target="_blank" rel="noopener">${ico('doc')} Voir le certificat (PDF)</a><p class="hint pdfopen__h">Il s’ouvre dans un nouvel onglet : revenez ici pour l’envoyer.</p>
 <div class="pdfview"><iframe src="${pdf}#view=FitH" title="Certificat de pose (PDF)" loading="lazy"></iframe></div>
 <div class="btns"><a class="btn ghost" href="${pdf}" target="_blank" rel="noopener">${ico('doc')} Ouvrir le PDF</a><a class="btn ghost" href="${href}/${doc}">Modifier</a></div>
@@ -5536,6 +5565,29 @@ ${signCard(sign)}
 ${certButtons}
 </form>`;
   return page('Certificat de pose — feux teintés', '/atelier/rdv', body, url, { now });
+}
+
+/** the certificate of warranty of headlights renovated under a clear PPF (11 December 2026): which
+ *  optics, renovated first or not, the film's make (kept for the next one); the film guaranteed
+ *  HEADLIGHT_YEARS years from the day of fitting (content/pricing.js headlightFilm) */
+async function pharesPage(env, url, b, now) {
+  const cert = jsonOf(b.cert_phares, {}) || {};
+  const [sign, ppf] = await Promise.all(['signature', 'ppfRef'].map((key) => db(env, 'setting/get', { key }).then((r) => r.value || '')));
+  const href = bookingHref(b.session);
+  const places = b.cert_phares ? cert.places || {} : { avant_g: true, avant_d: true };
+  const body = `<a class="crumb" href="${href}">${ico('back')} ${esc(name(b))}</a>
+<h1>Certificat de garantie — <em>phares + PPF</em></h1><p class="lead">La rénovation des phares protégée par un film PPF transparent : le film est garanti ${HEADLIGHT_YEARS} ans à compter de la date de pose. Tout est rempli d’après ${b.paper ? 'la fiche du client' : 'le rendez-vous'} : vérifiez, puis voyez le certificat avant de l’envoyer.</p>
+<form method="post" action="${href}/phares" class="cert">
+${whoCard(b, cert, now)}
+<section class="card"><h2>${ico('star')} Les phares</h2><div class="checks">${HEADLIGHT_PLACES.map(([k, label]) => `<label><input type="checkbox" name="p_${k}" value="1"${places[k] ? ' checked' : ''}> ${esc(label)}</label>`).join('')}</div>
+<div class="checks"><label><input type="checkbox" name="renov" value="1"${cert.renov === false ? '' : ' checked'}> Optiques rénovées avant la pose (ponçage, polissage)</label></div>
+<label for="p-ref">Film posé : marque et référence (facultatif)</label><input id="p-ref" name="ref" value="${esc(b.cert_phares ? cert.ref || '' : ppf)}" placeholder="ex. la marque et la gamme du film" autocomplete="off"><p class="hint">Imprimée sur le certificat, et reprise d’office au prochain.</p>
+<div class="confbox is-ok"><b>Film garanti ${HEADLIGHT_YEARS} ans</b><span>À compter de la date de pose, contre le jaunissement, les craquelures, les bulles, le décollement et la perte de transparence. Le certificat détaille ce qui est couvert, ce qui ne l’est pas, et l’entretien.</span></div>
+<label for="t-notes">Remarques (facultatif)</label><textarea id="t-notes" name="notes" data-noemoji style="min-height:60px">${esc(cert.notes || '')}</textarea></section>
+${signCard(sign)}
+${certButtons}
+</form>`;
+  return page('Certificat de garantie — phares', '/atelier/rdv', body, url, { now });
 }
 
 // ---------------------------------------------------------------- the search

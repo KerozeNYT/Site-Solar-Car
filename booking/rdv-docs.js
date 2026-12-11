@@ -6,7 +6,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { business as B } from '../content/site.js';
 import { bookingRules as R } from '../content/booking.js';
-import { tintFilm as F, tint, lights as LIGHTS } from '../content/pricing.js';
+import { tintFilm as F, tint, lights as LIGHTS, headlightFilm as HF } from '../content/pricing.js';
 import { glazing } from '../content/regulation.js';
 import { plain } from './devis.js';
 
@@ -344,6 +344,13 @@ export const LIGHT_PLACES = [
   ['avant', 'Feux avant (phares)'],
   ['arriere', 'Feux arrière'],
 ];
+/** the optics a renovation under a clear PPF covers (the certificate of warranty, 11 December 2026) */
+export const HEADLIGHT_PLACES = [
+  ['avant_g', 'Phare avant gauche'],
+  ['avant_d', 'Phare avant droit'],
+  ['arriere', 'Feux arrière (les deux)'],
+];
+export const HEADLIGHT_YEARS = HF.years;
 export const LIGHT_SHADES = Object.fromEntries(LIGHTS.shades.map((x) => [String(x.id), x.label]));
 export const LIGHT_FILMS = Object.fromEntries(LIGHTS.materials.map((m) => [m.id, m]));
 /** tinted lights are never compliant on the road: what the client is told and declares (signed) */
@@ -717,6 +724,76 @@ export async function lightsCertificatePdf(bk0, cert, opts = {}) {
   k.list('Entretien de vos feux teintés', LIGHTS_CARE);
   k.y -= 6;
   await k.sign('POSÉ PAR', [`${B.owner}, ${B.name}`, `${B.address.street}, ${B.address.postalCode} ${B.address.city} · ${B.phone}`, `Le ${dayFr(at)} · Réf. ${ref}`], opts.sign);
+  k.foot();
+  return k.doc.save();
+}
+
+/** the last day of the headlights' warranty: the day of fitting, HF.years later ('YYYY-MM-DD') */
+export function warrantyEnd(cert) {
+  const [y, m, d] = poseDay(cert).split('-').map(Number);
+  return new Date(Date.UTC(y + HF.years, m - 1, d, 12)).toISOString().slice(0, 10);
+}
+
+/**
+ * The certificate of warranty of headlights renovated then protected by a clear PPF (« Certificat
+ * de garantie », 11 December 2026): cert { at, posedOn, plate, year, vehicle, client, places
+ * { avant_g, avant_d, arriere: true | false }, renov (the optics renovated before the film), ref
+ * (the film's make and reference, free), notes }, opts { logo, sign }. The film is guaranteed
+ * HF.years years from the day of fitting (content/pricing.js headlightFilm).
+ */
+export async function headlightsCertificatePdf(bk0, cert, opts = {}) {
+  const bk = withCert(bk0, cert);
+  const k = await sheet(`Certificat de garantie phares — ${who(bk)}`);
+  k.logo = opts.logo ? await k.doc.embedPng(opts.logo).catch(() => null) : null;
+  const day = poseDay(cert);
+  const at = Date.parse(`${day}T12:00:00Z`);
+  const end = Date.parse(`${warrantyEnd(cert)}T12:00:00Z`);
+  const plate = String(cert.plate || bk.plate || '').toUpperCase();
+  const ref = `GP-${day.replace(/-/g, '')}${plate ? `-${plate.replace(/[^A-Z0-9]/g, '')}` : ''}`;
+  const renov = cert.renov !== false;
+  const what = renov ? 'Rénovation des phares + film PPF' : 'Film PPF sur les phares';
+  certTools(k, 'CERTIFICAT DE GARANTIE', `Phares + film PPF · Réf. ${ref}`);
+  k.newPage('CERTIFICAT DE GARANTIE', `Phares + film PPF · posé le ${dayFr(at)} · Réf. ${ref}`);
+  k.cards([
+    ['Client', client(bk)],
+    ['Véhicule', [[bk.vehicle || 'Véhicule', true], plate ? [`Immatriculation : ${plate}`] : null, cert.year ? [`Année : ${cert.year}`] : null].filter(Boolean)],
+  ]);
+  filmBox(k, HF.label, String(cert.ref || '').trim() || what, [HF.text, ...(renov ? [HF.renovation] : []), 'Découpé et posé à la forme exacte de chaque optique, sans démontage du phare.']);
+  k.kicker('Optiques traitées');
+  k.y -= 16;
+  const places = cert.places || {};
+  for (const [key, label] of HEADLIGHT_PLACES) {
+    const on = !!places[key];
+    k.text(label, k.M, k.y, { size: 10.5, f: on ? k.bold : k.font, color: on ? INK : DIM });
+    k.text(on ? (renov ? 'Rénové + film PPF' : 'Film PPF') : '—', k.W - k.M, k.y, { size: 10.5, f: k.bold, color: on ? OK : DIM, right: true });
+    k.y -= 9;
+    k.page.drawLine({ start: { x: k.M, y: k.y }, end: { x: k.W - k.M, y: k.y }, thickness: 0.5, color: RULE });
+    k.y -= 17;
+  }
+  k.y -= 6;
+  const gh = 84;
+  k.need(gh + 20);
+  k.box(k.M, k.y - gh, k.W - 2 * k.M, gh, { fill: GOLD_SOFT, line: GOLD_LINE, r: 14 });
+  k.text(`GARANTIE ${HF.years} ANS`, k.M + 18, k.y - 22, { size: 8, f: k.bold, color: GOLD, spacing: 1.6 });
+  k.text('Sur le film de protection', k.M + 18, k.y - 42, { size: 17, f: k.bold });
+  k.text(`Valable du ${dayFr(at)} au ${dayFr(end)} inclus.`, k.M + 18, k.y - 62, { size: 10, f: k.bold, color: TEXT });
+  k.y -= gh + 22;
+  k.list('Le film est garanti contre', HF.warranty.film, { color: GOLD });
+  k.list('Ce que la garantie ne couvre pas', HF.warranty.excluded, { color: hex('#a39b8d') });
+  k.need(60);
+  k.kicker('Conditions');
+  k.y -= 15;
+  k.para(HF.warranty.terms, k.M, k.W - 2 * k.M, { size: 9.2 });
+  k.y -= 12;
+  if (String(cert.notes || '').trim()) {
+    k.need(40);
+    k.kicker('Remarques');
+    k.y -= 14;
+    k.para(cert.notes, k.M, k.W - 2 * k.M, { size: 9.2 });
+    k.y -= 10;
+  }
+  k.list('Entretien de vos phares', HF.care, { whole: 92 });
+  await k.sign('POSÉ ET CERTIFIÉ PAR', [`${B.owner}, ${B.name}`, `${B.address.street}, ${B.address.postalCode} ${B.address.city} · ${B.phone}`, `Le ${dayFr(at)} · Réf. ${ref}`], opts.sign);
   k.foot();
   return k.doc.save();
 }

@@ -129,6 +129,32 @@ export const headlights = {
   options: [{ id: 'ceramic', label: 'Traitement céramique', price: 30 }],
 };
 
+// The clear PPF laid on headlights after their renovation: its certificate of warranty, the film
+// guaranteed 10 years from the day of fitting (asked by SOLAR CAR 37, 11 December 2026). The words
+// below are those of the PDF given to the client (booking/rdv-docs.js headlightsCertificatePdf).
+export const headlightFilm = {
+  label: 'Film de protection PPF transparent',
+  text: 'Film de protection en polyuréthane (TPU), transparent et épais : il protège l’optique des UV, des gravillons et des rayures, et l’empêche de jaunir à nouveau.',
+  years: 10,
+  // what a renovation is, before the film
+  renovation: 'Rénovation de l’optique avant la pose : ponçage progressif, polissage, dégraissage. L’optique retrouve sa transparence, le film la garde.',
+  warranty: {
+    film: ['jaunissement du film', 'craquelures', 'bulles ou cloques', 'décollement ou délaminage', 'perte de transparence (film qui blanchit ou se voile)'],
+    excluded: [
+      'impacts, coupures ou arrachements (choc, gravillon qui perce le film, accident, vandalisme)',
+      'nettoyage avec un solvant, un produit abrasif ou un polish, ou au nettoyeur haute pression à moins de 30 cm des bords du film',
+      'humidité ou buée à l’intérieur du phare, réflecteur abîmé, optique fendue',
+      'démontage ou remplacement du phare, intervention d’un tiers sur le film',
+    ],
+    terms: 'Le film est garanti 10 ans à compter de la date de pose, pour le véhicule désigné sur ce certificat. En cas de défaut couvert, le film est remplacé gratuitement à l’atelier, sur présentation de ce certificat. Cette garantie s’ajoute aux garanties légales.',
+  },
+  care: [
+    'Pas de lavage ni de nettoyeur haute pression sur les phares pendant 7 jours, le temps que le film sèche.',
+    'Un léger voile ou de petites bulles d’eau peuvent rester quelques jours : c’est normal, ils disparaissent en séchant.',
+    'Ensuite : eau savonneuse et chiffon microfibre ; haute pression toujours à plus de 30 cm des bords du film ; jamais de solvant, de produit abrasif ni de polish sur le film.',
+  ],
+};
+
 // Starlight headliner: the exact price is set by a quote (the configurator sends the chosen
 // setup), inside a range given by SOLAR CAR 37 on 8 December 2026: 990 to 1 490 € depending on
 // the vehicle and the setup; utility vehicles on quote only (`quoteOnly`: ids of vehicleTypes).

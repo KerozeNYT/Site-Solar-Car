@@ -3004,3 +3004,62 @@ test('the certificate follows the client card (Max, 10 December 2026): the e-mai
   const pdf = Buffer.from(await (await go(`${href}/certificat.pdf`)).arrayBuffer());
   assert.equal(pdf.slice(0, 5).toString(), '%PDF-');
 });
+
+test('the certificate of warranty of renovated headlights under a PPF (11 December 2026): offered on an appointment with a headlights renovation, its form (the optics, renovated, the film kept for the next), the film guaranteed 10 years printed until when, sent with its PDF; from the client card too; « Autre certificat » for the others', async () => {
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Paul', 'Phares', 'paul.phares@example.com', '0698711921', 1, 1)");
+  const cid = sql("SELECT id FROM clients WHERE email = 'paul.phares@example.com'")[0].id;
+  sql("INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created, stage) VALUES ('cs_phares_paul_1', ?, '2026-12-11', '09:00', 90, ?, 79, 'none', 0, 'Volvo XC90', 1, 'encours')", cid, JSON.stringify([{ label: 'Rénovation de phares', price: 79 }]));
+  const href = '/atelier/rdv/r/cs_phares_paul_1';
+  let rp = await (await go(href)).text();
+  assert.match(rp, /Certificat de garantie — phares \+ PPF<\/b><small>à remplir : film PPF garanti 10 ans/);
+  assert.match(rp, /Autre certificat : <a href="[^"]+\/certificat">vitres teintées<\/a> · <a href="[^"]+\/feux">feux teintés<\/a>/);
+  // the form: both front headlights, renovated, the day of the appointment
+  let fp = await (await go(`${href}/phares`)).text();
+  assert.match(fp, /name="p_avant_g" value="1" checked/);
+  assert.match(fp, /name="p_avant_d" value="1" checked/);
+  assert.doesNotMatch(fp, /name="p_arriere" value="1" checked/);
+  assert.match(fp, /name="renov" value="1" checked/);
+  assert.match(fp, /name="pose_le" type="date" value="2026-12-11"/);
+  assert.match(fp, /name="c_email" type="email" value="paul\.phares@example\.com"/);
+  const form = [['c_nom', 'Paul Phares'], ['c_tel', '0698711921'], ['c_email', 'paul.phares@example.com'], ['marque', 'Volvo'], ['modele', 'XC90'], ['annee', '2016'], ['plaque', 'pp-111-ph'], ['pose_le', '2026-12-11'], ['renov', '1'], ['ref', 'Film PPF Exemple 8 mil'], ['notes', '']];
+  let r = await go(`${href}/phares`, { method: 'POST', form: form.filter(([k]) => !k.startsWith('p_')) });
+  assert.match(where(r).searchParams.get('err'), /Cochez au moins un phare/);
+  r = await go(`${href}/phares`, { method: 'POST', form: [...form, ['p_avant_g', '1'], ['p_avant_d', '1']] });
+  assert.match(where(r).searchParams.get('ok'), /Certificat de garantie des phares enregistré/);
+  const c = JSON.parse(sql('SELECT cert_phares FROM bookings WHERE session = ?', 'cs_phares_paul_1')[0].cert_phares);
+  assert.deepEqual([c.places, c.renov, c.ref, c.posedOn, c.plate, c.vehicle], [{ avant_g: true, avant_d: true, arriere: false }, true, 'Film PPF Exemple 8 mil', '2026-12-11', 'PP-111-PH', 'Volvo XC90']);
+  assert.equal(sql("SELECT cert FROM bookings WHERE session = 'cs_phares_paul_1'")[0].cert, '');
+  rp = await (await go(href)).text();
+  assert.match(rp, /Certificat de garantie — phares \+ PPF<\/b><small>pose du 11 déc\. 2026 · film garanti 10 ans, jusqu’au 11 déc\. 2036/);
+  // the preview, the e-mail, the PDF
+  const pv = await (await go(`${href}/phares/apercu`)).text();
+  assert.match(pv, /Phares \+ film PPF · posé le 11 décembre 2026 · <b class="okc">film garanti 10 ans<\/b>, jusqu’au 11 décembre 2036/);
+  assert.match(pv, /<iframe src="[^"]+\/phares\.pdf/);
+  assert.match(pv, /name="doc" value="phares"[^]*?data-confirm="Envoyer le certificat à paul\.phares@example\.com \?"/);
+  assert.match(await (await go(`${href}/phares/email`)).text(), /Votre certificat de garantie — phares/);
+  const pdf = Buffer.from(await (await go(`${href}/phares.pdf`)).arrayBuffer());
+  assert.equal(pdf.slice(0, 5).toString(), '%PDF-');
+  mails.length = 0;
+  r = await go(`${href}/envoyer`, { method: 'POST', form: { doc: 'phares' } });
+  assert.match(where(r).searchParams.get('ok'), /Certificat envoyé à paul\.phares@example\.com/);
+  const m = mails.find((x) => x.to[0] === 'paul.phares@example.com');
+  assert.equal(m.attachments[0].filename, 'Certificat de garantie phares SOLAR CAR 37.pdf');
+  assert.match(m.html, /garanti 10 ans \(jusqu’au 11 décembre 2036\)/);
+  // from the client card, without an appointment: the film kept from the last one; listed with its tag
+  let card = await (await go(`/atelier/clients/${cid}`)).text();
+  assert.match(card, /name="doc" value="phares"[^>]*>[^]*?Garantie phares \+ PPF/);
+  assert.match(card, /<span class="tag tag--ok">phares · garantie 10 ans<\/span>/);
+  r = await go(`/atelier/clients/${cid}/certificat`, { method: 'POST', form: { doc: 'phares' } });
+  assert.match(where(r).pathname, /^\/atelier\/rdv\/r\/papier-\d+\/phares$/);
+  const paper = where(r).pathname.replace(/\/phares$/, '');
+  fp = await (await go(`${paper}/phares`)).text();
+  assert.match(fp, /name="ref" value="Film PPF Exemple 8 mil"/);
+  r = await go(`${paper}/phares`, { method: 'POST', form: [...form, ['p_avant_d', '1']].filter(([k]) => k !== 'renov') });
+  assert.equal(where(r).pathname, paper);
+  const pg = await (await go(paper)).text();
+  assert.match(pg, /Certificat de garantie — phares \+ PPF<\/b><small>pose du 11 déc\. 2026 · film garanti 10 ans/);
+  assert.equal(JSON.parse(sql('SELECT cert_phares FROM papers WHERE id = ?', Number(paper.split('-').pop()))[0].cert_phares).renov, false);
+  assert.equal(Buffer.from(await (await go(`${paper}/phares.pdf`)).arrayBuffer()).slice(0, 5).toString(), '%PDF-');
+  card = await (await go(`/atelier/clients/${cid}`)).text();
+  assert.match(card, /sans rendez-vous · pose du 11 déc\. 2026<\/span><\/a><span><span class="tag tag--ok">phares · garantie 10 ans<\/span>/);
+});

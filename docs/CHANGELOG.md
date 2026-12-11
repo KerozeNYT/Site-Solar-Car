@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 11 décembre 2026 — Certificat de garantie « Phares + PPF » : film garanti 10 ans
+
+- **Nouveau certificat** pour la rénovation de phares protégée par un film PPF transparent. Il est proposé dans « Papiers et photos » sur un RDV de rénovation de phares, et sur la fiche client (« Garantie phares + PPF ») pour une pose sans RDV.
+- **Formulaire** : client et véhicule (repris de la fiche), date de pose, optiques traitées (phares avant gauche et droit cochés d'office, feux arrière au choix), « Optiques rénovées avant la pose », marque et référence du film (facultatif, reprise d'office au certificat suivant), remarques.
+- **PDF « Certificat de garantie »** : le film posé, les optiques traitées, l'encadré « Garantie 10 ans — Sur le film de protection, valable du … au … inclus », ce que le film couvre (jaunissement, craquelures, bulles, décollement, perte de transparence), ce que la garantie ne couvre pas, les conditions (film remplacé gratuitement à l'atelier sur présentation du certificat), l'entretien, la signature de l'atelier. Référence GP-AAAAMMJJ-PLAQUE.
+- Même aperçu et même envoi que les autres certificats : e-mail « Votre certificat de garantie — phares » avec le PDF joint, rien ne part sans l'aperçu. Les textes de la garantie sont dans `content/pricing.js` (`headlightFilm`).
+- Sur la fiche d'un RDV, un lien discret « Autre certificat » permet de faire un certificat que les prestations du RDV ne prévoyaient pas (vitres, feux, phares).
+
 ## 10 décembre 2026 — Certificat de pose : l'e-mail suit la fiche du client, et la date de pose au choix
 
 - **Bug corrigé (Max Roucheau)** : le certificat gardait l'adresse e-mail (et le téléphone) tapés au premier enregistrement ; changer l'e-mail sur la fiche du client ne changeait pas l'envoi. Désormais le certificat suit la fiche : l'adresse, le téléphone et le nom repris de la fiche sont ceux de la fiche **actuelle** (formulaire, PDF, aperçu, envoi). Une adresse tapée exprès sur le certificat, différente de la fiche, reste celle du certificat. Les certificats déjà faits suivent la fiche pour l'e-mail et le téléphone (leur nom ne change pas).
