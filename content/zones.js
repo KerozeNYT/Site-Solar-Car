@@ -1,4 +1,5 @@
 import data from './zones-data.js';
+import MORE from './zones-more.js';
 export { default as zonesRivers } from './zones-rivers.js';
 export { default as zonesBase } from './zones-base.js';
 
@@ -9,7 +10,13 @@ export { default as zonesBase } from './zones-base.js';
  * linked from /zones-intervention/, the footer and the window tint page — visible pages.
  *
  * To add a town: add it to TOWNS in scripts/map/towns.py, rerun it, then add it below: to PAGES
- * with its own words (a page), or to LISTED (a line on /zones-intervention/).
+ * with its own words (a page), or to LISTED (a line on /zones-intervention/). The fifty pages
+ * added in December 2026 are in content/zones-more.js (same shape, same rule).
+ *
+ * How many pages: a town gets a page when people there may look for « vitres teintées » with its
+ * name, and when the page has something of its own to say (the trip, the place). A village goes
+ * to LISTED. Dozens of near-empty village pages would be doorway pages: Google demotes the whole
+ * site for them.
  *
  * Every page has its own lead, its own account of the trip and its own questions: pages that
  * differ by the town's name only are doorway pages for Google (and useless to a visitor). The
@@ -30,7 +37,7 @@ export const zonesPage = {
   seo: {
     title: 'Zones d’intervention autour de Tours | SOLAR CAR 37, Vouvray',
     description:
-      'Tours, Blois, Amboise, Joué-lès-Tours, Montlouis, Château-Renault… : distance, temps de trajet et itinéraire jusqu’à l’atelier SOLAR CAR 37 de Vouvray.',
+      'Tours, Amboise, Blois, Vendôme, Chinon, Saumur, Le Mans… : distance, temps de trajet et itinéraire depuis 79 communes jusqu’à l’atelier SOLAR CAR 37, à Vouvray.',
   },
   h1: 'Nos zones d’intervention',
   intro:
@@ -382,7 +389,7 @@ const PAGES = [
     title: 'Vitres teintées Blois : à {time} par l’A10 | SOLAR CAR 37',
     h1: 'Vitres teintées Blois : l’atelier est à {time} par l’A10',
     lead: 'L’atelier SOLAR CAR 37 n’est pas à Blois : il est à Vouvray, près de Tours, à {km} km, environ {time} sans bouchons, l’essentiel par l’A10. Si vous faites la route, c’est pour un film nano-céramique garanti à vie, des prix affichés avant de partir et un créneau réservé en ligne, rien que pour votre voiture.',
-    intro: 'Depuis le centre de Blois, l’avenue de Vendôme mène à l’A10, direction Tours, que l’on suit sur une bonne partie du trajet. On arrive ensuite à Vouvray par le nord : la route de Monnaie descend jusqu’à la zone d’activités de l’Étang Vignon.',
+    intro: 'Depuis le quai Saint-Jean, l’avenue de Verdun, l’avenue des Déportés et le boulevard des Cités-Unies mènent à l’A10, direction Tours, que l’on suit sur une cinquantaine de kilomètres. On la quitte au nord de Tours, avant la Loire : la route de Vernou et la route de Villesetier traversent le plateau jusqu’à la route de Monnaie, qui descend vers la zone d’activités de l’Étang Vignon.',
     about: {
       title: 'Une demi-journée pour des vitres teintées',
       text: [
@@ -434,8 +441,11 @@ const PAGES = [
 ];
 
 // listed (distance, time, direction) on /zones-intervention/, without a page of their own
-const LISTED = ['Chançay', 'Chanceaux-sur-Choisille', 'Reugny', 'Noizay', 'Larçay', 'Azay-sur-Cher', 'Mettray', 'Pocé-sur-Cisse', 'Limeray'];
+const LISTED = [
+  'Lussault-sur-Loire', 'Rouziers-de-Touraine', 'Saint-Genouph', 'Charentilly', 'Saint-Roch', 'Villandry', 'Pernay', 'Chenonceaux', 'Druye',
+  'Saint-Georges-sur-Cher', 'Ligueil', 'Contres', 'Richelieu', 'Saint-Aignan', 'Mer', 'Loudun',
+];
 
-export const zones = PAGES.filter((p) => data[p.town]).map((p) => ({ ...p, slug: `vitres-teintees-${p.slug}`, ...data[p.town] }));
+export const zones = [...PAGES, ...MORE].filter((p) => data[p.town]).map((p) => ({ ...p, slug: `vitres-teintees-${p.slug}`, ...data[p.town] }));
 export const zonesListed = LISTED.filter((town) => data[town]).map((town) => ({ town, ...data[town] }));
 export const zonesDefaults = DEFAULTS;

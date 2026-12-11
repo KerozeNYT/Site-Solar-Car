@@ -123,8 +123,12 @@ export const business = {
   // visitor's actions to the booking server (`endpoint`), read on its /stats page.
   // `cloudflareToken`: Cloudflare Web Analytics (cookieless; real page speed, countries), added to
   // the production build only, and allowed by the Content-Security-Policy; the site token of
-  // www.solarcar37.fr (the one Cloudflare's automatic setup put in its own script). Cloudflare's
-  // automatic injection must stay off: the build adds the script itself (docs/STATISTIQUES.md).
+  // www.solarcar37.fr (the one Cloudflare's automatic setup puts in its own script).
+  // Keep it while Cloudflare's network knows this token: without our script in the page,
+  // Cloudflare injects its own (seen on 10 December 2026) and the Content-Security-Policy, which
+  // no longer allows it, blocks it with an error in the browser's console. As of that day the
+  // token records nothing (no measure for www.solarcar37.fr since 17 November): the repair is in
+  // the Cloudflare dashboard, docs/STATISTIQUES.md.
   stats: {
     endpoint: 'https://solarcar37-reservation.contact-solarcar37.workers.dev/api/stats',
     cloudflareToken: '4a0b5421049446689e639957a1658ebd',

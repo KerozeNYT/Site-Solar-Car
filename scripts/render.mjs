@@ -93,6 +93,8 @@ export async function renderSite(out, assets) {
     ['404.html', T.notFoundPage(ctx)],
     ['design/style-tile/index.html', styleTile.styleTilePage(ctx)],
     ['design/visite-3d/index.html', T.tourDemoPage(ctx)],
+    // a service page « en chapitres », to look at before it replaces anything (noindex)
+    ...Object.entries(T.CHAPTER_PLANS).map(([slug, plan]) => [`${plan.path.slice(1)}index.html`, T.servicePage(ctx, site.services.find((x) => x.slug === slug), { chapters: plan })]),
     ...site.services.map((s) => [`${s.slug}/index.html`, T.servicePage(ctx, s)]),
     ['atelier-vouvray/index.html', T.atelierPage(ctx)],
     ['guides/index.html', T.guidesIndexPage(ctx)],

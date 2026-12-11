@@ -7,6 +7,7 @@ import { filmTravel } from '../../content/film.js';
 import { films as coveringFilms, ranges as filmRanges } from '../../content/films/index.js';
 import { siteThemes } from '../../content/themes.js';
 import { giftCard, premium, offerEuros } from '../../content/offers.js';
+import { chaptersCss, chaptersJs } from './chapters-assets.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
@@ -131,7 +132,7 @@ function localBusiness(ctx, brief = false) {
     areaServed: [
       { '@type': 'AdministrativeArea', name: `${b.department} (${b.departmentCode})` },
       ...(b.address?.city ? [{ '@type': 'City', name: b.address.city }] : []),
-      ...[...new Set([...(b.nearby || []), ...(ctx.zones || []).filter((z) => z.minutes <= 60).sort((a, c) => a.roadKm - c.roadKm).map((z) => z.town)])].map((n) => ({ '@type': 'City', name: n })),
+      ...[...new Set([...(b.nearby || []), ...mainTowns(ctx, 60, 30).map((z) => z.town)])].map((n) => ({ '@type': 'City', name: n })),
     ],
     knowsAbout: ctx.services.map((s) => s.name),
     ...(brief
@@ -700,6 +701,42 @@ ${actionBar(ctx)}
 `;
 }
 
+/**
+ * What reassures at the moment of paying (the booking page): a panel in the site's own manner
+ * (a small drawn card with its padlock, the sentence about Stripe, the card schemes every French
+ * Stripe account takes: CB, Visa, Mastercard, then three facts of the booking: an encrypted
+ * connection, Stripe's receipt by e-mail, the appointment confirmed at once). Its own layout and wording on purpose: not the dashed
+ * « Paiement 100 % sécurisé » frame seen elsewhere. Another scheme (American Express…) is added
+ * here only once the workshop's Stripe account is known to accept it. Visa's wordmark: Simple
+ * Icons (CC0); CB and Mastercard drawn here.
+ */
+const CARD_MARKS = [
+  {
+    name: 'CB (Cartes Bancaires)',
+    svg: `<defs><linearGradient id="pay-cb" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2f9e58"/><stop offset="0.45" stop-color="#2f86b5"/><stop offset="1" stop-color="#1a2a6c"/></linearGradient></defs><rect width="48" height="32" rx="5" fill="url(#pay-cb)"/><path fill="#fff" d="M23 8h-8a8 8 0 0 0 0 16h8v-6.7h-7.8v-2.6H23zM25 8h12.4a3.6 3.6 0 0 1 0 7.2H25zM25 16.8h12.4a3.6 3.6 0 0 1 0 7.2H25z"/>`,
+  },
+  {
+    name: 'Visa',
+    svg: `<rect width="48" height="32" rx="5" fill="#fff"/><svg x="6" y="-2" width="36" height="36" viewBox="0 0 24 24"><path fill="#1434cb" d="M9.112 8.262L5.97 15.758H3.92L2.374 9.775c-.094-.368-.175-.503-.461-.658C1.447 8.864.677 8.627 0 8.479l.046-.217h3.3a.904.904 0 01.894.764l.817 4.338 2.018-5.102zm8.033 5.049c.008-1.979-2.736-2.088-2.717-2.972.006-.269.262-.555.822-.628a3.66 3.66 0 011.913.336l.34-1.59a5.207 5.207 0 00-1.814-.333c-1.917 0-3.266 1.02-3.278 2.479-.012 1.079.963 1.68 1.698 2.04.756.367 1.01.603 1.006.931-.005.504-.602.725-1.16.734-.975.015-1.54-.263-1.992-.473l-.351 1.642c.453.208 1.289.39 2.156.398 2.037 0 3.37-1.006 3.377-2.564m5.061 2.447H24l-1.565-7.496h-1.656a.883.883 0 00-.826.55l-2.909 6.946h2.036l.405-1.12h2.488zm-2.163-2.656l1.02-2.815.588 2.815zm-8.16-4.84l-1.603 7.496H8.34l1.605-7.496z"/></svg>`,
+  },
+  {
+    name: 'Mastercard',
+    svg: `<rect width="48" height="32" rx="5" fill="#fff"/><circle cx="18.5" cy="16" r="9" fill="#eb001b"/><circle cx="29.5" cy="16" r="9" fill="#f79e1b"/><path fill="#ff5f00" d="M24 8.876a9 9 0 0 1 0 14.248 9 9 0 0 1 0-14.248z"/>`,
+  },
+];
+const paySafe = () =>
+  `<div class="paysafe">
+            <div class="paysafe__head">
+              <svg class="paysafe__art" viewBox="0 0 92 64" width="92" height="64" aria-hidden="true"><defs><linearGradient id="pay-card" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c2820"/><stop offset="0.55" stop-color="#121210"/><stop offset="1" stop-color="#30291b"/></linearGradient><linearGradient id="pay-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8eab9"/><stop offset="0.5" stop-color="#d4a94f"/><stop offset="1" stop-color="#f2da96"/></linearGradient></defs><g transform="rotate(-7 40 32)"><rect x="4" y="8" width="72" height="46" rx="7" fill="url(#pay-card)" stroke="url(#pay-gold)" stroke-width="1.2"/><rect x="12" y="19" width="13" height="10" rx="2.2" fill="url(#pay-gold)"/><path d="M12 24h13M18.5 19v10" stroke="#7d5f22" stroke-width="0.7" opacity="0.75"/><path d="M31 20.5a6 6 0 0 1 0 7M34.2 18.5a9.5 9.5 0 0 1 0 11" fill="none" stroke="#e9cd82" stroke-width="1.1" stroke-linecap="round" opacity="0.85"/><g fill="#d6cdb9" opacity="0.8"><circle cx="13.5" cy="38.5" r="1.15"/><circle cx="17" cy="38.5" r="1.15"/><circle cx="20.5" cy="38.5" r="1.15"/><circle cx="24" cy="38.5" r="1.15"/><circle cx="30.5" cy="38.5" r="1.15"/><circle cx="34" cy="38.5" r="1.15"/><circle cx="37.5" cy="38.5" r="1.15"/><circle cx="41" cy="38.5" r="1.15"/></g><rect x="12" y="44.5" width="24" height="2.2" rx="1.1" fill="#9a927f" opacity="0.55"/></g><circle cx="70" cy="45" r="14.5" fill="#0d0e11" stroke="url(#pay-gold)" stroke-width="1.4"/><g transform="translate(62.4 37.2) scale(0.635)"><path fill="url(#pay-gold)" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></g></svg>
+              <p class="paysafe__text"><b>Paiement <em class="title-em">sécurisé</em></b><span>Traité par Stripe : aucune donnée bancaire ne passe par ce site.</span></p>
+            </div>
+            <div class="paysafe__row">
+              <ul class="paysafe__cards" aria-label="Cartes bancaires acceptées">${CARD_MARKS.map((c) => `<li><svg viewBox="0 0 48 32" width="48" height="32" role="img" aria-label="${esc(c.name)}">${c.svg}</svg></li>`).join('')}</ul>
+              <p class="paysafe__also">Apple Pay · Google Pay</p>
+            </div>
+            <ul class="paysafe__points"><li>Connexion chiffrée</li><li>Reçu par e-mail</li><li>Rendez-vous confirmé aussitôt</li></ul>
+          </div>`;
+
 /** the gift card, in a line under a service, a car model or a town (internal links to /carte-cadeau/,
  *  which otherwise only the home page and the menu point to) */
 const giftLine = (what) =>
@@ -1058,6 +1095,84 @@ function richSections(ctx, s) {
     .join('\n');
 }
 
+// ------------------------------------------------------------------------- a service page in chapters (trial)
+/**
+ * The same service page, « en chapitres » (a trial at a hidden address, noindex): a table of
+ * contents that follows the reading, the long sections folded (everything stays in the HTML),
+ * real photos between two chapters. `chapters`: [{ label, at }] (`at` = the id the chapter starts
+ * at); `bands`: { <section id>: [photo ids] } = the photos shown after that section.
+ */
+export const CHAPTER_PLANS = {
+  'vitres-teintees': {
+    path: '/design/vitres-teintees-chapitres/',
+    chapters: [
+      { label: 'Prix', at: 'simulateur' },
+      { label: 'Le film', at: 'notre-film-nano-ceramique' },
+      { label: 'Teintes', at: 'teintes' },
+      { label: 'La loi', at: 'loi-vitres-teintees' },
+      { label: 'Bénéfices', at: 'avantages-film-solaire' },
+      { label: 'La pose', at: 'pose-vitres-teintees' },
+      { label: 'Réalisations', at: 'works-vitres-teintees' },
+      { label: 'Questions', at: 'faq-title' },
+    ],
+    bands: {
+      'grille-tarifs': ['porsche-cayenne-coupe-vitres-teintees-34', 'porsche-cayenne-coupe-vitres-teintees'],
+      teintes: ['audi-a7-sportback-vitres-teintees', 'audi-a7-sportback-vitres-teintees-profil'],
+      'avantages-film-solaire': ['mercedes-c63-break-vitres-teintees', 'mercedes-a45-vitres-teintees'],
+    },
+  },
+};
+
+const chapterNav = (plan) =>
+  `<nav class="chapnav" aria-label="Sommaire de la page" data-chapnav><ol>${plan.chapters.map((c) => `<li><a href="#${esc(c.at)}" data-scroll>${esc(c.label)}</a></li>`).join('')}</ol><span class="chapnav__bar" aria-hidden="true"></span></nav>`;
+
+/** real photos of the jobs between two chapters, each job named under them with its page */
+function chapterBand(ctx, ids) {
+  const shots = ids.map((id) => jobOf(ctx, id)).filter(Boolean);
+  if (!shots.length) return '';
+  const jobs = [...new Map(shots.map((x) => [x.job.id, x.job])).values()];
+  return `<figure class="chap-band">
+      <div class="chap-band__strip">${shots.map((x) => `<div class="chap-band__shot">${photo(x.photo, { sizes: '(min-width: 761px) 50vw, 86vw' })}</div>`).join('')}</div>
+      <figcaption class="container">${jobs.map((r) => `<span>${r.slug ? `<a href="/realisations/${esc(r.slug)}/">${esc(r.vehicle)}</a>` : esc(r.vehicle)}${r.finish ? ` · ${esc(r.finish)}` : ''}</span>`).join('')}</figcaption>
+    </figure>`;
+}
+
+/** what stays folded until asked for (the text is in the page all the same) */
+const foldMore = (html, label = 'Lire la suite') =>
+  html ? `<details class="chap-more"><summary><span class="chap-more__more">${esc(label)}</span><span class="chap-more__less">Replier</span></summary>${html}</details>` : '';
+
+function chapterSections(ctx, s, plan) {
+  if (!s.sections) return '';
+  return s.sections
+    .map((x, i) => {
+      const paper = i % 2 === 0 ? ' section--paper' : '';
+      const head = `${x.kicker ? `<p class="kicker">${esc(x.kicker)}</p>` : ''}<h2 id="${x.id}-title">${rich(x.title)}</h2>${x.lead ? `<p class="lead">${inline(x.lead)}</p>` : ''}`;
+      const note = x.note ? `<p class="rich__note">${inline(x.note)}</p>` : '';
+      const band = plan.bands?.[x.id] ? chapterBand(ctx, plan.bands[x.id]) : '';
+      let inner = '';
+      if (x.type === 'prose') {
+        // the first paragraph and the points to remember; the rest on demand
+        const [first, ...rest] = x.text;
+        inner = `<div class="container container--narrow">${head}<p>${inline(first)}</p>${x.points ? `<ul class="checklist">${x.points.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>` : ''}${foldMore(rest.map((t) => `<p>${inline(t)}</p>`).join(''))}${note}</div>`;
+      } else if (x.type === 'blocks')
+        inner = `<div class="container"><div class="section-head">${head}</div><div class="chap-acc">${x.items.map((b, j) => `<details class="chap-acc__item"${j === 0 ? ' open' : ''}><summary><h3>${rich(b.title)}</h3></summary><div class="chap-acc__body">${b.text.map((t) => `<p>${inline(t)}</p>`).join('')}</div></details>`).join('')}</div>${note}</div>`;
+      else if (x.type === 'compare') {
+        // a table whose rows are shades (« 15 % ») reads as one card per shade on a phone
+        const shades = x.rows.every((r) => /^\d+ %$/.test(String(r[0])));
+        const swatch = (v) => `<span class="chap-swatch" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>`;
+        const table = `<div class="compare${shades ? ' compare--cards' : ''}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
+          .map((r) => `<tr><th scope="row">${shades ? swatch(r[0]) : ''}${inline(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
+          .join('')}</tbody></table></div>`;
+        const towns = x.id === 'grille-tarifs' ? townLinks(ctx) : '';
+        inner = `<div class="container"><div class="section-head">${head}</div>${table}${towns ? foldMore(note + towns, 'Précisions sur les prix, trajet depuis votre commune') : note}</div>`;
+      } else if (x.type === 'steps')
+        inner = `<div class="container"><div class="section-head">${head}</div><ol class="chap-steps">${x.items.map((st) => `<li><h3>${rich(st.title)}</h3><p>${inline(st.text)}</p></li>`).join('')}</ol>${note}</div>`;
+      else return richSections(ctx, { ...s, sections: [x] }) + band;
+      return `<section class="section rich rich--${x.type}${paper}" id="${x.id}" aria-labelledby="${x.id}-title">${inner}</section>${band}`;
+    })
+    .join('\n');
+}
+
 function offersFor(ctx, slug) {
   const { tint, vehicleTypes, lights, headlights, starlight } = ctx.pricing;
   const ttc = { '@type': 'PriceSpecification', priceCurrency: 'EUR' };
@@ -1091,14 +1206,28 @@ function offersFor(ctx, slug) {
 }
 
 /** the two buttons under a service page's title (s.cta overrides: { label, href } for the second) */
-/** under the price list of the window tint page, the way to each town's page (content/zones.js):
- *  the town whose page is about window tinting first by its search (« vitres teintées Tours »),
- *  the others by their name and their distance */
+/** the main towns with a page (content/zones.js): within `minutes` of the workshop, the `n` most
+ *  populated, nearest first. Every list of towns outside /zones-intervention/ goes through here:
+ *  with some eighty pages, a list of all of them in a paragraph or in the structured data of
+ *  every page is a link farm, not a help */
+function mainTowns(ctx, minutes, n) {
+  return (ctx.zones || [])
+    .filter((z) => z.minutes <= minutes)
+    .sort((a, c) => c.population - a.population)
+    .slice(0, n)
+    .sort((a, c) => a.roadKm - c.roadKm);
+}
+
+/** under the price list of the window tint page, the way to the main towns' pages
+ *  (content/zones.js): the town whose page is about window tinting first by its search
+ *  (« vitres teintées Tours »), the others by their name and their distance, then the full list */
 function townLinks(ctx) {
   const zones = ctx.zones || [];
   if (!zones.length) return '';
   const link = (z) => `<a href="/${z.slug}/">${z.focus ? `Vitres teintées ${esc(z.town)}` : esc(z.town)}</a> (${String(z.roadKm).replace('.', ',')} km)`;
-  return `<p class="rich__note">Depuis votre commune, le trajet jusqu’à l’atelier : ${[...zones].sort((a, c) => !!c.focus - !!a.focus).map(link).join(' · ')}.</p>`;
+  const shown = [...new Set([...zones.filter((z) => z.focus), ...mainTowns(ctx, 45, 16)])];
+  const more = zones.length > shown.length ? ` · <a href="${ctx.zonesPage.path}">les ${zones.length} communes, avec le trajet</a>` : '';
+  return `<p class="rich__note">Depuis votre commune, le trajet jusqu’à l’atelier : ${shown.map(link).join(' · ')}${more}.</p>`;
 }
 
 /** « près de Tours » in the main heading of a service page, on a line of its own under the title
@@ -1133,7 +1262,7 @@ function heroCtas(s, ctx) {
   return `<a class="btn btn--primary" href="#simulateur" data-scroll>Simuler et voir le prix</a><a class="btn btn--ghost" href="/contact/?prestation=${s.slug}">Demander un devis</a>`;
 }
 
-export function servicePage(ctx, s) {
+export function servicePage(ctx, s, { chapters = null } = {}) {
   if (s.slug === 'covering-dechromage') return coveringServicePage(ctx, s);
   // a real job photo for the header when one is published (content/realisations.js), else the 3D still
   const heroJob = s.heroPhoto ? jobOf(ctx, s.heroPhoto) : null;
@@ -1170,9 +1299,9 @@ export function servicePage(ctx, s) {
         <div class="ctas">${heroCtas(s, ctx)}</div>
         ${heroProof(ctx, s)}
       </div>
-    </header>
+    </header>${chapters ? `\n    ${chapterNav(chapters)}` : ''}
     ${simFor(ctx, s.slug)}
-    ${richSections(ctx, s)}
+    ${chapters ? chapterSections(ctx, s, chapters) : richSections(ctx, s)}
 
     <section class="section" aria-labelledby="benefits-${s.slug}">
       <div class="container">
@@ -1208,17 +1337,19 @@ export function servicePage(ctx, s) {
       <ul class="related__list">${others.map((o) => `<li><a href="/${o.slug}/"><strong>${esc(o.name)}</strong><span>${esc(o.tagline || o.short)}</span></a></li>`).join('')}</ul>
     </div>
   </section>
-  ${ctaBand(ctx)}`;
+  ${ctaBand(ctx)}${chapters ? `\n<script>${chaptersJs}</script>` : ''}`;
   const title = s.seo.title;
   return page(
     ctx,
     {
-      title,
+      // the trial « en chapitres »: its own hidden address, out of the index, no structured data
+      title: chapters ? `${plain(s.name)}, version en chapitres (essai) | ${b.name}` : title,
       description: s.seo.description,
-      path: `/${s.slug}/`,
+      path: chapters ? chapters.path : `/${s.slug}/`,
+      noindex: !!chapters,
       image: shareImage(hero, s),
-      bodyClass: 'page-service',
-      extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
+      bodyClass: chapters ? 'page-service page-chapters' : 'page-service',
+      extra: chapters ? `<style>${chaptersCss}</style>` : [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
       preload: hero
         ? heroPreload(hero)
         : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`,
@@ -1878,7 +2009,7 @@ export function landingPage(ctx, l) {
   const hero = l.photo ? jobOf(ctx, l.photo.id)?.photo : null;
   const heroP = hero ? { ...hero, alt: l.photo.alt || hero.alt, focus: l.photo.focus || hero.focus } : null;
   const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
-  const towns = (ctx.zones || []).filter((z) => z.minutes <= 30).map((z) => z.town);
+  const towns = mainTowns(ctx, 30, 20).map((z) => z.town);
   const serviceLd = {
     '@context': 'https://schema.org',
     '@type': 'Service',
@@ -2294,7 +2425,7 @@ function routeMap(ctx, z) {
       }
       flush();
     }
-    if (best && best.length > 4 && ['Loire', 'Cher', 'Indre', 'Maine', 'Vienne', 'Loir'].includes(name)) {
+    if (best && best.length > 4 && ['Loire', 'Cher', 'Indre', 'Maine', 'Vienne', 'Loir', 'Sarthe', 'Clain', 'Creuse', 'Sauldre'].includes(name)) {
       for (const f of [0.32, 0.6, 0.15, 0.8]) {
         const m = best[Math.floor(best.length * f)];
         if (!inside(m, -0.06)) continue;
@@ -2535,6 +2666,13 @@ export function zonePage(ctx, z) {
 export function zonesIndexPage(ctx) {
   const { business: b, zonesPage: zp } = ctx;
   const sorted = [...ctx.zones].sort((a, c) => a.roadKm - c.roadKm);
+  // three bands by driving time, so that a visitor finds their own town among some eighty
+  const bands = [
+    ['Autour de Vouvray : à moins de 20 minutes', (z) => z.minutes < 20],
+    ['En Touraine : de 20 à 40 minutes', (z) => z.minutes >= 20 && z.minutes < 40],
+    ['Plus loin : 40 minutes et plus', (z) => z.minutes >= 40],
+  ];
+  const card = (z) => `<li><a href="/${z.slug}/"><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km · ${esc(timeFr(z.minutes))} · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></a></li>`;
   const body = `
   <section class="section page-intro">
     <div class="container container--narrow">
@@ -2545,11 +2683,12 @@ export function zonesIndexPage(ctx) {
   </section>
   <section class="section section--tight">
     <div class="container">
-      <ul class="zone-grid">${sorted
-        .map(
-          (z) => `<li><a href="/${z.slug}/"><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km · ${esc(timeFr(z.minutes))} · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></a></li>`
-        )
-        .join('')}</ul>
+      ${bands
+        .map(([title, test]) => [title, sorted.filter(test)])
+        .filter(([, list]) => list.length)
+        .map(([title, list]) => `<h2 class="zone-grid__title">${esc(title)}</h2>
+      <ul class="zone-grid">${list.map(card).join('')}</ul>`)
+        .join('\n      ')}
       ${
         ctx.zonesListed?.length
           ? `<h2 class="zone-grid__title">Les autres communes autour de l’atelier</h2>
@@ -2704,7 +2843,7 @@ export function reservationPage(ctx) {
           <label class="check" data-early hidden><input type="checkbox" name="early"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <p class="form__summary" role="alert" data-error hidden></p>
           <button class="btn btn--primary btn--lg booking__pay" type="submit" disabled data-pay>Payer <span data-pay-amount></span></button>
-          <p class="booking__secure">Paiement sécurisé par Stripe (carte, Apple Pay, Google Pay). Aucune donnée bancaire ne passe par ce site.</p>
+          ${paySafe()}
         </fieldset>
       </form>
 
