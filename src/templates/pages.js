@@ -701,6 +701,35 @@ ${actionBar(ctx)}
 `;
 }
 
+/**
+ * What reassures at the moment of paying (the booking page): a framed « Paiement 100 % sécurisé »
+ * with the card schemes every French Stripe account takes (CB, Visa, Mastercard) and who handles
+ * the payment. Another scheme (American Express…) is added here only once the workshop's Stripe
+ * account is known to accept it. Visa's wordmark: Simple Icons (CC0); CB and Mastercard drawn here.
+ */
+const CARD_MARKS = [
+  {
+    name: 'CB (Cartes Bancaires)',
+    svg: `<defs><linearGradient id="pay-cb" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2f9e58"/><stop offset="0.45" stop-color="#2f86b5"/><stop offset="1" stop-color="#1a2a6c"/></linearGradient></defs><rect width="48" height="32" rx="5" fill="url(#pay-cb)"/><path fill="#fff" d="M23 8h-8a8 8 0 0 0 0 16h8v-6.7h-7.8v-2.6H23zM25 8h12.4a3.6 3.6 0 0 1 0 7.2H25zM25 16.8h12.4a3.6 3.6 0 0 1 0 7.2H25z"/>`,
+  },
+  {
+    name: 'Visa',
+    svg: `<rect width="48" height="32" rx="5" fill="#fff"/><svg x="6" y="-2" width="36" height="36" viewBox="0 0 24 24"><path fill="#1434cb" d="M9.112 8.262L5.97 15.758H3.92L2.374 9.775c-.094-.368-.175-.503-.461-.658C1.447 8.864.677 8.627 0 8.479l.046-.217h3.3a.904.904 0 01.894.764l.817 4.338 2.018-5.102zm8.033 5.049c.008-1.979-2.736-2.088-2.717-2.972.006-.269.262-.555.822-.628a3.66 3.66 0 011.913.336l.34-1.59a5.207 5.207 0 00-1.814-.333c-1.917 0-3.266 1.02-3.278 2.479-.012 1.079.963 1.68 1.698 2.04.756.367 1.01.603 1.006.931-.005.504-.602.725-1.16.734-.975.015-1.54-.263-1.992-.473l-.351 1.642c.453.208 1.289.39 2.156.398 2.037 0 3.37-1.006 3.377-2.564m5.061 2.447H24l-1.565-7.496h-1.656a.883.883 0 00-.826.55l-2.909 6.946h2.036l.405-1.12h2.488zm-2.163-2.656l1.02-2.815.588 2.815zm-8.16-4.84l-1.603 7.496H8.34l1.605-7.496z"/></svg>`,
+  },
+  {
+    name: 'Mastercard',
+    svg: `<rect width="48" height="32" rx="5" fill="#fff"/><circle cx="18.5" cy="16" r="9" fill="#eb001b"/><circle cx="29.5" cy="16" r="9" fill="#f79e1b"/><path fill="#ff5f00" d="M24 8.876a9 9 0 0 1 0 14.248 9 9 0 0 1 0-14.248z"/>`,
+  },
+];
+const paySafe = (note) =>
+  `<div class="paysafe">
+            <p class="paysafe__title"><span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></svg>Paiement 100&nbsp;% sécurisé</span></p>
+            <div class="paysafe__box">
+              <ul class="paysafe__cards" aria-label="Cartes bancaires acceptées">${CARD_MARKS.map((c) => `<li><svg viewBox="0 0 48 32" width="48" height="32" role="img" aria-label="${esc(c.name)}">${c.svg}</svg></li>`).join('')}</ul>
+              <p class="paysafe__note">${note}</p>
+            </div>
+          </div>`;
+
 /** the gift card, in a line under a service, a car model or a town (internal links to /carte-cadeau/,
  *  which otherwise only the home page and the menu point to) */
 const giftLine = (what) =>
@@ -2785,7 +2814,7 @@ export function reservationPage(ctx) {
           <label class="check" data-early hidden><input type="checkbox" name="early"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <p class="form__summary" role="alert" data-error hidden></p>
           <button class="btn btn--primary btn--lg booking__pay" type="submit" disabled data-pay>Payer <span data-pay-amount></span></button>
-          <p class="booking__secure">Paiement sécurisé par Stripe (carte, Apple Pay, Google Pay). Aucune donnée bancaire ne passe par ce site.</p>
+          ${paySafe('Paiement traité par Stripe (carte, Apple Pay, Google Pay). Aucune donnée bancaire ne passe par ce site.')}
         </fieldset>
       </form>
 

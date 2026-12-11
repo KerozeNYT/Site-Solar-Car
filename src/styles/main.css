@@ -5850,6 +5850,80 @@ button.cal__day.is-on {
   font-size: 0.8rem;
   text-align: center;
 }
+/* under the button that pays: « Paiement 100 % sécurisé » framed in dashes, the title set in
+   the frame's top line, the card schemes on their own plates */
+.paysafe {
+  --paysafe-line: rgba(var(--accent-rgb), 0.55);
+  margin-top: 22px;
+}
+.paysafe__title {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  text-align: center;
+}
+.paysafe__title span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.paysafe__title svg {
+  flex: none;
+  color: var(--accent);
+}
+.paysafe__title::before,
+.paysafe__title::after {
+  content: '';
+  flex: 1;
+  min-width: 14px;
+  margin-top: 0.7em;
+  border-top: 1.5px dashed var(--paysafe-line);
+}
+.paysafe__title::before {
+  border-left: 1.5px dashed var(--paysafe-line);
+  border-top-left-radius: 14px;
+}
+.paysafe__title::after {
+  border-right: 1.5px dashed var(--paysafe-line);
+  border-top-right-radius: 14px;
+}
+.paysafe__box {
+  padding: 14px 16px 16px;
+  border: 1.5px dashed var(--paysafe-line);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+}
+.paysafe__cards {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.paysafe__cards li {
+  display: flex;
+}
+.paysafe__cards svg {
+  display: block;
+  width: 54px;
+  height: 36px;
+  border-radius: 6px;
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.9);
+}
+.paysafe__note {
+  margin: 12px 0 0;
+  color: var(--text-3);
+  font-size: 0.8rem;
+  text-align: center;
+}
 /* the summary */
 .booking__summary {
   position: sticky;
