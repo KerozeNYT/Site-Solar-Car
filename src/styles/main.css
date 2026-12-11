@@ -2177,6 +2177,12 @@ p {
     font-size: 0.7rem;
     letter-spacing: 0.04em;
   }
+  /* two prices in a cell (« 270 € · 370 € », the Tesla row of the town pages) may go on two
+     lines: on one line the table was wider than a phone and the whole page slid sideways.
+     An amount never breaks (non-breaking space before €) */
+  .price-table td.num {
+    white-space: normal;
+  }
 }
 .price-table small {
   display: block;

@@ -81,15 +81,32 @@ Porsche — est un bon sujet).
 
 ## 5 bis. Pages des communes (`content/zones.js`)
 
-- 24 pages « Vitres teintées <commune> » avec le vrai trajet et sa carte, 14 communes listées sur
-  `/zones-intervention/`. Ajouter une commune : `TOWNS` dans `scripts/map/towns.py`, relancer
+- 79 pages « Vitres teintées <commune> » avec le vrai trajet et sa carte, 16 communes listées sur
+  `/zones-intervention/` (rangées par temps de route : moins de 20 min, 20 à 40 min, plus loin).
+  Les 29 premières sont dans `content/zones.js`, les 50 de décembre 2026 dans
+  `content/zones-more.js`. Ajouter une commune : `TOWNS` dans `scripts/map/towns.py`, relancer
   `python scripts/map/towns.py`, puis une entrée dans `PAGES` avec **ses propres mots** (accroche,
   trajet, section, une ou deux questions), jamais une copie d'une autre page.
 - Une commune éloignée dit dès la première phrase que l'atelier est à Vouvray, avec le temps de
-  route (Angers, Blois, Loches) : c'est ce qui la distingue d'une page satellite.
+  route (Angers, Blois, Le Mans, Orléans, Poitiers…) : c'est ce qui la distingue d'une page
+  satellite.
+- **Pas de page par village.** Une commune a sa page si l'on peut y chercher « vitres teintées »
+  avec son nom, et si la page a quelque chose à dire (le trajet, le lieu). Un village va dans
+  `LISTED`. Des dizaines de pages presque vides seraient des pages satellites : Google déclasse
+  alors tout le site, pas seulement ces pages. Au-delà de ces 79 pages, le référencement se gagne
+  ailleurs : avis Google, fiche Google, liens d'autres sites, pages par prestation.
+- Le trajet écrit sur chaque page vient de l'itinéraire calculé (noms des routes, dans l'ordre).
+  Après un nouveau calcul, lire le diff de `content/zones-data.js` : si un trajet change, son
+  texte change aussi. `towns.py` prend la dernière version d'Overture Maps (les anciennes sont
+  retirées du serveur au bout de deux mois) et n'entre ni ne sort d'une autoroute par une voie de
+  service (aire, péage, chantier). Cette règle a corrigé Blois : 66 km et 42 min par la sortie
+  de Tours-Nord, au lieu de 54 km et 36 min par un portail de service au péage de Monnaie.
+- Ailleurs que sur `/zones-intervention/`, les listes de communes sont plafonnées (`mainTowns`
+  dans `src/templates/pages.js`) : 16 liens sous les prix des vitres teintées, 30 communes dans
+  les données structurées de l'atelier, 20 dans celles des pages « … à Tours ».
 - Après une mise en ligne : Search Console, « Sitemaps » → renvoyer `sitemap.xml` ; « Inspection
   de l'URL » → demander l'indexation des pages les plus importantes (Tours, Blois, Amboise,
-  Joué-lès-Tours, Angers).
+  Joué-lès-Tours, Angers, puis Vendôme, Chinon, Saumur, Le Mans, Orléans, Poitiers).
 
 ## 6. Suivi (une fois par mois)
 

@@ -60,8 +60,8 @@
   "date": "2026-12-09"
  },
  "/design/vitres-teintees-chapitres/": {
-  "hash": "c0c5203084962f4d",
-  "date": "2026-12-10"
+  "hash": "1bab96b2b434ec95",
+  "date": "2026-12-11"
  },
  "/detailing-carrosserie/": {
   "hash": "e11caa27dbec85ee",
@@ -248,131 +248,331 @@
   "date": "2026-12-08"
  },
  "/vitres-teintees-amboise/": {
-  "hash": "73884d2a58841ac0",
-  "date": "2026-12-08"
+  "hash": "e8c998f3adcd04e0",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-angers/": {
-  "hash": "c0e83ac5c71d9aa4",
-  "date": "2026-12-08"
+  "hash": "9cca58a8426763e2",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-artannes-sur-indre/": {
+  "hash": "67db6ba818b9e9d5",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-athee-sur-cher/": {
+  "hash": "d9e63d67c7f67f6b",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-auzouer-en-touraine/": {
+  "hash": "f32f9660f6d7c23a",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-azay-le-rideau/": {
+  "hash": "1adbf97c955c2e76",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-azay-sur-cher/": {
+  "hash": "d3c2ae2e06a92ace",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-ballan-mire/": {
-  "hash": "c41d001011ad4d67",
-  "date": "2026-12-08"
+  "hash": "d4ae1469a3f280ee",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-blere/": {
-  "hash": "204b814af39d7423",
-  "date": "2026-12-08"
+  "hash": "c56db8a1e62540b5",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-blois/": {
-  "hash": "059ebf418ca93485",
-  "date": "2026-12-08"
+  "hash": "30acb40146d35fb4",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-bourgueil/": {
+  "hash": "b4960b9bd8658122",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-cerelles/": {
+  "hash": "e1c9c20891bd4f84",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-chambray-les-tours/": {
-  "hash": "076116eec1cffc5a",
-  "date": "2026-12-08"
+  "hash": "e5eec70bd66c6811",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-chancay/": {
+  "hash": "77bac45e14400343",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-chanceaux-sur-choisille/": {
+  "hash": "6fbcca30efaa2b46",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-charge/": {
+  "hash": "ecc615057ce36ceb",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-chateau-du-loir/": {
+  "hash": "a72015442e16718c",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-chateau-renault/": {
-  "hash": "e1a876a94820c558",
-  "date": "2026-12-08"
+  "hash": "8b7142d3240d9c2b",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-chatellerault/": {
+  "hash": "681948ee0afcb238",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-chinon/": {
+  "hash": "9f8829ed7715c496",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-cinq-mars-la-pile/": {
+  "hash": "b7cfc3b9e4d51563",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-civray-de-touraine/": {
+  "hash": "4f84e713d51f39d6",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-cormery/": {
+  "hash": "73794f9828267f47",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-descartes/": {
+  "hash": "268d4d9f3f069d4d",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-esvres/": {
-  "hash": "6139c31648a57923",
-  "date": "2026-12-08"
+  "hash": "a228c6608ea7dba5",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-fondettes/": {
-  "hash": "346f6ac7b155daf7",
-  "date": "2026-12-08"
+  "hash": "25d4d9b2be9f3a0d",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-joue-les-tours/": {
-  "hash": "cf244d185420b0eb",
-  "date": "2026-12-08"
+  "hash": "19358cfece9bd9b3",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-la-croix-en-touraine/": {
+  "hash": "6fcefcbed365f847",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-la-fleche/": {
+  "hash": "622c5564352444e6",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-la-membrolle-sur-choisille/": {
+  "hash": "2d9ecd10ef57ed88",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-la-riche/": {
-  "hash": "af0125ed337604de",
-  "date": "2026-12-08"
+  "hash": "9e641d6c789128d7",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-la-ville-aux-dames/": {
+  "hash": "49af24e1a91240a2",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-langeais/": {
-  "hash": "f3fb6c46c0948d41",
-  "date": "2026-12-08"
+  "hash": "26a6c0436be8318c",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-larcay/": {
+  "hash": "ce5da5b58d79e5c8",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-le-mans/": {
+  "hash": "b322bcf1b5851f03",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-limeray/": {
+  "hash": "5e2ea6222e41da86",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-loches/": {
-  "hash": "c32acc9cd5c09a6c",
-  "date": "2026-12-08"
+  "hash": "bbb32f37bb3ec872",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-luynes/": {
-  "hash": "607f4cc0bce6554a",
-  "date": "2026-12-08"
+  "hash": "de3ea4b930349e2a",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-mettray/": {
+  "hash": "289bccd30dcc0f94",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-monnaie/": {
-  "hash": "6667de4f887e3d9f",
-  "date": "2026-12-08"
+  "hash": "1dcf216c2e64ab68",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-montbazon/": {
-  "hash": "559560a69c82d266",
-  "date": "2026-12-08"
+  "hash": "87b55ad56a8ce238",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-montlouis-sur-loire/": {
-  "hash": "a307ab19c376e672",
-  "date": "2026-12-08"
+  "hash": "322522e07e27e6b2",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-montoire-sur-le-loir/": {
+  "hash": "5164419c5896d33d",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-montrichard/": {
+  "hash": "193ec8287813e2dc",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-monts/": {
+  "hash": "d49f5b28fc1054d1",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-nazelles-negron/": {
-  "hash": "3cadfb6ad2112f75",
-  "date": "2026-12-08"
+  "hash": "101f38d7ad903010",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-neuille-pont-pierre/": {
+  "hash": "d5989f1233049f3b",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-noizay/": {
+  "hash": "71d5a58969735617",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-notre-dame-d-oe/": {
-  "hash": "c8c025f7b7f2b568",
-  "date": "2026-12-08"
+  "hash": "ffe2745065aa35ef",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-nouzilly/": {
+  "hash": "475b3cd80ac0fa19",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-onzain/": {
+  "hash": "2745f9c5c99372ce",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-orleans/": {
+  "hash": "faf1c90f6b3471d7",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-parcay-meslay/": {
-  "hash": "9ee1635e57de9c02",
-  "date": "2026-12-08"
+  "hash": "d52b12fa5dcb2230",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-poce-sur-cisse/": {
+  "hash": "ccae80b4680fcdf0",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-poitiers/": {
+  "hash": "cf601a4fb3112841",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-reugny/": {
+  "hash": "eaf7f25d34ef9fd7",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-rochecorbon/": {
-  "hash": "21d31f3d68b887e9",
-  "date": "2026-12-08"
+  "hash": "cb1607ef12ccc327",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-romorantin-lanthenay/": {
+  "hash": "fbac0690e60df22a",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-saint-antoine-du-rocher/": {
+  "hash": "64b7fa365b5f89be",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-saint-avertin/": {
-  "hash": "e121b13e090f924a",
-  "date": "2026-12-08"
+  "hash": "ed738b3f6c4a8116",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-saint-branchs/": {
+  "hash": "cd83615788eb4fdb",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-saint-cyr-sur-loire/": {
-  "hash": "03678536f589752c",
-  "date": "2026-12-08"
+  "hash": "8d39848ca0bee374",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-saint-etienne-de-chigny/": {
+  "hash": "c77cfe6567ddf2da",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-saint-martin-le-beau/": {
-  "hash": "52fc2592c2ba74de",
-  "date": "2026-12-08"
+  "hash": "3e573b431b83abb1",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-saint-ouen-les-vignes/": {
+  "hash": "574568fa7b2cceb4",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-saint-pierre-des-corps/": {
-  "hash": "c4236804e3a41d5c",
-  "date": "2026-12-08"
+  "hash": "e7ecf4ac9fef9e1a",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-sainte-maure-de-touraine/": {
+  "hash": "9c8e6afe95391427",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-saumur/": {
+  "hash": "fb2400f1e1cbd7d9",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-savonnieres/": {
+  "hash": "5744811ee74eae64",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-semblancay/": {
+  "hash": "bc78cc6719b50a89",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-sorigny/": {
+  "hash": "d7ec0661c84ad8b1",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-tesla-model-3/": {
   "hash": "0a7d6416d3a135fb",
   "date": "2026-12-08"
  },
  "/vitres-teintees-tours/": {
-  "hash": "f9a0ad90295e9328",
-  "date": "2026-12-08"
+  "hash": "5aac0691592bde8a",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-truyes/": {
+  "hash": "5bd5444df6cb32cf",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-veigne/": {
-  "hash": "77914dee55455a05",
-  "date": "2026-12-08"
+  "hash": "8590412b41060d40",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-vendome/": {
+  "hash": "fe92801920c18e18",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-veretz/": {
-  "hash": "6ad2a4f5341dfaf1",
-  "date": "2026-12-08"
+  "hash": "6a1e0706f65ac5f1",
+  "date": "2026-12-11"
  },
  "/vitres-teintees-vernou-sur-brenne/": {
-  "hash": "7fa0f7bf311c7b61",
-  "date": "2026-12-08"
+  "hash": "2c8427ebba6f0a9d",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-villedomer/": {
+  "hash": "acd0098cd80a0a2c",
+  "date": "2026-12-11"
+ },
+ "/vitres-teintees-vineuil/": {
+  "hash": "cbb9555ddda129ed",
+  "date": "2026-12-11"
  },
  "/vitres-teintees/": {
-  "hash": "8f6619c74160abad",
-  "date": "2026-12-09"
+  "hash": "be91a7b4bd492276",
+  "date": "2026-12-11"
  },
  "/zones-intervention/": {
-  "hash": "c8cca7db4957b75a",
-  "date": "2026-12-08"
+  "hash": "722f54e29443abb4",
+  "date": "2026-12-11"
  }
 }

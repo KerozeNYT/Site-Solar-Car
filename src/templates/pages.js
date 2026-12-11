@@ -132,7 +132,7 @@ function localBusiness(ctx, brief = false) {
     areaServed: [
       { '@type': 'AdministrativeArea', name: `${b.department} (${b.departmentCode})` },
       ...(b.address?.city ? [{ '@type': 'City', name: b.address.city }] : []),
-      ...[...new Set([...(b.nearby || []), ...(ctx.zones || []).filter((z) => z.minutes <= 60).sort((a, c) => a.roadKm - c.roadKm).map((z) => z.town)])].map((n) => ({ '@type': 'City', name: n })),
+      ...[...new Set([...(b.nearby || []), ...mainTowns(ctx, 60, 30).map((z) => z.town)])].map((n) => ({ '@type': 'City', name: n })),
     ],
     knowsAbout: ctx.services.map((s) => s.name),
     ...(brief
@@ -1206,14 +1206,28 @@ function offersFor(ctx, slug) {
 }
 
 /** the two buttons under a service page's title (s.cta overrides: { label, href } for the second) */
-/** under the price list of the window tint page, the way to each town's page (content/zones.js):
- *  the town whose page is about window tinting first by its search (« vitres teintées Tours »),
- *  the others by their name and their distance */
+/** the main towns with a page (content/zones.js): within `minutes` of the workshop, the `n` most
+ *  populated, nearest first. Every list of towns outside /zones-intervention/ goes through here:
+ *  with some eighty pages, a list of all of them in a paragraph or in the structured data of
+ *  every page is a link farm, not a help */
+function mainTowns(ctx, minutes, n) {
+  return (ctx.zones || [])
+    .filter((z) => z.minutes <= minutes)
+    .sort((a, c) => c.population - a.population)
+    .slice(0, n)
+    .sort((a, c) => a.roadKm - c.roadKm);
+}
+
+/** under the price list of the window tint page, the way to the main towns' pages
+ *  (content/zones.js): the town whose page is about window tinting first by its search
+ *  (« vitres teintées Tours »), the others by their name and their distance, then the full list */
 function townLinks(ctx) {
   const zones = ctx.zones || [];
   if (!zones.length) return '';
   const link = (z) => `<a href="/${z.slug}/">${z.focus ? `Vitres teintées ${esc(z.town)}` : esc(z.town)}</a> (${String(z.roadKm).replace('.', ',')} km)`;
-  return `<p class="rich__note">Depuis votre commune, le trajet jusqu’à l’atelier : ${[...zones].sort((a, c) => !!c.focus - !!a.focus).map(link).join(' · ')}.</p>`;
+  const shown = [...new Set([...zones.filter((z) => z.focus), ...mainTowns(ctx, 45, 16)])];
+  const more = zones.length > shown.length ? ` · <a href="${ctx.zonesPage.path}">les ${zones.length} communes, avec le trajet</a>` : '';
+  return `<p class="rich__note">Depuis votre commune, le trajet jusqu’à l’atelier : ${shown.map(link).join(' · ')}${more}.</p>`;
 }
 
 /** « près de Tours » in the main heading of a service page, on a line of its own under the title
@@ -1995,7 +2009,7 @@ export function landingPage(ctx, l) {
   const hero = l.photo ? jobOf(ctx, l.photo.id)?.photo : null;
   const heroP = hero ? { ...hero, alt: l.photo.alt || hero.alt, focus: l.photo.focus || hero.focus } : null;
   const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
-  const towns = (ctx.zones || []).filter((z) => z.minutes <= 30).map((z) => z.town);
+  const towns = mainTowns(ctx, 30, 20).map((z) => z.town);
   const serviceLd = {
     '@context': 'https://schema.org',
     '@type': 'Service',
@@ -2411,7 +2425,7 @@ function routeMap(ctx, z) {
       }
       flush();
     }
-    if (best && best.length > 4 && ['Loire', 'Cher', 'Indre', 'Maine', 'Vienne', 'Loir'].includes(name)) {
+    if (best && best.length > 4 && ['Loire', 'Cher', 'Indre', 'Maine', 'Vienne', 'Loir', 'Sarthe', 'Clain', 'Creuse', 'Sauldre'].includes(name)) {
       for (const f of [0.32, 0.6, 0.15, 0.8]) {
         const m = best[Math.floor(best.length * f)];
         if (!inside(m, -0.06)) continue;
@@ -2652,6 +2666,13 @@ export function zonePage(ctx, z) {
 export function zonesIndexPage(ctx) {
   const { business: b, zonesPage: zp } = ctx;
   const sorted = [...ctx.zones].sort((a, c) => a.roadKm - c.roadKm);
+  // three bands by driving time, so that a visitor finds their own town among some eighty
+  const bands = [
+    ['Autour de Vouvray : à moins de 20 minutes', (z) => z.minutes < 20],
+    ['En Touraine : de 20 à 40 minutes', (z) => z.minutes >= 20 && z.minutes < 40],
+    ['Plus loin : 40 minutes et plus', (z) => z.minutes >= 40],
+  ];
+  const card = (z) => `<li><a href="/${z.slug}/"><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km · ${esc(timeFr(z.minutes))} · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></a></li>`;
   const body = `
   <section class="section page-intro">
     <div class="container container--narrow">
@@ -2662,11 +2683,12 @@ export function zonesIndexPage(ctx) {
   </section>
   <section class="section section--tight">
     <div class="container">
-      <ul class="zone-grid">${sorted
-        .map(
-          (z) => `<li><a href="/${z.slug}/"><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km · ${esc(timeFr(z.minutes))} · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></a></li>`
-        )
-        .join('')}</ul>
+      ${bands
+        .map(([title, test]) => [title, sorted.filter(test)])
+        .filter(([, list]) => list.length)
+        .map(([title, list]) => `<h2 class="zone-grid__title">${esc(title)}</h2>
+      <ul class="zone-grid">${list.map(card).join('')}</ul>`)
+        .join('\n      ')}
       ${
         ctx.zonesListed?.length
           ? `<h2 class="zone-grid__title">Les autres communes autour de l’atelier</h2>

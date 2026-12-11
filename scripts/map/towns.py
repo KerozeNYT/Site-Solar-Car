@@ -5,13 +5,20 @@ itself (simplified, for the map of each page), computed on the Overture Maps roa
 (OpenStreetMap data). Town centres = Overture locality points. Also the rivers of the area for
 those maps (content/zones-rivers.js).
 
-Far from Vouvray (Blois, Angers) only the main roads are kept: every road near the workshop and
-near each town, the motorways, trunk, primary and secondary roads elsewhere.
+Far from Vouvray (Blois, Angers, Le Mans, Orléans, Poitiers) only the main roads are kept: every
+road near the workshop and near each town, the motorways, trunk, primary and secondary roads
+elsewhere.
 
-Usage: python scripts/map/towns.py
+The road data is the newest Overture release (scripts/map/overture.py): a new run may move a
+figure by a few hundred metres, as the map itself changes. After a run, read the diff of
+content/zones-data.js: the words of content/zones.js name the roads of each route.
+
+Usage: python scripts/map/towns.py   (needs: numpy pyarrow shapely requests; about 10 minutes)
 """
 import heapq, json, math, os, re, sys, time
 import numpy as np
+import pyarrow as arrow
+import pyarrow.compute as pc
 from shapely import wkb
 from shapely.geometry import LineString
 
@@ -25,14 +32,30 @@ TOWNS = [
     'Blois', 'Angers', 'Ballan-Miré', 'Luynes', 'Nazelles-Négron', 'Château-Renault', 'Bléré', 'Veigné', 'Montbazon', 'Loches',
     'Noizay', 'Reugny', 'Chançay', 'Notre-Dame-d\'Oé', 'Chanceaux-sur-Choisille', 'Mettray', 'Saint-Martin-le-Beau', 'Véretz',
     'Larçay', 'Azay-sur-Cher', 'Esvres', 'Langeais', 'Pocé-sur-Cisse', 'Limeray',
+    # December 2026: the communes around Vouvray and the Touraine
+    'La Ville-aux-Dames', 'La Membrolle-sur-Choisille', 'Cerelles', 'Nouzilly', 'Saint-Antoine-du-Rocher', 'Villedômer',
+    'Auzouer-en-Touraine', 'Saint-Ouen-les-Vignes', 'Athée-sur-Cher', 'Chargé', 'Truyes', 'Cormery', 'La Croix-en-Touraine',
+    'Semblançay', 'Savonnières', 'Monts', 'Sorigny', 'Saint-Branchs', 'Artannes-sur-Indre', 'Neuillé-Pont-Pierre',
+    'Cinq-Mars-la-Pile', 'Saint-Étienne-de-Chigny', 'Civray-de-Touraine', 'Azay-le-Rideau', 'Sainte-Maure-de-Touraine', 'Chinon',
+    'Bourgueil', 'Descartes',
+    # … and the larger towns an hour or so away
+    'Montrichard', 'Onzain', 'Vendôme', 'Montoire-sur-le-Loir', 'Château-du-Loir', 'Vineuil', 'Romorantin-Lanthenay', 'Saumur',
+    'Châtellerault', 'Le Mans', 'Orléans', 'Poitiers', 'La Flèche',
+    # listed on /zones-intervention/ (no page of their own)
+    'Lussault-sur-Loire', 'Villandry', 'Rouziers-de-Touraine', 'Charentilly', 'Saint-Genouph', 'Saint-Georges-sur-Cher',
+    'Saint-Aignan', 'Mer', 'Contres', 'Ligueil', 'Richelieu', 'Loudun', 'Chenonceaux', 'Saint-Roch', 'Pernay', 'Druye',
 ]
-BBOX = (-0.62, 47.08, 1.42, 47.66)
+# the name people use → the name of the place in the data (communes merged since 2016)
+ALIAS = {'Montrichard': 'Montrichard Val de Cher', 'Onzain': 'Veuzain-sur-Loire'}
+BBOX = (-0.62, 46.50, 2.00, 48.06)
 # every road is kept here (the workshop's area) and within NEAR_KM of a town; elsewhere the main roads only
 INNER = (0.45, 47.25, 1.05, 47.56)
 NEAR_KM = 4
 MAIN = {'motorway', 'trunk', 'primary', 'secondary'}
 RIVERS = {'La Loire': 'Loire', 'Le Cher': 'Cher', 'L\'Indre': 'Indre', 'La Vienne': 'Vienne', 'La Maine': 'Maine', 'Le Loir': 'Loir', 'La Cisse': 'Cisse', 'La Brenne': 'Brenne',
-          'Loire': 'Loire', 'Cher': 'Cher', 'Indre': 'Indre', 'Vienne': 'Vienne', 'Maine': 'Maine', 'Loir': 'Loir', 'Cisse': 'Cisse', 'Brenne': 'Brenne'}
+          'Loire': 'Loire', 'Cher': 'Cher', 'Indre': 'Indre', 'Vienne': 'Vienne', 'Maine': 'Maine', 'Loir': 'Loir', 'Cisse': 'Cisse', 'Brenne': 'Brenne',
+          'La Sarthe': 'Sarthe', 'Sarthe': 'Sarthe', 'L\'Huisne': 'Huisne', 'Huisne': 'Huisne', 'Le Clain': 'Clain', 'Clain': 'Clain',
+          'La Creuse': 'Creuse', 'Creuse': 'Creuse', 'La Sauldre': 'Sauldre', 'Sauldre': 'Sauldre', 'Le Thouet': 'Thouet', 'Thouet': 'Thouet'}
 RIVERS_OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'content', 'zones-rivers.js')
 SPEED = {'motorway': 110, 'trunk': 90, 'primary': 70, 'secondary': 60, 'tertiary': 50, 'unclassified': 40, 'residential': 30, 'living_street': 15, 'service': 15}
 LAT0 = 47.42
@@ -42,33 +65,48 @@ OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'content', 'zones-data
 
 def main():
     t0 = time.time()
+    print(REL)
     div = scan(f'{REL}/theme=divisions/type=division/', BBOX, columns=['names', 'subtype', 'geometry', 'population'])
+    named = {ALIAS.get(t, t): t for t in TOWNS}
     centres = {}
     for r in div.to_pylist():
-        n = (r['names'] or {}).get('primary')
-        if r['subtype'] == 'locality' and n in TOWNS and (n not in centres or (r.get('population') or 0) > (centres[n][2] or 0)):
+        n = named.get((r['names'] or {}).get('primary'))
+        # several places of a name in a wide area (Vineuil, Chargé, Richelieu): the largest
+        if r['subtype'] == 'locality' and n and (n not in centres or (r.get('population') or 0) > (centres[n][2] or 0)):
             g = wkb.loads(r['geometry'])
-            centres[n] = (g.x, g.y, r['population'])
+            if BBOX[0] <= g.x <= BBOX[2] and BBOX[1] <= g.y <= BBOX[3]:
+                centres[n] = (g.x, g.y, r['population'])
+    centres = {t: centres[t] for t in TOWNS if t in centres}
     print('towns', len(centres), sorted(set(TOWNS) - set(centres)))
 
     near = [((lon - BBOX[0]) * KX, (lat - BBOX[1]) * KY) for lon, lat, _ in centres.values()]
 
-    def keep(cls, x, y):
-        if cls in MAIN or (INNER[0] <= x <= INNER[2] and INNER[1] <= y <= INNER[3]):
-            return True
-        px, py = (x - BBOX[0]) * KX, (y - BBOX[1]) * KY
-        return any((px - a) ** 2 + (py - b) ** 2 < (NEAR_KM * 1000) ** 2 for a, b in near)
-
-    seg = scan(f'{REL}/theme=transportation/type=segment/', BBOX, columns=['subtype', 'class', 'geometry', 'connectors', 'routes', 'names'])
+    seg = scan(f'{REL}/theme=transportation/type=segment/', BBOX, columns=['subtype', 'class', 'geometry', 'connectors', 'routes', 'names', 'bbox'], clip=True)
     print('segments', seg.num_rows, round(time.time() - t0), 's')
+    # the roads kept, chosen on the middle of each segment's box before its shape is read
+    seg = seg.filter(pc.and_(pc.equal(seg['subtype'], 'road'), pc.is_in(seg['class'], value_set=arrow.array(list(SPEED)))))
+    box = seg['bbox'].combine_chunks()
+    side = lambda k: pc.struct_field(box, k).to_numpy(zero_copy_only=False).astype(float)
+    cx, cy = (side('xmin') + side('xmax')) / 2, (side('ymin') + side('ymax')) / 2
+    kept = pc.is_in(seg['class'], value_set=arrow.array(list(MAIN))).combine_chunks().to_numpy(zero_copy_only=False)
+    kept = kept | ((cx >= INNER[0]) & (cx <= INNER[2]) & (cy >= INNER[1]) & (cy <= INNER[3]))
+    px, py = (cx - BBOX[0]) * KX, (cy - BBOX[1]) * KY
+    for a, b in near:
+        kept |= (px - a) ** 2 + (py - b) ** 2 < (NEAR_KM * 1000) ** 2
+    seg = seg.filter(arrow.array(kept)).drop_columns(['bbox', 'subtype'])
+    print('kept', seg.num_rows, round(time.time() - t0), 's')
+    # a service road that touches a motorway is the back gate of a rest area, of a toll plaza or of
+    # the road works: nobody may join or leave the motorway there (without this, the routes from
+    # the north left the A10 at the Monnaie toll plaza, where there is no exit)
+    on_motorway = {c['connector_id'] for cons in seg.filter(pc.equal(seg['class'], 'motorway'))['connectors'].to_pylist() for c in cons or []}
     graph, coord = {}, {}
-    for r in seg.to_pylist():
-        if r['subtype'] != 'road' or r['class'] not in SPEED or not r['connectors']:
+    rows = (r for batch in seg.to_batches(max_chunksize=100000) for r in batch.to_pylist())
+    for r in rows:
+        if not r['connectors']:
+            continue
+        if r['class'] == 'service' and any(c['connector_id'] in on_motorway for c in r['connectors']):
             continue
         line = wkb.loads(r['geometry'])
-        x0, y0 = line.coords[0]
-        if not keep(r['class'], x0, y0):
-            continue
         pts = [((x - BBOX[0]) * KX, (y - BBOX[1]) * KY) for x, y in line.coords]
         loc = LineString(pts)
         refs = sorted({(x.get('ref') or '').replace(' ', '') for x in (r['routes'] or []) if x.get('ref')})
@@ -110,6 +148,9 @@ def main():
                 dist[v], prev[v] = nd, (u, length, label, refs, cls)
                 heapq.heappush(pq, (nd, v))
 
+    # a town starts from the nearest crossing the workshop can be reached from (the very nearest may
+    # be on a few streets cut off from the rest: a car park, a pedestrian centre)
+    deg = np.where(np.array([k in dist for k in keys]), deg, 0)
     out = {}
     wx, wy = (WORKSHOP[0] - BBOX[0]) * KX, (WORKSHOP[1] - BBOX[1]) * KY
     for town, (lon, lat, pop) in centres.items():
@@ -152,7 +193,7 @@ def main():
         print(f"{town:24s} {metres / 1000:5.1f} km  {[m['name'] for m in main[:6]]}")
     with open(OUT, 'w') as f:
         f.write('// Generated by scripts/map/towns.py: road routes from nearby towns to the workshop\n')
-        f.write('// (Overture Maps / OpenStreetMap road network). Do not edit by hand.\n')
+        f.write(f'// (Overture Maps / OpenStreetMap road network, {REL}). Do not edit by hand.\n')
         f.write('export default ' + json.dumps(out, ensure_ascii=False, indent=2) + ';\n')
     rivers()
     print('done', round(time.time() - t0), 's')
@@ -160,7 +201,7 @@ def main():
 
 def rivers():
     """the rivers of the area (lines), simplified, for the maps of the local pages"""
-    water = scan(f'{REL}/theme=base/type=water/', BBOX, columns=['names', 'subtype', 'class', 'geometry'])
+    water = scan(f'{REL}/theme=base/type=water/', BBOX, columns=['names', 'subtype', 'class', 'geometry'], clip=True)
     from shapely.ops import linemerge
     from shapely.geometry import MultiLineString
     parts = {}
