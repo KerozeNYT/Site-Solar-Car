@@ -2,10 +2,10 @@
 
 ## 11 décembre 2026 — Réservation : panneau « Paiement sécurisé » sous le bouton « Payer »
 
-- Sur `/reservation/`, la ligne de texte grise sous le bouton « Payer » devient un panneau au style du site : sceau doré, « Paiement sécurisé », « Traité par Stripe : aucune donnée bancaire ne passe par ce site. », puis les logos des cartes acceptées (CB, Visa, Mastercard) et « Apple Pay et Google Pay acceptés ».
-- Une première version (cadre en pointillés, titre « Paiement 100 % sécurisé » pris dans le trait du haut, commit 7e642be) reprenait de trop près l'encadré d'un concurrent : mise en page et formulation refaites le jour même à la demande de l'atelier.
+- Sur `/reservation/`, la ligne de texte grise sous le bouton « Payer » devient un panneau au style du site : liseré doré, petite carte bancaire dessinée avec son cadenas, titre « Paiement *sécurisé* », « Traité par Stripe : aucune donnée bancaire ne passe par ce site. », les logos des cartes acceptées (CB, Visa, Mastercard), « Apple Pay · Google Pay », puis trois repères : connexion chiffrée, reçu par e-mail, rendez-vous confirmé aussitôt. Un reflet traverse le panneau de temps en temps (coupé si l'appareil demande moins d'animations).
+- Deux versions dans la journée avant celle-ci : un cadre en pointillés « Paiement 100 % sécurisé » (commit 7e642be), trop proche de l'encadré d'un concurrent, puis un panneau plus simple (054dca8) ; l'atelier a demandé plus de dessin.
 - American Express n'y figure pas : rien ne permet de vérifier d'ici que le compte Stripe de l'atelier l'accepte. Il s'ajoute dans `CARD_MARKS` (`src/templates/pages.js`) une fois la chose confirmée dans Stripe (Paramètres → Moyens de paiement → Cartes).
-- Technique : `paySafe()` dans `src/templates/pages.js`, styles `.paysafe` dans `src/styles/main.css`. Logos en SVG dans la page, aucune image ni script en plus. Les pages carte cadeau et Premium gardent leur ligne de texte.
+- Technique : `paySafe()` dans `src/templates/pages.js`, styles `.paysafe` dans `src/styles/main.css`. Dessins en SVG dans la page, aucune image ni script en plus. Les pages carte cadeau et Premium gardent leur ligne de texte.
 
 ## 10 décembre 2026 — Fenêtre Premium réduite sur téléphone, page d'essai « en chapitres », constat Cloudflare
 

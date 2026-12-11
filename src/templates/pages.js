@@ -703,8 +703,9 @@ ${actionBar(ctx)}
 
 /**
  * What reassures at the moment of paying (the booking page): a panel in the site's own manner
- * (a gold seal, the sentence about Stripe, then the card schemes every French Stripe account
- * takes: CB, Visa, Mastercard). Its own layout and wording on purpose: not the dashed
+ * (a small drawn card with its padlock, the sentence about Stripe, the card schemes every French
+ * Stripe account takes: CB, Visa, Mastercard, then three facts of the booking: an encrypted
+ * connection, Stripe's receipt by e-mail, the appointment confirmed at once). Its own layout and wording on purpose: not the dashed
  * « Paiement 100 % sécurisé » frame seen elsewhere. Another scheme (American Express…) is added
  * here only once the workshop's Stripe account is known to accept it. Visa's wordmark: Simple
  * Icons (CC0); CB and Mastercard drawn here.
@@ -726,13 +727,14 @@ const CARD_MARKS = [
 const paySafe = () =>
   `<div class="paysafe">
             <div class="paysafe__head">
-              <span class="paysafe__seal" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3zm-1.2 13.6-3.4-3.4 1.4-1.4 2 2 4.4-4.4 1.4 1.4-5.8 5.8z"/></svg></span>
-              <p class="paysafe__text"><b>Paiement sécurisé</b><span>Traité par Stripe : aucune donnée bancaire ne passe par ce site.</span></p>
+              <svg class="paysafe__art" viewBox="0 0 92 64" width="92" height="64" aria-hidden="true"><defs><linearGradient id="pay-card" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c2820"/><stop offset="0.55" stop-color="#121210"/><stop offset="1" stop-color="#30291b"/></linearGradient><linearGradient id="pay-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8eab9"/><stop offset="0.5" stop-color="#d4a94f"/><stop offset="1" stop-color="#f2da96"/></linearGradient></defs><g transform="rotate(-7 40 32)"><rect x="4" y="8" width="72" height="46" rx="7" fill="url(#pay-card)" stroke="url(#pay-gold)" stroke-width="1.2"/><rect x="12" y="19" width="13" height="10" rx="2.2" fill="url(#pay-gold)"/><path d="M12 24h13M18.5 19v10" stroke="#7d5f22" stroke-width="0.7" opacity="0.75"/><path d="M31 20.5a6 6 0 0 1 0 7M34.2 18.5a9.5 9.5 0 0 1 0 11" fill="none" stroke="#e9cd82" stroke-width="1.1" stroke-linecap="round" opacity="0.85"/><g fill="#d6cdb9" opacity="0.8"><circle cx="13.5" cy="38.5" r="1.15"/><circle cx="17" cy="38.5" r="1.15"/><circle cx="20.5" cy="38.5" r="1.15"/><circle cx="24" cy="38.5" r="1.15"/><circle cx="30.5" cy="38.5" r="1.15"/><circle cx="34" cy="38.5" r="1.15"/><circle cx="37.5" cy="38.5" r="1.15"/><circle cx="41" cy="38.5" r="1.15"/></g><rect x="12" y="44.5" width="24" height="2.2" rx="1.1" fill="#9a927f" opacity="0.55"/></g><circle cx="70" cy="45" r="14.5" fill="#0d0e11" stroke="url(#pay-gold)" stroke-width="1.4"/><g transform="translate(62.4 37.2) scale(0.635)"><path fill="url(#pay-gold)" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></g></svg>
+              <p class="paysafe__text"><b>Paiement <em class="title-em">sécurisé</em></b><span>Traité par Stripe : aucune donnée bancaire ne passe par ce site.</span></p>
             </div>
             <div class="paysafe__row">
               <ul class="paysafe__cards" aria-label="Cartes bancaires acceptées">${CARD_MARKS.map((c) => `<li><svg viewBox="0 0 48 32" width="48" height="32" role="img" aria-label="${esc(c.name)}">${c.svg}</svg></li>`).join('')}</ul>
-              <p class="paysafe__also">Apple Pay et Google Pay acceptés</p>
+              <p class="paysafe__also">Apple Pay · Google Pay</p>
             </div>
+            <ul class="paysafe__points"><li>Connexion chiffrée</li><li>Reçu par e-mail</li><li>Rendez-vous confirmé aussitôt</li></ul>
           </div>`;
 
 /** the gift card, in a line under a service, a car model or a town (internal links to /carte-cadeau/,
