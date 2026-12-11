@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 11 décembre 2026 — RDV fixé : remplacer par une prestation du catalogue, devis à jour joint à l'e-mail
+
+- Dans « Modifier » d'une prestation, une liste **« Remplacer par une prestation du catalogue »** remplit le libellé, le détail et le prix. Les vitres sont au prix du véhicule du RDV : pour un SUV, « 2 vitres avant » est à 100 €. Le catalogue contient aussi le pare-brise, les feux teintés et les autres prestations. C'est le cas d'un client qui avait pris « vitres complètes » et ne fait finalement que l'avant.
+- « Ajouter une prestation » propose le **même catalogue complet**. Avant, il ne proposait que les prestations atelier : phares, detailing…
+- Une prestation remplacée reste celle réservée au départ, donc **la remise suit**. Par exemple, avec le code NOEL −15 %, la remise passe de 52,50 € à 15 €. **L'acompte déjà réglé est conservé** et déduit du nouveau total.
+- **Devis à jour en PDF** : dans « Prévenir le client », la case « Joindre le devis à jour » est cochée d'office, et un lien « le voir » ouvre le PDF. Le devis porte la mention « Devis mis à jour pour votre rendez-vous du … : il remplace le précédent ». Il donne les nouvelles prestations, les remises, le total, ce qui est déjà réglé et le reste à payer, avec la mention « votre rendez-vous est maintenu ». Il garde le numéro du devis d'origine suivi de -2, -3… à chaque envoi. Sans devis d'origine, son numéro reprend le jour et l'heure du RDV.
+- L'aperçu de l'e-mail affiche la pièce jointe, et l'e-mail précise que le devis à jour est joint. Rien ne part sans le bouton « Envoyer la mise à jour au client ».
+
 ## 11 décembre 2026 — RDV déjà fixé : modifier ou retirer les prestations d'origine, puis prévenir le client
 
 - Sur la fiche d'un RDV, **chaque prestation se touche pour s'ouvrir** (crayon) : libellé, détail, prix et durée du RDV dans l'agenda. Avant, seules les prestations ajoutées à l'atelier pouvaient se retirer ; maintenant celles réservées au départ aussi (ex. « vitres complètes » qui deviennent « vitres avant »). La dernière prestation ne se retire pas : on la modifie, ou on annule le RDV.

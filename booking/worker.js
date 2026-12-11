@@ -921,7 +921,7 @@ export async function atelierBookingNotify(env, session, opts, now) {
     if (!s) return { ok: false, error: 'Stripe n’a pas pu créer le lien de l’acompte : réessayez dans un instant.' };
     pay = { url: s.url, amount: deposit, expires };
   }
-  const mail = { c: { firstName: bk.first, email: bk.email, vehicle: bk.vehicle }, date: bk.date, time: bk.time, items, total: bk.total, paid: bk.paid, note: String(opts.note || '').trim().slice(0, 1500), pay, preview: opts.preview, changed: bookingChanged(bk) };
+  const mail = { c: { firstName: bk.first, email: bk.email, vehicle: bk.vehicle }, date: bk.date, time: bk.time, items, total: bk.total, paid: bk.paid, note: String(opts.note || '').trim().slice(0, 1500), pay, preview: opts.preview, changed: bookingChanged(bk), files: Array.isArray(opts.files) ? opts.files : [] };
   const sent = await (asking ? sendDepositRequest(env, mail) : sendBookingUpdate(env, mail))
     .then(() => true)
     .catch((err) => (console.error('[mail] booking update', err.message), false));

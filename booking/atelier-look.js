@@ -2382,9 +2382,26 @@ export const JS = String.raw`(function () {
       form.elements.label.value = o.label;
       form.elements.prix.value = o.price == null ? '' : String(o.price).replace('.', ',');
       form.elements.minutes.value = o.minutes || '';
-      (o.label ? form.elements.prix : form.elements.label).focus();
+      if (form.elements.detail) form.elements.detail.value = o.detail || '';
+      if (form.elements.kind) form.elements.kind.value = o.kind || '';
+      (o.label && o.price != null ? form.elements.prix : form.elements.label).focus();
       show();
     });
+  });
+  // a line of an appointment replaced from the catalogue (11 December 2026): the label, the detail
+  // and the price filled in, to check before « Enregistrer »
+  d.addEventListener('change', function (e) {
+    var sel = e.target;
+    if (!sel.hasAttribute || !sel.hasAttribute('data-preset')) return;
+    var form = sel.closest('form[data-lineform]'), list = sel.closest('[data-presets]');
+    if (!form || !list) return;
+    var o = JSON.parse(list.getAttribute('data-presets') || '{}')[sel.value];
+    if (!o) return;
+    form.elements.label.value = o.label || '';
+    form.elements.detail.value = o.detail || '';
+    form.elements.prix.value = o.price == null ? '' : String(o.price).replace('.', ',');
+    form.elements.kind.value = o.kind || '';
+    (o.label && o.price != null ? form.elements.prix : form.elements.label).focus();
   });
   // a link to copy (the payment link of an appointment)
   d.addEventListener('click', function (e) {

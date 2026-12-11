@@ -112,7 +112,9 @@ export async function devisPdf(d, opts = {}) {
   text('DEVIS', W - M, y - 18, { size: 26, f: bold, right: true, spacing: 2 });
   text(`N° ${d.number}`, W - M, y - 34, { size: 10.5, f: bold, color: GOLD, right: true });
   const validUntil = plusMonths(d.date, B.quoteValidMonths || 1);
-  text(`Établi le ${day(d.date)} · valable jusqu’au ${day(validUntil)}`, W - M, y - 48, { size: 8.5, color: DIM, right: true });
+  // (an appointment already in the calendar, its services changed: d.booking, 11 December 2026)
+  const bk = d.booking || null;
+  text(bk ? `Mis à jour le ${day(d.date)}` : `Établi le ${day(d.date)} · valable jusqu’au ${day(validUntil)}`, W - M, y - 48, { size: 8.5, color: DIM, right: true });
   y -= 64;
   page.drawRectangle({ x: M, y, width: W - 2 * M, height: 2, color: GOLD });
   y -= 18;
@@ -152,7 +154,13 @@ export async function devisPdf(d, opts = {}) {
   me.forEach(([t, f, s, col], i) => text(t, M + 14, y - 34 - i * 12.8, { size: s, f, color: col }));
   them.forEach(([t, f, s, col], i) => text(t, M + colW + 28, y - 34 - i * 12.8, { size: s, f, color: col }));
   y -= bh + 20;
-  if (d.request) {
+  if (bk) {
+    for (const l of wrap(`Devis mis à jour pour votre rendez-vous du ${bk.when} : il remplace le précédent.`, 9, W - 2 * M, bold)) {
+      text(l, M, y, { size: 9, f: bold, color: INK });
+      y -= 12;
+    }
+    y -= 4;
+  } else if (d.request) {
     text('Suite à votre demande de devis', M, y, { size: 9, color: DIM });
     y -= 16;
   }
@@ -212,7 +220,15 @@ export async function devisPdf(d, opts = {}) {
   const tw = 232;
   const tx = W - M - tw;
   const lines = off ? [['Sous-total', money(sum)], ...discounts.map((x) => [x.label, `- ${money(x.amount)}`])] : [];
-  const post = giftAmt ? [[d.gift.label || 'Carte cadeau', `- ${money(giftAmt)}`], ['Reste à payer', money(total - giftAmt)]] : [];
+  // the appointment's: what is paid already (deposit, gift card…), kept, and what is left (or paid beyond)
+  const paid = bk ? Math.max(0, Math.round((Number(bk.paid) || 0) * 100) / 100) : 0;
+  const post = bk
+    ? paid > 0
+      ? [['Déjà réglé', `- ${money(paid)}`], paid > total ? ['Trop-perçu', money(paid - total)] : ['Reste à payer', money(total - paid)]]
+      : []
+    : giftAmt
+      ? [[d.gift.label || 'Carte cadeau', `- ${money(giftAmt)}`], ['Reste à payer', money(total - giftAmt)]]
+      : [];
   const th = 22 + lines.length * 16 + 34 + (post.length ? 10 + post.length * 15 : 0);
   box(tx, y - th, tw, th, { fill: GOLD_SOFT, line: GOLD_LINE, r: 10 });
   let ty = y - 20;
@@ -235,7 +251,11 @@ export async function devisPdf(d, opts = {}) {
   let ly = y - 6;
   const side = [
     d.minutes ? `Durée estimée de la prestation : ${duration(d.minutes)}.` : '',
-    `Acompte à la réservation : ${depositPct != null ? `${String(depositPct).replace('.', ',')} %, soit ${money(deposit)}` : money(deposit)}${giftAmt ? ` (la carte cadeau en règle ${money(Math.min(giftAmt, deposit))}${giftAmt < deposit ? ` : ${money(deposit - giftAmt)} à payer` : ''})` : ''}. Le solde, ${money(Math.max(0, total - deposit - Math.max(0, giftAmt - deposit)))}, se règle à l’atelier à la fin de la prestation.`,
+    bk
+      ? paid > 0
+        ? `Déjà réglé : ${money(paid)}, conservé et déduit du nouveau total. ${paid > total ? `Trop-perçu de ${money(paid - total)}, réglé avec vous à l’atelier.` : `Reste ${money(total - paid)} à régler à l’atelier à la fin de la prestation.`}`
+        : `Le total, ${money(total)}, se règle à l’atelier à la fin de la prestation.`
+      : `Acompte à la réservation : ${depositPct != null ? `${String(depositPct).replace('.', ',')} %, soit ${money(deposit)}` : money(deposit)}${giftAmt ? ` (la carte cadeau en règle ${money(Math.min(giftAmt, deposit))}${giftAmt < deposit ? ` : ${money(deposit - giftAmt)} à payer` : ''})` : ''}. Le solde, ${money(Math.max(0, total - deposit - Math.max(0, giftAmt - deposit)))}, se règle à l’atelier à la fin de la prestation.`,
   ].filter(Boolean);
   for (const p of side) {
     for (const l of wrap(p, 8.8, leftW)) {
@@ -252,8 +272,8 @@ export async function devisPdf(d, opts = {}) {
   y -= 14;
   const ins = B.insurance;
   const conditions = [
-    `Devis gratuit, valable ${B.quoteValidMonths || 1} mois (jusqu’au ${day(validUntil)}). Prix nets en euros.`,
-    'Date d’exécution : le jour du rendez-vous, fixé ensemble à l’acceptation du devis. Réservation et acompte en ligne, par téléphone ou à l’atelier.',
+    bk ? 'Prix nets en euros, pour le rendez-vous indiqué ci-dessus.' : `Devis gratuit, valable ${B.quoteValidMonths || 1} mois (jusqu’au ${day(validUntil)}). Prix nets en euros.`,
+    bk ? `Date d’exécution : le ${bk.when}, à l’atelier.` : 'Date d’exécution : le jour du rendez-vous, fixé ensemble à l’acceptation du devis. Réservation et acompte en ligne, par téléphone ou à l’atelier.',
     d.items?.some((i) => /teint|pare-brise|film/i.test(`${i.label} ${i.detail || ''}`)) ? 'La teinte se choisit avec vous à l’atelier, dans le respect de la réglementation (pare-brise et vitres avant : 70 % de transmission lumineuse au minimum).' : '',
     d.note || '',
     `Acompte : il réserve le créneau et n’est pas remboursable ; il est conservé pour une nouvelle date si vous prévenez au moins ${R.moveHours} h avant. Un retard ? Prévenez-nous simplement : sans nouvelles au-delà de ${R.lateMinutes} minutes, le rendez-vous ne pourra pas être maintenu et l’acompte sera conservé (conditions de réservation sur ${String(B.siteUrl).replace(/^https?:\/\//, '')}).`,
@@ -278,7 +298,7 @@ export async function devisPdf(d, opts = {}) {
   text('Date, signature du client, précédées de', W - M - sw + 14, y - 32, { size: 8, color: DIM });
   text('la mention « Bon pour accord »', W - M - sw + 14, y - 42, { size: 8, color: DIM });
   const lw = W - 2 * M - sw - 24;
-  wrap(`Pour accepter : signez ce devis et renvoyez-le par e-mail à ${B.email}, ou cliquez sur « J’accepte ce devis » dans notre e-mail. Nous vous rappelons pour fixer la date du rendez-vous.`, 8.8, lw).forEach((l, i) => text(l, M, y - 14 - i * 12, { size: 8.8, color: INK }));
+  wrap(bk ? `Votre rendez-vous est maintenu : rien à faire si ce devis vous convient. Une question, une remarque ? Répondez à notre e-mail (${B.email}) ou appelez-nous au ${B.phone}.` : `Pour accepter : signez ce devis et renvoyez-le par e-mail à ${B.email}, ou cliquez sur « J’accepte ce devis » dans notre e-mail. Nous vous rappelons pour fixer la date du rendez-vous.`, 8.8, lw).forEach((l, i) => text(l, M, y - 14 - i * 12, { size: 8.8, color: INK }));
 
   // ---------------------------------------------------------------- the foot of each page
   pages.forEach((p, i) => {

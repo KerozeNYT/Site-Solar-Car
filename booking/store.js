@@ -2656,7 +2656,7 @@ export class Atelier {
           if (!label) return { ok: false, error: 'Écrivez la prestation ajoutée.' };
           if (!(price >= 0) || price > 20000) return { ok: false, error: 'Prix à vérifier.' };
           if (items.filter((i) => i.added).length >= 12) return { ok: false, error: 'Trop de prestations ajoutées.' };
-          items.push({ label, detail: clip(b.add.detail, 80), price, added: now, minutes: Math.max(0, Math.min(4800, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
+          items.push({ ...(['tint', 'lights', 'other'].includes(b.add.kind) ? { kind: b.add.kind } : {}), label, detail: clip(b.add.detail, 120), price, added: now, minutes: Math.max(0, Math.min(4800, Math.round(Number(b.add.minutes) || 0))), lengthened: !!b.add.lengthened });
         }
         let edited = null;
         if (b.edit) {
@@ -2670,7 +2670,8 @@ export class Atelier {
           const before = line(it);
           const after = { label, detail: clip(b.edit.detail, 120), price };
           if (before.label !== after.label || before.detail !== after.detail || before.price !== after.price) {
-            items[n] = { ...it, ...after, edited: now };
+            // (replaced from the catalogue: its kind with it, a tint package for a tint package…)
+            items[n] = { ...it, ...after, ...(['tint', 'lights', 'other'].includes(b.edit.kind) ? { kind: b.edit.kind } : {}), edited: now };
             edited = { before, after, added: !!it.added };
             if (!it.added) edits.push({ at: now, kind: 'modifie', before, after });
           }
@@ -2864,9 +2865,25 @@ export class Atelier {
       case 'mail/done':
         this.run('UPDATE planned_mails SET status = ?, error = ?, done = ? WHERE id = ?', ['envoye', 'annule', 'echec'].includes(b.status) ? b.status : 'echec', clip(b.error, 300), now, Number(b.id) || 0);
         return { ok: true };
-      case 'booking/notified':
-        this.run('UPDATE bookings SET notified = ? WHERE session = ?', JSON.stringify({ at: now, key: String(b.key || '').slice(0, 4000) }), clip(b.session, 120));
+      case 'booking/notified': {
+        // (the quote sent with it, 11 December 2026: its version, the next one numbered after it)
+        let was = {};
+        try {
+          was = JSON.parse(this.one('SELECT notified FROM bookings WHERE session = ?', clip(b.session, 120))?.notified || '{}') || {};
+        } catch {}
+        const devis = Number(b.devis) > 0 ? Math.round(Number(b.devis)) : Number(was.devis) || 0;
+        this.run('UPDATE bookings SET notified = ? WHERE session = ?', JSON.stringify({ at: now, key: String(b.key || '').slice(0, 4000), ...(devis ? { devis } : {}) }), clip(b.session, 120));
         return { ok: true };
+      }
+      // the number of the quote an appointment answers (« Devis » of the space), '' when none
+      case 'booking/quote': {
+        const r = this.one("SELECT id, devis FROM requests WHERE booking = ? AND devis <> '' ORDER BY id DESC LIMIT 1", clip(b.session, 120));
+        let d = {};
+        try {
+          d = JSON.parse(r?.devis || '{}') || {};
+        } catch {}
+        return { id: r?.id || 0, number: String(d.abby?.number || d.number || '') };
+      }
       case 'booking/review-skip': {
         this.run('UPDATE bookings SET review_skip = ? WHERE session = ?', b.undo ? 0 : now, clip(b.session, 120));
         // (set aside: the client's earlier appointments too, never asked about one by one)

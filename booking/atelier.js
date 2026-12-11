@@ -21,7 +21,7 @@
  * of this server (booking/atelier-look.js) draws the garage and keeps the pages live, and the
  * pages work without it.
  */
-import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow } from '../content/booking.js';
+import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow, atelierCatalogue, discountLines } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW, updateKey, editText } from './worker.js';
@@ -840,6 +840,14 @@ export async function atelier(req, env, url, now) {
   }
   const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|modifier|retirer|maj|cadeau|credit|acompte|acompte-annuler|depot|depot-retirer))?$/);
   if (rm && req.method === 'GET' && !rm[2]) return bookingPage(env, url, rm[1], now);
+  // its quote brought up to date (« Voir le devis à jour »), as it would leave with « Prévenir le client »
+  const rq = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/devis\.pdf$/);
+  if (rq && req.method === 'GET') {
+    const { booking: bk } = await db(env, 'booking/get', { session: rq[1] });
+    if (!bk || bk.paper) return new Response('Rendez-vous introuvable.', { status: 404 });
+    const q = await bookingQuoteFile(env, bk, now);
+    return new Response(q.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="${q.filename}"`, 'cache-control': 'no-store' } });
+  }
   if (rm && req.method === 'POST' && (rm[2] === 'depot' || rm[2] === 'depot-retirer')) return bookingDepotPost(req, env, rm[1], rm[2], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
   const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal|\/apercu|\/renvoyer|\/agenda)?$/);
@@ -1812,6 +1820,35 @@ async function devisFile(r, d, now) {
     },
     { logo: assets.logo ? new Uint8Array(assets.logo) : null }
   );
+}
+
+/**
+ * The quote of an appointment already in the calendar, brought up to date (11 December 2026: a
+ * client who took all the windows, finally the front ones only): its services now, its discounts,
+ * what is paid already (kept) and what is left, « mis à jour pour votre rendez-vous du … ». Numbered
+ * after the quote it answers (« D-202612-0042-2 »), else after its day and hour (« D-20261214-1500-2 »),
+ * one more each time it is sent. Returns { bytes, number, version, filename }.
+ */
+async function bookingQuoteFile(env, b, now) {
+  const version = (Number(jsonOf(b.notified, null)?.devis) || 1) + 1;
+  const { number: base } = await db(env, 'booking/quote', { session: b.session }).catch(() => ({ number: '' }));
+  const number = `${base || `D-${String(b.date).replace(/-/g, '')}-${String(b.time).replace(':', '')}`}-${version}`;
+  const assets = await import('./brand.js').then((m) => m.PDF_ASSETS).catch(() => ({ logo: null }));
+  const pdf = await devisPdf(
+    {
+      number,
+      date: now,
+      client: { name: name(b), company: b.company || '', phone: b.phone, email: b.email },
+      vehicle: b.vehicle,
+      plate: b.plate,
+      items: itemsOf(b).map((i) => ({ label: i.label, detail: i.detail || '', qty: 1, unit: Number(i.price) || 0 })),
+      discounts: discountLines(b.discount, { code: b.code, codeKind: b.code_kind }).map(([label, amount]) => ({ label, amount })),
+      minutes: Number(b.minutes) || 0,
+      booking: { when: `${longDay(b.date)} ${String(b.date).slice(0, 4)} à ${hour(b.time)}`, paid: Number(b.paid) || 0 },
+    },
+    { logo: assets.logo ? new Uint8Array(assets.logo) : null }
+  );
+  return { bytes: pdf.bytes, number, version, filename: `Devis-${number}.pdf` };
 }
 
 /** the quote sent, as the client downloads or prints it from its page (29 November 2026): Abby's PDF
@@ -2819,16 +2856,23 @@ async function bookingPage(env, url, session, now) {
   const whoCo = b.company ? `${who} · ${b.company}` : who;
   const credits = creditsR ? creditsR.pros || [] : [];
   const when = `${cap(dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long' }))} à ${hour(b.time)}`;
-  const opt = (list, empty) => `<option value="">${esc(empty)}</option>${list.map((x) => `<option value="${esc(x.id)}">${esc(x.label || 'Autre (à écrire)')}</option>`).join('')}`;
   // every line changed here (11 December 2026: the booking's own too, a client who took all the
   // windows and finally the front ones only), or taken off while another one stays: the line
   // itself opens its form
   const edits = jsonOf(b.edits, []) || [];
   const over = Math.round((b.paid - b.total) * 100) / 100;
   const durs = [...new Set([...DURATIONS, Number(b.minutes) || 0])].filter((m) => m > 0).sort((x, y) => x - y);
+  // what the workshop offers (the tint priced for this car): to replace a line, or to add one
+  const cata = atelierCatalogue(items);
+  const presets = JSON.stringify(Object.fromEntries(cata.flatMap(([, list]) => list).map((x) => [x.id, { label: x.label, detail: x.detail, price: x.price, minutes: x.minutes, kind: x.kind }])));
+  const cataSelect = (id, empty) =>
+    `<select id="${id}" name="preset" data-preset><option value="">${esc(empty)}</option>${cata
+      .map(([group, list]) => `<optgroup label="${esc(group)}">${list.map((x) => `<option value="${esc(x.id)}">${esc(x.label || 'Autre (à écrire)')}${x.price != null ? ` · ${esc(formatEuros(x.price))}` : ''}</option>`).join('')}</optgroup>`)
+      .join('')}</select>`;
   const lineHead = (i) =>
     `<span>${esc(i.label)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}${i.added ? `<small>ajouté à l’atelier le ${esc(dateOf(i.added))}${i.lengthened && i.minutes ? ` · RDV allongé de ${esc(formatDuration(i.minutes))}` : ''}</small>` : i.edited ? `<small>modifié à l’atelier le ${esc(dateOf(i.edited))}</small>` : ''}</span><b>${eur(Number(i.price) || 0)}</b>`;
-  const lineForm = (i, n) => `<form method="post" action="${bookingHref(b.session)}/modifier"><input type="hidden" name="ligne" value="${n}"><input type="hidden" name="avant" value="${esc(JSON.stringify([i.label, Number(i.price) || 0]))}">
+  const lineForm = (i, n) => `<form method="post" action="${bookingHref(b.session)}/modifier" data-lineform><input type="hidden" name="ligne" value="${n}"><input type="hidden" name="avant" value="${esc(JSON.stringify([i.label, Number(i.price) || 0]))}"><input type="hidden" name="kind" value="">
+<label for="l${n}-preset">Remplacer par une prestation du catalogue</label>${cataSelect(`l${n}-preset`, '— Garder, ou choisir dans le catalogue —')}
 <label for="l${n}-label">Libellé</label><input id="l${n}-label" name="label" required maxlength="80" value="${esc(i.label)}">
 <label for="l${n}-detail">Détail (facultatif)</label><input id="l${n}-detail" name="detail" maxlength="120" value="${esc(i.detail || '')}" placeholder="ex. vitres avant seulement">
 <div class="row"><div><label for="l${n}-prix">Prix (€)</label><input id="l${n}-prix" name="prix" inputmode="decimal" required value="${esc(String(Number(i.price) || 0).replace('.', ','))}"></div><div><label for="l${n}-duree">Durée du RDV dans l’agenda</label><select id="l${n}-duree" name="duree">${durs.map((m) => `<option value="${m}"${m === Number(b.minutes) ? ' selected' : ''}>${esc(durationLabel(m))}${m === Number(b.minutes) ? ' (actuelle)' : ''}</option>`).join('')}</select></div></div>
@@ -2850,7 +2894,7 @@ ${coming ? `<div class="giftdue" style="--c:${esc(tierById(coming.id).color)}"><
 ${b.member && b.counted < 0 ? '<p class="dim">Ce RDV n’a pas compté pour les niveaux Premium (retiré de l’agenda avant son jour, ou sous le montant minimum).</p>' : ''}
 ${tools}
 <div class="grid"><section class="card"><h2>${ico('cal')} ${esc(when)}</h2>
-<ul class="recap recap--edit">${lines}</ul>
+<ul class="recap recap--edit" data-presets="${esc(presets)}">${lines}</ul>
 ${b.cancelled ? '' : `<p class="hint" style="margin:6px 0 0">${ico('edit')} Touchez une prestation pour la modifier (libellé, prix, durée) ou la retirer.</p>`}
 ${b.discount ? `<div class="recap__due"><span>Remises</span><b>−${eur(b.discount)}</b></div>` : ''}
 <div class="recap__tot"><span>Total</span><b>${eur(b.total)}</b></div>
@@ -2862,9 +2906,9 @@ ${due > 0 ? `<form method="post" action="${bookingHref(b.session)}/cadeau" class
 ${credits.length ? `<form method="post" action="${bookingHref(b.session)}/credit" class="row" style="margin-top:14px;align-items:end"><div><label for="k-pro">Régler avec le crédit d’un partenaire</label><select id="k-pro" name="pro" required><option value="">— Partenaire —</option>${credits.map((p) => `<option value="${p.id}">${esc(p.name)} · ${eur(p.credit)}</option>`).join('')}</select></div><div><label for="k-montant">Montant (€)</label><input id="k-montant" name="montant" inputmode="decimal" placeholder="${esc(String(due).replace('.', ','))}"></div><div><button class="small">${ico('briefcase')} Déduire</button></div></form>` : ''}
 ${sent?.ok ? `<p class="msg msg--link" style="margin-top:14px">${ico('briefcase')} Client envoyé par <a href="/atelier/pros/${sent.pro.id}">${esc(sent.pro.name)}</a> (code ${esc(sent.pro.ref_code)}) : ${sent.gain ? `${eur(sent.gain.amount)} crédités au partenaire le ${esc(dateOf(sent.gain.at))}.` : b.cancelled ? 'RDV annulé, rien de crédité.' : `${esc(String(sent.rate).replace('.', ','))} % du prix avant remise seront crédités au partenaire quand le RDV sera soldé (ou « Rendu »).`}</p>` : ''}
 <div class="btns" style="margin-top:16px">${b.phone ? `<a class="btn small" href="tel:${esc(tel(b.phone))}">${ico('phone')} ${esc(b.phone)}</a>` : ''}${b.client_id ? `<a class="btn ghost small" href="/atelier/clients/${b.client_id}">Fiche client</a>` : ''}</div></section>
-<form class="card" method="post" action="${bookingHref(b.session)}/ajout" id="ajout" data-presets="${esc(JSON.stringify(Object.fromEntries(atelierExtras.map((x) => [x.id, { label: x.label, price: x.price, minutes: x.minutes }]))))}"><h2>${ico('plus')} Ajouter une prestation</h2>
+<form class="card" method="post" action="${bookingHref(b.session)}/ajout" id="ajout" data-presets="${esc(presets)}"><h2>${ico('plus')} Ajouter une prestation</h2><input type="hidden" name="detail" value=""><input type="hidden" name="kind" value="">
 <p class="dim" style="margin:-6px 0 14px">Une prestation demandée en plus : elle s’ajoute au total, et le reste à régler à l’atelier suit.</p>
-<label for="a-preset">Prestation</label><select id="a-preset" name="preset" data-preset>${opt(atelierExtras, '— Choisir ou écrire —')}</select>
+<label for="a-preset">Prestation du catalogue</label>${cataSelect('a-preset', '— Choisir, ou écrire ci-dessous —')}
 <label for="a-label">Libellé</label><input id="a-label" name="label" required placeholder="ex. Lame avant noir brillant">
 <div class="row3"><div><label for="a-prix">Prix (€)</label><input id="a-prix" name="prix" inputmode="decimal" required placeholder="37,50"></div><div><label for="a-remise">Remise (%)</label><input id="a-remise" name="remise" inputmode="decimal" placeholder="20"></div><div><label for="a-min">Durée (min)</label><input id="a-min" name="minutes" type="number" min="0" max="600" step="15" placeholder="facultatif"></div></div>
 <p class="hint" id="a-net" style="margin:-4px 0 12px"></p>
@@ -2887,7 +2931,7 @@ async function bookingChangePost(req, env, session, action, now) {
     if (!g('label')) return back(bookingHref(session), { err: 'Écrivez la prestation ajoutée.' });
     if (!(price >= 0)) return back(bookingHref(session), { err: 'Prix à vérifier.' });
     const net = Math.round(price * (1 - Math.max(0, Math.min(100, pct)) / 100) * 100) / 100;
-    change = { add: { label: g('label'), detail: pct > 0 ? `${eur(price)} − ${String(pct).replace('.', ',')} %` : '', price: net, minutes: Number(g('minutes')) || 0 }, lengthen: !!f.get('allonger') };
+    change = { add: { label: g('label'), detail: [g('detail'), pct > 0 ? `${eur(price)} − ${String(pct).replace('.', ',')} %` : ''].filter(Boolean).join(' · '), price: net, minutes: Number(g('minutes')) || 0, kind: g('kind') }, lengthen: !!f.get('allonger') };
   } else if (action === 'modifier' || action === 'retirer') {
     // the line as it was shown (the page may be old: another change made meanwhile)
     const { booking: bk } = await db(env, 'booking/get', { session });
@@ -2896,7 +2940,7 @@ async function bookingChangePost(req, env, session, action, now) {
     const it = itemsOf(bk)[n];
     if (g('avant') && (!it || g('avant') !== JSON.stringify([it.label, Number(it.price) || 0]))) return back(bookingHref(session), { err: 'Le rendez-vous a changé entre-temps : vérifiez la prestation et recommencez.' });
     const minutes = Number(g('duree')) || 0;
-    change = action === 'retirer' ? { remove: n, ...(minutes && minutes !== Number(bk.minutes) ? { minutes } : {}) } : { edit: { index: n, label: g('label'), detail: g('detail'), price: g('prix') }, discount: g('remise'), ...(minutes && minutes !== Number(bk.minutes) ? { minutes } : {}) };
+    change = action === 'retirer' ? { remove: n, ...(minutes && minutes !== Number(bk.minutes) ? { minutes } : {}) } : { edit: { index: n, label: g('label'), detail: g('detail'), price: g('prix'), kind: g('kind') }, discount: g('remise'), ...(minutes && minutes !== Number(bk.minutes) ? { minutes } : {}) };
   }
   // a partner's credit (its clients sent) spent on this appointment
   if (action === 'credit') {
@@ -2975,25 +3019,33 @@ async function bookingChangePost(req, env, session, action, now) {
   // « M'envoyer un aperçu »: that e-mail to the workshop only, no payment page made
   if (action === 'maj') {
     const preview = g('envoi') === 'apercu' ? String(env.ATELIER_EMAILS || env.NOTIFY_TO || '').split(',').map((x) => x.trim()).filter(Boolean) : null;
+    // the quote brought up to date, attached (« Joindre le devis à jour », 11 December 2026)
+    let quoteFile = null;
+    if (f.get('devis')) {
+      const { booking: bk } = await db(env, 'booking/get', { session });
+      if (bk) quoteFile = await bookingQuoteFile(env, bk, now).catch((err) => (console.error('[atelier] devis à jour', err.message), null));
+      if (!quoteFile) return back(`${bookingHref(session)}#prevenir`, { err: 'Le devis à jour n’a pas pu être fait : réessayez, ou décochez « Joindre le devis à jour ».' });
+    }
+    const files = quoteFile ? [{ filename: quoteFile.filename, content: b64(quoteFile.bytes) }] : [];
     const deposit = f.get('acompte') ? Number(g('montant').replace(/\s/g, '').replace(',', '.')) || 0 : 0;
     if (f.get('acompte') && !(deposit > 0)) return back(bookingHref(session), { err: 'Indiquez le montant de l’acompte.' });
     // « Voir l’e-mail »: the e-mail exactly as the client would get it, in its own tab; nothing
     // sent, no payment page made
     if (g('envoi') === 'voir') {
       const box = Object.assign(Object.create(env), { CAPTURE: [], RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' });
-      const r = await atelierBookingNotify(box, session, { deposit, hours: g('duree'), note: g('note'), dry: true }, now);
+      const r = await atelierBookingNotify(box, session, { deposit, hours: g('duree'), note: g('note'), dry: true, files }, now);
       const m = box.CAPTURE[0];
       if (!r.ok || !m) return back(bookingHref(session), { err: r.error || 'L’aperçu n’a pas pu être fait.' });
-      return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc((m.to || []).join(', ') || 'pas d’adresse e-mail')}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(m.subject || '')}</b>${deposit ? ' · le bouton de paiement de l’acompte sera actif dans l’e-mail envoyé' : ''}</p></div>${m.html || ''}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+      return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc((m.to || []).join(', ') || 'pas d’adresse e-mail')}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(m.subject || '')}</b>${deposit ? ' · le bouton de paiement de l’acompte sera actif dans l’e-mail envoyé' : ''}</p>${quoteFile ? `<p style="margin:0 0 10px">Pièce jointe : <a href="${bookingHref(session)}/devis.pdf" target="_blank" rel="noopener" style="color:#9a7a2c">${esc(quoteFile.filename)}</a> (le devis à jour)</p>` : ''}</div>${m.html || ''}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
-    const r = await atelierBookingNotify(env, session, { deposit, hours: g('duree'), note: g('note'), preview }, now);
+    const r = await atelierBookingNotify(env, session, { deposit, hours: g('duree'), note: g('note'), preview, files }, now);
     if (!r.ok) return back(bookingHref(session), { err: r.error });
-    // what the client was told: the card waits for the next change
+    // what the client was told: the card waits for the next change (the quote's version with it)
     if (!preview) {
       const { booking: nb } = await db(env, 'booking/get', { session });
-      if (nb) await db(env, 'booking/notified', { session, key: updateKey(nb), now });
+      if (nb) await db(env, 'booking/notified', { session, key: updateKey(nb), devis: quoteFile?.version || 0, now });
     }
-    return back(bookingHref(session), { ok: preview ? `Aperçu envoyé à ${preview.join(', ')} : rien n’est parti au client.` : `Mise à jour envoyée au client${deposit ? `, avec l’acompte de ${eur(deposit)} à régler en ligne` : ''}.` });
+    return back(bookingHref(session), { ok: preview ? `Aperçu envoyé à ${preview.join(', ')} : rien n’est parti au client.` : `Mise à jour envoyée au client${quoteFile ? `, avec le devis à jour ${quoteFile.number}` : ''}${deposit ? `, avec l’acompte de ${eur(deposit)} à régler en ligne` : ''}.` });
   }
   const r = await atelierBookingChange(env, session, change, now);
   if (!r.ok) return back(bookingHref(session), { err: r.error });
@@ -3075,7 +3127,7 @@ function notifyCard(b, items, due) {
   return `<form class="card" method="post" action="${bookingHref(b.session)}/maj" id="prevenir"><h2>${ico('send')} Prévenir le client</h2>
 <p class="dim" style="margin:-6px 0 14px">Le récapitulatif à jour (prestations, total, déjà réglé, reste à régler) par e-mail${b.email ? ` à ${esc(b.email)}` : ' : <b>ce client n’a pas d’e-mail</b>, prévenez-le par téléphone'}.${added.length ? ` Ajouts : ${eur(addedTotal)}.` : ''}</p>
 ${payments.length ? `<p class="dim" style="margin:-6px 0 14px">${payments.some((p) => /^cadeau:/.test(p.ref)) ? 'Réglé depuis' : 'Acomptes reçus depuis'} : ${payments.map((p) => `${eur(p.amount)} le ${esc(dateOf(p.at))}${/^cadeau:/.test(p.ref) ? ` (carte cadeau ${esc(p.ref.split(':')[1])})` : ''}`).join(', ')}.</p>` : ''}
-<div class="checks"><label><input type="checkbox" name="acompte" value="1"> Demander un acompte en ligne (facultatif, à vous de voir)</label></div>
+<div class="checks"><label><input type="checkbox" name="devis" value="1" checked> Joindre le devis à jour (PDF) · <a href="${bookingHref(b.session)}/devis.pdf" target="_blank" rel="noopener">le voir</a></label><label><input type="checkbox" name="acompte" value="1"> Demander un acompte en ligne (facultatif, à vous de voir)</label></div>
 <div class="row"><div><label for="m-montant">Montant de l’acompte (€)</label><input id="m-montant" name="montant" inputmode="decimal" value="${suggest ? esc(String(suggest).replace('.', ',')) : ''}" placeholder="${suggest ? '' : 'ex. 20'}"></div><div><label for="m-duree">Lien valable</label><select id="m-duree" name="duree"><option value="24">24 heures</option><option value="6">6 heures</option><option value="2">2 heures</option></select></div></div>
 <label for="m-note">Mot pour le client (facultatif, en tête de l’e-mail)</label><textarea id="m-note" name="note" style="min-height:90px" placeholder="Bonjour ${esc(b.first || '')}, comme vu ensemble, ${(jsonOf(b.edits, []) || []).length ? 'votre rendez-vous est mis à jour :' : 'j’ai ajouté'}…"></textarea>
 <div class="btns"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail avant l’envoi</button><button name="envoi" value="client"${b.email ? ` data-confirm="${esc(`Envoyer la mise à jour à ${b.first || 'ce client'} (${b.email}) ?`)}"` : ' disabled'}>${ico('send')} Envoyer la mise à jour au client</button></div>

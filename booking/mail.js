@@ -342,7 +342,7 @@ ${small(`${note ? `Le lien de l’acompte (${euros(due)}) arrivera par e-mail le
  * note: the workshop's word, pay: { url, amount, expires } a deposit asked for the services added }
  */
 export async function sendBookingUpdate(env, b) {
-  const { c, date, time, items, total, paid, preview, note, pay, changed = {} } = b;
+  const { c, date, time, items, total, paid, preview, note, pay, changed = {}, files = [] } = b;
   const due = Math.max(0, Math.round((total - paid) * 100) / 100);
   // (11 December 2026) the services booked changed (all the windows, finally the front ones): said
   // so; and paid beyond the new total: said too, settled with the client at the workshop
@@ -354,13 +354,15 @@ export async function sendBookingUpdate(env, b) {
     subject: `${preview?.length ? '[Aperçu] ' : ''}Votre rendez-vous du ${dayLabel(date).replace(/ \d{4}$/, '')} : récapitulatif mis à jour`,
     html: card(
       { badge: ['Rendez-vous mis à jour', 'info'], kicker: 'Votre rendez-vous', ...bandWhen(date, time) },
-      `${preview?.length ? `<p style="margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#fff4d6;color:#7a5a00;font-size:13px">Aperçu pour l’atelier : rien n’a été enregistré ni envoyé à ${esc(c.email || 'au client')}. Voici l’e-mail qu’il recevra.</p>` : ''}${intro(note ? esc(note) : `Bonjour ${esc(c.firstName || '')},\ncomme convenu, voici le récapitulatif de votre rendez-vous avec ${what}.`)}
+      `${preview?.length ? `<p style="margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#fff4d6;color:#7a5a00;font-size:13px">Aperçu pour l’atelier : rien n’a été enregistré ni envoyé à ${esc(c.email || 'au client')}. Voici l’e-mail qu’il recevra.</p>` : ''}${intro(note ? esc(note) : `Bonjour ${esc(c.firstName || '')},\ncomme convenu, voici le récapitulatif de votre rendez-vous avec ${what}.`)}${files.length ? small(`Le devis à jour est joint à cet e-mail (${esc(files.map((f) => f.filename).join(', '))}) : il remplace le précédent, votre rendez-vous est maintenu.`) : ''}
 ${pay ? `${action(pay.url, `Régler l’acompte de ${euros(pay.amount)}`)}${small(`Paiement sécurisé par Stripe, possible jusqu’au ${esc(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(pay.expires)).replace(':', ' h '))}.`)}` : ''}
 ${services(items)}
 ${moneyBox([['Total', euros(total)], ['Déjà réglé', paid ? gold(euros(paid)) : ''], ['Acompte demandé', pay ? euros(pay.amount) : ''], ['À régler à l’atelier', pay ? `${goldStrong(euros(Math.max(0, due - pay.amount)))} après l’acompte` : goldStrong(due ? euros(due) : 'rien, tout est réglé'), true], ['Trop-perçu', over > 0 && !pay ? `${euros(over)}, réglé avec vous à l’atelier` : '']], vatNote)}
 ${practical(c)}
 ${small(`Une question ? Répondez à cet e-mail ou appelez-nous au ${tel()}.`)}`
     ),
+    // (the quote brought up to date, 11 December 2026: { filename, content (base64) })
+    ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, content: f.content })) } : {}),
   });
 }
 

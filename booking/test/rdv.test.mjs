@@ -3,6 +3,8 @@
 // same path as an online booking) or cancelled; an appointment paid on the spot, written at once.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, createHmac } from 'node:crypto';
 import worker, { sendPlannedMails } from '../worker.js';
 import { Atelier } from '../store.js';
@@ -257,8 +259,16 @@ test('a service booked changed at the workshop (all the windows, finally the fro
   let page = await (await go(href)).text();
   assert.match(page, /Touchez une prestation pour la modifier/);
   assert.match(page, /<details class="lineedit" id="ligne-0"><summary aria-label="Modifier Vitres teintées — Complet">/);
-  assert.match(page, new RegExp(`action="${href}/modifier"><input type="hidden" name="ligne" value="0">`));
+  assert.match(page, new RegExp(`action="${href}/modifier" data-lineform><input type="hidden" name="ligne" value="0">`));
   assert.match(page, /<option value="210" selected>3 h 30 \(actuelle\)<\/option>/);
+  // the catalogue, the tint priced for this car: to replace a line, or to add one
+  assert.match(page, /<label for="l0-preset">Remplacer par une prestation du catalogue<\/label><select id="l0-preset" name="preset" data-preset>/);
+  assert.match(page, /<optgroup label="Vitres teintées \([^)]+\)"><option value="vitres-rear">/);
+  assert.match(page, /<option value="vitres-front">Vitres teintées — 2 vitres avant · 100\s€<\/option>/);
+  assert.match(page, /<label for="a-preset">Prestation du catalogue<\/label><select id="a-preset"/);
+  const presets = JSON.parse(page.match(/<ul class="recap recap--edit" data-presets="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+  assert.deepEqual(presets['vitres-front'], { label: 'Vitres teintées — 2 vitres avant', detail: tint.detail, price: 100, minutes: 120, kind: 'tint' });
+  assert.equal(presets['feux-rear'].kind, 'lights');
   // the windows: the front ones only, 150 €, 2 h in the calendar; nothing sent
   mails.length = 0;
   let res = await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: avant(0), label: 'Vitres teintées — Avant', detail: 'Audi A3 Sportback, vitres avant seulement', prix: '150', duree: '120' } });
@@ -324,12 +334,45 @@ test('a service booked changed at the workshop (all the windows, finally the fro
   assert.match(where(res).searchParams.get('ok'), /^Prestation modifiée : total 40\s€, trop-perçu/);
   assert.equal(sql('SELECT discount FROM bookings WHERE session = ?', b.session)[0].discount, 20);
   assert.match(where(await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', label: 'Vitres', prix: '60', remise: 'x' } })).searchParams.get('err'), /Remise à vérifier/);
-  // the client told: the card waits for the next change
+  // a service added from the catalogue: its detail and its kind with it
+  res = await go(`${href}/ajout`, { method: 'POST', form: { preset: 'feux-rear', label: 'Feux teintés — Feux arrière', detail: 'Covering teinté, teinte choisie à l’atelier', kind: 'lights', prix: '120' } });
+  assert.match(where(res).searchParams.get('ok'), /^Prestation ajoutée : total 160\s€/);
+  const lamp = itemsNow().at(-1);
+  assert.deepEqual([lamp.label, lamp.detail, lamp.kind, lamp.price, lamp.added > 0], ['Feux teintés — Feux arrière', 'Covering teinté, teinte choisie à l’atelier', 'lights', 120, true]);
+  // the quote brought up to date: seen first (PDF), numbered after the quote the appointment answers
+  // (D-202612-0001-2), the paid kept and taken off the new total
+  res = await go(`${href}/devis.pdf`);
+  assert.equal(res.headers.get('content-type'), 'application/pdf');
+  const pdfText = (bytes) => {
+    const f = `${process.env.TMPDIR || '/tmp'}/devis-${process.pid}.pdf`;
+    writeFileSync(f, Buffer.from(bytes));
+    return execFileSync('pdftotext', ['-layout', f, '-']).toString();
+  };
+  let txt = pdfText(await res.arrayBuffer());
+  assert.match(txt, /Devis mis à jour pour votre rendez-vous du \S+ \d+ \S+ \d{4} à 8 h 00 : il remplace le précédent\./);
+  assert.match(txt, /N° D-202\d+-\d{4}-2/);
+  assert.match(txt, /Vitres teintées — Avant/);
+  assert.match(txt, /Feux teintés — Feux arrière/);
+  assert.match(txt, /Parrainage \(code MARIE-7K2QX\)\s+- 20,00/);
+  assert.match(txt, /Déjà réglé\s+- 122,70/);
+  assert.match(txt, /Reste à payer\s+37,30/);
+  assert.match(txt, /Votre rendez-vous est maintenu/);
+  assert.doesNotMatch(txt, /Acompte à la réservation/);
+  // « Voir l’e-mail »: the quote said attached
+  seen = await (await go(`${href}/maj`, { method: 'POST', form: { envoi: 'voir', devis: '1' } })).text();
+  assert.match(seen, /Pièce jointe : <a href="[^"]+\/devis\.pdf"[^>]*>Devis-D-202\d+-\d{4}-2\.pdf<\/a>/);
+  assert.match(seen, /Le devis à jour est joint à cet e-mail \(Devis-D-202\d+-\d{4}-2\.pdf\)/);
+  // the client told, the quote attached: the card waits for the next change, the next quote is the 3rd
   mails.length = 0;
-  await go(`${href}/maj`, { method: 'POST', form: { envoi: 'client' } });
+  res = await go(`${href}/maj`, { method: 'POST', form: { envoi: 'client', devis: '1' } });
+  assert.match(where(res).searchParams.get('ok'), /^Mise à jour envoyée au client, avec le devis à jour D-202\d+-\d{4}-2\.$/);
   assert.equal(mails.length, 1);
   assert.match(mails[0].subject, /récapitulatif mis à jour/);
-  assert.match(mails[0].html, /avec les prestations modifiées\./);
+  assert.match(mails[0].html, /avec les prestations modifiées et ajoutées\./);
+  assert.match(mails[0].attachments[0].filename, /^Devis-D-202\d+-\d{4}-2\.pdf$/);
+  assert.match(mails[0].attachments[0].content, /^JVBER/);
+  assert.equal(JSON.parse(sql('SELECT notified FROM bookings WHERE session = ?', b.session)[0].notified).devis, 2);
+  assert.match(pdfText(await (await go(`${href}/devis.pdf`)).arrayBuffer()), /N° D-202\d+-\d{4}-3/);
   assert.match(await (await go(href)).text(), /Le client a reçu le récapitulatif à jour le/);
   // a detail changed alone: something to tell again
   await go(`${href}/modifier`, { method: 'POST', form: { ligne: '0', avant: avant(0), label: 'Vitres teintées — Avant', detail: 'vitres avant, teinte 35 %', prix: '60' } });

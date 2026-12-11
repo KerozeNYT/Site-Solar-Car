@@ -214,6 +214,33 @@ export const atelierExtras = [
   { id: 'autre', label: '', price: null, minutes: 60 },
 ];
 
+/**
+ * The workshop's catalogue for an appointment already in the calendar (11 December 2026: a line
+ * replaced by another one, or one added, from what the workshop offers): the window tint packages
+ * priced for the car (its category read from a tint line's detail, « SUV, teinte choisie à
+ * l’atelier »; else the packages that depend on it to price by hand), the windshield films, the
+ * tinted lights, then the other services (atelierExtras). Returns [[group, [{ id, label, detail,
+ * price (null: to type), minutes, kind }]]].
+ */
+export function atelierCatalogue(items = []) {
+  const said = (Array.isArray(items) ? items : []).map((i) => String(i?.detail || '')).find((d) => bookableVehicles.some((v) => d.startsWith(v.label)));
+  const vehicle = said ? [...bookableVehicles].sort((a, b) => b.label.length - a.label.length).find((v) => said.startsWith(v.label)) : null;
+  const where = vehicle ? `${vehicle.label}, teinte choisie à l’atelier` : 'teinte choisie à l’atelier';
+  const windows = tintFormulas.map((f) => {
+    const fixed = f.id === 'front' || f.id === 'front-quarters';
+    return { id: `vitres-${f.id}`, label: `Vitres teintées — ${f.label}`, detail: where, price: vehicle || fixed ? f.price(vehicle?.cat) : null, minutes: bookingRules.jobMinutes, kind: 'tint' };
+  });
+  const shields = tint.windshield.films.map((f) => ({ id: `pare-brise-${f.id}`, label: `Pare-brise — ${f.label}`, detail: f.iridescent ? 'couleur choisie avec vous' : '', price: f.price, minutes: windshieldMinutes, kind: 'tint' }));
+  const lamps = lightsBooking.pairs.map((p) => ({ id: `feux-${p.id}`, label: `Feux teintés — ${p.label}`, detail: `${lightsBooking.material.label}, teinte choisie à l’atelier`, price: lightsBooking.material.perPair.max * p.count, minutes: lightsBooking.minutesPerPair * p.count, kind: 'lights' }));
+  const others = atelierExtras.map((x) => ({ id: x.id, label: x.label, detail: '', price: x.price, minutes: x.minutes, kind: x.kind || 'other' }));
+  return [
+    [vehicle ? `Vitres teintées (${vehicle.label})` : 'Vitres teintées', windows],
+    ['Pare-brise', shields],
+    ['Feux teintés', lamps],
+    ['Autres prestations', others],
+  ];
+}
+
 /** « Comment nous avez-vous connus ? »: the answers offered on the quote form and the booking
  * page (several can be ticked; « Autre » opens a short text) */
 export const howHeard = ['Recherche Internet (Google…)', 'Réseaux sociaux (Instagram, Facebook…)', 'Bouche-à-oreille', 'Déjà client', 'Autre'];
