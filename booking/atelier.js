@@ -332,7 +332,7 @@ async function sendLoginCode(env, now, who = { label: '', place: '', ip: '' }) {
 
 // ---------------------------------------------------------------- the routes
 /** the logo and the app icons (booking/brand.js): public images, served on both addresses */
-export const BRAND_ASSET = /^\/atelier\/(logo\.webp|logo\.png|logo-sombre\.png|icone-512\.png|icone-180\.png)$/;
+export const BRAND_ASSET = /^\/atelier\/(logo\.webp|logo\.png|logo-mail\.png|logo-sombre\.png|icone-512\.png|icone-180\.png)$/;
 
 export async function atelier(req, env, url, now) {
   const path = url.pathname.replace(/\/+$/, '') || '/atelier';
@@ -845,8 +845,10 @@ export async function atelier(req, env, url, now) {
   if (rq && req.method === 'GET') {
     const { booking: bk } = await db(env, 'booking/get', { session: rq[1] });
     if (!bk || bk.paper) return new Response('Rendez-vous introuvable.', { status: 404 });
-    const q = await bookingQuoteFile(env, bk, now);
-    return new Response(q.bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="${q.filename}"`, 'cache-control': 'no-store' } });
+    // (made in Abby, a draft: numbered only when it leaves — 12 December 2026)
+    const q = await bookingQuote(await withKeys(env), bk, now).catch((err) => (console.error('[atelier] devis à jour', err.message), { ok: false, error: 'Le devis à jour n’a pas pu être fait : réessayez.' }));
+    if (!q.ok) return back(`${bookingHref(rq[1])}#prevenir`, { err: q.error });
+    return pdfResponse(q.bytes, q.filename);
   }
   if (rm && req.method === 'POST' && (rm[2] === 'depot' || rm[2] === 'depot-retirer')) return bookingDepotPost(req, env, rm[1], rm[2], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
@@ -1851,6 +1853,76 @@ async function bookingQuoteFile(env, b, now) {
   return { bytes: pdf.bytes, number, version, filename: `Devis-${number}.pdf` };
 }
 
+/**
+ * That quote made in Abby (12 December 2026: every quote, re-issued or new, is Abby's: its number,
+ * its layout): a new quote there with the services now, the discounts, what is paid already and what
+ * is left, for the appointment's day. A draft while it is only seen (« le voir », « Voir l’e-mail »,
+ * the preview sent to the workshop), numbered for good when it leaves with « Prévenir le client ».
+ * Kept on the appointment (quote_abby { id, contact, key, number, state, replaces }): the draft written
+ * again when the appointment changed, a new quote when it changed after one was numbered (« il
+ * remplace le devis N° … »). Abby not connected: the space's own PDF (bookingQuoteFile).
+ * Returns { ok, bytes, number, filename, version, abby } or { ok: false, error }.
+ */
+async function bookingQuote(env, b, now, { final = false } = {}) {
+  if (!env.ABBY_API_KEY) return { ok: true, ...(await bookingQuoteFile(env, b, now)) };
+  const version = (Number(jsonOf(b.notified, null)?.devis) || 1) + 1;
+  const items = itemsOf(b);
+  const off = Math.max(0, Number(b.discount) || 0);
+  const total = Math.max(0, Math.round((items.reduce((a, i) => a + (Number(i.price) || 0), 0) - off) * 100) / 100);
+  const paid = Math.max(0, Number(b.paid) || 0);
+  const left = Math.round((total - paid) * 100) / 100;
+  const minutes = Number(b.minutes) || 0;
+  const when = `${longDay(b.date)} ${String(b.date).slice(0, 4)} à ${hour(b.time)}`;
+  const offs = discountLines(off, { code: b.code, codeKind: b.code_kind });
+  const q = {
+    lines: items.map((i) => ({ label: i.label, detail: i.detail || '', qty: 1, unit: Number(i.price) || 0 })),
+    discount: off > 0 ? { mode: 'AMOUNT', amount: Math.round(off * 100) } : null,
+    header: [b.vehicle ? `Véhicule : ${b.vehicle}${b.plate ? ` (${b.plate})` : ''}` : '', b.company ? `Pour ${b.company}` : ''].filter(Boolean).join('\n'),
+    footer: [
+      offs.length ? `Remise : ${offs.map(([label, amount]) => `${label} − ${eur(amount)}`).join(' ; ')}.` : '',
+      paid > 0
+        ? `Déjà réglé : ${eur(paid)}, conservé. ${left > 0 ? `Reste à payer à l’atelier le jour du rendez-vous : ${eur(left)}.` : left < 0 ? `Trop-perçu : ${eur(-left)}, réglé avec vous à l’atelier.` : 'Plus rien à régler.'}`
+        : `À régler à l’atelier le jour du rendez-vous : ${eur(total)}.`,
+      minutes ? `Temps à l’atelier : environ ${formatDuration(minutes)}.` : '',
+      'Votre rendez-vous est maintenu : rien à faire si ce devis vous convient.',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  };
+  const key = JSON.stringify({ ...q, when });
+  let a = jsonOf(b.quote_abby, null);
+  // numbered already (sent): its PDF as it is; changed since: a new quote in Abby, which replaces it
+  const replaces = a?.number && a.key !== key ? a.number : a?.replaces ?? ((await db(env, 'booking/quote', { session: b.session }).catch(() => ({}))).number || '');
+  if (a?.number && a.key !== key) a = null;
+  const head = `Devis mis à jour pour votre rendez-vous du ${when}${replaces ? ` : il remplace le devis N° ${replaces}` : ''}.`;
+  if (!a?.id || a.key !== key) {
+    let contact = a?.contact || '';
+    if (!contact) {
+      const c = await abbyContact(env, { abbyId: b.client_abby, first: b.first, last: b.last, email: b.email, phone: b.phone, company: b.company || '' });
+      if (!c.ok) return { ok: false, error: c.error };
+      if (c.id !== b.client_abby && b.client_id) await db(env, 'client/abby', { id: b.client_id, abby: c.id });
+      contact = c.id;
+    }
+    const start = zonedToUtc(b.date, b.time, R.timeZone);
+    const e = await abbyEstimate(env, contact, { ...q, header: [head, q.header].filter(Boolean).join('\n'), emittedAt: now, expiredAt: Math.max(plusMonths(now, B.quoteValidMonths || 1), start + 86400000) }, a?.id || '');
+    if (!e.ok) {
+      if (e.id) await db(env, 'booking/quote-abby', { session: b.session, abby: { id: e.id, contact, key: '', state: 'draft', replaces } });
+      return { ok: false, error: e.error };
+    }
+    a = { id: e.id, contact, key, state: 'draft', replaces };
+    await db(env, 'booking/quote-abby', { session: b.session, abby: a });
+  }
+  if (final && !a.number) {
+    const f = await abbyFinalizeDoc(env, a.id);
+    if (!f.ok) return { ok: false, error: f.error };
+    a = { ...a, number: f.number, state: f.state };
+    await db(env, 'booking/quote-abby', { session: b.session, abby: a });
+  }
+  const bytes = await abbyPdf(env, a.id);
+  if (!bytes) return { ok: false, error: 'Le PDF du devis n’a pas pu être lu dans Abby : réessayez.' };
+  return { ok: true, bytes, number: a.number || '', version, abby: a, filename: a.number ? `Devis ${a.number} - ${B.name}.pdf` : `Devis à jour (brouillon Abby) - ${B.name}.pdf` };
+}
+
 /** the quote sent, as the client downloads or prints it from its page (29 November 2026): Abby's PDF
  *  when it was numbered there, else the space's; null when the link is wrong or nothing was sent */
 export async function sentQuotePdf(env, n, t) {
@@ -2839,6 +2911,8 @@ async function bookingPage(env, url, session, now) {
   const items = itemsOf(b);
   const due = Math.max(0, Math.round((b.total - b.paid) * 100) / 100);
   const who = name(b);
+  // (the quote brought up to date: made in Abby when it is connected — 12 December 2026)
+  const abbyOn = !!(await withKeys(env).catch(() => env)).ABBY_API_KEY;
   // all that hangs on the appointment, read in one journey: a member (the badge, the level, the
   // gifts to hand over), the level this appointment will open (counted on its day: its gift to
   // have ready), a client sent by a partner (its code), the partners with credit to spend on this
@@ -2916,7 +2990,7 @@ ${sent?.ok ? `<p class="msg msg--link" style="margin-top:14px">${ico('briefcase'
 <button>${ico('plus')} Ajouter</button>
 <p class="hint">Rien ne part au client : ajoutez tout ce qui a été convenu, puis « Prévenir le client » ci-dessous.</p></form></div>
 ${b.cancelled ? '' : depotCard(b, now)}
-${notifyCard(b, items, due)}
+${notifyCard(b, items, due, abbyOn)}
 ${depositCard(b, due, plans, now)}`;
   return page(`RDV ${who}`, '/atelier/rdv', body, url, { now });
 }
@@ -3019,16 +3093,18 @@ async function bookingChangePost(req, env, session, action, now) {
   // « M'envoyer un aperçu »: that e-mail to the workshop only, no payment page made
   if (action === 'maj') {
     const preview = g('envoi') === 'apercu' ? String(env.ATELIER_EMAILS || env.NOTIFY_TO || '').split(',').map((x) => x.trim()).filter(Boolean) : null;
-    // the quote brought up to date, attached (« Joindre le devis à jour », 11 December 2026)
+    const deposit = f.get('acompte') ? Number(g('montant').replace(/\s/g, '').replace(',', '.')) || 0 : 0;
+    if (f.get('acompte') && !(deposit > 0)) return back(bookingHref(session), { err: 'Indiquez le montant de l’acompte.' });
+    // the quote brought up to date, attached (« Joindre le devis à jour », 11 December 2026): made in
+    // Abby (12 December 2026), a draft while seen, numbered there when it leaves to the client
     let quoteFile = null;
     if (f.get('devis')) {
       const { booking: bk } = await db(env, 'booking/get', { session });
-      if (bk) quoteFile = await bookingQuoteFile(env, bk, now).catch((err) => (console.error('[atelier] devis à jour', err.message), null));
-      if (!quoteFile) return back(`${bookingHref(session)}#prevenir`, { err: 'Le devis à jour n’a pas pu être fait : réessayez, ou décochez « Joindre le devis à jour ».' });
+      const final = !preview && g('envoi') !== 'voir';
+      quoteFile = bk ? await bookingQuote(await withKeys(env), bk, now, { final }).catch((err) => (console.error('[atelier] devis à jour', err.message), null)) : null;
+      if (!quoteFile?.ok) return back(`${bookingHref(session)}#prevenir`, { err: `${quoteFile?.error || 'Le devis à jour n’a pas pu être fait.'} Rien n’est parti au client : réessayez, ou décochez « Joindre le devis à jour ».` });
     }
     const files = quoteFile ? [{ filename: quoteFile.filename, content: b64(quoteFile.bytes) }] : [];
-    const deposit = f.get('acompte') ? Number(g('montant').replace(/\s/g, '').replace(',', '.')) || 0 : 0;
-    if (f.get('acompte') && !(deposit > 0)) return back(bookingHref(session), { err: 'Indiquez le montant de l’acompte.' });
     // « Voir l’e-mail »: the e-mail exactly as the client would get it, in its own tab; nothing
     // sent, no payment page made
     if (g('envoi') === 'voir') {
@@ -3036,7 +3112,7 @@ async function bookingChangePost(req, env, session, action, now) {
       const r = await atelierBookingNotify(box, session, { deposit, hours: g('duree'), note: g('note'), dry: true, files }, now);
       const m = box.CAPTURE[0];
       if (!r.ok || !m) return back(bookingHref(session), { err: r.error || 'L’aperçu n’a pas pu être fait.' });
-      return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc((m.to || []).join(', ') || 'pas d’adresse e-mail')}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(m.subject || '')}</b>${deposit ? ' · le bouton de paiement de l’acompte sera actif dans l’e-mail envoyé' : ''}</p>${quoteFile ? `<p style="margin:0 0 10px">Pièce jointe : <a href="${bookingHref(session)}/devis.pdf" target="_blank" rel="noopener" style="color:#9a7a2c">${esc(quoteFile.filename)}</a> (le devis à jour)</p>` : ''}</div>${m.html || ''}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+      return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc((m.to || []).join(', ') || 'pas d’adresse e-mail')}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(m.subject || '')}</b>${deposit ? ' · le bouton de paiement de l’acompte sera actif dans l’e-mail envoyé' : ''}</p>${quoteFile ? `<p style="margin:0 0 10px">Pièce jointe : <a href="${bookingHref(session)}/devis.pdf" target="_blank" rel="noopener" style="color:#9a7a2c">${esc(quoteFile.filename)}</a> (le devis à jour${quoteFile.abby ? ', fait dans Abby : son numéro lui est donné à l’envoi' : ''})</p>` : ''}</div>${m.html || ''}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
     const r = await atelierBookingNotify(env, session, { deposit, hours: g('duree'), note: g('note'), preview, files }, now);
     if (!r.ok) return back(bookingHref(session), { err: r.error });
@@ -3045,7 +3121,7 @@ async function bookingChangePost(req, env, session, action, now) {
       const { booking: nb } = await db(env, 'booking/get', { session });
       if (nb) await db(env, 'booking/notified', { session, key: updateKey(nb), devis: quoteFile?.version || 0, now });
     }
-    return back(bookingHref(session), { ok: preview ? `Aperçu envoyé à ${preview.join(', ')} : rien n’est parti au client.` : `Mise à jour envoyée au client${quoteFile ? `, avec le devis à jour ${quoteFile.number}` : ''}${deposit ? `, avec l’acompte de ${eur(deposit)} à régler en ligne` : ''}.` });
+    return back(bookingHref(session), { ok: preview ? `Aperçu envoyé à ${preview.join(', ')} : rien n’est parti au client.` : `Mise à jour envoyée au client${quoteFile ? `, avec le devis à jour ${quoteFile.number}${quoteFile.abby ? ' (Abby)' : ''}` : ''}${deposit ? `, avec l’acompte de ${eur(deposit)} à régler en ligne` : ''}.` });
   }
   const r = await atelierBookingChange(env, session, change, now);
   if (!r.ok) return back(bookingHref(session), { err: r.error });
@@ -3110,10 +3186,11 @@ function paidRows(b, items) {
 
 /** « Prévenir le client » (27 November 2026): only when the appointment changed since the client was
  *  last told (services added or taken off, the total); the e-mail seen before it leaves */
-function notifyCard(b, items, due) {
+function notifyCard(b, items, due, abbyOn = false) {
   const told = jsonOf(b.notified, null);
   const changed = told ? told.key !== updateKey(b) : items.some((i) => i.added || i.edited) || !!(jsonOf(b.edits, []) || []).length;
-  if (!changed) return told ? `<p class="dim" id="prevenir" style="margin:0">${ico('check')} Le client a reçu le récapitulatif à jour le ${esc(dateOf(told.at))}.</p>` : '';
+  const qa = jsonOf(b.quote_abby, null);
+  if (!changed) return told ? `<p class="dim" id="prevenir" style="margin:0">${ico('check')} Le client a reçu le récapitulatif à jour le ${esc(dateOf(told.at))}${qa?.number ? `, avec le devis ${esc(qa.number)} (Abby)` : ''}.</p>` : '';
   const added = items.filter((i) => i.added);
   const addedTotal = Math.round(added.reduce((a, i) => a + (Number(i.price) || 0), 0) * 100) / 100;
   const suggest = addedTotal ? Math.min(due, Math.round(addedTotal * R.depositRate * 100) / 100) : 0;
@@ -3127,7 +3204,7 @@ function notifyCard(b, items, due) {
   return `<form class="card" method="post" action="${bookingHref(b.session)}/maj" id="prevenir"><h2>${ico('send')} Prévenir le client</h2>
 <p class="dim" style="margin:-6px 0 14px">Le récapitulatif à jour (prestations, total, déjà réglé, reste à régler) par e-mail${b.email ? ` à ${esc(b.email)}` : ' : <b>ce client n’a pas d’e-mail</b>, prévenez-le par téléphone'}.${added.length ? ` Ajouts : ${eur(addedTotal)}.` : ''}</p>
 ${payments.length ? `<p class="dim" style="margin:-6px 0 14px">${payments.some((p) => /^cadeau:/.test(p.ref)) ? 'Réglé depuis' : 'Acomptes reçus depuis'} : ${payments.map((p) => `${eur(p.amount)} le ${esc(dateOf(p.at))}${/^cadeau:/.test(p.ref) ? ` (carte cadeau ${esc(p.ref.split(':')[1])})` : ''}`).join(', ')}.</p>` : ''}
-<div class="checks"><label><input type="checkbox" name="devis" value="1" checked> Joindre le devis à jour (PDF) · <a href="${bookingHref(b.session)}/devis.pdf" target="_blank" rel="noopener">le voir</a></label><label><input type="checkbox" name="acompte" value="1"> Demander un acompte en ligne (facultatif, à vous de voir)</label></div>
+<div class="checks"><label><input type="checkbox" name="devis" value="1" checked> Joindre le devis à jour (PDF${abbyOn ? ' fait dans Abby, numéroté à l’envoi' : ''}) · <a href="${bookingHref(b.session)}/devis.pdf" target="_blank" rel="noopener">le voir</a></label><label><input type="checkbox" name="acompte" value="1"> Demander un acompte en ligne (facultatif, à vous de voir)</label></div>
 <div class="row"><div><label for="m-montant">Montant de l’acompte (€)</label><input id="m-montant" name="montant" inputmode="decimal" value="${suggest ? esc(String(suggest).replace('.', ',')) : ''}" placeholder="${suggest ? '' : 'ex. 20'}"></div><div><label for="m-duree">Lien valable</label><select id="m-duree" name="duree"><option value="24">24 heures</option><option value="6">6 heures</option><option value="2">2 heures</option></select></div></div>
 <label for="m-note">Mot pour le client (facultatif, en tête de l’e-mail)</label><textarea id="m-note" name="note" style="min-height:90px" placeholder="Bonjour ${esc(b.first || '')}, comme vu ensemble, ${(jsonOf(b.edits, []) || []).length ? 'votre rendez-vous est mis à jour :' : 'j’ai ajouté'}…"></textarea>
 <div class="btns"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail avant l’envoi</button><button name="envoi" value="client"${b.email ? ` data-confirm="${esc(`Envoyer la mise à jour à ${b.first || 'ce client'} (${b.email}) ?`)}"` : ' disabled'}>${ico('send')} Envoyer la mise à jour au client</button></div>

@@ -229,7 +229,7 @@ test('daily e-mails: the reminder the day before, once, at the calendar time; no
 test('adresse technique (workers.dev) : l’espace atelier y renvoie, sauf le logo et les icônes des e-mails', async () => {
   const { BRAND_ASSET } = await import('../atelier.js');
   // every e-mail shows R.api/atelier/logo.png: served there, never redirected
-  for (const path of ['/atelier/logo.png', '/atelier/logo.webp', '/atelier/logo-sombre.png', '/atelier/icone-512.png', '/atelier/icone-180.png']) assert.ok(BRAND_ASSET.test(path), path);
+  for (const path of ['/atelier/logo.png', '/atelier/logo-mail.png', '/atelier/logo.webp', '/atelier/logo-sombre.png', '/atelier/icone-512.png', '/atelier/icone-180.png']) assert.ok(BRAND_ASSET.test(path), path);
   for (const path of ['/atelier', '/atelier/securite', '/atelier/logo.png/x', '/atelier/logo.svg']) assert.ok(!BRAND_ASSET.test(path), path);
   const res = await worker.fetch(new Request('https://solarcar37-reservation.example.workers.dev/atelier/securite'), {});
   assert.equal(res.status, 301);

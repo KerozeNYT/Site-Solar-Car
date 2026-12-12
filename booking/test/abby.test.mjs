@@ -661,3 +661,74 @@ test('an appointment paid in part with a gift card (10 December 2026): its draft
   assert.match(flash(r, 'ok'), /^Abby relu/);
 });
 
+
+test('an appointment’s quote brought up to date, made in Abby (12 December 2026): « le voir » and « Voir l’e-mail » a draft, « Prévenir le client » numbers it there and sends Abby’s PDF; changed again, a new quote that replaces it', async () => {
+  // Armen: all the windows (350 €, NOEL −15 %), finally the front ones only: 100 € − 15 € = 85 €
+  sql("INSERT INTO clients (first, last, email, phone, created, last_seen) VALUES ('Armen', 'Tesla', 'armen.t@example.com', '0611002233', 1, 1)");
+  const cid = env.ATELIER.db.prepare("SELECT id FROM clients WHERE email = 'armen.t@example.com'").get().id;
+  const items = [{ label: 'Vitres teintées — 2 vitres avant', detail: 'Tesla Model Y · SUV', price: 100, kind: 'tint', edited: Date.parse('2026-12-11T18:00:00Z') }];
+  const edits = [{ at: Date.parse('2026-12-11T18:00:00Z'), kind: 'modifie', before: { label: 'Vitres teintées — Complet', price: 350 }, after: { label: items[0].label, price: 100 } }];
+  sql("INSERT INTO bookings (session, client_id, date, time, minutes, items, total, discount, code, mode, paid, vehicle, created, payments, edits) VALUES ('cs_armen_maj_1234', ?, '2026-12-21', '15:00', 120, ?, 85, 15, 'NOEL', 'atelier', 0, 'Tesla Model Y', ?, '[]', ?)", cid, JSON.stringify(items), Date.parse('2026-12-01T10:00:00Z'), JSON.stringify(edits));
+  // the quote it answered, made in Abby before
+  sql("INSERT INTO requests (client_id, at, services, vehicle, message, status, status_at, token, subject, booking, devis) VALUES (?, ?, 'Vitres teintées', 'Tesla Model Y', '', 'accepte', ?, 'tokarmen', 'Devis', 'cs_armen_maj_1234', ?)", cid, Date.now(), Date.now(), JSON.stringify({ number: 'D-202612-0007', abby: { id: 'est_old', number: 'D-2026-0031' }, lines: [{ label: 'Vitres teintées — Complet', qty: 1, unit: 350 }] }));
+  const href = '/atelier/rdv/r/cs_armen_maj_1234';
+  const quoteAbby = () => JSON.parse(env.ATELIER.db.prepare("SELECT quote_abby FROM bookings WHERE session = 'cs_armen_maj_1234'").get().quote_abby || 'null');
+  let p = await (await go(href)).text();
+  assert.match(p, /Joindre le devis à jour \(PDF fait dans Abby, numéroté à l’envoi\) · <a href="\/atelier\/rdv\/r\/cs_armen_maj_1234\/devis\.pdf"/);
+  // « le voir »: a draft in Abby, its PDF; not numbered
+  const before = estimates;
+  let r = await go(`${href}/devis.pdf`);
+  assert.equal(r.headers.get('content-type'), 'application/pdf');
+  assert.match(await r.text(), /devis abby/);
+  assert.equal(estimates, before + 1);
+  const est = `est_${estimates}`;
+  const lines = calls.filter((c) => c.path === `/v2/billing/${est}/lines`).at(-1).body;
+  assert.deepEqual(lines.lines.map((l) => [l.designation, l.description, l.unitPrice]), [['Vitres teintées — 2 vitres avant', 'Tesla Model Y · SUV', 10000]]);
+  assert.deepEqual(lines.discount, { mode: 'AMOUNT', amount: 1500 });
+  const info = calls.filter((c) => c.path === `/v2/billing/estimate/${est}/general-informations`).at(-1).body;
+  assert.equal(info.headerNote, 'Devis mis à jour pour votre rendez-vous du lundi 21 décembre 2026 à 15 h 00 : il remplace le devis N° D-2026-0031.\nVéhicule : Tesla Model Y');
+  const foot = info.footerNote.replace(/[  ]/g, ' ');
+  assert.match(foot, /^Remise : .*NOEL.* − 15 €\./m);
+  assert.match(foot, /^À régler à l’atelier le jour du rendez-vous : 85 €\.$/m);
+  assert.match(foot, /^Temps à l’atelier : environ 2 h\.$/m);
+  assert.match(foot, /Votre rendez-vous est maintenu : rien à faire si ce devis vous convient\.$/);
+  const tl = calls.filter((c) => c.path === `/v2/billing/estimate/${est}/timeline`).at(-1).body;
+  assert.ok(tl.expiredAt > Date.parse('2026-12-21T14:00:00Z') / 1000);
+  assert.ok(!calls.some((c) => c.path === `/v2/billing/${est}/finalize`));
+  assert.deepEqual([quoteAbby().id, quoteAbby().state, quoteAbby().number, quoteAbby().replaces], [est, 'draft', undefined, 'D-2026-0031']);
+  // seen again, nothing changed: Abby's PDF only
+  let n = calls.length;
+  await (await go(`${href}/devis.pdf`)).text();
+  assert.deepEqual(calls.slice(n).map((c) => c.path), [`/v2/billing/${est}/download`]);
+  // « Voir l’e-mail »: the draft attached, said numbered when it leaves; nothing sent, nothing numbered
+  const sent = mails.length;
+  p = await (await go(`${href}/maj`, { method: 'POST', form: { devis: '1', envoi: 'voir', note: '' } })).text();
+  assert.match(p, /Pièce jointe : <a href="\/atelier\/rdv\/r\/cs_armen_maj_1234\/devis\.pdf"[^>]*>Devis à jour \(brouillon Abby\) - SOLAR CAR 37\.pdf<\/a> \(le devis à jour, fait dans Abby : son numéro lui est donné à l’envoi\)/);
+  assert.equal(mails.length, sent);
+  assert.ok(!calls.some((c) => c.path === `/v2/billing/${est}/finalize`));
+  // « Envoyer la mise à jour au client »: numbered in Abby, Abby's PDF attached
+  r = await go(`${href}/maj`, { method: 'POST', form: { devis: '1', envoi: 'client', note: '' } });
+  const num = `D-2026-000${est.split('_')[1]}`;
+  assert.match(flash(r, 'ok'), new RegExp(`^Mise à jour envoyée au client, avec le devis à jour ${num} \\(Abby\\)\\.$`));
+  assert.ok(calls.some((c) => c.method === 'PATCH' && c.path === `/v2/billing/${est}/finalize`));
+  const m = mails.slice(sent).find((x) => (x.to || []).includes('armen.t@example.com'));
+  assert.equal(m.attachments[0].filename, `Devis ${num} - SOLAR CAR 37.pdf`);
+  assert.match(Buffer.from(m.attachments[0].content, 'base64').toString(), /devis abby/);
+  assert.match(m.html, /Le devis à jour est joint à cet e-mail \(Devis D-2026-\d+ - SOLAR CAR 37\.pdf\)/);
+  assert.match(m.html, /\/atelier\/logo-mail\.png/);
+  assert.deepEqual([quoteAbby().number, quoteAbby().state], [num, 'finalized']);
+  p = await (await go(href)).text();
+  assert.match(p, new RegExp(`Le client a reçu le récapitulatif à jour le [^<]+, avec le devis ${num} \\(Abby\\)\\.`));
+  // sent again as it is: the same quote, no new one in Abby
+  n = estimates;
+  r = await go(`${href}/maj`, { method: 'POST', form: { devis: '1', envoi: 'client', note: '' } });
+  assert.match(flash(r, 'ok'), new RegExp(`avec le devis à jour ${num} \\(Abby\\)`));
+  assert.equal(estimates, n);
+  // changed again (the front ones at 120 €): a new quote, which replaces the one sent
+  sql("UPDATE bookings SET items = ?, total = 105 WHERE session = 'cs_armen_maj_1234'", JSON.stringify([{ ...items[0], price: 120 }]));
+  await (await go(`${href}/devis.pdf`)).text();
+  assert.equal(estimates, n + 1);
+  const est2 = `est_${estimates}`;
+  assert.match(calls.filter((c) => c.path === `/v2/billing/estimate/${est2}/general-informations`).at(-1).body.headerNote, new RegExp(`il remplace le devis N° ${num}\\.`));
+  assert.deepEqual([quoteAbby().id, quoteAbby().number, quoteAbby().replaces], [est2, undefined, num]);
+});

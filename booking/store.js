@@ -548,6 +548,9 @@ export class Atelier {
       // the services booked changed at the workshop (11 December 2026): [{ at, kind (modifie,
       // retire, remise), before, after }]
       ['edits', "TEXT NOT NULL DEFAULT ''"],
+      // its quote brought up to date, made in Abby (12 December 2026): { id, contact, key, number,
+      // state, replaces } — a draft while seen, numbered when it leaves with « Prévenir le client »
+      ['quote_abby', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -2876,6 +2879,9 @@ export class Atelier {
         return { ok: true };
       }
       // the number of the quote an appointment answers (« Devis » of the space), '' when none
+      case 'booking/quote-abby':
+        this.run('UPDATE bookings SET quote_abby = ? WHERE session = ?', b.abby ? JSON.stringify(b.abby).slice(0, 2000) : '', clip(b.session, 120));
+        return { ok: true };
       case 'booking/quote': {
         const r = this.one("SELECT id, devis FROM requests WHERE booking = ? AND devis <> '' ORDER BY id DESC LIMIT 1", clip(b.session, 120));
         let d = {};

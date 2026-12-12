@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 12 décembre 2026 — Logo des e-mails lisible en mode sombre, devis à jour d'un RDV fait dans Abby
+
+- **Logo des e-mails** : sur iPhone en mode sombre, Gmail inverse les couleurs du message mais pas les images. Le bandeau noir devenait clair, et le texte blanc « SOLAR CAR » disparaissait (blanc sur blanc). Le logo a maintenant **son propre fond noir arrondi** dans l'image : il reste lisible dans tous les cas. En mode normal, rien ne change. Tous les e-mails clients sont concernés : RDV, devis, cartes, campagne.
+- **Devis à jour d'un RDV fixé, fait dans Abby** : dans « Prévenir le client », le devis joint n'est plus le PDF de l'atelier. C'est un **nouveau devis Abby**, avec son numéro Abby et la mise en page Abby. Il contient les prestations du moment, la remise, le déjà réglé et le reste à payer, et la mention « Devis mis à jour pour votre rendez-vous du … : il remplace le devis N° … ».
+- **Brouillon tant qu'on regarde** : « le voir », « Voir l'e-mail » et l'aperçu envoyé à l'atelier montrent un brouillon Abby, sans numéro. Le devis n'est **validé dans Abby qu'au moment d'« Envoyer la mise à jour au client »**. Si Abby refuse, rien ne part au client.
+- Renvoyé sans changement, c'est le même devis : pas de doublon dans Abby. Si le RDV change encore, un nouveau devis Abby est fait, et il remplace le précédent. Sur la fiche RDV : « Le client a reçu le récapitulatif à jour le …, avec le devis D-… (Abby) ».
+- Les autres devis passaient déjà par Abby : éditeur de devis, aperçu, relance, « RDV fixé + acompte ». Sans clé Abby, l'atelier refait son propre PDF, comme avant.
+
 ## 11 décembre 2026 — RDV fixé : remplacer par une prestation du catalogue, devis à jour joint à l'e-mail
 
 - Dans « Modifier » d'une prestation, une liste **« Remplacer par une prestation du catalogue »** remplit le libellé, le détail et le prix. Les vitres sont au prix du véhicule du RDV : pour un SUV, « 2 vitres avant » est à 100 €. Le catalogue contient aussi le pare-brise, les feux teintés et les autres prestations. C'est le cas d'un client qui avait pris « vitres complètes » et ne fait finalement que l'avant.

@@ -56,10 +56,12 @@ const rows = (pairs) =>
     .filter(([, v]) => v)
     .map(([k, v]) => `<tr><td style="padding:6px 12px 6px 0;color:#6b6b6b;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;color:#111;font-weight:600">${v}</td></tr>`)
     .join('');
+/** the e-mails' logo: on its own dark plate, readable when a mail app turns the colours over */
+const LOGO = () => `${String(R.api || '').replace(/\/$/, '')}/atelier/logo-mail.png`;
 export const shell = (title, body) => `<!doctype html><html lang="fr"><body style="margin:0;background:#f4f2ee;font-family:Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2ee;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden">
-<tr><td style="background:#0b0c0f;padding:18px 24px"><img src="${String(R.api || '').replace(/\/$/, '')}/atelier/logo.png" width="140" height="54" alt="SOLAR CAR 37" style="display:block;border:0;width:140px;height:auto;color:#e9cd82;font-size:18px;font-weight:800;letter-spacing:.08em"></td></tr>
+<tr><td style="background:#0b0c0f;padding:8px 14px"><img src="${LOGO()}" width="162" height="76" alt="SOLAR CAR 37" style="display:block;border:0;width:162px;height:auto;color:#e9cd82;font-size:18px;font-weight:800;letter-spacing:.08em"></td></tr>
 <tr><td style="padding:24px"><h1 style="margin:0 0 16px;font-size:20px;color:#111">${esc(title)}</h1>${body}</td></tr>
 <tr><td style="padding:16px 24px;background:#faf8f4;color:#6b6b6b;font-size:12px">${esc(B.name)} · ${esc(address)} · ${esc(B.phone)}</td></tr>
 </table></td></tr></table></body></html>`;
@@ -70,13 +72,13 @@ export const shell = (title, body) => `<!doctype html><html lang="fr"><body styl
 // large type; then the services with their prices, a gold box with what is paid and what is left,
 // the button, the practical details. Tables and inline styles only (what every mail app reads).
 const TONES = { wait: ['#3a2e12', '#f1dca2'], ok: ['#163625', '#8fdcaa'], info: ['#1c2a40', '#a8c8ff'] };
-const LOGO = () => `${String(R.api || '').replace(/\/$/, '')}/atelier/logo.png`;
+
 const capFr = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 /** the frame: { badge: [text, tone], kicker, big, sub } over the dark band, then the body */
 export const card = ({ badge, kicker = '', big = '', sub = '' }, body) => `<!doctype html><html lang="fr"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head><body style="margin:0;padding:0;background:#ece8e1;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ece8e1"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%">
-<tr><td style="background:#0b0c0f;border-radius:22px 22px 0 0;padding:26px 30px 0"><img src="${LOGO()}" width="150" height="58" alt="SOLAR CAR 37" style="display:block;border:0;width:150px;height:auto;color:#e9cd82;font-size:18px;font-weight:800;letter-spacing:.08em"></td></tr>
+<tr><td style="background:#0b0c0f;border-radius:22px 22px 0 0;padding:14px 18px 0"><img src="${LOGO()}" width="174" height="82" alt="SOLAR CAR 37" style="display:block;border:0;width:174px;height:auto;color:#e9cd82;font-size:18px;font-weight:800;letter-spacing:.08em"></td></tr>
 <tr><td style="background:#0b0c0f;padding:22px 30px 30px;border-bottom:3px solid #c9a24f">${badge ? `<span style="display:inline-block;padding:6px 13px;border-radius:999px;background:${TONES[badge[1]][0]};color:${TONES[badge[1]][1]};font-size:12px;font-weight:700;letter-spacing:.04em">${esc(badge[0])}</span>` : ''}
 ${kicker ? `<p style="margin:18px 0 0;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#c9a24f">${esc(kicker)}</p>` : ''}${big ? `<p style="margin:6px 0 0;font-size:28px;line-height:1.2;font-weight:700;color:#f6f2ea">${big}</p>` : ''}${sub ? `<p style="margin:6px 0 0;font-size:19px;line-height:1.35;color:#e9cd82">${sub}</p>` : ''}</td></tr>
 <tr><td style="background:#ffffff;padding:28px 30px 30px;color:#111;font-size:15px;line-height:1.55">${body}</td></tr>
@@ -827,7 +829,7 @@ export const luxShell = (title, body, { preheader = '', kicker = '', foot = '' }
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#050608">${esc(preheader)}&#8203;&#847;&#8203;&#847;&#8203;&#847;&#8203;&#847;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#050608" style="background:#050608;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0d0e11" style="max-width:580px;background:#0d0e11;border:1px solid #2a2519;border-radius:20px;overflow:hidden">
-<tr><td align="center" style="padding:26px 24px 6px"><img src="${String(R.api || '').replace(/\/$/, '')}/atelier/logo.png" width="150" height="58" alt="SOLAR CAR 37" style="display:block;border:0;width:150px;height:auto;color:${GOLD};font-size:18px;font-weight:800;letter-spacing:.08em"></td></tr>
+<tr><td align="center" style="padding:14px 24px 0"><img src="${LOGO()}" width="174" height="82" alt="SOLAR CAR 37" style="display:block;border:0;width:174px;height:auto;color:${GOLD};font-size:18px;font-weight:800;letter-spacing:.08em"></td></tr>
 <tr><td align="center" style="padding:0 24px"><div style="height:1px;width:64px;background:${GOLD};opacity:.6;margin:12px auto 0;line-height:1px;font-size:1px">&nbsp;</div></td></tr>
 ${kicker ? `<tr><td align="center" style="padding:18px 24px 0;color:${GOLD};font-size:11px;font-weight:700;letter-spacing:.28em;text-transform:uppercase">${esc(kicker)}</td></tr>` : ''}
 <tr><td align="center" style="padding:${kicker ? 8 : 18}px 28px 0"><h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:400;font-size:30px;line-height:1.2;color:${INK}">${esc(title)}</h1></td></tr>
