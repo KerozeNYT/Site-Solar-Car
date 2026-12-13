@@ -268,7 +268,15 @@ function sourcesBlock(r, visits) {
     .map((s) => `<li><span class="rank__name">${esc(SOURCES[s.k])}</span><span class="rank__val">${visits ? pct((s.n / visits) * 100) : '—'} <small>${nf(s.n)}</small></span><span class="rank__track"><i style="--w:${((s.n / max) * 100).toFixed(2)}%"></i></span></li>`)
     .join('');
   const chips = r.refs.length ? `<p class="sub-h">Sites qui envoient des visiteurs</p><ul class="chips">${r.refs.map((x) => `<li title="${esc(SOURCES[x.source] || '')}">${esc(x.ref)} <b>${nf(x.n)}</b></li>`).join('')}</ul>` : '';
-  return `<ul class="rank">${bars}</ul>${chips}`;
+  // what made a visit « Publicité » (an ad click id in the address, or utm_medium=cpc), and where it
+  // came from: visits before 14 December 2026 kept neither
+  const ads = r.ads || [];
+  const adChips = ads.length
+    ? `<p class="sub-h">« Publicité » : ce qui l’a signalé, et d’où</p><ul class="chips">${ads
+        .map((x) => `<li>${esc(x.detail || 'non noté (avant le 14 déc.)')} · ${esc(x.ref || 'sans site d’origine')} <b>${nf(x.n)}</b></li>`)
+        .join('')}</ul>`
+    : '';
+  return `<ul class="rank">${bars}</ul>${chips}${adChips}`;
 }
 
 function devicesBlock(r) {

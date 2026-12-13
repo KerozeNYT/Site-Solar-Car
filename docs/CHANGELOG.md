@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 14 décembre 2026 — Statistiques : d'où viennent les visites comptées « Publicité »
+
+- Le bilan de novembre compte 35 % des visites en « Publicité », alors que l'atelier n'a **jamais** fait de publicité (aucune dépense sur Google Ads ni Meta, aucune publication boostée sur TikTok ou Instagram, vérifié le 13 décembre 2026). Le compteur range une visite en « Publicité » quand l'adresse d'arrivée porte un identifiant de clic d'annonce (`gclid`, `gbraid`, `wbraid`, `ttclid`) ou `utm_medium=cpc` ; aucun lien du site n'en porte. Il n'avait gardé ni l'identifiant ni le site d'origine : impossible de savoir qui les ajoute.
+- Désormais les pages envoient le **nom** des identifiants trouvés (jamais leur valeur), et chaque visite « Publicité » garde ce nom (ou le `utm_medium`) et le site d'origine. Le tableau de bord les affiche sous les sources : « Publicité : ce qui l'a signalé, et d'où ». Une fois l'origine connue, ces visites seront reclassées à la bonne source (les chiffres de novembre ne peuvent pas l'être).
+- Le serveur comprend l'ancien format (pages encore en cache) et le nouveau.
+
 ## 13 décembre 2026 — Annuaires, Bing et IA : fiche identité, IndexNow
 
 - **`docs/ANNUAIRES.md`** : la fiche identité à copier-coller dans tous les annuaires (nom `SOLAR CAR 37`, adresse, téléphone, horaires, fermetures, prestations et prix du site, trois descriptions de 139, 421 et 658 caractères) ; le pas-à-pas de Bing Webmaster Tools, Bing Places, Apple Business Connect et PagesJaunes ; la question du nom de la fiche Google (« Solar Car Tours (37) ») ; 25 questions à poser chaque mois à ChatGPT, Gemini, Claude et Copilot, avec un tableau de relevé.

@@ -482,9 +482,12 @@ function sendHit(hit) {
   // way back from the payment page
   const entry = nav === 'navigate' && bare(ref) !== bare(location.hostname) && !/(^|\.)stripe\.com$/.test(ref);
   // campaign tags of the address: utm_source (the Google profile link), utm_medium and the ad click
-  // ids Google Ads and TikTok ads add (only "there was one" is sent, never the id itself)
+  // ids Google Ads and TikTok ads add: only the names of those present are sent (« gclid »,
+  // « gbraid+gclid »…), never the ids themselves. The names are kept with the visit's source, to
+  // tell where visits counted as « Publicité » really come from while the workshop runs no ad
+  // (14 December 2026: 35 % of November's visits, without any ad spend).
   const qs = new URLSearchParams(location.search);
-  const ad = ['gclid', 'gbraid', 'wbraid', 'ttclid'].some((k) => qs.has(k)) ? 1 : 0;
+  const ad = ['gclid', 'gbraid', 'wbraid', 'ttclid'].filter((k) => qs.has(k)).join('+');
   const hit = entry ? { t: 'page', e: 1, r: ref, u: qs.get('utm_source') || '', m: qs.get('utm_medium') || '', g: ad } : { t: 'page', e: 0 };
   if (document.prerendering) document.addEventListener('prerenderingchange', () => sendHit(hit), { once: true });
   else sendHit(hit);

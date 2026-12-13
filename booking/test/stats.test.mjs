@@ -38,8 +38,21 @@ test('sources: search engines, Google profile, social networks, other sites, dir
   // an ad click (Google Ads adds gclid; other campaigns say utm_medium=cpc)
   assert.equal(sourceOf('google.com', '', '', true), 'pub');
   assert.equal(sourceOf('', 'facebook', 'cpc'), 'pub');
-  const ad = hitFromPage(JSON.stringify({ t: 'page', p: '/', e: 1, r: 'google.com', g: 1 }), 'site');
-  assert.deepEqual([ad.source, ad.ref], ['pub', '']);
+  // a page of before 14 December 2026 sent g: 1; the pages now send the names of the ids found,
+  // kept with the referring site to tell where the « Publicité » visits come from
+  const old = hitFromPage(JSON.stringify({ t: 'page', p: '/', e: 1, r: 'google.com', g: 1 }), 'site');
+  assert.deepEqual([old.source, old.ref, old.detail], ['pub', 'google.com', 'identifiant']);
+  const tt = hitFromPage(JSON.stringify({ t: 'page', p: '/', e: 1, r: 'www.tiktok.com', g: 'ttclid' }), 'site');
+  assert.deepEqual([tt.source, tt.ref, tt.detail], ['pub', 'tiktok.com', 'ttclid']);
+  const two = hitFromPage(JSON.stringify({ t: 'page', p: '/', e: 1, r: '', g: 'gbraid+gclid' }), 'site');
+  assert.deepEqual([two.source, two.ref, two.detail], ['pub', '', 'gbraid+gclid']);
+  const cpc = hitFromPage(JSON.stringify({ t: 'page', p: '/', e: 1, r: 'l.instagram.com', u: 'ig', m: 'cpc', g: '' }), 'site');
+  assert.deepEqual([cpc.source, cpc.ref, cpc.detail], ['pub', 'instagram.com', 'utm_medium=cpc']);
+  // no id: the usual source, nothing noted; an unknown or odd value is no id
+  const none = hitFromPage(JSON.stringify({ t: 'page', p: '/', e: 1, r: 'www.tiktok.com', g: '' }), 'site');
+  assert.deepEqual([none.source, none.ref, none.detail], ['reseaux', 'tiktok.com', undefined]);
+  const odd = hitFromPage(JSON.stringify({ t: 'page', p: '/', e: 1, r: '', g: '<b>gclid</b>' }), 'site');
+  assert.deepEqual([odd.source, odd.detail], ['direct', undefined]);
 });
 
 test('a hit from a page is checked and bounded', () => {
@@ -206,4 +219,19 @@ test('« Comment nous avez-vous connus ? »: one row per ticked box, sorted on t
   const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }).format(new Date());
   const mail = monthMail(await monthFigures(env, month), {});
   assert.match(mail.html || mail, /Comment ils vous ont connus[\s\S]*Réseaux sociaux[\s\S]*>2</);
+});
+
+test('the statistics page says what made visits « Publicité », and where they came from', async () => {
+  const env = fresh();
+  await send(env, { t: 'page', p: '/', e: 1, r: 'www.tiktok.com', g: 'ttclid' });
+  await send(env, { t: 'page', p: '/', e: 1, r: 'www.tiktok.com', g: 'ttclid' });
+  await send(env, { t: 'page', p: '/contact/', e: 1, r: '', g: 'gbraid' });
+  await send(env, { t: 'page', p: '/', e: 1, r: 'www.google.fr', g: '' });
+  const html = await (await page(env, `cle=${KEY}`)).text();
+  assert.match(html, /« Publicité » : ce qui l’a signalé, et d’où/);
+  assert.match(html, /<li>ttclid · tiktok\.com <b>2<\/b><\/li>/);
+  assert.match(html, /<li>gbraid · sans site d’origine <b>1<\/b><\/li>/);
+  // the ad visits stay out of « Sites qui envoient des visiteurs »
+  assert.doesNotMatch(html, /title="Publicité">tiktok\.com/);
+  assert.match(html, /google\.fr <b>1<\/b>/);
 });
