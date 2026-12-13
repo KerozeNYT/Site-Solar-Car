@@ -1669,7 +1669,7 @@ export function contactPage(ctx) {
           <label class="choice"><input type="checkbox" name="consentement" required aria-describedby="err-consent"> J’accepte que mes données soient utilisées pour répondre à ma demande (voir <a href="/mentions-legales/#confidentialite">confidentialité</a>). <span class="req" aria-hidden="true">*</span></label>
           <p class="form__error" id="err-consent" data-error-for="consentement" hidden>Cochez cette case pour que nous puissions vous répondre.</p>
         </div>
-        <input type="text" name="${formsubmit ? '_honey' : '_gotcha'}" class="visually-hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="visually-hidden" aria-hidden="true"><label for="f-piege">Laissez ce champ vide</label><input type="text" id="f-piege" name="${formsubmit ? '_honey' : '_gotcha'}" tabindex="-1" autocomplete="off"></div>
         ${formsubmit ? '<input type="hidden" name="_subject" value="Nouvelle demande de devis"><input type="hidden" name="_template" value="table">' : ''}
         <button class="btn btn--primary" type="submit">Envoyer la demande</button>
         <p class="form__status" role="status" aria-live="polite" data-form-status></p>

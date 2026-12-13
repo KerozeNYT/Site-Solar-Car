@@ -118,8 +118,13 @@ node scripts/film-assets.mjs wide.mp4 --tall=tall.mp4
   environ 7,5 écrans). Au doigt (téléphone), l'image suit exactement le défilement ; à la souris,
   elle glisse doucement derrière la molette (0,3 s) et se pose (`pace.glide`, `src/js/film.js`).
 - Ouverture : l'image du début (tirée du master 4K) reste à l'écran jusqu'au premier défilement ;
-  la version légère (540p, 3,5 Mo) prend le relais au défilement, puis la version nette (dès
-  l'ouverture sur ordinateur, au premier défilement sur téléphone). Les fichiers portent la version du film (`accueil-v5-…`) : aucun visiteur
+  la version légère (540p, 3,5 Mo) prend le relais au défilement, puis la version nette (au
+  premier défilement, sur ordinateur comme sur téléphone, depuis le 5 décembre 2026). La version
+  légère ne se télécharge qu'au premier signe du visiteur (doigt, souris, molette, clavier,
+  défilement) ou après 3 secondes sur la page, depuis le 13 décembre 2026 : une visite qui repart
+  aussitôt, un robot ou un outil de mesure ne la télécharge plus. Si le décodage image par image
+  est trop lent (plus de 8 s), le lecteur vidéo prend le film déjà en mémoire, sans le
+  retélécharger. Les fichiers portent la version du film (`accueil-v5-…`) : aucun visiteur
   ne revoit l'ancien film depuis son cache.
 - Ordre des chapitres à l'écran : accueil (lavage) → detailing (polissage) → phares → covering
   (capot carbone) → feux arrière → vitres teintées → ciel étoilé → final.

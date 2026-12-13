@@ -1,5 +1,18 @@
 # Journal des changements
 
+## 13 décembre 2026 — Audit Kerozia : poids de l'accueil, champ du formulaire, titres
+
+Audit Kerozia du 13 décembre 2026 (97/100 ; 3 points « importants », 1 « à améliorer »), chaque point vérifié sur le site avant correction.
+
+- **« Page d'accueil très lourde (7,7 Mo) »** : ce n'étaient pas les images (déjà en WebP, 136 Ko en tout) mais le film d'accueil. Deux changements dans `src/js/film.js` :
+  - la version légère du film (3,6 Mo) ne se télécharge plus dès la fin du chargement, mais au premier signe du visiteur (doigt, souris, molette, clavier, défilement) ou après 3 secondes sur la page. L'image d'ouverture restait de toute façon à l'écran jusqu'au premier défilement : rien ne change à l'œil. Une visite qui repart aussitôt, un robot ou un outil de mesure ne télécharge plus le film ; la mesure de Google (PageSpeed) ne le compte donc plus. Le film lui-même pèse toujours 3,6 Mo pour qui le regarde ;
+  - si le décodage image par image tarde plus de 8 secondes (appareil lent), le lecteur vidéo prend le film déjà en mémoire au lieu de le retélécharger (3,6 Mo de plus jusqu'ici ; c'est l'explication la plus probable des 7,7 Mo mesurés par Google, soit deux fois le film plus la page).
+  - Vérifié dans Chromium : sans geste, rien pendant 3 s puis le film ; souris à 0,3 s, film à 0,6 s ; défilement à la molette et au doigt, film affiché image par image ; décodage bloqué, lecteur vidéo sur le film en mémoire, un seul téléchargement. Lighthouse sur une copie locale : accueil 0,7 Mo sans compression (au lieu de 4 Mo).
+- **« Des champs de formulaire n'ont pas d'intitulé » (`_gotcha`, /contact/)** : c'est le champ piège anti-robots, invisible. Il a maintenant son intitulé (« Laissez ce champ vide ») et est caché à tous dans un bloc `aria-hidden` ; il piège toujours les robots.
+- **« Esthétique automobile » absent du titre de l'accueil** : titre « Vitres teintées & esthétique automobile, Vouvray | SOLAR CAR 37 » (63 caractères), titre principal « SOLAR CAR 37 — Vitres teintées & esthétique automobile près de Tours », description qui commence par « Esthétique automobile à Vouvray, près de Tours » (157 caractères). Detailing, covering et les autres prestations restent nommés juste en dessous.
+- **Titre trop long (page Tesla Model 3, 68 caractères)** : « Vitres teintées Tesla Model 3 près de Tours | SOLAR CAR 37 » (58) ; le prix reste dans la description.
+- Non repris : « requêtes de blocage du rendu » et « CSS inutilisé » (0,2 s chacune au mieux selon Google, note de vitesse déjà à 99/100).
+
 ## 12 décembre 2026 — Logo des e-mails lisible en mode sombre, devis à jour d'un RDV fait dans Abby
 
 - **Logo des e-mails** : sur iPhone en mode sombre, Gmail inverse les couleurs du message mais pas les images. Le bandeau noir devenait clair, et le texte blanc « SOLAR CAR » disparaissait (blanc sur blanc). Le logo a maintenant **son propre fond noir arrondi** dans l'image : il reste lisible dans tous les cas. En mode normal, rien ne change. Tous les e-mails clients sont concernés : RDV, devis, cartes, campagne.

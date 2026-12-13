@@ -170,9 +170,9 @@ export const nav = [
 /** Home page. The tour chapters are matched to content/flight.js by id. */
 export const home = {
   seo: {
-    title: 'Vitres teintées & detailing à Vouvray (Tours) | SOLAR CAR 37',
+    title: 'Vitres teintées & esthétique automobile, Vouvray | SOLAR CAR 37',
     description:
-      `Atelier à Vouvray, près de Tours : vitres teintées dès ${P.tintFrom}, feux fumés, phares ${P.headlights} la paire, detailing, covering, ciel étoilé. Réservation en ligne.`,
+      `Esthétique automobile à Vouvray, près de Tours : vitres teintées dès ${P.tintFrom}, feux fumés, phares ${P.headlights} la paire, detailing, covering, ciel étoilé. RDV en ligne.`,
   },
   // the film at the top of the page (timings and video files: content/film.js)
   film: {
@@ -188,10 +188,11 @@ export const home = {
     chapters: {
       hero: {
         kicker: 'Atelier à Vouvray — Tours (37)',
-        // the H1 reads « SOLAR CAR 37 — Vitres teintées, detailing & covering près de Tours »:
-        // the words people search for, under the name (the page title says the same)
+        // the H1 reads « SOLAR CAR 37 — Vitres teintées & esthétique automobile près de Tours »:
+        // the words people search for, under the name (the page title says the same); detailing,
+        // covering and the rest are named in the text just below
         brand: 'SOLAR CAR 37',
-        title: 'Vitres teintées, detailing & covering près de Tours',
+        title: 'Vitres teintées & esthétique automobile près de Tours',
         text: 'Vitres teintées, feux fumés, detailing, covering et déchromage, ciel étoilé, rénovation de phares : un atelier dédié à Vouvray, près de Tours.',
         ctas: [
           // online booking (window tint, tinted lights): /reservation/, content/booking.js
