@@ -78,7 +78,7 @@ Le site est en ligne depuis le 17 novembre 2026 : trois semaines de recul.
 | 8. Données structurées | fait hors test Google | JSON valide sur les 82 pages ; `AutoBodyShop` (accueil, atelier, contact, zones, communes), `Service`, `FAQPage`, `BreadcrumbList`, `Article` avec dates sur les 14 guides, `CreativeWork` sur les 18 réalisations ; aucun `aggregateRating` (conforme à la règle 2) ; test des résultats enrichis de Google : non passé (pas d'accès) |
 | 9. Pages | fait | titres de 40 à 65 caractères (16 au-dessus de 60, aucun au-dessus de 70), descriptions de 121 à 160, un seul H1 partout, aucun doublon de titre, de description ou de H1, aucune image sans texte alternatif, de 467 à 4 864 mots |
 | 10. Fiche Google | partiel | **5,0 sur 5, 304 avis** (note affichée par Google sur le site le 6 décembre) ; catégories, services, rythme des avis, concurrents du pack local, appels et itinéraires : non mesuré |
-| 11. Assistants IA | partiel | `robots.txt` ouvert ; GPTBot, OAI-SearchBot, ClaudeBot et PerplexityBot reçoivent la page (test par nom d'agent) ; pas de `llms.txt` ; réglage Cloudflare des robots d'IA : non vérifiable par l'API ; Crawler Hints (IndexNow) : semble désactivé, à confirmer ; présence dans Bing et citations par ChatGPT, Claude, Gemini (Sorank) : non mesuré |
+| 11. Assistants IA | partiel | `robots.txt` ouvert ; GPTBot, OAI-SearchBot, ClaudeBot et PerplexityBot reçoivent la page (test par nom d'agent) ; pas de `llms.txt` ; réglage Cloudflare des robots d'IA : non vérifiable par l'API ; IndexNow : envoyé chaque jour par le serveur de réservation depuis le 13 décembre 2026 (`booking/indexnow.js`) ; présence dans Bing et citations par ChatGPT, Claude, Gemini : relevé mensuel à la main (`docs/ANNUAIRES.md`, section 4 ; Sorank écarté le 13 décembre 2026) |
 
 Vitesse, Lighthouse 13.7 sur le site en ligne, mobile simulé (un passage par page) :
 
@@ -308,9 +308,9 @@ modifié sur la fiche.
 Search Console : relevée le 8 décembre 2026 par le navigateur (section plus bas). Le branchement
 dans Adspirer demande leur formule payante « Plus » : non pris.
 
-Par l'atelier : Bing Webmaster Tools et Crawler Hints ; réglage des robots d'IA dans Cloudflare ;
+Par l'atelier : Bing Webmaster Tools, Bing Places, Apple Business Connect, PagesJaunes (`docs/ANNUAIRES.md`) ; réglage des robots d'IA dans Cloudflare ;
 test des résultats enrichis sur six adresses ; exports Trends, AnswerThePublic, Ubersuggest ;
-statistiques de la fiche Google ; décision sur Sorank.
+statistiques de la fiche Google ; nom de la fiche Google (`docs/ANNUAIRES.md`, section 2). Sorank : écarté le 13 décembre 2026.
 
 Au prochain relevé : voir « Relevé Search Console du 8 décembre 2026 ».
 

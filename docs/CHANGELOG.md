@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 13 décembre 2026 — Annuaires, Bing et IA : fiche identité, IndexNow
+
+- **`docs/ANNUAIRES.md`** : la fiche identité à copier-coller dans tous les annuaires (nom `SOLAR CAR 37`, adresse, téléphone, horaires, fermetures, prestations et prix du site, trois descriptions de 139, 421 et 658 caractères) ; le pas-à-pas de Bing Webmaster Tools, Bing Places, Apple Business Connect et PagesJaunes ; la question du nom de la fiche Google (« Solar Car Tours (37) ») ; 25 questions à poser chaque mois à ChatGPT, Gemini, Claude et Copilot, avec un tableau de relevé.
+- **Sorank : non**. Ce n'est pas un service d'annuaires mais un outil d'articles écrits par une IA et d'échange de liens entre clients, deux pratiques sanctionnées par Google ; la mesure des citations par les IA se fait à la main (`docs/ANNUAIRES.md`, section 4).
+- **IndexNow** : le serveur de réservation signale chaque jour à 16 h UTC à Bing (et aux autres moteurs IndexNow) les pages du plan du site dont le contenu a changé la veille ou le jour même (`booking/indexnow.js`, tests `booking/test/indexnow.test.mjs`). Clé publique : `public/6085490731f158d18a826f1d97de8548.txt` et `INDEXNOW_KEY` dans `booking/wrangler.toml`.
+
 ## 13 décembre 2026 — Audit Kerozia : poids de l'accueil, champ du formulaire, titres
 
 Audit Kerozia du 13 décembre 2026 (97/100 ; 3 points « importants », 1 « à améliorer »), chaque point vérifié sur le site avant correction.

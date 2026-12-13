@@ -48,6 +48,8 @@ la fiche Google, les avis, les sites qui citent l'atelier. Cette liste est à su
 
 ## 3. Annuaires et citations (à faire une fois, avec exactement le même nom/adresse/téléphone)
 
+La fiche identité prête à copier-coller et le pas-à-pas de chaque annuaire : `docs/ANNUAIRES.md`.
+
 - [Apple Business Connect](https://businessconnect.apple.com) (Plans d'Apple, Siri)
 - [Bing Places](https://www.bingplaces.com) (import possible depuis la fiche Google)
 - PagesJaunes (fiche gratuite)

@@ -12,7 +12,8 @@
  *   GET  /stats/bilan?cle=…&mois=YYYY-MM             the monthly e-mail in the browser (POST: sends it)
  *   GET  /stats/f/<font>.woff2                       the fonts of the statistics page
  *   cron, the 1st of each month                      the monthly e-mail (booking/stats-report.js)
- *   cron, every day at 16:00 UTC                     reminders (tomorrow) and news (a week ago) to clients
+ *   cron, every day at 16:00 UTC                     reminders (tomorrow) and news (a week ago) to clients;
+ *                                                    the pages changed sent to IndexNow (booking/indexnow.js)
  *   GET  /api/code?code=…                            is a code valid: promotion or referral (booking page)
  *   GET  /api/promo                                  the promotion band of the site, when one is on
  *   POST /api/demande                                a quote request from the site's form: e-mailed to the
@@ -68,6 +69,7 @@ import { atelier, monthlyBackup, prepareDraft, sentQuotePdf, BRAND_ASSET } from 
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
 import { proSpace } from './pro-space.js';
+import { indexNow } from './indexnow.js';
 
 // the Durable Object class of the statistics database (booking/wrangler.toml)
 export { Stats } from './stats.js';
@@ -2194,6 +2196,8 @@ export default {
         Promise.all([
           dailyMails(env, controller.scheduledTime).then((r) => console.log('[mail] daily', JSON.stringify(r))).catch((err) => console.error('[mail] daily', err)),
           gmailSync(env, controller.scheduledTime, { force: true }).catch((err) => console.error('[gmail] daily', err)),
+          // the pages changed today or yesterday, told to Bing and the other IndexNow engines
+          indexNow(env, controller.scheduledTime).then((r) => console.log('[indexnow] daily', JSON.stringify(r))).catch((err) => console.error('[indexnow] daily', err)),
         ])
       );
       return;
