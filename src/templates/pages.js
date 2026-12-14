@@ -1952,8 +1952,10 @@ function realisationCard(ctx, r, { story = true, eager = false } = {}) {
 }
 
 /** latest jobs (all, or one service); nothing at all while there is none */
-function realisationsBlock(ctx, { service = null, limit = 3, title = 'Nos dernières réalisations', exclude = null } = {}) {
-  const list = (ctx.realisations || []).filter((r) => (!service || r.service === service) && r.id !== exclude).slice(0, limit);
+function realisationsBlock(ctx, { service = null, limit = 3, title = 'Nos dernières réalisations', exclude = null, first = null } = {}) {
+  // `first`: a job shown before the others (a page illustrated by its photo)
+  const all = (ctx.realisations || []).filter((r) => (!service || r.service === service) && r.id !== exclude);
+  const list = [...all.filter((r) => r.id === first), ...all.filter((r) => r.id !== first)].slice(0, limit);
   if (!list.length) return '';
   return `<section class="section works-block" aria-labelledby="works-${service || 'all'}">
   <div class="container">
@@ -2034,13 +2036,13 @@ export function landingPage(ctx, l) {
         <p class="kicker">${esc(l.kicker)}</p>
         <h1>${rich(l.h1)}</h1>
         <p class="lead">${esc(l.lead)}</p>
-        <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
+        <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}${l.forfait ? `&amp;forfait=${esc(l.forfait)}` : ''}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
         <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
         ${ratingLine(ctx)}
       </div>
     </header>
     ${richSections(ctx, { ...l, slug: s.slug })}
-    ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations` })}
+    ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations`, first: l.jobFirst })}
     ${reviewsBlock(ctx)}
     ${giftLine(`Un passionné d’automobile à Tours ?`)}
     ${faqBlock(l.faq, `${label} : vos questions`)}

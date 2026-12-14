@@ -33,5 +33,8 @@
   { "id": "audi-s1-ciel-etoile-violet", "src": "s1-2.png", "grade": false, "denoise": false },
   { "id": "porsche-cayenne-feux-arriere-fonces", "src": "cayenne-feux.jpg", "plate": [[0.1600, 0.6040], [0.3220, 0.6240], [0.3190, 0.6670], [0.1530, 0.6450]], "blur": [[0.255, 0.400, 0.17, 0.050]], "og": 0.5, "wide": { "y": 0.33, "h": 0.62 }, "phoneX": 0.45 },
   { "id": "peugeot-206-feux-arriere-fonces", "src": "206-feux.jpg", "plate": [[0.1210, 0.5400], [0.2820, 0.5650], [0.2800, 0.6100], [0.1190, 0.5820]], "og": 0.52 },
-  { "id": "porsche-911-devant-atelier", "src": "911-face.jpg", "og": 0.58 }
+  { "id": "porsche-911-devant-atelier", "src": "911-face.jpg", "og": 0.58 },
+  { "id": "bmw-m2-grise-pare-brise-irise", "src": "m2-grise-1.png", "grade": false, "og": 0.45 },
+  { "id": "bmw-m2-grise-pare-brise-irise-profil", "src": "m2-grise-2.png", "grade": false },
+  { "id": "bmw-m2-grise-vitres-feux-teintes", "src": "m2-grise-3.png", "grade": false }
 ]

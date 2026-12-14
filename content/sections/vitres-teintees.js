@@ -157,7 +157,7 @@ export const sections = [
       {
         title: 'Pare-brise : un film à part',
         text: [
-          `Le film couvre la face intérieure du pare-brise et fait l’objet d’une ligne séparée : film athermique ${ttc(athermique.price)}, ou film irisé à effet caméléon ${ttc(irise.price)}, au choix ${iriseColors}.`,
+          `Le film couvre la face intérieure du pare-brise et fait l’objet d’une ligne séparée : film athermique ${ttc(athermique.price)}, ou film irisé à effet caméléon ${ttc(irise.price)}, au choix ${iriseColors} : tout sur le [pare-brise irisé](/pare-brise-irise/).`,
           `Le pare-brise suit la même règle que les vitres avant : ${G.frontMin} % minimum, film compris. Sur un pare-brise d’origine, même un film clair laisse le plus souvent l’ensemble sous ce seuil : personne ne peut promettre la conformité sans mesure.${darkWindshield.length ? ` Un film plus foncé (${andList(darkWindshield.map((f) => `${f.vlt} %`))}) est interdit sur route.` : ''}`,
         ],
       },

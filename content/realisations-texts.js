@@ -16,6 +16,7 @@ import { text as t_bmw_m2_noire } from './realisations-texts/bmw-m2-noire.js';
 import { text as t_audi_s1_ciel_etoile } from './realisations-texts/audi-s1-ciel-etoile.js';
 import { text as t_porsche_cayenne_coupe } from './realisations-texts/porsche-cayenne-coupe.js';
 import { text as t_bmw_m2_violet } from './realisations-texts/bmw-m2-violet.js';
+import { text as t_bmw_m2_grise } from './realisations-texts/bmw-m2-grise.js';
 import { text as t_audi_a7_sportback } from './realisations-texts/audi-a7-sportback.js';
 import { text as t_porsche_911 } from './realisations-texts/porsche-911.js';
 import { text as t_bmw_or_chrome } from './realisations-texts/bmw-or-chrome.js';
@@ -36,6 +37,7 @@ export const jobTexts = {
   'audi-s1-ciel-etoile': t_audi_s1_ciel_etoile,
   'porsche-cayenne-coupe': t_porsche_cayenne_coupe,
   'bmw-m2-violet': t_bmw_m2_violet,
+  'bmw-m2-grise': t_bmw_m2_grise,
   'audi-a7-sportback': t_audi_a7_sportback,
   'porsche-911': t_porsche_911,
   'bmw-or-chrome': t_bmw_or_chrome,

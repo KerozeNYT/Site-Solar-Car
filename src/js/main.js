@@ -853,8 +853,9 @@ if (form) {
   const forfait = q.get('forfait');
   const msg = form.querySelector('[name="message"]');
   if (msg && !msg.value && (config || vehicle || forfait)) {
-    // detailing packages (content/sections/detailing-carrosserie.js)
-    const label = { essentiel: 'Essentiel', eclat: 'Éclat', correction: 'Correction', signature: 'Signature céramique' }[forfait];
+    // detailing packages (content/sections/detailing-carrosserie.js); the iridescent windshield film
+    // alone (/pare-brise-irise/)
+    const label = { essentiel: 'Essentiel', eclat: 'Éclat', correction: 'Correction', signature: 'Signature céramique', 'pare-brise-irise': 'Pare-brise irisé (couleur à préciser)' }[forfait];
     const lines = [config ? 'Configuration choisie sur le simulateur :' : `Forfait souhaité : ${label || forfait}`];
     if (config) lines.push(config);
     if (vehicle && !(config || '').includes(vehicle)) lines.push(`Catégorie de véhicule : ${vehicle}`);
