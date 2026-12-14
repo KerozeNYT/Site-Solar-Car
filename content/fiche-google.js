@@ -12,7 +12,7 @@
  * Only genuine photos, already prepared by scripts/photos.mjs (plates covered, metadata
  * stripped): never a 3D render or a generated picture (forbidden on a Business Profile).
  */
-import { realisations } from './realisations.js';
+import { realisations, jobSlug } from './realisations.js';
 
 /**
  * Already on the profile: sent by hand with Claude navigateur on 16 November 2026 (folder
@@ -58,7 +58,7 @@ export function categoryOf(alt = '') {
  */
 export function queue(published = () => true) {
   const skip = new Set(sentByHand);
-  const jobs = [...realisations.map((r) => r.photos.map((p) => ({ ...p, service: r.service }))), ...extra.map((p) => [p])]
+  const jobs = [...realisations.map((r) => r.photos.map((p) => ({ ...p, service: r.service, job: jobSlug(r), vehicle: r.vehicle, finish: r.finish, text: r.text }))), ...extra.map((p) => [p])]
     .map((photos) => photos.filter((p) => !skip.has(p.id) && published(p.id)))
     .filter((photos) => photos.length);
   const out = [];
@@ -68,8 +68,40 @@ export function queue(published = () => true) {
       const p = photos[round];
       if (!p || seen.has(p.id)) continue;
       seen.add(p.id);
-      out.push({ id: p.id, service: p.service, category: categoryOf(p.alt), description: p.alt });
+      out.push({ id: p.id, service: p.service, category: categoryOf(p.alt), description: p.alt, ...(p.job ? { job: p.job, vehicle: p.vehicle || '', finish: p.finish || '', text: p.text || '' } : {}) });
     }
   }
   return out;
+}
+
+/**
+ * The post published with the photo of the week (14 December 2026, booking/fiche-google.js): a
+ * Google post (« Nouveautés ») with the same photo, a few lines taken from the job of the site,
+ * and the button « En savoir plus » to the job's page. Set to false to send the photo alone.
+ * Posts do not move the profile up in Google; they keep it alive and show the work.
+ */
+export const weeklyPost = true;
+
+const ATELIER = 'Une réalisation de l’atelier SOLAR CAR 37, à Vouvray, près de Tours.';
+const sentence = (s) => {
+  const t = String(s || '').trim();
+  return t && !/[.!?…]$/.test(t) ? `${t}.` : t;
+};
+
+/**
+ * The post of a photo of the queue: { summary, url }. `again`: a post about the same job went out
+ * already (its second or third photo): the photo's own caption leads, the job is named after it.
+ * No phone number in the words (Google refuses those posts); the button's link carries
+ * ?utm_source=fiche-google, so its visits count as « Fiche Google » in the statistics.
+ */
+export function postFor(photo, { again = false, site = 'https://www.solarcar37.fr' } = {}) {
+  const root = String(site).replace(/\/$/, '');
+  const head = [photo.vehicle, photo.finish].filter(Boolean).join(' · ');
+  const lines = !photo.job
+    ? [sentence(photo.description), ATELIER]
+    : again
+      ? [sentence(photo.description), `${head} : ${ATELIER[0].toLowerCase()}${ATELIER.slice(1)}`]
+      : [head, sentence(photo.text) || sentence(photo.description), ATELIER];
+  const path = photo.job ? `/realisations/${photo.job}/` : photo.service ? `/${photo.service}/` : '/';
+  return { summary: lines.filter(Boolean).join('\n\n').slice(0, 1500), url: `${root}${path}?utm_source=fiche-google` };
 }

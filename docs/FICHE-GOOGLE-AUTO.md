@@ -15,6 +15,32 @@ fiche Google (API Business Profile, au nom du compte Google propriétaire)
    + e-mail « nouvelle photo publiée » (ou « problème ») à l'atelier
 ```
 
+## Le post qui accompagne la photo (depuis le 15 décembre 2026)
+
+Avec chaque photo du mardi, le robot publie un **post** (« Nouveautés » de la fiche) : la même
+photo, quelques lignes tirées de la réalisation du site, et un bouton **« En savoir plus »** vers la
+page de la réalisation (`/realisations/<page>/?utm_source=fiche-google` : ces visites comptent en
+« Fiche Google » dans les statistiques). Texte écrit par `postFor` (`content/fiche-google.js`) :
+
+> McLaren 720S · Covering noir satiné
+>
+> Carrosserie orange d'origine, entièrement habillée d'un film noir satiné : pare-chocs déposé
+> pendant la pose pour replier le film sur les bords.
+>
+> Une réalisation de l'atelier SOLAR CAR 37, à Vouvray, près de Tours.
+
+- Une 2e ou 3e photo d'une voiture déjà présentée commence par sa propre légende, puis nomme la
+  réalisation.
+- Jamais de numéro de téléphone dans le texte (Google refuse ces posts).
+- Si Google refuse le post, la photo reste publiée et comptée (elle ne repart pas) ; l'atelier
+  reçoit un e-mail « photo publiée, post refusé », même avec `FICHE_MAILS = "erreurs"`.
+- La page de suivi montre le texte du prochain post sous la prochaine photo, et un lien « post »
+  à côté de chaque photo publiée avec le sien.
+- Pour revenir à la photo seule : `weeklyPost = false` dans `content/fiche-google.js`, puis
+  déployer le serveur.
+- Les posts ne font pas monter la fiche dans Google ; ils la gardent vivante et montrent le
+  travail (13 décembre 2026, docs/ANNUAIRES.md). Ne pas en publier plus d'un par semaine.
+
 ## L'ordre des photos
 
 - La file d'attente, ce sont les **photos des réalisations du site** (`content/realisations.js`),

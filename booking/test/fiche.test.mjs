@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../worker.js';
 import { Fiche, runFiche, nextRun, FICHE_CRON, publishPhoto } from '../fiche-google.js';
-import { queue, sentByHand, categoryOf, extra } from '../../content/fiche-google.js';
+import { queue, sentByHand, categoryOf, extra, postFor } from '../../content/fiche-google.js';
 import { realisations } from '../../content/realisations.js';
 import { business as B } from '../../content/site.js';
 
@@ -27,6 +27,7 @@ function installGoogle(g = {}) {
   const mails = [];
   const media = [];
   const uploads = [];
+  const posts = [];
   const manifest = { photos: queue().map((p) => ({ ...p, file: `${p.id}.jpg` })) };
   const real = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -68,6 +69,13 @@ function installGoogle(g = {}) {
         uploads.push(init.body.byteLength);
         return ok({});
       }
+      if (url.pathname === '/v4/accounts/111/locations/222/localPosts') {
+        const b = JSON.parse(init.body);
+        if (g.refusePost) return ok({ error: { code: 403, message: 'The caller does not have permission', status: 'PERMISSION_DENIED' } }, 403);
+        if (b.media && g.refuseUrl) return ok({ error: { code: 400, message: 'Request contains an invalid argument.', status: 'INVALID_ARGUMENT' } }, 400);
+        posts.push(b);
+        return ok({ name: `accounts/111/locations/222/localPosts/p${posts.length}`, searchUrl: `https://local.google.com/place?id=1&use=posts&lpsid=p${posts.length}`, state: 'LIVE' });
+      }
       assert.equal(url.pathname, '/v4/accounts/111/locations/222/media');
       const b = JSON.parse(init.body);
       if (b.sourceUrl && g.refuseUrl) return ok({ error: { code: 400, message: 'Request contains an invalid argument.', status: 'INVALID_ARGUMENT' } }, 400);
@@ -82,7 +90,7 @@ function installGoogle(g = {}) {
     }
     return real(input, init);
   };
-  return { calls, mails, media, uploads, manifest, restore: () => (globalThis.fetch = real) };
+  return { calls, mails, media, uploads, posts, manifest, restore: () => (globalThis.fetch = real) };
 }
 
 const fresh = (extraEnv = {}) => ({
@@ -196,7 +204,7 @@ test('weekly photo: sent by its address, once a week, in the queue order, with a
     assert.deepEqual(g.media[0], { mediaFormat: 'PHOTO', locationAssociation: { category: first.category }, description: first.description, sourceUrl: `${SITE}/fiche-google/${first.file}` });
     assert.deepEqual(env.FICHE.state().sent.map((s) => s.id), [first.id]);
     assert.equal(g.mails.length, 1);
-    assert.match(g.mails[0].subject, /nouvelle photo publiée/);
+    assert.match(g.mails[0].subject, /nouvelle photo et nouveau post/);
     assert.ok(g.mails[0].html.includes(`${SITE}/fiche-google/${first.file}`));
     // not twice in the same week, even if the cron fires again
     assert.equal((await runFiche(env, T0 + DAY)).why, 'sent recently');
@@ -343,6 +351,90 @@ test('a photo of an appointment published from the space: its bytes uploaded wit
     assert.equal((await publishPhoto(env, { id: 'rdv:7', bytes: new Uint8Array(50000) })).already, true);
     assert.equal(g.uploads.length, 1);
     assert.match((await publishPhoto(env, { id: 'rdv:8', bytes: new Uint8Array(2000) })).message, /de 10 Ko à 5 Mo/);
+  } finally {
+    g.restore();
+  }
+});
+
+test('weekly post: the photo of the week comes with a post about its job, the button to its page', async () => {
+  const g = installGoogle();
+  try {
+    const env = fresh();
+    await connectAccount(env);
+    const done = await runFiche(env, T0);
+    assert.equal(done.post, true);
+    const [first] = g.manifest.photos;
+    assert.equal(g.posts.length, 1);
+    const post = g.posts[0];
+    assert.equal(post.languageCode, 'fr');
+    assert.equal(post.topicType, 'STANDARD');
+    assert.deepEqual(post.media, [{ mediaFormat: 'PHOTO', sourceUrl: `${SITE}/fiche-google/${first.file}` }]);
+    assert.deepEqual(post.callToAction, { actionType: 'LEARN_MORE', url: `${SITE}/realisations/${first.job}/?utm_source=fiche-google` });
+    assert.ok(post.summary.startsWith(`${first.vehicle} · ${first.finish}`));
+    assert.ok(post.summary.includes(first.text));
+    assert.match(post.summary, /SOLAR CAR 37, à Vouvray, près de Tours\.$/);
+    assert.doesNotMatch(post.summary, /\d{2} ?\d{2} ?\d{2} ?\d{2}/); // no phone number: Google refuses those posts
+    assert.deepEqual(env.FICHE.state().posts.map((x) => [x.id, x.job]), [[first.id, first.job]]);
+    assert.match(g.mails[0].subject, /nouvelle photo et nouveau post/);
+    assert.ok(g.mails[0].html.includes('lpsid=p1'));
+    // the status page shows the next post
+    const html = await (await get(env, `/fiche-google?cle=${KEY}`)).text();
+    const next = g.manifest.photos[1];
+    assert.ok(html.includes('Post publié avec cette photo'));
+    assert.ok(html.includes(`/realisations/${next.job}/`));
+    assert.ok(html.includes('· <a href="https://local.google.com/place?id=1&amp;use=posts&amp;lpsid=p1">post</a>'));
+  } finally {
+    g.restore();
+  }
+});
+
+test('weekly post: a second photo of the same job leads with its own caption', () => {
+  const photo = queue().find((p) => p.job === 'mclaren-720s-covering');
+  const once = postFor(photo, { site: 'https://www.solarcar37.fr/' });
+  const again = postFor(photo, { again: true, site: 'https://www.solarcar37.fr' });
+  assert.ok(once.summary.startsWith('McLaren 720S · Covering noir satiné\n\n'));
+  assert.ok(again.summary.startsWith(`${photo.description}.\n\nMcLaren 720S · Covering noir satiné : une réalisation de l’atelier SOLAR CAR 37`));
+  assert.equal(once.url, 'https://www.solarcar37.fr/realisations/mclaren-720s-covering/?utm_source=fiche-google');
+  // every post of the queue fits Google's 1 500 characters and has no phone number
+  for (const p of queue()) for (const a of [false, true]) {
+    const x = postFor(p, { again: a });
+    assert.ok(x.summary.length > 40 && x.summary.length <= 1500, p.id);
+    assert.doesNotMatch(x.summary, /\d{2} ?\d{2} ?\d{2} ?\d{2}|undefined/, p.id);
+  }
+});
+
+test('weekly post: Google cannot fetch the photo for the post: the post goes without it', async () => {
+  const g = installGoogle({ refuseUrl: true });
+  try {
+    const env = fresh({ FICHE_MAILS: 'erreurs' });
+    await connectAccount(env);
+    const done = await runFiche(env, T0);
+    assert.equal(done.post, true);
+    assert.equal(g.posts.length, 1);
+    assert.equal(g.posts[0].media, undefined);
+    assert.equal(g.mails.length, 0);
+  } finally {
+    g.restore();
+  }
+});
+
+test('weekly post refused: the photo stays published and counted, the workshop is told', async () => {
+  const g = installGoogle({ refusePost: true });
+  try {
+    const env = fresh({ FICHE_MAILS: 'erreurs' });
+    await connectAccount(env);
+    const done = await runFiche(env, T0);
+    assert.equal(done.done, true);
+    assert.equal(done.post, false);
+    assert.match(done.postError, /refusé/);
+    assert.equal(env.FICHE.state().sent.length, 1);
+    assert.equal(env.FICHE.state().posts, undefined);
+    assert.equal(env.FICHE.state().last.ok, false);
+    assert.equal(g.mails.length, 1); // even with FICHE_MAILS = "erreurs"
+    assert.match(g.mails[0].subject, /photo publiée, post refusé/);
+    // next week: the next photo, not the same one again
+    const later = await runFiche(env, T0 + 7 * DAY);
+    assert.equal(later.id, g.manifest.photos[1].id);
   } finally {
     g.restore();
   }

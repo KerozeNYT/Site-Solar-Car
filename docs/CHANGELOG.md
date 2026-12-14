@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 14 décembre 2026 — Fiche Google : un post avec la photo du mardi
+
+- Chaque mardi, le robot de la fiche Google publie, avec la photo de la semaine, un **post** qui la présente : la voiture et la prestation, la phrase de la réalisation, « Une réalisation de l'atelier SOLAR CAR 37, à Vouvray, près de Tours », et le bouton « En savoir plus » vers la page de la réalisation (`?utm_source=fiche-google`). Une autre photo d'une voiture déjà présentée commence par sa légende.
+- La photo est notée avant le post : un post refusé ne fait jamais repartir la photo, et l'atelier reçoit un e-mail. Si Google ne peut pas lire la photo pour le post, le post part sans photo.
+- La page de suivi du robot montre le texte du prochain post ; `/fiche-google/photos.json` porte maintenant la voiture, la finition, le texte et la page de chaque réalisation.
+- Détails : `docs/FICHE-GOOGLE-AUTO.md`. Tests : `booking/test/fiche.test.mjs` (223 tests du serveur au vert).
+
 ## 14 décembre 2026 — Statistiques : d'où viennent les visites comptées « Publicité »
 
 - Le bilan de novembre compte 35 % des visites en « Publicité », alors que l'atelier n'a **jamais** fait de publicité (aucune dépense sur Google Ads ni Meta, aucune publication boostée sur TikTok ou Instagram, vérifié le 13 décembre 2026). Le compteur range une visite en « Publicité » quand l'adresse d'arrivée porte un identifiant de clic d'annonce (`gclid`, `gbraid`, `wbraid`, `ttclid`) ou `utm_medium=cpc` ; aucun lien du site n'en porte. Il n'avait gardé ni l'identifiant ni le site d'origine : impossible de savoir qui les ajoute.

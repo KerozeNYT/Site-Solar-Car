@@ -8,7 +8,8 @@
  *   GET  /fiche-google/connexion?cle=…  opens Google's consent page (business.manage, offline)
  *   GET  /fiche-google/retour           Google's answer: the refresh token is kept, the profile found
  *   POST /fiche-google/envoyer?cle=…    sends the next photo now (button of the status page)
- *   cron FICHE_CRON (Tuesdays)          the next photo, unless one went out less than 5 days ago
+ *   cron FICHE_CRON (Tuesdays)          the next photo, unless one went out less than 5 days ago,
+ *                                       and a post with it (content/fiche-google.js, postFor)
  *
  * Environment:
  *   GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET  (secrets) OAuth client of the Google Cloud
@@ -20,6 +21,7 @@
  *                only problems are e-mailed (default: each photo sent too)
  */
 import { business as B } from '../content/site.js';
+import { postFor, weeklyPost } from '../content/fiche-google.js';
 import { send, shell } from './mail.js';
 
 /** every Tuesday at 8:17 UTC (9:17 in Paris in winter, 10:17 in summer): booking/wrangler.toml */
@@ -41,7 +43,8 @@ const enc = new TextEncoder();
 /* ------------------------------------------------------------------ storage (Durable Object) */
 
 /** One object holds the robot's state: { refreshToken, connectedAt, account, location, title,
- *  address, mapsUri, sent: [{ id, at, media, url }], lastSentAt, last: { at, ok, message },
+ *  address, mapsUri, sent: [{ id, at, media, url }], posts: [{ id, job, at, name, url }],
+ *  lastSentAt, last: { at, ok, message },
  *  errorMail: { at, message }, emptyMailAt }. POST { set, push } merges `set` and appends each
  *  `push` value to its list. */
 export class Fiche {
@@ -181,6 +184,23 @@ export async function uploadPhoto(access, where, photo, src) {
 }
 
 /**
+ * The post of the week, with the photo just sent (14 December 2026): Google fetches the photo from
+ * the site, as for the photo itself. A post only takes a photo by its address: if Google refuses
+ * it, the post goes without a photo (the photo is on the profile already). Returns the post.
+ */
+export async function createPost(access, where, photo, { again = false, site } = {}) {
+  const { summary, url } = postFor(photo, { again, site });
+  const posts = `${V4}${where.account}/${where.location}/localPosts`;
+  const body = { languageCode: 'fr', topicType: 'STANDARD', summary, callToAction: { actionType: 'LEARN_MORE', url } };
+  try {
+    return await gapi(access, 'POST', posts, { ...body, media: [{ mediaFormat: 'PHOTO', sourceUrl: photo.src }] });
+  } catch (err) {
+    if (err.status !== 400) throw err;
+    return await gapi(access, 'POST', posts, body);
+  }
+}
+
+/**
  * A photo of an appointment, sent to the profile now from the workshop's space (« Publier sur
  * Google », 24 November 2026): the bytes uploaded, its words as description, kept among the photos
  * sent (never twice). Returns { ok, at } or { ok: false, message, waiting }. Never throws.
@@ -281,18 +301,36 @@ export async function runFiche(env, now = Date.now(), { manual = false } = {}) {
     const next = queue[0];
     const media = await uploadPhoto(access, where, next, next.src);
     const left = queue.length - 1;
+    // the photo is noted at once: whatever happens to the post, it is never sent twice
     await save(env, { lastSentAt: now, last: { at: now, ok: true, message: `Photo publiée : ${next.description || next.id}` }, errorMail: null, emptyMailAt: null }, { sent: { id: next.id, at: now, media: media.name || '', url: media.googleUrl || '' } });
-    if (env.FICHE_MAILS !== 'erreurs') {
+    // then the post with it; a refused post is said, the photo stays published
+    let post = null;
+    let postError = '';
+    if (weeklyPost) {
+      const again = Boolean(next.job) && (st.posts || []).some((x) => x.job === next.job);
+      try {
+        const made = await createPost(access, where, next, { again, site: siteRoot(env) });
+        post = { summary: postFor(next, { again, site: siteRoot(env) }).summary, url: made.searchUrl || '' };
+        await save(env, { last: { at: now, ok: true, message: `Photo et post publiés : ${next.description || next.id}` } }, { posts: { id: next.id, job: next.job || '', at: now, name: made.name || '', url: made.searchUrl || '' } });
+      } catch (err) {
+        postError = explain(err).message;
+        console.error('[fiche] post', err);
+        await save(env, { last: { at: now, ok: false, message: `Photo publiée, mais le post n’est pas parti : ${postError}` } });
+      }
+    }
+    if (env.FICHE_MAILS !== 'erreurs' || postError) {
       await mail(
         env,
-        'Fiche Google : nouvelle photo publiée',
+        postError ? 'Fiche Google : photo publiée, post refusé' : post ? 'Fiche Google : nouvelle photo et nouveau post' : 'Fiche Google : nouvelle photo publiée',
         `<p style="margin:0 0 14px"><img src="${esc(next.src)}" alt="" width="512" style="display:block;width:100%;max-width:512px;height:auto;border-radius:10px"></p>` +
           p(esc(next.description || next.id)) +
+          (post ? p(`Post publié avec la photo :<br><em>${esc(post.summary).replace(/\n/g, '<br>')}</em>`) : '') +
+          (postError ? p(`Le post qui accompagne la photo n’est pas parti. ${esc(postError)}`) : '') +
           p(left ? `Encore ${left} photo${left > 1 ? 's' : ''} en attente, une par semaine.` : 'C’était la dernière photo en attente : pensez à ajouter une réalisation au site.') +
-          button(B.google.mapsUrl, 'Voir la fiche Google')
+          button(post?.url || B.google.mapsUrl, post?.url ? 'Voir le post' : 'Voir la fiche Google')
       );
     }
-    return { done: true, id: next.id, left };
+    return { done: true, id: next.id, left, post: Boolean(post), ...(postError ? { postError } : {}) };
   } catch (err) {
     const { message, waiting: pending } = explain(err);
     const set = { last: { at: now, ok: false, waiting: pending, message } };
@@ -372,22 +410,27 @@ async function status(req, env, url, now) {
       : `<p class="wait">Aucun compte Google connecté : le robot ne publie rien.</p><p><a class="btn" href="/fiche-google/connexion${q}">Connecter le compte Google de la fiche</a></p>`;
   const last = st.last ? `<p class="${st.last.ok ? 'ok' : st.last.waiting ? 'wait' : 'bad'}">${st.last.ok ? '✓' : st.last.waiting ? '…' : '✗'} ${esc(st.last.message)}</p><p class="muted">${esc(when(st.last.at))}</p>` : '<p class="muted">Pas encore de passage.</p>';
   const next = queue[0];
+  const nextPost = next && weeklyPost ? postFor(next, { again: Boolean(next.job) && (st.posts || []).some((x) => x.job === next.job), site: siteRoot(env) }) : null;
+  const postCard = nextPost ? `<p class="muted" style="margin-top:12px">Post publié avec cette photo, bouton « En savoir plus » vers <a href="${esc(nextPost.url)}">${esc(nextPost.url.replace(/^https?:\/\//, '').replace(/\?.*$/, ''))}</a> :</p><p style="white-space:pre-line;border-left:3px solid #e9cd82;padding-left:12px">${esc(nextPost.summary)}</p>` : '';
   const nextCard = queueError
     ? `<p class="bad">${esc(queueError)}</p>`
     : next
-      ? `<div class="next"><img src="${esc(next.src)}" alt=""><div><p>${esc(next.description || next.id)}</p><p class="muted">${st.refreshToken ? `Publication prévue ${esc(when(nextRun(Math.max(now, (st.lastSentAt || 0) + 5 * DAY))))}` : 'En attente de la connexion du compte Google'} · ${queue.length} photo${queue.length > 1 ? 's' : ''} en attente${queue.length > 1 ? ` (environ ${queue.length} semaines)` : ''}</p></div></div>${
+      ? `<div class="next"><img src="${esc(next.src)}" alt=""><div><p>${esc(next.description || next.id)}</p>${postCard}<p class="muted">${st.refreshToken ? `Publication prévue ${esc(when(nextRun(Math.max(now, (st.lastSentAt || 0) + 5 * DAY))))}` : 'En attente de la connexion du compte Google'} · ${queue.length} photo${queue.length > 1 ? 's' : ''} en attente${queue.length > 1 ? ` (environ ${queue.length} semaines)` : ''}</p></div></div>${
           st.refreshToken ? `<form method="post" action="/fiche-google/envoyer${q}" style="margin-top:14px"><button class="btn" type="submit">Publier cette photo maintenant</button></form>` : ''
         }`
       : '<p class="wait">Plus aucune photo en attente : ajoutez une réalisation au site, ses photos partiront automatiquement.</p>';
   const sent = [...(st.sent || [])].reverse();
   const sentCard = sent.length
-    ? `<ul>${sent.map((s) => `<li>${esc(day(s.at))} — ${s.url ? `<a href="${esc(s.url)}">${esc(label[s.id] || s.id)}</a>` : esc(label[s.id] || s.id)}</li>`).join('')}</ul>`
+    ? `<ul>${sent.map((s) => {
+        const post = (st.posts || []).find((x) => x.id === s.id);
+        return `<li>${esc(day(s.at))} — ${s.url ? `<a href="${esc(s.url)}">${esc(label[s.id] || s.id)}</a>` : esc(label[s.id] || s.id)}${post ? ` · ${post.url ? `<a href="${esc(post.url)}">post</a>` : 'post'}` : ''}</li>`;
+      }).join('')}</ul>`
     : '<p class="muted">Aucune photo publiée par le robot pour l’instant.</p>';
   const rest = queue.slice(1, 13);
   return page(
     env,
     'Fiche Google — photos automatiques',
-    `<h1>Fiche Google : une photo par semaine</h1><p class="muted">Chaque mardi matin, le robot publie sur votre fiche Google la prochaine photo des réalisations du site. Ajoutez une réalisation au site : ses photos rejoignent la file.</p>
+    `<h1>Fiche Google : une photo par semaine</h1><p class="muted">Chaque mardi matin, le robot publie sur votre fiche Google la prochaine photo des réalisations du site${weeklyPost ? ', avec un post qui la présente' : ''}. Ajoutez une réalisation au site : ses photos rejoignent la file.</p>
 <section class="card"><h2>Compte Google</h2>${account}</section>
 <section class="card"><h2>Dernier passage</h2>${last}</section>
 <section class="card"><h2>Prochaine photo</h2>${nextCard}${rest.length ? `<div class="grid">${rest.map((r) => `<img src="${esc(r.src)}" alt="${esc(r.description)}" title="${esc(r.description)}">`).join('')}</div>` : ''}</section>
