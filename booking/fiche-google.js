@@ -8,8 +8,8 @@
  *   GET  /fiche-google/connexion?cle=…  opens Google's consent page (business.manage, offline)
  *   GET  /fiche-google/retour           Google's answer: the refresh token is kept, the profile found
  *   POST /fiche-google/envoyer?cle=…    sends the next photo now (button of the status page)
- *   cron FICHE_CRON (Tuesdays)          the next photo, unless one went out less than 5 days ago,
- *                                       and a post with it (content/fiche-google.js, postFor)
+ *   cron FICHE_CRON (Tuesdays)          the next photo, unless one went out less than 5 days ago
+ *                                       (and a post with it if FICHE_POSTS = "1": postFor)
  *
  * Environment:
  *   GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET  (secrets) OAuth client of the Google Cloud
@@ -21,7 +21,11 @@
  *                only problems are e-mailed (default: each photo sent too)
  */
 import { business as B } from '../content/site.js';
-import { postFor, weeklyPost } from '../content/fiche-google.js';
+import { postFor } from '../content/fiche-google.js';
+
+/** the weekly post with the photo: off unless FICHE_POSTS = "1" (the Google posts are planned in
+ *  Metricool since 14 December 2026, content/fiche-google.js) */
+const postsOn = (env) => env.FICHE_POSTS === '1';
 import { send, shell } from './mail.js';
 
 /** every Tuesday at 8:17 UTC (9:17 in Paris in winter, 10:17 in summer): booking/wrangler.toml */
@@ -306,7 +310,7 @@ export async function runFiche(env, now = Date.now(), { manual = false } = {}) {
     // then the post with it; a refused post is said, the photo stays published
     let post = null;
     let postError = '';
-    if (weeklyPost) {
+    if (postsOn(env)) {
       const again = Boolean(next.job) && (st.posts || []).some((x) => x.job === next.job);
       try {
         const made = await createPost(access, where, next, { again, site: siteRoot(env) });
@@ -410,7 +414,7 @@ async function status(req, env, url, now) {
       : `<p class="wait">Aucun compte Google connecté : le robot ne publie rien.</p><p><a class="btn" href="/fiche-google/connexion${q}">Connecter le compte Google de la fiche</a></p>`;
   const last = st.last ? `<p class="${st.last.ok ? 'ok' : st.last.waiting ? 'wait' : 'bad'}">${st.last.ok ? '✓' : st.last.waiting ? '…' : '✗'} ${esc(st.last.message)}</p><p class="muted">${esc(when(st.last.at))}</p>` : '<p class="muted">Pas encore de passage.</p>';
   const next = queue[0];
-  const nextPost = next && weeklyPost ? postFor(next, { again: Boolean(next.job) && (st.posts || []).some((x) => x.job === next.job), site: siteRoot(env) }) : null;
+  const nextPost = next && postsOn(env) ? postFor(next, { again: Boolean(next.job) && (st.posts || []).some((x) => x.job === next.job), site: siteRoot(env) }) : null;
   const postCard = nextPost ? `<p class="muted" style="margin-top:12px">Post publié avec cette photo, bouton « En savoir plus » vers <a href="${esc(nextPost.url)}">${esc(nextPost.url.replace(/^https?:\/\//, '').replace(/\?.*$/, ''))}</a> :</p><p style="white-space:pre-line;border-left:3px solid #e9cd82;padding-left:12px">${esc(nextPost.summary)}</p>` : '';
   const nextCard = queueError
     ? `<p class="bad">${esc(queueError)}</p>`
@@ -430,7 +434,7 @@ async function status(req, env, url, now) {
   return page(
     env,
     'Fiche Google — photos automatiques',
-    `<h1>Fiche Google : une photo par semaine</h1><p class="muted">Chaque mardi matin, le robot publie sur votre fiche Google la prochaine photo des réalisations du site${weeklyPost ? ', avec un post qui la présente' : ''}. Ajoutez une réalisation au site : ses photos rejoignent la file.</p>
+    `<h1>Fiche Google : une photo par semaine</h1><p class="muted">Chaque mardi matin, le robot publie sur votre fiche Google la prochaine photo des réalisations du site${postsOn(env) ? ', avec un post qui la présente' : ''}. Ajoutez une réalisation au site : ses photos rejoignent la file.</p>
 <section class="card"><h2>Compte Google</h2>${account}</section>
 <section class="card"><h2>Dernier passage</h2>${last}</section>
 <section class="card"><h2>Prochaine photo</h2>${nextCard}${rest.length ? `<div class="grid">${rest.map((r) => `<img src="${esc(r.src)}" alt="${esc(r.description)}" title="${esc(r.description)}">`).join('')}</div>` : ''}</section>

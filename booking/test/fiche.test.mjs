@@ -204,8 +204,10 @@ test('weekly photo: sent by its address, once a week, in the queue order, with a
     assert.deepEqual(g.media[0], { mediaFormat: 'PHOTO', locationAssociation: { category: first.category }, description: first.description, sourceUrl: `${SITE}/fiche-google/${first.file}` });
     assert.deepEqual(env.FICHE.state().sent.map((s) => s.id), [first.id]);
     assert.equal(g.mails.length, 1);
-    assert.match(g.mails[0].subject, /nouvelle photo et nouveau post/);
+    assert.match(g.mails[0].subject, /nouvelle photo publiée/);
     assert.ok(g.mails[0].html.includes(`${SITE}/fiche-google/${first.file}`));
+    // no post: the Google posts are planned in Metricool (FICHE_POSTS unset)
+    assert.equal(g.posts.length, 0);
     // not twice in the same week, even if the cron fires again
     assert.equal((await runFiche(env, T0 + DAY)).why, 'sent recently');
     // the button of the status page sends the next one at once
@@ -356,10 +358,10 @@ test('a photo of an appointment published from the space: its bytes uploaded wit
   }
 });
 
-test('weekly post: the photo of the week comes with a post about its job, the button to its page', async () => {
+test('weekly post (FICHE_POSTS = "1"): the photo of the week comes with a post about its job, the button to its page', async () => {
   const g = installGoogle();
   try {
-    const env = fresh();
+    const env = fresh({ FICHE_POSTS: '1' });
     await connectAccount(env);
     const done = await runFiche(env, T0);
     assert.equal(done.post, true);
@@ -406,7 +408,7 @@ test('weekly post: a second photo of the same job leads with its own caption', (
 test('weekly post: Google cannot fetch the photo for the post: the post goes without it', async () => {
   const g = installGoogle({ refuseUrl: true });
   try {
-    const env = fresh({ FICHE_MAILS: 'erreurs' });
+    const env = fresh({ FICHE_MAILS: 'erreurs', FICHE_POSTS: '1' });
     await connectAccount(env);
     const done = await runFiche(env, T0);
     assert.equal(done.post, true);
@@ -421,7 +423,7 @@ test('weekly post: Google cannot fetch the photo for the post: the post goes wit
 test('weekly post refused: the photo stays published and counted, the workshop is told', async () => {
   const g = installGoogle({ refusePost: true });
   try {
-    const env = fresh({ FICHE_MAILS: 'erreurs' });
+    const env = fresh({ FICHE_MAILS: 'erreurs', FICHE_POSTS: '1' });
     await connectAccount(env);
     const done = await runFiche(env, T0);
     assert.equal(done.done, true);

@@ -15,9 +15,16 @@ fiche Google (API Business Profile, au nom du compte Google propriétaire)
    + e-mail « nouvelle photo publiée » (ou « problème ») à l'atelier
 ```
 
-## Le post qui accompagne la photo (depuis le 15 décembre 2026)
+## Le post qui peut accompagner la photo (éteint : les posts Google sont dans Metricool)
 
-Avec chaque photo du mardi, le robot publie un **post** (« Nouveautés » de la fiche) : la même
+**Éteint depuis le 14 décembre 2026, avant son premier passage** : les posts Google de la fiche
+sont programmés dans **Metricool** (marque « Solar Car 37 », deux par semaine, le mardi à 9 h 30 et
+le vendredi à 17 h 30, déjà prévus jusqu'au 19 février 2027), où l'atelier les voit et les modifie.
+Un post du robot en plus ferait doublon. Le robot ne publie donc que la **photo** (galerie de la
+fiche). Pour le rallumer, seulement si Metricool ne programme plus de posts Google :
+`FICHE_POSTS = "1"` dans `booking/wrangler.toml` (`[vars]`), puis déployer le serveur.
+
+Allumé, avec chaque photo du mardi, le robot publie un **post** (« Nouveautés » de la fiche) : la même
 photo, quelques lignes tirées de la réalisation du site, et un bouton **« En savoir plus »** vers la
 page de la réalisation (`/realisations/<page>/?utm_source=fiche-google` : ces visites comptent en
 « Fiche Google » dans les statistiques). Texte écrit par `postFor` (`content/fiche-google.js`) :
@@ -36,8 +43,6 @@ page de la réalisation (`/realisations/<page>/?utm_source=fiche-google` : ces v
   reçoit un e-mail « photo publiée, post refusé », même avec `FICHE_MAILS = "erreurs"`.
 - La page de suivi montre le texte du prochain post sous la prochaine photo, et un lien « post »
   à côté de chaque photo publiée avec le sien.
-- Pour revenir à la photo seule : `weeklyPost = false` dans `content/fiche-google.js`, puis
-  déployer le serveur.
 - Les posts ne font pas monter la fiche dans Google ; ils la gardent vivante et montrent le
   travail (13 décembre 2026, docs/ANNUAIRES.md). Ne pas en publier plus d'un par semaine.
 

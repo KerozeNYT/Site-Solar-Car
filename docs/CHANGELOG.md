@@ -1,6 +1,8 @@
 # Journal des changements
 
-## 14 décembre 2026 — Fiche Google : un post avec la photo du mardi
+## 14 décembre 2026 — Fiche Google : un post avec la photo du mardi (éteint : les posts sont dans Metricool)
+
+- **Éteint le jour même, avant son premier passage** : 18 posts Google sont déjà programmés dans Metricool (deux par semaine jusqu'au 19 février 2027), là où l'atelier les voit. Le robot ne publie que la photo ; le post ne se rallume qu'avec `FICHE_POSTS = "1"` (`booking/wrangler.toml`).
 
 - Chaque mardi, le robot de la fiche Google publie, avec la photo de la semaine, un **post** qui la présente : la voiture et la prestation, la phrase de la réalisation, « Une réalisation de l'atelier SOLAR CAR 37, à Vouvray, près de Tours », et le bouton « En savoir plus » vers la page de la réalisation (`?utm_source=fiche-google`). Une autre photo d'une voiture déjà présentée commence par sa légende.
 - La photo est notée avant le post : un post refusé ne fait jamais repartir la photo, et l'atelier reçoit un e-mail. Si Google ne peut pas lire la photo pour le post, le post part sans photo.

@@ -75,12 +75,12 @@ export function queue(published = () => true) {
 }
 
 /**
- * The post published with the photo of the week (14 December 2026, booking/fiche-google.js): a
+ * The post that can go with the photo of the week (14 December 2026, booking/fiche-google.js): a
  * Google post (« Nouveautés ») with the same photo, a few lines taken from the job of the site,
- * and the button « En savoir plus » to the job's page. Set to false to send the photo alone.
- * Posts do not move the profile up in Google; they keep it alive and show the work.
+ * and the button « En savoir plus » to the job's page. OFF: the Google posts are planned in
+ * Metricool (two a week, seen in its planner), so the robot only sends the photo. On only with
+ * FICHE_POSTS = "1" in booking/wrangler.toml, and only if Metricool stops planning Google posts.
  */
-export const weeklyPost = true;
 
 const ATELIER = 'Une réalisation de l’atelier SOLAR CAR 37, à Vouvray, près de Tours.';
 const sentence = (s) => {
