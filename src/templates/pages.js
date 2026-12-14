@@ -7,6 +7,7 @@ import { filmTravel } from '../../content/film.js';
 import { films as coveringFilms, ranges as filmRanges } from '../../content/films/index.js';
 import { siteThemes } from '../../content/themes.js';
 import { giftCard, premium, offerEuros } from '../../content/offers.js';
+import { pick as pickServices } from '../../content/zones-services.js';
 import { chaptersCss, chaptersJs } from './chapters-assets.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
@@ -1843,8 +1844,18 @@ export function guidePage(ctx, x) {
   const txt = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
   const table = (t) =>
     t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption>${txt(t.caption)}</caption>` : ''}<thead><tr>${t.head.map((h) => `<th scope="col">${txt(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${txt(r[0])}</th>${r.slice(1).map((c) => `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
-  const section = (sec) =>
-    `<h2>${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
+  // an id per heading (« Le principe : la fibre optique » -> « le-principe-la-fibre-optique »), so a
+  // long guide opens on a table of contents whose links jump to each section
+  const anchor = (h, i) =>
+    h.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `partie-${i + 1}`;
+  const ids = x.sections.map((sec, i) => anchor(sec.h2, i));
+  ids.forEach((id, i) => { if (ids.indexOf(id) !== i) ids[i] = `${id}-${i + 1}`; });
+  const toc =
+    x.sections.length >= 5
+      ? `<nav class="guide__brief guide__toc" aria-labelledby="guide-toc"><p class="guide__brief-title" id="guide-toc">Au sommaire</p><ol>${x.sections.map((sec, i) => `<li><a href="#${ids[i]}">${esc(sec.h2)}</a></li>`).join('')}${x.faq?.length ? '<li><a href="#faq-title">Questions fréquentes</a></li>' : ''}</ol></nav>`
+      : '';
+  const section = (sec, i) =>
+    `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
   const article = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -1873,6 +1884,7 @@ export function guidePage(ctx, x) {
     <div class="section section--tight">
       <div class="container container--narrow prose">
         ${x.brief?.length ? `<aside class="guide__brief" aria-labelledby="guide-brief"><p class="guide__brief-title" id="guide-brief">En bref</p><ul>${x.brief.map((t) => `<li>${txt(t)}</li>`).join('')}</ul></aside>` : ''}
+        ${toc}
         ${x.sections.map(section).join('\n        ')}
         ${service ? `<div class="guide__cta"><p><strong>${esc(service.name)} à ${esc(b.address?.city || '')}, près de Tours.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="/${service.slug}/#simulateur">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
       </div>
@@ -1988,9 +2000,10 @@ export function realisationsPage(ctx) {
 /** the home page's way to the pages written for Tours: the window tint one and each service's own (content/landings.js) */
 function toursLine(ctx) {
   const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
-  const links = [tours && `<a href="/${esc(tours.slug)}/">les vitres teintées</a>`, ...toursPages(ctx).map((l) => `<a href="/${esc(l.slug)}/">le ${esc(l.name.toLowerCase())}</a>`)].filter(Boolean);
+  // the words people type (« vitres teintées Tours », « detailing Tours ») in the links themselves
+  const links = [tours && `<a href="/${esc(tours.slug)}/">vitres teintées à Tours</a>`, ...toursPages(ctx).map((l) => `<a href="/${esc(l.slug)}/">${esc(l.name.toLowerCase())} à Tours</a>`)].filter(Boolean);
   if (!links.length) return '';
-  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Chaque prestation a sa page pour vous : ${frList(links)}, avec le trajet jusqu’à l’atelier.</p></div></section>`;
+  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Chaque prestation a sa page pour vous : ${frList(links)}, avec le trajet jusqu’à l’atelier de Vouvray.</p></div></section>`;
 }
 
 /** the Tours page of a service (content/landings.js), said on its service page: « Vous venez de Tours ? » */
@@ -2524,10 +2537,24 @@ export function zonePage(ctx, z) {
     vat: vatNote,
     phone: b.phone,
     toursTime: tours ? timeFr(tours.minutes) : '',
+    // the other services (content/zones-services.js)
+    lights: priceText.lightsPair,
+    headlights: priceText.headlights,
+    headlightsCeramic: priceText.headlightsCeramic,
+    starlight: priceText.starlight || 'sur devis',
+    irise: priceText.windshield('irise'),
+    athermique: priceText.windshield('athermique'),
   };
   const fill = (text) => String(text).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
   const pick = (list, max) => fill(list.find((t) => fill(t).length <= max) || list[list.length - 1]);
   const online = !!R?.api;
+  // three other services, told in this town's words (content/zones-services.js); for Tours, a
+  // service that has its own Tours page (content/landings.js) links to it
+  const told = pickServices(Math.max(0, ctx.zones.indexOf(z)), z.minutes);
+  const toldHref = (x) => (z.town === 'Tours' && toursPages(ctx).find((l) => l.service === x.slug)?.slug ? `/${toursPages(ctx).find((l) => l.service === x.slug).slug}/` : x.href);
+  const names = told.items.map((x) => x.name);
+  const toldTitle = fill(told.heading.replace('{A}', names[0][0].toUpperCase() + names[0].slice(1)).replace('{a}', names[0]).replace('{b}', names[1]).replace('{c}', names[2]));
+  const prose = (t) => inline(fill(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
   const included = z.included || D.included || [];
   const about = z.about;
   const faq = [
@@ -2562,6 +2589,7 @@ export function zonePage(ctx, z) {
       ${ratingLine(ctx)}
     </div>
   </section>
+  ${z.photo ? `<div class="guide__media container">${realOr(ctx, z.photo, () => '', { sizes: '(min-width: 1200px) 1200px, 100vw' })}</div>` : ''}
   <section class="section" aria-labelledby="zone-prix">
     <div class="container container--narrow">
       <h2 id="zone-prix">${esc(fill(z.priceTitle || D.priceTitle))}</h2>
@@ -2613,7 +2641,12 @@ export function zonePage(ctx, z) {
   }
   <section class="section" aria-labelledby="zone-services">
     <div class="container">
-      <h2 id="zone-services">Nos prestations pour les conducteurs ${esc(from)}</h2>
+      <h2 id="zone-services">${esc(toldTitle)}</h2>
+      <div class="zone-more">
+        <p class="zone-more__lead">${prose(told.opening)}</p>
+        ${told.items.map((x) => `<article class="zone-more__item"><h3><a href="${esc(toldHref(x))}">${esc(x.name[0].toUpperCase() + x.name.slice(1))}</a></h3><p>${prose(x.text)}</p></article>`).join('\n        ')}
+      </div>
+      <h3 class="zone-more__all">Toutes les prestations de l’atelier</h3>
       <ul class="related__list">${services.map((s) => `<li><a href="/${s.slug}/"><strong>${esc(s.name)}</strong><span><em class="zone-price">${esc(priceHint(ctx, s.slug))}</em></span></a></li>`).join('')}</ul>
     </div>
   </section>

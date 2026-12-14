@@ -346,7 +346,9 @@ export const services = [
     name: 'Vitres teintées',
     short: 'Films solaires posés sur mesure : intimité, confort thermique et protection UV, avec un conseil clair sur la réglementation.',
     seo: {
-      title: `Vitres teintées à Vouvray (Tours) dès ${P.tintFrom} | SOLAR CAR 37`,
+      // « vitres teintées voiture » (12 100 searches a month): this page; « vitres teintées Tours »: the Tours page
+      // (/vitres-teintees-tours/), so that the two pages do not compete for the same words (14 December 2026)
+      title: `Vitres teintées voiture dès ${P.tintFrom}, pose à Vouvray | SOLAR CAR 37`,
       description:
         `Films solaires posés à Vouvray, près de Tours : 3/4 arrière dès ${P.tintFrom}, teintes de 5 à 70 %, prix en deux clics, réservation en ligne.`,
     },

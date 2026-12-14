@@ -4826,6 +4826,56 @@ p {
 .guide__brief li {
   margin: 0.3em 0;
 }
+/* the other services on a town page (content/zones-services.js): three short paragraphs */
+.zone-more {
+  display: grid;
+  gap: 18px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  margin: 8px 0 28px;
+}
+.zone-more__lead {
+  grid-column: 1 / -1;
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted, inherit);
+}
+.zone-more__item h3 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+.zone-more__item h3 a {
+  color: var(--text);
+  text-decoration-color: rgba(var(--accent-rgb), 0.5);
+}
+.zone-more__item p {
+  margin: 0;
+}
+.zone-more__all {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+/* the table of contents of a long guide, under the short answer */
+.guide__toc ol {
+  margin: 0;
+  padding-left: 1.4em;
+  columns: 2 18rem;
+  column-gap: 32px;
+}
+.guide__toc li {
+  margin: 0.3em 0;
+  break-inside: avoid;
+}
+.guide__toc a {
+  color: var(--text);
+  text-decoration-color: rgba(var(--accent-rgb), 0.5);
+}
+.guide__toc a:hover {
+  color: var(--accent);
+}
 .guide__cta .btn--ghost {
   color: var(--text);
   border-color: rgba(255, 255, 255, 0.35);

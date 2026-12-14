@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 14 décembre 2026 — Pare-brise irisé, ciel étoilé, Tours et pages des communes
+
+- **Nouvelle page `/pare-brise-irise/`** : le film à effet caméléon (bleu-violet, bleu, jaune doré, rouge), ce que dit la loi (70 % à l'avant), le prix (350 €, athermique 290 €), le déroulé, l'accès depuis Tours et 7 questions. Photos **réelles** : trois images du Reel « 3 films, 1 M2 » de l'atelier (BMW M2 grise : pare-brise irisé, vitres teintées, feux fumés), devenues la réalisation `/realisations/bmw-m2-grise-vitres-teintees/`. Liens depuis `/vitres-teintees/` et le guide des prix ; le bouton « Demander un devis » préremplit « Pare-brise irisé ».
+- **Guide du ciel étoilé** (position 10 sur « ciel étoilé voiture ») : sommaire cliquable (tous les guides de plus de cinq parties en ont un désormais), les autres noms cherchés (toit étoilé, plafond étoilé, « starlight »), ce qui fait varier le prix dans la fourchette, deux questions (« est-ce la même chose ? », « où le faire poser près de Tours ? »), date de mise à jour.
+- **Tours** : `/vitres-teintees/` vise maintenant « vitres teintées voiture » (titre sans « Tours »), pour ne plus disputer « vitres teintées Tours » à `/vitres-teintees-tours/`. Celle-ci reçoit une vraie photo (l'Audi A7 devant l'atelier) et deux questions (« vitre teintée ou film solaire ? », « à quelle heure venir de Tours ? ») ; l'accueil y renvoie avec les mots « vitres teintées à Tours », « detailing à Tours », « covering à Tours ».
+- **Pages des 79 communes** : chacune présente aussi trois autres prestations (feux teintés, phares, ciel étoilé, detailing, covering, déchromage, pare-brise irisé), avec leur prix quand il est publié. Le trio, l'ordre, la formulation (quatre versions par prestation), le titre et la phrase d'ouverture (selon la durée du trajet) changent d'une commune à l'autre : 79 blocs tous différents (`content/zones-services.js`). Le texte propre à chaque commune (trajet, lieu, questions) reste en place.
+
 ## 14 décembre 2026 — Fiche Google : tout dans Metricool, sans doublon
 
 - Le robot de la fiche Google est **en pause** (`FICHE_ROBOT = "pause"`) : ce qui part sur la fiche se programme dans Metricool.
