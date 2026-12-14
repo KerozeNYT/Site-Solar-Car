@@ -26,6 +26,10 @@ import { postFor } from '../content/fiche-google.js';
 /** the weekly post with the photo: off unless FICHE_POSTS = "1" (the Google posts are planned in
  *  Metricool since 14 December 2026, content/fiche-google.js) */
 const postsOn = (env) => env.FICHE_POSTS === '1';
+/** the Tuesday photo: paused with FICHE_ROBOT = "pause" (14 December 2026: the profile's photos and
+ *  posts are all planned in Metricool, two or three photos a week; content/fiche-google.js,
+ *  inMetricool). The button of the status page and « Publier sur Google » of the space still work. */
+const paused = (env) => env.FICHE_ROBOT === 'pause';
 import { send, shell } from './mail.js';
 
 /** every Tuesday at 8:17 UTC (9:17 in Paris in winter, 10:17 in summer): booking/wrangler.toml */
@@ -281,6 +285,7 @@ const button = (href, label) => (href ? `<p style="margin:20px 0 0"><a href="${e
  */
 export async function runFiche(env, now = Date.now(), { manual = false } = {}) {
   if (!env.FICHE) return { done: false, why: 'not configured' };
+  if (!manual && paused(env)) return { done: false, why: 'paused' };
   const st = await load(env);
   if (!st.refreshToken) return { done: false, why: 'not connected' };
   if (!manual && st.lastSentAt && now - st.lastSentAt < 5 * DAY) return { done: false, why: 'sent recently' };
@@ -419,7 +424,7 @@ async function status(req, env, url, now) {
   const nextCard = queueError
     ? `<p class="bad">${esc(queueError)}</p>`
     : next
-      ? `<div class="next"><img src="${esc(next.src)}" alt=""><div><p>${esc(next.description || next.id)}</p>${postCard}<p class="muted">${st.refreshToken ? `Publication prévue ${esc(when(nextRun(Math.max(now, (st.lastSentAt || 0) + 5 * DAY))))}` : 'En attente de la connexion du compte Google'} · ${queue.length} photo${queue.length > 1 ? 's' : ''} en attente${queue.length > 1 ? ` (environ ${queue.length} semaines)` : ''}</p></div></div>${
+      ? `<div class="next"><img src="${esc(next.src)}" alt=""><div><p>${esc(next.description || next.id)}</p>${postCard}<p class="muted">${paused(env) ? 'Robot en pause : les photos de la fiche sont programmées dans Metricool' : st.refreshToken ? `Publication prévue ${esc(when(nextRun(Math.max(now, (st.lastSentAt || 0) + 5 * DAY))))}` : 'En attente de la connexion du compte Google'} · ${queue.length} photo${queue.length > 1 ? 's' : ''} en attente${queue.length > 1 ? ` (environ ${queue.length} semaines)` : ''}</p></div></div>${
           st.refreshToken ? `<form method="post" action="/fiche-google/envoyer${q}" style="margin-top:14px"><button class="btn" type="submit">Publier cette photo maintenant</button></form>` : ''
         }`
       : '<p class="wait">Plus aucune photo en attente : ajoutez une réalisation au site, ses photos partiront automatiquement.</p>';
@@ -435,6 +440,7 @@ async function status(req, env, url, now) {
     env,
     'Fiche Google — photos automatiques',
     `<h1>Fiche Google : une photo par semaine</h1><p class="muted">Chaque mardi matin, le robot publie sur votre fiche Google la prochaine photo des réalisations du site${postsOn(env) ? ', avec un post qui la présente' : ''}. Ajoutez une réalisation au site : ses photos rejoignent la file.</p>
+${paused(env) ? '<section class="card"><p class="wait">Le robot du mardi est en pause : les photos et les posts de la fiche Google sont programmés dans Metricool (marque « Solar Car 37 »). Le bouton ci-dessous publie encore une photo à la main.</p></section>' : ''}
 <section class="card"><h2>Compte Google</h2>${account}</section>
 <section class="card"><h2>Dernier passage</h2>${last}</section>
 <section class="card"><h2>Prochaine photo</h2>${nextCard}${rest.length ? `<div class="grid">${rest.map((r) => `<img src="${esc(r.src)}" alt="${esc(r.description)}" title="${esc(r.description)}">`).join('')}</div>` : ''}</section>

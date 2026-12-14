@@ -441,3 +441,24 @@ test('weekly post refused: the photo stays published and counted, the workshop i
     g.restore();
   }
 });
+
+test('robot paused (FICHE_ROBOT = "pause", Metricool plans the photos): the Tuesday sends nothing, the button still does', async () => {
+  const g = installGoogle();
+  try {
+    const env = fresh({ FICHE_ROBOT: 'pause' });
+    await connectAccount(env);
+    await worker.scheduled({ cron: FICHE_CRON, scheduledTime: T0 }, env, { waitUntil: (p) => p });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(g.media.length, 0);
+    assert.equal((await runFiche(env, T0)).why, 'paused');
+    const html = await (await get(env, `/fiche-google?cle=${KEY}`)).text();
+    assert.match(html, /en pause/);
+    assert.match(html, /Metricool/);
+    const r = await get(env, `/fiche-google/envoyer?cle=${KEY}`, { method: 'POST' });
+    assert.equal(r.status, 303);
+    assert.equal(g.media.length, 1);
+  } finally {
+    g.restore();
+  }
+});
+
