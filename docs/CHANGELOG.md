@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 14 décembre 2026 — Fiche Google : tout dans Metricool, sans doublon
+
+- Le robot de la fiche Google est **en pause** (`FICHE_ROBOT = "pause"`) : ce qui part sur la fiche se programme dans Metricool.
+- 22 photos de galerie programmées dans Metricool (lundi et jeudi) étaient **les mêmes** que les 22 posts Google déjà prévus (mardi et vendredi, du 1er décembre au 19 février) : la McLaren du 1er décembre revenait le 17. Repassées en brouillons, rien ne part en double.
+- `inMetricool` (`content/fiche-google.js`) : chaque photo de la file avec le jour de son post Google ; `/fiche-google/photos.json` les marque, le robot ne les envoie jamais. Test : `booking/test/fiche.test.mjs` (225 tests du serveur au vert).
+
 ## 14 décembre 2026 — Fiche Google : un post avec la photo du mardi (éteint : les posts sont dans Metricool)
 
 - **Éteint le jour même, avant son premier passage** : 18 posts Google sont déjà programmés dans Metricool (deux par semaine jusqu'au 19 février 2027), là où l'atelier les voit. Le robot ne publie que la photo ; le post ne se rallume qu'avec `FICHE_POSTS = "1"` (`booking/wrangler.toml`).

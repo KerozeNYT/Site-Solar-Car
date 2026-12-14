@@ -36,6 +36,40 @@ export const sentByHand = [
 ];
 
 /**
+ * Already used by a Google post planned in Metricool (« Nouveautés », Tuesday 9:30 and Friday 17:30,
+ * created on 30 November 2026): id → day of the post. Every photo of the queue is in one, in the
+ * same order, from 1 December 2026 to 19 February 2027. They stay in /fiche-google/photos.json with
+ * `metricool: day`, and the robot never sends them (booking/fiche-google.js): the same photo twice
+ * on the profile would be a double. Not planned again as gallery photos either (14 December 2026:
+ * 22 gallery photos planned in Metricool by mistake, the same ones, set back to drafts). A photo
+ * added to the gallery later is not in this list: plan it in Metricool and add it here.
+ */
+export const inMetricool = {
+  'mclaren-720s-covering-noir-satine-avant': '2026-12-01',
+  'porsche-panamera-vitres-teintees-arriere': '2026-12-04',
+  'bmw-serie-2-ciel-etoile-habitacle': '2026-12-08',
+  'bmw-m2-detailing-lustrage-avant': '2026-12-11',
+  'audi-s1-ciel-etoile-violet': '2026-12-15',
+  'porsche-cayenne-coupe-vitres-teintees': '2026-12-18',
+  'bmw-m2-covering-violet-34': '2026-12-22',
+  'audi-a7-sportback-vitres-teintees-profil': '2026-12-29',
+  'porsche-911-detailing': '2027-01-05',
+  'mercedes-c63-break-vitres-teintees': '2027-01-08',
+  'audi-a6-allroad-covering-kaki': '2027-01-12',
+  'mercedes-a45-vitres-teintees': '2027-01-15',
+  'mercedes-classe-a-covering': '2027-01-19',
+  'mazda-3-detailing-profil': '2027-01-22',
+  'porsche-cayenne-feux-arriere-fonces': '2027-01-26',
+  'peugeot-206-feux-arriere-fonces': '2027-01-29',
+  'mclaren-720s-covering-noir-satine-34': '2027-02-02',
+  'bmw-m2-detailing-lustrage-arriere': '2027-02-05',
+  'bmw-m2-covering-violet-profil': '2027-02-09',
+  'porsche-911-detailing-arriere': '2027-02-12',
+  'audi-a6-allroad-covering-kaki-arriere': '2027-02-16',
+  'mercedes-classe-a-covering-34': '2027-02-19',
+};
+
+/**
  * Real photos that are not in the gallery, sent after its photos (same `alt` as on the site):
  * { id, service, alt }. Empty since the Peugeot 206 joined the gallery (24 November 2026).
  */
@@ -68,7 +102,7 @@ export function queue(published = () => true) {
       const p = photos[round];
       if (!p || seen.has(p.id)) continue;
       seen.add(p.id);
-      out.push({ id: p.id, service: p.service, category: categoryOf(p.alt), description: p.alt, ...(p.job ? { job: p.job, vehicle: p.vehicle || '', finish: p.finish || '', text: p.text || '' } : {}) });
+      out.push({ id: p.id, service: p.service, category: categoryOf(p.alt), description: p.alt, ...(p.job ? { job: p.job, vehicle: p.vehicle || '', finish: p.finish || '', text: p.text || '' } : {}), ...(inMetricool[p.id] ? { metricool: inMetricool[p.id] } : {}) });
     }
   }
   return out;

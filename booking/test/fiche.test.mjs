@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../worker.js';
 import { Fiche, runFiche, nextRun, FICHE_CRON, publishPhoto } from '../fiche-google.js';
-import { queue, sentByHand, categoryOf, extra, postFor } from '../../content/fiche-google.js';
+import { queue, sentByHand, categoryOf, extra, postFor, inMetricool } from '../../content/fiche-google.js';
 import { realisations } from '../../content/realisations.js';
 import { business as B } from '../../content/site.js';
 
@@ -28,7 +28,8 @@ function installGoogle(g = {}) {
   const media = [];
   const uploads = [];
   const posts = [];
-  const manifest = { photos: queue().map((p) => ({ ...p, file: `${p.id}.jpg` })) };
+  // by default the photos as if none were planned in Metricool; g.metricool: the real list
+  const manifest = { photos: queue().map(({ metricool, ...p }) => ({ ...p, file: `${p.id}.jpg`, ...(g.metricool && metricool ? { metricool } : {}), ...(g.inMetricool?.includes(p.id) ? { metricool: '2026-12-17' } : {}) })) };
   const real = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
@@ -439,6 +440,44 @@ test('weekly post refused: the photo stays published and counted, the workshop i
     assert.equal(later.id, g.manifest.photos[1].id);
   } finally {
     g.restore();
+  }
+});
+
+test('photos already in a Google post planned in Metricool (inMetricool): marked in the queue, never sent by the robot', async () => {
+  // the list: every id is a photo of the queue, on a Tuesday or a Friday (the days of the posts), never twice the same day
+  const q = queue();
+  for (const [id, day] of Object.entries(inMetricool)) {
+    const photo = q.find((p) => p.id === id);
+    assert.ok(photo, id);
+    assert.equal(photo.metricool, day);
+    assert.ok([2, 5].includes(new Date(`${day}T12:00:00Z`).getUTCDay()), `${id} ${day}`);
+  }
+  assert.equal(new Set(Object.values(inMetricool)).size, Object.keys(inMetricool).length);
+  assert.ok(q.filter((p) => !inMetricool[p.id]).every((p) => !p.metricool));
+  // the robot skips them: the first two planned, the third one goes
+  const ids = queue().map((p) => p.id);
+  const g = installGoogle({ inMetricool: ids.slice(0, 2) });
+  try {
+    const env = fresh();
+    await connectAccount(env);
+    const done = await runFiche(env, T0);
+    assert.equal(done.id, ids[2]);
+    assert.equal(done.left, ids.length - 3);
+  } finally {
+    g.restore();
+  }
+  // with the real list, all planned: nothing for the robot
+  const h = installGoogle({ metricool: true });
+  try {
+    const env = fresh();
+    await connectAccount(env);
+    const left = queue().filter((p) => !p.metricool).length;
+    const done = await runFiche(env, T0);
+    if (left) assert.ok(done.done && !inMetricool[done.id]);
+    else assert.equal(done.why, 'empty');
+    assert.equal(h.media.filter((m) => Object.keys(inMetricool).some((id) => m.sourceUrl.endsWith(`/${id}.jpg`))).length, 0);
+  } finally {
+    h.restore();
   }
 });
 

@@ -15,6 +15,24 @@ fiche Google (API Business Profile, au nom du compte Google propriétaire)
    + e-mail « nouvelle photo publiée » (ou « problème ») à l'atelier
 ```
 
+## En pause depuis le 14 décembre 2026 : la fiche Google se pilote dans Metricool
+
+Le robot ne publie plus rien le mardi (`FICHE_ROBOT = "pause"` dans `booking/wrangler.toml`) : tout
+ce qui part sur la fiche Google est programmé dans **Metricool**, où l'atelier le voit. Le bouton
+« Envoyer la prochaine photo » de la page de suivi marche toujours, à la main.
+
+**Pas de doublon** : les 22 photos de la file sont déjà toutes dans un post Google de Metricool (le
+mardi et le vendredi, du 1er décembre 2026 au 19 février 2027, dans l'ordre de la file). La liste
+`inMetricool` (`content/fiche-google.js`) donne, pour chaque photo, le jour de son post ;
+`/fiche-google/photos.json` la marque (`metricool`) et le robot ne l'envoie jamais. Le 14 décembre,
+ces mêmes 22 photos avaient été programmées en plus comme photos de galerie (lundi et jeudi, du
+17 décembre au 1er mars) : l'atelier a vu le doublon (la McLaren du 1er décembre revenait le
+17), elles sont repassées en **brouillons** dans Metricool et ne partent pas.
+
+Pour une photo de plus par semaine, il faut une **photo neuve** (une nouvelle réalisation, ou une
+voiture pas encore montrée) : la programmer dans Metricool (Google, type « photo »), puis l'ajouter à
+`inMetricool` avec son jour. Pour relancer le robot : retirer `FICHE_ROBOT` et déployer le serveur.
+
 ## Le post qui peut accompagner la photo (éteint : les posts Google sont dans Metricool)
 
 **Éteint depuis le 14 décembre 2026, avant son premier passage** : les posts Google de la fiche

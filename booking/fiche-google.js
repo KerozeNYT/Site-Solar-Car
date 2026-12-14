@@ -265,10 +265,10 @@ async function published(env) {
   const { photos = [] } = await res.json();
   return photos.filter((p) => p && /^[a-z0-9-]+\.jpg$/.test(p.file || '')).map((p) => ({ ...p, src: new URL(p.file, url).href }));
 }
-/** the photos of the queue not sent yet */
+/** the photos of the queue not sent yet, nor planned in Metricool (content/fiche-google.js, inMetricool) */
 const notSent = (photos, st) => {
   const sent = new Set((st.sent || []).map((s) => s.id));
-  return photos.filter((p) => !sent.has(p.id));
+  return photos.filter((p) => !sent.has(p.id) && !p.metricool);
 };
 const waiting = async (env, st) => notSent(await published(env), st);
 
