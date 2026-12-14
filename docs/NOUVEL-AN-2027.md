@@ -7,15 +7,22 @@ puis on programme le passage au 1er janvier 2027 à minuit (heure de Paris).
 
 ## Ce qui est prêt
 
-- **Le look `nouvel-an`** (`content/themes.js`, `src/styles/main.css`, « nouvel-an ») : le noir et
-  or habituel est **gardé** (boutons dorés, logo habituel, sans bonnet ni neige). En plus :
-  - une étincelle dorée ✦ devant les petits titres ;
-  - une rangée de petites lumières dorées qui scintillent sous l'en-tête ;
-  - un halo champagne en haut du décor ;
-  - **des petits feux d'artifice dorés** pendant environ six secondes à l'arrivée sur le site, une
-    seule fois par visite (`src/js/fireworks.js`). Rien pour les visiteurs qui ont demandé à leur
+- **Le look `nouvel-an`** (`content/themes.js`, `src/styles/main.css`, « nouvel-an »), habillé
+  davantage le 14 décembre à la demande de l'atelier (« un peu plus d'artifices et de couleur ») :
+  la base noir et or reste (boutons dorés, logo habituel), avec en plus :
+  - un ciel de fête en haut du décor : halos violet, rose et champagne ;
+  - les mots en italique des titres en dégradé or, rose et violet ;
+  - une étoile ✦ qui change de couleur devant les petits titres, une étoile qui scintille au coin
+    du logo ;
+  - une guirlande de lumières de couleur (or, rose, violet, cyan, vert) sous l'en-tête et au bord
+    du pied de page ;
+  - **un feu d'artifice d'une dizaine de secondes à l'arrivée** (une fois par visite) : bouquets
+    or, rose, violet, cyan et vert, anneaux, saules dorés, crépitements ; ensuite un ou deux
+    bouquets de temps en temps (toutes les 14 à 26 secondes), seulement en haut de page ;
+  - **des confettis** qui tombent doucement sur toutes les pages, comme la neige de Noël
+    (`src/js/fireworks.js`). Rien de tout ça ne bouge pour les visiteurs qui ont demandé à leur
     appareil de réduire les animations ; le dessin s'arrête quand l'onglet est caché.
-- **Le style de bandeau « Nouvel An »** (noir et or, quelques étincelles). Le serveur de réservation
+- **Le style de bandeau « Nouvel An »** (ciel de nuit bleu, violet et rose, titre et bouton dorés, étincelles de couleur). Le serveur de réservation
   l'accepte et l'espace atelier le propose (« Codes et promos », Style « Nouvel An »). Un bandeau
   **sans code** n'affiche plus de compte à rebours (c'est un message, pas une offre).
 
