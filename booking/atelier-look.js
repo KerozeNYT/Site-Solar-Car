@@ -414,9 +414,13 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .seg__q{margin:0 0 8px;font-size:13px;font-weight:650;color:var(--text-2)}
 .seg--4{grid-template-columns:repeat(4,minmax(0,1fr))}
 /* the payment link's life, or the amount paid at the card terminal: after the payment chosen */
-html.js #rdv:has([name=mode][value=tpe]:checked) .linkbox,html.js #rdv:has([name=mode][value=none]:checked) .linkbox{display:none}
+html.js #rdv:has([name=mode][value=tpe]:checked) .linkbox,html.js #rdv:has([name=mode][value=none]:checked) .linkbox,html.js #rdv:has([name=mode][value=virement]:checked) .linkbox{display:none}
+/* the deposit by bank transfer (14 December 2026): its delay, under the payment chosen */
+.virbox{max-width:520px;margin:4px 0 12px}.virbox select{max-width:340px}html.js #rdv:not(:has([name=mode][value=virement]:checked)) .virbox{display:none}
+.seg--pay{grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:640px){.seg--pay{grid-template-columns:repeat(2,minmax(0,1fr))}.seg--pay span{padding:10px 12px}}
+.transfer{border-color:rgba(96,165,250,.45)}.transfer--late{border-color:rgba(245,158,11,.6)}.transfer .btns{margin-top:12px}
 html.js #rdv:not(:has([name=mode][value=tpe]:checked)) .tpebox{display:none}
-.depbox{margin:4px 0 6px}html.js #rdv:not(:has([name=mode][value=deposit]:checked)):not(:has([name=mode][value=plustard]:checked)) .depbox{display:none}html.js #rdv:not(:has([name=acompte_choix][value=montant]:checked)) .depbox__amount{display:none}html.js #rdv:not(:has([name=mode][value=plustard]:checked)) .laterbox{display:none}html.js #rdv:has([name=mode][value=plustard]:checked) .linkbox{display:none}.seg--5{grid-template-columns:repeat(5,minmax(0,1fr))}@media (max-width:640px){.seg--5{grid-template-columns:repeat(2,minmax(0,1fr))}.seg--5 span{padding:10px 12px}}.laterbox{max-width:320px;margin:0 0 10px}.depbox__amount{max-width:260px}
+.depbox{margin:4px 0 6px}html.js #rdv:not(:has([name=mode][value=deposit]:checked)):not(:has([name=mode][value=plustard]:checked)):not(:has([name=mode][value=virement]:checked)) .depbox{display:none}html.js #rdv:not(:has([name=acompte_choix][value=montant]:checked)) .depbox__amount{display:none}html.js #rdv:not(:has([name=mode][value=plustard]:checked)) .laterbox{display:none}html.js #rdv:has([name=mode][value=plustard]:checked) .linkbox{display:none}.seg--5{grid-template-columns:repeat(5,minmax(0,1fr))}@media (max-width:640px){.seg--5{grid-template-columns:repeat(2,minmax(0,1fr))}.seg--5 span{padding:10px 12px}}.laterbox{max-width:320px;margin:0 0 10px}.depbox__amount{max-width:260px}
 /* the professionals: their cards, their logo on white */
 .prolist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
 .pro{display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;border:1px solid var(--line-2);background:rgba(0,0,0,.28);color:inherit;text-decoration:none;min-width:0}
@@ -1410,6 +1414,9 @@ export const JS = String.raw`(function () {
     }
     form.addEventListener('change', function (e) {
       var x = e.target;
+      // « Joindre le devis »: checked for a deposit by transfer, unless ticked or unticked by hand
+      if (x.hasAttribute('data-joinquote')) x.setAttribute('data-touched', '1');
+      if (x.name === 'mode') { var jq = form.querySelector('[data-joinquote]'); if (jq && !jq.hasAttribute('data-touched')) jq.checked = x.value === 'virement'; }
       if (x.hasAttribute('data-preset')) {
         var row = x.parentNode, o = presets[x.value];
         if (o) {

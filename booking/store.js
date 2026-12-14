@@ -551,6 +551,9 @@ export class Atelier {
       // its quote brought up to date, made in Abby (12 December 2026): { id, contact, key, number,
       // state, replaces } — a draft while seen, numbered when it leaves with « Prévenir le client »
       ['quote_abby', "TEXT NOT NULL DEFAULT ''"],
+      // its deposit asked by bank transfer (14 December 2026): { amount, until, ref, asked, days,
+      // alerted, received, got } — the slot kept until the workshop says it arrived
+      ['transfer', "TEXT NOT NULL DEFAULT ''"],
     ])
       if (!bcols.has(col)) x(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
     // the client's type (21 November 2026): '' (not said), particulier, pro
@@ -2337,6 +2340,7 @@ export class Atelier {
           clip(b.session, 120), id, clip(b.event, 120), clip(b.date, 10), clip(b.time, 5), Number(b.minutes) || 0, JSON.stringify(b.items || []).slice(0, 2000), Number(b.total) || 0, Number(b.discount) || 0, referralCode(b.code), clip(b.codeKind, 20), clip(b.mode, 10), Number(b.paid) || 0, clip(b.customer?.vehicle, 80), b.live === false ? 0 : 1, Number(b.created) || now, b.gift ? referralCode(b.gift) : '', round2(b.giftAmount), member?.number || ''
         );
         // (the deposit received at the workshop: by card, transfer, cash or cheque)
+        if (b.transfer) this.run('UPDATE bookings SET transfer = ? WHERE session = ?', JSON.stringify(b.transfer).slice(0, 1000), clip(b.session, 120));
         if (b.mode === 'tpe' && Number(b.paid) > 0) this.run('UPDATE bookings SET payments = ? WHERE session = ?', JSON.stringify([{ ref: 'tpe', amount: Math.round(Number(b.paid) * 100) / 100, at: now, how: ['tpe', 'virement', 'especes', 'cheque'].includes(b.how) ? b.how : 'tpe' }]), clip(b.session, 120));
         this.creditFor(b.session, now);
         // (a member's appointment counts for the levels on its day: member/count, the morning job)
@@ -2879,6 +2883,23 @@ export class Atelier {
         return { ok: true };
       }
       // the number of the quote an appointment answers (« Devis » of the space), '' when none
+      // the deposit by transfer: received, or the workshop told it is late (14 December 2026)
+      case 'booking/transfer':
+        this.run("UPDATE bookings SET transfer = ? WHERE session = ? AND transfer <> ''", b.transfer ? JSON.stringify(b.transfer).slice(0, 1000) : '', clip(b.session, 120));
+        return { ok: true, booking: this.bookingRow(clip(b.session, 120)) };
+      // the deposits awaited by transfer, the soonest due first (the home page, the hourly alert)
+      case 'transfers/pending': {
+        const rows = this.all("SELECT b.session, b.date, b.time, b.total, b.paid, b.transfer, b.client_id, c.first, c.last, c.email, c.phone FROM bookings b LEFT JOIN clients c ON c.id = b.client_id WHERE b.transfer <> '' AND b.cancelled = 0 ORDER BY b.date, b.time LIMIT 100");
+        const out = [];
+        for (const r of rows) {
+          let t = null;
+          try {
+            t = JSON.parse(r.transfer);
+          } catch {}
+          if (t && !t.received) out.push({ ...r, transfer: t });
+        }
+        return { transfers: out.sort((a, z) => (a.transfer.until || 0) - (z.transfer.until || 0)) };
+      }
       case 'booking/quote-abby':
         this.run('UPDATE bookings SET quote_abby = ? WHERE session = ?', b.abby ? JSON.stringify(b.abby).slice(0, 2000) : '', clip(b.session, 120));
         return { ok: true };

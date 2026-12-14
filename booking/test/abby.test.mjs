@@ -32,7 +32,7 @@ const env = {
   STATS: fakeStats(),
   ATELIER: fakeDO(Atelier, () => env),
 };
-const { mails } = installFakes({ CAR, HOME, PERSO });
+const { mails, cal } = installFakes({ CAR, HOME, PERSO });
 
 // Abby, faked: every call recorded, the invoice kept as it is written
 const calls = [];
@@ -731,4 +731,125 @@ test('an appointment’s quote brought up to date, made in Abby (12 December 202
   const est2 = `est_${estimates}`;
   assert.match(calls.filter((c) => c.path === `/v2/billing/estimate/${est2}/general-informations`).at(-1).body.headerNote, new RegExp(`il remplace le devis N° ${num}\\.`));
   assert.deepEqual([quoteAbby().id, quoteAbby().number, quoteAbby().replaces], [est2, undefined, num]);
+});
+
+test('a deposit by bank transfer (14 December 2026): the RIB first (« Connexions », its IBAN checked, its PDF); « Nouveau RDV » keeps the slot, sends the RIB, the reference and Abby’s quote; late, the workshop told; « Virement reçu » confirms it', async () => {
+  const { transferAlerts } = await import('../worker.js');
+  const { ibanOk } = await import('../atelier.js');
+  assert.ok(ibanOk('FR76 3000 6000 0112 3456 7890 189'));
+  assert.ok(!ibanOk('FR76 3000 6000 0112 3456 7890 188'));
+  let day = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = new Date(Date.parse(`${day}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  const form = { prenom: 'Sacha', nom: 'Virement', email: 'sacha.virement@example.com', tel: '0699887701', canal: 'telephone', marque: 'Peugeot', modele: '308', x_label: 'Vitres teintées — Complet', x_prix: '300', x_min: '240', date: day, heure: '08:00', mode: 'virement', virement_jours: '3', joindre_devis: '1', force: '1', note: '' };
+  // no RIB yet: said on the form, refused
+  let page = await (await go('/atelier/rdv/nouveau')).text();
+  assert.match(page, /name="mode" value="virement"/);
+  assert.match(page, /Votre RIB n’est pas encore dans l’appli/);
+  assert.match(page, /name="virement_jours"/);
+  assert.match(page, /data-joinquote/);
+  assert.match(await (await go('/atelier/rdv/nouveau', { method: 'POST', form })).text(), /Ajoutez d’abord votre RIB/);
+  // « RIB pour les virements »: a wrong IBAN refused; the right one kept, with its PDF
+  let r = await go('/atelier/connexions/rib', { method: 'POST', form: { titulaire: 'Nicolas MALAGA EI', iban: 'FR76 3000 6000 0112 3456 7890 188', bic: 'AGRIFRPP847', banque: 'Crédit Agricole' } });
+  assert.match(flash(r, 'err'), /IBAN n’est pas valable/);
+  const fd = new FormData();
+  for (const [k, v] of Object.entries({ titulaire: 'Nicolas MALAGA EI', iban: 'fr76 3000 6000 0112 3456 7890 189', bic: 'agrifrpp847', banque: 'Crédit Agricole' })) fd.append(k, v);
+  fd.append('pdf', new File([new TextEncoder().encode('%PDF-1.4 rib')], 'RIB SOLAR CAR.pdf', { type: 'application/pdf' }));
+  r = await worker.fetch(new Request(`${SELF}/atelier/connexions/rib`, { method: 'POST', body: fd, redirect: 'manual', headers: { origin: SELF, cookie } }), env);
+  assert.match(flash(r, 'ok'), /^RIB enregistré avec son PDF/);
+  page = await (await go('/atelier/connexions')).text();
+  assert.match(page, /RIB enregistré : <b>Nicolas MALAGA EI<\/b>, IBAN <b>FR76 3000 6000 0112 3456 7890 189<\/b>, BIC AGRIFRPP847/);
+  assert.match(page, /href="\/atelier\/connexions\/rib\.pdf"/);
+  assert.match(await (await go('/atelier/connexions/rib.pdf')).text(), /%PDF-1\.4 rib/);
+  assert.doesNotMatch(await (await go('/atelier/rdv/nouveau')).text(), /Votre RIB n’est pas encore dans l’appli/);
+  // the e-mail seen first: the RIB, the reference, what is attached; nothing sent, nothing in Abby
+  const sent0 = mails.length;
+  const est0 = estimates;
+  const seen = await (await go('/atelier/rdv/apercu', { method: 'POST', form })).text();
+  assert.match(seen.replace(/<[^>]+>/g, ''), /FR76 3000 6000 0112 3456 7890 189/);
+  assert.match(seen, /Référence à indiquer/);
+  assert.match(seen, /SC37 \d{4} VIREMENT/);
+  assert.match(seen, /Pièces jointes : votre RIB \(PDF\), le devis \(fait dans Abby, numéroté à l’envoi\)\./);
+  assert.equal(mails.length, sent0);
+  assert.equal(estimates, est0);
+  // booked: the slot kept (« ⏳ Virement attendu »), the client card, the RIB and Abby's quote sent
+  const t0 = Date.now();
+  r = await go('/atelier/rdv/nouveau', { method: 'POST', form });
+  assert.equal(r.status, 303, await r.clone().text());
+  const ok = flash(r, 'ok');
+  assert.match(ok, /^Créneau réservé dans l’agenda en attendant le virement de 90\s€ \(réf\. SC37 \d{4} VIREMENT\)\. RIB envoyé à sacha\.virement@example\.com\. Touchez « Virement reçu » dès qu’il arrive\./);
+  assert.match(ok, /D-2026-000\d+ \(Abby\)/);
+  const loc = new URL(r.headers.get('location'), SELF).pathname;
+  assert.match(loc, /^\/atelier\/rdv\/r\/virement-/);
+  const b = env.ATELIER.db.prepare("SELECT b.* FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = 'sacha.virement@example.com'").get();
+  const t = JSON.parse(b.transfer);
+  assert.deepEqual([t.amount, t.days, !!t.received, b.paid, b.total], [90, 3, false, 0, 300]);
+  assert.ok(Math.abs(t.until - (t0 + 3 * 86400000)) < 60000);
+  const ev = cal[CAR].find((e) => e.extendedProperties?.private?.session === b.session);
+  assert.match(ev.summary, /^⏳ Virement attendu — /);
+  assert.equal(ev.colorId, '5');
+  assert.match(ev.description, /Virement attendu avant le/);
+  const m = mails.slice(sent0).find((x) => (x.to || []).includes('sacha.virement@example.com'));
+  assert.match(m.subject, /: acompte par virement$/);
+  assert.match(m.html.replace(/<[^>]+>/g, ''), /FR76 3000 6000 0112 3456 7890 189/);
+  assert.match(m.html, /AGRIFRPP847/);
+  assert.match(m.html, new RegExp(t.ref));
+  assert.match(m.html, /notre RIB est joint/);
+  assert.deepEqual(m.attachments.map((a) => a.filename), ['RIB SOLAR CAR.pdf', `Devis D-2026-000${estimates} - SOLAR CAR 37.pdf`]);
+  assert.match(Buffer.from(m.attachments[1].content, 'base64').toString(), /devis abby/);
+  assert.ok(calls.some((c) => c.method === 'PATCH' && c.path === `/v2/billing/est_${estimates}/finalize`));
+  const shop = mails.slice(sent0).find((x) => (x.to || []).includes(env.NOTIFY_TO) && /· virement attendu$/.test(x.subject) && /acompte attendu par virement/.test(x.html));
+  assert.ok(shop, mails.slice(sent0).map((x) => x.subject).join(' | '));
+  // its page, the home page: the transfer awaited
+  page = await (await go(loc)).text();
+  assert.match(page, /Virement attendu<\/h2>/);
+  assert.match(page, new RegExp(`Référence du virement</span><b>${t.ref}`));
+  assert.doesNotMatch(page, /id="acompte"/);
+  page = await (await go('/atelier')).text();
+  assert.match(page, /1 virement attendu</);
+  assert.match(page, /id="virements"/);
+  // the delay passed: the workshop told once (push and e-mail), nothing cancelled
+  const sent1 = mails.length;
+  await transferAlerts(env, t.until + 1000);
+  await transferAlerts(env, t.until + 3600000);
+  const alerts = mails.slice(sent1).filter((x) => /Virement pas reçu/.test(x.subject));
+  assert.equal(alerts.length, 1);
+  assert.equal(env.ATELIER.db.prepare('SELECT cancelled FROM bookings WHERE session = ?').get(b.session).cancelled, 0);
+  // « Voir l’e-mail de confirmation »: nothing noted, nothing sent
+  const sent2 = mails.length;
+  const look = await (await go(`${loc}/virement`, { method: 'POST', form: { envoi: 'voir', montant: '90' } })).text();
+  assert.match(look, /Aperçu, rien n’est parti/);
+  assert.match(look, /virement de 90\s€ est bien reçu/);
+  assert.equal(mails.length, sent2);
+  assert.equal(env.ATELIER.db.prepare('SELECT paid FROM bookings WHERE session = ?').get(b.session).paid, 0);
+  // « Virement reçu »: the deposit noted (a transfer), the appointment confirmed, the client told
+  r = await go(`${loc}/virement`, { method: 'POST', form: { envoi: 'recu', montant: '90', prevenir: '1' } });
+  assert.match(flash(r, 'ok'), /^Virement de 90\s€ noté : le RDV est confirmé dans l’agenda, confirmation envoyée au client\. Reste à régler à l’atelier : 210\s€\.$/);
+  const after = env.ATELIER.db.prepare('SELECT * FROM bookings WHERE session = ?').get(b.session);
+  assert.equal(after.paid, 90);
+  assert.ok(JSON.parse(after.transfer).received);
+  assert.ok(JSON.parse(after.payments).some((p) => p.how === 'virement' && p.amount === 90));
+  const ev2 = cal[CAR].find((e) => e.extendedProperties?.private?.session === b.session);
+  assert.match(ev2.summary, /^RDV /);
+  assert.equal(ev2.colorId, '9');
+  assert.doesNotMatch(ev2.description, /Virement attendu avant le/);
+  assert.match(ev2.description, /Acompte reçu par virement le/);
+  const conf = mails.slice(sent2).find((x) => (x.to || []).includes('sacha.virement@example.com'));
+  assert.match(conf.html, /virement de 90\s€ est bien reçu/);
+  page = await (await go(loc)).text();
+  assert.match(page, /Acompte reçu par virement le/);
+  assert.doesNotMatch(await (await go('/atelier')).text(), /id="virements"/);
+  // noted twice: refused
+  r = await go(`${loc}/virement`, { method: 'POST', form: { envoi: 'recu', montant: '90' } });
+  assert.ok(flash(r, 'err'));
+  // « Joindre le devis » with a deposit online: Abby's quote attached to the payment link
+  const sent3 = mails.length;
+  r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...form, email: 'sacha.lien@example.com', prenom: 'Sacha', nom: 'Lien', tel: '0699887702', heure: '13:30', mode: 'deposit' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  const ml = mails.slice(sent3).find((x) => (x.to || []).includes('sacha.lien@example.com'));
+  assert.deepEqual(ml.attachments.map((a) => a.filename), [`Devis D-2026-000${estimates} - SOLAR CAR 37.pdf`]);
+  // unticked: none
+  const sent4 = mails.length;
+  r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...form, email: 'sacha.sans@example.com', prenom: 'Sacha', nom: 'Sans', tel: '0699887703', heure: '15:30', mode: 'deposit', joindre_devis: '0' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  assert.ok(!(mails.slice(sent4).find((x) => (x.to || []).includes('sacha.sans@example.com')).attachments || []).length);
 });

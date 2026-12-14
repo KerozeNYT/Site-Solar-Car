@@ -56,7 +56,7 @@ import { referralCode, bookingRules as R, quote, amountDue, depositName, formatD
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites, suitesOf } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
-import { send, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch } from './mail.js';
+import { send, sendTransferAsk, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch } from './mail.js';
 import { campaignRules as CR } from '../content/campaigns.js';
 import { giftCard as G, premium as P, giftAmount, giftTime, giftTimeText } from '../content/offers.js';
 import { record, hitFromPage, heardRows } from './stats.js';
@@ -225,7 +225,9 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
     `Total : ${euros(q.total)} — durée ${formatDuration(q.minutes)}`,
     gift?.amount ? `Carte cadeau ${gift.code} : ${euros(gift.amount)}` : null,
     // paid online (Stripe, less a gift card), paid by card at the workshop (its terminal), or all at the workshop
-    mode === 'none'
+    mode === 'virement'
+      ? `Acompte attendu par virement : ${euros(paid)} — reste à régler à l’atelier : ${euros(Math.max(0, q.total - paid))}`
+      : mode === 'none'
       ? `À régler sur place : ${euros(q.total)}`
       : mode === 'tpe'
         ? `${how && how !== 'tpe' && PAID_HOW[how] ? `Acompte déjà reçu (${PAID_HOW[how]})` : 'Acompte réglé au TPE (CB à l’atelier)'} : ${euros(paid)} — reste à régler : ${euros(Math.max(0, q.total - paid))}`
@@ -535,10 +537,14 @@ export async function atelierBooking(env, b, now) {
   // a payment link (deposit or whole), a deposit already paid by card at the workshop, or nothing
   // « Enregistrer sans envoyer » (b.quiet): the appointment in the calendar, nothing to the client,
   // no payment link (the deposit handled at the workshop)
-  const asked = ['deposit', 'full', 'tpe', 'none'].includes(b.mode) ? b.mode : 'deposit';
+  // (« Acompte par virement », 14 December 2026: the slot kept, the RIB e-mailed, confirmed by hand)
+  const asked = ['deposit', 'full', 'tpe', 'none', 'virement'].includes(b.mode) ? b.mode : 'deposit';
   const mode = b.quiet && (asked === 'deposit' || asked === 'full') ? 'none' : asked;
   if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.email)) return { error: 'Adresse e-mail à vérifier.' };
   if ((mode === 'deposit' || mode === 'full') && !c.email) return { error: 'Il faut l’e-mail du client pour lui envoyer le lien de paiement.' };
+  if (mode === 'virement' && !b.quiet && !c.email) return { error: 'Il faut l’e-mail du client pour lui envoyer le RIB (ou « Enregistrer sans envoyer », et donnez-lui le RIB vous-même).' };
+  const rib = mode === 'virement' ? (await db(env, 'setting/get', { key: 'rib' }).catch(() => ({}))).value : null;
+  if (mode === 'virement' && !rib?.iban) return { error: 'Ajoutez d’abord votre RIB dans Plus → Connexions (« RIB pour les virements ») : il part dans l’e-mail du client.' };
   if (c.phone && c.phone.replace(/\D/g, '').length < 9) return { error: 'Numéro de téléphone à vérifier.' };
   // a code: checked as online, counted once the appointment is confirmed
   let code = '';
@@ -582,9 +588,9 @@ export async function atelierBooking(env, b, now) {
   const extraText = JSON.stringify(q.items.slice(base.error ? 0 : base.items.length).map((i) => ({ kind: i.kind, label: i.label, price: i.price, minutes: i.minutes })));
   if (extraText.length > 500) return { error: 'Libellés des prestations trop longs : raccourcissez-les.' };
   // a quote's deposit, chosen on the quote (else 30 %)
-  if (mode === 'deposit' && Number(b.deposit) > 0) q = { ...q, deposit: Math.min(q.total, round2(b.deposit)) };
-  else if (mode === 'deposit' && Number(b.depositPct) > 0) q = { ...q, deposit: round2((q.total * Math.min(100, Number(b.depositPct))) / 100) };
-  const due0 = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode);
+  if ((mode === 'deposit' || mode === 'virement') && Number(b.deposit) > 0) q = { ...q, deposit: Math.min(q.total, round2(b.deposit)) };
+  else if ((mode === 'deposit' || mode === 'virement') && Number(b.depositPct) > 0) q = { ...q, deposit: round2((q.total * Math.min(100, Number(b.depositPct))) / 100) };
+  const due0 = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode === 'virement' ? 'deposit' : mode);
   // a gift card from the client's own page (its quote, b.selfService, 30 November 2026): a means of
   // payment, on what is due now first, as online (one card, with one promotion code)
   // (or from « Nouveau RDV », the card written on the quote: 30 November 2026)
@@ -594,15 +600,28 @@ export async function atelierBooking(env, b, now) {
     if (!g.ok || g.kind !== 'cadeau') return { error: g.ok ? `${referralCode(b.gift)} n’est pas une carte cadeau.` : g.error, gift: true };
     gift = { code: g.code, amount: round2(Math.min(g.balance, q.total)) };
   }
+  if (gift && mode === 'virement') return { error: 'Avec une carte cadeau, choisissez « Acompte en ligne » ou « Sur place » ; ou créez le RDV sans la carte et déduisez-la depuis sa fiche (« Régler avec une carte cadeau »).', gift: true };
+  // the quote attached to the client's e-mail (« Joindre le devis (Abby) », 14 December 2026): made
+  // once the appointment is written (its link known), just before the e-mail leaves
+  const attach = async (linkId) => {
+    if (b.quiet || !b.attach || !c.email) return [];
+    const r = await b.attach(linkId).catch((err) => ({ error: err?.message || 'erreur' }));
+    return r?.files || [];
+  };
   const online = mode === 'deposit' || mode === 'full';
   const due = gift && online ? giftDue(q, mode, gift) : due0;
   const items = q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price }));
   // the card pays all that is due now: the appointment confirmed at once, no payment page
   if (gift && online && due === 0) return atelierGiftBooking(env, { q, c, date, time, mode, span, blocks, manual, code, codeKind, remise, canal, gift, request: b.request, items }, now);
 
+  // « Acompte par virement » (14 December 2026): the appointment written at once, its slot kept
+  // (« ⏳ Virement attendu »), the RIB and the reference e-mailed; within `days` (5 at most, never
+  // after the appointment), else the workshop told (transferAlerts); confirmed by « Virement reçu »
+  if (mode === 'virement' && due >= 0.5) return atelierTransferBooking(env, { q, c, date, time, span, blocks, manual, code, codeKind, remise, canal, due, note, rib, days: b.transferDays, quiet: !!b.quiet, attach, request: b.request, items }, now);
+
   // no payment online (all at the workshop, or the deposit paid at its card terminal): the
   // appointment is written at once
-  if (mode === 'none' || mode === 'tpe' || due < 0.5) {
+  if (mode === 'none' || mode === 'tpe' || mode === 'virement' || due < 0.5) {
     const how = mode === 'tpe' && due > 0 ? 'tpe' : 'none';
     const paid = how === 'tpe' ? due : 0;
     const id = `atelier-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -630,7 +649,8 @@ export async function atelierBooking(env, b, now) {
     await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode: how, paid: g ? round2(paid + g.amount) : paid, how: paidHow, customer: c, atelier: true, ...(g ? { gift: g.code, giftAmount: g.amount } : {}) });
     const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due: paid, mode: how, status: 'confirme', canal, customer: c, request: b.request });
     // b.quiet: several cars booked at once by a partner (booking/pro-space.js): one e-mail for all
-    if (!b.quiet) await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode: how, paid: g ? round2(paid + g.amount) : paid, sessionId: id, code, codeKind, remise, note, canal, gift: g, clientMail: !!c.email }).catch((err) => console.error('[mail] atelier booking', err.message));
+    const files = await attach(link.id);
+    if (!b.quiet) await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode: how, paid: g ? round2(paid + g.amount) : paid, sessionId: id, code, codeKind, remise, note, canal, gift: g, clientMail: !!c.email, files }).catch((err) => console.error('[mail] atelier booking', err.message));
     return { ok: true, id: link.id, confirmed: true, session: id, total: q.total, minutes: q.minutes, end: span.end };
   }
 
@@ -668,9 +688,10 @@ export async function atelierBooking(env, b, now) {
     await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
     const plan = JSON.stringify({ page: pageFor(ev.id), q: { items: q.items, total: q.total, minutes: q.minutes, discount: q.discount || 0 }, c, start: span.start, end: span.end, code, codeKind, remise, canal, title: titleOf(q, c) });
     const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, status: 'planifie', sendOn: b.payOn, plan, canal, customer: c, request: b.request, gift: gift?.code, giftAmount: gift?.amount });
+    const files = await attach(link.id);
     const mailed = b.quiet
       ? false
-      : await sendDepositLater(env, { q, c, date, time, start: span.start, end: span.end, due, mode, payOn: b.payOn, note, code, codeKind, remise, gift })
+      : await sendDepositLater(env, { q, c, date, time, start: span.start, end: span.end, due, mode, payOn: b.payOn, note, code, codeKind, remise, gift, files })
           .then(() => true)
           .catch((err) => (console.error('[mail] deposit later', err.message), false));
     return { ok: true, id: link.id, planned: b.payOn, mailed };
@@ -707,9 +728,10 @@ export async function atelierBooking(env, b, now) {
   // b.request: the quote it answers (« Envoyer un lien de paiement » on the quote), else found by the client
   const link = await db(env, 'link/add', { now, session: session.id, event: hold.id, date, time, minutes: q.minutes, items, total: q.total, due, mode, url: session.url, expires, canal, customer: c, request: b.request, gift: gift?.code, giftAmount: gift?.amount });
   // (b.selfService: the client books from its quote and goes to the payment page at once)
+  const files = b.selfService ? [] : await attach(link.id);
   const mailed = b.selfService
     ? false
-    : await sendPaymentLink(env, { q, c, date, time, start: span.start, end: span.end, due, mode, url: session.url, expires, note, code, codeKind, remise, canal, gift })
+    : await sendPaymentLink(env, { q, c, date, time, start: span.start, end: span.end, due, mode, url: session.url, expires, note, code, codeKind, remise, canal, gift, files })
         .then(() => true)
         .catch((err) => (console.error('[mail] payment link', err.message), false));
   return { ok: true, id: link.id, url: session.url, mailed };
@@ -744,6 +766,129 @@ async function atelierGiftBooking(env, { q, c, date, time, mode, span, blocks, m
   await notify(env, { title: 'Devis réservé (carte cadeau)', body: `${by} — ${longDate(date, time)} · carte cadeau ${euros(g.amount)}`, url: '/atelier/rdv', tag: `rdv-${id}` }, now);
   const site = String(env.SITE_URL || B.siteUrl).replace(/\/$/, '');
   return { ok: true, confirmed: true, session: id, url: `${site}/reservation/confirmee/?session=${id}` };
+}
+
+/** the reference of a transfer, for the client's bank and the workshop's statement: « SC37 1412
+ *  DUPONT » (the day of the appointment, the client's name, no accents) */
+export const transferRef = (date, c) =>
+  `SC37 ${String(date).slice(8, 10)}${String(date).slice(5, 7)} ${String(c.lastName || c.firstName || 'CLIENT')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9 -]/g, '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 18)}`.trim();
+/** the RIB's PDF kept in « Connexions », as an e-mail's attachment (none when not given) */
+async function ribFile(env) {
+  const v = (await db(env, 'setting/get', { key: 'rib-pdf' }).catch(() => ({}))).value;
+  return v?.b64 ? [{ filename: String(v.name || 'RIB-SOLAR-CAR-37.pdf').replace(/[^\w.() -]/g, '_').slice(0, 80) || 'RIB.pdf', content: v.b64 }] : [];
+}
+
+/**
+ * An appointment whose deposit is paid by bank transfer (14 December 2026): written now, its slot
+ * kept in the agenda (« ⏳ Virement attendu — … », yellow), the client's card made, the code counted;
+ * the client e-mailed (the appointment, the deposit, the RIB, the reference, the RIB's PDF, the quote
+ * when asked); the workshop told. The deposit to arrive within `days` (1 to 5, never after the
+ * appointment): then an alert (transferAlerts), nothing cancelled by itself. { ok, id, session, transfer }
+ */
+async function atelierTransferBooking(env, { q, c, date, time, span, blocks, manual, code, codeKind, remise, canal, due, note, rib, days, quiet, attach, request, items }, now) {
+  const id = `virement-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const d = Math.max(1, Math.min(5, Math.round(Number(days) || 5)));
+  const until = Math.max(now + 3600000, Math.min(now + d * DAY, span.start));
+  const ref = transferRef(date, c);
+  const untilText = new Date(until).toLocaleDateString('fr-FR', { timeZone: R.timeZone });
+  const body = { summary: `⏳ Virement attendu — ${titleOf(q, c)}`, description: `${eventText(q, c, { date, time, mode: 'virement', paid: due, code, codeKind, remise, canal })}\n\nVirement attendu avant le ${untilText} (référence ${ref}) : touchez « Virement reçu » sur la fiche du RDV dès qu’il arrive.`, colorId: '5' };
+  const ev = await insertEvent(env, env.CALENDAR_WRITE, {
+    ...body,
+    start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
+    end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
+    extendedProperties: { private: { solarcarHold: '0', session: id, atelier: '1', transfer: '1', ...(manual ? { manualBlocks: '1' } : {}) } },
+  });
+  await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
+  if (code) await useCode(env, code, codeKind, { by: `${c.firstName} ${c.lastName}`, ref: id, where: 'à l’atelier' });
+  const transfer = { amount: round2(due), until, ref, asked: now, days: d };
+  await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode: 'none', paid: 0, customer: c, atelier: true, transfer });
+  const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due: 0, mode: 'none', status: 'confirme', canal, customer: c, request });
+  if (quiet) return { ok: true, id: link.id, session: id, transfer, mailed: false };
+  // the workshop: « Nouveau rendez-vous · acompte attendu par virement »
+  await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode: 'virement', paid: 0, sessionId: id, code, codeKind, remise, canal, clientMail: false, transfer }).catch((err) => console.error('[mail] transfer workshop', err.message));
+  const ribPdf = await ribFile(env);
+  const files = [...ribPdf, ...(await attach(link.id))];
+  const mailed = await sendTransferAsk(env, { q, c, date, time, start: span.start, end: span.end, due: transfer.amount, until, ref, rib, note, code, codeKind, remise, files, ribAttached: ribPdf.length > 0 })
+    .then(() => true)
+    .catch((err) => (console.error('[mail] transfer ask', err.message), false));
+  return { ok: true, id: link.id, session: id, transfer, mailed };
+}
+
+/**
+ * « Virement reçu » (14 December 2026): the deposit noted (by transfer, in the book of receipts), the
+ * appointment confirmed in the agenda (its title, its colour, its text), the client's confirmation
+ * (o.mail) — or only that e-mail made, to be seen (o.dry). o: { amount (EUR, else the one asked),
+ * mail, dry }. Returns { ok, booking, mailed, mail } or { ok: false, error }.
+ */
+export async function atelierTransferReceived(env, session, o, now) {
+  const { booking: bk } = await db(env, 'booking/get', { session });
+  if (!bk) return { ok: false, error: 'Rendez-vous introuvable.' };
+  let t = null;
+  try {
+    t = JSON.parse(bk.transfer || 'null');
+  } catch {}
+  if (!t) return { ok: false, error: 'Ce rendez-vous n’attend pas de virement.' };
+  if (t.received) return { ok: false, error: `Le virement est déjà noté (le ${new Date(t.received).toLocaleDateString('fr-FR', { timeZone: R.timeZone })}).` };
+  if (bk.cancelled) return { ok: false, error: 'Ce rendez-vous est annulé.' };
+  const typed = String(o.amount ?? '').trim();
+  const amount = round2(typed ? Number(typed.replace(/\s|€/g, '').replace(',', '.')) : t.amount);
+  if (!(amount > 0)) return { ok: false, error: 'Indiquez le montant reçu.' };
+  const c = { ...clientOf(bk), lastName: bk.last || '', company: bk.company || '' };
+  const items = itemsOfBooking(bk);
+  const q = { items, total: Number(bk.total) || 0, minutes: Number(bk.minutes) || 0, discount: Number(bk.discount) || 0 };
+  const span = jobSpan(bk.date, bk.time, q.minutes || 60, atelierRules);
+  const start = span?.start || zonedToUtc(bk.date, bk.time, R.timeZone);
+  const end = span?.end || start + (q.minutes || 60) * 60000;
+  const paid = round2((Number(bk.paid) || 0) + amount);
+  const mailOf = (box) => sendBookingMails(box, { q, c, date: bk.date, time: bk.time, start, end, mode: 'tpe', how: 'virement', received: amount, paid, sessionId: session, code: bk.code, codeKind: bk.code_kind, canal: 'atelier', clientMail: true, shop: false });
+  if (o.dry) {
+    const box = Object.assign(Object.create(env), { CAPTURE: [], MAIL_CLIENTS: '1', RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' });
+    await mailOf(box);
+    return { ok: true, mail: box.CAPTURE[0] || null };
+  }
+  const r = await db(env, 'booking/payment', { session, amount, ref: `virement-${now}`, how: 'virement' });
+  if (!r.ok) return r;
+  const done = await db(env, 'booking/transfer', { session, transfer: { ...t, received: now, got: amount } });
+  // the agenda: a confirmed appointment now (its title, its colour, the deposit said received)
+  const ev = bk.event ? await getEvent(env, env.CALENDAR_WRITE, bk.event).catch(() => null) : null;
+  if (ev && ev.status !== 'cancelled') {
+    const summary = String(ev.summary || '').replace(/^(⚠ À vérifier — )?⏳ Virement attendu — /, '$1RDV ');
+    const day = new Date(now).toLocaleDateString('fr-FR', { timeZone: R.timeZone });
+    const description = String(ev.description || '')
+      .replace(/^Acompte attendu par virement : .*$/m, `Acompte reçu par virement le ${day} : ${euros(amount)} — reste à régler : ${euros(Math.max(0, q.total - paid))}`)
+      .replace(/\n*Virement attendu avant le [^\n]*/, '');
+    await patchEvent(env, env.CALENDAR_WRITE, ev.id, { summary, description, colorId: '9' }).catch((err) => console.error('[calendar] transfer', err.message));
+    await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary, colorId: '9' }).catch(() => {});
+    // (services changed or added since: their block written again under the text)
+    if (editsOf(bk).length || items.some((i) => i.added)) await refreshEvent(env, done.booking || bk).catch(() => {});
+  }
+  const mailed = o.mail && bk.email ? await mailOf(env).then((sent) => sent.includes('client')).catch((err) => (console.error('[mail] transfer received', err.message), false)) : false;
+  return { ok: true, booking: done.booking, mailed, amount };
+}
+
+/** every hour: the deposits by transfer not arrived in time, said once to the workshop (a
+ *  notification, an e-mail); nothing cancelled. Returns how many were said. */
+export async function transferAlerts(env, now) {
+  const { transfers } = await db(env, 'transfers/pending').catch(() => ({ transfers: [] }));
+  let said = 0;
+  for (const x of transfers || []) {
+    if (!(x.transfer.until <= now) || x.transfer.alerted) continue;
+    await db(env, 'booking/transfer', { session: x.session, transfer: { ...x.transfer, alerted: now } });
+    const who = [x.first, x.last].filter(Boolean).join(' ') || 'Le client';
+    const when = longDate(x.date, x.time);
+    const url = `/atelier/rdv/r/${encodeURIComponent(x.session)}`;
+    await notify(env, { title: 'Virement pas encore reçu', body: `${who} — ${euros(x.transfer.amount)} (réf. ${x.transfer.ref}) · RDV le ${when}. Relancez-le ou annulez le RDV.`, url, tag: `virement-${x.session}` }, now).catch(() => {});
+    if (env.NOTIFY_TO && env.RESEND_API_KEY)
+      await send(env, { to: env.NOTIFY_TO.split(',').map((x) => x.trim()), subject: `Virement pas reçu — ${who} — RDV le ${when}`, text: `L’acompte de ${who} (${euros(x.transfer.amount)}, référence ${x.transfer.ref}) n’est pas noté comme reçu, et le délai est passé.\n\nLe rendez-vous du ${when} est toujours réservé dans l’agenda : rien n’a été annulé.\n\n— Arrivé : « Virement reçu » sur la fiche du RDV.\n— Pas arrivé : appelez le client (${x.phone || 'pas de téléphone'}), ou annulez le RDV depuis sa fiche.\n\n${String(env.ATELIER_URL || 'https://atelier.solarcar37.fr').replace(/\/$/, '')}${url}` }).catch((err) => console.error('[mail] transfer alert', err.message));
+    said += 1;
+  }
+  return said;
 }
 
 /**
@@ -2188,6 +2333,8 @@ export default {
       // the campaign going on: a few e-mails every 10 minutes in the daytime (content/campaigns.js)
       ctx.waitUntil(campaignTick(env, t).then((r) => (r.sent || r.failed || r.finished || r.error || r.asked) && console.log('[campagne]', JSON.stringify(r))).catch((err) => console.error('[campagne]', err)));
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
+      // the deposits by transfer not arrived in time: said to the workshop (14 December 2026)
+      if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(transferAlerts(env, t).then((n) => n && console.log('[virement] alertes', n)).catch((err) => console.error('[virement] alertes', err)));
       return;
     }
     if (controller.cron === '0 16 * * *') {

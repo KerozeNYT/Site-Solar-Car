@@ -9,6 +9,20 @@
 - **Guides** : dans l'encadré de fin, le nom de la prestation devient un lien « … près de Tours ».
 - Relevé Search Console du 14 décembre, vérification point par point de l'analyse et ce qui n'est pas suivi (marque du film, prix du covering, note en données structurées) : `docs/SEO-SUIVI.md`.
 
+## 14 décembre 2026 — Acompte par virement dans Nouveau RDV, devis Abby joint au choix
+
+- **Nouveau mode de paiement « Acompte par virement »** dans Nouveau RDV, à côté de l'acompte en ligne. Le créneau est **réservé tout de suite** dans l'agenda, en jaune : « ⏳ Virement attendu — … ». La fiche client est créée ou mise à jour comme d'habitude.
+- **E-mail au client** : le RDV, l'acompte (30 % ou au choix), et le cadre « Virement de l'acompte » avec bénéficiaire, IBAN, BIC, banque, **référence à indiquer** (ex. « SC37 1301 MARTIN ») et date limite. Le **PDF du RIB** est joint. Sur téléphone, chaque libellé est au-dessus de sa valeur, et l'IBAN ne se coupe qu'entre ses groupes de 4.
+- **Délai au choix** : 5, 4, 3, 2 ou 1 jour, avec la date affichée dans la liste. S'il est dépassé, l'atelier reçoit **une alerte** (notification + e-mail « Virement pas reçu »). **Rien n'est annulé tout seul.**
+- **« Virement reçu : confirmer le RDV »** sur la fiche du RDV (montant modifiable, « Voir l'e-mail de confirmation » avant) :
+  - l'acompte entre dans le livre des recettes, moyen « virement » ;
+  - le RDV passe confirmé dans l'agenda (titre « RDV … », couleur confirmée, « Acompte reçu par virement le … ») ;
+  - le client reçoit sa confirmation.
+- **Accueil** : la pastille « N virement(s) attendu(s) » (« en retard » si le délai est passé) et la carte « Virements attendus », chaque ligne ouvrant son RDV.
+- **Plus → Connexions → « RIB pour les virements »** : titulaire, IBAN (sa clé de contrôle est vérifiée), BIC, banque, et le PDF du RIB (1 Mo au plus), à voir ou à retirer. Sans RIB, le mode virement le dit et renvoie vers cette carte.
+- **« Joindre le devis à l'e-mail »**, une case présente dans **tous** les modes de Nouveau RDV. Elle est cochée d'office pour le virement, décochée pour les autres modes. Le devis est **fait et numéroté dans Abby**, puis joint en PDF. Sans clé Abby, l'atelier joint son propre PDF. L'aperçu de l'e-mail liste les pièces jointes, sans rien numéroter.
+- L'e-mail d'atelier « Nouveau RDV — … » se termine par « · virement attendu » pour ce mode.
+
 ## 14 décembre 2026 — Nouvel An et promo pare-brise irisé : préparés, rien d'allumé
 
 - **Maquette du Nouvel An** : un look `nouvel-an` qui garde le noir et or (étincelle ✦ devant les petits titres, lumières dorées sous l'en-tête, petits feux d'artifice dorés six secondes à l'arrivée, une fois par visite) et un style de bandeau « Nouvel An ». **Sans dates** : visible seulement en aperçu (`?apercu-theme=nouvel-an&feux=1`). À programmer au 1er janvier après validation : `docs/NOUVEL-AN-2027.md`.

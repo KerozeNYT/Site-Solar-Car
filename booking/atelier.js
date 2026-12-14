@@ -24,7 +24,7 @@
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow, atelierCatalogue, discountLines } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
-import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW, updateKey, editText } from './worker.js';
+import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW, updateKey, editText, transferRef, atelierTransferReceived } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, headlightsCertificatePdf, HEADLIGHT_PLACES, HEADLIGHT_YEARS, warrantyEnd, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, certClient, cardOf, poseDay, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
@@ -39,7 +39,7 @@ import { bookedEvents, listEvents, insertEvent, getEvent, patchEvent, deleteEven
 import { publishPhoto } from './fiche-google.js';
 import { calEvents } from './calendar-cache.js';
 import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount, instantPayout } from './stripe.js';
-import { rich, sendRdvDocuments, send, sendBookingMails, sendPaymentLink, sendDepositLater, sendMeetingConfirmation, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText, sendCheckIn, campaignMail, sendCampaignBatch, niceName } from './mail.js';
+import { rich, sendRdvDocuments, send, sendTransferAsk, ibanText, sendBookingMails, sendPaymentLink, sendDepositLater, sendMeetingConfirmation, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText, sendCheckIn, campaignMail, sendCampaignBatch, niceName } from './mail.js';
 import { campaignRules as CR } from '../content/campaigns.js';
 import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
@@ -641,6 +641,13 @@ export async function atelier(req, env, url, now) {
     if (failed.length && !done) return back('/atelier/connexions#abby', { err: failed[0] });
     return back('/atelier/connexions#abby', { ok: !todo.length ? 'Les descriptions des vitres teintées sont déjà à jour dans Abby.' : `${done} description${done > 1 ? 's' : ''} mise${done > 1 ? 's' : ''} à jour dans Abby.${left > 0 ? ` Il en reste ${left} : touchez à nouveau « Mettre à jour les descriptions ».` : ''}${failed.length ? ` ${failed.length} refusée${failed.length > 1 ? 's' : ''} : ${failed[0]}` : ''}` });
   }
+  // the workshop's RIB, for the deposits by bank transfer (14 December 2026): its details, its PDF
+  if (path === '/atelier/connexions/rib' && req.method === 'POST') return ribPost(req, env, now);
+  if (path === '/atelier/connexions/rib.pdf' && req.method === 'GET') {
+    const v = (await db(env, 'setting/get', { key: 'rib-pdf' })).value;
+    if (!v?.b64) return back('/atelier/connexions#rib', { err: 'Pas de PDF du RIB enregistré.' });
+    return pdfResponse(Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0)), v.name || 'RIB.pdf');
+  }
   if (path === '/atelier/connexions' && req.method === 'POST') {
     const f = await req.formData();
     const name = String(f.get('service') || '');
@@ -754,10 +761,39 @@ export async function atelier(req, env, url, now) {
     const unpriced = b.extra.find((x) => x.price === null);
     // (its prices before it is taken: the quote written with it, when it answers none)
     const price = unpriced ? null : await bookingPrice(env, b, now).catch(() => null);
+    // « Joindre le devis (Abby) » (14 December 2026): the quote written with the appointment, made in
+    // Abby and numbered there, attached to the client's e-mail (asked from atelierBooking, its link known)
+    let auto = null;
+    let joined = null;
+    if (b.joinQuote && !b.quiet && price && !price.error)
+      b.attach = async (linkId) => {
+        auto = await bookingDevis(env, linkId, b, price, now);
+        if (!auto?.requestId) return (joined = { error: 'le devis n’a pas pu être rédigé' });
+        const { quote: qr } = await db(env, 'quote/get', { id: auto.requestId });
+        const d = jsonOf(qr?.devis, null);
+        if (!qr || !d?.lines?.length) return (joined = { error: 'le devis n’a pas pu être rédigé' });
+        const pdf = await quotePdf(await withKeys(env), qr, d, now, { final: true });
+        if (pdf.abby) d.abby = pdf.abby;
+        if (!pdf.ok) {
+          await db(env, 'quote/devis-save', { id: qr.id, devis: d });
+          return (joined = { error: pdf.error });
+        }
+        if (pdf.number) d.number = pdf.number;
+        d.sent = now;
+        await db(env, 'quote/devis-save', { id: qr.id, devis: d });
+        joined = { number: d.number, abby: !!pdf.abby };
+        return { files: [{ filename: `Devis ${d.number} - ${B.name}.pdf`, content: b64(pdf.bytes) }] };
+      };
     const r = unpriced ? { error: `Tapez le prix convenu pour « ${unpriced.label} ».` } : b.depositChosen && !(b.deposit >= 1) && !(b.depositPct > 0) ? { error: 'Tapez l’acompte demandé (en % ou en €), ou choisissez 30 %.' } : await atelierBooking(env, b, now).catch((err) => (console.error('[atelier] booking', err), { error: `Le rendez-vous n’a pas pu être créé : ${err.message}` }));
     if (r.error) return bookingForm(env, url, now, kept, replaced ? `${r.error} (L’ancien lien est déjà annulé : corrigez puis envoyez.)` : r.error);
-    const auto = await bookingDevis(env, r.id, b, price, now);
-    const quoteWord = auto?.created ? ` Devis ${auto.number} rédigé automatiquement (onglet Devis).` : auto?.updated ? ' Son devis est mis à jour.' : '';
+    if (!auto) auto = await bookingDevis(env, r.id, b, price, now);
+    const quoteWord = joined?.number
+      ? ` Devis ${joined.number}${joined.abby ? ' (Abby)' : ''} joint à l’e-mail.`
+      : joined?.error
+        ? ` Le devis n’est pas joint (${joined.error.replace(/\.$/, '')}) : envoyez-le depuis l’onglet Devis.`
+        : auto?.created ? ` Devis ${auto.number} rédigé automatiquement (onglet Devis).` : auto?.updated ? ' Son devis est mis à jour.' : '';
+    // (the deposit by transfer: the appointment's own page, with « Virement reçu »)
+    if (r.transfer) return back(bookingHref(r.session), { ok: `${replaced ? 'Rendez-vous corrigé, l’ancien lien annulé. ' : ''}Créneau réservé dans l’agenda en attendant le virement de ${eur(r.transfer.amount)} (réf. ${r.transfer.ref}).${b.quiet ? ' Rien n’a été envoyé au client : donnez-lui le RIB et la référence.' : r.mailed ? ` RIB envoyé à ${b.customer.email}.` : ' L’e-mail n’est pas parti : envoyez-lui le RIB vous-même.'} Touchez « Virement reçu » dès qu’il arrive.${quoteWord}` });
     if (replaced && !r.planned) return back(`/atelier/rdv/lien/${r.id}`, { ok: `Rendez-vous corrigé : l’ancien lien est annulé${r.confirmed ? ', le rendez-vous est inscrit dans l’agenda' : ''}${b.quiet ? ', rien n’a été envoyé au client.' : r.mailed || r.confirmed ? `, le client a reçu le rendez-vous corrigé${r.confirmed ? '' : ' avec son nouveau lien'}.` : ' ; le nouvel e-mail n’est pas parti : envoyez le lien par SMS ou WhatsApp ci-dessous.'}${quoteWord}` });
     if (r.planned) return back(`/atelier/rdv/lien/${r.id}`, { ok: `${replaced ? 'Rendez-vous corrigé, l’ancien lien annulé. ' : ''}Créneau bloqué dans l’agenda. Le lien d’acompte partira le ${dayLabel(r.planned, { weekday: 'long', day: 'numeric', month: 'long' })} au matin${r.mailed ? ' ; le client a reçu l’e-mail de réservation' : ''}.${quoteWord}` });
     return back(`/atelier/rdv/lien/${r.id}`, { ok: `${r.confirmed ? `Rendez-vous inscrit dans l’agenda${b.quiet ? ' : rien n’a été envoyé au client.' : b.customer.email ? ', confirmation envoyée au client.' : '.'}` : r.mailed ? `Lien de paiement envoyé à ${b.customer.email}. Le créneau est bloqué dans l’agenda.` : 'Lien créé, mais l’e-mail n’est pas parti : envoyez-le par SMS ou WhatsApp ci-dessous.'}${quoteWord}` });
@@ -838,7 +874,7 @@ export async function atelier(req, env, url, now) {
     await db(env, 'rdv/file/delete', { id: Number(rf[2]), session: rf[1] });
     return back(bookingHref(rf[1]), { ok: 'Photo supprimée.' });
   }
-  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|modifier|retirer|maj|cadeau|credit|acompte|acompte-annuler|depot|depot-retirer))?$/);
+  const rm = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})(?:\/(ajout|modifier|retirer|maj|cadeau|credit|acompte|acompte-annuler|depot|depot-retirer|virement))?$/);
   if (rm && req.method === 'GET' && !rm[2]) return bookingPage(env, url, rm[1], now);
   // its quote brought up to date (« Voir le devis à jour »), as it would leave with « Prévenir le client »
   const rq = path.match(/^\/atelier\/rdv\/r\/([A-Za-z0-9_-]{6,120})\/devis\.pdf$/);
@@ -851,6 +887,7 @@ export async function atelier(req, env, url, now) {
     return pdfResponse(q.bytes, q.filename);
   }
   if (rm && req.method === 'POST' && (rm[2] === 'depot' || rm[2] === 'depot-retirer')) return bookingDepotPost(req, env, rm[1], rm[2], now);
+  if (rm && req.method === 'POST' && rm[2] === 'virement') return transferPost(req, env, rm[1], now);
   if (rm && req.method === 'POST' && rm[2]) return bookingChangePost(req, env, rm[1], rm[2], now);
   const lm = path.match(/^\/atelier\/rdv\/lien\/(\d+)(\/annuler|\/canal|\/apercu|\/renvoyer|\/agenda)?$/);
   // its blocks taken out of the agenda by hand: written back (same link, same card set aside)
@@ -2630,7 +2667,7 @@ const FEED = {
 async function home(env, url, now) {
   const today = paris(now).date;
   const from = `${today.slice(0, 8)}01`;
-  const [sum, events, band, visits, list, act, gifts, rv, camp, planned] = await Promise.all([
+  const [sum, events, band, visits, list, act, gifts, rv, camp, planned, vir] = await Promise.all([
     db(env, 'summary', { from, to: today, now }),
     agenda(env, today, addDays(today, 6)),
     db(env, 'banner/get'),
@@ -2645,8 +2682,11 @@ async function home(env, url, now) {
     db(env, 'followups/due', { upto: addDays(today, -7), from: addDays(today, -30) }).catch(() => ({ due: [] })),
     db(env, 'campaigns/summary', { now }).catch(() => ({ campaign: null })),
     db(env, 'mails/planned').catch(() => ({ asks: [], links: [], gifts: [] })),
+    db(env, 'transfers/pending').catch(() => ({ transfers: [] })),
   ]);
   const reviews = rv?.due || [];
+  const transfers = vir?.transfers || [];
+  const lateTransfers = transfers.filter((x) => x.transfer.until <= now).length;
   const month = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
   const qf = sum.quotes;
   const remind = list.quotes.filter((q) => q.remind);
@@ -2663,6 +2703,7 @@ async function home(env, url, now) {
     todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/ecran'],
     gifts.n && ['#e9cd82', `${gifts.n} cadeau${gifts.n > 1 ? 'x' : ''} Premium à remettre`, '/atelier/premium#a-remettre'],
     reviews.length && ['#f5b301', `${reviews.length} suivi${reviews.length > 1 ? 's' : ''} J+7 à envoyer`, '/atelier/suivi'],
+    transfers.length && [lateTransfers ? 'var(--amber)' : '#60a5fa', `${transfers.length} virement${transfers.length > 1 ? 's' : ''} attendu${transfers.length > 1 ? 's' : ''}${lateTransfers ? ` (${lateTransfers} en retard)` : ''}`, '/atelier#virements'],
     // the campaign going on: the day's batch to approve, else where it stands
     camp?.campaign && (camp.toApprove ? ['#e9cd82', `${camp.toApprove} e-mail${camp.toApprove > 1 ? 's' : ''} de campagne à valider`, `/atelier/campagnes/${camp.campaign.id}#lot`] : ['var(--ok)', `${camp.campaign.name} : ${camp.counts.envoye}/${camp.counts.total} envoyés${camp.clicked ? ` · ${camp.clicked} clic${camp.clicked > 1 ? 's' : ''}` : ''}`, `/atelier/campagnes/${camp.campaign.id}#qui`]),
   ].filter(Boolean);
@@ -2767,6 +2808,7 @@ ${ms.sources?.length ? `<p class="ca__src"><span>D’où viennent les RDV</span>
 ${moneyCard}
 ${socialCard}
 ${pipe}
+${transfersCard(transfers, now)}
 ${plannedMails(planned, camp, now)}
 <div class="two">${todoHtml}${feedHtml}</div>
 ${weekHtml}
@@ -2774,6 +2816,19 @@ ${monthHtml}
 <div class="grid"><section class="card"><h2>${ico('tag')} Bandeau du site</h2>${b ? `<div class="band"><span class="theme theme--${esc(b.theme)}">${esc(THEMES[b.theme] || '')}</span> <b>${esc(b.title)}</b><br>${esc(b.text)}</div>` : ''}<p class="dim">${esc(bandNow)}${sum.promoUses.length ? ` Ce mois-ci : ${sum.promoUses.map((p) => `${esc(p.code)} utilisé ${p.n} fois`).join(', ')}.` : ''}</p><a class="btn ghost small" href="/atelier/codes">Bandeaux et codes</a></section>
 <section class="card"><h2>${ico('grid')} Raccourcis</h2><div class="btns"><a class="btn small" href="/atelier/clients/nouveau">${ico('plus')} Ajouter un client</a><a class="btn ghost small" href="/atelier/codes#parrainage">Code de parrainage</a><a class="btn ghost small" href="/atelier/clients.csv">Exporter les clients</a><a class="btn ghost small" href="/atelier/stats">Statistiques</a><a class="btn ghost small" href="/atelier/plus#notifications">${ico('bell')} Notifications</a></div></section></div>`;
   return page('Accueil', '/atelier', body, url, { refresh: true, now });
+}
+
+/** « Virements attendus » on the home page (14 December 2026): the deposits asked by bank transfer,
+ *  not yet noted as received, the soonest due first; each opens its appointment */
+function transfersCard(list, now) {
+  if (!list.length) return '';
+  const row = (x) => {
+    const t = x.transfer;
+    const late = t.until <= now;
+    const who = [x.first, x.last].filter(Boolean).join(' ') || x.email || 'Client';
+    return `<li><a href="${bookingHref(x.session)}#virement"><span class="avatar avatar--s" aria-hidden="true">${esc(initials(x))}</span><span><b>${esc(who)} · ${eur(t.amount)}</b><span class="dim">RDV ${esc(dayLabel(x.date, { weekday: 'short', day: 'numeric', month: 'short' }))} à ${esc(hour(x.time))} · réf. ${esc(t.ref)}</span></span><span class="todo__side">${late ? '<span class="tag tag--warn">en retard</span>' : `<span class="dim">avant le ${esc(dayLabel(paris(t.until).date, { day: 'numeric', month: 'short' }))}</span>`}</span></a></li>`;
+  };
+  return `<section class="card" id="virements"><h2>${ico('clock')} Virements attendus</h2><p class="dim" style="margin:-6px 0 10px">Dès qu’un virement arrive sur le compte, ouvrez le RDV et touchez « Virement reçu » : il passe confirmé et le client est prévenu.</p><ul class="todo">${list.map(row).join('')}</ul></section>`;
 }
 
 /**
@@ -2828,7 +2883,7 @@ ${r.fails ? `<p class="msg ${r.fails >= 10 ? 'msg--err' : 'msg--warn'}">${ico('b
  *  their end); each one tried at once: Abby says which company the key opens, its SIRET compared */
 async function connexionsPage(env, url, now) {
   // (where each key comes from: the worker's own secrets, else the database; then both, tried)
-  const [st, live] = await Promise.all([keysState(env), withKeys(env)]);
+  const [st, live, rib, ribPdf] = await Promise.all([keysState(env), withKeys(env), db(env, 'setting/get', { key: 'rib' }).then((x) => x.value), db(env, 'setting/get', { key: 'rib-pdf' }).then((x) => x.value)]);
   const [me, claude] = await Promise.all([live.ABBY_API_KEY ? abbyMe(live) : null, live.ANTHROPIC_API_KEY ? checkDraftKey(live) : null]);
   const ours = String(B.siret || '').replace(/\s/g, '');
   const where = (k) => (k ? `<p class="dim" style="margin:0 0 10px">Clé enregistrée ${k.from === 'cloudflare' ? 'dans Cloudflare' : 'ici'}, finissant par <b>…${esc(k.end)}</b>${k.at ? `, le ${esc(dateOf(k.at))}` : ''}.</p>` : '');
@@ -2846,9 +2901,65 @@ async function connexionsPage(env, url, now) {
       : `<p class="msg msg--err" role="alert">${esc(claude.error)}</p>`;
   const body = `<a class="crumb" href="/atelier/plus">${ico('back')} Plus d’outils</a><h1><em>Connexions</em></h1><p class="lead">Les clés des services de l’atelier. Collées ici, elles sont gardées dans la base de l’atelier et ne s’affichent plus jamais (seulement leurs 4 derniers caractères).</p>
 <section class="card" id="abby"><h2>${ico('doc')} Abby · devis et factures</h2>${where(st.abby)}${abbyState}${me?.ok ? `<form method="post" action="/atelier/connexions/catalogue" style="margin:0 0 14px"><p class="dim" style="margin:0 0 8px">Catalogue Abby : les articles de vitres teintées et de pare-brise reçoivent la description de l’atelier (« Pose d’un film NANO Céramique… », partie avant, partie arrière).</p><button class="ghost small">${ico('bolt')} Mettre à jour les descriptions</button></form>` : ''}${st.abby?.from === 'cloudflare' ? '' : form('abby', 'Clé API Abby', 'Collez la clé créée dans Abby', st.abby)}</section>
+${ribCard(rib, ribPdf)}
 <section class="card" id="anthropic"><h2>${ico('chat')} Claude · messages des devis</h2>${where(st.anthropic)}${claudeState}${st.anthropic?.from === 'cloudflare' ? '' : form('anthropic', 'Clé API Claude (Anthropic)', 'sk-ant-…', st.anthropic)}</section>
 <p class="hint">Une clé collée ici ne passe que par la connexion sécurisée de l’atelier. Ne l’envoyez jamais par e-mail ni par message.</p>`;
   return page('Connexions', '/atelier/connexions', body, url, { now });
+}
+
+/** an IBAN's check (ISO 13616: the 4 first characters moved to the end, letters as numbers, mod 97 = 1) */
+export const ibanOk = (iban) => {
+  const v = String(iban || '').replace(/\s+/g, '').toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(v)) return false;
+  const digits = (v.slice(4) + v.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let rest = 0;
+  for (const d of digits) rest = (rest * 10 + Number(d)) % 97;
+  return rest === 1;
+};
+/** « RIB pour les virements » (14 December 2026): the details sent to a client asked a deposit by
+ *  bank transfer, and the RIB's PDF joined to that e-mail */
+function ribCard(rib, pdf) {
+  const v = rib || {};
+  const now = rib?.iban
+    ? `<p class="msg msg--ok" role="status">${ico('check')}RIB enregistré : <b>${esc(v.holder)}</b>, IBAN <b>${esc(ibanText(v.iban))}</b>${v.bic ? `, BIC ${esc(v.bic)}` : ''}${v.bank ? ` (${esc(v.bank)})` : ''}.</p>`
+    : '<p class="msg">Pas encore de RIB : remplissez-le ici pour proposer l’acompte par virement dans Nouveau RDV.</p>';
+  const pdfNow = pdf?.b64
+    ? `<p class="dim" style="margin:0 0 10px">${ico('file')} PDF joint aux e-mails : <a href="/atelier/connexions/rib.pdf" target="_blank" rel="noopener">${esc(pdf.name || 'RIB.pdf')}</a> (${Math.max(1, Math.round((pdf.size || 0) / 1024))} Ko).</p>`
+    : '<p class="dim" style="margin:0 0 10px">Pas de PDF : ajoutez celui de votre banque (téléchargé depuis votre espace bancaire), il part en pièce jointe.</p>';
+  return `<section class="card" id="rib"><h2>${ico('euro')} RIB pour les virements</h2>${now}${pdfNow}
+<form method="post" action="/atelier/connexions/rib" enctype="multipart/form-data" class="keyform">
+<div class="row"><div><label for="rib-holder">Titulaire du compte</label><input id="rib-holder" name="titulaire" value="${esc(v.holder || B.legalName || B.name)}" required></div><div><label for="rib-bank">Banque</label><input id="rib-bank" name="banque" value="${esc(v.bank || '')}" placeholder="ex. Crédit Agricole"></div></div>
+<div class="row"><div><label for="rib-iban">IBAN</label><input id="rib-iban" name="iban" value="${esc(v.iban ? ibanText(v.iban) : '')}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-noemoji placeholder="FR76 …" required></div><div><label for="rib-bic">BIC</label><input id="rib-bic" name="bic" value="${esc(v.bic || '')}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-noemoji placeholder="ex. AGRIFRPP847"></div></div>
+<label for="rib-pdf">${pdf?.b64 ? 'Remplacer le PDF du RIB' : 'PDF du RIB'} (1 Mo au plus)</label><input id="rib-pdf" name="pdf" type="file" accept="application/pdf,.pdf">
+<div class="btns"><button>${ico('check')} Enregistrer le RIB</button></div></form>
+${pdf?.b64 ? `<form method="post" action="/atelier/connexions/rib" class="inline"><input type="hidden" name="retirer_pdf" value="1"><button class="ghost small" data-confirm="Retirer le PDF du RIB ? Les e-mails partiront sans pièce jointe RIB.">Retirer le PDF</button></form>` : ''}
+<p class="hint">L’IBAN est vérifié (clé de contrôle) avant d’être enregistré. Il s’affiche dans l’e-mail du client avec la référence à indiquer sur le virement.</p></section>`;
+}
+async function ribPost(req, env, now) {
+  const f = await req.formData();
+  const g = (k) => String(f.get(k) ?? '').trim();
+  const to = '/atelier/connexions#rib';
+  if (f.get('retirer_pdf')) {
+    await db(env, 'setting/set', { key: 'rib-pdf', value: null });
+    return back(to, { ok: 'PDF du RIB retiré.' });
+  }
+  const iban = g('iban').replace(/\s+/g, '').toUpperCase();
+  const bic = g('bic').replace(/\s+/g, '').toUpperCase();
+  if (!g('titulaire')) return back(to, { err: 'Indiquez le titulaire du compte.' });
+  if (!ibanOk(iban)) return back(to, { err: 'Cet IBAN n’est pas valable (sa clé de contrôle ne correspond pas) : vérifiez-le sur votre RIB.' });
+  if (bic && !/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic)) return back(to, { err: 'Ce BIC n’est pas valable : 8 ou 11 caractères, ex. AGRIFRPP847.' });
+  const file = f.get('pdf');
+  let pdfSaved = false;
+  if (file && typeof file === 'object' && file.size > 0) {
+    if (file.size > 1024 * 1024) return back(to, { err: 'Le PDF fait plus de 1 Mo : prenez celui de votre espace bancaire (souvent moins de 100 Ko).' });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') return back(to, { err: 'Ce fichier n’est pas un PDF.' });
+    const name = String(file.name || 'RIB.pdf').replace(/[^\w.() -]/g, '_').slice(0, 80) || 'RIB.pdf';
+    await db(env, 'setting/set', { key: 'rib-pdf', value: { name: /\.pdf$/i.test(name) ? name : `${name}.pdf`, b64: b64(bytes), size: file.size, at: now } });
+    pdfSaved = true;
+  }
+  await db(env, 'setting/set', { key: 'rib', value: { holder: g('titulaire').slice(0, 120), iban, bic, bank: g('banque').slice(0, 80), at: now } });
+  return back(to, { ok: `RIB enregistré${pdfSaved ? ' avec son PDF' : ''} : l’acompte par virement est prêt dans Nouveau RDV.` });
 }
 
 async function morePage(env, url, now) {
@@ -2876,7 +2987,7 @@ ${group('Visibilité', [
 ])}
 ${group('Outils', [
   tile('/atelier/agenda', 'cal', 'Agenda', 'La semaine et le mois en couleurs'),
-  tile('/atelier/connexions', 'gear', 'Connexions', 'Abby (devis et factures), Claude (messages des devis)'),
+  tile('/atelier/connexions', 'gear', 'Connexions', 'Abby (devis et factures), RIB des virements, Claude (messages des devis)'),
   tile('/atelier/securite', 'bolt', 'Sécurité', 'Appareils connectés, tentatives de connexion, alertes'),
   tile('/atelier/ecran', 'screen', 'Tableau de bord', 'La journée d’un coup d’œil, sur l’écran du bureau'),
   tile('/atelier/clients.csv', 'download', 'Exporter les clients', 'Un fichier pour Excel'),
@@ -2967,6 +3078,7 @@ ${mem ? giftsDue(mem, `/atelier/rdv/r/${encodeURIComponent(b.session)}`) : ''}
 ${coming ? `<div class="giftdue" style="--c:${esc(tierById(coming.id).color)}"><div><b>${ico('gift')} Cadeau à prévoir pour ce RDV · ${lvl(coming.id)}</b><small>${esc(coming.gift)} · sa ${ordinal(coming.visits)} prestation en tant que membre : le niveau s’ouvre le jour du RDV.</small></div></div>` : ''}
 ${b.member && b.counted < 0 ? '<p class="dim">Ce RDV n’a pas compté pour les niveaux Premium (retiré de l’agenda avant son jour, ou sous le montant minimum).</p>' : ''}
 ${tools}
+${transferCard(b, now)}
 <div class="grid"><section class="card"><h2>${ico('cal')} ${esc(when)}</h2>
 <ul class="recap recap--edit" data-presets="${esc(presets)}">${lines}</ul>
 ${b.cancelled ? '' : `<p class="hint" style="margin:6px 0 0">${ico('edit')} Touchez une prestation pour la modifier (libellé, prix, durée) ou la retirer.</p>`}
@@ -2991,7 +3103,7 @@ ${sent?.ok ? `<p class="msg msg--link" style="margin-top:14px">${ico('briefcase'
 <p class="hint">Rien ne part au client : ajoutez tout ce qui a été convenu, puis « Prévenir le client » ci-dessous.</p></form></div>
 ${b.cancelled ? '' : depotCard(b, now)}
 ${notifyCard(b, items, due, abbyOn)}
-${depositCard(b, due, plans, now)}`;
+${transferWaiting(b) ? '' : depositCard(b, due, plans, now)}`;
   return page(`RDV ${who}`, '/atelier/rdv', body, url, { now });
 }
 
@@ -3184,6 +3296,43 @@ function paidRows(b, items) {
   return out.join('');
 }
 
+/** the deposit by transfer of an appointment, still awaited (14 December 2026) */
+const transferWaiting = (b) => {
+  const t = jsonOf(b.transfer, null);
+  return t && !t.received && !b.cancelled ? t : null;
+};
+const longStamp = (ms) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms));
+/** « Virement attendu » on the appointment's page: what is awaited, by when; « Virement reçu » (the
+ *  deposit noted, the appointment confirmed, the client told), its e-mail seen first */
+function transferCard(b, now) {
+  const t = jsonOf(b.transfer, null);
+  if (!t || b.cancelled) return '';
+  if (t.received) return `<p class="dim" style="margin:0 0 14px">${ico('check')} Acompte reçu par virement le ${esc(dateOf(t.received))} : ${eur(t.got || t.amount)} (réf. ${esc(t.ref)}).</p>`;
+  const late = t.until <= now;
+  return `<form class="card transfer${late ? ' transfer--late' : ''}" method="post" action="${bookingHref(b.session)}/virement" id="virement"><h2>${ico('clock')} Virement attendu</h2>
+<p class="${late ? 'msg msg--warn' : 'dim'}" style="margin:${late ? '0 0 12px' : '-6px 0 12px'}">${late ? `Pas encore noté comme reçu, et le délai est passé (${esc(longStamp(t.until))}). Vérifiez votre compte ; sinon appelez le client${b.phone ? ` (<a href="tel:${esc(tel(b.phone))}">${esc(b.phone)}</a>)` : ''}, ou annulez le RDV. Le créneau reste réservé.` : `Le créneau est réservé : le client a jusqu’au ${esc(longStamp(t.until))} pour faire le virement.`}</p>
+<ul class="recap"><li><span>Acompte attendu</span><b>${eur(t.amount)}</b></li><li><span>Référence du virement</span><b>${esc(t.ref)}</b></li><li><span>RIB envoyé le</span><b>${esc(dateOf(t.asked))}</b></li></ul>
+<div class="row" style="margin-top:12px"><div><label for="v-montant">Montant reçu (€)</label><input id="v-montant" name="montant" inputmode="decimal" value="${esc(String(t.amount).replace('.', ','))}"></div><div></div></div>
+<div class="checks"><label><input type="checkbox" name="prevenir" value="1"${b.email ? ' checked' : ' disabled'}> ${b.email ? `Envoyer la confirmation au client (${esc(b.email)})` : 'Ce client n’a pas d’e-mail : prévenez-le par téléphone'}</label></div>
+<div class="btns"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail de confirmation</button><button name="envoi" value="recu" data-confirm="${esc(`Noter le virement reçu et confirmer le RDV de ${[b.first, b.last].filter(Boolean).join(' ') || 'ce client'} ?`)}">${ico('check')} Virement reçu : confirmer le RDV</button></div>
+<p class="hint">Le virement entre dans le livre des recettes (moyen : virement), le RDV passe confirmé dans l’agenda.</p></form>`;
+}
+async function transferPost(req, env, session, now) {
+  const f = await req.formData();
+  const g = (k) => String(f.get(k) ?? '').trim();
+  const href = bookingHref(session);
+  if (g('envoi') === 'voir') {
+    const r = await atelierTransferReceived(env, session, { amount: g('montant'), dry: true }, now);
+    const m = r.mail;
+    if (!r.ok || !m) return back(`${href}#virement`, { err: r.error || 'L’aperçu n’a pas pu être fait.' });
+    return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc((m.to || []).join(', '))}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(m.subject || '')}</b></p></div>${m.html || ''}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  const r = await atelierTransferReceived(env, session, { amount: g('montant'), mail: !!f.get('prevenir') }, now).catch((err) => (console.error('[atelier] virement', err.message), { ok: false, error: 'Le virement n’a pas pu être noté : réessayez.' }));
+  if (!r.ok) return back(`${href}#virement`, { err: r.error });
+  const left = Math.max(0, Math.round(((r.booking?.total || 0) - (r.booking?.paid || 0)) * 100) / 100);
+  return back(href, { ok: `Virement de ${eur(r.amount)} noté : le RDV est confirmé dans l’agenda${r.mailed ? ', confirmation envoyée au client' : ''}. Reste à régler à l’atelier : ${eur(left)}.` });
+}
+
 /** « Prévenir le client » (27 November 2026): only when the appointment changed since the client was
  *  last told (services added or taken off, the total); the e-mail seen before it leaves */
 function notifyCard(b, items, due, abbyOn = false) {
@@ -3317,6 +3466,10 @@ function bookingOf(f) {
     force: !!f.get('force'),
     // (« Acompte programmé »: a deposit online, its link sent on the day agreed)
     mode: g('mode') === 'plustard' ? 'deposit' : g('mode') || 'deposit',
+    // « Acompte par virement »: the days the client has to send it (5 at most, 14 December 2026)
+    transferDays: Math.max(1, Math.min(5, Number(g('virement_jours')) || 5)),
+    // « Joindre le devis (Abby) » to the client's e-mail
+    joinQuote: f.get('joindre_devis') === '1',
     // how it was taken: a call, an e-mail, a visit (no default: the workshop says it each time)
     canal: Object.hasOwn(CANALS, g('canal')) ? g('canal') : '',
     // a deposit received at the workshop before the appointment: its amount (empty: the 30 %), how
@@ -3325,9 +3478,9 @@ function bookingOf(f) {
     // « Blocs au choix »: a big job spread by the workshop itself
     ...(g('creneau') === 'blocs' ? manualBlocks(f) : {}),
     // the deposit asked online: 30 %, or the amount chosen
-    deposit: ['deposit', 'plustard', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') === 'amount' ? Number(g('acompte').replace(/\s|€/g, '').replace(',', '.')) || 0 : 0,
-    depositPct: ['deposit', 'plustard', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') !== 'amount' ? Math.min(100, Number(g('acompte').replace(/\s|%/g, '').replace(',', '.')) || 0) : 0,
-    depositChosen: g('acompte_choix') === 'montant' && ['deposit', 'plustard', ''].includes(g('mode')),
+    deposit: ['deposit', 'plustard', 'virement', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') === 'amount' ? Number(g('acompte').replace(/\s|€/g, '').replace(',', '.')) || 0 : 0,
+    depositPct: ['deposit', 'plustard', 'virement', ''].includes(g('mode')) && g('acompte_choix') === 'montant' && g('acompte_unite') !== 'amount' ? Math.min(100, Number(g('acompte').replace(/\s|%/g, '').replace(',', '.')) || 0) : 0,
+    depositChosen: g('acompte_choix') === 'montant' && ['deposit', 'plustard', 'virement', ''].includes(g('mode')),
     code: g('code'),
     // a gift card (the quote's, or given by the client): spent with this appointment (30 November 2026)
     gift: g('carte'),
@@ -3367,15 +3520,23 @@ async function bookingPreview(env, b, now) {
   const start = span?.start || zonedToUtc(b.date, b.time, R.timeZone);
   const end = span?.end || start + p.minutes * 60000;
   const box = { ...env, CAPTURE: [], MAIL_CLIENTS: '1', RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' };
-  const base = { q, c, date: b.date, time: b.time, start, end, note: b.note, code: b.code, remise: p.remise || 0, canal: b.canal };
+  const quoteFiles = b.joinQuote ? [{ filename: 'Devis (numéroté à l’envoi) - SOLAR CAR 37.pdf', content: '' }] : [];
+  const base = { q, c, date: b.date, time: b.time, start, end, note: b.note, code: b.code, remise: p.remise || 0, canal: b.canal, files: quoteFiles };
   const hours = Math.max(1, Math.min(24, Math.round(Number(b.hours) || 24)));
   const gift = p.gift?.amount > 0 ? p.gift : null;
-  if ((b.mode === 'deposit' || b.mode === 'full') && b.payOn) await sendDepositLater(box, { ...base, due: p.due, mode: b.mode, payOn: /^\d{4}-\d{2}-\d{2}$/.test(b.payOn) ? b.payOn : addDays(paris(now).date, 1), gift });
+  // (the files said above the e-mail: the quote is made in Abby only when it leaves)
+  const ribPdf = b.mode === 'virement' ? !!(await db(env, 'setting/get', { key: 'rib-pdf' }).catch(() => ({}))).value?.b64 : false;
+  const joins = [ribPdf && 'votre RIB (PDF)', b.joinQuote && `le devis (${(await withKeys(env)).ABBY_API_KEY ? 'fait dans Abby, ' : ''}numéroté à l’envoi)`].filter(Boolean);
+  if (b.mode === 'virement') {
+    const rib = (await db(env, 'setting/get', { key: 'rib' }).catch(() => ({}))).value || { holder: B.name, iban: 'FR76 •••• (à ajouter dans Connexions)' };
+    const until = Math.min(now + Math.max(1, Math.min(5, Number(b.transferDays) || 5)) * 86400000, start);
+    await sendTransferAsk(box, { ...base, due: p.due, until, ref: transferRef(b.date, c), rib, ribAttached: ribPdf });
+  } else if ((b.mode === 'deposit' || b.mode === 'full') && b.payOn) await sendDepositLater(box, { ...base, due: p.due, mode: b.mode, payOn: /^\d{4}-\d{2}-\d{2}$/.test(b.payOn) ? b.payOn : addDays(paris(now).date, 1), gift });
   else if ((b.mode === 'deposit' || b.mode === 'full') && p.due >= 0.5) await sendPaymentLink(box, { ...base, due: p.due, mode: b.mode, url: '#apercu', expires: now + hours * 3600000, gift });
   else await sendBookingMails(box, { ...base, mode: b.mode === 'tpe' && p.due > 0 ? 'tpe' : 'none', paid: Math.round(((b.mode === 'tpe' ? p.due : 0) + (gift?.amount || 0)) * 100) / 100, sessionId: 'apercu', clientMail: true, gift });
   const mail = box.CAPTURE.find((m) => [m.to].flat()[0] === c.email) || box.CAPTURE[0];
   if (!mail) return page('<p style="padding:24px">Aucun e-mail pour ce rendez-vous.</p>');
-  return page(`<div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Objet : <b style="color:#111">${esc(mail.subject)}</b></p></div>${String(mail.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}`);
+  return page(`<div style="max-width:640px;margin:16px auto;padding:0 8px"><p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Objet : <b style="color:#111">${esc(mail.subject)}</b></p>${joins.length ? `<p style="font:13px Arial,sans-serif;color:#6b675f;margin:0 0 8px">Pièces jointes : ${esc(joins.join(', '))}.</p>` : ''}</div>${String(mail.html).replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}`);
 }
 
 async function bookingPrice(env, b, now) {
@@ -3481,6 +3642,8 @@ function draftNote(b, p) {
     ? `Votre créneau est bien réservé. Comme convenu, le lien de l’acompte (${eur(p.due)}) vous sera envoyé par e-mail le ${later} : il sera à régler sous 24 h pour confirmer le rendez-vous ; le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.`
     : card && (b.mode === 'deposit' || b.mode === 'full') && !(p.due > 0)
       ? `Votre carte cadeau règle ${b.mode === 'full' ? 'le tout' : 'l’acompte'} : votre rendez-vous est confirmé.${left > 0 ? ` Le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.` : ''}`
+    : b.mode === 'virement'
+      ? `Pour confirmer ce rendez-vous, il vous suffit de régler l’acompte de ${eur(p.due)} par virement (les coordonnées sont ci-dessous, avec la référence à indiquer) : je vous confirme le rendez-vous dès réception. Le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.`
     : b.mode === 'none'
       ? card ? (left > 0 ? `Le reste, ${eur(left)}, se règle à l’atelier le jour du rendez-vous.` : 'Votre carte cadeau règle tout : rien à payer à l’atelier.') : 'Le règlement se fait à l’atelier, le jour du rendez-vous.'
       : b.mode === 'tpe'
@@ -3508,7 +3671,7 @@ ${p.codeNote ? `<p class="dim" style="margin:8px 0 0">${esc(p.codeNote)}</p>` : 
 <div class="recap__tot"><span>Total · ${esc(p.duration)}</span><b>${eur(p.total)}</b></div>${
     p.gift?.amount > 0 ? `<div class="recap__due"><span>Carte cadeau <span class="code">${esc(p.gift.code)}</span></span><b>−${eur(p.gift.amount)}</b></div><div class="recap__tot"><span>Reste à payer</span><b>${eur(r2m(p.total - p.gift.amount))}</b></div>` : p.giftNote ? `<p class="msg msg--err" style="margin:8px 0">${esc(p.giftNote)}</p>` : ''
   }
-<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? (b.tpeHow && b.tpeHow !== 'tpe' ? `Acompte déjà reçu (${PAID_HOW[b.tpeHow] || ''})` : 'Acompte réglé au TPE') : `${b.payOn ? 'Acompte programmé' : 'Acompte en ligne'} (${b.depositPct > 0 ? `${String(b.depositPct).replace('.', ',')} %` : p.chosen ? 'montant choisi' : `${Math.round(R.depositRate * 100)} %`})`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>${p.gift?.amount > 0 ? `<div class="recap__due"><span>À régler à l’atelier</span><b>${eur(p.left)}</b></div>` : ''}`;
+<div class="recap__due"><span>${mode === 'none' ? 'Réglé sur place' : mode === 'virement' ? 'Acompte par virement' : mode === 'full' ? 'À payer en ligne' : mode === 'tpe' ? (b.tpeHow && b.tpeHow !== 'tpe' ? `Acompte déjà reçu (${PAID_HOW[b.tpeHow] || ''})` : 'Acompte réglé au TPE') : `${b.payOn ? 'Acompte programmé' : 'Acompte en ligne'} (${b.depositPct > 0 ? `${String(b.depositPct).replace('.', ',')} %` : p.chosen ? 'montant choisi' : `${Math.round(R.depositRate * 100)} %`})`}</span><b>${mode === 'none' ? '—' : eur(p.due)}</b></div>${p.gift?.amount > 0 ? `<div class="recap__due"><span>À régler à l’atelier</span><b>${eur(p.left)}</b></div>` : ''}`;
 }
 const r2m = (n) => Math.round(n * 100) / 100;
 /** the client's active gift cards under « Carte cadeau » (9 December 2026): one touch fills it in */
@@ -3525,6 +3688,8 @@ const codeChips = (promos, cur = '') =>
 
 async function bookingForm(env, url, now, values = null, error = '') {
   const f = values || new URLSearchParams();
+  // (« Acompte par virement »: the RIB to give; « Joindre le devis »: made in Abby when it is connected)
+  const [rib, abbyOn] = await Promise.all([db(env, 'setting/get', { key: 'rib' }).then((r) => r.value).catch(() => null), withKeys(env).then((k) => !!k.ABBY_API_KEY).catch(() => false)]);
   const v = (k, d = '') => esc(f.get(k) ?? d);
   // from a client's card: the client filled in
   if (!values && url.searchParams.get('pro')) {
@@ -3693,15 +3858,17 @@ ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Aj
 })()}</div><div class="btns" style="margin:10px 0 6px"><button type="button" class="ghost small" data-bloc-add>${ico('plus')} Ajouter un bloc</button><button type="button" class="ghost small" data-bloc-day>${ico('cal')} Ajouter une journée (8 h – 12 h, 13 h – 17 h)</button></div><p class="blocs__sum" data-bloc-sum role="status" aria-live="polite"></p><div class="checks"><label><input type="checkbox" name="force" value="1"> Garder ces blocs même s’ils chevauchent l’agenda</label></div></div></section>
 
 <section class="card"><h2>${ico('card')} Paiement</h2>
-<div class="seg seg--5" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte en ligne', 'lien de paiement, tout de suite'], ['plustard', 'Acompte programmé', 'lien envoyé à une date convenue'], ['full', 'Totalité', 'lien de paiement par e-mail'], ['tpe', 'Acompte déjà reçu', 'CB, virement, espèces, chèque'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
+<div class="seg seg--pay" role="radiogroup" aria-label="Paiement">${[['deposit', 'Acompte en ligne', 'lien de paiement, tout de suite'], ['virement', 'Acompte par virement', 'RIB par e-mail, confirmé à réception'], ['plustard', 'Acompte programmé', 'lien envoyé à une date convenue'], ['full', 'Totalité', 'lien de paiement par e-mail'], ['tpe', 'Acompte déjà reçu', 'CB, virement, espèces, chèque'], ['none', 'Sur place', 'rien avant le RDV']].map(([id, label, hint]) => `<label><input type="radio" name="mode" value="${id}"${(f.get('mode') || 'deposit') === id ? ' checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>`).join('')}</div>
 <div class="depbox"><p class="seg__q">Montant de l’acompte</p><div class="seg seg--2" role="radiogroup" aria-label="Montant de l’acompte">${[['pct', `${Math.round(R.depositRate * 100)} % du total`, price?.deposit ? `soit ${eur(price.deposit)}` : 'calculé tout seul'], ['montant', 'Au choix', 'en % ou en €']].map(([id, label, hint]) => `<label><input type="radio" name="acompte_choix" value="${id}"${(f.get('acompte_choix') || 'pct') === id ? ' checked' : ''}><span><b>${esc(label)}</b><small${id === 'pct' ? ' data-dep30' : ''}>${esc(hint)}</small></span></label>`).join('')}</div>
 <div class="depbox__amount"><label for="r-acompte">Acompte demandé</label><div class="remise"><input id="r-acompte" name="acompte" inputmode="decimal" value="${v('acompte')}" placeholder="ex. 50"><select name="acompte_unite" aria-label="Acompte en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('acompte_unite') || 'percent')}</select></div></div>
-<div class="laterbox"><label for="r-lien">Le lien d’acompte part le (au matin)</label><input id="r-lien" name="lien_le" type="date" min="${addDays(today, 1)}" value="${v('lien_le')}"><p class="hint" style="margin:4px 0 0">Le créneau est bloqué dès maintenant ; le client reçoit un e-mail de réservation, puis le lien ce jour-là, à régler sous 24 h (sinon le RDV est retiré et vous êtes prévenu).</p></div></div>
+<div class="laterbox"><label for="r-lien">Le lien d’acompte part le (au matin)</label><input id="r-lien" name="lien_le" type="date" min="${addDays(today, 1)}" value="${v('lien_le')}"><p class="hint" style="margin:4px 0 0">Le créneau est bloqué dès maintenant ; le client reçoit un e-mail de réservation, puis le lien ce jour-là, à régler sous 24 h (sinon le RDV est retiré et vous êtes prévenu).</p></div>
+<div class="virbox">${rib?.iban ? '' : '<p class="msg msg--warn" style="margin:0 0 10px">Votre RIB n’est pas encore dans l’appli : ajoutez-le dans <a href="/atelier/connexions#rib">Plus → Connexions</a> (titulaire, IBAN, BIC et le PDF), il part dans l’e-mail du client.</p>'}<label for="r-vjours">Virement à recevoir sous</label><select id="r-vjours" name="virement_jours">${opt([5, 4, 3, 2, 1].map((n) => [String(n), `${n} jour${n > 1 ? 's' : ''} (jusqu’au ${dayLabel(addDays(today, n), { weekday: 'short', day: 'numeric', month: 'short' })})`]), f.get('virement_jours') || '5')}</select><p class="hint" style="margin:4px 0 0">Le créneau est réservé tout de suite (« ⏳ Virement attendu » dans l’agenda). Le client reçoit le RDV, l’acompte, votre RIB (et son PDF) avec une référence à indiquer. Dès que le virement arrive : « Virement reçu » sur la fiche du RDV, il reçoit sa confirmation. Pas reçu à temps : une alerte sur l’accueil, rien n’est annulé tout seul.</p></div></div>
 <div class="row"><div><label for="r-carte">Carte cadeau</label><input id="r-carte" name="carte" value="${v('carte')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif : CADEAU-XXXX-XXXX ou bon d’achat"><div class="cardchips" data-cardchips>${cardChips(clientCards, f.get('carte') || '')}</div></div><div><p class="hint" style="margin:24px 0 0">Débitée avec ce RDV : quand le client paie son lien (elle règle l’acompte d’abord), ou tout de suite si rien ne se paie en ligne. Une seule carte ; elle se cumule avec un code promo.</p></div></div>
 <div class="row"><div><label for="r-code">Code promo ou parrainage</label><input id="r-code" name="code" value="${v('code')}" autocomplete="off" style="text-transform:uppercase" placeholder="facultatif"><div class="cardchips" data-codechips>${codeChips(livePromos, f.get('code') || '')}</div></div>
 <div><label for="r-remise">Remise (cas exceptionnel)</label><div class="remise"><input id="r-remise" name="remise" inputmode="decimal" value="${v('remise')}" placeholder="facultatif"><select name="remise_type" aria-label="Remise en % ou en €">${opt([['percent', '%'], ['amount', '€']], f.get('remise_type') || 'percent')}</select></div></div></div>
 <div class="checks" style="margin:-4px 0 12px"><input type="hidden" name="premium" value="0"><label><input type="checkbox" name="premium" value="1"${values && values.has('premium') && !values.getAll('premium').includes('1') ? '' : ' checked'}> Appliquer la carte Premium si le client est membre</label></div><p class="hint" style="margin:-8px 0 14px">Décochez pour ce RDV quand vous lui faites une autre remise : sa remise membre ne s’ajoute pas.</p>
 <div class="row"><div class="linkbox"><label for="r-duree">Lien valable</label><select id="r-duree" name="duree">${opt([['2', '2 heures'], ['6', '6 heures'], ['24', '24 heures (le maximum de Stripe)']], f.get('duree') || '24')}</select></div><div class="tpebox"><div class="row"><div><label for="r-tpe">Montant déjà reçu (€)</label><input id="r-tpe" name="tpe" inputmode="decimal" value="${v('tpe')}" placeholder="${price?.deposit ? `vide : 30 %, soit ${eur(price.deposit)}` : 'vide : 30 % du total'}"></div><div><label for="r-tpe_moyen">Reçu par</label><select id="r-tpe_moyen" name="tpe_moyen">${opt(Object.entries(PAID_HOW).map(([k, x]) => [k, x.charAt(0).toUpperCase() + x.slice(1)]), f.get('tpe_moyen') || 'tpe')}</select></div></div><p class="hint" style="margin:-4px 0 0">Plusieurs acomptes (ex. 1 950 € + 774 €) : tapez le total ; il entre dans le livre des recettes avec ce moyen.</p></div></div>
+<div class="checks" style="margin:2px 0 12px"><input type="hidden" name="joindre_devis" value="0"><label><input type="checkbox" name="joindre_devis" value="1" data-joinquote${(values && values.has('joindre_devis') ? values.getAll('joindre_devis').includes('1') : (f.get('mode') || 'deposit') === 'virement') ? ' checked' : ''}> Joindre le devis à l’e-mail (${abbyOn ? 'fait et numéroté dans Abby' : 'PDF de l’atelier : Abby n’est pas branché'})</label></div>
 <div class="notehead"><label for="r-note">Mot pour le client (en tête de l’e-mail)</label><button type="button" class="ghost small" id="note-auto">↺ Message automatique</button></div><textarea id="r-note" name="note" style="min-height:190px"${f.get('note') ? '' : ' data-auto'} placeholder="Rempli tout seul d’après le rendez-vous : modifiez-le à votre guise.">${v('note')}</textarea></section>
 </div>
 <div class="rdvbar"><span><small>Total</small><b data-bartotal>${price?.total ? eur(price.total) : '—'}</b></span><button type="submit" data-confirm="${esc(SEND_ASK)}">${ico('send')} Enregistrer et envoyer</button></div>
@@ -3710,7 +3877,7 @@ ${extras}<button type="button" class="ghost small" data-addrow>${ico('plus')} Aj
 <button name="envoi" value="non" class="ghost" style="width:100%;margin-top:8px">${ico('check')} Enregistrer sans envoyer</button>
 <button formaction="/atelier/rdv/apercu" formtarget="_blank" class="ghost" style="width:100%;margin-top:8px">${ico('mail')} Aperçu de l’e-mail au client</button>
 <p class="hint" style="margin:6px 0 0">« Sans envoyer » : le RDV est noté dans l’agenda, le client ne reçoit rien (pas de lien de paiement : l’acompte se règle à l’atelier).</p>
-<p class="hint">Acompte ou totalité : l’e-mail part avec le lien de paiement, le créneau est bloqué dans l’agenda pendant la durée du lien. Acompte au TPE ou sur place : le RDV est inscrit tout de suite dans l’agenda et le client reçoit sa confirmation.</p></section></aside>
+<p class="hint">Acompte ou totalité : l’e-mail part avec le lien de paiement, le créneau est bloqué dans l’agenda pendant la durée du lien. Acompte par virement : le créneau est réservé, le client reçoit votre RIB, vous confirmez à réception. Acompte au TPE ou sur place : le RDV est inscrit tout de suite dans l’agenda et le client reçoit sa confirmation.</p></section></aside>
 </form>`;
   return page('Nouveau RDV', '/atelier/rdv', body, url, { now });
 }
