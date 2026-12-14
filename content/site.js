@@ -346,11 +346,13 @@ export const services = [
     name: 'Vitres teintées',
     short: 'Films solaires posés sur mesure : intimité, confort thermique et protection UV, avec un conseil clair sur la réglementation.',
     seo: {
-      // « vitres teintées voiture » (12 100 searches a month): this page; « vitres teintées Tours »: the Tours page
-      // (/vitres-teintees-tours/), so that the two pages do not compete for the same words (14 December 2026)
-      title: `Vitres teintées voiture dès ${P.tintFrom}, pose à Vouvray | SOLAR CAR 37`,
+      // « vitres teintées Tours »: this page alone since 14 December 2026. The Tours page
+      // (/vitres-teintees-tours/) is merged into it (301, content/redirects.js): Search Console
+      // showed the two pages and the home page sharing the same searches, none of them ranking.
+      // « Tours » first, the workshop's real place right after it.
+      title: `Vitres teintées Tours dès ${P.tintFrom}, pose à Vouvray | SOLAR CAR 37`,
       description:
-        `Films solaires posés à Vouvray, près de Tours : 3/4 arrière dès ${P.tintFrom}, teintes de 5 à 70 %, prix en deux clics, réservation en ligne.`,
+        `Vitres teintées près de Tours : atelier à Vouvray, à 11 min du centre. 3/4 arrière dès ${P.tintFrom}, film nano-céramique garanti à vie, réservation en ligne.`,
     },
     h1: 'Vitres teintées *et films solaires*',
     intro:
@@ -459,7 +461,8 @@ export const services = [
     name: 'Detailing carrosserie',
     short: 'Décontamination, polissage, correction de peinture et protection : le brillant d’origine.',
     seo: {
-      title: 'Detailing et céramique à Vouvray (Tours) | SOLAR CAR 37',
+      // « detailing Tours »: this page alone since 14 December 2026 (/detailing-tours/ merged into it)
+      title: 'Detailing Tours : polissage et céramique à Vouvray | SOLAR CAR 37',
       description:
         'Detailing à Vouvray, près de Tours : décontamination, lustrage et polissage anti micro-rayures et hologrammes, protection céramique. Forfaits sur devis.',
     },
@@ -505,7 +508,8 @@ export const services = [
     name: 'Covering',
     short: 'Covering complet ou partiel : 3M™, Avery Dennison, TeckWrap, Oracal…, choix sur nuancier à l’atelier.',
     seo: {
-      title: 'Covering voiture à Vouvray, près de Tours | SOLAR CAR 37',
+      // « covering Tours »: this page alone since 14 December 2026 (/covering-tours/ merged into it)
+      title: 'Covering voiture Tours, toit noir · atelier à Vouvray | SOLAR CAR 37',
       description:
         'Covering voiture près de Tours : couleur complète ou partielle, brillant, satiné, mat ou carbone. Films 3M™, Avery Dennison, TeckWrap, Oracal à l’atelier.',
     },
@@ -617,7 +621,7 @@ export const services = [
     name: 'Rénovation de phares',
     short: 'Phares jaunis, ternes ou opaques : ponçage, polissage et protection anti-UV.',
     seo: {
-      title: `Rénovation de phares à Vouvray (Tours) : ${P.headlights} | SOLAR CAR 37`,
+      title: `Rénovation de phares Tours : ${P.headlights}, à Vouvray | SOLAR CAR 37`,
       description:
         `Phares jaunis ou opaques : ponçage, polissage et protection à Vouvray (37), près de Tours. Rénovation des deux phares ${P.headlights}, option céramique ${P.headlightsCeramic}.`,
     },

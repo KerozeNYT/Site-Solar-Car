@@ -10,6 +10,7 @@
  *
  * FAQ answers are plain text (no *emphasis*, no links): faqBlock escapes them.
  */
+import { where, neighbours, whereAnswer } from '../from-tours.js';
 
 export const sections = [
   {
@@ -188,18 +189,25 @@ export const sections = [
   {
     type: 'prose',
     id: 'detailing-pres-de-tours',
-    kicker: 'Près de chez vous',
-    title: 'Un atelier de detailing *à Vouvray, près de Tours*',
+    // since 14 December 2026, the page for Tours: /detailing-tours/ is merged into this page
+    kicker: 'Venir de Tours',
+    title: 'Detailing près de Tours : *l’atelier à Vouvray*',
     text: [
-      'SOLAR CAR 37 vous reçoit au 395 rue des Entrepreneurs, à Vouvray, à l’est de Tours. Le polissage et la céramique se font sur place, dans un local propre et bien éclairé : il en faut autant pour juger une peinture que pour poser une protection.',
-      'Passer à l’atelier a un autre avantage : nous regardons la peinture avec vous avant de proposer un forfait. Le devis correspond alors à l’état réel de votre voiture, pas à une grille théorique.',
-      'Nous accueillons des conducteurs de Tours et de toute l’Indre-et-Loire, de Rochecorbon à Amboise en passant par Montlouis-sur-Loire et Saint-Cyr-sur-Loire. Les communes desservies sont listées sur la page [zones d’intervention](/zones-intervention/) ; l’accès et les horaires sont sur la page [l’atelier](/atelier-vouvray/).',
+      where,
+      neighbours,
+      'Le polissage et la céramique se font sur place, dans un local propre et bien éclairé : il en faut autant pour juger une peinture que pour poser une protection. Passer à l’atelier a un autre avantage : nous regardons la peinture avec vous avant de proposer un forfait, et le devis correspond à l’état réel de votre voiture, pas à une grille théorique.',
+      'L’atelier est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Un detailing ne se réserve pas en ligne : nous convenons d’un rendez-vous pour examiner la peinture, et le forfait, le prix, la durée d’immobilisation et le jour du dépôt sont fixés à ce moment-là. Le plan d’accès est sur la page de [l’atelier](/atelier-vouvray/), les communes desservies sur la page [zones d’intervention](/zones-intervention/).',
       'Pour voir le résultat sur de vraies voitures, parcourez nos [réalisations](/realisations/). Pour un devis, [décrivez votre véhicule](/contact/?prestation=detailing-carrosserie) : modèle, année, couleur, défauts remarqués et forfait envisagé.',
     ],
   },
 ];
 
 export const faq = [
+  // from the former page for Tours (merged on 14 December 2026)
+  {
+    q: 'Où faire un detailing près de Tours ?',
+    a: whereAnswer('L’atelier reçoit sur rendez-vous, du lundi au vendredi.'),
+  },
   {
     q: 'Quelle différence entre lustrage et polissage ?',
     a: 'Le mot « lustrage » désigne souvent une passe légère qui ravive la brillance, parfois avec un produit qui comble les micro-rayures plus qu’il ne les retire. Le polissage, ou correction de peinture, nivelle réellement le vernis. Sur un devis, demandez toujours combien d’étapes de polissage sont prévues.',

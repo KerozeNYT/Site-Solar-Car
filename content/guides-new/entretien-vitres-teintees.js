@@ -113,7 +113,7 @@ export const guide = {
       h2: 'Vos vitres teintées à l’atelier de Vouvray, près de Tours',
       p: [
         'SOLAR CAR 37 pose les films solaires au 395 rue des Entrepreneurs, 37210 Vouvray, dans la zone d’activités de l’Étang Vignon, à une dizaine de kilomètres de Tours. L’atelier est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Une question pendant le séchage ? Appelez le 06 12 04 57 00 : l’atelier qui a posé le film vous répond.',
-        'La pose des vitres teintées se [réserve en ligne](/reservation/), et la teinte se choisit sur place, échantillons en main. Accès et plan sont sur la page de [l’atelier](/atelier-vouvray/) ; vous venez de l’agglomération ? Voyez aussi la page [vitres teintées à Tours](/vitres-teintees-tours/).',
+        'La pose des vitres teintées se [réserve en ligne](/reservation/), et la teinte se choisit sur place, échantillons en main. Accès et plan sont sur la page de [l’atelier](/atelier-vouvray/) ; vous venez de l’agglomération ? Voyez aussi la page [vitres teintées à Tours](/vitres-teintees/#atelier-touraine).',
       ],
     },
   ],

@@ -119,7 +119,7 @@ export const guide = {
       h2: 'Un detailing à l’atelier de Vouvray, près de Tours',
       p: [
         'SOLAR CAR 37 réalise ses detailings au 395 rue des Entrepreneurs, 37210 Vouvray, dans la zone d’activités de l’Étang Vignon, à une dizaine de kilomètres de Tours. Polissage et céramique se font sur place, dans un local propre et bien éclairé. L’atelier est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h.',
-        'Le detailing ne se réserve pas en ligne. Pour [demander un devis](/contact/?prestation=detailing-carrosserie), indiquez le modèle, l’année, la couleur et l’usage de la voiture, les défauts remarqués et le forfait qui vous intéresse, ou appelez l’atelier au 06 12 04 57 00. Des voitures passées entre nos mains sont présentées dans nos [réalisations](/realisations/), et notre page [detailing près de Tours](/detailing-tours/) s’adresse aux conducteurs de l’agglomération.',
+        'Le detailing ne se réserve pas en ligne. Pour [demander un devis](/contact/?prestation=detailing-carrosserie), indiquez le modèle, l’année, la couleur et l’usage de la voiture, les défauts remarqués et le forfait qui vous intéresse, ou appelez l’atelier au 06 12 04 57 00. Des voitures passées entre nos mains sont présentées dans nos [réalisations](/realisations/), et notre page [detailing près de Tours](/detailing-carrosserie/#detailing-pres-de-tours) s’adresse aux conducteurs de l’agglomération.',
       ],
     },
   ],

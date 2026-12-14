@@ -14,6 +14,7 @@
 import { tint, priceText, formatPrice } from '../pricing.js';
 import { glazing as G, onTypicalGlass, roadStatus } from '../regulation.js';
 import { realisations } from '../realisations.js';
+import { tours, where, neighbours, starts, whereAnswer } from '../from-tours.js';
 
 // ------------------------------------------------------------------------- figures
 const eur = (n) => (tint.validated ? formatPrice(n) : 'Sur devis');
@@ -283,19 +284,31 @@ export const sections = [
   {
     type: 'prose',
     id: 'atelier-touraine',
-    kicker: 'Vouvray · Tours · Indre-et-Loire',
-    title: 'Teinter ses vitres *près de Tours*',
+    // since 14 December 2026, the page for Tours: /vitres-teintees-tours/ is merged into this page
+    kicker: 'Venir de Tours',
+    title: `Vitres teintées près de Tours : *${tours.minutes} minutes de route*`,
     text: [
-      'SOLAR CAR 37 pose les films solaires à Vouvray, dans son atelier de la ZA de l’Étang Vignon : une dizaine de kilomètres seulement le séparent de Tours. Il est facile d’accès depuis l’agglomération tourangelle et les communes voisines, comme Rochecorbon, Saint-Pierre-des-Corps, Montlouis-sur-Loire, Saint-Cyr-sur-Loire ou Amboise, et accueille des conducteurs de tout l’Indre-et-Loire.',
+      where,
+      neighbours,
+      `Sur place, une seule voiture par créneau, la vôtre. La pose dure environ deux heures et vous repartez avec la voiture le jour même ; seule consigne, ne pas descendre les vitres pendant quelques jours, le temps que le film sèche. Les créneaux commencent à ${starts}, du lundi au vendredi, et se [réservent en ligne](/reservation/?prestation=vitres).`,
       'Venir sur place a un intérêt concret : vous voyez les échantillons de teinte à la lumière du jour, et le devis est confirmé après un coup d’œil sur votre véhicule. Pendant le séchage, une question se règle simplement avec l’atelier qui a posé le film.',
       jobsLine,
-      'Pour préparer votre venue : [l’atelier](/atelier-vouvray/) (accès et horaires), nos [zones d’intervention](/zones-intervention/) avec la distance depuis votre commune, ou la page [vitres teintées à Tours](/vitres-teintees-tours/). Pour un devis, le plus simple reste le [formulaire de contact](/contact/).',
+      'Pour préparer votre venue : [l’atelier](/atelier-vouvray/) (plan d’accès et horaires) et nos [zones d’intervention](/zones-intervention/), avec la distance et le trajet depuis votre commune, de Rochecorbon à Amboise. Pour une question, le plus simple reste le [formulaire de contact](/contact/).',
     ],
   },
 ];
 
 // ------------------------------------------------------------------------- extra FAQ
 export const faq = [
+  // from the former page for Tours (merged on 14 December 2026)
+  {
+    q: 'Où faire teinter ses vitres près de Tours ?',
+    a: whereAnswer('Les créneaux se réservent en ligne, du lundi au vendredi, ou par téléphone au 06 12 04 57 00.'),
+  },
+  {
+    q: 'À quelle heure venir de Tours ?',
+    a: `Les créneaux commencent à ${starts}, du lundi au vendredi. Comptez environ ${tours.minutes} minutes depuis le centre de Tours, un peu plus aux heures de pointe sur l’A10 ; la pose dure environ deux heures.`,
+  },
   {
     q: 'Quel film posez-vous sur les vitres ?',
     a: 'Uniquement un film nano-céramique, garanti à vie. Contrairement aux films métallisés que posent encore certains centres, il ne contient pas de métal : pas de reflet miroir, pas de gêne pour le GPS, le téléphone ou le télépéage, et une teinte qui ne vire pas au violet avec le temps.',

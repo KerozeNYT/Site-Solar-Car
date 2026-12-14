@@ -76,7 +76,9 @@ function writeRedirects(dir, csp) {
     // (the same page with its trailing slash is left to the host, which adds it itself: a rule
     // for it could loop)
     // (Cloudflare Pages: plain 301, its rules come before the files; Netlify's « 301! » is refused there)
-    ['# Cloudflare Pages / Netlify: pages of the previous site (content/redirects.js)', ...redirects.filter((r) => r.to !== r.from + '/').map((r) => `${r.from} ${r.to} 301`), ''].join('\n')
+    // (each moved page also with a trailing slash, 14 December 2026: /feux-teintes/ went through
+    // the host's own 308 to /feux-teintes first, two hops for Google)
+    ['# Cloudflare Pages / Netlify: pages of the previous site (content/redirects.js)', ...redirects.filter((r) => r.to !== r.from + '/').flatMap((r) => [`${r.from} ${r.to} 301`, `${r.from}/ ${r.to} 301`]), ''].join('\n')
   );
   fs.writeFileSync(
     path.join(dir, '.htaccess'),
@@ -86,7 +88,7 @@ function writeRedirects(dir, csp) {
       'RewriteCond %{HTTPS} off [OR]',
       'RewriteCond %{HTTP_HOST} !^www\\. [NC]',
       'RewriteRule ^ https://www.solarcar37.fr%{REQUEST_URI} [L,R=301]',
-      ...redirects.map((r) => `RewriteRule ^${r.from.slice(1).replace(/[.+-]/g, (c) => '\\' + c)}$ ${r.to} [L,R=301]`),
+      ...redirects.map((r) => `RewriteRule ^${r.from.slice(1).replace(/[.+-]/g, (c) => '\\' + c)}${r.to === r.from + '/' ? '' : '/?'}$ ${r.to} [L,R=301]`),
       'ErrorDocument 404 /404.html',
       '',
       ...htaccessBlock(csp),

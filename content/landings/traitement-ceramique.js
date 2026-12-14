@@ -3,7 +3,7 @@
  * ceramic coating, the searches « traitement céramique voiture », « protection céramique
  * voiture », « céramique voiture » (Keyword Planner, 6 December 2026: 590 to 1 000 a month in
  * France) having no page of their own. A page of the job, not a page for Tours (`local: false`):
- * « traitement céramique tours » has no measured volume (docs/SEO-SUIVI.md). /detailing-tours/
+ * « traitement céramique tours » has no measured volume (docs/SEO-SUIVI.md). /detailing-tours/ (merged into /detailing-carrosserie/ on 14 December 2026)
  * stays the page of « detailing Tours »; the guide « polissage, céramique ou cire » stays the
  * comparison.
  *
@@ -195,7 +195,7 @@ export const landing = {
       text: [
         'L’atelier SOLAR CAR 37 se trouve à Vouvray, 395 rue des Entrepreneurs, au nord-est de l’agglomération : 13,1 km du centre de Tours par la route, environ 11 minutes sans bouchons. Il est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h ; le plan d’accès est sur la page de [l’atelier](/atelier-vouvray/).',
         'Un traitement céramique ne se réserve pas en ligne. [Décrivez votre voiture](/contact/?prestation=detailing-carrosserie&forfait=signature) (modèle, année, couleur, défauts remarqués) ou appelez le 06 12 04 57 00 : nous convenons d’un rendez-vous pour examiner la peinture, et le prix, la durée et le jour du dépôt sont fixés à ce moment-là.',
-        'Vous hésitez entre un polissage seul et une céramique ? La page [detailing pour Tours](/detailing-tours/) présente les quatre forfaits côte à côte.',
+        'Vous hésitez entre un polissage seul et une céramique ? La page [detailing](/detailing-carrosserie/#comparatif-forfaits) présente les quatre forfaits côte à côte.',
       ],
     },
   ],

@@ -16,6 +16,7 @@
  *
  * FAQ answers are plain text (no *emphasis*, no links): faqBlock escapes them.
  */
+import { tours, where, neighbours, whereAnswer } from '../from-tours.js';
 
 export const sections = [
   {
@@ -162,9 +163,30 @@ export const sections = [
       'Pour en parler, passez à l’atelier de Vouvray ou [présentez-nous votre projet](/contact/?prestation=covering-dechromage) : modèle, année, zones à habiller et, si vous l’avez déjà repérée, la référence qui vous tente. L’atelier reçoit des automobilistes venus de Tours comme du reste de l’Indre-et-Loire.',
     ],
   },
+  // since 14 December 2026, the page for Tours: /covering-tours/ is merged into this page
+  {
+    type: 'prose',
+    id: 'covering-depuis-tours',
+    kicker: 'Venir de Tours',
+    title: `Covering près de Tours : *la teinte se choisit à ${tours.minutes} minutes*`,
+    text: [
+      'Un covering se choisit sur l’échantillon, pas sur un écran : le premier rendez-vous a donc lieu à l’atelier. ' + where,
+      neighbours,
+      'Sur place, les nuanciers 3M™, Avery Dennison, TeckWrap, Oracal, APA et Ravoony se parcourent avec vous ; l’échantillon est tenu contre votre carrosserie, puis regardé dehors, au soleil et à l’ombre. L’atelier est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. La durée d’immobilisation, qui dépend des surfaces, des démontages et du film, est écrite sur le devis. Plan d’accès : page de [l’atelier](/atelier-vouvray/).',
+    ],
+  },
 ];
 
 export const faq = [
+  // from the former page for Tours (merged on 14 December 2026)
+  {
+    q: 'Où faire un covering près de Tours ?',
+    a: whereAnswer('L’atelier reçoit sur rendez-vous, du lundi au vendredi.'),
+  },
+  {
+    q: 'Peut-on faire uniquement le toit en noir ?',
+    a: 'Oui. Le toit peut être habillé seul, en noir brillant, satiné, mat ou carbone, tout comme les rétroviseurs, le capot ou le becquet. Chaque zone a sa propre référence de film, et le devis reprend exactement ce que vous retenez.',
+  },
   {
     q: 'Peut-on poser un covering sur une voiture en leasing (LLD ou LOA) ?',
     a: 'Le film ne touche pas à la peinture, mais c’est votre contrat qui décide. Un contrat de location demande en général de rendre le véhicule dans son état d’origine, et certains exigent l’accord du loueur avant toute modification. Relisez-le, interrogez le loueur si besoin, et prévoyez la dépose du film avant la restitution.',

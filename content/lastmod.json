@@ -1,6 +1,6 @@
 {
  "/": {
-  "hash": "43a521e37741e80f",
+  "hash": "bf9f5d1a2788dc66",
   "date": "2026-12-14"
  },
  "/404.html": {
@@ -24,8 +24,8 @@
   "date": "2026-12-14"
  },
  "/ciel-etoile/": {
-  "hash": "eba6a2d3f7f267e5",
-  "date": "2026-12-09"
+  "hash": "f69ea52467c2f0b7",
+  "date": "2026-12-14"
  },
  "/conditions-reservation/": {
   "hash": "e2d17c8163c57ed8",
@@ -40,103 +40,95 @@
   "date": "2026-10-13"
  },
  "/covering-dechromage/": {
-  "hash": "4acb362631b43cc0",
-  "date": "2026-12-08"
- },
- "/covering-tours/": {
-  "hash": "f27abd49d83ecbc5",
-  "date": "2026-12-08"
+  "hash": "5af7f52eb692cb31",
+  "date": "2026-12-14"
  },
  "/dechromage/": {
-  "hash": "be75b14cc39700d9",
-  "date": "2026-12-08"
+  "hash": "d97267169dcafee5",
+  "date": "2026-12-14"
  },
  "/design/style-tile/": {
   "hash": "54dab516c9786ec9",
   "date": "2026-11-10"
  },
  "/design/visite-3d/": {
-  "hash": "e8ab7aa5bc6e4b4e",
-  "date": "2026-12-13"
+  "hash": "2a68acd89ea2c9ce",
+  "date": "2026-12-14"
  },
  "/design/vitres-teintees-chapitres/": {
-  "hash": "3893d6e1add191ac",
+  "hash": "823d487aea719594",
   "date": "2026-12-14"
  },
  "/detailing-carrosserie/": {
-  "hash": "e11caa27dbec85ee",
-  "date": "2026-12-09"
- },
- "/detailing-tours/": {
-  "hash": "f3009c9a8d6542da",
-  "date": "2026-12-08"
+  "hash": "66c5e3b40db3450c",
+  "date": "2026-12-14"
  },
  "/devis/": {
   "hash": "e65ca12134e9b728",
   "date": "2026-12-01"
  },
  "/feux-arriere-teintes/": {
-  "hash": "c55551f6fdd62ec7",
-  "date": "2026-12-09"
+  "hash": "52927605317e44b1",
+  "date": "2026-12-14"
  },
  "/guides/": {
   "hash": "62f9f33b5bcb6458",
   "date": "2026-12-09"
  },
  "/guides/choisir-teinte-vitres/": {
-  "hash": "8be6b55bb0b01ddc",
+  "hash": "d73c22c37e1554c3",
   "date": "2026-12-14"
  },
  "/guides/ciel-etoile-voiture/": {
-  "hash": "bc1aee116835b203",
+  "hash": "9f6193bf2c27b40b",
   "date": "2026-12-14"
  },
  "/guides/covering-ou-peinture/": {
-  "hash": "944979a32222117d",
+  "hash": "05f7239dc37b1ed1",
   "date": "2026-12-14"
  },
  "/guides/covering-voiture-prix/": {
-  "hash": "805030ee8193523a",
+  "hash": "16b38f7d2cb4e97f",
   "date": "2026-12-14"
  },
  "/guides/detailing-voiture-etapes/": {
-  "hash": "50df20538e2e71bd",
+  "hash": "07e768af4d4653a2",
   "date": "2026-12-14"
  },
  "/guides/entretien-vitres-teintees/": {
-  "hash": "ba716c48ba4dbd69",
+  "hash": "283f5c7c53028b08",
   "date": "2026-12-14"
  },
  "/guides/feux-teintes-legal/": {
-  "hash": "882393b0c7fe747d",
+  "hash": "5e0d71d61eeff2c1",
   "date": "2026-12-14"
  },
  "/guides/film-nano-ceramique/": {
-  "hash": "e4ae3cfcbe8b496e",
+  "hash": "587cd715a4654654",
   "date": "2026-12-14"
  },
  "/guides/phares-jaunis-renovation/": {
-  "hash": "2716270b46e3310b",
+  "hash": "1a2e479bea0b29a7",
   "date": "2026-12-14"
  },
  "/guides/polissage-ceramique-cire/": {
-  "hash": "184991334d22c5a3",
+  "hash": "201e005702f5dd2d",
   "date": "2026-12-14"
  },
  "/guides/prix-vitres-teintees-tours/": {
-  "hash": "a0018a8ed50c7558",
+  "hash": "9e7cf6f6aa9101b6",
   "date": "2026-12-14"
  },
  "/guides/proteger-voiture-hiver/": {
-  "hash": "7d40cd0ec4dcbeaf",
+  "hash": "ada6810b60b18996",
   "date": "2026-12-14"
  },
  "/guides/toit-noir-covering/": {
-  "hash": "61c1c65e02facede",
+  "hash": "ee81c71a108e42cb",
   "date": "2026-12-14"
  },
  "/guides/vitres-teintees-loi/": {
-  "hash": "a7498892dd5afc83",
+  "hash": "74eb8b19b1d20282",
   "date": "2026-12-14"
  },
  "/mentions-legales/": {
@@ -164,11 +156,11 @@
   "date": "2026-12-14"
  },
  "/realisations/audi-a6-allroad-covering/": {
-  "hash": "7e48ee6aca885190",
-  "date": "2026-12-02"
+  "hash": "16b1d8560f20739d",
+  "date": "2026-12-14"
  },
  "/realisations/audi-a7-sportback-vitres-teintees/": {
-  "hash": "dc9b4f0a8553624a",
+  "hash": "435af4f51aed06d9",
   "date": "2026-12-14"
  },
  "/realisations/audi-s1-ciel-etoile/": {
@@ -184,8 +176,8 @@
   "date": "2026-12-09"
  },
  "/realisations/bmw-m2-violet-covering/": {
-  "hash": "3a323a42c5cddd47",
-  "date": "2026-12-02"
+  "hash": "47a4aec985657b27",
+  "date": "2026-12-14"
  },
  "/realisations/bmw-or-chrome-covering/": {
   "hash": "b5aff14b1a2d9d91",
@@ -196,8 +188,8 @@
   "date": "2026-12-09"
  },
  "/realisations/mazda-3-detailing/": {
-  "hash": "ce7abf9db2bf165d",
-  "date": "2026-12-09"
+  "hash": "61ae1108c7a3dff2",
+  "date": "2026-12-14"
  },
  "/realisations/mclaren-720s-covering/": {
   "hash": "c9fb6e5fc88cdf4b",
@@ -232,7 +224,7 @@
   "date": "2026-12-02"
  },
  "/realisations/porsche-panamera-vitres-teintees/": {
-  "hash": "23f48dcee1b0c70f",
+  "hash": "3759f4cfd061c950",
   "date": "2026-12-14"
  },
  "/realisations/volvo-xc90-renovation-phares/": {
@@ -240,8 +232,8 @@
   "date": "2026-12-02"
  },
  "/renovation-phares/": {
-  "hash": "0b70921ee5bb9455",
-  "date": "2026-12-08"
+  "hash": "f216270a708df255",
+  "date": "2026-12-14"
  },
  "/reservation/": {
   "hash": "f58bd78189212a80",
@@ -252,335 +244,331 @@
   "date": "2026-11-19"
  },
  "/traitement-ceramique/": {
-  "hash": "9859fb3748118f36",
-  "date": "2026-12-08"
+  "hash": "6763bcaf0ba2194c",
+  "date": "2026-12-14"
  },
  "/vitres-teintees-amboise/": {
-  "hash": "ffdd9c1485d0bb8f",
+  "hash": "cc98698d6c425a91",
   "date": "2026-12-14"
  },
  "/vitres-teintees-angers/": {
-  "hash": "32de8501fdde0f6f",
+  "hash": "42f8c6a6f12c83d4",
   "date": "2026-12-14"
  },
  "/vitres-teintees-artannes-sur-indre/": {
-  "hash": "edf886b97a36f3d8",
+  "hash": "f02fe0daf6331ed1",
   "date": "2026-12-14"
  },
  "/vitres-teintees-athee-sur-cher/": {
-  "hash": "8e244e50813a710f",
+  "hash": "0129c3f2e82bbec3",
   "date": "2026-12-14"
  },
  "/vitres-teintees-auzouer-en-touraine/": {
-  "hash": "c7f7f81a34f2c61d",
+  "hash": "0f64dde7f1c30201",
   "date": "2026-12-14"
  },
  "/vitres-teintees-azay-le-rideau/": {
-  "hash": "0d6a23025566edaa",
+  "hash": "78885d7061b04670",
   "date": "2026-12-14"
  },
  "/vitres-teintees-azay-sur-cher/": {
-  "hash": "87eacca2708a098b",
+  "hash": "3b6be6d139c5b699",
   "date": "2026-12-14"
  },
  "/vitres-teintees-ballan-mire/": {
-  "hash": "e5932676f8f6fa95",
+  "hash": "7c60682cf876c341",
   "date": "2026-12-14"
  },
  "/vitres-teintees-blere/": {
-  "hash": "458d6408f94e1699",
+  "hash": "b3535c337188a4aa",
   "date": "2026-12-14"
  },
  "/vitres-teintees-blois/": {
-  "hash": "120916cd827d14ea",
+  "hash": "750d9bff8b24f1cc",
   "date": "2026-12-14"
  },
  "/vitres-teintees-bourgueil/": {
-  "hash": "41759a2e4ee83df1",
+  "hash": "00dc00e345c04e79",
   "date": "2026-12-14"
  },
  "/vitres-teintees-cerelles/": {
-  "hash": "96add0d52cf8195f",
+  "hash": "7d4f9d62c8c63c77",
   "date": "2026-12-14"
  },
  "/vitres-teintees-chambray-les-tours/": {
-  "hash": "0a8b96b1a59b3bc5",
+  "hash": "110f30e11bd8ef71",
   "date": "2026-12-14"
  },
  "/vitres-teintees-chancay/": {
-  "hash": "fa21f924229721af",
+  "hash": "7f18c9a15ccb0acd",
   "date": "2026-12-14"
  },
  "/vitres-teintees-chanceaux-sur-choisille/": {
-  "hash": "72d5a36f037149f4",
+  "hash": "ea4c642507db7ea9",
   "date": "2026-12-14"
  },
  "/vitres-teintees-charge/": {
-  "hash": "21e7decaba8fbbb8",
+  "hash": "b43996cd048ab7ca",
   "date": "2026-12-14"
  },
  "/vitres-teintees-chateau-du-loir/": {
-  "hash": "1259170193858e1d",
+  "hash": "4902c77891846d29",
   "date": "2026-12-14"
  },
  "/vitres-teintees-chateau-renault/": {
-  "hash": "3373ea2a70e0cb33",
+  "hash": "87cb031e37364d2e",
   "date": "2026-12-14"
  },
  "/vitres-teintees-chatellerault/": {
-  "hash": "5e5e42ec937197d7",
+  "hash": "e4c1d4df3fe19734",
   "date": "2026-12-14"
  },
  "/vitres-teintees-chinon/": {
-  "hash": "7d449ddc8c04f4e0",
+  "hash": "2e190e884574c600",
   "date": "2026-12-14"
  },
  "/vitres-teintees-cinq-mars-la-pile/": {
-  "hash": "3bad2d0b6d207a15",
+  "hash": "08eb352908d4c72b",
   "date": "2026-12-14"
  },
  "/vitres-teintees-civray-de-touraine/": {
-  "hash": "490018064092ac65",
+  "hash": "1dcb651df9132e0a",
   "date": "2026-12-14"
  },
  "/vitres-teintees-cormery/": {
-  "hash": "d8a17e7fd669dfe2",
+  "hash": "49009f445b706add",
   "date": "2026-12-14"
  },
  "/vitres-teintees-descartes/": {
-  "hash": "dd587a403ebad62d",
+  "hash": "33c09b2d7e8c9b01",
   "date": "2026-12-14"
  },
  "/vitres-teintees-esvres/": {
-  "hash": "608d4b618e5cb76f",
+  "hash": "357b224c079256ea",
   "date": "2026-12-14"
  },
  "/vitres-teintees-fondettes/": {
-  "hash": "0430887e53c30736",
+  "hash": "c73564c3d7a0591d",
   "date": "2026-12-14"
  },
  "/vitres-teintees-joue-les-tours/": {
-  "hash": "8937a79955e80035",
+  "hash": "1a9ff0944134ff74",
   "date": "2026-12-14"
  },
  "/vitres-teintees-la-croix-en-touraine/": {
-  "hash": "72a78452bf24c2bf",
+  "hash": "65811ae8008583ab",
   "date": "2026-12-14"
  },
  "/vitres-teintees-la-fleche/": {
-  "hash": "3c2d38c7db5a8155",
+  "hash": "0638ec8ab63618c6",
   "date": "2026-12-14"
  },
  "/vitres-teintees-la-membrolle-sur-choisille/": {
-  "hash": "8ed81ac972229f96",
+  "hash": "33bd85bf995ccfa1",
   "date": "2026-12-14"
  },
  "/vitres-teintees-la-riche/": {
-  "hash": "2b5659872353b57d",
+  "hash": "de9d51480c804d12",
   "date": "2026-12-14"
  },
  "/vitres-teintees-la-ville-aux-dames/": {
-  "hash": "da4158cee7029691",
+  "hash": "832f777cabee26f3",
   "date": "2026-12-14"
  },
  "/vitres-teintees-langeais/": {
-  "hash": "975ee59c1855ad71",
+  "hash": "61bc1065fbb8ea9b",
   "date": "2026-12-14"
  },
  "/vitres-teintees-larcay/": {
-  "hash": "1e5f1af032ffbeed",
+  "hash": "7c36a84a7bec4d79",
   "date": "2026-12-14"
  },
  "/vitres-teintees-le-mans/": {
-  "hash": "820f7abf1cda2faf",
+  "hash": "7ab9926210bb984e",
   "date": "2026-12-14"
  },
  "/vitres-teintees-limeray/": {
-  "hash": "46014a1ec62f809b",
+  "hash": "6113d93a5056f227",
   "date": "2026-12-14"
  },
  "/vitres-teintees-loches/": {
-  "hash": "b8881f8858048978",
+  "hash": "c7eea419a7f4bd06",
   "date": "2026-12-14"
  },
  "/vitres-teintees-luynes/": {
-  "hash": "da1e70ceaa958907",
+  "hash": "9b554b0582d3d14d",
   "date": "2026-12-14"
  },
  "/vitres-teintees-mettray/": {
-  "hash": "bb95f90cb1416356",
+  "hash": "72e65b9618a0163f",
   "date": "2026-12-14"
  },
  "/vitres-teintees-monnaie/": {
-  "hash": "8add2d65691d6ff0",
+  "hash": "a3114957fbbeede1",
   "date": "2026-12-14"
  },
  "/vitres-teintees-montbazon/": {
-  "hash": "61d9c892c3262950",
+  "hash": "feb5ff622229bc6e",
   "date": "2026-12-14"
  },
  "/vitres-teintees-montlouis-sur-loire/": {
-  "hash": "50970e6a73f65ec4",
+  "hash": "760a01a423b0c95d",
   "date": "2026-12-14"
  },
  "/vitres-teintees-montoire-sur-le-loir/": {
-  "hash": "b4531c5109d3a708",
+  "hash": "b839cd6a3232f8e1",
   "date": "2026-12-14"
  },
  "/vitres-teintees-montrichard/": {
-  "hash": "1ea7934b21dfdf20",
+  "hash": "8f57562a908255ec",
   "date": "2026-12-14"
  },
  "/vitres-teintees-monts/": {
-  "hash": "4131aafdbd7dabe2",
+  "hash": "e3f08e4dfd75d623",
   "date": "2026-12-14"
  },
  "/vitres-teintees-nazelles-negron/": {
-  "hash": "ce9f3db8b6dd8500",
+  "hash": "3ca5a78c5e2b1b37",
   "date": "2026-12-14"
  },
  "/vitres-teintees-neuille-pont-pierre/": {
-  "hash": "a658eeaea4092366",
+  "hash": "2d7f893f3f06f5be",
   "date": "2026-12-14"
  },
  "/vitres-teintees-noizay/": {
-  "hash": "761b559a98948cbe",
+  "hash": "92cce614802b9f03",
   "date": "2026-12-14"
  },
  "/vitres-teintees-notre-dame-d-oe/": {
-  "hash": "aadac3c00612d0ec",
+  "hash": "2ba6e3987841c2e1",
   "date": "2026-12-14"
  },
  "/vitres-teintees-nouzilly/": {
-  "hash": "505a7344da2c1e0e",
+  "hash": "6a81ec9f1956523e",
   "date": "2026-12-14"
  },
  "/vitres-teintees-onzain/": {
-  "hash": "ee002cdb832715fc",
+  "hash": "a5d05f2a0734bed1",
   "date": "2026-12-14"
  },
  "/vitres-teintees-orleans/": {
-  "hash": "c249c1113e7a7191",
+  "hash": "8d3a66595c7d6168",
   "date": "2026-12-14"
  },
  "/vitres-teintees-parcay-meslay/": {
-  "hash": "138dbe2b083bce0f",
+  "hash": "68c594fe5e2bbe15",
   "date": "2026-12-14"
  },
  "/vitres-teintees-poce-sur-cisse/": {
-  "hash": "aeb019cf3217a242",
+  "hash": "7e99bfead620797d",
   "date": "2026-12-14"
  },
  "/vitres-teintees-poitiers/": {
-  "hash": "7ab2bdc4e129d731",
+  "hash": "27503ccec8079f5b",
   "date": "2026-12-14"
  },
  "/vitres-teintees-reugny/": {
-  "hash": "6925ae028d51cab4",
+  "hash": "0a998a4e1b5f5e39",
   "date": "2026-12-14"
  },
  "/vitres-teintees-rochecorbon/": {
-  "hash": "0fad8acb3f961718",
+  "hash": "f358b89d7531c9c1",
   "date": "2026-12-14"
  },
  "/vitres-teintees-romorantin-lanthenay/": {
-  "hash": "72c9f443b3bcd7fa",
+  "hash": "be663431c64dce34",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saint-antoine-du-rocher/": {
-  "hash": "46be5d0abbb79b16",
+  "hash": "143fbbbaa7da67fa",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saint-avertin/": {
-  "hash": "41dbdc6431489177",
+  "hash": "5de5c97f0cfdc1e7",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saint-branchs/": {
-  "hash": "4c9896c57fd1231a",
+  "hash": "72dd5b4e74d0cf03",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saint-cyr-sur-loire/": {
-  "hash": "c64635bc58afa55d",
+  "hash": "5b7c2f6fc2be4c00",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saint-etienne-de-chigny/": {
-  "hash": "7fd69ef09278b2c4",
+  "hash": "193b1bfecd82024f",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saint-martin-le-beau/": {
-  "hash": "8cd1e47a3405d18d",
+  "hash": "85183d0338ffe528",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saint-ouen-les-vignes/": {
-  "hash": "e4d0021443ef3345",
+  "hash": "9fde15a2089cdb9e",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saint-pierre-des-corps/": {
-  "hash": "d950ee8bd909c5ae",
+  "hash": "d065543160f23618",
   "date": "2026-12-14"
  },
  "/vitres-teintees-sainte-maure-de-touraine/": {
-  "hash": "6eebc7112332e039",
+  "hash": "e2364bc37dad8aea",
   "date": "2026-12-14"
  },
  "/vitres-teintees-saumur/": {
-  "hash": "cb143533fc32bc05",
+  "hash": "290ea7ae3a10e7e4",
   "date": "2026-12-14"
  },
  "/vitres-teintees-savonnieres/": {
-  "hash": "1e887bbeac8384d9",
+  "hash": "3e1b3987271236bc",
   "date": "2026-12-14"
  },
  "/vitres-teintees-semblancay/": {
-  "hash": "56b3be6f7493cce4",
+  "hash": "2ac31d3a441f83b8",
   "date": "2026-12-14"
  },
  "/vitres-teintees-sorigny/": {
-  "hash": "868771fff63de418",
+  "hash": "88c08a73bb8751dd",
   "date": "2026-12-14"
  },
  "/vitres-teintees-tesla-model-3/": {
-  "hash": "959619e225b1355e",
-  "date": "2026-12-14"
- },
- "/vitres-teintees-tours/": {
-  "hash": "fe24b194868b8129",
+  "hash": "1b7f9d18e85f59d0",
   "date": "2026-12-14"
  },
  "/vitres-teintees-truyes/": {
-  "hash": "c04819aab4bbbeae",
+  "hash": "f152edf001d72033",
   "date": "2026-12-14"
  },
  "/vitres-teintees-veigne/": {
-  "hash": "f024007f4d8cec39",
+  "hash": "687e012b5769fe9d",
   "date": "2026-12-14"
  },
  "/vitres-teintees-vendome/": {
-  "hash": "d07d201f9aea89c9",
+  "hash": "992e52e5f7ede95a",
   "date": "2026-12-14"
  },
  "/vitres-teintees-veretz/": {
-  "hash": "9e9395eb5cf49bc6",
+  "hash": "d097f3393a72c18c",
   "date": "2026-12-14"
  },
  "/vitres-teintees-vernou-sur-brenne/": {
-  "hash": "92a9050e47ace649",
+  "hash": "aab980aefa0c2409",
   "date": "2026-12-14"
  },
  "/vitres-teintees-villedomer/": {
-  "hash": "dbbad5a65d738dea",
+  "hash": "5a4b39119c247c25",
   "date": "2026-12-14"
  },
  "/vitres-teintees-vineuil/": {
-  "hash": "a61784c95acc2a1c",
+  "hash": "90f8e70b87a45d91",
   "date": "2026-12-14"
  },
  "/vitres-teintees/": {
-  "hash": "ad1e5c2d530917c3",
+  "hash": "6a5e6c3bc9bf4612",
   "date": "2026-12-14"
  },
  "/zones-intervention/": {
-  "hash": "722f54e29443abb4",
-  "date": "2026-12-11"
+  "hash": "580f15f33dc8b638",
+  "date": "2026-12-14"
  }
 }

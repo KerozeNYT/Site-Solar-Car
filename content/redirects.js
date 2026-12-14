@@ -33,6 +33,11 @@ export const redirects = [
   { from: '/stickage-publicitaire', to: '/covering-dechromage/' },
   { from: '/eclairage-d-ambiance-interieur', to: '/ciel-etoile/' },
   { from: '/changement-tissus-ciel-de-toit', to: '/ciel-etoile/' },
+  // 14 December 2026: the pages written for Tours, merged into their service page (one strong
+  // page per service for « … Tours »: content/landings.js, docs/SEO-SUIVI.md)
+  { from: '/vitres-teintees-tours', to: '/vitres-teintees/' },
+  { from: '/detailing-tours', to: '/detailing-carrosserie/' },
+  { from: '/covering-tours', to: '/covering-dechromage/' },
   // same pages, now with a trailing slash
   { from: '/vitres-teintees', to: '/vitres-teintees/' },
   { from: '/contact', to: '/contact/' },

@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 14 décembre 2026 — Plan SEO : une page par prestation pour Tours, 14 communes dans Google
+
+- **Pages Tours fusionnées** dans les pages principales (choix de l'atelier) : `/vitres-teintees-tours/` → `/vitres-teintees/`, `/detailing-tours/` → `/detailing-carrosserie/`, `/covering-tours/` → `/covering-dechromage/` (301, avec et sans barre finale). Chaque page reprend une partie « Venir de Tours » (trajet calculé sur la route, horaires, créneaux) et les questions « Où faire … près de Tours ? » (`content/from-tours.js`).
+- **Titres** : « Tours » et le prix en tête, l'atelier à Vouvray juste après, pour les vitres teintées, le detailing, le covering et la rénovation de phares. La ligne « Vous venez de Tours ? » de l'accueil renvoie vers ces quatre pages ; tous les liens internes vers les anciennes adresses sont repris.
+- **Note Google** (chiffre de Google à la visite, jamais le nôtre) en haut de l'accueil et de toutes les pages de prestations, comme sur les pages communes.
+- **Communes** : 14 pages restent dans Google (agglomération de Tours, Amboise, Montlouis, Loches, Blois, Vendôme, Chinon) ; les 64 autres restent en ligne, en « noindex », hors du plan du site (`INDEXED`, `content/zones.js`). Les liens entre communes et sous la grille de prix vont aux pages indexées.
+- **Guides** : dans l'encadré de fin, le nom de la prestation devient un lien « … près de Tours ».
+- Relevé Search Console du 14 décembre, vérification point par point de l'analyse et ce qui n'est pas suivi (marque du film, prix du covering, note en données structurées) : `docs/SEO-SUIVI.md`.
+
 ## 14 décembre 2026 — Nouvel An et promo pare-brise irisé : préparés, rien d'allumé
 
 - **Maquette du Nouvel An** : un look `nouvel-an` qui garde le noir et or (étincelle ✦ devant les petits titres, lumières dorées sous l'en-tête, petits feux d'artifice dorés six secondes à l'arrivée, une fois par visite) et un style de bandeau « Nouvel An ». **Sans dates** : visible seulement en aperçu (`?apercu-theme=nouvel-an&feux=1`). À programmer au 1er janvier après validation : `docs/NOUVEL-AN-2027.md`.

@@ -348,7 +348,7 @@ if (!reduceMotion && 'IntersectionObserver' in window) {
 }
 
 // ---------------------------------------------------------------- Google rating at the top of a page
-// (town pages, the Tours pages): asked once the page is loaded and idle, the same request as the
+// (home, service and town pages, since 14 December 2026): asked once the page is loaded and idle, the same request as the
 // reviews further down
 const ratingLinks = [...document.querySelectorAll('[data-rating]')];
 if (ratingLinks.length) {

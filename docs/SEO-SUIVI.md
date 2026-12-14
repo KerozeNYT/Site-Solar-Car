@@ -555,3 +555,85 @@ Position et taux de clics de `/guides/vitres-teintees-loi/` (départ : 14,5 ; 1 
 826 impressions) et de `/guides/choisir-teinte-vitres/` (11,4 ; 4 clics pour 410 impressions) ;
 premières impressions sur « lustrage voiture » ; clics des pages de réalisations du ciel étoilé.
 
+
+---
+
+## Relevé du 14 décembre 2026 (Search Console, 16 novembre – 14 décembre)
+
+Analyse faite par l'atelier avec Claude dans son navigateur (document « Plan SEO solarcar37.fr —
+passer en première page ») : Search Console (Performances, Pages, Liens) et recherches google.fr
+depuis le Chrome de l'atelier, donc personnalisées (Google situe l'atelier près de Parçay-Meslay).
+Ce sont les moyennes Search Console qui comptent.
+
+### Vue d'ensemble
+
+229 clics, 10 600 impressions, position moyenne 12,3 (début de l'historique : 16 novembre).
+
+| Requête | Impressions | Clics | Position |
+|---|---:|---:|---:|
+| solar car 37 | 96 | 30 | 2,4 |
+| solarcar | 35 | 15 | 1,1 |
+| vitre teinté tours | 76 | 2 | 14,4 |
+| vitre teintée tours | 17 | 0 | 6,2 |
+| covering tours | 69 | 2 | 14,3 |
+| covering voiture tours | 19 | 1 | 15,1 |
+| detailing tours | 5 | 0 | 8,4 |
+| pose film solaire tours | 40 | 0 | 51 |
+| rénovation optique de phare loire | 83 | 0 | 34 |
+| pose film solaire blois | 34 | 0 | 2,4 |
+| vitre teinté blois | 10 | 1 | 5,7 |
+| ciel etoiles voiture (France) | 545 | 1 | 10,2 |
+| ciel étoilé voiture (France) | 407 | 0 | 10,6 |
+| film nano céramique voiture | 14 | 1 | 8,4 |
+| detailing automobile | 42 | 0 | 36,4 |
+
+Pages : sur les requêtes avec « Tours », l'accueil en 12,6 ; `/vitres-teintees-tours/` vers 60,
+`/detailing-tours/` vers 72 (page du 1er décembre), `/guides/prix-vitres-teintees-tours/` vers 80.
+Guides : ciel étoilé 2 512 impressions pour 11 clics ; loi 1 336 pour 3 ; choisir sa teinte 685
+pour 8. Liens : 163, dont 124 depuis solarhome37.fr, le reste surtout des annuaires. Carte Google
+sur « vitres teintées tours » (relevé personnalisé) : 2e, 5,0 et 305 avis, derrière Sun Glass Auto
+(4,8, 92 avis), devant AM Custom Car (4,9, 143 avis). Concurrent web le plus présent : L'Atelier
+du Detailing 37 (Savonnières).
+
+### Ce que l'analyse demandait et qui était déjà en place (vérifié le 14 décembre)
+
+| Point de l'analyse | Vérification |
+|---|---|
+| Données structurées d'entreprise | `AutomotiveBusiness` (adresse, téléphone, horaires, zone servie, fiche Google) sur toutes les pages depuis le 7 décembre ; FAQ et fil d'Ariane sur les pages de prestations |
+| Rediriger `/vitres-teintees` (sans barre) et `/feux-teintes` | 308 et 301 en place ; Search Console garde l'historique des anciennes adresses. `/feux-teintes/` passait par deux étapes : corrigé (règles avec et sans barre finale) |
+| « Tours » et prix dans les titres | la page Tours et `/renovation-phares/` l'avaient ; étendu aux pages principales (ci-dessous) |
+| Note Google affichée | déjà en direct (chiffre de Google à la visite) sur les pages Tours et communes ; manquait sur l'accueil et les pages de prestations : ajoutée |
+| Encadré « faire poser à Tours » dans les guides | l'encadré de fin de guide existait ; le nom de la prestation y devient un lien « … près de Tours » |
+
+Non suivi, volontairement : nommer la marque du film (règle de l'atelier : aucune marque de film
+sur les pages publiques) ; des prix pour le covering (detailing et covering restent sur devis) ;
+une note en données structurées (`aggregateRating`) : Google refuse les avis « auto-déclarés »
+d'une entreprise locale sur son propre site, et ces avis sont ceux de Google ; FAQ en données
+structurées : déjà là, mais Google ne les affiche plus que pour les sites publics et de santé.
+
+### Décisions de l'atelier (14 décembre 2026)
+
+1. **Une page par prestation pour « … Tours »** : `/vitres-teintees-tours/`, `/detailing-tours/`
+   et `/covering-tours/` fusionnées dans `/vitres-teintees/`, `/detailing-carrosserie/` et
+   `/covering-dechromage/` (301). Le trajet depuis Tours et les questions propres à Tours sont
+   repris dans une partie « Venir de Tours » de chaque page (`content/from-tours.js`). Titres :
+   « Vitres teintées Tours dès 210 €, pose à Vouvray », « Detailing Tours : polissage et céramique
+   à Vouvray », « Covering voiture Tours, toit noir · atelier à Vouvray », « Rénovation de phares
+   Tours : 79 €, à Vouvray ». Cela revient sur la décision du 9 décembre (« ne rien déplacer
+   avant janvier ») : quatre semaines de données, la page Tours sans progrès, et le choix de
+   l'atelier de regrouper la force sur une seule page par prestation. Les deux à trois premières
+   semaines, les positions peuvent bouger le temps que Google suive les redirections.
+2. **Communes** : 14 pages restent dans Google (`INDEXED`, `content/zones.js`) : Joué-lès-Tours,
+   Saint-Cyr-sur-Loire, Saint-Pierre-des-Corps, Saint-Avertin, Chambray-lès-Tours, La Riche,
+   Fondettes, Ballan-Miré, Montlouis-sur-Loire, Amboise, Loches, Blois, Vendôme, Chinon. Les 64
+   autres restent en ligne et dans `/zones-intervention/`, en « noindex » et hors du plan du site
+   (pages bâties sur un même modèle : « pages satellites » pour Google). Une ligne pour en
+   remettre une.
+
+### À relever mi-janvier puis mi-février 2027
+
+Position moyenne de « vitre teinté tours », « vitre teintée tours », « covering tours »,
+« covering voiture tours », « detailing tours », « rénovation phares tours », « pose film solaire
+tours » (objectif : sous 10, puis sous 3), et la page que Google montre pour chacune (attendu :
+la page de la prestation, plus l'accueil) ; disparition des trois adresses Tours de l'index ;
+pages communes en noindex sorties de l'index ; impressions de Blois (à garder).

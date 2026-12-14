@@ -4803,6 +4803,13 @@ p {
 .guide__cta strong {
   color: var(--text);
 }
+/* the service's name, a link to its page (14 December 2026) */
+.guide__cta strong a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--accent-rgb), 0.6);
+  text-underline-offset: 3px;
+}
 /* the short answer at the top of a guide (content/guides.js, `brief`) */
 .guide__brief {
   margin: 28px 0;

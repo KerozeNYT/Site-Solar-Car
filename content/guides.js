@@ -373,7 +373,7 @@ const baseGuides = [
       `Forfait 3/4 arrière (vitres arrière et lunette) : de ${Math.min(...Object.values(tint.rearPackage))} à ${Math.max(...Object.values(tint.rearPackage))} € selon la catégorie du véhicule, film et pose compris.`,
       `Deux vitres avant : ${P.tintFrontOnly} seules, ${P.tintFrontWithRear} ajoutées au forfait arrière.`,
       'Toutes les teintes sont au même prix ; un seul film posé, nano-céramique, garanti à vie.',
-      'Votre prix exact en deux clics, puis la réservation en ligne : [vitres teintées](/vitres-teintees/). Vous venez de Tours ? Le trajet est sur la page [vitres teintées pour Tours](/vitres-teintees-tours/).',
+      'Votre prix exact en deux clics, puis la réservation en ligne, avec le trajet depuis la ville : [vitres teintées à Tours](/vitres-teintees/).',
     ],
     photo: { id: 'porsche-cayenne-coupe-vitres-teintees-34', focus: '50% 64%', alt: 'Porsche Cayenne Coupé aux vitres arrière teintées devant la campagne tourangelle' },
     still: 'tint',

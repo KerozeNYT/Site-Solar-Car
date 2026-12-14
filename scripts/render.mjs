@@ -37,7 +37,7 @@ export async function renderSite(out, assets) {
   };
   const vehicles = (await load('content/vehicles.js')).default;
   const { guides, guidesPage } = await load('content/guides.js');
-  const { zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase } = await load('content/zones.js');
+  const { zones, zonePages, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase } = await load('content/zones.js');
   const { models } = await load('content/models.js');
   // a service's own page for Tours (« detailing Tours », « covering Tours »), content/landings.js
   const { landings } = await load('content/landings.js');
@@ -103,7 +103,8 @@ export async function renderSite(out, assets) {
     // one page per job (its photos, what was done, the same service for your car)
     ...realisations.map((r) => [`realisations/${r.slug}/index.html`, T.jobPage(ctx, r)]),
     ['zones-intervention/index.html', T.zonesIndexPage(ctx)],
-    ...zones.map((z) => [`${z.slug}/index.html`, T.zonePage(ctx, z)]),
+    // a town merged into a service page (Tours, 14 December 2026) has no page of its own
+    ...zonePages.map((z) => [`${z.slug}/index.html`, T.zonePage(ctx, z)]),
     // one page for a car model with its own packages (content/models.js)
     ...models.map((m) => [`${m.slug}/index.html`, T.modelPage(ctx, m)]),
     ...landings.map((l) => [`${l.slug}/index.html`, T.landingPage(ctx, l)]),
@@ -150,7 +151,8 @@ export async function renderSite(out, assets) {
     ['/guides/', '0.6', null],
     ...guides.map((g) => [`/guides/${g.slug}/`, '0.6', g.still, g.updated]),
     ['/zones-intervention/', '0.6', null],
-    ...zones.map((z) => [`/${z.slug}/`, '0.6', null]),
+    // only the town pages Google is asked to index (content/zones.js, INDEXED)
+    ...zones.filter((z) => z.index).map((z) => [`/${z.slug}/`, '0.6', null]),
     ['/mentions-legales/', '0.2', null],
   ];
   // the pictures of each page in the sitemap (Google Images): its share image (a real job's

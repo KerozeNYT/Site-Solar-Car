@@ -108,7 +108,7 @@ export const guide = {
       h2: 'Votre toit noir à l’atelier de Vouvray, près de Tours',
       p: [
         'Une voiture rangée au garage ou sous abri garde son film plus longtemps qu’une voiture dehors toute l’année. Et le jour où vous voulez retrouver le toit d’origine, avant une revente par exemple, un professionnel retire le film à chaud puis nettoie les traces de colle : la peinture, restée à l’abri, réapparaît.',
-        'L’atelier est au 395 rue des Entrepreneurs, zone d’activité de l’Étang Vignon, à Vouvray (37210). Il reçoit sur rendez-vous du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h ; si vous venez de l’agglomération tourangelle, la page [covering à Tours](/covering-tours/) vous est consacrée. Le devis précise les zones, la référence du film et la durée d’immobilisation : [demandez le vôtre](/contact/?prestation=covering-dechromage) ou appelez le 06 12 04 57 00.',
+        'L’atelier est au 395 rue des Entrepreneurs, zone d’activité de l’Étang Vignon, à Vouvray (37210). Il reçoit sur rendez-vous du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h ; si vous venez de l’agglomération tourangelle, la page [covering à Tours](/covering-dechromage/#covering-depuis-tours) vous est consacrée. Le devis précise les zones, la référence du film et la durée d’immobilisation : [demandez le vôtre](/contact/?prestation=covering-dechromage) ou appelez le 06 12 04 57 00.',
       ],
     },
   ],

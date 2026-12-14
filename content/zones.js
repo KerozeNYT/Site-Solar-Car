@@ -77,6 +77,10 @@ const DEFAULTS = {
 const PAGES = [
   {
     slug: 'tours',
+    // 14 December 2026: no page of its own any more. « vitres teintées Tours » is the window tint
+    // page's search (merged into it, 301 in content/redirects.js); the town stays here for its
+    // road (the distance from Tours said across the site) and its words below, kept in case.
+    merged: '/vitres-teintees/',
     withIncluded: true,
     town: 'Tours',
     title: 'Vitres teintées Tours dès {priceFrom} · garanties à vie | SOLAR CAR 37',
@@ -451,6 +455,37 @@ const LISTED = [
   'Saint-Georges-sur-Cher', 'Ligueil', 'Contres', 'Richelieu', 'Saint-Aignan', 'Mer', 'Loudun',
 ];
 
-export const zones = [...PAGES, ...MORE].filter((p) => data[p.town]).map((p) => ({ ...p, slug: `vitres-teintees-${p.slug}`, ...data[p.town] }));
+/**
+ * The town pages Google is asked to index (14 December 2026): the towns of the Tours area and the
+ * larger towns within about 45 minutes, where people look for « vitres teintées » with the town's
+ * name (Blois already ranks: « pose film solaire blois », position 2.4 in Search Console). The
+ * other pages stay online, in the list of /zones-intervention/ and in the links between towns,
+ * but carry « noindex » and leave the sitemap: dozens of pages built on one model are doorway
+ * pages for Google, and they weighed on the whole site (Joué-lès-Tours 56th, Saint-Cyr 59th).
+ * To index a page again, add its town here.
+ */
+const INDEXED = new Set([
+  'Joué-lès-Tours',
+  'Saint-Cyr-sur-Loire',
+  'Saint-Pierre-des-Corps',
+  'Saint-Avertin',
+  'Chambray-lès-Tours',
+  'La Riche',
+  'Fondettes',
+  'Ballan-Miré',
+  'Montlouis-sur-Loire',
+  'Amboise',
+  'Loches',
+  'Blois',
+  'Vendôme',
+  'Chinon',
+]);
+
+/** `href`: where a link to the town goes (its page, or the page it was merged into); `index`: in Google */
+export const zones = [...PAGES, ...MORE]
+  .filter((p) => data[p.town])
+  .map((p) => ({ ...p, slug: `vitres-teintees-${p.slug}`, href: p.merged || `/vitres-teintees-${p.slug}/`, index: !p.merged && INDEXED.has(p.town), ...data[p.town] }));
+/** the towns that have a page of their own (Tours has none since 14 December 2026) */
+export const zonePages = zones.filter((z) => !z.merged);
 export const zonesListed = LISTED.filter((town) => data[town]).map((town) => ({ town, ...data[town] }));
 export const zonesDefaults = DEFAULTS;
