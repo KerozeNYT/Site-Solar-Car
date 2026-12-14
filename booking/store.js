@@ -2306,7 +2306,7 @@ export class Atelier {
       case 'banner/save': {
         if (!clip(b.text, 260)) return { ok: false, error: 'Écrivez le texte du bandeau.' };
         if (!b.starts || !b.ends || b.ends < b.starts) return { ok: false, error: 'Indiquez les dates du bandeau.' };
-        const theme = ['classique', 'noel', 'neon'].includes(b.theme) ? b.theme : 'classique';
+        const theme = ['classique', 'noel', 'neon', 'nouvel-an'].includes(b.theme) ? b.theme : 'classique';
         const values = [theme, clip(b.title, 60), clip(b.text, 260), clip(b.cta, 30) || 'Réserver', referralCode(b.code), dayStart(b.starts), dayEnd(b.ends), b.active ? 1 : 0];
         if (b.id && this.one('SELECT id FROM banners WHERE id = ?', String(b.id))) this.run('UPDATE banners SET theme = ?, title = ?, text = ?, cta = ?, code = ?, starts = ?, expires = ?, active = ? WHERE id = ?', ...values, String(b.id));
         else this.run('INSERT INTO banners (theme, title, text, cta, code, starts, expires, active, id, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...values, `b${now}`, now);

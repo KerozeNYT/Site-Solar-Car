@@ -119,6 +119,22 @@ export const realisations = [
     ],
   },
   {
+    // 14 December 2026: frames of the workshop's own video of this car (Reel « 3 films, 1 M2 »,
+    // Metricool), no text over them, no plate in the frame. What was done, from the workshop's
+    // caption and the video's labels: windshield « film irisé », windows « film nano-céramique »,
+    // rear lights « effet fumé ». The shades fitted are not known: never stated.
+    id: 'bmw-m2-grise',
+    service: 'vitres-teintees',
+    vehicle: 'BMW M2',
+    finish: 'Pare-brise irisé, vitres teintées et feux fumés',
+    text: 'Trois films sur la même voiture : un pare-brise irisé aux reflets bleus et violets, des vitres teintées en film nano-céramique et des feux arrière fumés.',
+    photos: [
+      { id: 'bmw-m2-grise-pare-brise-irise', alt: 'BMW M2 grise de trois quarts avant, pare-brise irisé aux reflets bleus et violets', focus: '50% 52%' },
+      { id: 'bmw-m2-grise-pare-brise-irise-profil', alt: 'Pare-brise irisé de la BMW M2 vu de côté, reflet bleu-violet devant un champ', focus: '50% 30%' },
+      { id: 'bmw-m2-grise-vitres-feux-teintes', alt: 'BMW M2 grise de trois quarts arrière, vitres arrière teintées et feux arrière fumés', focus: '50% 45%' },
+    ],
+  },
+  {
     id: 'audi-a7-sportback',
     service: 'vitres-teintees',
     vehicle: 'Audi A7 Sportback',

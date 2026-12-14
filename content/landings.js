@@ -8,9 +8,11 @@
  * photo, alt, focus }, proof (short facts under the buttons), sections (the rich sections of a
  * service page: prose, blocks, packages, steps, compare), faq (plain text answers), jobsTitle
  * (optional: the heading of the jobs shown under the page, when they are not all of that kind),
+ * jobFirst (optional: the id of the job shown first under the page), forfait (optional: the
+ * `forfait` the quote request is sent with, read by src/js/main.js),
  * local (optional, `false`: a page of one job of the service, not written for Tours).
  * Since 7 December 2026 a service may have such a page for one of its jobs (the ceramic coating,
- * /traitement-ceramique/, `local: false`): it is listed with the services, not with the pages
+ * /traitement-ceramique/; the iridescent windshield film, /pare-brise-irise/, 14 December; `local: false`): it is listed with the services, not with the pages
  * for Tours, and each page keeps one main search of its own.
  *
  * Facts come from the service pages, content/pricing.js and content/booking.js only: detailing and
@@ -19,6 +21,7 @@
 import { landing as detailing } from './landings/detailing-tours.js';
 import { landing as covering } from './landings/covering-tours.js';
 import { landing as ceramic } from './landings/traitement-ceramique.js';
+import { landing as iridescent } from './landings/pare-brise-irise.js';
 
 // the first page of a service is the one its service page sends the visitors from Tours to
-export const landings = [detailing, covering, ceramic];
+export const landings = [detailing, covering, ceramic, iridescent];

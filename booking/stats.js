@@ -65,6 +65,8 @@ export function hostOf(h) {
 // an ad click: Google Ads adds gclid (or gbraid / wbraid) to the address, TikTok ads ttclid; other
 // campaigns (Instagram, Facebook) are tagged utm_medium=cpc in the ad's link
 const PAID = /^(cpc|ppc|paid|ads?|sea|paid[-_ ]?search)$/i;
+// the names of the ad click ids a page sends (src/js/main.js), joined by « + »
+const AD_IDS = /^(gclid|gbraid|wbraid|ttclid)(\+(gclid|gbraid|wbraid|ttclid)){0,3}$/;
 
 /** where a visit comes from (utm = utm_source, medium = utm_medium, ad = an ad click id was there) */
 export function sourceOf(ref, utm = '', medium = '', ad = false) {
@@ -100,8 +102,12 @@ export function hitFromPage(text, site) {
     if (row.entry) {
       const ref = hostOf(h.r);
       const str = (v) => (typeof v === 'string' ? v.slice(0, 40) : '');
-      row.source = sourceOf(ref, str(h.u), str(h.m), h.g === 1);
-      row.ref = row.source === 'moteurs' || row.source === 'reseaux' || row.source === 'sites' ? ref : '';
+      // the ad click ids found in the address (pages before 14 December 2026 sent 1 for « one »)
+      const ids = h.g === 1 ? 'identifiant' : typeof h.g === 'string' && AD_IDS.test(h.g) ? h.g : '';
+      row.source = sourceOf(ref, str(h.u), str(h.m), !!ids);
+      row.ref = row.source === 'moteurs' || row.source === 'reseaux' || row.source === 'sites' || row.source === 'pub' ? ref : '';
+      // what made a visit « Publicité »: the ids, or the utm_medium of the link
+      if (row.source === 'pub') row.detail = ids || `utm_medium=${str(h.m).replace(/[^\w-]/g, '').slice(0, 20)}`;
     }
   } else if (typeof h.x === 'string') {
     row.detail = h.x.replace(/[^\p{L}\p{N} +\-'’]/gu, '').trim().slice(0, 60);
@@ -226,7 +232,9 @@ export class Stats {
           )
         : [],
       sources: q(`SELECT source, COUNT(*) AS n FROM hits WHERE ${W} AND kind = 'page' AND entry = 1 GROUP BY source`, ...cur),
-      refs: q(`SELECT source, ref, COUNT(*) AS n FROM hits WHERE ${W} AND kind = 'page' AND entry = 1 AND ref <> '' GROUP BY source, ref ORDER BY n DESC LIMIT 12`, ...cur),
+      refs: q(`SELECT source, ref, COUNT(*) AS n FROM hits WHERE ${W} AND kind = 'page' AND entry = 1 AND ref <> '' AND source <> 'pub' GROUP BY source, ref ORDER BY n DESC LIMIT 12`, ...cur),
+      // the visits counted as « Publicité »: the click ids or utm_medium found, and the referring site
+      ads: q(`SELECT detail, ref, COUNT(*) AS n FROM hits WHERE ${W} AND kind = 'page' AND entry = 1 AND source = 'pub' GROUP BY detail, ref ORDER BY n DESC LIMIT 10`, ...cur),
       pages: q(`SELECT page, COUNT(*) AS views, SUM(entry) AS entries FROM hits WHERE ${W} AND kind = 'page' GROUP BY page ORDER BY views DESC LIMIT 15`, ...cur),
       devices: q(`SELECT device, SUM(entry) AS visits FROM hits WHERE ${W} AND kind = 'page' GROUP BY device`, ...cur),
       actions: q(`SELECT kind, page, COUNT(*) AS n FROM hits WHERE ${W} AND kind NOT IN ('page', 'rdv', 'connu') GROUP BY kind, page ORDER BY n DESC LIMIT 60`, ...cur),

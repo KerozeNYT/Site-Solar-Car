@@ -232,7 +232,7 @@ const baseGuides = [
         : 'Fibre optique, générateur LED, scintillement, étoiles filantes, constellation : comment se pose un ciel étoilé dans le pavillon d’une voiture.',
     },
     kicker: 'Personnalisation',
-    updated: '2026-12-09',
+    updated: '2026-12-14',
     service: 'ciel-etoile',
     brief: [
       'Chaque étoile est la pointe d’une fibre optique, éclairée par un générateur à LED caché dans le pavillon.',
@@ -243,7 +243,7 @@ const baseGuides = [
     photo: { id: 'audi-s1-ciel-etoile', focus: '50% 32%', alt: 'Ciel étoilé en fibre optique dans le pavillon d’une Audi S1, étoiles blanches, violettes et rouges' },
     still: 'stars',
     intro:
-      'Popularisé par les voitures de grand luxe, le ciel étoilé transforme le pavillon en voûte céleste. Voici comment il est conçu et posé, les options à choisir et ce qu’il coûte.',
+      'Ciel étoilé, toit étoilé ou plafond étoilé : popularisé par les voitures de grand luxe, il transforme le pavillon en voûte céleste. Voici comment il est conçu et posé dans une voiture, les options à choisir et ce qu’il coûte, avec les réponses de l’atelier SOLAR CAR 37, près de Tours.',
     sections: [
       {
         h2: 'Le principe : la fibre optique',

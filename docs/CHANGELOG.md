@@ -14,6 +14,59 @@
 - **« Joindre le devis à l'e-mail »**, une case présente dans **tous** les modes de Nouveau RDV. Elle est cochée d'office pour le virement, décochée pour les autres modes. Le devis est **fait et numéroté dans Abby**, puis joint en PDF. Sans clé Abby, l'atelier joint son propre PDF. L'aperçu de l'e-mail liste les pièces jointes, sans rien numéroter.
 - L'e-mail d'atelier « Nouveau RDV — … » se termine par « · virement attendu » pour ce mode.
 
+## 14 décembre 2026 — Nouvel An et promo pare-brise irisé : préparés, rien d'allumé
+
+- **Maquette du Nouvel An** : un look `nouvel-an` qui garde le noir et or (étincelle ✦ devant les petits titres, lumières dorées sous l'en-tête, petits feux d'artifice dorés six secondes à l'arrivée, une fois par visite) et un style de bandeau « Nouvel An ». **Sans dates** : visible seulement en aperçu (`?apercu-theme=nouvel-an&feux=1`). À programmer au 1er janvier après validation : `docs/NOUVEL-AN-2027.md`.
+- Un bandeau **sans code** n'affiche plus de compte à rebours (un message n'est pas une offre).
+- **Promo pare-brise irisé à 180 €** : questions à trancher, mécanisme proposé, règle des 30 jours sur les prix barrés et textes prêts (bandeau, post Google, Reel) dans `docs/PROMO-PARE-BRISE-IRISE.md`. Rien n'est actif.
+
+## 14 décembre 2026 — Pare-brise irisé, ciel étoilé, Tours et pages des communes
+
+- **Nouvelle page `/pare-brise-irise/`** : le film à effet caméléon (bleu-violet, bleu, jaune doré, rouge), ce que dit la loi (70 % à l'avant), le prix (350 €, athermique 290 €), le déroulé, l'accès depuis Tours et 7 questions. Photos **réelles** : trois images du Reel « 3 films, 1 M2 » de l'atelier (BMW M2 grise : pare-brise irisé, vitres teintées, feux fumés), devenues la réalisation `/realisations/bmw-m2-grise-vitres-teintees/`. Liens depuis `/vitres-teintees/` et le guide des prix ; le bouton « Demander un devis » préremplit « Pare-brise irisé ».
+- **Guide du ciel étoilé** (position 10 sur « ciel étoilé voiture ») : sommaire cliquable (tous les guides de plus de cinq parties en ont un désormais), les autres noms cherchés (toit étoilé, plafond étoilé, « starlight »), ce qui fait varier le prix dans la fourchette, deux questions (« est-ce la même chose ? », « où le faire poser près de Tours ? »), date de mise à jour.
+- **Tours** : `/vitres-teintees/` vise maintenant « vitres teintées voiture » (titre sans « Tours »), pour ne plus disputer « vitres teintées Tours » à `/vitres-teintees-tours/`. Celle-ci reçoit une vraie photo (l'Audi A7 devant l'atelier) et deux questions (« vitre teintée ou film solaire ? », « à quelle heure venir de Tours ? ») ; l'accueil y renvoie avec les mots « vitres teintées à Tours », « detailing à Tours », « covering à Tours ».
+- **Pages des 79 communes** : chacune présente aussi trois autres prestations (feux teintés, phares, ciel étoilé, detailing, covering, déchromage, pare-brise irisé), avec leur prix quand il est publié. Le trio, l'ordre, la formulation (quatre versions par prestation), le titre et la phrase d'ouverture (selon la durée du trajet) changent d'une commune à l'autre : 79 blocs tous différents (`content/zones-services.js`). Le texte propre à chaque commune (trajet, lieu, questions) reste en place.
+
+## 14 décembre 2026 — Fiche Google : tout dans Metricool, sans doublon
+
+- Le robot de la fiche Google est **en pause** (`FICHE_ROBOT = "pause"`) : ce qui part sur la fiche se programme dans Metricool.
+- 22 photos de galerie programmées dans Metricool (lundi et jeudi) étaient **les mêmes** que les 22 posts Google déjà prévus (mardi et vendredi, du 1er décembre au 19 février) : la McLaren du 1er décembre revenait le 17. Repassées en brouillons, rien ne part en double.
+- `inMetricool` (`content/fiche-google.js`) : chaque photo de la file avec le jour de son post Google ; `/fiche-google/photos.json` les marque, le robot ne les envoie jamais. Test : `booking/test/fiche.test.mjs` (225 tests du serveur au vert).
+
+## 14 décembre 2026 — Fiche Google : un post avec la photo du mardi (éteint : les posts sont dans Metricool)
+
+- **Éteint le jour même, avant son premier passage** : 18 posts Google sont déjà programmés dans Metricool (deux par semaine jusqu'au 19 février 2027), là où l'atelier les voit. Le robot ne publie que la photo ; le post ne se rallume qu'avec `FICHE_POSTS = "1"` (`booking/wrangler.toml`).
+
+- Chaque mardi, le robot de la fiche Google publie, avec la photo de la semaine, un **post** qui la présente : la voiture et la prestation, la phrase de la réalisation, « Une réalisation de l'atelier SOLAR CAR 37, à Vouvray, près de Tours », et le bouton « En savoir plus » vers la page de la réalisation (`?utm_source=fiche-google`). Une autre photo d'une voiture déjà présentée commence par sa légende.
+- La photo est notée avant le post : un post refusé ne fait jamais repartir la photo, et l'atelier reçoit un e-mail. Si Google ne peut pas lire la photo pour le post, le post part sans photo.
+- La page de suivi du robot montre le texte du prochain post ; `/fiche-google/photos.json` porte maintenant la voiture, la finition, le texte et la page de chaque réalisation.
+- Détails : `docs/FICHE-GOOGLE-AUTO.md`. Tests : `booking/test/fiche.test.mjs` (223 tests du serveur au vert).
+
+## 14 décembre 2026 — Statistiques : d'où viennent les visites comptées « Publicité »
+
+- Le bilan de novembre compte 35 % des visites en « Publicité », alors que l'atelier n'a **jamais** fait de publicité (aucune dépense sur Google Ads ni Meta, aucune publication boostée sur TikTok ou Instagram, vérifié le 13 décembre 2026). Le compteur range une visite en « Publicité » quand l'adresse d'arrivée porte un identifiant de clic d'annonce (`gclid`, `gbraid`, `wbraid`, `ttclid`) ou `utm_medium=cpc` ; aucun lien du site n'en porte. Il n'avait gardé ni l'identifiant ni le site d'origine : impossible de savoir qui les ajoute.
+- Désormais les pages envoient le **nom** des identifiants trouvés (jamais leur valeur), et chaque visite « Publicité » garde ce nom (ou le `utm_medium`) et le site d'origine. Le tableau de bord les affiche sous les sources : « Publicité : ce qui l'a signalé, et d'où ». Une fois l'origine connue, ces visites seront reclassées à la bonne source (les chiffres de novembre ne peuvent pas l'être).
+- Le serveur comprend l'ancien format (pages encore en cache) et le nouveau.
+
+## 13 décembre 2026 — Annuaires, Bing et IA : fiche identité, IndexNow
+
+- **`docs/ANNUAIRES.md`** : la fiche identité à copier-coller dans tous les annuaires (nom `SOLAR CAR 37`, adresse, téléphone, horaires, fermetures, prestations et prix du site, trois descriptions de 139, 421 et 658 caractères) ; le pas-à-pas de Bing Webmaster Tools, Bing Places, Apple Business Connect et PagesJaunes ; la question du nom de la fiche Google (« Solar Car Tours (37) ») ; 25 questions à poser chaque mois à ChatGPT, Gemini, Claude et Copilot, avec un tableau de relevé.
+- **Sorank : non**. Ce n'est pas un service d'annuaires mais un outil d'articles écrits par une IA et d'échange de liens entre clients, deux pratiques sanctionnées par Google ; la mesure des citations par les IA se fait à la main (`docs/ANNUAIRES.md`, section 4).
+- **IndexNow** : le serveur de réservation signale chaque jour à 16 h UTC à Bing (et aux autres moteurs IndexNow) les pages du plan du site dont le contenu a changé la veille ou le jour même (`booking/indexnow.js`, tests `booking/test/indexnow.test.mjs`). Clé publique : `public/6085490731f158d18a826f1d97de8548.txt` et `INDEXNOW_KEY` dans `booking/wrangler.toml`.
+
+## 13 décembre 2026 — Audit Kerozia : poids de l'accueil, champ du formulaire, titres
+
+Audit Kerozia du 13 décembre 2026 (97/100 ; 3 points « importants », 1 « à améliorer »), chaque point vérifié sur le site avant correction.
+
+- **« Page d'accueil très lourde (7,7 Mo) »** : ce n'étaient pas les images (déjà en WebP, 136 Ko en tout) mais le film d'accueil. Deux changements dans `src/js/film.js` :
+  - la version légère du film (3,6 Mo) ne se télécharge plus dès la fin du chargement, mais au premier signe du visiteur (doigt, souris, molette, clavier, défilement) ou après 3 secondes sur la page. L'image d'ouverture restait de toute façon à l'écran jusqu'au premier défilement : rien ne change à l'œil. Une visite qui repart aussitôt, un robot ou un outil de mesure ne télécharge plus le film ; la mesure de Google (PageSpeed) ne le compte donc plus. Le film lui-même pèse toujours 3,6 Mo pour qui le regarde ;
+  - si le décodage image par image tarde plus de 8 secondes (appareil lent), le lecteur vidéo prend le film déjà en mémoire au lieu de le retélécharger (3,6 Mo de plus jusqu'ici ; c'est l'explication la plus probable des 7,7 Mo mesurés par Google, soit deux fois le film plus la page).
+  - Vérifié dans Chromium : sans geste, rien pendant 3 s puis le film ; souris à 0,3 s, film à 0,6 s ; défilement à la molette et au doigt, film affiché image par image ; décodage bloqué, lecteur vidéo sur le film en mémoire, un seul téléchargement. Lighthouse sur une copie locale : accueil 0,7 Mo sans compression (au lieu de 4 Mo).
+- **« Des champs de formulaire n'ont pas d'intitulé » (`_gotcha`, /contact/)** : c'est le champ piège anti-robots, invisible. Il a maintenant son intitulé (« Laissez ce champ vide ») et est caché à tous dans un bloc `aria-hidden` ; il piège toujours les robots.
+- **« Esthétique automobile » absent du titre de l'accueil** : titre « Vitres teintées & esthétique automobile, Vouvray | SOLAR CAR 37 » (63 caractères), titre principal « SOLAR CAR 37 — Vitres teintées & esthétique automobile près de Tours », description qui commence par « Esthétique automobile à Vouvray, près de Tours » (157 caractères). Detailing, covering et les autres prestations restent nommés juste en dessous.
+- **Titre trop long (page Tesla Model 3, 68 caractères)** : « Vitres teintées Tesla Model 3 près de Tours | SOLAR CAR 37 » (58) ; le prix reste dans la description.
+- Non repris : « requêtes de blocage du rendu » et « CSS inutilisé » (0,2 s chacune au mieux selon Google, note de vitesse déjà à 99/100).
+
 ## 12 décembre 2026 — Logo des e-mails lisible en mode sombre, devis à jour d'un RDV fait dans Abby
 
 - **Logo des e-mails** : sur iPhone en mode sombre, Gmail inverse les couleurs du message mais pas les images. Le bandeau noir devenait clair, et le texte blanc « SOLAR CAR » disparaissait (blanc sur blanc). Le logo a maintenant **son propre fond noir arrondi** dans l'image : il reste lisible dans tous les cas. En mode normal, rien ne change. Tous les e-mails clients sont concernés : RDV, devis, cartes, campagne.

@@ -82,6 +82,8 @@ const PAGES = [
     title: 'Vitres teintées Tours dès {priceFrom} · garanties à vie | SOLAR CAR 37',
     description: 'Vitres teintées pour Tours : atelier à {km} km (Vouvray), 3/4 arrière dès {priceFrom}, film nano-céramique garanti à vie, prix affichés et réservation en ligne.',
     kicker: 'Tours · atelier à {km} km',
+    // a real job, in front of the workshop (content/realisations.js): the only town page with a photo
+    photo: { id: 'audi-a7-sportback-vitres-teintees', focus: '50% 60%', alt: 'Audi A7 Sportback grise aux vitres arrière teintées, devant l’atelier SOLAR CAR 37 à Vouvray, près de Tours' },
     h1: 'Vitres teintées Tours : votre atelier est à {km} km, à Vouvray',
     lead: 'Vous cherchez où faire teinter vos vitres ou poser un film solaire près de Tours ? L’atelier SOLAR CAR 37 est à {km} km du centre, {dir} de Tours, sur la rive droite de la Loire. Les prix sont affichés par type de voiture, le film nano-céramique est garanti à vie, et le créneau se réserve en ligne.',
     intro:
@@ -98,6 +100,9 @@ const PAGES = [
       ['Faut-il prendre rendez-vous ?', 'Oui : l’atelier reçoit une voiture par créneau. La réservation se fait en ligne, de {notice} h à six mois à l’avance, ou par téléphone au {phone}.'],
       ['Quelle garantie sur le film ?', 'Le film nano-céramique posé à l’atelier est garanti à vie, film et pose. Les conditions vous sont remises avec la facture ; en cas de souci, il suffit de revenir à Vouvray.'],
       ['Peut-on teinter les vitres avant ?', 'À l’avant, le pare-brise et les vitres latérales doivent laisser passer au moins 70 % de la lumière ; à l’arrière, la teinte est libre. Nous vous conseillons avant la pose, voiture sous les yeux.'],
+      // added on 14 December 2026: « pose film solaire tours » (Search Console, position 54)
+      ['Vitre teintée ou film solaire : est-ce la même chose ?', 'Oui : teinter une vitre, c’est poser un film solaire sur sa face intérieure. À l’atelier, c’est un film nano-céramique, sans métal, en six teintes de {shadeMin} à {shadeMax} % de lumière transmise, au même prix quelle que soit la teinte, garanti à vie.'],
+      ['À quelle heure venir de Tours ?', 'Les créneaux commencent à {starts}, du lundi au vendredi. Comptez environ {time} depuis le centre de Tours, un peu plus aux heures de pointe sur l’A10 ; la pose dure environ deux heures.'],
     ],
   },
   {

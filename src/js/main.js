@@ -1,6 +1,7 @@
 // Site-wide behaviour. Everything here is progressive enhancement: pages work without it.
 import { startAmbient } from './ambient.js';
 import { startSnow } from './snow.js';
+import { startFireworks } from './fireworks.js';
 import { deadlineText, runCountdown } from './countdown.js';
 import { startClosures } from './closures.js';
 
@@ -16,6 +17,8 @@ startClosures();
 startAmbient();
 // December (look « noel »): snow over the pages
 startSnow();
+// New Year (look « nouvel-an »): a few gold fireworks when a visitor arrives
+startFireworks();
 {
   // the backdrop rests while the 3D tour fills the screen (it is hidden behind it anyway)
   const ambient = document.querySelector('[data-ambient]');
@@ -482,9 +485,12 @@ function sendHit(hit) {
   // way back from the payment page
   const entry = nav === 'navigate' && bare(ref) !== bare(location.hostname) && !/(^|\.)stripe\.com$/.test(ref);
   // campaign tags of the address: utm_source (the Google profile link), utm_medium and the ad click
-  // ids Google Ads and TikTok ads add (only "there was one" is sent, never the id itself)
+  // ids Google Ads and TikTok ads add: only the names of those present are sent (« gclid »,
+  // « gbraid+gclid »…), never the ids themselves. The names are kept with the visit's source, to
+  // tell where visits counted as « Publicité » really come from while the workshop runs no ad
+  // (14 December 2026: 35 % of November's visits, without any ad spend).
   const qs = new URLSearchParams(location.search);
-  const ad = ['gclid', 'gbraid', 'wbraid', 'ttclid'].some((k) => qs.has(k)) ? 1 : 0;
+  const ad = ['gclid', 'gbraid', 'wbraid', 'ttclid'].filter((k) => qs.has(k)).join('+');
   const hit = entry ? { t: 'page', e: 1, r: ref, u: qs.get('utm_source') || '', m: qs.get('utm_medium') || '', g: ad } : { t: 'page', e: 0 };
   if (document.prerendering) document.addEventListener('prerenderingchange', () => sendHit(hit), { once: true });
   else sendHit(hit);
@@ -696,10 +702,11 @@ function keptBand() {
 function showBand(b, preview) {
   const root = new URL(document.querySelector('.site-header__logo')?.getAttribute('href') || '/', location.href);
   const el = document.createElement('aside');
-  el.className = `promo-band promo-band--${/^(classique|noel|neon)$/.test(b.theme) ? b.theme : 'classique'}`;
-  el.setAttribute('aria-label', 'Offre du moment');
+  el.className = `promo-band promo-band--${/^(classique|noel|neon|nouvel-an)$/.test(b.theme) ? b.theme : 'classique'}`;
+  // a band without a code is a message (« Bonne année »), not an offer
+  el.setAttribute('aria-label', b.code ? 'Offre du moment' : 'Message de l’atelier');
   el.innerHTML =
-    '<div class="promo-band__fx" aria-hidden="true"></div><p class="promo-band__title"></p><div class="promo-band__ticker"><p class="visually-hidden"></p><div class="promo-band__track" aria-hidden="true"><span></span><span></span></div></div><a class="promo-band__cta"></a><button type="button" class="promo-band__close" aria-label="Fermer l’offre">×</button>';
+    `<div class="promo-band__fx" aria-hidden="true"></div><p class="promo-band__title"></p><div class="promo-band__ticker"><p class="visually-hidden"></p><div class="promo-band__track" aria-hidden="true"><span></span><span></span></div></div><a class="promo-band__cta"></a><button type="button" class="promo-band__close" aria-label="${b.code ? 'Fermer l’offre' : 'Fermer le message'}">×</button>`;
   const title = el.querySelector('.promo-band__title');
   if (b.title) title.textContent = b.title;
   else title.remove();
@@ -714,7 +721,8 @@ function showBand(b, preview) {
   // the code's deadline and the time left (« Plus que 5 jours », then to the second on the last
   // day), once the code is valid; the band goes at the end of the offer
   const now = Date.now();
-  if (b.ends > now && !(b.starts > now)) {
+  // (an offer only: a band without a code, a greeting, has no deadline to tell)
+  if (b.code && b.ends > now && !(b.starts > now)) {
     const left = document.createElement('p');
     left.className = 'promo-band__left';
     left.innerHTML = `<span class="promo-band__until">Jusqu’au ${deadlineText(b.ends)}</span> <span class="promo-band__time" role="timer"></span>`;
@@ -850,8 +858,9 @@ if (form) {
   const forfait = q.get('forfait');
   const msg = form.querySelector('[name="message"]');
   if (msg && !msg.value && (config || vehicle || forfait)) {
-    // detailing packages (content/sections/detailing-carrosserie.js)
-    const label = { essentiel: 'Essentiel', eclat: 'Éclat', correction: 'Correction', signature: 'Signature céramique' }[forfait];
+    // detailing packages (content/sections/detailing-carrosserie.js); the iridescent windshield film
+    // alone (/pare-brise-irise/)
+    const label = { essentiel: 'Essentiel', eclat: 'Éclat', correction: 'Correction', signature: 'Signature céramique', 'pare-brise-irise': 'Pare-brise irisé (couleur à préciser)' }[forfait];
     const lines = [config ? 'Configuration choisie sur le simulateur :' : `Forfait souhaité : ${label || forfait}`];
     if (config) lines.push(config);
     if (vehicle && !(config || '').includes(vehicle)) lines.push(`Catégorie de véhicule : ${vehicle}`);

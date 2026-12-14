@@ -15,6 +15,55 @@ fiche Google (API Business Profile, au nom du compte Google propriétaire)
    + e-mail « nouvelle photo publiée » (ou « problème ») à l'atelier
 ```
 
+## En pause depuis le 14 décembre 2026 : la fiche Google se pilote dans Metricool
+
+Le robot ne publie plus rien le mardi (`FICHE_ROBOT = "pause"` dans `booking/wrangler.toml`) : tout
+ce qui part sur la fiche Google est programmé dans **Metricool**, où l'atelier le voit. Le bouton
+« Envoyer la prochaine photo » de la page de suivi marche toujours, à la main.
+
+**Pas de doublon** : les 22 photos de la file sont déjà toutes dans un post Google de Metricool (le
+mardi et le vendredi, du 1er décembre 2026 au 19 février 2027, dans l'ordre de la file). La liste
+`inMetricool` (`content/fiche-google.js`) donne, pour chaque photo, le jour de son post ;
+`/fiche-google/photos.json` la marque (`metricool`) et le robot ne l'envoie jamais. Le 14 décembre,
+ces mêmes 22 photos avaient été programmées en plus comme photos de galerie (lundi et jeudi, du
+17 décembre au 1er mars) : l'atelier a vu le doublon (la McLaren du 1er décembre revenait le
+17), elles sont repassées en **brouillons** dans Metricool et ne partent pas.
+
+Pour une photo de plus par semaine, il faut une **photo neuve** (une nouvelle réalisation, ou une
+voiture pas encore montrée) : la programmer dans Metricool (Google, type « photo »), puis l'ajouter à
+`inMetricool` avec son jour. Pour relancer le robot : retirer `FICHE_ROBOT` et déployer le serveur.
+
+## Le post qui peut accompagner la photo (éteint : les posts Google sont dans Metricool)
+
+**Éteint depuis le 14 décembre 2026, avant son premier passage** : les posts Google de la fiche
+sont programmés dans **Metricool** (marque « Solar Car 37 », deux par semaine, le mardi à 9 h 30 et
+le vendredi à 17 h 30, déjà prévus jusqu'au 19 février 2027), où l'atelier les voit et les modifie.
+Un post du robot en plus ferait doublon. Le robot ne publie donc que la **photo** (galerie de la
+fiche). Pour le rallumer, seulement si Metricool ne programme plus de posts Google :
+`FICHE_POSTS = "1"` dans `booking/wrangler.toml` (`[vars]`), puis déployer le serveur.
+
+Allumé, avec chaque photo du mardi, le robot publie un **post** (« Nouveautés » de la fiche) : la même
+photo, quelques lignes tirées de la réalisation du site, et un bouton **« En savoir plus »** vers la
+page de la réalisation (`/realisations/<page>/?utm_source=fiche-google` : ces visites comptent en
+« Fiche Google » dans les statistiques). Texte écrit par `postFor` (`content/fiche-google.js`) :
+
+> McLaren 720S · Covering noir satiné
+>
+> Carrosserie orange d'origine, entièrement habillée d'un film noir satiné : pare-chocs déposé
+> pendant la pose pour replier le film sur les bords.
+>
+> Une réalisation de l'atelier SOLAR CAR 37, à Vouvray, près de Tours.
+
+- Une 2e ou 3e photo d'une voiture déjà présentée commence par sa propre légende, puis nomme la
+  réalisation.
+- Jamais de numéro de téléphone dans le texte (Google refuse ces posts).
+- Si Google refuse le post, la photo reste publiée et comptée (elle ne repart pas) ; l'atelier
+  reçoit un e-mail « photo publiée, post refusé », même avec `FICHE_MAILS = "erreurs"`.
+- La page de suivi montre le texte du prochain post sous la prochaine photo, et un lien « post »
+  à côté de chaque photo publiée avec le sien.
+- Les posts ne font pas monter la fiche dans Google ; ils la gardent vivante et montrent le
+  travail (13 décembre 2026, docs/ANNUAIRES.md). Ne pas en publier plus d'un par semaine.
+
 ## L'ordre des photos
 
 - La file d'attente, ce sont les **photos des réalisations du site** (`content/realisations.js`),

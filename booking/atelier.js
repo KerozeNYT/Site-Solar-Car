@@ -79,7 +79,7 @@ const HEADERS = {
 };
 
 /** the looks of a band (src/styles/main.css, .promo-band--…) */
-const THEMES = { classique: 'Classique (noir et or)', noel: 'Noël (rouge, neige)', neon: 'Néon (coucher de soleil)' };
+const THEMES = { classique: 'Classique (noir et or)', noel: 'Noël (rouge, neige)', 'nouvel-an': 'Nouvel An (noir et or, étincelles)', neon: 'Néon (coucher de soleil)' };
 const bandState = (x, now) => (!x.active ? '<span class="tag tag--off">en pause</span>' : now < x.starts ? '<span class="tag tag--gold">programmé</span>' : now > x.expires ? '<span class="tag tag--off">terminé</span>' : '<span class="tag tag--ok">affiché</span>');
 /** the public site (the preview until the site is on solarcar37.fr) */
 const siteUrl = (env) => String(env.SITE_URL || B.siteUrl).replace(/\/$/, '');

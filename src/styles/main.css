@@ -4826,6 +4826,56 @@ p {
 .guide__brief li {
   margin: 0.3em 0;
 }
+/* the other services on a town page (content/zones-services.js): three short paragraphs */
+.zone-more {
+  display: grid;
+  gap: 18px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  margin: 8px 0 28px;
+}
+.zone-more__lead {
+  grid-column: 1 / -1;
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted, inherit);
+}
+.zone-more__item h3 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+.zone-more__item h3 a {
+  color: var(--text);
+  text-decoration-color: rgba(var(--accent-rgb), 0.5);
+}
+.zone-more__item p {
+  margin: 0;
+}
+.zone-more__all {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+/* the table of contents of a long guide, under the short answer */
+.guide__toc ol {
+  margin: 0;
+  padding-left: 1.4em;
+  columns: 2 18rem;
+  column-gap: 32px;
+}
+.guide__toc li {
+  margin: 0.3em 0;
+  break-inside: avoid;
+}
+.guide__toc a {
+  color: var(--text);
+  text-decoration-color: rgba(var(--accent-rgb), 0.5);
+}
+.guide__toc a:hover {
+  color: var(--accent);
+}
 .guide__cta .btn--ghost {
   color: var(--text);
   border-color: rgba(255, 255, 255, 0.35);
@@ -6299,6 +6349,34 @@ button.cal__day.is-on {
     background-position: 30px 0, -20px 0, 10px 0, -30px 0;
   }
 }
+/* Nouvel An: a night sky (deep blue to violet and rose), gold title and button, coloured sparks
+   twinkling (a greeting, no offer: no deadline shown) */
+.promo-band--nouvel-an {
+  --band-bg: linear-gradient(105deg, #0d0b26, #2a1257 30%, #5b1a6e 55%, #2a1257 78%, #0d0b26);
+  --band-line: #e9cd82;
+  --band-text: #fff8ec;
+  --band-title-bg: linear-gradient(90deg, #f6e3a6, #d4a943);
+  --band-title-fg: #1a1408;
+  --band-cta-bg: linear-gradient(90deg, #f6e3a6, #e9cd82);
+  --band-cta-fg: #1a1408;
+}
+.promo-band--nouvel-an .promo-band__title::before {
+  content: '✦ ';
+}
+.promo-band--nouvel-an .promo-band__fx {
+  background-image: radial-gradient(2px 2px at 24px 14px, #f6e3a6 50%, transparent 51%), radial-gradient(1.6px 1.6px at 70px 38px, #ff5f8f 50%, transparent 51%), radial-gradient(2.2px 2.2px at 118px 10px, #4fd1ff 50%, transparent 51%), radial-gradient(1.6px 1.6px at 150px 46px, #b26bff 50%, transparent 51%), radial-gradient(1.4px 1.4px at 182px 24px, #fff 50%, transparent 51%);
+  background-size: 200px 60px;
+  animation: band-sparkle 1.8s ease-in-out infinite alternate;
+  opacity: 0.95;
+}
+@keyframes band-sparkle {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
 /* Néon: sunset, palm trees, neon light (an original look) */
 .promo-band--neon {
   --band-bg: linear-gradient(100deg, #2b0a3d, #7a1b8f 22%, #ff2e88 48%, #ff8a3d 74%, #ffd36e);
@@ -6893,9 +6971,153 @@ html[data-saison='noel'] .site-footer {
   border-top: 3px solid #f4f1ec;
 }
 
+/* ---- nouvel-an: the black and gold kept as the base, dressed for the party: a night sky of
+   coloured glows (violet, rose, cyan) at the top of the backdrop, titles in gold turning rose and
+   violet, a twinkling star before the small titles, a garland of coloured lights under the header
+   and on the edge of the footer, a star that sparkles on the logo, and fireworks with confetti over
+   the page (src/js/fireworks.js) */
+html[data-saison='nouvel-an'] {
+  --ny-rose: #ff5f8f;
+  --ny-violet: #b26bff;
+  --ny-cyan: #4fd1ff;
+  --ny-green: #3ee6a0;
+}
+html[data-saison='nouvel-an'] .ambient {
+  background: radial-gradient(70% 45% at 12% -6%, rgba(178, 107, 255, 0.2), transparent 70%), radial-gradient(60% 40% at 88% -4%, rgba(255, 95, 143, 0.16), transparent 70%), radial-gradient(110% 55% at 50% -10%, rgba(246, 227, 166, 0.14), transparent 62%), radial-gradient(90% 50% at 50% 112%, rgba(79, 209, 255, 0.08), transparent 70%), var(--bg);
+}
+html[data-saison='nouvel-an'] h1 em,
+html[data-saison='nouvel-an'] h2 em,
+html[data-saison='nouvel-an'] h3 em,
+html[data-saison='nouvel-an'] .title-em {
+  background: linear-gradient(90deg, #f6e3a6, #e9cd82 30%, #ff8fb1 62%, #c08bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  padding-right: 0.12em;
+  margin-right: -0.06em;
+}
+html[data-saison='nouvel-an'] .kicker::before {
+  content: '✦';
+  width: auto;
+  height: auto;
+  background: none;
+  font-size: 1.1em;
+  letter-spacing: 0;
+  color: var(--accent);
+  text-shadow: 0 0 8px currentColor;
+  animation: ny-star 6s linear infinite;
+}
+@keyframes ny-star {
+  0%,
+  100% {
+    color: #e9cd82;
+  }
+  25% {
+    color: #ff5f8f;
+  }
+  50% {
+    color: #b26bff;
+  }
+  75% {
+    color: #4fd1ff;
+  }
+}
+html[data-saison='nouvel-an'] .btn--primary {
+  box-shadow: 0 14px 34px -16px rgba(233, 205, 130, 0.9), 0 0 26px -8px rgba(255, 95, 143, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+/* a star that sparkles at the corner of the logo */
+html[data-saison='nouvel-an'] .site-header__logo {
+  position: relative;
+}
+html[data-saison='nouvel-an'] .site-header__logo::after {
+  content: '✦';
+  position: absolute;
+  top: -2px;
+  right: -12px;
+  font-size: 13px;
+  line-height: 1;
+  color: #fff6e2;
+  text-shadow: 0 0 6px #f6e3a6, 0 0 14px rgba(255, 95, 143, 0.8);
+  pointer-events: none;
+  animation: ny-glint 2.6s ease-in-out infinite;
+}
+@keyframes ny-glint {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.6) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(45deg);
+  }
+}
+/* garland lights under the header: gold, rose, violet, cyan, emerald, twinkling */
+html[data-saison='nouvel-an'] .site-header {
+  border-bottom-color: rgba(var(--accent-rgb), 0.3);
+}
+html[data-saison='nouvel-an'] .site-header::before,
+html[data-saison='nouvel-an'] .site-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  height: 12px;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-size: 180px 12px;
+}
+html[data-saison='nouvel-an'] .site-header::before {
+  background-image: radial-gradient(circle at 18px 6px, #f6e3a6 0 2.6px, rgba(246, 227, 166, 0.35) 3.6px, transparent 6px), radial-gradient(circle at 78px 6px, #ff5f8f 0 2.6px, rgba(255, 95, 143, 0.35) 3.6px, transparent 6px), radial-gradient(circle at 138px 6px, #4fd1ff 0 2.6px, rgba(79, 209, 255, 0.35) 3.6px, transparent 6px);
+}
+html[data-saison='nouvel-an'] .site-header::after {
+  background-image: radial-gradient(circle at 48px 6px, #b26bff 0 2.6px, rgba(178, 107, 255, 0.4) 3.6px, transparent 6px), radial-gradient(circle at 108px 6px, #3ee6a0 0 2.6px, rgba(62, 230, 160, 0.4) 3.6px, transparent 6px), radial-gradient(circle at 168px 6px, #fff6e2 0 2.2px, rgba(255, 246, 226, 0.4) 3.2px, transparent 6px);
+  animation: saison-twinkle 1.5s ease-in-out infinite alternate;
+}
+/* the same garland on the edge of the footer */
+html[data-saison='nouvel-an'] .saison-horizon {
+  display: block;
+  height: 12px;
+  margin-top: calc(-1 * clamp(40px, 6vw, 72px) - 6px);
+  margin-bottom: clamp(22px, 3.5vw, 40px);
+  pointer-events: none;
+  background: radial-gradient(circle at 18px 6px, #f6e3a6 0 2.6px, transparent 5px) 0 0 / 180px 12px repeat-x, radial-gradient(circle at 78px 6px, #ff5f8f 0 2.6px, transparent 5px) 0 0 / 180px 12px repeat-x, radial-gradient(circle at 138px 6px, #4fd1ff 0 2.6px, transparent 5px) 0 0 / 180px 12px repeat-x, radial-gradient(circle at 48px 6px, #b26bff 0 2.6px, transparent 5px) 0 0 / 180px 12px repeat-x, radial-gradient(circle at 108px 6px, #3ee6a0 0 2.6px, transparent 5px) 0 0 / 180px 12px repeat-x;
+  filter: drop-shadow(0 0 4px rgba(246, 227, 166, 0.5));
+}
+html[data-saison='nouvel-an'] .saison-horizon > span {
+  display: none;
+}
+html[data-saison='nouvel-an'] .saison-fx {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.saison-fx__feux {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.6s ease;
+}
+.saison-fx__feux.is-out {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .saison-horizon__grid,
-  html[data-saison='noel'] .site-header::after {
+  html[data-saison='noel'] .site-header::after,
+  html[data-saison='nouvel-an'] .site-header::after {
+    animation: none;
+  }
+  html[data-saison='nouvel-an'] .saison-fx {
+    display: none;
+  }
+  html[data-saison='nouvel-an'] .kicker::before,
+  html[data-saison='nouvel-an'] .site-header__logo::after {
     animation: none;
   }
   html[data-saison='noel'] .saison-fx {

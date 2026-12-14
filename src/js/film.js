@@ -2,7 +2,8 @@ import { openFrames } from './film-frames.js';
 
 /**
  * Home film: the scroll moves the video forward and back (content/film.js, section [data-film]).
- * - Once the page has loaded, a light version (540p, about 4 MB) is downloaded and kept in
+ * - Once the page has loaded and the visitor shows a sign (a touch, the mouse, a key, a scroll,
+ *   or three seconds on the page), a light version (540p, about 4 MB) is downloaded and kept in
  *   memory: the film answers the scroll within a second or two; the sharpest one the screen can
  *   show and the device can hold (1080p, 1440p or 4K, or the 9:16 film on tall screens, 720p on
  *   phones unless the connection is fast and the phone has memory) follows at the first scroll,
@@ -303,9 +304,19 @@ export function startFilm(section) {
     } catch (err) {
       console.warn('[film] direct playback', err);
     }
-    // played from the network if the download failed (seeking a little slower)
     let first = blob ? await viewOf(blob, 'tour__video') : null;
+    // (a <video> of the file in memory is what viewOf gives, or tried, where the decoder is missing)
+    const triedVideo = !!blob && (!first || !!first.video);
     if (first && !(await mount(first, template))) first = null;
+    // the decoded pictures were too slow to come (a slow device): the same file, already in
+    // memory, in the <video> element. Until 13 December 2026 this case downloaded the film a
+    // second time from the network (3.6 MB more; Google's measure of the home page counted 7.7 MB)
+    if (!first && blob && !triedVideo) {
+      first = await videoView(blob, 'tour__video');
+      if (first && !(await mount(first, template))) first = null;
+    }
+    // played from the network only if the download failed or the file in memory is refused
+    // (seeking a little slower)
     if (!first) {
       first = await videoView(light, 'tour__video');
       if (!first || !(await mount(first, template))) return;
@@ -349,10 +360,42 @@ export function startFilm(section) {
     };
     addEventListener('scroll', go, { passive: true });
   });
-  // the download waits for the page itself (text, images): never in the way of the first screen
+  // the download waits for the page itself (text, images), then for a sign of the visitor: a
+  // touch, the mouse, the wheel, a key, a scroll, or PRESENCE_MS on the page. The opening image
+  // stays on screen until the first scroll anyway, so nothing changes for the eye; but a visit
+  // that leaves at once (or a robot, or a measuring tool) no longer downloads the 3.6 MB of the
+  // light film, and the first screen never shares the connection with it (13 December 2026;
+  // before, the download started as soon as the page had loaded)
+  const PRESENCE_MS = 3000;
   const idle = (fn) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 300));
-  if (document.readyState === 'complete') idle(load);
-  else addEventListener('load', () => idle(load), { once: true });
+  const signs = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown', 'scroll'];
+  const bandRoll = () => document.documentElement.classList.contains('band-roll');
+  // a page opened lower down (a link to a chapter, the back button) is already a sign
+  let present = scrollY > 0 && !bandRoll();
+  let armed = false;
+  let started = false;
+  let timer = 0;
+  const begin = () => {
+    if (started) return;
+    started = true;
+    clearTimeout(timer);
+    for (const t of signs) removeEventListener(t, onSign, true);
+    load();
+  };
+  function onSign(e) {
+    // (not the few pixels the promotion band scrolls the page by, see `engaged` below)
+    if (e.type === 'scroll' && bandRoll()) return;
+    present = true;
+    if (armed) begin();
+  }
+  for (const t of signs) addEventListener(t, onSign, { capture: true, passive: true });
+  const arm = () => {
+    armed = true;
+    if (present) begin();
+    else timer = setTimeout(begin, PRESENCE_MS);
+  };
+  if (document.readyState === 'complete') idle(arm);
+  else addEventListener('load', () => idle(arm), { once: true });
   // iPhone: a video must have been started once by a touch before it accepts seeking
   const unlock = () => {
     if (!view) return; // nothing loaded yet: at the next touch

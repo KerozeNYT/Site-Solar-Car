@@ -27,6 +27,15 @@ export const sections = [
     ],
   },
   {
+    // added on 14 December 2026: the names people type (« toit étoilé », « plafond étoilé », « starlight »)
+    h2: 'Toit étoilé, plafond étoilé, « starlight » : d’où vient l’idée ?',
+    after: 'Le principe : la fibre optique',
+    p: [
+      'Ciel étoilé, toit étoilé, plafond étoilé ou « starlight » : ces noms désignent la même chose, des points de lumière répartis dans le ciel de toit, la garniture qui habille le pavillon. Rolls-Royce en a fait l’une de ses options les plus connues, sous le nom de Starlight Headliner, ce qui explique le mot anglais que l’on croise souvent.',
+      'Le principe, une fibre optique par étoile et un générateur caché, n’est pas réservé aux voitures de grand luxe : il se pose dans le ciel de toit d’origine d’une citadine, d’une berline, d’un coupé ou d’un SUV. C’est ce que montrent la [BMW Série 2](/realisations/bmw-serie-2-ciel-etoile/) et l’[Audi S1](/realisations/audi-s1-ciel-etoile/) passées à l’atelier.',
+    ],
+  },
+  {
     h2: 'Le ciel de toit est-il abîmé par la pose ?',
     after: 'La pose, étape par étape',
     p: [
@@ -47,6 +56,23 @@ export const sections = [
       'Le configurateur propose six teintes : blanc pur, blanc chaud, bleu glacier, violet, ambre et rouge. En bicolore, deux d’entre elles se partagent le pavillon. Le choix se fait souvent en regardant l’habitacle : sur la [BMW Série 2 passée à l’atelier](/realisations/bmw-serie-2-ciel-etoile/), les étoiles s’accordent à l’éclairage d’ambiance bleu de l’habitacle ; sur une [Audi S1](/realisations/audi-s1-ciel-etoile/), le pavillon mêle des étoiles blanches, violettes et rouges. Les photos des deux voitures sont sur leur page.',
       'L’intensité va de douce à maximale. Pour rouler de nuit, une lumière modérée garde l’ambiance sans attirer l’œil vers le plafond ; la pleine puissance se savoure plutôt une fois la voiture arrêtée.',
       'Au quotidien, vous allumez, éteignez et dosez la lumière ; couleurs et animations se pilotent aussi lorsque le kit le permet. Le mode de commande (télécommande, application ou interrupteur) dépend du matériel retenu : il figure sur le devis, et nous vous montrons comment vous en servir lors des essais, à la restitution.',
+    ],
+  },
+  {
+    // added on 14 December 2026: « prix ciel étoilé voiture », what moves the figure inside the range
+    h2: 'Ce qui fait varier le prix d’un ciel étoilé',
+    after: 'Le prix',
+    p: [
+      P.starlight
+        ? `La fourchette de ${P.starlight} couvre la plupart des voitures. Ce qui place votre devis plus près du bas ou du haut :`
+        : 'Le devis dépend de plusieurs points :',
+    ],
+    list: [
+      'la taille du pavillon : une citadine ou un coupé demande moins de fibres qu’un break ou un SUV pour la même densité ;',
+      'le nombre d’étoiles, de 150 à 1 200 dans le simulateur : chaque étoile est une fibre posée à la main ;',
+      'les options : deux couleurs, scintillement, étoiles filantes ou constellation, selon le kit retenu ;',
+      'le toit : un toit ouvrant ou panoramique, son cadre et les équipements du pavillon (plafonnier, poignées, console) changent la surface à habiller et le démontage ;',
+      'le mode de commande du kit (télécommande, application ou interrupteur), indiqué sur le devis.',
     ],
   },
   {
@@ -102,6 +128,14 @@ export const faq = [
   {
     q: 'Peut-on poser un kit de ciel étoilé soi-même ?',
     a: 'Le principe est le même qu’en atelier : déposer le ciel de toit, le percer point par point, coller puis couper chaque fibre, raccorder le générateur. Les perçages sont définitifs et les airbags rideaux longent souvent les bords du pavillon : ce sont les deux points à ne pas improviser. À l’atelier, le tracé est validé avec vous avant le premier trou.',
+  },
+  {
+    q: 'Ciel étoilé, toit étoilé, plafond étoilé : est-ce la même chose ?',
+    a: 'Oui : les trois noms, comme le mot anglais « starlight », désignent des points de lumière en fibre optique répartis dans le ciel de toit de la voiture, éclairés par un générateur à LED caché.',
+  },
+  {
+    q: 'Où faire poser un ciel étoilé près de Tours ?',
+    a: 'À l’atelier SOLAR CAR 37, 395 rue des Entrepreneurs à Vouvray, à 13 km du centre de Tours (environ 11 minutes sans bouchons). Il est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. La pose se fait sur devis : envoyez votre configuration depuis le simulateur ou décrivez votre projet.',
   },
   {
     q: 'Peut-on voir le rendu avant la pose ?',

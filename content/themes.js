@@ -12,6 +12,14 @@
  *     black and gold); its styles stay in main.css, to put it back: an entry below
  *     { id: 'neon', label: 'Néon', starts, ends, color: '#0b0613' }
  *   - 'noel': red and gold, falling snow, garland lights under the header, a Santa hat on the logo
+ *   - 'nouvel-an': the usual black and gold kept (the site keeps its character), a gold sparkle
+ *     before the small titles, gold lights twinkling under the header, and a few gold fireworks for
+ *     a few seconds when a visitor arrives (once a visit, src/js/fireworks.js; nothing for those
+ *     who asked their device to reduce motion). The usual logo. Prepared on 14 December 2026 for
+ *     January 2027, NOT scheduled: no dates until the workshop confirms (an entry without dates is
+ *     only seen in preview). Once confirmed: starts '2027-01-01' (midnight, Paris), and an end.
+ *
+ * logo: false = the usual logo for that look (no seasonal logo files).
  *
  * color: the browser's bar on phones (meta theme-color).
  *
@@ -20,4 +28,6 @@
  */
 export const siteThemes = [
   { id: 'noel', label: 'Noël', starts: '2026-12-01', ends: '2026-12-31', color: '#0b0708' },
+  // prepared, not scheduled (no dates): preview with ?apercu-theme=nouvel-an
+  { id: 'nouvel-an', label: 'Nouvel An', starts: null, ends: null, color: '#0b0a08', logo: false },
 ];

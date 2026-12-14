@@ -7,6 +7,7 @@ import { filmTravel } from '../../content/film.js';
 import { films as coveringFilms, ranges as filmRanges } from '../../content/films/index.js';
 import { siteThemes } from '../../content/themes.js';
 import { giftCard, premium, offerEuros } from '../../content/offers.js';
+import { pick as pickServices } from '../../content/zones-services.js';
 import { chaptersCss, chaptersJs } from './chapters-assets.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
@@ -272,7 +273,8 @@ const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).re
 // The inline scripts are allowed by their hash in the Content-Security-Policy (scripts/security.mjs).
 // The seasonal look (content/themes.js): data-saison on <html>, set before the first paint from the
 // day in Paris, or ?apercu-theme=<id> (kept for the visit; « aucun » goes back to the dates).
-const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z]+)/.exec(location.search);try{if(q){if(q[1]==='aucun')sessionStorage.removeItem('sc37-theme');else sessionStorage.setItem('sc37-theme',q[1])}id=sessionStorage.getItem('sc37-theme')}catch(e){}if(!id){var t=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());for(var i=0;i<T.length;i++)if(t>=T[i][1]&&t<=T[i][2])id=T[i][0]}for(var j=0;j<T.length;j++)if(T[j][0]===id){d.documentElement.setAttribute('data-saison',id);var m=d.querySelector('meta[name="theme-color"]');if(m)m.content=T[j][3]}})(document,${JSON.stringify(siteThemes.map((t) => [t.id, t.starts, t.ends, t.color]))})</script>`;
+// A look without dates (content/themes.js) is only seen in preview.
+const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z-]+)/.exec(location.search);try{if(q){if(q[1]==='aucun')sessionStorage.removeItem('sc37-theme');else sessionStorage.setItem('sc37-theme',q[1])}id=sessionStorage.getItem('sc37-theme')}catch(e){}if(!id){var t=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());for(var i=0;i<T.length;i++)if(t>=T[i][1]&&t<=T[i][2])id=T[i][0]}for(var j=0;j<T.length;j++)if(T[j][0]===id){d.documentElement.setAttribute('data-saison',id);var m=d.querySelector('meta[name="theme-color"]');if(m)m.content=T[j][3]}})(document,${JSON.stringify(siteThemes.map((t) => [t.id, t.starts || '~', t.ends || '', t.color]))})</script>`;
 // The promotion band (src/js/main.js, showBand) seen on a previous page is kept in the browser for
 // twelve hours with its height: its room is made here, before the first paint, so that nothing
 // jumps when it is shown again (not once closed, nor past its end, nor on another screen width).
@@ -323,6 +325,7 @@ const CHEVRON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="tr
 const NOEL_PAD = { 'logo-horizontal': 0.2, 'logo-officiel': 0.1 };
 function seasonLogos(name, widths, sizes, w, h, altPrefix) {
   return siteThemes
+    .filter((t) => t.logo !== false)
     .map((t) => {
       const hh = t.id === 'noel' ? Math.round(h * (1 + NOEL_PAD[name])) : h;
       return `<img class="logo-saison logo-saison--${t.id}" src="/img/brand/${name}-${t.id}-${widths[0]}.webp" srcset="${widths.map((x) => `/img/brand/${name}-${t.id}-${x}.webp ${x}w`).join(', ')}" sizes="${sizes}" width="${w}" height="${hh}" alt="${altPrefix}SOLAR CAR 37" loading="lazy" decoding="async">`;
@@ -1669,7 +1672,7 @@ export function contactPage(ctx) {
           <label class="choice"><input type="checkbox" name="consentement" required aria-describedby="err-consent"> J’accepte que mes données soient utilisées pour répondre à ma demande (voir <a href="/mentions-legales/#confidentialite">confidentialité</a>). <span class="req" aria-hidden="true">*</span></label>
           <p class="form__error" id="err-consent" data-error-for="consentement" hidden>Cochez cette case pour que nous puissions vous répondre.</p>
         </div>
-        <input type="text" name="${formsubmit ? '_honey' : '_gotcha'}" class="visually-hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="visually-hidden" aria-hidden="true"><label for="f-piege">Laissez ce champ vide</label><input type="text" id="f-piege" name="${formsubmit ? '_honey' : '_gotcha'}" tabindex="-1" autocomplete="off"></div>
         ${formsubmit ? '<input type="hidden" name="_subject" value="Nouvelle demande de devis"><input type="hidden" name="_template" value="table">' : ''}
         <button class="btn btn--primary" type="submit">Envoyer la demande</button>
         <p class="form__status" role="status" aria-live="polite" data-form-status></p>
@@ -1843,8 +1846,18 @@ export function guidePage(ctx, x) {
   const txt = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
   const table = (t) =>
     t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption>${txt(t.caption)}</caption>` : ''}<thead><tr>${t.head.map((h) => `<th scope="col">${txt(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${txt(r[0])}</th>${r.slice(1).map((c) => `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
-  const section = (sec) =>
-    `<h2>${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
+  // an id per heading (« Le principe : la fibre optique » -> « le-principe-la-fibre-optique »), so a
+  // long guide opens on a table of contents whose links jump to each section
+  const anchor = (h, i) =>
+    h.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `partie-${i + 1}`;
+  const ids = x.sections.map((sec, i) => anchor(sec.h2, i));
+  ids.forEach((id, i) => { if (ids.indexOf(id) !== i) ids[i] = `${id}-${i + 1}`; });
+  const toc =
+    x.sections.length >= 5
+      ? `<nav class="guide__brief guide__toc" aria-labelledby="guide-toc"><p class="guide__brief-title" id="guide-toc">Au sommaire</p><ol>${x.sections.map((sec, i) => `<li><a href="#${ids[i]}">${esc(sec.h2)}</a></li>`).join('')}${x.faq?.length ? '<li><a href="#faq-title">Questions fréquentes</a></li>' : ''}</ol></nav>`
+      : '';
+  const section = (sec, i) =>
+    `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
   const article = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -1873,6 +1886,7 @@ export function guidePage(ctx, x) {
     <div class="section section--tight">
       <div class="container container--narrow prose">
         ${x.brief?.length ? `<aside class="guide__brief" aria-labelledby="guide-brief"><p class="guide__brief-title" id="guide-brief">En bref</p><ul>${x.brief.map((t) => `<li>${txt(t)}</li>`).join('')}</ul></aside>` : ''}
+        ${toc}
         ${x.sections.map(section).join('\n        ')}
         ${service ? `<div class="guide__cta"><p><strong>${esc(service.name)} à ${esc(b.address?.city || '')}, près de Tours.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="/${service.slug}/#simulateur">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
       </div>
@@ -1952,8 +1966,10 @@ function realisationCard(ctx, r, { story = true, eager = false } = {}) {
 }
 
 /** latest jobs (all, or one service); nothing at all while there is none */
-function realisationsBlock(ctx, { service = null, limit = 3, title = 'Nos dernières réalisations', exclude = null } = {}) {
-  const list = (ctx.realisations || []).filter((r) => (!service || r.service === service) && r.id !== exclude).slice(0, limit);
+function realisationsBlock(ctx, { service = null, limit = 3, title = 'Nos dernières réalisations', exclude = null, first = null } = {}) {
+  // `first`: a job shown before the others (a page illustrated by its photo)
+  const all = (ctx.realisations || []).filter((r) => (!service || r.service === service) && r.id !== exclude);
+  const list = [...all.filter((r) => r.id === first), ...all.filter((r) => r.id !== first)].slice(0, limit);
   if (!list.length) return '';
   return `<section class="section works-block" aria-labelledby="works-${service || 'all'}">
   <div class="container">
@@ -1986,9 +2002,10 @@ export function realisationsPage(ctx) {
 /** the home page's way to the pages written for Tours: the window tint one and each service's own (content/landings.js) */
 function toursLine(ctx) {
   const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
-  const links = [tours && `<a href="/${esc(tours.slug)}/">les vitres teintées</a>`, ...toursPages(ctx).map((l) => `<a href="/${esc(l.slug)}/">le ${esc(l.name.toLowerCase())}</a>`)].filter(Boolean);
+  // the words people type (« vitres teintées Tours », « detailing Tours ») in the links themselves
+  const links = [tours && `<a href="/${esc(tours.slug)}/">vitres teintées à Tours</a>`, ...toursPages(ctx).map((l) => `<a href="/${esc(l.slug)}/">${esc(l.name.toLowerCase())} à Tours</a>`)].filter(Boolean);
   if (!links.length) return '';
-  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Chaque prestation a sa page pour vous : ${frList(links)}, avec le trajet jusqu’à l’atelier.</p></div></section>`;
+  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Chaque prestation a sa page pour vous : ${frList(links)}, avec le trajet jusqu’à l’atelier de Vouvray.</p></div></section>`;
 }
 
 /** the Tours page of a service (content/landings.js), said on its service page: « Vous venez de Tours ? » */
@@ -2034,13 +2051,13 @@ export function landingPage(ctx, l) {
         <p class="kicker">${esc(l.kicker)}</p>
         <h1>${rich(l.h1)}</h1>
         <p class="lead">${esc(l.lead)}</p>
-        <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
+        <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}${l.forfait ? `&amp;forfait=${esc(l.forfait)}` : ''}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
         <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
         ${ratingLine(ctx)}
       </div>
     </header>
     ${richSections(ctx, { ...l, slug: s.slug })}
-    ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations` })}
+    ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations`, first: l.jobFirst })}
     ${reviewsBlock(ctx)}
     ${giftLine(`Un passionné d’automobile à Tours ?`)}
     ${faqBlock(l.faq, `${label} : vos questions`)}
@@ -2522,10 +2539,24 @@ export function zonePage(ctx, z) {
     vat: vatNote,
     phone: b.phone,
     toursTime: tours ? timeFr(tours.minutes) : '',
+    // the other services (content/zones-services.js)
+    lights: priceText.lightsPair,
+    headlights: priceText.headlights,
+    headlightsCeramic: priceText.headlightsCeramic,
+    starlight: priceText.starlight || 'sur devis',
+    irise: priceText.windshield('irise'),
+    athermique: priceText.windshield('athermique'),
   };
   const fill = (text) => String(text).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
   const pick = (list, max) => fill(list.find((t) => fill(t).length <= max) || list[list.length - 1]);
   const online = !!R?.api;
+  // three other services, told in this town's words (content/zones-services.js); for Tours, a
+  // service that has its own Tours page (content/landings.js) links to it
+  const told = pickServices(Math.max(0, ctx.zones.indexOf(z)), z.minutes);
+  const toldHref = (x) => (z.town === 'Tours' && toursPages(ctx).find((l) => l.service === x.slug)?.slug ? `/${toursPages(ctx).find((l) => l.service === x.slug).slug}/` : x.href);
+  const names = told.items.map((x) => x.name);
+  const toldTitle = fill(told.heading.replace('{A}', names[0][0].toUpperCase() + names[0].slice(1)).replace('{a}', names[0]).replace('{b}', names[1]).replace('{c}', names[2]));
+  const prose = (t) => inline(fill(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
   const included = z.included || D.included || [];
   const about = z.about;
   const faq = [
@@ -2560,6 +2591,7 @@ export function zonePage(ctx, z) {
       ${ratingLine(ctx)}
     </div>
   </section>
+  ${z.photo ? `<div class="guide__media container">${realOr(ctx, z.photo, () => '', { sizes: '(min-width: 1200px) 1200px, 100vw' })}</div>` : ''}
   <section class="section" aria-labelledby="zone-prix">
     <div class="container container--narrow">
       <h2 id="zone-prix">${esc(fill(z.priceTitle || D.priceTitle))}</h2>
@@ -2611,7 +2643,12 @@ export function zonePage(ctx, z) {
   }
   <section class="section" aria-labelledby="zone-services">
     <div class="container">
-      <h2 id="zone-services">Nos prestations pour les conducteurs ${esc(from)}</h2>
+      <h2 id="zone-services">${esc(toldTitle)}</h2>
+      <div class="zone-more">
+        <p class="zone-more__lead">${prose(told.opening)}</p>
+        ${told.items.map((x) => `<article class="zone-more__item"><h3><a href="${esc(toldHref(x))}">${esc(x.name[0].toUpperCase() + x.name.slice(1))}</a></h3><p>${prose(x.text)}</p></article>`).join('\n        ')}
+      </div>
+      <h3 class="zone-more__all">Toutes les prestations de l’atelier</h3>
       <ul class="related__list">${services.map((s) => `<li><a href="/${s.slug}/"><strong>${esc(s.name)}</strong><span><em class="zone-price">${esc(priceHint(ctx, s.slug))}</em></span></a></li>`).join('')}</ul>
     </div>
   </section>

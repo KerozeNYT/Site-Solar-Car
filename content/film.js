@@ -30,7 +30,8 @@ export const film = {
   // the finger (phones, tablets) it follows the scroll exactly, the touch scroll having its own
   // momentum
   pace: { hold: 0.15, rate: 0.16, glide: 0.3 },
-  // the light version (540p) answers the scroll within a second or two, then the sharpest version
+  // the light version (540p) downloads once the visitor shows a sign (touch, mouse, key, scroll, or
+  // three seconds on the page) and answers the scroll within a second or two, then the sharpest version
   // the screen can show takes over once downloaded (src/js/film.js picks it from the width drawn ×
   // pixel density, and downloads it at once on computers, at the first scroll on phones): 1080p, 1440p or 4K on wide
   // screens; tall screens (phones, tablets upright) get the 9:16 film, the 720p version unless
