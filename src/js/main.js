@@ -1,6 +1,7 @@
 // Site-wide behaviour. Everything here is progressive enhancement: pages work without it.
 import { startAmbient } from './ambient.js';
 import { startSnow } from './snow.js';
+import { startFireworks } from './fireworks.js';
 import { deadlineText, runCountdown } from './countdown.js';
 import { startClosures } from './closures.js';
 
@@ -16,6 +17,8 @@ startClosures();
 startAmbient();
 // December (look « noel »): snow over the pages
 startSnow();
+// New Year (look « nouvel-an »): a few gold fireworks when a visitor arrives
+startFireworks();
 {
   // the backdrop rests while the 3D tour fills the screen (it is hidden behind it anyway)
   const ambient = document.querySelector('[data-ambient]');
@@ -699,10 +702,11 @@ function keptBand() {
 function showBand(b, preview) {
   const root = new URL(document.querySelector('.site-header__logo')?.getAttribute('href') || '/', location.href);
   const el = document.createElement('aside');
-  el.className = `promo-band promo-band--${/^(classique|noel|neon)$/.test(b.theme) ? b.theme : 'classique'}`;
-  el.setAttribute('aria-label', 'Offre du moment');
+  el.className = `promo-band promo-band--${/^(classique|noel|neon|nouvel-an)$/.test(b.theme) ? b.theme : 'classique'}`;
+  // a band without a code is a message (« Bonne année »), not an offer
+  el.setAttribute('aria-label', b.code ? 'Offre du moment' : 'Message de l’atelier');
   el.innerHTML =
-    '<div class="promo-band__fx" aria-hidden="true"></div><p class="promo-band__title"></p><div class="promo-band__ticker"><p class="visually-hidden"></p><div class="promo-band__track" aria-hidden="true"><span></span><span></span></div></div><a class="promo-band__cta"></a><button type="button" class="promo-band__close" aria-label="Fermer l’offre">×</button>';
+    `<div class="promo-band__fx" aria-hidden="true"></div><p class="promo-band__title"></p><div class="promo-band__ticker"><p class="visually-hidden"></p><div class="promo-band__track" aria-hidden="true"><span></span><span></span></div></div><a class="promo-band__cta"></a><button type="button" class="promo-band__close" aria-label="${b.code ? 'Fermer l’offre' : 'Fermer le message'}">×</button>`;
   const title = el.querySelector('.promo-band__title');
   if (b.title) title.textContent = b.title;
   else title.remove();
@@ -717,7 +721,8 @@ function showBand(b, preview) {
   // the code's deadline and the time left (« Plus que 5 jours », then to the second on the last
   // day), once the code is valid; the band goes at the end of the offer
   const now = Date.now();
-  if (b.ends > now && !(b.starts > now)) {
+  // (an offer only: a band without a code, a greeting, has no deadline to tell)
+  if (b.code && b.ends > now && !(b.starts > now)) {
     const left = document.createElement('p');
     left.className = 'promo-band__left';
     left.innerHTML = `<span class="promo-band__until">Jusqu’au ${deadlineText(b.ends)}</span> <span class="promo-band__time" role="timer"></span>`;

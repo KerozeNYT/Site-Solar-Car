@@ -6349,6 +6349,33 @@ button.cal__day.is-on {
     background-position: 30px 0, -20px 0, 10px 0, -30px 0;
   }
 }
+/* Nouvel An: black and gold, a few sparks drifting (a greeting, no offer: no deadline shown) */
+.promo-band--nouvel-an {
+  --band-bg: linear-gradient(110deg, #0b0a08, #1d170c 30%, #2a2010 50%, #1d170c 70%, #0b0a08);
+  --band-line: #e9cd82;
+  --band-text: #f6efe0;
+  --band-title-bg: linear-gradient(90deg, #f6e3a6, #d4a943);
+  --band-title-fg: #1a1408;
+  --band-cta-bg: linear-gradient(90deg, #f6e3a6, #e9cd82);
+  --band-cta-fg: #1a1408;
+}
+.promo-band--nouvel-an .promo-band__title::before {
+  content: '✦ ';
+}
+.promo-band--nouvel-an .promo-band__fx {
+  background-image: radial-gradient(1.6px 1.6px at 24px 14px, #f6e3a6 50%, transparent 51%), radial-gradient(1.2px 1.2px at 80px 34px, rgba(255, 255, 255, 0.85) 50%, transparent 51%), radial-gradient(2px 2px at 140px 8px, #e9cd82 50%, transparent 51%), radial-gradient(1.2px 1.2px at 176px 44px, rgba(246, 227, 166, 0.8) 50%, transparent 51%);
+  background-size: 200px 60px;
+  animation: band-sparkle 2.4s ease-in-out infinite alternate;
+  opacity: 0.85;
+}
+@keyframes band-sparkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.95;
+  }
+}
 /* Néon: sunset, palm trees, neon light (an original look) */
 .promo-band--neon {
   --band-bg: linear-gradient(100deg, #2b0a3d, #7a1b8f 22%, #ff2e88 48%, #ff8a3d 74%, #ffd36e);
@@ -6943,10 +6970,70 @@ html[data-saison='noel'] .site-footer {
   border-top: 3px solid #f4f1ec;
 }
 
+/* ---- nouvel-an: the usual black and gold kept; a gold sparkle before the small titles, gold
+   lights twinkling under the header, a champagne glow at the top of the backdrop, and a few gold
+   fireworks when a visitor arrives (src/js/fireworks.js) */
+html[data-saison='nouvel-an'] .ambient {
+  background: radial-gradient(120% 60% at 50% -8%, rgba(246, 227, 166, 0.12), transparent 62%), var(--bg);
+}
+html[data-saison='nouvel-an'] .kicker::before {
+  content: '✦';
+  width: auto;
+  height: auto;
+  background: none;
+  font-size: 1.1em;
+  letter-spacing: 0;
+  color: var(--accent);
+  text-shadow: 0 0 8px rgba(var(--accent-rgb), 0.6);
+}
+html[data-saison='nouvel-an'] .site-header {
+  border-bottom-color: rgba(var(--accent-rgb), 0.3);
+}
+html[data-saison='nouvel-an'] .site-header::before,
+html[data-saison='nouvel-an'] .site-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 10px;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-size: 132px 10px;
+}
+html[data-saison='nouvel-an'] .site-header::before {
+  background-image: radial-gradient(circle at 18px 5px, #f6e3a6 0 1.6px, rgba(246, 227, 166, 0.3) 2.6px, transparent 5px), radial-gradient(circle at 84px 5px, #fff 0 1.2px, rgba(255, 255, 255, 0.3) 2.2px, transparent 4.5px);
+}
+html[data-saison='nouvel-an'] .site-header::after {
+  background-image: radial-gradient(circle at 51px 5px, #e9cd82 0 1.8px, rgba(233, 205, 130, 0.35) 3px, transparent 5px), radial-gradient(circle at 117px 5px, #d4a943 0 1.4px, rgba(212, 169, 67, 0.35) 2.6px, transparent 5px);
+  animation: saison-twinkle 1.9s ease-in-out infinite alternate;
+}
+html[data-saison='nouvel-an'] .saison-fx {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.saison-fx__feux {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.6s ease;
+}
+.saison-fx__feux.is-out {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .saison-horizon__grid,
-  html[data-saison='noel'] .site-header::after {
+  html[data-saison='noel'] .site-header::after,
+  html[data-saison='nouvel-an'] .site-header::after {
     animation: none;
+  }
+  html[data-saison='nouvel-an'] .saison-fx {
+    display: none;
   }
   html[data-saison='noel'] .saison-fx {
     display: none;

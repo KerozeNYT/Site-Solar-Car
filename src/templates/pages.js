@@ -273,7 +273,8 @@ const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).re
 // The inline scripts are allowed by their hash in the Content-Security-Policy (scripts/security.mjs).
 // The seasonal look (content/themes.js): data-saison on <html>, set before the first paint from the
 // day in Paris, or ?apercu-theme=<id> (kept for the visit; « aucun » goes back to the dates).
-const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z]+)/.exec(location.search);try{if(q){if(q[1]==='aucun')sessionStorage.removeItem('sc37-theme');else sessionStorage.setItem('sc37-theme',q[1])}id=sessionStorage.getItem('sc37-theme')}catch(e){}if(!id){var t=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());for(var i=0;i<T.length;i++)if(t>=T[i][1]&&t<=T[i][2])id=T[i][0]}for(var j=0;j<T.length;j++)if(T[j][0]===id){d.documentElement.setAttribute('data-saison',id);var m=d.querySelector('meta[name="theme-color"]');if(m)m.content=T[j][3]}})(document,${JSON.stringify(siteThemes.map((t) => [t.id, t.starts, t.ends, t.color]))})</script>`;
+// A look without dates (content/themes.js) is only seen in preview.
+const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z-]+)/.exec(location.search);try{if(q){if(q[1]==='aucun')sessionStorage.removeItem('sc37-theme');else sessionStorage.setItem('sc37-theme',q[1])}id=sessionStorage.getItem('sc37-theme')}catch(e){}if(!id){var t=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());for(var i=0;i<T.length;i++)if(t>=T[i][1]&&t<=T[i][2])id=T[i][0]}for(var j=0;j<T.length;j++)if(T[j][0]===id){d.documentElement.setAttribute('data-saison',id);var m=d.querySelector('meta[name="theme-color"]');if(m)m.content=T[j][3]}})(document,${JSON.stringify(siteThemes.map((t) => [t.id, t.starts || '~', t.ends || '', t.color]))})</script>`;
 // The promotion band (src/js/main.js, showBand) seen on a previous page is kept in the browser for
 // twelve hours with its height: its room is made here, before the first paint, so that nothing
 // jumps when it is shown again (not once closed, nor past its end, nor on another screen width).
@@ -324,6 +325,7 @@ const CHEVRON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="tr
 const NOEL_PAD = { 'logo-horizontal': 0.2, 'logo-officiel': 0.1 };
 function seasonLogos(name, widths, sizes, w, h, altPrefix) {
   return siteThemes
+    .filter((t) => t.logo !== false)
     .map((t) => {
       const hh = t.id === 'noel' ? Math.round(h * (1 + NOEL_PAD[name])) : h;
       return `<img class="logo-saison logo-saison--${t.id}" src="/img/brand/${name}-${t.id}-${widths[0]}.webp" srcset="${widths.map((x) => `/img/brand/${name}-${t.id}-${x}.webp ${x}w`).join(', ')}" sizes="${sizes}" width="${w}" height="${hh}" alt="${altPrefix}SOLAR CAR 37" loading="lazy" decoding="async">`;

@@ -1,5 +1,11 @@
 # Journal des changements
 
+## 14 décembre 2026 — Nouvel An et promo pare-brise irisé : préparés, rien d'allumé
+
+- **Maquette du Nouvel An** : un look `nouvel-an` qui garde le noir et or (étincelle ✦ devant les petits titres, lumières dorées sous l'en-tête, petits feux d'artifice dorés six secondes à l'arrivée, une fois par visite) et un style de bandeau « Nouvel An ». **Sans dates** : visible seulement en aperçu (`?apercu-theme=nouvel-an&feux=1`). À programmer au 1er janvier après validation : `docs/NOUVEL-AN-2027.md`.
+- Un bandeau **sans code** n'affiche plus de compte à rebours (un message n'est pas une offre).
+- **Promo pare-brise irisé à 180 €** : questions à trancher, mécanisme proposé, règle des 30 jours sur les prix barrés et textes prêts (bandeau, post Google, Reel) dans `docs/PROMO-PARE-BRISE-IRISE.md`. Rien n'est actif.
+
 ## 14 décembre 2026 — Pare-brise irisé, ciel étoilé, Tours et pages des communes
 
 - **Nouvelle page `/pare-brise-irise/`** : le film à effet caméléon (bleu-violet, bleu, jaune doré, rouge), ce que dit la loi (70 % à l'avant), le prix (350 €, athermique 290 €), le déroulé, l'accès depuis Tours et 7 questions. Photos **réelles** : trois images du Reel « 3 films, 1 M2 » de l'atelier (BMW M2 grise : pare-brise irisé, vitres teintées, feux fumés), devenues la réalisation `/realisations/bmw-m2-grise-vitres-teintees/`. Liens depuis `/vitres-teintees/` et le guide des prix ; le bouton « Demander un devis » préremplit « Pare-brise irisé ».
