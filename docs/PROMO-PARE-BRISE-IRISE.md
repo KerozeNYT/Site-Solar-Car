@@ -4,6 +4,10 @@ Demandée le 14 décembre 2026 : « une promo à 180 € le pare-brise irisé pe
 […] pour l'instant, poste rien du tout, mais commence à me préparer la chose ». **Rien n'est actif,
 rien n'est publié ni programmé.** Prix actuel : 350 € (`content/pricing.js`, `tint.windshield`).
 
+**15 décembre 2026** : l'atelier ne lance pas la promo pour le moment (« pas de promo pour le moment
+pour le pare-brise irisé »). Tout reste ici, prêt et éteint, pour plus tard. Ne pas toucher au prix
+de 350 € avant une éventuelle promo (règle du prix de référence des 30 jours, plus bas).
+
 ## Ce qu'il faut décider
 
 | Question | Proposition |

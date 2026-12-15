@@ -104,8 +104,12 @@ SITE_URL = "https://www.solarcar37.fr"
 # the Tuesday photo of the Google profile robot paused: photos and posts planned in Metricool
 # (14 December 2026, booking/fiche-google.js, docs/FICHE-GOOGLE-AUTO.md); remove to resume
 FICHE_ROBOT = "pause"
-# IndexNow (booking/indexnow.js): public by design, the same as public/<key>.txt on the site
-INDEXNOW_KEY = "6085490731f158d18a826f1d97de8548"
+# IndexNow (booking/indexnow.js): switched off on 15 December 2026. Cloudflare's Crawler Hints
+# (zone solarcar37.fr, on since 8 December) already tells IndexNow of each page that changes, and
+# the server's own daily sending was refused twice (429, too many requests: 107 pages on 14
+# December, 52 on the 15th). To put it back, if Crawler Hints is ever switched off (public by
+# design, the same as public/<key>.txt on the site):
+# INDEXNOW_KEY = "6085490731f158d18a826f1d97de8548"
 # the quote discussions' address (docs/RESERVATION.md, « Discussions de devis »): the replies of the
 # workshop (from its Gmail) and of the clients come back to this worker (Cloudflare Email Routing,
 # subdomain reponse.solarcar37.fr, rule devis@ → worker). Set it only once that rule exists:

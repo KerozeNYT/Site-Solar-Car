@@ -15,9 +15,9 @@
  *   - 'nouvel-an': the usual black and gold kept (the site keeps its character), a gold sparkle
  *     before the small titles, gold lights twinkling under the header, and a few gold fireworks for
  *     a few seconds when a visitor arrives (once a visit, src/js/fireworks.js; nothing for those
- *     who asked their device to reduce motion). The usual logo. Prepared on 14 December 2026 for
- *     January 2027, NOT scheduled: no dates until the workshop confirms (an entry without dates is
- *     only seen in preview). Once confirmed: starts '2027-01-01' (midnight, Paris), and an end.
+ *     who asked their device to reduce motion). The usual logo. Prepared on 14 December 2026,
+ *     confirmed by the workshop on 15 December 2026: from 1 January 2027 at midnight (Paris) to
+ *     10 January 2027 at 23:59, with the band « Bonne année 2027 » (content/promos.js).
  *
  * logo: false = the usual logo for that look (no seasonal logo files).
  *
@@ -28,6 +28,6 @@
  */
 export const siteThemes = [
   { id: 'noel', label: 'Noël', starts: '2026-12-01', ends: '2026-12-31', color: '#0b0708' },
-  // prepared, not scheduled (no dates): preview with ?apercu-theme=nouvel-an
-  { id: 'nouvel-an', label: 'Nouvel An', starts: null, ends: null, color: '#0b0a08', logo: false },
+  // confirmed on 15 December 2026 (docs/NOUVEL-AN-2027.md): right after Christmas, no rebuild needed
+  { id: 'nouvel-an', label: 'Nouvel An', starts: '2027-01-01', ends: '2027-01-10', color: '#0b0a08', logo: false },
 ];

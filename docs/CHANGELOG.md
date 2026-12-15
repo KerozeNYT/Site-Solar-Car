@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 15 décembre 2026 — Nouvel An programmé, IndexNow laissé à Cloudflare
+
+- **Nouvel An 2027 confirmé par l'atelier** : le look `nouvel-an` (noir et or, feux d'artifice à l'arrivée, confettis, guirlande de couleur) prend le relais de Noël le **1er janvier à minuit** et dure jusqu'au **10 janvier** inclus (`content/themes.js`), avec le bandeau « Bonne année 2027 » sans code, bouton « Prendre rendez-vous » (`content/promos.js`, `bannerSeeds`, `nouvel-an-2027`). Aperçu à toute date : `?apercu-theme=nouvel-an&feux=1` et `?apercu-bandeau=nouvel-an-2027`.
+- **Promo pare-brise irisé à 180 €** : l'atelier ne la lance pas pour le moment ; tout reste préparé et éteint (`docs/PROMO-PARE-BRISE-IRISE.md`).
+- **IndexNow** : l'envoi quotidien du serveur de réservation est coupé (plus de `INDEXNOW_KEY` dans `booking/wrangler.toml`). Les Crawler Hints de Cloudflare, actifs sur la zone depuis le 8 décembre, préviennent déjà IndexNow de chaque page modifiée ; les deux ensemble étaient refusés (429 « trop de demandes » le 14 et le 15 décembre). Le fichier de clé reste en ligne.
+- Le rappel du 28 décembre (Resend, mise en ligne sur solarcar37.fr) est supprimé : tout est fait depuis le 17 novembre. Reste à faire par l'atelier avant le 1er janvier : la validation OVH du titulaire du domaine (`docs/MIGRATION-DOMAINE.md`).
+
 ## 14 décembre 2026 — Plan SEO : une page par prestation pour Tours, 14 communes dans Google
 
 - **Pages Tours fusionnées** dans les pages principales (choix de l'atelier) : `/vitres-teintees-tours/` → `/vitres-teintees/`, `/detailing-tours/` → `/detailing-carrosserie/`, `/covering-tours/` → `/covering-dechromage/` (301, avec et sans barre finale). Chaque page reprend une partie « Venir de Tours » (trajet calculé sur la route, horaires, créneaux) et les questions « Où faire … près de Tours ? » (`content/from-tours.js`).

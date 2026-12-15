@@ -1,9 +1,12 @@
-# Nouvel An 2027 : la maquette (préparée, PAS programmée)
+# Nouvel An 2027 : programmé du 1er au 10 janvier
 
 Préparée le 14 décembre 2026 à la demande de l'atelier : « pas de promotion, sans trop dénaturer le
-site, un bandeau bonne année ou des petits feux d'artifice ». **Rien n'est programmé** : le look n'a
-pas de dates (`content/themes.js`) et aucun bandeau n'est enregistré. L'atelier valide la maquette,
-puis on programme le passage au 1er janvier 2027 à minuit (heure de Paris).
+site, un bandeau bonne année ou des petits feux d'artifice ». **Confirmée par l'atelier le 15 décembre
+2026 et programmée** : le look `nouvel-an` du 1er janvier 2027 à minuit au 10 janvier 23 h 59 (heure
+de Paris, `content/themes.js`) et le bandeau « Bonne année 2027 » aux mêmes dates
+(`content/promos.js`, `bannerSeeds`, `nouvel-an-2027`, enregistré par le serveur de réservation au
+déploiement du 15 décembre). Rien d'autre à faire le jour J : les pages changent seules à leur
+ouverture. L'atelier peut couper ou modifier le bandeau dans son espace (« Codes et promos »).
 
 ## Ce qui est prêt
 
@@ -26,8 +29,9 @@ puis on programme le passage au 1er janvier 2027 à minuit (heure de Paris).
   l'accepte et l'espace atelier le propose (« Codes et promos », Style « Nouvel An »). Un bandeau
   **sans code** n'affiche plus de compte à rebours (c'est un message, pas une offre).
 
-Aperçu du look, à n'importe quelle date (le bandeau n'y est pas, il n'existe pas encore) :
-`https://www.solarcar37.fr/?apercu-theme=nouvel-an&feux=1` ; retour normal : `?apercu-theme=aucun`.
+Aperçu du look, à n'importe quelle date :
+`https://www.solarcar37.fr/?apercu-theme=nouvel-an&feux=1` ; le bandeau : `?apercu-bandeau=nouvel-an-2027` ;
+retour normal : `?apercu-theme=aucun`.
 
 ## Le bandeau proposé
 
@@ -38,7 +42,7 @@ Aperçu du look, à n'importe quelle date (le bandeau n'y est pas, il n'existe p
 - Bouton : « Prendre rendez-vous » (vers la réservation, sans code)
 - Dates proposées : du 1er au 10 janvier 2027.
 
-## Le jour où l'atelier confirme
+## Ce qui a été fait le 15 décembre (l'atelier a confirmé)
 
 1. `content/themes.js` : sur la ligne `nouvel-an`, `starts: '2027-01-01'` et `ends: '2027-01-10'`
    (ou la date de fin choisie). Le look de Noël s'arrête le 31 décembre à 23 h 59 : les pages

@@ -41,7 +41,9 @@ export const promoSeeds = [
 /**
  * The bands shown at the top of every page of the site between their dates (the most recent start
  * wins when two overlap). theme: 'classique' (black and gold), 'noel' (red, snow), 'neon' (sunset
- * and neon lights: an original look, no game's images, logo or lettering).
+ * and neon lights: an original look, no game's images, logo or lettering), 'nouvel-an' (night sky,
+ * gold title and button, coloured sparks). A band without `code` is a message, not an offer: no
+ * countdown, the button leads to the booking page.
  */
 export const bannerSeeds = [
   {
@@ -64,5 +66,16 @@ export const bannerSeeds = [
     starts: '2026-11-30',
     ends: '2026-12-25',
     rev: 4,
+  },
+  // confirmed by the workshop on 15 December 2026 (docs/NOUVEL-AN-2027.md): no offer, a greeting;
+  // the workshop is closed until 3 January
+  {
+    id: 'nouvel-an-2027',
+    theme: 'nouvel-an',
+    title: 'Bonne année 2027',
+    text: 'L’atelier SOLAR CAR 37 vous souhaite une belle et heureuse année 2027. Merci pour votre confiance ! Vitres teintées, detailing, covering, ciel étoilé : on se retrouve à Vouvray dès le 4 janvier.',
+    cta: 'Prendre rendez-vous',
+    starts: '2027-01-01',
+    ends: '2027-01-10',
   },
 ];

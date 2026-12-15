@@ -11,6 +11,10 @@
  *
  * The key (INDEXNOW_KEY, booking/wrangler.toml) is public by design: the engines check it at
  * https://www.solarcar37.fr/<key>.txt (public/<key>.txt), which proves the site is ours.
+ *
+ * Off since 15 December 2026 (no INDEXNOW_KEY in booking/wrangler.toml: { skipped: 'no key' }):
+ * Cloudflare's Crawler Hints, on for the zone since 8 December, already sends the changed pages to
+ * IndexNow, and the two together were refused (429).
  */
 
 const ENDPOINT = 'https://api.indexnow.org/indexnow';
