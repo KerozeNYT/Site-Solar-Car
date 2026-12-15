@@ -52,6 +52,15 @@ Restes de local.fr ou d'outils inconnus dans la zone Cloudflare : `ftp` (ancien 
 `crm` (51.15.66.28, Scaleway), Brevo (DKIM `brevo1/brevo2`, `brevo-code`, rapports DMARC envoyés
 à Brevo) : à supprimer une fois confirmé qu'ils ne servent pas à l'atelier.
 
+**À faire avant le 1er janvier 2027 (relevé le 15 décembre 2026)** : OVH a demandé le 17 novembre
+la validation NIS2 du titulaire de solarcar37.fr (e-mail à confirmer, opération « Correction du
+contact » en erreur faute de clic). Sans validation avant le **vendredi 1er janvier 2027**, OVH
+suspend le domaine : site et e-mails coupés. Aucune confirmation reçue depuis dans la boîte Gmail :
+à vérifier dans l'espace client OVH (Opérations en cours → solarcar37.fr), relancer l'opération si
+besoin et cliquer le lien du nouvel e-mail. Vérifier au même endroit la date d'expiration et le
+renouvellement automatique du domaine et de l'offre e-mail (MX Plan), facturés à l'atelier
+depuis le 17 novembre : la fin du contrat local.fr (27 décembre) ne doit rien interrompre.
+
 État au 17 novembre 2026 :
 - **Site définitif publié sur Cloudflare Pages** (projet `solarcar37`, adresse technique
   https://solarcar37.pages.dev, non indexée) : construit par Cloudflare depuis GitHub (branche
