@@ -1373,6 +1373,14 @@ test('« Vu par le client » (29 November 2026): « Voir mon devis en ligne » i
   assert.match(vus, new RegExp(`href="/atelier/devis/${q.id}"[^]*?tag--vu is-on[^>]*>👀 Vu`));
   assert.match(await (await go('/atelier')).text(), /devis vus? sans réponse/);
   assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Devis consulté<\/dt><dd>2 fois · dernière fois [^<]* \(iPhone\)/);
+  // opened in the space (15 December 2026): off « Vus, sans réponse »; the client looking again, back
+  assert.doesNotMatch(await (await go('/atelier/devis?statut=vus')).text(), new RegExp(`href="/atelier/devis/${q.id}"`));
+  await new Promise((ok) => setTimeout(ok, 5));
+  await api('', IPHONE);
+  assert.match(await (await go('/atelier/devis?statut=vus')).text(), new RegExp(`href="/atelier/devis/${q.id}"[^]*?tag--vu is-on`));
+  const home = await (await go('/atelier')).text();
+  const pill = home.match(/<a class="pill" href="([^"]+)"[^>]*><i><\/i>(\d+) devis vus? sans réponse/);
+  assert.equal(pill[1], pill[2] === '1' ? `/atelier/devis/${q.id}` : '/atelier/devis?statut=vus');
   // its page: the PDF to download, or to print (inline); a wrong link, nothing
   const pdf = await worker.fetch(new Request(`${SELF}/api/devis/pdf?n=${q.id}&t=${token}`), env);
   assert.equal(pdf.headers.get('content-type'), 'application/pdf');
@@ -3012,7 +3020,9 @@ test('« RDV fixé + acompte » (10 December 2026): the day set in the quote edi
   const ed = await (await go(`/atelier/devis/${q.id}/rediger?mode=rdv`)).text();
   assert.match(ed, /name="apres" value="rdv" checked/);
   assert.match(ed, /class="drdv" data-drdv><div class="row">/);
-  const day1 = addDays(day, 29);
+  // (a weekday with nothing in the agenda yet: the other tests' days move with today's date)
+  let day1 = addDays(day, 29);
+  while ([0, 6].includes(new Date(`${day1}T12:00:00Z`).getUTCDay()) || cal[CAR].some((e) => e.status !== 'cancelled' && String(e.start?.dateTime || '').startsWith(day1))) day1 = addDays(day1, 1);
   const lines = [['l_preset', ''], ['l_label', 'Covering du toit'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '350'], ['vehicule', 'Audi A3'], ['duree', '180'], ['apres', 'rdv'], ['message', 'Bonjour Fabien,\n\nVoici votre devis et votre rendez-vous.']];
   // no day yet: said, nothing made nor sent
   const n0 = mails.length;

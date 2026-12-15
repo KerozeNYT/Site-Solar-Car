@@ -759,6 +759,12 @@ export const JS = String.raw`(function () {
   // of the page, stopped when the page leaves
   var PAGE = [], clocks = [];
   function onPage(fn) { PAGE.push(fn); }
+  // a quote opened: the phone's notification « … regarde son devis » taken away too (15 December 2026)
+  onPage(function () {
+    var m = location.pathname.match(/^\/atelier\/devis\/(\d+)$/);
+    if (!m || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistration('/atelier/').then(function (reg) { return reg && reg.getNotifications ? reg.getNotifications({ tag: 'vu-' + m[1] }) : []; }).then(function (list) { (list || []).forEach(function (n) { n.close(); }); }).catch(function () {});
+  });
   function every(fn, ms) { clocks.push(setInterval(fn, ms)); }
   function setupPage(fresh) {
     clocks.forEach(clearInterval); clocks = [];

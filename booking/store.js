@@ -422,6 +422,9 @@ export class Atelier {
       ['views', 'INTEGER NOT NULL DEFAULT 0'],
       ['viewed_at', 'INTEGER NOT NULL DEFAULT 0'],
       ['viewed_device', "TEXT NOT NULL DEFAULT ''"],
+      // the last view the workshop has seen (15 December 2026): the quote opened in the space takes it
+      // off « Vus, sans réponse » until the client looks again
+      ['vu_ack', 'INTEGER NOT NULL DEFAULT 0'],
     ])
       if (!have.has(col)) x(`ALTER TABLE requests ADD COLUMN ${col} ${def}`);
     x(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL, at INTEGER NOT NULL, dir TEXT NOT NULL, via TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', files TEXT NOT NULL DEFAULT '[]', msgid TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '')`);
@@ -2447,7 +2450,7 @@ export class Atelier {
             (SELECT text FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_text,
             (SELECT dir FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_dir,
             MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet,
-            r.views, r.viewed_at, r.viewed_device,
+            r.views, r.viewed_at, r.viewed_device, r.vu_ack,
             COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir = 'out'), 0) AS last_out
            FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE ? = '' OR r.status = ?
            ORDER BY (r.unread > 0) DESC, MAX(r.at, r.last_at) DESC LIMIT 300`,
@@ -2459,10 +2462,11 @@ export class Atelier {
         const { remind } = this.delays();
         for (const q of rows) {
           q.remind = !!(remind && q.status === 'envoye' && now - q.quiet > remind * DAY);
-          // seen by the client since the workshop last wrote, and no answer: the moment to call
-          q.vu = !!(q.viewed_at && q.viewed_at >= q.last_out && ['envoye', 'lien'].includes(q.status));
+          // seen by the client since the workshop last wrote, and no answer: the moment to call (until
+          // the workshop opens the quote: 15 December 2026)
+          q.vu = !!(q.viewed_at && q.viewed_at >= q.last_out && q.viewed_at > q.vu_ack && ['envoye', 'lien'].includes(q.status));
         }
-        const vus = this.one("SELECT COUNT(*) AS n FROM requests r WHERE r.status IN ('envoye', 'lien') AND r.viewed_at > 0 AND r.viewed_at >= COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir = 'out'), 0)").n;
+        const vus = this.one("SELECT COUNT(*) AS n FROM requests r WHERE r.status IN ('envoye', 'lien') AND r.viewed_at > 0 AND r.viewed_at > r.vu_ack AND r.viewed_at >= COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir = 'out'), 0)").n;
         return { quotes: rows, counts, vus, unread: this.one('SELECT COUNT(*) AS n FROM requests WHERE unread > 0').n, delays: this.delays() };
       }
       case 'quote/offer': {
@@ -2529,8 +2533,9 @@ export class Atelier {
         if (b.set) this.set('quoteDelays', { remind: b.set.remind, close: b.set.close });
         return { ok: true, delays: this.delays() };
       }
+      // the quote opened in the space: its messages read, its last view by the client seen
       case 'quote/seen':
-        this.run('UPDATE requests SET unread = 0 WHERE id = ?', Number(b.id) || 0);
+        this.run('UPDATE requests SET unread = 0, vu_ack = viewed_at WHERE id = ?', Number(b.id) || 0);
         return { ok: true };
       // a request deleted from the space (its messages and files with it; the client stays)
       case 'quote/delete': {

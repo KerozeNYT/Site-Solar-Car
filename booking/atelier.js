@@ -2699,7 +2699,8 @@ async function home(env, url, now) {
     qf.open && ['var(--blue)', `${qf.open} devis à répondre`, '/atelier/devis?statut=nouveau'],
     qf.reply && ['var(--violet)', `${qf.reply} réponse${qf.reply > 1 ? 's' : ''} reçue${qf.reply > 1 ? 's' : ''}`, '/atelier/devis?statut=reponse'],
     remind.length && ['var(--amber)', `${remind.length} à relancer`, '/atelier/devis?statut=relancer'],
-    list.vus && ['#f472b6', `${list.vus} devis vu${list.vus > 1 ? 's' : ''} sans réponse`, '/atelier/devis?statut=vus'],
+    // (one only: straight to it — opened, it leaves the pill)
+    list.vus && ['#f472b6', `${list.vus} devis vu${list.vus > 1 ? 's' : ''} sans réponse`, list.vus === 1 && list.quotes.find((q) => q.vu) ? `/atelier/devis/${list.quotes.find((q) => q.vu).id}` : '/atelier/devis?statut=vus'],
     todayN && ['var(--ok)', `${todayN} RDV aujourd’hui`, '/atelier/ecran'],
     gifts.n && ['#e9cd82', `${gifts.n} cadeau${gifts.n > 1 ? 'x' : ''} Premium à remettre`, '/atelier/premium#a-remettre'],
     reviews.length && ['#f5b301', `${reviews.length} suivi${reviews.length > 1 ? 's' : ''} J+7 à envoyer`, '/atelier/suivi'],
