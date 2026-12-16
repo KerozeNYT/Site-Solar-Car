@@ -16,7 +16,8 @@ const dev = process.argv.includes('--dev');
 
 export async function bundle({ outdir = out, minify = true, hash = true, watch = false } = {}) {
   const opts = {
-    entryPoints: { main: 'src/js/main.js', styles: 'src/styles/main.css' },
+    // the client app (www.solarcar37.fr/appli/) has its own script and style sheet
+    entryPoints: { main: 'src/js/main.js', styles: 'src/styles/main.css', appli: 'src/js/appli/main.js', 'appli-styles': 'src/styles/appli.css' },
     absWorkingDir: root,
     bundle: true,
     splitting: true,
@@ -41,6 +42,8 @@ export function assetsFrom(meta, outdir = out) {
   const rel = (p) => '/' + path.relative(outdir, path.join(root, p)).split(path.sep).join('/');
   let js;
   let css;
+  let appliJs;
+  let appliCss;
   // fonts used by the first screen, preloaded (text, italic serif of the titles, mono of the labels)
   const FIRST = ['geist-latin-wght-normal', 'instrument-serif-latin-400-italic', 'geist-mono-latin-wght-normal'];
   const fonts = [];
@@ -50,10 +53,12 @@ export function assetsFrom(meta, outdir = out) {
     if (file.includes('/archivo-latin-wdth-normal-') && file.endsWith('.woff2')) titleFont = rel(file);
     if (info.entryPoint === 'src/js/main.js') js = rel(file);
     if (file.endsWith('.css') && info.entryPoint === 'src/styles/main.css') css = rel(file);
+    if (info.entryPoint === 'src/js/appli/main.js') appliJs = rel(file);
+    if (file.endsWith('.css') && info.entryPoint === 'src/styles/appli.css') appliCss = rel(file);
     const i = FIRST.findIndex((f) => file.includes(`/${f}-`) && file.endsWith('.woff2'));
     if (i >= 0) fonts[i] = rel(file);
   }
-  return { js, css, fonts: fonts.filter(Boolean), font: fonts[0], titleFont };
+  return { js, css, fonts: fonts.filter(Boolean), font: fonts[0], titleFont, appliJs, appliCss };
 }
 
 export function copyDir(src, dst) {

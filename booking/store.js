@@ -35,6 +35,8 @@ import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject, slotText, n
 import { parseMail, freshText, htmlToText, bytesOf } from './mime.js';
 import { readTable } from './xlsx.js';
 import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './client-import.js';
+// the clients' app (www.solarcar37.fr/appli/): its accounts, codes, sessions and welcome voucher
+import { appSchema, appRoute } from './appli-store.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
 const TAKEN = CANALS;
@@ -406,6 +408,7 @@ export class Atelier {
     this.mv = mover();
     this.busy = 0;
     const x = (q) => this.sql.exec(q);
+    appSchema(x);
     x(`CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, owner TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', origin TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, used_by TEXT NOT NULL DEFAULT '', used_ref TEXT NOT NULL DEFAULT '', used_where TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS codes_origin ON codes (origin)');
     // added after the first codes were made (already there: the error is expected)
@@ -1959,6 +1962,8 @@ export class Atelier {
   }
 
   route(path, b, now) {
+    // the clients' app (booking/appli-store.js)
+    if (path.startsWith('app/')) return appRoute(this, path, b, now);
     switch (path) {
       // ------------------------------------------------ e-mail campaigns (content/campaigns.js)
       // one gift card for an appointment (30 November 2026): another card already used on it, or a
@@ -1987,7 +1992,7 @@ export class Atelier {
       case 'client/cards': {
         // (or found by its e-mail: « Nouveau RDV » opened from a quote)
         const id = Number(b.id) || (b.email ? this.one('SELECT id FROM clients WHERE lower(email) = ? ORDER BY id LIMIT 1', String(b.email).trim().toLowerCase())?.id || 0 : 0);
-        const cards = this.all("SELECT code, balance, amount, expires, source, note FROM gifts WHERE client_id = ? AND live = 1 AND balance > 0.009 AND expires > ? ORDER BY expires", id, now).map((g) => ({ code: g.code, balance: round2(g.balance), expires: g.expires, label: g.source === 'campagne' ? g.note || 'Campagne' : g.source === 'suivi' ? 'Bon d’achat J+7' : g.source === 'niveau' ? 'Cadeau Premium' : 'Carte cadeau' }));
+        const cards = this.all("SELECT code, balance, amount, expires, source, note FROM gifts WHERE client_id = ? AND live = 1 AND balance > 0.009 AND expires > ? ORDER BY expires", id, now).map((g) => ({ code: g.code, balance: round2(g.balance), expires: g.expires, label: g.source === 'campagne' ? g.note || 'Campagne' : g.source === 'suivi' ? 'Bon d’achat J+7' : g.source === 'niveau' ? 'Cadeau Premium' : g.source === 'appli' ? 'Bon de l’appli' : 'Carte cadeau' }));
         // (the J+7 vouchers not yet typed anywhere: still in the codes)
         for (const c of this.all("SELECT code, expires FROM codes WHERE client_id = ? AND origin LIKE 'bon:%' AND used = 0 AND expires > ?", id, now)) if (!cards.some((x) => x.code === c.code)) cards.push({ code: c.code, balance: R.referral.amount, expires: c.expires, label: 'Bon d’achat J+7' });
         return { cards };
@@ -2414,7 +2419,8 @@ export class Atelier {
       // ------------------------------------------------ clients, bookings, requests
       case 'booking/add': {
         if (this.one('SELECT session FROM bookings WHERE session = ?', clip(b.session, 120))) return { ok: true, again: true };
-        const id = this.upsertClient(b.customer || {}, now, 'réservation en ligne');
+        // (booked in the clients' app: the file of its account, whatever the e-mail typed)
+        const id = Number(b.clientId) && this.one('SELECT id FROM clients WHERE id = ?', Number(b.clientId)) ? Number(b.clientId) : this.upsertClient(b.customer || {}, now, 'réservation en ligne');
         // a member (active the day of the booking): the appointment counts for their tiers
         const m = this.memberOf({ email: b.customer?.email, clientId: id }, now);
         const member = m?.active ? m : null;
@@ -3824,7 +3830,7 @@ export class Atelier {
       case 'gifts/list': {
         // (the cards of the campaigns, offered to the whole file, are counted on their campaign's page;
         // the vouchers of the J+7 on the page « Suivi J+7 »)
-        const rows = this.all("SELECT * FROM gifts WHERE source NOT IN ('campagne', 'suivi') ORDER BY created DESC LIMIT 500");
+        const rows = this.all("SELECT * FROM gifts WHERE source NOT IN ('campagne', 'suivi', 'appli') ORDER BY created DESC LIMIT 500");
         const live = rows.filter((g) => g.live);
         return {
           gifts: rows.map((g) => ({ ...g, available: this.available(g, now), status: g.expires < now ? 'expiree' : g.balance < 0.01 ? 'epuisee' : 'active' })),

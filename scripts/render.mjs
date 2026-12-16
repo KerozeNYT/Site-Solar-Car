@@ -18,6 +18,8 @@ export async function renderSite(out, assets) {
   const car = (await load('content/car.js')).default;
   const T = await load('src/templates/pages.js');
   const styleTile = await load('src/templates/styletile.js');
+  // the client app (www.solarcar37.fr/appli/)
+  const A = await load('src/templates/appli.js');
   const flight = await load('content/flight.js');
   const { film } = await load('content/film.js');
   const pricing = await load('content/pricing.js');
@@ -92,6 +94,8 @@ export async function renderSite(out, assets) {
     ['premium/index.html', T.premiumPage(ctx)],
     ['premium/bienvenue/index.html', T.premiumDonePage(ctx)],
     ['premium/carte/index.html', T.premiumCardPage(ctx)],
+    // the client app: account, garage, 10 € voucher, booking (src/js/appli/)
+    ['appli/index.html', A.appliPage(ctx)],
     ['404.html', T.notFoundPage(ctx)],
     ['design/style-tile/index.html', styleTile.styleTilePage(ctx)],
     ['design/visite-3d/index.html', T.tourDemoPage(ctx)],
@@ -241,6 +245,41 @@ export async function renderSite(out, assets) {
           // the shield inside the safe zone: also fit to be cut round or square by the phone (scripts/favicons.mjs)
           { src: '/icon-192.png?v=2', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
           { src: '/icon-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+        ],
+      },
+      null,
+      2
+    )
+  );
+  // the client app (src/templates/appli.js): its own scope, /appli/, so the site's pages and the
+  // payment open over it (with a button to come back) instead of replacing it
+  fs.mkdirSync(path.join(out, 'appli'), { recursive: true });
+  fs.writeFileSync(
+    path.join(out, 'appli', 'manifest.webmanifest'),
+    JSON.stringify(
+      {
+        name: 'SOLAR CAR 37',
+        short_name: 'SOLAR CAR',
+        description: 'Réservez à l’atelier SOLAR CAR 37 de Vouvray, retrouvez vos rendez-vous et votre voiture en 3D. 10 € offerts à l’installation.',
+        lang: 'fr',
+        dir: 'ltr',
+        // relative to this file (/appli/): right on the domain and in the preview's sub-folder
+        id: './',
+        start_url: './?source=ecran-accueil',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#050608',
+        theme_color: '#050608',
+        categories: ['lifestyle', 'shopping'],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+        shortcuts: [
+          { name: 'Réserver', url: './#/reserver', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Mon garage', url: './#/garage', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
         ],
       },
       null,

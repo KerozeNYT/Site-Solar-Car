@@ -20,6 +20,39 @@ avait vues) : c'était la seule ligne sous 100.
 - Plan du site inchangé (69 adresses) ; `npm run check` et `node scripts/seo-audit.mjs` : rien à
   signaler.
 
+## 16 décembre 2026 — Appli clients SOLAR CAR, étape 1
+
+Une appli pour les clients, sur `www.solarcar37.fr/appli/`, à ajouter à l'écran d'accueil du
+téléphone (pas de magasin d'applications). Mode d'emploi : `docs/APPLI.md`.
+
+- **Compte** : prénom, nom, téléphone, e-mail, puis la voiture (type, marque et modèle, plaque,
+  teinte déjà posée). Connexion par un code à 6 chiffres envoyé par e-mail (15 minutes, 5 essais,
+  6 codes par heure au plus), sans mot de passe. Jamais de doublon : le compte se range sur la fiche
+  client de son e-mail, sinon sur celle du même téléphone avec les mêmes prénom et nom, sinon une
+  fiche neuve (origine « Appli SOLAR CAR »). La page ne dit jamais si une adresse a déjà un compte.
+- **Bon d'achat de 10 €** : débloqué au premier lancement depuis l'écran d'accueil, une fois par
+  client, valable 6 mois, à son nom. C'est une carte cadeau de l'atelier (source « appli ») :
+  déduite de l'acompte en ligne, ou du solde à l'atelier.
+- **Réservation** : vitres teintées et feux, sur les créneaux libres de l'agenda, avec le bon
+  d'achat déduit et l'acompte payé par Stripe ; les rendez-vous à venir dans « Accueil ». Les autres
+  prestations passent par une demande de devis.
+- **Garage** : jusqu'à 4 voitures, chacune en 3D avec un simulateur de teinte.
+- **Premium** : les paliers et le bouton vers l'offre (paiement unique, sans renouvellement
+  automatique).
+- **Design** : voiture en 3D qui tourne au-dessus d'un horizon doré, aurore, grain, bon d'achat
+  holographique qui suit l'inclinaison du téléphone, transitions entre les écrans, confettis à
+  l'ouverture du bon. Sans 3D (vieux téléphone, économie d'énergie) : l'emblème à la place.
+- **Installable** : manifeste (`/appli/manifest.webmanifest`, raccourcis Réserver et Mon garage),
+  fonctionne hors ligne (`public/appli/sw.js`), icônes, QR code (`/appli/qr.svg`), affiche A4 à
+  imprimer (`/appli/affiche-appli.pdf`). Le tout se refait avec `node scripts/appli-assets.mjs`.
+- **Atelier** : onglet « Appli clients » (`/atelier/appli`, dans « Plus » sur téléphone) : comptes,
+  installées sur l'écran d'accueil, bons utilisés, clients qui ont réservé, filtres, QR code et
+  affiche. La fiche client porte l'étiquette « Appli installée » ou « Compte appli ».
+- Serveur : `booking/appli.js` (`/api/appli/…`), `booking/appli-store.js` (tables `app_users`,
+  `app_codes`, `app_sessions`), e-mail `sendAppCode`, tests `booking/test/appli.test.mjs`.
+  Page : `src/templates/appli.js`, `src/js/appli/`, `src/styles/appli.css`.
+- Étapes suivantes : factures et certificats dans l'appli, notifications.
+
 ## 16 décembre 2026 — Audit Kerozia : WhatsApp, actualités, lettre d'information, carte, lisibilité
 
 Rapport Kerozia du 16 décembre (97/100, 1er sur 8) : chaque ligne où un concurrent faisait mieux est
