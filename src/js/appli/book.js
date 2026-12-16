@@ -1,6 +1,6 @@
 import { bookingRules as R, quote, amountDue, bookableVehicles, tintFormulas, rearWindows, holdsRearWindow, lightsBooking } from '../../../content/booking.js';
 import { jobSpan, utcToZoned } from '../../../booking/schedule.js';
-import { getMe, getToken, call, refreshMe, render, showCar, stage, toast, go, esc, euros, dayLabel, hour, icon, plateHtml, selectedCar, typeLabel, standalone } from './main.js';
+import { getMe, getToken, call, refreshMe, render, filmHtml, paintFilm, toast, go, esc, euros, dayLabel, hour, icon, plateHtml, selectedCar, typeLabel, standalone } from './main.js';
 import { confetti, tap, countUp } from './fx.js';
 
 /**
@@ -90,10 +90,8 @@ function draw() {
   if (B.step === 1) {
     const cars = (me.cars || []).filter((c) => c.label);
     if (!B.car && cars.length === 1) B.car = { ...cars[0] };
-    showCar(B.car?.type ? B.car : { label: 'Votre voiture', type: 'berline', color: '#0d0e10', tint: 0 });
     render(
       `<section class="ax-screen ax-book">
-        <div class="ax-spacer ax-spacer--low"></div>
         ${head()}
         <div class="ax-in"><p class="ax-kicker">Réserver</p><h1 class="ax-title ax-title--md">Pour quelle <em>voiture</em> ?</h1></div>
         ${cars.length ? `<div class="ax-choices ax-in">${cars.map((c) => `<button type="button" class="ax-choice${B.car?.id === c.id ? ' is-on' : ''}" data-car="${esc(c.id)}"><i class="ax-choice__paint" style="--c:${esc(c.color)}"></i><span><b>${esc(c.label)}</b><small>${c.plate ? esc(c.plate) : ''}${c.type ? ` · ${esc(typeLabel(c.type))}` : ''}</small></span>${icon.check}</button>`).join('')}</div>` : ''}
@@ -109,7 +107,7 @@ function draw() {
         }
         ${totalBar('Continuer', !(B.car?.type && B.car?.label))}
       </section>`,
-      { stage: 'low', tab: 'reserver' }
+      { stage: 'off', tab: 'reserver' }
     );
     return;
   }
@@ -117,10 +115,8 @@ function draw() {
     const v = vehicleOf();
     const r = q();
     const preview = B.shade || 20;
-    showCar(B.car, { tint: B.tint && B.formula && B.formula !== 'front' ? preview : B.car.tint, front: B.tint && ['full', 'front', 'front-quarters'].includes(B.formula) ? 70 : null }).then((s) => B.tint && s?.turnTo(-1.25));
     render(
       `<section class="ax-screen ax-book">
-        <div class="ax-spacer ax-spacer--low"></div>
         ${head()}
         <div class="ax-in ax-book__car"><span class="ax-choice__paint" style="--c:${esc(B.car.color)}"></span><b>${esc(B.car.label)}</b>${B.car.plate ? plateHtml(B.car.plate, 'ax-plate--mini') : ''}<button class="ax-link" type="button" data-bk="car">Changer</button></div>
         <section class="ax-card ax-svc ax-in${B.tint ? ' is-on' : ''}">
@@ -132,7 +128,7 @@ function draw() {
                 ? `<p class="ax-kicker">Lunette arrière</p><div class="ax-seg">${rearWindows.map((w) => `<button type="button" class="${B.rearWindow === w.id ? 'is-on' : ''}" data-rw="${w.id}">${esc(w.label)}${w.extra ? ` +${euros(w.extra)}` : ''}</button>`).join('')}</div>`
                 : ''
             }
-            ${B.formula && B.formula !== 'front' ? `<p class="ax-kicker">Aperçu de la teinte</p><div class="ax-seg">${[50, 35, 20, 5].map((t) => `<button type="button" class="${preview === t ? 'is-on' : ''}" data-shade="${t}">${t} %</button>`).join('')}</div><p class="ax-fine">Un aperçu : la teinte se choisit avec vous, à l’atelier, sur de vrais échantillons.</p>` : ''}
+            ${B.formula && B.formula !== 'front' ? `<p class="ax-kicker">Aperçu de la teinte</p>${filmHtml(preview, { small: true })}<div class="ax-seg">${[50, 35, 20, 5].map((t) => `<button type="button" class="${preview === t ? 'is-on' : ''}" data-shade="${t}">${t} %</button>`).join('')}</div><p class="ax-fine">Un aperçu : la teinte se choisit avec vous, à l’atelier, sur de vrais échantillons.</p>` : ''}
           </div>
         </section>
         <section class="ax-card ax-svc ax-in${B.lights ? ' is-on' : ''}">
@@ -144,7 +140,7 @@ function draw() {
         <a class="ax-card ax-other ax-in" href="/contact/"><span class="ax-svc__ic">${icon.doc}</span><span><b>Une autre prestation ?</b><small>Covering, detailing, ciel étoilé, rénovation de phares, PPF : demandez votre devis.</small></span>${icon.arrow}</a>
         ${totalBar('Choisir un créneau', !!r.error)}
       </section>`,
-      { stage: 'low', tab: 'reserver' }
+      { stage: 'off', tab: 'reserver' }
     );
     return;
   }
@@ -333,10 +329,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.shade) {
     B.shade = Number(t.dataset.shade);
     for (const b of $$('[data-shade]')) b.classList.toggle('is-on', b === t);
-    stage().then((s) => {
-      s?.setTint(B.shade, { front: ['full', 'front', 'front-quarters'].includes(B.formula) ? 70 : null });
-      s?.turnTo(-1.25);
-    });
+    paintFilm(t.closest('.ax-svc__body'), B.shade);
     keep.set(B);
     return;
   }

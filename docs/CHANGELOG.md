@@ -1,5 +1,27 @@
 # Journal des changements
 
+## 16 décembre 2026 — Appli clients : plus de voiture 3D, la vitrine des réalisations
+
+À la demande de l'atelier, toutes les voitures 3D qui tournaient sont retirées de l'appli clients
+(`/appli/`). Le site n'est pas touché (film d'accueil et visite 3D gardés).
+
+- **Vitrine** (bienvenue et accueil) : 8 vraies réalisations en plein écran, l'une après l'autre
+  comme des stories (fondu, lent zoom, barres de progression dorées), légende avec la prestation, la
+  voiture, la finition et « Voir la réalisation ». Toucher / glisser pour changer, doigt posé = pause,
+  pas de défilement avec « Réduire les animations ». Sur ordinateur : la photo au centre, la même
+  floutée sur toute la largeur. Photos lues seulement quand il faut (la première préchargée).
+- **Garage et inscription** : la voiture devient une **carte** (halo de sa peinture, nom, type,
+  plaque, couleur, vitres), redessinée à chaque saisie.
+- **Simulateur de teinte** (garage, et aperçu dans la réservation) : un échantillon de film posé sur
+  la photo de la 911 de l'atelier, qui s'assombrit de « Origine » à 5 %.
+- Accueil : le choix de la voiture (plusieurs voitures) passe sous « Bonjour » ; textes « 3D »
+  remplacés (« Vos garanties »), crédits des modèles 3D retirés du profil.
+- Affiche A4 de l'atelier et image de partage refaites avec la vitrine (`public/appli/affiche-appli.pdf`,
+  `.png`, `og.jpg`, par `scripts/appli-assets.mjs`) : « Votre voiture en 3D » devient « Vos garanties ».
+- Technique : `src/js/appli/vitrine.js` (nouveau), `src/js/appli/scene.js` supprimé (plus de
+  three.js dans l'appli), `src/templates/appli.js` (`SHOWCASE`), `src/js/appli/main.js`, `book.js`,
+  `src/styles/appli.css`.
+
 ## 16 décembre 2026 — Appli clients, étape 3 : notifications
 
 Le client est prévenu sur son téléphone, même appli fermée. Mode d'emploi : `docs/APPLI.md` →

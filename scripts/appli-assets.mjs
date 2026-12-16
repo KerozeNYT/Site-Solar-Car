@@ -106,7 +106,7 @@ const poster = (shotUrl) =>
     <li><b>2</b><span><strong>Ajoutez l’appli</strong> à votre écran d’accueil</span></li>
     <li><b>3</b><span><strong>Ouvrez-la</strong> : votre bon de 10 € s’affiche</span></li>
   </ol>
-  <ul class="pa__feat"><li>Réservez en 30 s</li><li>Votre voiture en 3D</li><li>Vos rendez-vous</li><li>Premium −10 %</li></ul>
+  <ul class="pa__feat"><li>Réservez en 30 s</li><li>Vos garanties</li><li>Vos rendez-vous</li><li>Premium −10 %</li></ul>
   <footer class="pa__foot">${business.address?.street || '395 rue des Entrepreneurs'}, ${business.address?.postalCode || '37210'} ${business.address?.city || 'Vouvray'} · ${business.phone || '06 12 04 57 00'}<br><small>Bon de 10 € valable 6 mois sur une prestation réservée dans l’appli ou à l’atelier, un par client.</small></footer>
 </div>`,
     `${shareCss}@page{size:A4;margin:0}
@@ -139,8 +139,7 @@ const tmp = path.join(dist, '__appli');
 fs.mkdirSync(tmp, { recursive: true });
 const server = await serve(dist, PORT);
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
-// WebGL in software, for the 3D car of the app's first screen
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch();
 const save = (name, file) => console.log(path.relative(root, file), `${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
 const open = async (name, body, viewport, scale = 1) => {
   fs.writeFileSync(path.join(tmp, `${name}.html`), body);
@@ -150,11 +149,12 @@ const open = async (name, body, viewport, scale = 1) => {
   return p;
 };
 try {
-  // the app's first screen, as a phone shows it (its 3D car drawn, the boot screen gone)
+  // the app's first screen, as a phone shows it (the vitrine's first job drawn, the boot screen
+  // gone; caught before the second photo comes)
   const app = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await app.goto(`http://localhost:${PORT}/appli/`, { waitUntil: 'networkidle' });
-  await app.waitForSelector('.ax-stage.is-ready', { timeout: 60000 });
-  await app.waitForTimeout(4500);
+  await app.waitForFunction(() => document.querySelector('.ax-vit__slide.is-on .ax-vit__img')?.complete, null, { timeout: 60000 });
+  await app.waitForTimeout(2600);
   fs.writeFileSync(path.join(tmp, 'ecran.png'), await app.screenshot());
   await app.close();
 

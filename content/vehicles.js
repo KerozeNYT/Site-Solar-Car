@@ -23,12 +23,6 @@ const vehicles = {
 export default vehicles;
 
 /**
- * The clients' app (www.solarcar37.fr/appli/): the same cars without the Porsche (removed at the
- * workshop's request, 16 December 2026). Coupés and cabriolets are shown as the Audi A5 Sportback.
- */
-export const appliVehicles = { ...vehicles, coupe: vehicles.berline };
-
-/**
  * Supplied cars parked around as scenery (desktop / high quality only). Positions in metres,
  * car at the origin nose towards +x; ry turns the parked car (radians).
  * - studio: the tour and the dark studio of the simulators

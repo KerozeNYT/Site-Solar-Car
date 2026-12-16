@@ -1,18 +1,39 @@
 import { esc } from './pages.js';
-import { appliVehicles as vehicles } from '../../content/vehicles.js';
+
+/** the real jobs shown one after the other at the top of the welcome and home screens (the
+    vitrine, src/js/appli/vitrine.js), in this order: a photo of a job no longer on the site is
+    simply left out */
+const SHOWCASE = [
+  'mclaren-720s-covering-noir-satine-34',
+  'porsche-panamera-vitres-teintees',
+  'bmw-serie-2-ciel-etoile-habitacle',
+  'porsche-911-detailing',
+  'bmw-covering-or-chrome',
+  'porsche-cayenne-coupe-vitres-teintees-34',
+  'audi-s1-ciel-etoile-violet',
+  'bmw-m2-grise-pare-brise-irise',
+];
 
 /**
  * The clients' app, www.solarcar37.fr/appli/ (docs/APPLI.md): one page of its own, without the
  * site's header and footer, installable on the phone's home screen (its manifest and service
  * worker: scripts/render.mjs, public/appli/sw.js). The screens are drawn by src/js/appli/main.js
- * over a 3D stage (src/js/appli/scene.js) and an aurora drawn in CSS (src/styles/appli.css).
+ * over the vitrine of the workshop's real jobs (src/js/appli/vitrine.js; the 3D car that stood
+ * there was taken off on 16 December 2026) and an aurora drawn in CSS (src/styles/appli.css).
  */
 export function appliPage(ctx) {
   const b = ctx.business;
   const a = b.address || {};
   const url = `${String(ctx.siteUrl || b.siteUrl || 'https://www.solarcar37.fr').replace(/\/$/, '')}/appli/`;
   const title = 'L’appli SOLAR CAR 37 : votre voiture, vos rendez-vous, 10 € offerts';
-  const description = 'Installez l’appli SOLAR CAR 37 : 10 € offerts sur votre prochaine prestation, votre voiture en 3D, vos rendez-vous à l’atelier de Vouvray réservés en quelques secondes, votre carte Premium.';
+  const description = 'Installez l’appli SOLAR CAR 37 : 10 € offerts sur votre prochaine prestation, vos rendez-vous à l’atelier de Vouvray réservés en quelques secondes, vos factures et garanties, votre carte Premium.';
+  const service = Object.fromEntries((ctx.services || []).map((s) => [s.slug, s.shortName || s.name]));
+  const showcase = SHOWCASE.map((id) => {
+    const r = (ctx.realisations || []).find((x) => x.photos.some((p) => p.id === id));
+    if (!r) return null;
+    const p = r.photos.find((x) => x.id === id);
+    return { src: `/img/realisations/${id}`, alt: p.alt, focus: p.focus || '50% 50%', kicker: service[r.service] || '', title: r.vehicle, text: r.finish || '', href: r.slug ? `/realisations/${r.slug}/` : '/realisations/' };
+  }).filter(Boolean);
   // what the screens need (read by src/js/appli/main.js; a data block, never run)
   const data = {
     api: ctx.booking?.bookingRules?.api || '',
@@ -23,7 +44,7 @@ export function appliPage(ctx) {
     geo: b.geo || null,
     instagram: b.social?.instagram || b.instagram || 'https://www.instagram.com/solarcar37/',
     hours: b.hoursText || '',
-    credits: [...new Map(Object.values(vehicles).map((v) => v.config?.credit).filter(Boolean).map((c) => [c.text, c])).values()],
+    showcase,
   };
   const fonts = (ctx.assets.fonts || [ctx.assets.font]).filter(Boolean);
   return `<!doctype html>
@@ -58,6 +79,7 @@ export function appliPage(ctx) {
 <link rel="apple-touch-icon" href="/appli/icon-180.png">
 ${fonts.map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="preload" href="/img/brand/embleme-256.webp" as="image">
+${showcase[0] ? `<link rel="preload" as="image" href="${esc(showcase[0].src)}-960.webp" imagesrcset="${esc(showcase[0].src)}-960.webp 960w, ${esc(showcase[0].src)}-1280.webp 1280w" imagesizes="(min-width: 760px) 640px, 100vw">` : ''}
 <link rel="stylesheet" href="${ctx.assets.appliCss}">
 </head>
 <body class="ax">
@@ -68,16 +90,10 @@ ${fonts.map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" 
   <div class="ax-grain"></div>
 </div>
 
-<div class="ax-stage" data-stage aria-hidden="true">
-  <img class="ax-stage__still" src="/img/brand/embleme-256.webp" width="120" height="120" alt="">
-  <div class="ax-hud" data-hud>
-    <span class="ax-hud__c ax-hud__c--tl"></span><span class="ax-hud__c ax-hud__c--tr"></span><span class="ax-hud__c ax-hud__c--bl"></span><span class="ax-hud__c ax-hud__c--br"></span>
-    <div class="ax-hud__tag" data-hud-tag></div>
-    <div class="ax-hud__read" data-hud-read></div>
-    <div class="ax-hud__hint" data-hud-hint>Faites-la tourner du doigt</div>
-  </div>
-  <div class="ax-load" data-load hidden><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="ax-load__track"/><circle cx="32" cy="32" r="27" class="ax-load__bar" data-load-bar pathLength="100"/></svg><span data-load-text>0 %</span></div>
-</div>
+<section class="ax-stage ax-vit" data-stage aria-label="Réalisations de l’atelier" aria-roledescription="carrousel">
+  <div class="ax-vit__slides" data-vit-slides></div>
+  <div class="ax-vit__cap" data-vit-cap></div>
+</section>
 
 <header class="ax-top" data-top hidden>
   <a class="ax-top__brand" href="#/accueil" aria-label="Accueil"><img src="/img/brand/embleme-128.webp" width="34" height="34" alt=""><span>SOLAR CAR<b>37</b></span></a>

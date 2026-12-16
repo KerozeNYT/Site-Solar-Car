@@ -4,12 +4,14 @@ import { dust, confetti, holo, countUp, glassLight, tap, still } from './fx.js';
 import { bookScreen, bookReturn } from './book.js';
 import { docsScreen, loadDocs, docsState, forget as forgetDocs, docIcon } from './docs.js';
 import { notifCard, paintNotifCard, inviteWanted, inviteCard, syncPush, forgetPush, clearBadge } from './notifs.js';
+import { createVitrine } from './vitrine.js';
 
 /**
  * The clients' app, www.solarcar37.fr/appli/ (docs/APPLI.md): an account opened with a code
  * e-mailed (on the client's own file at the workshop, never a second one), the garage of the
- * client's cars shown in 3D, the welcome voucher of 10 € unlocked when the app is opened from the
- * home screen, the appointments booked here (booking/appli.js on the booking server), Premium.
+ * client's cars, the welcome voucher of 10 € unlocked when the app is opened from the home screen,
+ * the appointments booked here (booking/appli.js on the booking server), Premium. Above the
+ * welcome and home screens, the vitrine of the workshop's real jobs (vitrine.js).
  * Screens drawn here, under the hash (#/accueil…), with the View Transitions of the browser.
  */
 const D = JSON.parse(document.getElementById('ax-data')?.textContent || '{}');
@@ -100,39 +102,16 @@ export async function refreshMe() {
   return me;
 }
 
-// ------------------------------------------------------------------ the 3D stage
+// ------------------------------------------------------------------ the vitrine (the stage)
+// (the 3D car that stood here was taken off on 16 December 2026: the real jobs instead)
 const stageEl = $('[data-stage]');
-let stageP = null;
-let stageFailed = false;
-export function stage() {
-  if (!stageP) {
-    stageP = import('./scene.js')
-      .then(({ createStage }) => {
-        const loadEl = $('[data-load]');
-        let shownLoad = 0;
-        return createStage(stageEl, {
-          onProgress: (p) => {
-            // the ring only for a long download (a first visit), never for a model already there
-            if (!shownLoad) shownLoad = setTimeout(() => (loadEl.hidden = false), 260);
-            $('[data-load-bar]').style.strokeDashoffset = String(100 - Math.round(p * 100));
-            $('[data-load-text]').textContent = `${Math.round(p * 100)} %`;
-          },
-          onReady: () => {
-            clearTimeout(shownLoad);
-            shownLoad = 0;
-            loadEl.hidden = true;
-            stageEl.classList.add('is-ready');
-          },
-        });
-      })
-      .catch((err) => {
-        console.warn('[appli] 3D', err);
-        stageFailed = true;
-        document.body.classList.add('no-3d');
-        return null;
-      });
-  }
-  return stageP;
+let vit = null;
+export function stageMode(mode) {
+  // made the first time it is shown: a client going straight to « Réserver » loads no photo
+  if (mode !== 'off' && !vit) vit = createVitrine(stageEl, D.showcase || [], { start: me ? Math.floor(Math.random() * (D.showcase?.length || 1)) : 0 });
+  const on = mode !== 'off' && vit?.size > 0;
+  document.body.dataset.stage = on ? mode : 'off';
+  stageEl.inert = !on;
 }
 export const catOf = (type) => tintVehicles.find((v) => v.id === type)?.cat || 'berline';
 export const typeLabel = (type) => tintVehicles.find((v) => v.id === type)?.label || '';
@@ -140,23 +119,6 @@ export const typeLabel = (type) => tintVehicles.find((v) => v.id === type)?.labe
     and the plate is enough */
 const named = (c) => ({ ...c, label: String(c.label || '').trim() || typeLabel(c.type) });
 const filled = (c) => !!(String(c.label || '').trim() || c.type || c.plate);
-const DEMO = { label: 'SOLAR CAR 37', plate: '', type: 'berline', color: '#101114', tint: 20 };
-/** the car on the stage, and its tag and readings on the screen */
-export async function showCar(car = DEMO, { front = null, tint = car.tint } = {}) {
-  hud(car, tint);
-  const s = await stage();
-  if (!s) return null;
-  await s.show({ cat: catOf(car.type), color: car.color, tint, plate: car.plate, front }).catch((err) => console.warn('[appli] car', err));
-  return s;
-}
-function hud(car, tint) {
-  $('[data-hud-tag]').innerHTML = car.plate ? `<span class="ax-plate ax-plate--mini"><i>F</i><b>${esc(car.plate)}</b></span><span class="ax-hud__label">${esc(car.label)}</span>` : `<span class="ax-hud__label">${esc(car.label || 'Votre voiture')}</span>`;
-  $('[data-hud-read]').innerHTML = `<span>Vitres</span><b>${Number(tint) > 0 ? `${tint} %` : 'd’origine'}</b>`;
-}
-export function stageMode(mode) {
-  document.body.dataset.stage = stageFailed ? 'off' : mode;
-}
-
 // ------------------------------------------------------------------ the screens
 const view = $('[data-view]');
 const dock = $('[data-dock]');
@@ -274,14 +236,13 @@ function voucherCard(g, { locked = false } = {}) {
 
 // ------------------------------------------------------------------ welcome (signed out)
 function welcome() {
-  showCar(DEMO);
   render(
     `<section class="ax-screen ax-welcome">
       <div class="ax-spacer"></div>
       <div class="ax-hero ax-in">
         <p class="ax-kicker"><span class="ax-pulse"></span>L’appli officielle · Atelier de Vouvray</p>
         <h1 class="ax-title">Votre voiture.<br><em>Votre atelier.</em><br>Dans la poche.</h1>
-        <p class="ax-lead">Réservez en quelques secondes sur les créneaux libres, retrouvez vos rendez-vous, et voyez <b>votre</b> voiture en 3D : sa couleur, sa plaque, ses vitres teintées.</p>
+        <p class="ax-lead">Réservez en quelques secondes sur les créneaux libres, retrouvez vos rendez-vous, vos factures et vos garanties : tout l’atelier, au même endroit.</p>
       </div>
       <div class="ax-card ax-gift-teaser ax-in">
         ${voucherCard(null, { locked: !standalone() })}
@@ -289,7 +250,7 @@ function welcome() {
       </div>
       <div class="ax-tiles ax-in">
         <div class="ax-tile">${icon.bolt}<b>Réservez en 30 s</b><span>Les vrais créneaux de l’atelier</span></div>
-        <div class="ax-tile">${icon.car}<b>Votre garage 3D</b><span>Testez une teinte sur votre voiture</span></div>
+        <div class="ax-tile">${icon.doc}<b>Vos garanties</b><span>Factures et certificats, toujours sur vous</span></div>
         <div class="ax-tile">${icon.cal}<b>Vos rendez-vous</b><span>Date, reste à payer, itinéraire</span></div>
         <div class="ax-tile">${icon.star}<b>Premium</b><span>−${premium.percent} % toute l’année</span></div>
       </div>
@@ -388,32 +349,26 @@ export function carFields(c, { tint = true } = {}) {
         : ''
     }`;
 }
-/** the car fields wired: each change shown at once on the 3D car */
+/** the car fields wired: each change shown at once on the car's card (vcard) */
 export function wireCar(root, c, onChange) {
   const changed = () => {
+    paintVcard(c);
     onChange?.(c);
   };
   root.addEventListener('input', (e) => {
     const t = e.target;
     if (t.name === 'label') c.label = t.value;
-    if (t.name === 'plate') {
-      c.plate = cleanPlate(t.value);
-      stage().then((s) => s?.setPlate(c.plate));
-      hud(c, c.tint);
-    }
+    if (t.name === 'plate') c.plate = cleanPlate(t.value);
     if (t.name === 'color') {
       c.color = t.value;
       t.closest('label').style.setProperty('--c', t.value);
       $$('[data-color]', root).forEach((b) => b.classList.remove('is-on'));
-      stage().then((s) => s?.setPaint(c.color));
     }
     changed();
   });
   root.addEventListener('change', (e) => {
     if (e.target.name === 'plate') {
       e.target.value = c.plate = fmtPlate(e.target.value);
-      stage().then((s) => s?.setPlate(c.plate));
-      hud(c, c.tint);
       changed();
     }
   });
@@ -421,22 +376,9 @@ export function wireCar(root, c, onChange) {
     const b = e.target.closest('[data-type], [data-color], [data-tint]');
     if (!b) return;
     tap();
-    if (b.dataset.type) {
-      c.type = b.dataset.type;
-      showCar(c);
-    }
-    if (b.dataset.color) {
-      c.color = b.dataset.color;
-      stage().then((s) => s?.setPaint(c.color));
-    }
-    if (b.dataset.tint != null) {
-      c.tint = Number(b.dataset.tint);
-      stage().then((s) => {
-        s?.setTint(c.tint);
-        s?.turnTo(-1.25);
-      });
-      hud(c, c.tint);
-    }
+    if (b.dataset.type) c.type = b.dataset.type;
+    if (b.dataset.color) c.color = b.dataset.color;
+    if (b.dataset.tint != null) c.tint = Number(b.dataset.tint);
     const group = b.parentElement;
     for (const x of group.children) {
       const on = x === b;
@@ -445,6 +387,58 @@ export function wireCar(root, c, onChange) {
     }
     changed();
   });
+}
+
+/** the car's card (the garage, the sign-up): its paint as a glow, its name, its type, its plate,
+    its windows; drawn again at each change of the fields */
+// the glow of the paint on the card: a black one lifted to gunmetal (a black glow would not show)
+const glow = (hex) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return '#3a404b';
+  const n = parseInt(m[1], 16);
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 < 0.1 ? '#3a404b' : `#${m[1]}`;
+};
+const colorName = (hex) => COLORS.find(([, h]) => h.toLowerCase() === String(hex || '').toLowerCase())?.[0] || 'Sur mesure';
+function vcardIn(c, { tint = c.tint } = {}) {
+  const name = String(c.label || '').trim() || typeLabel(c.type) || 'Votre voiture';
+  return `<span class="ax-vcard__paint" aria-hidden="true"></span><span class="ax-vcard__sheen" aria-hidden="true"></span>
+    <span class="ax-vcard__top"><span class="ax-kicker">${icon.car}Ma voiture</span>${c.type ? `<em>${esc(typeLabel(c.type))}</em>` : ''}</span>
+    <b class="ax-vcard__name">${esc(name)}</b>
+    <span class="ax-vcard__foot">
+      ${plateHtml(c.plate, c.plate ? '' : 'is-empty')}
+      <span class="ax-vcard__reads"><span><small>Couleur</small><b><i style="--c:${esc(c.color || '#1b1d22')}"></i>${esc(colorName(c.color))}</b></span><span><small>Vitres</small><b>${Number(tint) > 0 ? `${Number(tint)} %` : 'd’origine'}</b></span></span>
+    </span>`;
+}
+function vcard(c, o) {
+  return `<div class="ax-vcard ax-in" data-vcard style="--c:${esc(c.color || '#1b1d22')};--g:${esc(glow(c.color))}">${vcardIn(c, o)}</div>`;
+}
+function paintVcard(c, o) {
+  const el = $('[data-view] [data-vcard]');
+  if (!el) return;
+  el.style.setProperty('--c', c.color || '#1b1d22');
+  el.style.setProperty('--g', glow(c.color));
+  el.innerHTML = vcardIn(c, o);
+}
+
+/** the tint shown as a sample of film held over a photo, as at the workshop: the part seen
+    through it darkens with the shade (a preview: the real shade is chosen on real samples) */
+const FILM = { 0: 0.04, 70: 0.34, 50: 0.54, 35: 0.7, 20: 0.83, 5: 0.94 };
+export function filmHtml(v, { small = false } = {}) {
+  return `<div class="ax-film${small ? ' ax-film--sm' : ''}" data-film>
+    <img class="ax-film__photo" src="/img/realisations/porsche-911-detailing-960.webp" alt="" loading="lazy" decoding="async">
+    <span class="ax-film__clear">Sans film</span>
+    <div class="ax-film__pane" data-film-pane style="--shade:${FILM[v] ?? FILM[0]}">
+      <span class="ax-film__glare" aria-hidden="true"></span>
+      <span class="ax-film__label"><b data-film-v>${v ? `${v} %` : 'Origine'}</b><small data-film-t>${v ? 'Film NANO céramique' : 'Vitre d’origine'}</small></span>
+    </div>
+  </div>`;
+}
+export function paintFilm(root, v) {
+  const pane = $('[data-film-pane]', root);
+  if (!pane) return;
+  pane.style.setProperty('--shade', String(FILM[v] ?? FILM[0]));
+  $('[data-film-v]', pane).textContent = v ? `${v} %` : 'Origine';
+  $('[data-film-t]', pane).textContent = v ? 'Film NANO céramique' : 'Vitre d’origine';
 }
 
 const su = { step: 1, first: '', last: '', phone: '', email: LS.get(K.email, ''), car: { label: '', plate: '', type: '', color: '#0d0e10', tint: 0 }, sent: 0 };
@@ -463,7 +457,8 @@ function signup() {
         <button class="ax-btn ax-btn--gold" type="submit"><span>Continuer</span>${icon.arrow}</button>
       </form>`;
   } else if (step === 2) {
-    body = `<div class="ax-in"><p class="ax-kicker">Votre garage</p><h1 class="ax-title ax-title--md">Votre <em>voiture</em></h1><p class="ax-lead">Choisissez son type et sa couleur : elle prend vie au-dessus, avec votre plaque.</p></div>
+    body = `<div class="ax-in"><p class="ax-kicker">Votre garage</p><h1 class="ax-title ax-title--md">Votre <em>voiture</em></h1><p class="ax-lead">Son type fixe le prix des vitres teintées ; sa couleur et sa plaque aident à la reconnaître à l’atelier.</p></div>
+      ${vcard(su.car)}
       <form class="ax-card ax-form ax-in" data-form="su2" novalidate>
         ${carFields(su.car)}
         <p class="ax-error" data-error role="alert"></p>
@@ -473,11 +468,8 @@ function signup() {
   } else {
     body = codeForm(su.email, 'su');
   }
-  render(`<section class="ax-screen ax-auth">${step === 2 ? '<div class="ax-spacer"></div>' : ''}${head}${body}</section>`, { stage: step === 2 ? 'mid' : 'off', chrome: false });
-  if (step === 2) {
-    showCar({ ...su.car, type: su.car.type || 'berline', label: su.car.label || 'Votre voiture' });
-    wireCar($('[data-form="su2"]'), su.car, () => hud({ ...su.car, label: su.car.label || 'Votre voiture' }, su.car.tint));
-  }
+  render(`<section class="ax-screen ax-auth">${head}${body}</section>`, { stage: 'off', chrome: false });
+  if (step === 2) wireCar($('[data-form="su2"]'), su.car);
   if (step === 3) wireCode('su');
 }
 function codeForm(email, kind) {
@@ -588,7 +580,6 @@ export function selectedCar() {
 }
 function home() {
   const car = selectedCar();
-  showCar(car || { ...DEMO, label: 'Ajoutez votre voiture' });
   const cars = me.cars || [];
   const next = me.rdv?.upcoming?.[0];
   const g = me.gift;
@@ -616,10 +607,9 @@ function home() {
     : '';
   render(
     `<section class="ax-screen ax-home">
-      <div class="ax-spacer ax-spacer--home">
-        ${cars.length > 1 ? `<div class="ax-carpick">${cars.map((c) => `<button type="button" class="ax-carpick__b${c.id === car?.id ? ' is-on' : ''}" data-pick="${esc(c.id)}"><i style="--c:${esc(c.color)}"></i>${esc(c.label)}</button>`).join('')}</div>` : ''}
-      </div>
+      <div class="ax-spacer"></div>
       <header class="ax-hello ax-in"><p class="ax-kicker">${esc(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date()))}</p><h1 class="ax-title ax-title--md">${hello} <em>${esc(me.first)}</em></h1>${cars.length ? '' : `<button class="ax-btn ax-btn--ghost ax-btn--sm" type="button" data-go="#/garage">${icon.plus}Ajouter ma voiture</button>`}</header>
+      ${cars.length > 1 ? `<div class="ax-carpick ax-in" role="group" aria-label="La voiture de mes réservations">${cars.map((c) => `<button type="button" class="ax-carpick__b${c.id === car?.id ? ' is-on' : ''}" data-pick="${esc(c.id)}" aria-pressed="${c.id === car?.id}"><i style="--c:${esc(c.color)}"></i>${esc(c.label)}</button>`).join('')}</div>` : ''}
       ${rdv}
       ${inviteWanted() ? inviteCard() : ''}
       ${giftBlock}
@@ -665,7 +655,7 @@ function homeDocs() {
 // ------------------------------------------------------------------ garage
 let draft = null; // the cars being edited
 let editing = null; // the id of the car shown
-let trying = null; // a shade tried on the car (not saved)
+let trying = null; // a shade tried in the simulator (not saved)
 function garage({ tryTint = false } = {}) {
   if (!draft) draft = structuredClone(me.cars || []);
   if (!draft.length) draft.push({ id: `n${Date.now().toString(36).slice(-6)}`, label: '', plate: '', type: '', color: '#0d0e10', tint: 0, isNew: true });
@@ -673,18 +663,21 @@ function garage({ tryTint = false } = {}) {
   editing = car.id;
   trying = tryTint ? 20 : null;
   const dirty = JSON.stringify(draft.map(({ isNew, ...c }) => c)) !== JSON.stringify(me.cars || []);
+  const shade = trying ?? (Number(car.tint) || 0);
   render(
     `<section class="ax-screen ax-garage">
-      <div class="ax-spacer"></div>
+      <div class="ax-in"><p class="ax-kicker">Mon garage</p><h1 class="ax-title ax-title--md">${draft.length > 1 ? 'Mes <em>voitures</em>' : 'Ma <em>voiture</em>'}</h1></div>
       <div class="ax-garage__strip ax-in">
         ${draft.map((c) => `<button type="button" class="ax-carcard${c.id === car.id ? ' is-on' : ''}" data-edit="${esc(c.id)}"><i style="--c:${esc(c.color)}"></i><b>${esc(c.label || 'Nouvelle voiture')}</b><small>${esc(c.plate || typeLabel(c.type) || '—')}</small></button>`).join('')}
         ${draft.length < 6 ? `<button type="button" class="ax-carcard ax-carcard--add" data-act="car-add">${icon.plus}<b>Ajouter</b></button>` : ''}
       </div>
+      ${vcard(car)}
       <section class="ax-card ax-sim ax-in" data-sim>
-        <div class="ax-sim__head"><p class="ax-kicker">${icon.drop} Simulateur de teinte</p><span class="ax-sim__v" data-sim-v>${trying ? `${trying} %` : 'Origine'}</span></div>
-        <input class="ax-range" type="range" min="0" max="5" step="1" value="${trying != null ? [70, 50, 35, 20, 5].indexOf(trying) + 1 : 0}" data-sim-range aria-label="Teinte des vitres arrière">
+        <div class="ax-sim__head"><p class="ax-kicker">${icon.drop} Simulateur de teinte</p><span class="ax-sim__v" data-sim-v>${shade ? `${shade} %` : 'Origine'}</span></div>
+        ${filmHtml(shade)}
+        <input class="ax-range" type="range" min="0" max="5" step="1" value="${Math.max(0, [0, 70, 50, 35, 20, 5].indexOf(shade))}" data-sim-range aria-label="Teinte des vitres arrière">
         <div class="ax-range__ticks" aria-hidden="true"><span>Origine</span><span>70</span><span>50</span><span>35</span><span>20</span><span>5 %</span></div>
-        <p class="ax-muted" data-sim-text>Faites glisser : les vitres arrière de votre voiture s’assombrissent. À l’avant, la loi impose 70 % minimum.</p>
+        <p class="ax-muted" data-sim-text>${simText(shade)}</p>
         <button class="ax-btn ax-btn--gold ax-btn--sm" type="button" data-act="book-tint"${trying ? '' : ' hidden'}><span>Réserver cette teinte</span>${icon.arrow}</button>
       </section>
       <form class="ax-card ax-form ax-in" data-form="car" novalidate>
@@ -694,9 +687,8 @@ function garage({ tryTint = false } = {}) {
       </form>
       <div class="ax-savebar${dirty ? ' is-on' : ''}" data-savebar><button class="ax-btn ax-btn--gold" type="button" data-act="car-save"><span>Enregistrer mon garage</span>${icon.check}</button></div>
     </section>`,
-    { stage: 'tall', tab: 'garage' }
+    { stage: 'off', tab: 'garage' }
   );
-  showCar({ ...car, type: car.type || 'berline', label: car.label || 'Nouvelle voiture' }, { tint: trying ?? car.tint }).then((s) => trying != null && s?.turnTo(-1.25));
   const bar = $('[data-savebar]');
   wireCar($('[data-form="car"]'), car, () => {
     bar.classList.add('is-on');
@@ -708,16 +700,22 @@ function garage({ tryTint = false } = {}) {
     const v = [0, 70, 50, 35, 20, 5][Number(range.value)];
     trying = v || null;
     $('[data-sim-v]').textContent = v ? `${v} %` : 'Origine';
-    $('[data-sim-text]').textContent = !v ? 'Faites glisser : les vitres arrière de votre voiture s’assombrissent. À l’avant, la loi impose 70 % minimum.' : v >= 50 ? 'Une teinte légère : moins de chaleur et d’éblouissement, presque invisible de l’extérieur.' : v >= 20 ? 'Le choix le plus courant : intimité à l’arrière, look affirmé, chaleur filtrée.' : 'Effet limousine : intimité totale à l’arrière (homologué sur les vitres arrière).';
+    $('[data-sim-text]').textContent = simText(v);
     $('[data-act="book-tint"]').hidden = !v;
-    stage().then((s) => {
-      s?.setTint(v || car.tint);
-      s?.turnTo(-1.25);
-    });
-    hud(car, v || car.tint);
+    paintFilm($('[data-sim]'), v);
     tap(4);
   });
+  // from « Tester une teinte » on the home screen: straight to the simulator
+  if (tryTint) requestAnimationFrame(() => $('[data-sim]')?.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' }));
 }
+const simText = (v) =>
+  !v
+    ? 'Faites glisser : le film s’assombrit, comme les échantillons de l’atelier. À l’avant, la loi impose 70 % minimum.'
+    : v >= 50
+      ? 'Une teinte légère : moins de chaleur et d’éblouissement, presque invisible de l’extérieur.'
+      : v >= 20
+        ? 'Le choix le plus courant : intimité à l’arrière, look affirmé, chaleur filtrée.'
+        : 'Effet limousine : intimité totale à l’arrière (homologué sur les vitres arrière).';
 async function saveGarage() {
   const cars = draft
     .map(named)
@@ -797,7 +795,6 @@ function profile() {
       ${standalone() ? '' : installCard()}
       <button class="ax-btn ax-btn--ghost ax-in" type="button" data-act="logout">${icon.out}Se déconnecter</button>
       <p class="ax-fine ax-in"><a href="/conditions-reservation/">Conditions de réservation</a> · <a href="/mentions-legales/">Mentions légales</a></p>
-      <p class="ax-fine ax-credits ax-in">${D.credits.map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.text)}</a>`).join(' · ')}</p>
     </section>`,
     { stage: 'off', tab: '' }
   );
@@ -1082,7 +1079,7 @@ async function start() {
   dust($('[data-dust]'));
   glassLight(document.body);
   paintAvatar();
-  // the stage behind the screens moves up a little as they scroll over it
+  // the vitrine behind the screens moves up a little as they scroll over it
   addEventListener(
     'scroll',
     () => {

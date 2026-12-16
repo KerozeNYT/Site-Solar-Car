@@ -98,9 +98,6 @@ body[data-stage='tall'] {
 body[data-stage='mid'] {
   --stage-h: min(46svh, 440px);
 }
-body[data-stage='low'] {
-  --stage-h: min(33svh, 320px);
-}
 a {
   color: var(--gold-2);
   text-decoration: none;
@@ -266,7 +263,10 @@ button {
   }
 }
 
-/* ------------------------------------------------------------ the 3D stage and its HUD */
+/* ------------------------------------------------------------ the vitrine (the stage)
+   Les vraies réalisations de l'atelier en haut de la bienvenue et de l'accueil, l'une après
+   l'autre comme des stories (src/js/appli/vitrine.js) : fondu, lente dérive de la photo, légende
+   qui ouvre la réalisation. (La voiture 3D qui était ici a été retirée le 16 décembre 2026.) */
 .ax-stage {
   position: fixed;
   left: 0;
@@ -274,14 +274,17 @@ button {
   top: 0;
   height: var(--stage-h);
   z-index: 1;
+  overflow: hidden;
   touch-action: pan-y;
   transform: translateY(calc(var(--sy, 0) * -14%)) scale(calc(1 - var(--sy, 0) * 0.06));
   opacity: calc(1 - var(--sy, 0) * 0.55);
-  transition: height 0.7s var(--ease);
-  cursor: grab;
-}
-.ax-stage:active {
-  cursor: grabbing;
+  transition:
+    height 0.7s var(--ease),
+    opacity 0.5s var(--ease);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 body[data-stage='off'] .ax-stage,
 body:not([data-stage]) .ax-stage {
@@ -289,178 +292,218 @@ body:not([data-stage]) .ax-stage {
   opacity: 0;
   pointer-events: none;
 }
-.ax-stage__canvas {
+/* hidden, or a finger held on it: the photo and its bar stop where they are */
+body[data-stage='off'] .ax-vit *,
+.ax-vit.is-held * {
+  animation-play-state: paused !important;
+}
+.ax-vit__slides {
+  position: absolute;
+  inset: 0;
+}
+.ax-vit__slide {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease);
+}
+.ax-vit__slide.is-on {
+  opacity: 1;
+  z-index: 2;
+}
+/* the photo that leaves stays under the new one until it is covered (no dark dip between two) */
+.ax-vit__slide.is-prev {
+  opacity: 1;
+  z-index: 1;
+  transition: none;
+}
+.ax-vit__img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  display: block;
-  opacity: 0;
-  transition: opacity 0.6s var(--ease);
+  object-fit: cover;
+  transform-origin: var(--o, 50% 50%);
 }
-.ax-stage.is-ready .ax-stage__canvas {
-  opacity: 1;
+.ax-vit__slide.is-on .ax-vit__img {
+  animation: axKen calc(var(--vit-dur, 6000ms) + 1600ms) linear both;
 }
-/* without WebGL: the emblem in a halo instead of the car */
-.ax-stage__still {
+.ax-vit__slide.is-prev .ax-vit__img {
+  transform: scale(1.04);
+}
+@keyframes axKen {
+  from {
+    transform: scale(1.16);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+.ax-vit__bg {
   display: none;
 }
-.no-3d .ax-stage {
-  background: radial-gradient(closest-side, rgba(227, 194, 122, 0.25), transparent 70%) center 60% / 70% 60% no-repeat;
-}
-.no-3d .ax-stage__still {
-  display: block;
+/* the top under the bar and the bottom melt into the page */
+.ax-vit::before,
+.ax-vit::after {
+  content: '';
   position: absolute;
-  left: 50%;
-  top: 55%;
-  transform: translate(-50%, -50%);
-  filter: drop-shadow(0 0 24px rgba(227, 194, 122, 0.6));
-}
-.ax-hud {
-  position: absolute;
-  z-index: 1;
-  inset: calc(var(--sat) + 62px) 14px 18px;
+  left: 0;
+  right: 0;
+  z-index: 3;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.6s 0.3s var(--ease);
 }
-.ax-stage.is-ready .ax-hud {
-  opacity: 1;
-}
-body:not(.is-chrome) .ax-hud {
-  inset-block-start: calc(var(--sat) + 18px);
-}
-.ax-hud__c {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid rgba(227, 194, 122, 0.55);
-}
-.ax-hud__c--tl {
-  left: 0;
+.ax-vit::before {
   top: 0;
-  border-right: 0;
-  border-bottom: 0;
-  border-top-left-radius: 6px;
+  height: calc(var(--sat) + 130px);
+  background: linear-gradient(rgba(5, 6, 8, 0.8), rgba(5, 6, 8, 0.3) 60%, transparent);
 }
-.ax-hud__c--tr {
-  right: 0;
-  top: 0;
-  border-left: 0;
-  border-bottom: 0;
-  border-top-right-radius: 6px;
-}
-.ax-hud__c--bl {
-  left: 0;
+.ax-vit::after {
   bottom: 0;
-  border-right: 0;
-  border-top: 0;
-  border-bottom-left-radius: 6px;
+  height: 64%;
+  background: linear-gradient(transparent, rgba(5, 6, 8, 0.5) 40%, rgba(5, 6, 8, 0.9) 78%, var(--bg));
 }
-.ax-hud__c--br {
-  right: 0;
-  bottom: 0;
-  border-left: 0;
-  border-top: 0;
-  border-bottom-right-radius: 6px;
-}
-.ax-hud__tag {
+.ax-vit__cap {
   position: absolute;
-  left: 12px;
-  bottom: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 62%;
-}
-.ax-hud__label {
-  font: 600 11px/1.2 var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-shadow:
-    0 1px 10px #000,
-    0 0 3px #000;
-}
-.ax-hud__read {
-  position: absolute;
-  right: 12px;
-  bottom: 10px;
-  text-align: right;
-  /* readable over a white car and its reflection */
-  text-shadow:
-    0 1px 10px #000,
-    0 0 3px #000;
-  font: 500 10px/1.3 var(--mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-.ax-hud__read b {
-  display: block;
-  font: 700 15px/1.1 var(--wide);
-  font-stretch: 112%;
-  letter-spacing: 0.02em;
-  color: var(--gold-2);
-}
-.ax-hud__hint {
-  position: absolute;
-  left: 50%;
-  top: 4px;
-  transform: translateX(-50%);
-  font: 500 10px/1 var(--mono);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--dim);
-  white-space: nowrap;
-  animation: axHint 5s 1.2s var(--ease) both;
-}
-@keyframes axHint {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  15%,
-  70% {
-    opacity: 0.9;
-  }
-}
-.ax-load {
-  position: absolute;
-  left: 50%;
-  top: 55%;
-  width: 72px;
-  height: 72px;
-  margin: -36px 0 0 -36px;
+  z-index: 4;
+  left: 18px;
+  right: 18px;
+  bottom: 26px;
   display: grid;
-  place-items: center;
-  font: 600 12px var(--mono);
+  gap: 10px;
+  justify-items: start;
+  pointer-events: none;
+}
+.ax-vit__cap > * {
+  pointer-events: auto;
+}
+.ax-vit__bars {
+  display: flex;
+  gap: 5px;
+  width: min(210px, 60%);
+}
+.ax-vit__bars i {
+  flex: 1;
+  height: 2.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+.ax-vit__bars b {
+  display: block;
+  height: 100%;
+  background: var(--gold-grad);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.ax-vit__bars .is-done b {
+  transform: none;
+}
+.ax-vit__bars .is-on b {
+  animation: axBar var(--vit-dur, 6000ms) linear both;
+  box-shadow: 0 0 8px rgba(227, 194, 122, 0.8);
+}
+.ax-vit.is-still .ax-vit__bars .is-on b {
+  animation: none;
+  transform: none;
+}
+@keyframes axBar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+.ax-vit__link {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  color: var(--ink);
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.7);
+  animation: axCap 0.8s var(--ease) both;
+  -webkit-tap-highlight-color: transparent;
+}
+@keyframes axCap {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+}
+.ax-vit__kick {
+  font: 600 10.5px/1.2 var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
   color: var(--gold-2);
 }
-.ax-load svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
+.ax-vit__title {
+  font: 800 clamp(21px, 6vw, 28px)/1.05 var(--wide);
+  font-stretch: 118%;
+  letter-spacing: -0.01em;
 }
-.ax-load__track {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.08);
-  stroke-width: 3;
+.ax-vit__text {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  max-width: 36ch;
 }
-.ax-load__bar {
+.ax-vit__go {
+  margin-top: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px 7px 13px;
+  border-radius: 99px;
+  font: 600 12px/1 var(--font);
+  color: var(--gold-2);
+  text-shadow: none;
+  background: rgba(10, 11, 14, 0.5);
+  border: 1px solid rgba(227, 194, 122, 0.35);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.ax-vit__go svg {
+  width: 14px;
+  height: 14px;
   fill: none;
-  stroke: var(--gold);
-  stroke-width: 3;
+  stroke: currentColor;
+  stroke-width: 2;
   stroke-linecap: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  transition: stroke-dashoffset 0.3s;
-  filter: drop-shadow(0 0 6px rgba(227, 194, 122, 0.8));
+  stroke-linejoin: round;
+  transition: transform 0.3s var(--spring);
+}
+.ax-vit__link:hover .ax-vit__go svg,
+.ax-vit__link:focus-visible .ax-vit__go svg {
+  transform: translateX(3px);
+}
+.ax-vit__link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+/* a computer: the photo in the middle, the same photo blurred across the width */
+@media (min-width: 760px) {
+  .ax-vit__bg {
+    display: block;
+    position: absolute;
+    inset: -60px;
+    width: calc(100% + 120px);
+    height: calc(100% + 120px);
+    object-fit: cover;
+    filter: blur(40px) saturate(1.25) brightness(0.5);
+  }
+  .ax-vit__img {
+    left: 0;
+    right: 0;
+    width: min(640px, 100%);
+    margin: 0 auto;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  }
+  .ax-vit__cap {
+    left: max(18px, calc(50% - 262px));
+  }
 }
 
 /* ------------------------------------------------------------ the top bar and the dock */
@@ -636,9 +679,6 @@ body:not(.is-chrome) .ax-view {
 body:not(.is-chrome) .ax-spacer {
   height: calc(var(--stage-h) - 24px);
 }
-.ax-spacer--low {
-  height: calc(var(--stage-h) - 60px);
-}
 .ax-in {
   animation: axIn 0.75s var(--ease) both;
   animation-delay: calc(var(--i, 0) * 65ms + 60ms);
@@ -764,10 +804,6 @@ body:not(.is-chrome) .ax-spacer {
   text-decoration: underline;
   text-decoration-color: rgba(255, 255, 255, 0.2);
   text-underline-offset: 3px;
-}
-.ax-credits {
-  font-size: 10.5px;
-  opacity: 0.7;
 }
 .ax-pulse {
   width: 7px;
@@ -1765,16 +1801,13 @@ body:not(.is-chrome) .ax-spacer {
 }
 
 /* ------------------------------------------------------------ home */
-.ax-spacer--home {
-  justify-content: center;
-}
 .ax-carpick {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding: 4px 2px 10px;
+  margin: -4px 0 0;
+  padding: 2px;
   scrollbar-width: none;
-  pointer-events: auto;
 }
 .ax-carpick__b {
   flex: none;
@@ -2070,6 +2103,225 @@ body:not(.is-chrome) .ax-spacer {
   margin-top: -6px;
   font: 500 10.5px var(--mono);
   color: var(--dim);
+}
+
+/* ------------------------------------------------------------ the car's card (garage, sign-up)
+   Sa peinture en halo, son nom, son type, sa plaque, ses vitres : redessinée à chaque saisie. */
+.ax-vcard {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 6px;
+  min-height: 186px;
+  padding: 16px 18px 16px;
+  border-radius: 22px;
+  background: #0b0c0f;
+  border: 1px solid var(--line-2);
+  box-shadow:
+    0 26px 60px -26px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.ax-vcard__paint {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(160deg, #16181d, #08090b 70%);
+}
+/* the paint: a glow of its colour (--g: a black paint lifted to gunmetal, src/js/appli/main.js) */
+.ax-vcard__paint::before {
+  content: '';
+  position: absolute;
+  right: -28%;
+  top: -46%;
+  width: 100%;
+  height: 150%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--g, var(--c)), transparent);
+  opacity: 0.85;
+  transition: background 0.5s;
+}
+.ax-vcard__paint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 60% at 0% 100%, rgba(227, 194, 122, 0.1), transparent 70%),
+    linear-gradient(112deg, transparent 52%, rgba(255, 255, 255, 0.07) 58%, transparent 64%);
+}
+.ax-vcard__sheen {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.13) 50%, transparent 65%);
+  transform: translateX(-110%);
+  animation: axSheen 7s 1.2s var(--ease) infinite;
+}
+@keyframes axSheen {
+  0% {
+    transform: translateX(-110%);
+  }
+  30%,
+  100% {
+    transform: translateX(110%);
+  }
+}
+.ax-vcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ax-vcard__top em {
+  font: 600 10px/1 var(--mono);
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+  padding: 6px 9px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid var(--line-2);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.ax-vcard__name {
+  align-self: end;
+  font: 800 clamp(23px, 7vw, 31px)/1.05 var(--wide);
+  font-stretch: 115%;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+.ax-vcard__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 8px;
+}
+.ax-vcard .ax-plate.is-empty {
+  opacity: 0.4;
+}
+.ax-vcard__reads {
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
+}
+.ax-vcard__reads small {
+  display: block;
+  font: 500 9.5px/1.4 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.ax-vcard__reads b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 13.5px/1.2 var(--font);
+  white-space: nowrap;
+}
+.ax-vcard__reads i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+/* ------------------------------------------------------------ the tint: a sample of film over a photo
+   Comme les échantillons de l'atelier : la partie vue au travers s'assombrit avec la teinte. */
+.ax-film {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: 18px;
+  background: #0b0c0f;
+  border: 1px solid var(--line);
+}
+.ax-film--sm {
+  aspect-ratio: 16 / 8;
+  margin: 2px 0 10px;
+}
+.ax-film__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 64%;
+}
+.ax-film__clear {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  font: 600 9.5px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #fff;
+  padding: 6px 8px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.ax-film__pane {
+  position: absolute;
+  top: 9%;
+  bottom: 9%;
+  right: 6%;
+  width: 54%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: rgba(8, 9, 11, var(--shade, 0.04));
+  transition: background-color 0.55s var(--ease);
+  transform: rotate(-4deg);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 18px 40px -12px rgba(0, 0, 0, 0.75);
+  -webkit-backdrop-filter: saturate(0.85);
+  backdrop-filter: saturate(0.85);
+}
+.ax-film__pane::after {
+  content: 'SOLAR CAR 37';
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font: 700 8px/1 var(--mono);
+  letter-spacing: 0.22em;
+  color: rgba(227, 194, 122, 0.9);
+}
+.ax-film__glare {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 22%, transparent 34%, transparent 80%, rgba(255, 255, 255, 0.04) 100%);
+}
+.ax-film__label {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  display: grid;
+  gap: 3px;
+  color: #fff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+.ax-film__label b {
+  font: 800 20px/1 var(--wide);
+  font-stretch: 112%;
+}
+.ax-film__label small {
+  font: 500 9px/1.2 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.ax-film--sm .ax-film__label b {
+  font-size: 17px;
 }
 .ax-savebar,
 .ax-totalbar {

@@ -17,9 +17,11 @@ frais, les mises à jour arrivent d'elles-mêmes à chaque mise en ligne du site
 
 ### Les écrans
 
-- **Accueil** : sa voiture en 3D, son bon d'achat, ses prochains rendez-vous, les raccourcis.
-- **Garage** : jusqu'à 4 voitures, chacune en 3D, avec un simulateur de teinte (glisser pour voir
-  5 %, 20 %, 35 %…).
+- **Bienvenue et Accueil** : en haut, la **vitrine** des vraies réalisations de l'atelier (voir plus
+  bas), puis son bon d'achat, ses prochains rendez-vous, les raccourcis.
+- **Garage** : jusqu'à 6 voitures, chacune sur sa carte (peinture, nom, type, plaque, vitres), avec
+  un simulateur de teinte : un échantillon de film posé sur une photo s'assombrit de « Origine » à
+  5 % (glisser).
 - **Réserver** : vitres teintées et feux, sur les créneaux libres de l'agenda. Le bon d'achat est
   déduit, l'acompte se paie par carte (Stripe). Les autres prestations (covering, detailing,
   rénovation de phares…) passent par une demande de devis.
@@ -27,8 +29,17 @@ frais, les mises à jour arrivent d'elles-mêmes à chaque mise en ligne du site
   (certificats, état des lieux, facture) et ses photos avant / après (voir plus bas).
 - **Premium** : les paliers et le bouton pour souscrire (paiement unique, pas de renouvellement
   automatique).
-- **Profil** : ses coordonnées, ses notifications (voir plus bas), la déconnexion, les crédits des
-  modèles 3D.
+- **Profil** : ses coordonnées, ses notifications (voir plus bas), la déconnexion.
+
+### La vitrine (16 décembre 2026, à la place de la voiture 3D)
+
+Les voitures 3D qui tournaient (bienvenue, accueil, garage, inscription, réservation) sont retirées
+de l'appli. En haut de la bienvenue et de l'accueil défilent 8 photos de **vraies réalisations**,
+comme des stories : fondu, lent zoom, légende (prestation, voiture, finition) et bouton « Voir la
+réalisation » qui ouvre sa page sur le site. Toucher à droite (ou glisser) : la suivante, à gauche :
+la précédente ; un doigt posé met en pause. Avec « Réduire les animations », pas de défilement
+automatique. Les photos et leur ordre : `SHOWCASE` dans `src/templates/appli.js` (une photo retirée
+du site disparaît d'elle-même de la vitrine). Le site garde son film d'accueil et sa visite 3D.
 
 ## Mes documents (étape 2)
 
@@ -168,7 +179,8 @@ Pour les refaire après un changement de texte ou de design :
 ## Technique
 
 - Page : `src/templates/appli.js`, `src/js/appli/` (`main.js` écrans, `book.js` réservation,
-  `docs.js` documents, `scene.js` 3D), `src/styles/appli.css`.
+  `docs.js` documents, `vitrine.js` la vitrine des réalisations), `src/styles/appli.css`. Plus de
+  three.js dans l'appli.
 - Hors ligne : `public/appli/sw.js` (l'appli s'ouvre même sans réseau ; la réservation demande le
   réseau). Il affiche aussi les notifications (icône, petite icône blanche `badge-96.png`, pastille
   sur l'icône pour les documents), compte celles touchées et transmet la nouvelle adresse du
