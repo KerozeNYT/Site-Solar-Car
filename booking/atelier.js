@@ -4051,7 +4051,8 @@ async function appliPage(env, url, now) {
 <div class="btns"><a class="btn small" href="${esc(site)}/appli/affiche-appli.pdf" target="_blank" rel="noopener">${ico('download')} L’affiche A4 (PDF)</a><a class="btn ghost small" href="${esc(site)}/appli/qr.svg" target="_blank" rel="noopener">Le QR code seul</a><a class="btn ghost small" href="${esc(site)}/appli/" target="_blank" rel="noopener">Ouvrir l’appli</a></div></div></div></details>
 <nav class="chips chips--scroll" aria-label="Filtrer">${chip('', 'Tous', k.accounts, 'var(--dim)')}${chip('installee', 'Installée', k.installed, 'var(--ok)')}${chip('pas-installee', 'Pas encore installée', k.accounts - k.installed, 'var(--amber)')}${chip('bon', 'Bon utilisé', k.giftsUsed, 'var(--gold)')}${chip('rdv', 'Ont réservé', booked, 'var(--blue)')}${chip('nouveaux', 'Cette semaine', k.week, 'var(--violet)')}</nav>
 <section class="card">${shown.length ? `<table><thead><tr><th>Client</th><th class="hide-s">Contact</th><th>Appli</th><th>Bon et RDV</th><th class="n hide-s">Inscrit le</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>` : `<p class="empty">${f ? 'Personne dans ce filtre pour l’instant.' : 'Aucun compte pour l’instant : affichez le QR code à l’atelier, il fait le reste.'}</p>`}</section>
-<p class="dim">${k.active} client${k.active > 1 ? 's ont' : ' a'} ouvert l’appli ces 30 derniers jours.</p>`;
+<p class="dim">${k.active} client${k.active > 1 ? 's ont' : ' a'} ouvert l’appli ces 30 derniers jours.</p>
+<section class="card"><h2>${ico('doc')} Leurs documents dans l’appli</h2><p class="dim" style="margin:0">Rien à faire de plus : dans l’onglet « Documents » de son appli, chaque client retrouve tout seul ses <b>certificats</b> (dès qu’ils sont enregistrés, décharge acceptée s’il y en a une), son <b>état des lieux</b>, ses <b>factures validées dans Abby</b> (pas les brouillons) et les <b>photos avant / après</b> de ses rendez-vous. Chaque fichier s’ouvre par un lien sécurisé de quelques heures, réservé à ce client.</p></section>`;
   return page('Appli clients', '/atelier/appli', body, url, { now });
 }
 
@@ -5722,7 +5723,7 @@ async function rdvDay(req, env, url, session, what, now) {
 const DOC_NAMES = { etat: 'Bon de dépôt', certificat: 'Certificat de pose', feux: 'Certificat de pose feux teintés', phares: 'Certificat de garantie phares', facture: 'Facture' };
 
 /** the PDF of an appointment's check-in or certificate (null when not filled in yet) */
-async function rdvPdf(env, session, doc) {
+export async function rdvPdf(env, session, doc) {
   const { booking: b } = await db(env, 'booking/get', { session });
   const assets = await import('./brand.js').then((m) => m.PDF_ASSETS).catch(() => ({ logo: null }));
   const logo = assets.logo ? new Uint8Array(assets.logo) : null;
@@ -5806,7 +5807,7 @@ async function docPreview(env, url, b, doc, now) {
     doc === 'phares'
       ? `Phares + film PPF · posé le ${esc(long(poseDay(cert)))} · <b class="okc">film garanti ${HEADLIGHT_YEARS} ans</b>, jusqu’au ${esc(long(warrantyEnd(cert)))}`
       : `${doc === 'feux' ? 'Feux teintés · posés' : 'Vitres teintées · posées'} le ${esc(long(poseDay(cert)))} · ${conf.ok ? '<b class="okc">conforme</b>' : '<b class="badc">non conforme</b>, décharge incluse'}${cert.ackAt ? ' (acceptée par le client)' : ''}`
-  }. Vérifiez le PDF : c’est exactement ce que recevra le client.</p>
+  }. Vérifiez le PDF : c’est exactement ce que recevra le client. Il le retrouve aussi dans l’onglet Documents de son appli SOLAR CAR, s’il l’a installée.</p>
 <a class="btn pdfopen" href="${pdf}" target="_blank" rel="noopener">${ico('doc')} Voir le certificat (PDF)</a><p class="hint pdfopen__h">Il s’ouvre dans un nouvel onglet : revenez ici pour l’envoyer.</p>
 <div class="pdfview"><iframe src="${pdf}#view=FitH" title="Certificat de pose (PDF)" loading="lazy"></iframe></div>
 <div class="btns"><a class="btn ghost" href="${pdf}" target="_blank" rel="noopener">${ico('doc')} Ouvrir le PDF</a><a class="btn ghost" href="${href}/${doc}">Modifier</a></div>

@@ -68,8 +68,9 @@ export function policy(business, hashes) {
     'script-src': ["'self'", ...hashes, "'wasm-unsafe-eval'", google && 'https://maps.googleapis.com', beacon && 'https://static.cloudflareinsights.com', meta && 'https://connect.facebook.net', ...G],
     // style attributes (photo framing, logo masks) and the styles Google adds to its widgets
     'style-src': ["'self'", "'unsafe-inline'", google && 'https://fonts.googleapis.com'],
-    // blob: textures of the 3D models; Google: authors' photos; Instagram: the CDN of the feed
-    'img-src': ["'self'", 'data:', 'blob:', google && 'https://*.googleusercontent.com', google && 'https://maps.gstatic.com', google && 'https://maps.googleapis.com', insta && 'https:', meta && 'https://www.facebook.com', ...G, gads && 'https://www.google.fr'],
+    // blob: textures of the 3D models; booking: the photos of a client's appointments in the app
+    // (/appli/, its signed links); Google: authors' photos; Instagram: the CDN of the feed
+    'img-src': ["'self'", 'data:', 'blob:', booking, google && 'https://*.googleusercontent.com', google && 'https://maps.gstatic.com', google && 'https://maps.googleapis.com', insta && 'https:', meta && 'https://www.facebook.com', ...G, gads && 'https://www.google.fr'],
     'font-src': ["'self'", google && 'https://fonts.gstatic.com'],
     // the film is read into memory (blob:) and the 3D textures decoded from blob: URLs
     'connect-src': ["'self'", 'blob:', form, booking, stats, google && 'https://maps.googleapis.com', google && 'https://places.googleapis.com', insta, beacon && 'https://cloudflareinsights.com', meta && 'https://www.facebook.com', meta && 'https://connect.facebook.net', ...G, gads && 'https://pagead2.googlesyndication.com'],

@@ -2,6 +2,7 @@ import { tintVehicles } from '../../../content/pricing.js';
 import { premium, tierOf, nextTier } from '../../../content/offers.js';
 import { dust, confetti, holo, countUp, glassLight, tap, still } from './fx.js';
 import { bookScreen, bookReturn } from './book.js';
+import { docsScreen, loadDocs, docsState, forget as forgetDocs, docIcon } from './docs.js';
 
 /**
  * The clients' app, www.solarcar37.fr/appli/ (docs/APPLI.md): an account opened with a code
@@ -85,6 +86,7 @@ function signOut() {
   me = null;
   LS.del(K.token);
   LS.del(K.me);
+  forgetDocs();
   paintAvatar();
 }
 export const getMe = () => me;
@@ -608,7 +610,7 @@ function home() {
     ? `<section class="ax-card ax-in"><p class="ax-kicker">Mes cartes et bons</p><ul class="ax-list">${me.cards.map((c) => `<li><span class="ax-list__ic">${icon.gift}</span><span><b>${esc(c.label)}</b><small>${esc(c.code)} · jusqu’au ${esc(longDate(c.expires))}</small></span><b class="ax-list__v">${euros(c.balance)}</b></li>`).join('')}</ul></section>`
     : '';
   const past = (me.rdv?.past || []).length
-    ? `<section class="ax-card ax-in"><p class="ax-kicker">Historique</p><ul class="ax-list">${me.rdv.past.slice(0, 6).map((r) => `<li><span class="ax-list__ic">${icon.check}</span><span><b>${esc(r.items.join(' + ') || 'Prestation')}</b><small>${esc(dayLabel(r.date, { day: 'numeric', month: 'long', year: 'numeric' }))}${r.vehicle ? ` · ${esc(r.vehicle)}` : ''}</small></span><b class="ax-list__v">${euros(r.total)}</b></li>`).join('')}</ul><p class="ax-fine">${icon.doc} Factures et certificats de garantie : bientôt dans l’appli.</p></section>`
+    ? `<section class="ax-card ax-in"><p class="ax-kicker">Historique</p><ul class="ax-list">${me.rdv.past.slice(0, 6).map((r) => `<li><span class="ax-list__ic">${icon.check}</span><span><b>${esc(r.items.join(' + ') || 'Prestation')}</b><small>${esc(dayLabel(r.date, { day: 'numeric', month: 'long', year: 'numeric' }))}${r.vehicle ? ` · ${esc(r.vehicle)}` : ''}</small></span><b class="ax-list__v">${euros(r.total)}</b></li>`).join('')}</ul><button class="ax-link" type="button" data-go="#/documents">${icon.doc}<span>Factures, certificats et photos dans <b>Mes documents</b></span>${icon.arrow}</button></section>`
     : '';
   render(
     `<section class="ax-screen ax-home">
@@ -626,6 +628,7 @@ function home() {
         <a href="${tel()}">${icon.phone}<span>Appeler</span></a>
         <a href="${esc(D.instagram)}" target="_blank" rel="noopener">${icon.insta}<span>Instagram</span></a>
       </div>
+      <div data-home-docs>${homeDocs()}</div>
       ${cards}
       ${past}
       <p class="ax-fine ax-in">SOLAR CAR 37 · ${esc(D.address)} · ${esc(D.hours)}</p>
@@ -633,6 +636,27 @@ function home() {
     { stage: 'mid', tab: 'accueil' }
   );
   countUp($('.ax-voucher [data-count]'), g?.balance ?? me.giftAmount ?? 10);
+  loadDocs()
+    .then(() => {
+      const el = $('[data-view] [data-home-docs]');
+      if (el && !el.childElementCount) el.innerHTML = homeDocs();
+    })
+    .catch(() => {});
+}
+
+/** the home's card of the documents: how many, the guarantees, the last one in (its « Nouveau ») */
+function homeDocs() {
+  const d = docsState();
+  if (!d?.count) return '';
+  const last = d.visits.flatMap((v) => v.docs).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  const g = d.guarantees?.length || 0;
+  return `<section class="ax-card ax-homedocs">
+    <button type="button" class="ax-homedocs__go" data-go="#/documents">
+      <span class="ax-homedocs__stack" aria-hidden="true"><i></i><i></i><i>${docIcon.shield}</i></span>
+      <span class="ax-homedocs__txt"><span class="ax-kicker">Mes documents${d.fresh ? ` <i class="ax-new">${d.fresh > 1 ? `${d.fresh} nouveaux` : 'Nouveau'}</i>` : ''}</span><b>${d.count} document${d.count > 1 ? 's' : ''}${g ? ` · ${g} garantie${g > 1 ? 's' : ''} active${g > 1 ? 's' : ''}` : ''}</b>${last ? `<small>Dernier : ${esc(last.title)}</small>` : ''}</span>
+      <span class="ax-homedocs__arrow">${icon.arrow}</span>
+    </button>
+  </section>`;
 }
 
 // ------------------------------------------------------------------ garage
@@ -778,7 +802,7 @@ function profile() {
 }
 
 // ------------------------------------------------------------------ the router
-const NEEDS_ME = new Set(['accueil', 'reserver', 'garage', 'premium', 'profil']);
+const NEEDS_ME = new Set(['accueil', 'reserver', 'garage', 'documents', 'premium', 'profil']);
 function route() {
   const r = location.hash.replace(/^#\/?/, '').split('?')[0];
   // a sheet left open (the voucher, the install guide) closes with the page it was opened on
@@ -799,6 +823,8 @@ function route() {
       return bookScreen();
     case 'garage':
       return garage();
+    case 'documents':
+      return docsScreen();
     case 'premium':
       return premiumScreen();
     case 'profil':
@@ -873,6 +899,9 @@ document.addEventListener('submit', (e) => {
   if (kind === 'code') {
     const code = v('code');
     if (code.length !== 6) return fail(f, 'Les 6 chiffres reçus par e-mail.');
+    // the 6th digit sends the form: once per code (a focus coming back would send it again)
+    if (f.dataset.sent === code) return;
+    f.dataset.sent = code;
     const email = f.dataset.kind === 'su' ? su.email : li.email;
     return busy(btn, async () => {
       try {
@@ -881,6 +910,7 @@ document.addEventListener('submit', (e) => {
         li.step = 1;
         await afterSignIn(j);
       } catch (err) {
+        delete f.dataset.sent;
         f.elements.code.value = '';
         f.elements.code.dispatchEvent(new Event('input'));
         if (err.data?.noAccount) {
@@ -1064,6 +1094,7 @@ async function start() {
     refreshMe()
       .then(() => {
         unlock();
+        loadDocs().catch(() => {});
         // a screen drawn with the copy kept on the phone: drawn again with the fresh details
         if (!handled && ['', '#/accueil', '#/premium'].includes(location.hash)) route();
       })

@@ -1,5 +1,32 @@
 # Journal des changements
 
+## 16 décembre 2026 — Appli clients, étape 2 : « Mes documents »
+
+Le client retrouve dans l'appli (`/appli/#/documents`) tout ce que l'atelier a fait pour lui, sans
+rien à faire de plus à l'atelier. Mode d'emploi : `docs/APPLI.md` → « Mes documents ».
+
+- **Ce qui y arrive** : certificats de pose vitres teintées (garantie à vie), de garantie phares +
+  PPF (10 ans), de feux teintés (décharge acceptée), état des lieux (bon de dépôt), factures
+  **validées** dans Abby (rendez-vous et onglet Factures), photos avant / après. Jamais un
+  brouillon, une facture annulée, un certificat dont la décharge reste à accepter, ni rien d'un
+  autre client.
+- **Écran** : bouclier animé des garanties actives (anneau des années restantes pour les phares),
+  filtres, chaque passage avec son sceau de date, sa voiture, ses fichiers et un comparateur avant /
+  après sous le doigt. Une fiche par document : **Ouvrir le PDF** ou **Enregistrer ou partager**
+  (feuille de partage du téléphone). Pastille « Nouveau » sur l'onglet et carte « Mes documents »
+  sur l'accueil.
+- **Sécurité** : chaque fichier par un lien signé (HMAC) de 6 heures ; à chaque ouverture, la
+  signature, l'heure et le propriétaire sont vérifiés.
+- **Serveur** : `booking/appli.js` (`docsOf`, `/api/appli/doc`), `booking/appli-store.js`
+  (`app/docs`, `app/docs-seen`, `app/doc-owner`), `rdvPdf` exporté de `booking/atelier.js`. Les
+  photos viennent de l'adresse du serveur (`img-src` de la CSP élargi à elle).
+- **Atelier** : l'onglet « Appli clients » et l'aperçu d'un certificat rappellent que le client le
+  retrouve dans son appli.
+- **Corrigé au passage** : le code à 6 chiffres ne part plus deux fois quand le champ reprend le
+  focus.
+- Tests : `booking/test/appli-docs.test.mjs` (liste, masqués, garanties, fichiers, lien truqué,
+  expiré, autre client, facture annulée). `npm run test:booking` : 244 / 244.
+
 ## 16 décembre 2026 — Communes cachées fusionnées dans « Zones d'intervention »
 
 Les 64 pages de communes en « noindex » (hors des 14 de `INDEXED`) ne sont plus construites.

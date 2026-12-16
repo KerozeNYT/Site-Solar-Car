@@ -293,6 +293,50 @@ export function appRoute(s, path, b, now) {
         },
       };
     }
+    // « Mes documents » (16 December 2026): what the workshop made for the client, as stored (the
+    // worker, booking/appli.js, keeps what may be shown and signs a link for each file): the
+    // appointments with their certificates, check-in and invoice, the certificates made without an
+    // appointment (papers), the invoices without an appointment, the photos before and after
+    case 'app/docs': {
+      const u = userOf(s, b.session, now);
+      if (!u) return signedOut;
+      const id = u.client_id;
+      const bookings = s.all(
+        `SELECT session, date, time, items, vehicle, cert, cert_feux, cert_phares, checkin, invoice, live FROM bookings
+         WHERE client_id = ? AND (live = 1 OR invoice <> '') AND (cert <> '' OR cert_feux <> '' OR cert_phares <> '' OR checkin <> '' OR invoice <> '' OR session IN (SELECT session FROM rdv_files))
+         ORDER BY date DESC, time DESC LIMIT 60`,
+        id
+      );
+      const photos = s.all(`SELECT f.id, f.session, f.kind FROM rdv_files f JOIN bookings b ON b.session = f.session WHERE b.client_id = ? AND b.live = 1 AND f.kind IN ('avant', 'apres') ORDER BY f.at, f.id LIMIT 200`, id);
+      const papers = s.all('SELECT id, vehicle, plate, cert, cert_feux, cert_phares, created FROM papers WHERE client_id = ? ORDER BY created DESC LIMIT 40', id);
+      const invoices = s.all("SELECT id, data, abby, created FROM invoices WHERE client_id = ? AND abby <> '' ORDER BY created DESC LIMIT 60", id);
+      return { ok: true, clientId: id, seen: Number(parse(u.prefs, {}).docsSeen) || 0, bookings, photos, papers, invoices };
+    }
+    // the documents looked at: the « Nouveau » marks go
+    case 'app/docs-seen': {
+      const u = userOf(s, b.session, now);
+      if (!u) return signedOut;
+      s.run('UPDATE app_users SET prefs = ? WHERE id = ?', JSON.stringify({ ...parse(u.prefs, {}), docsSeen: now }), u.id);
+      return { ok: true };
+    }
+    // a file asked through a signed link: is it still this client's? (its appointment, its paper,
+    // its invoice, its photo)
+    case 'app/doc-owner': {
+      const ref = String(b.ref || '');
+      const client = Number(b.clientId) || 0;
+      if (!client) return { ok: false };
+      const paper = /^papier-(\d+)$/.exec(ref);
+      const solo = /^facture-(\d+)$/.exec(ref);
+      const row =
+        b.kind === 'photo'
+          ? s.one("SELECT b.client_id FROM rdv_files f JOIN bookings b ON b.session = f.session WHERE f.id = ? AND b.live = 1 AND f.kind IN ('avant', 'apres')", Number(ref) || 0)
+          : paper
+            ? s.one('SELECT client_id FROM papers WHERE id = ?', Number(paper[1]))
+            : solo
+              ? s.one('SELECT client_id FROM invoices WHERE id = ?', Number(solo[1]))
+              : s.one('SELECT client_id FROM bookings WHERE session = ?', clip(ref, 120));
+      return { ok: !!row && row.client_id === client };
+    }
     // the account of a client file (its card in the workshop's space)
     case 'app/of-client': {
       const a = s.one('SELECT id, created, installed, last_seen FROM app_users WHERE client_id = ? AND live = 1 ORDER BY created LIMIT 1', Number(b.id) || 0);

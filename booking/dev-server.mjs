@@ -115,6 +115,12 @@ http
       await worker.email({ from: url.searchParams.get('from') || 'dev@local', to: env.QUOTE_REPLY, rawSize: raw.length, raw: new Response(raw).body, headers: new Headers(), setReject: (x) => rejected.push(x) }, env);
       return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rejected }));
     }
+    // the app's « Mes documents » (docs/APPLI.md) filled with examples, for an account made in the app:
+    // /dev/appli-docs?email=…
+    if (url.pathname === '/dev/appli-docs') {
+      const n = await appliDocs(url.searchParams.get('email') || '');
+      return res.writeHead(n ? 200 : 404, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: !!n }));
+    }
     if (url.pathname === '/dev/calendar') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(cal[CAR].filter((e) => e.extendedProperties), null, 1));
     // the e-mails caught: the list (attachments as name and size), and each one as it would show
     if (url.pathname === '/dev/mails') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(mails.map(({ html, text, attachments, ...m }, i) => ({ n: i, ...m, attachments: (attachments || []).map((a) => ({ filename: a.filename, bytes: Math.floor((String(a.content).length * 3) / 4) })), page: `/dev/mail/${i}` })), null, 1));
@@ -220,4 +226,43 @@ async function fillDemo() {
   await item(day, '', 'story', 'idee', 'La voiture du jour');
   await item(addDays(day, 1), '10:00', 'reel', 'tourne', 'Nissan Z : avant / après');
   console.log('demo: quotes, an appointment now, the next ones, Premium members, gift cards');
+}
+
+/** /dev/appli-docs: certificates, a check-in, invoices and before/after photos for the app's client with this e-mail */
+async function appliDocs(email) {
+  const sql = (q, ...b) => env.ATELIER.db.prepare(q).all(...b);
+  const id = sql('SELECT id FROM clients WHERE email = ?', email.trim().toLowerCase())[0]?.id;
+  if (!id) return 0;
+  const now = Date.now();
+  const D = 86400000;
+  const day = (t) => utcToZoned(t, TZ).date;
+  const rear = { arriere_g: '15', arriere_d: '15', custode_g: '15', custode_d: '15', lunette: '15' };
+  const add = (session, t, label, price, extra = {}) =>
+    sql(
+      `INSERT INTO bookings (session, client_id, date, time, minutes, items, total, mode, paid, vehicle, created, stage, cert, cert_feux, cert_phares, checkin, invoice, live) VALUES (?, ?, ?, '09:00', 120, ?, ?, 'deposit', ?, 'Audi A5 Sportback', ?, 'rendu', ?, ?, ?, ?, ?, 1)`,
+      session, id, day(t), JSON.stringify([{ label, price }]), price, price, t,
+      extra.cert ? JSON.stringify(extra.cert) : '', extra.feux ? JSON.stringify(extra.feux) : '', extra.phares ? JSON.stringify(extra.phares) : '',
+      extra.checkin ? JSON.stringify(extra.checkin) : '', extra.invoice ? JSON.stringify(extra.invoice) : ''
+    );
+  const t1 = now - 9 * D;
+  add(`cs_dev_vitres_${id}`, t1, 'Vitres teintées — 3/4 arrière', 270, {
+    cert: { at: t1, posedOn: day(t1), plate: 'GH-512-KL', vehicle: 'Audi A5 Sportback', shades: rear },
+    checkin: { at: t1 - 3600000, plate: 'GH-512-KL', checks: {} },
+    invoice: { id: 'inv_dev1', number: 'F-2026-0142', total: 270, paid: true, finalizedAt: t1 + 3600000 },
+  });
+  // the photos: one of the site's, a little lighter « before »
+  const sharp = (await import('sharp')).default;
+  const file = new URL('../.cache/dev/img/realisations/audi-a7-sportback-vitres-teintees-960.webp', import.meta.url);
+  const photo = fs.existsSync(file) ? sharp(fs.readFileSync(file)) : sharp({ create: { width: 960, height: 640, channels: 3, background: '#30343c' } });
+  const apres = await photo.clone().jpeg({ quality: 78 }).toBuffer();
+  const avant = await photo.clone().modulate({ brightness: 1.45, saturation: 0.8 }).jpeg({ quality: 78 }).toBuffer();
+  sql("INSERT INTO rdv_files (session, kind, name, type, size, data, at) VALUES (?, 'avant', 'avant.jpg', 'image/jpeg', ?, ?, ?), (?, 'apres', 'apres.jpg', 'image/jpeg', ?, ?, ?)", `cs_dev_vitres_${id}`, avant.length, avant, t1, `cs_dev_vitres_${id}`, apres.length, apres, t1 + 1);
+  const t2 = now - 70 * D;
+  add(`cs_dev_phares_${id}`, t2, 'Rénovation de phares + PPF', 180, {
+    phares: { at: t2, posedOn: day(t2), plate: 'GH-512-KL', places: { avant_g: true, avant_d: true } },
+    invoice: { id: 'inv_dev2', number: 'F-2026-0098', total: 180, paid: true, finalizedAt: t2 },
+  });
+  const t3 = now - 40 * D;
+  add(`cs_dev_feux_${id}`, t3, 'Feux teintés — Feux arrière', 120, { feux: { at: t3, places: { arriere: true }, ackAt: t3 - 3600000 } });
+  return 1;
 }
