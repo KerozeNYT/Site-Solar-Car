@@ -28,6 +28,7 @@ Le client est prévenu sur son téléphone, même appli fermée. Mode d'emploi :
 - Tests : `booking/test/appli-push.test.mjs` (chiffrement relu avec la clé du téléphone, VAPID,
   adresses refusées, prêt, veille, documents, bon, nuit, essai, envoi, 410, 503, renouvellement).
   `npm run test:booking` : 255 / 255.
+
 ## 16 décembre 2026 — Note Google : texte visible et nom lu identiques (WCAG 2.5.3)
 
 Kerozia (axe-core, règle `label-content-name-mismatch`) signalait le lien de la note Google en
