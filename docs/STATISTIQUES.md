@@ -82,6 +82,14 @@ le faire relire en même temps que les autres mentions si besoin.
 
 ## Cloudflare Web Analytics (script en place depuis le 17 novembre 2026, aucune mesure reçue)
 
+> **16 décembre 2026** : notre script est retiré (`cloudflareToken: null`) : le jeton n'enregistre
+> rien et chaque visite finissait sur deux erreurs dans la console (mesure refusée par Cloudflare,
+> CORS), relevées par l'audit Kerozia. Pour ne pas retomber sur l'erreur du 10 décembre, la
+> Content-Security-Policy autorise toujours le script de Cloudflare (`cloudflareAllow: true`) : si
+> son réseau ajoute le sien, il n'est pas bloqué. Contrôle après la mise en ligne : le code source
+> de `https://www.solarcar37.fr/` ne contient plus `cloudflareinsights`. S'il en contient encore,
+> la réparation se fait dans le tableau de bord (ci-dessous).
+
 > **État constaté le 10 décembre 2026** (lecture par l'API Cloudflare) :
 >
 > - aucune mesure enregistrée pour `www.solarcar37.fr` depuis le 17 novembre (0 ligne, alors que

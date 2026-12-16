@@ -1067,6 +1067,22 @@ export async function sendAppCode(env, x) {
   });
 }
 
+/**
+ * The lettre d'information (16 December 2026): the e-mail that asks to confirm a sign-up from the
+ * site (double opt-in). Nothing else: the subscription starts with its button.
+ */
+export async function sendLettreConfirm(env, { email, url }) {
+  return send(env, {
+    to: [email],
+    reply_to: B.email,
+    subject: `Confirmez votre inscription à la lettre d’information ${B.name}`,
+    html: card(
+      { badge: ['À confirmer', 'info'], kicker: 'Lettre d’information', big: 'Confirmez votre inscription' },
+      `${intro('Bonjour,')}${intro(`vous avez demandé à recevoir la lettre d’information de ${esc(B.name)} : les nouveautés de l’atelier, ses offres et ses dates de fermeture, quelques fois par an, pas plus.`)}${intro('Pour confirmer, il suffit de cliquer sur le bouton :')}${action(url, 'Confirmer mon inscription')}${small('Vous n’avez rien demandé ? Ignorez simplement cet e-mail : sans confirmation, votre adresse est effacée sous 7 jours. Chaque lettre comporte un lien pour vous désinscrire en un clic.')}`
+    ),
+  });
+}
+
 /** a level reached with an appointment: its gift waits at the workshop */
 export async function sendLevelUp(env, m, reached) {
   const t = P.tiers.find((x) => x.id === reached.id) || reached;

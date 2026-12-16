@@ -39,6 +39,8 @@ export async function renderSite(out, assets) {
   };
   const vehicles = (await load('content/vehicles.js')).default;
   const { guides, guidesPage } = await load('content/guides.js');
+  // the news of the workshop (/actualites/, 16 December 2026)
+  const { news, newsPage } = await load('content/news.js');
   const { zones, zonePages, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase } = await load('content/zones.js');
   const { models } = await load('content/models.js');
   // a service's own page for Tours (« detailing Tours », « covering Tours »), content/landings.js
@@ -74,7 +76,7 @@ export async function renderSite(out, assets) {
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)
   film.parts = partsMap(path.join(root, 'public'));
-  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings };
+  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage };
 
   const pages = [
     ['index.html', T.homePage(ctx)],
@@ -102,6 +104,7 @@ export async function renderSite(out, assets) {
     ...site.services.map((s) => [`${s.slug}/index.html`, T.servicePage(ctx, s)]),
     ['atelier-vouvray/index.html', T.atelierPage(ctx)],
     ['guides/index.html', T.guidesIndexPage(ctx)],
+    ['actualites/index.html', T.newsPage(ctx)],
     ...guides.map((g) => [`guides/${g.slug}/index.html`, T.guidePage(ctx, g)]),
     ...(realisations.length ? [['realisations/index.html', T.realisationsPage(ctx)]] : []),
     // one page per job (its photos, what was done, the same service for your car)
@@ -152,6 +155,7 @@ export async function renderSite(out, assets) {
     ...(booking.bookingRules.api ? [['/reservation/', '0.8', null], ['/conditions-reservation/', '0.2', null], ['/carte-cadeau/', '0.7', null], ['/premium/', '0.7', null]] : []),
     ...(realisations.length ? [['/realisations/', '0.7', null]] : []),
     ...realisations.map((r) => [`/realisations/${r.slug}/`, '0.5', null]),
+    ['/actualites/', '0.6', null],
     ['/guides/', '0.6', null],
     ...guides.map((g) => [`/guides/${g.slug}/`, '0.6', g.still, g.updated]),
     ['/zones-intervention/', '0.6', null],
@@ -215,6 +219,7 @@ export async function renderSite(out, assets) {
       line('Contact et demande de devis', '/contact/'),
       line('Zones d’intervention', '/zones-intervention/', 'les communes d’Indre-et-Loire d’où viennent nos clients, avec distance et temps de trajet'),
       ...(realisations.length ? [line('Réalisations', '/realisations/', 'des véhicules passés par l’atelier, en photos')] : []),
+      line('Actualités', '/actualites/', 'les nouveautés de l’atelier (prestations, fermetures, réalisations, guides) et la lettre d’information'),
       '',
       '## Guides',
       ...guides.map((g) => line(g.title, `/guides/${g.slug}/`, g.seo?.description)),

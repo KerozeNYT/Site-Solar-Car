@@ -56,7 +56,7 @@ import { referralCode, bookingRules as R, quote, amountDue, depositName, formatD
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites, suitesOf } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
-import { send, sendTransferAsk, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch } from './mail.js';
+import { send, sendTransferAsk, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch, sendLettreConfirm } from './mail.js';
 import { campaignRules as CR } from '../content/campaigns.js';
 import { giftCard as G, premium as P, giftAmount, giftTime, giftTimeText } from '../content/offers.js';
 import { record, hitFromPage, heardRows } from './stats.js';
@@ -2242,6 +2242,68 @@ async function campaignNews(req, env, url, now) {
     : shell('Désinscription faite', 'C’est noté : vous ne recevrez plus nos offres par e-mail.', `<p style="margin:0 0 6px"><a href="${action}&amp;on=1" style="color:#e3c27a">Finalement, je veux les recevoir</a></p>`);
 }
 
+/**
+ * The lettre d'information of the site (16 December 2026), double opt-in:
+ *   POST /api/lettre             the form of /actualites/ (email, a trap field): an e-mail asks to confirm;
+ *   GET  /api/lettre/confirmer   its link: a page with a button (a link opened by a mail scanner
+ *                                subscribes no one);
+ *   POST /api/lettre/confirmer   the button: the address in the client file, the offers on.
+ * The campaigns of the workshop then go to that address too; each one has its link to stop them
+ * (/api/desinscription). Answers: a short page in the site's look, or JSON when asked for.
+ */
+async function lettre(req, env, url, now) {
+  const site = siteOf(env);
+  const wantsJson = /application\/json/.test(req.headers.get('accept') || '');
+  const clean = (t) => String(t).replace(/[<>&"]/g, '');
+  const page = (title, text, extra = '', status = 200) =>
+    wantsJson
+      ? json({ ok: status < 400, title, text }, status, cors(req, env))
+      : new Response(
+          `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${clean(title)} — ${B.name}</title><body style="margin:0;background:#07080a;color:#f3f0ea;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px"><main style="max-width:480px;text-align:center"><p style="margin:0;color:#e3c27a;font-size:12px;letter-spacing:.28em;font-weight:700">${B.name.toUpperCase()}</p><h1 style="font-size:24px;margin:12px 0">${clean(title)}</h1><p style="color:#c7c3ba;line-height:1.55;margin:0 0 22px">${clean(text)}</p>${extra}<a href="${site}/actualites/" style="display:inline-block;color:#e3c27a;text-decoration:none;padding:12px 4px">Retour au site</a></main></body></html>`,
+          { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }
+        );
+  if (!env.ATELIER) return page('Indisponible', 'Réessayez dans un instant.', '', 503);
+  const form = req.method === 'POST' ? await req.formData().catch(() => null) : null;
+  // the link of the e-mail, then its button
+  if (url.pathname === '/api/lettre/confirmer') {
+    const e = url.searchParams.get('e') || '';
+    const t = url.searchParams.get('t') || '';
+    if (req.method !== 'POST') {
+      const action = `${url.pathname}?${new URLSearchParams({ e, t })}`.replace(/&/g, '&amp;');
+      return page('Confirmer votre inscription ?', `Vous recevrez la lettre d’information de ${B.name} à l’adresse ${e} : les nouveautés et les offres de l’atelier, quelques fois par an.`, `<form method="post" action="${action}" style="margin:0 0 14px"><button style="background:#e3c27a;color:#0a0a0b;font-weight:700;border:0;padding:12px 20px;border-radius:999px;font-size:15px;cursor:pointer">Confirmer mon inscription</button></form>`);
+    }
+    const r = await db(env, 'lettre/confirm', { email: e, token: t, now });
+    if (!r.ok) return page('Lien non valable', r.error, '', 400);
+    if (!r.again) await notify(env, { title: 'Nouvel inscrit à la lettre d’information', body: `${e} recevra désormais vos campagnes e-mail.`, url: '/atelier/clients', tag: 'lettre' }, now).catch(() => {});
+    const off = `/api/desinscription?${new URLSearchParams({ c: String(r.id), t: r.token })}`.replace(/&/g, '&amp;');
+    return page('Inscription confirmée', `Merci ! Vous recevrez la lettre d’information de ${B.name}. Chaque lettre comporte un lien pour vous désinscrire en un clic.`, `<p style="margin:0 0 6px;font-size:13px"><a href="${off}" style="color:#9d9a92">Finalement, ne pas la recevoir</a></p>`);
+  }
+  // the sign-up: the trap field filled (a robot), nothing done but the same answer
+  const email = String(form?.get('email') || '').trim();
+  const done = () => page('Vérifiez votre boîte e-mail', `Si l’adresse ${email} est valable, un e-mail vient de vous être envoyé : cliquez sur son bouton pour confirmer votre inscription (pensez à regarder dans les indésirables).`);
+  if (req.method !== 'POST' || !form) return new Response(null, { status: 302, headers: { location: `${site}/actualites/#lettre` } });
+  if (form.get('_gotcha')) return done();
+  // from another site: nothing done
+  if (!cors(req, env)['access-control-allow-origin']) return page('Inscription refusée', 'Inscrivez-vous depuis le site de l’atelier.', '', 403);
+  if (!EMAIL.test(email) || email.length > 120) return page('Adresse non valable', 'Vérifiez l’adresse e-mail saisie, puis réessayez.', '', 400);
+  if (env.MAIL_CLIENTS !== '1' || !env.RESEND_API_KEY) return page('Inscription indisponible', `Les inscriptions reprennent bientôt : réessayez dans quelques jours, ou écrivez-nous à ${B.email}.`, '', 503);
+  const r = await db(env, 'lettre/ask', { email, now });
+  if (r.error) return page('Adresse non valable', r.error, '', 400);
+  // (already subscribed, or an e-mail sent a moment ago: the same answer, nothing sent; who is on the
+  // list is never told)
+  if (r.full) return page('Inscription indisponible', 'Trop d’inscriptions aujourd’hui : réessayez demain.', '', 429);
+  if (r.send) {
+    const link = `${url.origin}/api/lettre/confirmer?${new URLSearchParams({ e: r.email, t: r.send })}`;
+    try {
+      await sendLettreConfirm(env, { email: r.email, url: link });
+    } catch (err) {
+      console.error('[lettre]', err.message);
+      return page('E-mail non envoyé', 'L’e-mail de confirmation n’est pas parti : réessayez dans un instant.', '', 502);
+    }
+  }
+  return done();
+}
+
 /** GET (or POST, one-click unsubscribe) /api/premium/offres?n=&t=&off=1|on=1: the members' offers by
  *  e-mail, off or back on; a short page in the site's look */
 async function premiumNews(req, env, url, now) {
@@ -2411,6 +2473,7 @@ export default {
       if (req.method === 'POST' && url.pathname === '/api/premium/connexion') return await premiumSignIn(req, env, now);
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/api/premium/offres') return await premiumNews(req, env, url, now);
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/api/desinscription') return await campaignNews(req, env, url, now);
+      if ((req.method === 'GET' || req.method === 'POST') && (url.pathname === '/api/lettre' || url.pathname === '/api/lettre/confirmer')) return await lettre(req, env, url, now);
       if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/api/clic') return await campaignClick(req, env, url, now);
       // the client accepts a quote (www.solarcar37.fr/devis/): what it is, then « J'accepte »
       if (url.pathname === '/api/devis' && req.method === 'GET') return await quotePublic(req, env, url, now);
