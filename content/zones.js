@@ -458,11 +458,15 @@ const LISTED = [
 /**
  * The town pages Google is asked to index (14 December 2026): the towns of the Tours area and the
  * larger towns within about 45 minutes, where people look for « vitres teintées » with the town's
- * name (Blois already ranks: « pose film solaire blois », position 2.4 in Search Console). The
- * other pages stay online, in the list of /zones-intervention/ and in the links between towns,
- * but carry « noindex » and leave the sitemap: dozens of pages built on one model are doorway
- * pages for Google, and they weighed on the whole site (Joué-lès-Tours 56th, Saint-Cyr 59th).
- * To index a page again, add its town here.
+ * name (Blois already ranks: « pose film solaire blois », position 2.4 in Search Console).
+ *
+ * The other towns have no page any more (16 December 2026): dozens of pages built on one model
+ * are doorway pages for Google, they weighed on the whole site (Joué-lès-Tours 56th, Saint-Cyr
+ * 59th), and hidden (noindex) they were still counted against the site by audits (« 18 pages
+ * exclues de Google », Kerozia). Each is now a block of /zones-intervention/ (its trip: distance,
+ * time, the route's own words, the itinerary), at /zones-intervention/#<slug>, and its old address
+ * moves there (301, content/redirects.js). Their words below are kept: to give a town its page
+ * back, add it here (and its address leaves the redirects by itself).
  */
 const INDEXED = new Set([
   'Joué-lès-Tours',
@@ -481,11 +485,22 @@ const INDEXED = new Set([
   'Chinon',
 ]);
 
-/** `href`: where a link to the town goes (its page, or the page it was merged into); `index`: in Google */
+/** where the towns without a page are told (16 December 2026) */
+const ZONES_PATH = zonesPage.path;
+/** `href`: where a link to the town goes (its page, the page it was merged into, or its block of
+ *  /zones-intervention/); `index`: a page of its own, in Google; `folded`: a block of
+ *  /zones-intervention/ (`anchor`), its old page redirected there */
 export const zones = [...PAGES, ...MORE]
   .filter((p) => data[p.town])
-  .map((p) => ({ ...p, slug: `vitres-teintees-${p.slug}`, href: p.merged || `/vitres-teintees-${p.slug}/`, index: !p.merged && INDEXED.has(p.town), ...data[p.town] }));
-/** the towns that have a page of their own (Tours has none since 14 December 2026) */
-export const zonePages = zones.filter((z) => !z.merged);
+  .map((p) => {
+    const index = !p.merged && INDEXED.has(p.town);
+    const folded = !p.merged && !index;
+    return { ...p, slug: `vitres-teintees-${p.slug}`, anchor: p.slug, href: p.merged || (folded ? `${ZONES_PATH}#${p.slug}` : `/vitres-teintees-${p.slug}/`), index, folded, ...data[p.town] };
+  });
+/** the towns that have a page of their own (Tours has none since 14 December 2026, the towns
+ *  outside INDEXED none since 16 December 2026) */
+export const zonePages = zones.filter((z) => z.index);
+/** the old addresses of the folded towns' pages, for content/redirects.js */
+export const zonesFolded = zones.filter((z) => z.folded).map((z) => ({ from: `/${z.slug}`, to: z.href }));
 export const zonesListed = LISTED.filter((town) => data[town]).map((town) => ({ town, ...data[town] }));
 export const zonesDefaults = DEFAULTS;

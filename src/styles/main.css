@@ -9240,3 +9240,48 @@ html[data-saison='nouvel-an'] .saison-fx {
   font-size: 0.86rem;
   color: var(--text-3);
 }
+
+/* /zones-intervention/: the towns without a page of their own, their trip told in a block
+   (16 December 2026); their old page's address leads here, to the block (#commune) */
+.zone-trips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.zone-trip-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.zone-trip-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.zone-trip-card p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.zone-trip-card__meta {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.zone-trip-card__route a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.zone-trip-card__route svg {
+  width: 16px;
+  height: 16px;
+}
+.zone-trip-card:target {
+  border-color: var(--gold-400);
+  box-shadow: 0 0 0 1px var(--gold-400);
+}

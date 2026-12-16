@@ -88,7 +88,8 @@ function writeRedirects(dir, csp) {
       'RewriteCond %{HTTPS} off [OR]',
       'RewriteCond %{HTTP_HOST} !^www\\. [NC]',
       'RewriteRule ^ https://www.solarcar37.fr%{REQUEST_URI} [L,R=301]',
-      ...redirects.map((r) => `RewriteRule ^${r.from.slice(1).replace(/[.+-]/g, (c) => '\\' + c)}${r.to === r.from + '/' ? '' : '/?'}$ ${r.to} [L,R=301]`),
+      // (NE: a « #commune » of the target stays a fragment, not %23)
+      ...redirects.map((r) => `RewriteRule ^${r.from.slice(1).replace(/[.+-]/g, (c) => '\\' + c)}${r.to === r.from + '/' ? '' : '/?'}$ ${r.to} [L,R=301${r.to.includes('#') ? ',NE' : ''}]`),
       'ErrorDocument 404 /404.html',
       '',
       ...htaccessBlock(csp),
