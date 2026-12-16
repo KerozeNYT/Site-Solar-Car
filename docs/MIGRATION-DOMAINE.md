@@ -49,8 +49,9 @@ client OVH : le contact **propriétaire** (titulaire) du domaine = SOLAR CAR / N
 d'expiration et le renouvellement automatique (domaine et e-mails, désormais facturés à l'atelier),
 le mot de passe de la boîte contact@ (à changer : local.fr l'a créée), la double authentification.
 Restes de local.fr ou d'outils inconnus dans la zone Cloudflare : `ftp` (ancien serveur 213.32.5.6),
-`crm` (51.15.66.28, Scaleway), Brevo (DKIM `brevo1/brevo2`, `brevo-code`, rapports DMARC envoyés
-à Brevo) : à supprimer une fois confirmé qu'ils ne servent pas à l'atelier.
+`crm` (51.15.66.28, Scaleway), Brevo (DKIM `brevo1/brevo2`, `brevo-code` ; les rapports DMARC
+ne partent plus chez Brevo depuis le 16 décembre 2026 : Cloudflare DMARC Management) : à
+supprimer une fois confirmé qu'ils ne servent pas à l'atelier.
 
 **À faire avant le 1er janvier 2027 (relevé le 15 décembre 2026)** : OVH a demandé le 17 novembre
 la validation NIS2 du titulaire de solarcar37.fr (e-mail à confirmer, opération « Correction du

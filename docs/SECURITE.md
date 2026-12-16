@@ -45,10 +45,11 @@ Si le site ajoute un service externe (réservation en ligne, flux Instagram…),
    l'atelier partent de son adresse Gmail, hors de ce domaine ; la boîte OVH (MX Plan) est dans
    le SPF (`include:mx.ovh.com`), Brevo signe avec `brevo1/brevo2._domainkey`. Retour arrière :
    remettre `p=none` dans l'enregistrement TXT `_dmarc` (Cloudflare → DNS).
-   Les rapports (`rua`) partent encore chez Brevo, un reste de local.fr que l'atelier ne lit pas :
-   à remplacer par l'adresse du tableau de bord gratuit de Cloudflare (zone → Email → DMARC
-   Management → activer), puis retirer `rua@dmarc.brevo.com`. Étape suivante, une fois quelques
-   semaines de rapports propres : `p=reject`.
+   **Rapports (`rua`) dans Cloudflare depuis le 16 décembre 2026** (zone solarcar37.fr → Email →
+   DMARC Management, activé par l'atelier) : l'adresse de Brevo, reste de local.fr que personne
+   ne lisait, est retirée. Enregistrement vérifié le même soir (un seul `_dmarc`) :
+   `v=DMARC1; p=quarantine; rua=mailto:…@dmarc-reports.cloudflare.net`. Étape suivante, une fois
+   quelques semaines de rapports propres dans ce tableau de bord : `p=reject`.
 4. **Clé Google Maps** (avis en direct, `content/site.js`, `google.mapsApiKey`) : elle est
    publique par nature, mais doit rester limitée dans
    [Google Cloud → Identifiants](https://console.cloud.google.com/apis/credentials) :
