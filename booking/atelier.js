@@ -23,6 +23,7 @@
  */
 // the QR code of the client app (made by scripts/appli-assets.mjs)
 import APPLI_QR from './assets/appli-qr.js';
+import { AUTO as PUSH_AUTO, autoSettings as pushAutoSettings, pushQueue, pushTick, daytime } from './appli-push.js';
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow, atelierCatalogue, discountLines } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
@@ -923,6 +924,7 @@ export async function atelier(req, env, url, now) {
   // the professionals (partners): their card, their logo, their partnership file
   // the client app (www.solarcar37.fr/appli/): who opened an account, installed it, used the 10 €
   if (path === '/atelier/appli' && req.method === 'GET') return appliPage(env, url, now);
+  if (path === '/atelier/appli/notifications' && req.method === 'POST') return appliPushPost(req, env, now);
   if (path === '/atelier/pros' && req.method === 'GET') return prosPage(env, url, now);
   if (path === '/atelier/pros' && req.method === 'POST') return proTermsPost(req, env, now);
   const pm = path.match(/^\/atelier\/pros\/(nouveau|\d+)(?:\/(logo|dossier\.pdf|supprimer|invitation|signer|convention|credit))?$/);
@@ -4030,7 +4032,7 @@ ${gone.length ? `<section class="card"><h2>Retirés de l’agenda</h2><p class="
 /** the client app (www.solarcar37.fr/appli/, src/js/appli/): its accounts (booking/appli-store.js),
     who installed it on the home screen, the 10 € voucher given then, the appointments it took */
 async function appliPage(env, url, now) {
-  const { users, counts: k } = await db(env, 'app/list', { now });
+  const [{ users, counts: k }, push, auto] = await Promise.all([db(env, 'app/list', { now }), db(env, 'app/push-admin', { now }), pushAutoSettings(env)]);
   const f = ['installee', 'pas-installee', 'bon', 'rdv', 'nouveaux'].includes(url.searchParams.get('voir')) ? url.searchParams.get('voir') : '';
   const booked = users.filter((u) => u.booked > 0).length;
   const shown = users.filter((u) => (f === 'installee' ? u.installed : f === 'pas-installee' ? !u.installed : f === 'bon' ? u.giftUsed : f === 'rdv' ? u.booked > 0 : f === 'nouveaux' ? u.created > now - 7 * DAY : true));
@@ -4040,20 +4042,94 @@ async function appliPage(env, url, now) {
   const gift = (u) => (!u.gift ? '<span class="tag tag--off">pas encore</span>' : u.giftUsed ? '<span class="tag tag--ok">bon utilisé</span>' : '<span class="tag tag--gold">bon de 10 € disponible</span>');
   const row = (u) => `<tr><td>${u.client_id ? `<a href="/atelier/clients/${u.client_id}"><b>${esc(name(u))}</b></a>` : `<b>${esc(name(u))}</b>`}${u.known ? ' <span class="tag tag--link">déjà client</span>' : ''}<small>${esc(carsOf(u) || 'pas de voiture enregistrée')}</small></td>
 <td class="hide-s">${u.phone ? `<a href="tel:${esc(tel(u.phone))}">${esc(u.phone)}</a>` : ''}<small>${esc(u.email)}</small></td>
-<td>${u.installed ? `<span class="tag tag--ok">écran d’accueil</span><small>${esc([{ ios: 'iPhone', android: 'Android' }[u.platform], `le ${dateOf(u.installed)}`].filter(Boolean).join(' · '))}</small>` : '<span class="tag tag--off">navigateur seul</span>'}</td>
+<td>${u.installed ? `<span class="tag tag--ok">écran d’accueil</span><small>${esc([{ ios: 'iPhone', android: 'Android' }[u.platform], `le ${dateOf(u.installed)}`].filter(Boolean).join(' · '))}</small>` : '<span class="tag tag--off">navigateur seul</span>'}${u.push ? ` <span class="tag tag--link" title="Notifications activées${u.offers ? '' : ' (sans les offres)'}">${ico('bell')} notifications</span>` : ''}</td>
 <td>${gift(u)}${u.booked ? `<small>${u.booked} RDV pris dans l’appli</small>` : ''}</td>
 <td class="n hide-s">${esc(dateOf(u.created))}<small>vu ${agoHtml(u.last_seen || u.created, now)}</small></td></tr>`;
   const body = `<h1>Appli <em>clients</em></h1>
 <p class="lead">Vos clients dans <a href="${esc(site)}/appli/" target="_blank" rel="noopener">l’appli SOLAR CAR 37</a> : un compte par e-mail, rattaché à leur fiche (sans doublon), leur garage, la réservation en ligne. Le bon de 10 € est donné une fois par client, quand l’appli est ouverte depuis l’écran d’accueil.</p>
-<div class="figs"><a class="fig" href="/atelier/appli"><b>${k.accounts}</b><span>compte${k.accounts > 1 ? 's' : ''} ouvert${k.accounts > 1 ? 's' : ''}</span></a><a class="fig" href="/atelier/appli?voir=installee"><b>${k.installed}</b><span>appli${k.installed > 1 ? 's' : ''} sur l’écran d’accueil</span></a><a class="fig" href="/atelier/appli?voir=bon"><b>${k.giftsUsed}</b><span>bon${k.giftsUsed > 1 ? 's' : ''} de 10 € utilisé${k.giftsUsed > 1 ? 's' : ''}</span></a><a class="fig" href="/atelier/appli?voir=rdv"><b>${booked}</b><span>client${booked > 1 ? 's' : ''} ayant réservé dans l’appli</span></a></div>
+<div class="figs"><a class="fig" href="/atelier/appli"><b>${k.accounts}</b><span>compte${k.accounts > 1 ? 's' : ''} ouvert${k.accounts > 1 ? 's' : ''}</span></a><a class="fig" href="/atelier/appli?voir=installee"><b>${k.installed}</b><span>appli${k.installed > 1 ? 's' : ''} sur l’écran d’accueil</span></a><a class="fig" href="/atelier/appli?voir=bon"><b>${k.giftsUsed}</b><span>bon${k.giftsUsed > 1 ? 's' : ''} de 10 € utilisé${k.giftsUsed > 1 ? 's' : ''}</span></a><a class="fig" href="/atelier/appli?voir=rdv"><b>${booked}</b><span>client${booked > 1 ? 's' : ''} ayant réservé dans l’appli</span></a><a class="fig" href="#notifs"><b>${push.users}</b><span>avec les notifications</span></a></div>
 <details class="fold card"><summary><h2>${ico('mobile')} Faire connaître l’appli : QR code et affiche</h2></summary>
 <div class="appqr"><div class="appqr__code" role="img" aria-label="QR code de l’appli">${APPLI_QR}</div><div><p>À scanner avec l’appareil photo du téléphone : il ouvre <b>${esc(site.replace(/^https?:\/\//, ''))}/appli/</b>, le client crée son compte puis ajoute l’appli à son écran d’accueil, et son bon de 10 € s’affiche.</p>
 <div class="btns"><a class="btn small" href="${esc(site)}/appli/affiche-appli.pdf" target="_blank" rel="noopener">${ico('download')} L’affiche A4 (PDF)</a><a class="btn ghost small" href="${esc(site)}/appli/qr.svg" target="_blank" rel="noopener">Le QR code seul</a><a class="btn ghost small" href="${esc(site)}/appli/" target="_blank" rel="noopener">Ouvrir l’appli</a></div></div></div></details>
 <nav class="chips chips--scroll" aria-label="Filtrer">${chip('', 'Tous', k.accounts, 'var(--dim)')}${chip('installee', 'Installée', k.installed, 'var(--ok)')}${chip('pas-installee', 'Pas encore installée', k.accounts - k.installed, 'var(--amber)')}${chip('bon', 'Bon utilisé', k.giftsUsed, 'var(--gold)')}${chip('rdv', 'Ont réservé', booked, 'var(--blue)')}${chip('nouveaux', 'Cette semaine', k.week, 'var(--violet)')}</nav>
 <section class="card">${shown.length ? `<table><thead><tr><th>Client</th><th class="hide-s">Contact</th><th>Appli</th><th>Bon et RDV</th><th class="n hide-s">Inscrit le</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>` : `<p class="empty">${f ? 'Personne dans ce filtre pour l’instant.' : 'Aucun compte pour l’instant : affichez le QR code à l’atelier, il fait le reste.'}</p>`}</section>
 <p class="dim">${k.active} client${k.active > 1 ? 's ont' : ' a'} ouvert l’appli ces 30 derniers jours.</p>
-<section class="card"><h2>${ico('doc')} Leurs documents dans l’appli</h2><p class="dim" style="margin:0">Rien à faire de plus : dans l’onglet « Documents » de son appli, chaque client retrouve tout seul ses <b>certificats</b> (dès qu’ils sont enregistrés, décharge acceptée s’il y en a une), son <b>état des lieux</b>, ses <b>factures validées dans Abby</b> (pas les brouillons) et les <b>photos avant / après</b> de ses rendez-vous. Chaque fichier s’ouvre par un lien sécurisé de quelques heures, réservé à ce client.</p></section>`;
+<section class="card"><h2>${ico('doc')} Leurs documents dans l’appli</h2><p class="dim" style="margin:0">Rien à faire de plus : dans l’onglet « Documents » de son appli, chaque client retrouve tout seul ses <b>certificats</b> (dès qu’ils sont enregistrés, décharge acceptée s’il y en a une), son <b>état des lieux</b>, ses <b>factures validées dans Abby</b> (pas les brouillons) et les <b>photos avant / après</b> de ses rendez-vous. Chaque fichier s’ouvre par un lien sécurisé de quelques heures, réservé à ce client.</p></section>
+${appliPushSection(push, auto, url, now)}`;
   return page('Appli clients', '/atelier/appli', body, url, { now });
+}
+
+/** « Appli clients » → Notifications: the automatic ones (on or off), a message written to every
+ *  client who accepts the offers (seen first on a phone, tried on one phone), what was sent */
+const PUSH_SCREENS = [
+  ['#/accueil', 'L’accueil de l’appli'],
+  ['#/reserver', 'Réserver un créneau'],
+  ['#/premium', 'SOLAR CAR Premium'],
+  ['#/documents', 'Mes documents'],
+  ['#/garage', 'Le garage (simulateur de teinte)'],
+];
+const PUSH_TEMPLATES = [
+  ['Offre du mois', '−15 % sur les vitres teintées', 'Bonjour {prénom}, ce mois-ci, vos vitres teintées à −15 %. Réservez votre créneau dans l’appli : il ne reste que quelques places.', '#/reserver'],
+  ['Créneaux libres', 'Des créneaux se libèrent cette semaine', 'Bonjour {prénom}, l’atelier a des disponibilités cette semaine. Vitres, feux, phares : réservez en deux clics.', '#/reserver'],
+  ['Nouveauté', 'Nouveau à l’atelier', 'Bonjour {prénom}, découvrez notre nouvelle prestation, à voir dans l’appli.', '#/accueil'],
+  ['Premium', 'Passez en SOLAR CAR Premium', 'Bonjour {prénom}, remises sur chaque passage, cadeaux par palier : Premium est rentable dès la première voiture.', '#/premium'],
+];
+function appliPushSection(p, auto, url, now) {
+  const q = (k) => url.searchParams.get(k) || '';
+  const kind = { veille: 'Rappel', pret: 'Prêt', bon: 'Bon d’achat', docs: 'Document', offre: 'Message', essai: 'Essai', bienvenue: 'Bienvenue' };
+  const first = p.people[0]?.name.split(' ')[0] || 'Léa';
+  const msgs = p.msgs.filter((m) => m.kind !== 'bienvenue').slice(0, 15);
+  const hh = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(now));
+  return `<section class="card" id="notifs"><h2>${ico('bell')} Notifications sur leur téléphone</h2>
+<p class="dim" style="margin-top:0">${p.users ? `<b>${p.users}</b> client${p.users > 1 ? 's ont' : ' a'} activé les notifications (${p.devices} téléphone${p.devices > 1 ? 's' : ''}), dont <b>${p.offers}</b> qui accepte${p.offers > 1 ? 'nt' : ''} les offres.` : 'Personne n’a encore activé les notifications : l’appli le propose à chaque client, sur l’accueil et dans son profil (sur iPhone, une fois l’appli sur l’écran d’accueil).'}${p.waiting ? ` <b>${p.waiting}</b> en cours d’envoi.` : ''}</p>
+<details class="fold"${q('auto') ? ' open' : ''}><summary><h3 style="margin:0">Automatiques</h3></summary>
+<form method="post" action="/atelier/appli/notifications" class="pushauto"><input type="hidden" name="action" value="auto">
+<div class="checks">${PUSH_AUTO.map(([k, l, t]) => `<label><input type="checkbox" name="${k}" value="1"${auto[k] ? ' checked' : ''}> <span><b>${esc(l)}</b><small>${esc(t)}</small></span></label>`).join('')}</div>
+<p class="dim">Chaque client choisit aussi dans son appli ce qu’il reçoit (rendez-vous, documents, offres). Rien ne part entre 21 h et 8 h, sauf « Véhicule prêt ».</p>
+<button class="btn small ghost">Enregistrer</button></form></details>
+<h3>Envoyer un message</h3>
+<div class="pushbox"><form method="post" action="/atelier/appli/notifications" data-pushform data-first="${esc(first)}">
+<div class="pushtpls">${PUSH_TEMPLATES.map(([l, t, m, u]) => `<button type="button" class="btn ghost small" data-pushtpl data-t="${esc(t)}" data-m="${esc(m)}" data-u="${esc(u)}">${esc(l)}</button>`).join('')}</div>
+<label for="pn-t">Titre</label><input id="pn-t" name="titre" maxlength="60" value="${esc(q('t'))}" placeholder="ex. −15 % sur les vitres teintées">
+<label for="pn-m">Message <small class="dim" data-pushcount></small></label><textarea id="pn-m" name="message" maxlength="180" style="min-height:96px" placeholder="Bonjour {prénom}, …">${esc(q('m'))}</textarea>
+<p class="dim" style="margin:4px 0 10px">{prénom} est remplacé par le prénom de chaque client.</p>
+<label for="pn-u">Ouvre dans l’appli</label><select id="pn-u" name="ecran">${PUSH_SCREENS.map(([v, l]) => `<option value="${v}"${q('u') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+${p.people.length ? `<div class="row" style="margin-top:12px;align-items:end"><div><label for="pn-e">Essai sur le téléphone de</label><select id="pn-e" name="essai">${p.people.map((x) => `<option value="${x.id}"${q('e') === String(x.id) ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div><div><button class="btn ghost small" name="action" value="essai">${ico('send')} Envoyer l’essai</button></div></div>` : ''}
+${p.offers ? `<div class="checks" style="margin-top:14px"><label><input type="checkbox" name="confirme" value="1"> Je confirme l’envoi à <b>${p.offers} client${p.offers > 1 ? 's' : ''}</b></label></div><button class="btn" name="action" value="envoyer">${ico('bell')} Envoyer à ${p.offers} client${p.offers > 1 ? 's' : ''}</button>${daytime(now) ? '' : '<p class="dim">Il est tard : le message partira demain à partir de 8 h.</p>'}` : '<p class="dim">Le bouton d’envoi apparaît dès qu’un client accepte les offres.</p>'}
+</form>
+<div class="pushprev" aria-hidden="true"><div class="pushprev__time">${esc(hh)}</div><div class="pushprev__n"><img src="/atelier/icone-180.png?v=2" alt=""><div><b>SOLAR CAR 37 <small>maintenant</small></b><p data-pushprev-t></p><p data-pushprev-m></p></div></div></div></div>
+${msgs.length ? `<h3>Derniers envois</h3><table><thead><tr><th>Envoyé</th><th>Notification</th><th class="n">Reçue</th><th class="n">Ouverte</th></tr></thead><tbody>${msgs.map((m) => `<tr><td>${esc(dateOf(m.created))}<small>${esc(kind[m.kind] || m.kind)}</small></td><td><b>${esc(m.title)}</b><small>${esc(m.body)}</small></td><td class="n">${m.sent}${m.targets > m.sent + m.failed ? `<small>sur ${m.targets}</small>` : ''}</td><td class="n">${m.opened}</td></tr>`).join('')}</tbody></table>` : ''}
+</section>`;
+}
+
+async function appliPushPost(req, env, now) {
+  const f = await req.formData();
+  const g = (k) => String(f.get(k) ?? '').trim();
+  const act = g('action');
+  if (act === 'auto') {
+    await db(env, 'setting/set', { key: 'appPush', value: Object.fromEntries(PUSH_AUTO.map(([k]) => [k, f.get(k) === '1'])) });
+    return back('/atelier/appli?auto=1#notifs', { ok: 'Notifications automatiques enregistrées.' });
+  }
+  const title = g('titre').slice(0, 60);
+  const body = g('message').slice(0, 180);
+  const screen = PUSH_SCREENS.some(([v]) => v === g('ecran')) ? g('ecran') : '#/accueil';
+  const keep = { t: title, m: body, u: screen, e: g('essai') };
+  if (!title) return back('/atelier/appli#notifs', { ...keep, err: 'Écrivez le titre de la notification.' });
+  if (act === 'essai') {
+    const q = await pushQueue(env, { kind: 'essai', users: [Number(g('essai'))], title, body, url: screen, by: 'atelier' }, now);
+    if (!q.targets) return back('/atelier/appli#notifs', { ...keep, err: 'Ce client n’a plus de téléphone avec les notifications.' });
+    const r = await pushTick(env, now, { msg: q.id, limit: 6 });
+    return back('/atelier/appli#notifs', { ...keep, ...(r.sent ? { ok: `Essai envoyé (${r.sent} téléphone${r.sent > 1 ? 's' : ''}) : regardez l’écran verrouillé.` } : { err: 'L’essai n’est pas parti : le téléphone ne répond plus, ou réessayez dans une minute.' }) });
+  }
+  if (act === 'envoyer') {
+    if (f.get('confirme') !== '1') return back('/atelier/appli#notifs', { ...keep, err: 'Cochez « Je confirme l’envoi » pour envoyer.' });
+    const q = await pushQueue(env, { kind: 'offre', audience: 'tous', title, body, url: screen, by: 'atelier' }, now);
+    if (!q.targets) return back('/atelier/appli#notifs', { ...keep, err: 'Aucun client n’accepte les offres pour l’instant.' });
+    const r = daytime(now) ? await pushTick(env, now, { msg: q.id, limit: 20 }) : { sent: 0 };
+    const left = q.targets - r.sent;
+    return back('/atelier/appli#notifs', { ok: `Message envoyé à ${q.users} client${q.users > 1 ? 's' : ''}${left > 0 ? ` : ${r.sent} téléphone${r.sent > 1 ? 's' : ''} déjà, les ${left} autres ${daytime(now) ? 'dans les minutes qui suivent' : 'demain à partir de 8 h'}` : ''}.` });
+  }
+  return back('/atelier/appli#notifs');
 }
 
 // ---------------------------------------------------------------- Clients
@@ -5564,7 +5640,7 @@ async function rdvDay(req, env, url, session, what, now) {
     const stage = g('etape') === b.stage ? '' : g('etape');
     const r = await atelierStage(env, session, stage, { mail: true }, now);
     const dest = /^\/atelier(\/(journee|ecran)([?][\w=&-]*)?)?$/.test(g('retour')) ? g('retour') : href;
-    const q = new URLSearchParams(r.ok ? { ok: stage === 'pret' ? (r.mailed ? `Prêt : ${b.first || 'le client'} a reçu l’e-mail « votre véhicule est prêt ».` : 'Prêt (pas d’e-mail envoyé : pas d’adresse ou e-mails clients désactivés).') : stage ? `Étape : ${STAGE_LABEL[stage]}.` : 'Étape retirée.' } : { err: r.error });
+    const q = new URLSearchParams(r.ok ? { ok: stage === 'pret' ? (r.mailed ? `Prêt : ${b.first || 'le client'} a reçu l’e-mail « votre véhicule est prêt »${r.pushed ? ' et une notification sur son appli' : ''}.` : r.pushed ? `Prêt : ${b.first || 'le client'} a reçu une notification sur son appli (pas d’e-mail : pas d’adresse ou e-mails clients désactivés).` : 'Prêt (pas d’e-mail envoyé : pas d’adresse ou e-mails clients désactivés).') : stage ? `Étape : ${STAGE_LABEL[stage]}.` : 'Étape retirée.' } : { err: r.error });
     return redirect(`${dest}${dest.includes('?') ? '&' : '?'}${q}`);
   }
   if (what === 'encaisser' && POST) {

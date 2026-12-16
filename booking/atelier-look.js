@@ -748,6 +748,21 @@ tr.is-leaving{opacity:.25;pointer-events:none;transition:opacity .2s}
 :root{--glass:rgba(15,16,20,.82)}.b--in{background:rgba(28,29,35,.94)}
 @media (max-width:1000px){:root{--glass:rgba(15,16,20,.86)}}
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+
+.pushbox{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:860px){.pushbox{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}}
+.pushprev{position:relative;border-radius:30px;padding:56px 14px 22px;min-height:250px;background:radial-gradient(120% 80% at 20% 0%,#3a3f55 0%,#16181f 55%,#0b0c10 100%);border:1px solid rgba(255,255,255,.08);overflow:hidden;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.pushprev__time{position:absolute;top:14px;left:0;right:0;text-align:center;color:rgba(255,255,255,.9);font:300 38px/1 var(--font,system-ui);letter-spacing:-.02em}
+.pushprev__n{margin-top:40px;display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;padding:12px;border-radius:20px;background:rgba(245,245,247,.16);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;animation:pushIn .6s cubic-bezier(.2,.8,.2,1) both}
+.pushprev__n img{width:38px;height:38px;border-radius:9px}
+.pushprev__n b{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
+.pushprev__n b small{font-weight:400;opacity:.6;font-size:12px}
+.pushprev__n p{margin:2px 0 0;font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+.pushprev__n p:first-of-type{font-weight:600}
+@keyframes pushIn{from{transform:translateY(-16px) scale(.96);opacity:0}}
+.pushtpls{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pushauto label{align-items:flex-start}
+.pushauto small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px}
 `;
 
 export const JS = String.raw`(function () {
@@ -789,6 +804,36 @@ export const JS = String.raw`(function () {
     var m = location.pathname.match(/^\/atelier\/devis\/(\d+)$/);
     if (!m || !('serviceWorker' in navigator)) return;
     navigator.serviceWorker.getRegistration('/atelier/').then(function (reg) { return reg && reg.getNotifications ? reg.getNotifications({ tag: 'vu-' + m[1] }) : []; }).then(function (list) { (list || []).forEach(function (n) { n.close(); }); }).catch(function () {});
+  });
+  // « Appli clients »: the notification written, seen as it will show on a phone's lock screen
+  onPage(function () {
+    var f = d.querySelector('[data-pushform]');
+    if (!f) return;
+    var t = f.querySelector('[name=titre]'), m = f.querySelector('[name=message]');
+    // (the preview beside the form, in the same box)
+    var box = f.closest('.pushbox') || d;
+    var pt = box.querySelector('[data-pushprev-t]'), pm = box.querySelector('[data-pushprev-m]'), n = f.querySelector('[data-pushcount]');
+    if (!t || !m || !pt || !pm) return;
+    var name = f.getAttribute('data-first') || 'Léa';
+    var fill = function (s) { return String(s || '').replace(/\{pr[ée]nom\}/gi, name).replace(/\s+([,.])/g, '$1').replace(/\s{2,}/g, ' ').trim(); };
+    var draw = function () {
+      pt.textContent = fill(t.value) || 'Le titre de votre message';
+      pm.textContent = fill(m.value) || 'Votre message, en une ou deux phrases.';
+      if (n) n.textContent = (m.value || '').length + ' / 180';
+    };
+    t.addEventListener('input', draw);
+    m.addEventListener('input', draw);
+    f.querySelectorAll('[data-pushtpl]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        t.value = b.getAttribute('data-t');
+        m.value = b.getAttribute('data-m');
+        var u = f.querySelector('[name=ecran]');
+        if (u && b.getAttribute('data-u')) u.value = b.getAttribute('data-u');
+        draw();
+        t.focus();
+      });
+    });
+    draw();
   });
   function every(fn, ms) { clocks.push(setInterval(fn, ms)); }
   function setupPage(fresh) {

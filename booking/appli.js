@@ -10,6 +10,9 @@
  *   POST /api/appli/profil     { first?, last?, phone?, cars?, prefs? } → { me }
  *   POST /api/appli/installee  { platform } → { me, fresh } (the welcome voucher, once per client)
  *   POST /api/appli/deconnexion
+ *   GET  /api/appli/documents, POST /api/appli/documents/vus   « Mes documents » (étape 2)
+ *   GET  /api/appli/push, POST /api/appli/push/abonner | desabonner   the notifications (étape 3),
+ *   POST /api/appli/push/renouveler | ouverte   (from the service worker, without a session)
  *
  * The phone keeps a random key (its session); the database keeps only its SHA-256.
  */
@@ -17,6 +20,8 @@ import { db, monthsAfter, atelierFetch } from './store.js';
 import { sendAppCode } from './mail.js';
 import { conformity, poseDay, warrantyEnd, groupRows, HEADLIGHT_YEARS } from './rdv-docs.js';
 import { abbyPdf, withKeys } from './abby.js';
+import { vapidKeys } from './push.js';
+import { pushQueue, pushTick, openedId } from './appli-push.js';
 import { utcToZoned } from './schedule.js';
 import { bookingRules as R } from '../content/booking.js';
 
@@ -105,6 +110,18 @@ export async function appApi(req, env, url, now) {
     return json({ ok: true, token, me: r.me, created: r.created, how: r.how }, 200, h);
   }
 
+  // the service worker of the app (no session there): the phone's new push address, a
+  // notification touched
+  if (what === 'push/renouveler' && req.method === 'POST') {
+    const b = await body(req);
+    return json(await db(env, 'app/push-renew', { old: String(b.old || ''), sub: b.sub || {}, now }), 200, h);
+  }
+  if (what === 'push/ouverte' && req.method === 'POST') {
+    const id = await openedId(env, (await body(req)).o);
+    if (id) await db(env, 'app/push-opened', { id, now });
+    return json({ ok: true }, 200, h);
+  }
+
   // the other addresses: signed in only
   const session = await sessionHash(bearer(req));
   if (!session) return json({ ok: false, error: 'Connectez-vous.', signedOut: true }, 401, h);
@@ -129,6 +146,28 @@ export async function appApi(req, env, url, now) {
   }
   if (what === 'documents/vus' && req.method === 'POST') {
     const r = await db(env, 'app/docs-seen', { session, now });
+    return json(r, r.ok ? 200 : 401, h);
+  }
+  // the notifications: the server's public key (to subscribe), this account's phones, its choices
+  if (what === 'push' && req.method === 'GET') {
+    const r = await db(env, 'app/push-state', { session, now });
+    if (!r.ok) return json(r, 401, h);
+    return json({ ok: true, key: (await vapidKeys(env)).publicKey, devices: r.devices, prefs: r.prefs }, 200, h);
+  }
+  if (what === 'push/abonner' && req.method === 'POST') {
+    const b = await body(req);
+    const r = await db(env, 'app/push-add', { session, sub: b.sub || {}, device: deviceOf(req.headers.get('user-agent') || ''), now });
+    if (!r.ok) return json(r, r.signedOut ? 401 : 400, h);
+    // a phone newly subscribed: a first notification at once (it shows that all works)
+    if (r.fresh) {
+      const q = await pushQueue(env, { kind: 'bienvenue', key: `bienvenue:${r.pushId}`, pushIds: [r.pushId], title: 'Notifications activées', body: 'Vous serez prévenu ici la veille de vos rendez-vous, quand votre véhicule est prêt et quand un document arrive dans votre coffre. À bientôt à l’atelier !', url: '#/accueil' }, now).catch(() => ({}));
+      if (q.id) await pushTick(env, now, { msg: q.id, limit: 2 });
+    }
+    return json({ ok: true, devices: r.devices, fresh: r.fresh }, 200, h);
+  }
+  if (what === 'push/desabonner' && req.method === 'POST') {
+    const b = await body(req);
+    const r = await db(env, 'app/push-remove', { session, endpoint: String(b.endpoint || ''), now });
     return json(r, r.ok ? 200 : 401, h);
   }
   if (what === 'deconnexion' && req.method === 'POST') {
@@ -187,7 +226,8 @@ const longFr = (d) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 
  *  guarantees still running, and how many are new since the client last looked */
 export async function docsOf(env, r, origin, now) {
   const c = r.clientId;
-  const link = (kind, ref) => docLink(env, origin, c, kind, ref, now);
+  // (no origin: the list without its links, for the notifications of new documents)
+  const link = (kind, ref) => (origin ? docLink(env, origin, c, kind, ref, now) : '');
   const visits = [];
   const guarantees = [];
   const certDocs = async (ref, row, vehicle, plate, date) => {

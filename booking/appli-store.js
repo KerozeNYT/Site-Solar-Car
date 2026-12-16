@@ -56,7 +56,87 @@ export function appSchema(x) {
   x('CREATE INDEX IF NOT EXISTS app_sessions_user ON app_sessions (user_id)');
   x(`CREATE TABLE IF NOT EXISTS app_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, hash TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', created INTEGER NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0)`);
   x('CREATE INDEX IF NOT EXISTS app_codes_email ON app_codes (email)');
+  // the notifications (étape 3, 16 December 2026): each phone that accepted them, each message
+  // (an automatic one has a key, never sent twice), each sending to one phone
+  x(`CREATE TABLE IF NOT EXISTS app_push (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, device TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, last_ok INTEGER NOT NULL DEFAULT 0, fails INTEGER NOT NULL DEFAULT 0)`);
+  x('CREATE INDEX IF NOT EXISTS app_push_user ON app_push (user_id)');
+  x(`CREATE TABLE IF NOT EXISTS app_push_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, key TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, until INTEGER NOT NULL DEFAULT 0, badge INTEGER NOT NULL DEFAULT 0, by TEXT NOT NULL DEFAULT '', targets INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, opened INTEGER NOT NULL DEFAULT 0)`);
+  x("CREATE UNIQUE INDEX IF NOT EXISTS app_push_msgs_key ON app_push_msgs (key) WHERE key <> ''");
+  x(`CREATE TABLE IF NOT EXISTS app_push_out (id INTEGER PRIMARY KEY AUTOINCREMENT, msg_id INTEGER NOT NULL, push_id INTEGER NOT NULL, user_id INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'wait', tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0, opened INTEGER NOT NULL DEFAULT 0)`);
+  x('CREATE INDEX IF NOT EXISTS app_push_out_state ON app_push_out (state, id)');
+  x('CREATE INDEX IF NOT EXISTS app_push_out_msg ON app_push_out (msg_id)');
 }
+
+/** the kinds of notifications, and the client's choice that lets each one through (prefs of the
+ *  account: rdv, docs, news; « essai » and « bienvenue » always) */
+export const PUSH_KINDS = {
+  veille: { pref: 'rdv', label: 'Rappel la veille', urgent: false },
+  pret: { pref: 'rdv', label: 'Véhicule prêt', urgent: true },
+  bon: { pref: 'rdv', label: 'Bon d’achat qui expire', urgent: false },
+  docs: { pref: 'docs', label: 'Nouveau document', urgent: false },
+  offre: { pref: 'news', label: 'Message de l’atelier', urgent: false },
+  essai: { pref: '', label: 'Essai', urgent: true },
+  bienvenue: { pref: '', label: 'Bienvenue', urgent: true },
+};
+const pushAllowed = (prefs, kind) => {
+  const k = PUSH_KINDS[kind];
+  if (!k) return false;
+  return !k.pref || parse(prefs, {})[k.pref] !== false;
+};
+// the phones' push services only (Google for Android and Chrome, Apple, Mozilla, Microsoft): an
+// account made by anyone never makes the server call another address
+const ENDPOINT = /^https:\/\/(?:fcm\.googleapis\.com|android\.googleapis\.com|(?:[a-z0-9-]+\.)*push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)\/[^\s]{4,1000}$/;
+const P256 = /^[A-Za-z0-9_-]{80,100}$/;
+const AUTH = /^[A-Za-z0-9_-]{16,32}$/;
+const hourFr = (t) => String(t || '').replace(/^0/, '').replace(':00', ' h').replace(':', ' h ');
+const dayFr = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date(ms));
+const euroFr = (n) => `${String(round2(n)).replace('.', ',')} €`;
+
+/** the documents of a client file, as stored (« Mes documents », and the notifications of new ones) */
+function docsRows(s, id) {
+  const bookings = s.all(
+    `SELECT session, date, time, items, vehicle, cert, cert_feux, cert_phares, checkin, invoice, live FROM bookings
+     WHERE client_id = ? AND (live = 1 OR invoice <> '') AND (cert <> '' OR cert_feux <> '' OR cert_phares <> '' OR checkin <> '' OR invoice <> '' OR session IN (SELECT session FROM rdv_files))
+     ORDER BY date DESC, time DESC LIMIT 60`,
+    id
+  );
+  const photos = s.all(`SELECT f.id, f.session, f.kind FROM rdv_files f JOIN bookings b ON b.session = f.session WHERE b.client_id = ? AND b.live = 1 AND f.kind IN ('avant', 'apres') ORDER BY f.at, f.id LIMIT 200`, id);
+  const papers = s.all('SELECT id, vehicle, plate, cert, cert_feux, cert_phares, created FROM papers WHERE client_id = ? ORDER BY created DESC LIMIT 40', id);
+  const invoices = s.all("SELECT id, data, abby, created FROM invoices WHERE client_id = ? AND abby <> '' ORDER BY created DESC LIMIT 60", id);
+  return { bookings, photos, papers, invoices };
+}
+
+/**
+ * A message put in the queue (sent by booking/appli-push.js): to the phones of the accounts chosen
+ * (users, a client file, every account that accepts the offers, or some phones), each one only if
+ * the client's choices let that kind through. An automatic message has a key: never twice.
+ */
+function pushEnqueue(s, b, now) {
+  const kind = String(b.kind || '');
+  if (!PUSH_KINDS[kind]) return { ok: false, error: 'Sorte de notification inconnue.' };
+  const key = clip(b.key, 160);
+  if (key && s.one('SELECT id FROM app_push_msgs WHERE key = ?', key)) return { ok: true, dup: true, targets: 0 };
+  const title = clip(b.title, 80);
+  if (!title) return { ok: false, error: 'Le titre de la notification.' };
+  let devices;
+  if (Array.isArray(b.pushIds)) devices = s.all(`SELECT p.id, p.user_id, a.prefs FROM app_push p JOIN app_users a ON a.id = p.user_id WHERE a.live = 1 AND p.id IN (${b.pushIds.map(() => '?').join(',') || 'NULL'})`, ...b.pushIds.map(Number));
+  else if (b.audience === 'tous') devices = s.all('SELECT p.id, p.user_id, a.prefs FROM app_push p JOIN app_users a ON a.id = p.user_id WHERE a.live = 1');
+  else if (b.clientId) devices = s.all('SELECT p.id, p.user_id, a.prefs FROM app_push p JOIN app_users a ON a.id = p.user_id WHERE a.live = 1 AND a.client_id = ?', Number(b.clientId) || 0);
+  else {
+    const users = (Array.isArray(b.users) ? b.users : []).map(Number).filter(Boolean);
+    devices = users.length ? s.all(`SELECT p.id, p.user_id, a.prefs FROM app_push p JOIN app_users a ON a.id = p.user_id WHERE a.live = 1 AND a.id IN (${users.map(() => '?').join(',')})`, ...users) : [];
+  }
+  devices = devices.filter((d) => pushAllowed(d.prefs, kind));
+  if (!devices.length) return { ok: true, targets: 0 };
+  s.run('INSERT INTO app_push_msgs (kind, key, title, body, url, created, until, badge, by, targets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', kind, key, title, clip(b.body, 240), clip(b.url, 200), now, Number(b.until) || 0, Number(b.badge) || 0, clip(b.by, 60), devices.length);
+  const id = s.one('SELECT last_insert_rowid() AS id').id;
+  for (const d of devices) s.run('INSERT INTO app_push_out (msg_id, push_id, user_id) VALUES (?, ?, ?)', id, d.id, d.user_id);
+  return { ok: true, id, targets: devices.length, users: new Set(devices.map((d) => d.user_id)).size };
+}
+const pushGone = (s, pushId) => {
+  s.run("UPDATE app_push_out SET state = 'gone' WHERE push_id = ? AND state IN ('wait', 'sending')", pushId);
+  s.run('DELETE FROM app_push WHERE id = ?', pushId);
+};
 
 /** the client file of a new account: its e-mail's, else its phone's with the same name, else a new one */
 function clientFor(s, d, now) {
@@ -141,7 +221,7 @@ function me(s, u, now, today) {
     email: u.email,
     phone: c.phone || '',
     cars: parse(u.cars, []),
-    prefs: parse(u.prefs, {}),
+    prefs: (({ pushedDocs, ...p }) => p)(parse(u.prefs, {})),
     installed: !!u.installed,
     known: !!u.known,
     since: u.created,
@@ -241,7 +321,9 @@ export function appRoute(s, path, b, now) {
         syncVehicles(s, u.client_id, cars);
       }
       if (p.prefs && typeof p.prefs === 'object') {
-        const prefs = { ...parse(u.prefs, {}), news: p.prefs.news !== false, rdv: p.prefs.rdv !== false };
+        // (each choice sent alone or with the others: the ones not sent are kept)
+        const prefs = { ...parse(u.prefs, {}) };
+        for (const k of ['news', 'rdv', 'docs']) if (p.prefs[k] !== undefined) prefs[k] = p.prefs[k] !== false;
         s.run('UPDATE app_users SET prefs = ? WHERE id = ?', JSON.stringify(prefs), u.id);
       }
       return { ok: true, me: me(s, s.one('SELECT * FROM app_users WHERE id = ?', u.id), now, b.today) };
@@ -278,9 +360,10 @@ export function appRoute(s, path, b, now) {
     case 'app/list': {
       const users = s.all(
         `SELECT a.id, a.client_id, a.email, a.created, a.last_seen, a.installed, a.platform, a.gift, a.known, a.opens, a.cars, c.first, c.last, c.phone, g.amount AS gift_amount, g.balance AS gift_balance,
-           (SELECT COUNT(*) FROM bookings b WHERE b.client_id = a.client_id AND b.created >= a.created AND b.live = 1) AS booked
+           (SELECT COUNT(*) FROM bookings b WHERE b.client_id = a.client_id AND b.created >= a.created AND b.live = 1) AS booked,
+           (SELECT COUNT(*) FROM app_push p WHERE p.user_id = a.id) AS push, a.prefs
          FROM app_users a LEFT JOIN clients c ON c.id = a.client_id LEFT JOIN gifts g ON g.code = a.gift AND a.gift <> '' WHERE a.live = 1 ORDER BY a.created DESC LIMIT 500`
-      ).map((r) => ({ ...r, cars: parse(r.cars, []), giftUsed: r.gift_amount != null && r.gift_balance < r.gift_amount - 0.009 }));
+      ).map(({ prefs, ...r }) => ({ ...r, cars: parse(r.cars, []), offers: parse(prefs, {}).news !== false, giftUsed: r.gift_amount != null && r.gift_balance < r.gift_amount - 0.009 }));
       return {
         users,
         counts: {
@@ -290,6 +373,7 @@ export function appRoute(s, path, b, now) {
           giftsUsed: users.filter((u) => u.giftUsed).length,
           week: users.filter((u) => u.created > now - 7 * DAY).length,
           active: users.filter((u) => u.last_seen > now - 30 * DAY).length,
+          push: users.filter((u) => u.push > 0).length,
         },
       };
     }
@@ -300,17 +384,7 @@ export function appRoute(s, path, b, now) {
     case 'app/docs': {
       const u = userOf(s, b.session, now);
       if (!u) return signedOut;
-      const id = u.client_id;
-      const bookings = s.all(
-        `SELECT session, date, time, items, vehicle, cert, cert_feux, cert_phares, checkin, invoice, live FROM bookings
-         WHERE client_id = ? AND (live = 1 OR invoice <> '') AND (cert <> '' OR cert_feux <> '' OR cert_phares <> '' OR checkin <> '' OR invoice <> '' OR session IN (SELECT session FROM rdv_files))
-         ORDER BY date DESC, time DESC LIMIT 60`,
-        id
-      );
-      const photos = s.all(`SELECT f.id, f.session, f.kind FROM rdv_files f JOIN bookings b ON b.session = f.session WHERE b.client_id = ? AND b.live = 1 AND f.kind IN ('avant', 'apres') ORDER BY f.at, f.id LIMIT 200`, id);
-      const papers = s.all('SELECT id, vehicle, plate, cert, cert_feux, cert_phares, created FROM papers WHERE client_id = ? ORDER BY created DESC LIMIT 40', id);
-      const invoices = s.all("SELECT id, data, abby, created FROM invoices WHERE client_id = ? AND abby <> '' ORDER BY created DESC LIMIT 60", id);
-      return { ok: true, clientId: id, seen: Number(parse(u.prefs, {}).docsSeen) || 0, bookings, photos, papers, invoices };
+      return { ok: true, clientId: u.client_id, seen: Number(parse(u.prefs, {}).docsSeen) || 0, ...docsRows(s, u.client_id) };
     }
     // the documents looked at: the « Nouveau » marks go
     case 'app/docs-seen': {
@@ -336,6 +410,162 @@ export function appRoute(s, path, b, now) {
               ? s.one('SELECT client_id FROM invoices WHERE id = ?', Number(solo[1]))
               : s.one('SELECT client_id FROM bookings WHERE session = ?', clip(ref, 120));
       return { ok: !!row && row.client_id === client };
+    }
+    // ------------------------------------------------ the notifications (étape 3)
+    // a phone of the account accepted them (again: its keys refreshed; a phone passed to another
+    // account follows it)
+    case 'app/push-add': {
+      const u = userOf(s, b.session, now);
+      if (!u) return signedOut;
+      const sub = b.sub || {};
+      const endpoint = String(sub.endpoint || '');
+      const p256dh = String(sub.keys?.p256dh || '');
+      const auth = String(sub.keys?.auth || '');
+      if (!ENDPOINT.test(endpoint) || !P256.test(p256dh) || !AUTH.test(auth)) return { ok: false, error: 'Abonnement illisible : réessayez.' };
+      const known = s.one('SELECT id, user_id FROM app_push WHERE endpoint = ?', endpoint);
+      if (known) s.run('UPDATE app_push SET user_id = ?, p256dh = ?, auth = ?, device = ?, fails = 0 WHERE id = ?', u.id, p256dh, auth, clip(b.device, 40), known.id);
+      else s.run('INSERT INTO app_push (user_id, endpoint, p256dh, auth, device, created) VALUES (?, ?, ?, ?, ?, ?)', u.id, endpoint, p256dh, auth, clip(b.device, 40), now);
+      // 6 phones at most per account: the oldest go
+      for (const old of s.all('SELECT id FROM app_push WHERE user_id = ? ORDER BY created DESC LIMIT -1 OFFSET 6', u.id)) pushGone(s, old.id);
+      const row = s.one('SELECT id FROM app_push WHERE endpoint = ?', endpoint);
+      return { ok: true, pushId: row.id, fresh: !known || known.user_id !== u.id, devices: s.one('SELECT COUNT(*) AS n FROM app_push WHERE user_id = ?', u.id).n };
+    }
+    case 'app/push-remove': {
+      const u = userOf(s, b.session, now);
+      if (!u) return signedOut;
+      const row = s.one('SELECT id FROM app_push WHERE endpoint = ? AND user_id = ?', String(b.endpoint || ''), u.id);
+      if (row) pushGone(s, row.id);
+      return { ok: true };
+    }
+    // the push service gave the phone a new address (its service worker tells it, without a session):
+    // the old address is the proof
+    case 'app/push-renew': {
+      const row = s.one('SELECT * FROM app_push WHERE endpoint = ?', String(b.old || ''));
+      const sub = b.sub || {};
+      if (!row || !ENDPOINT.test(String(sub.endpoint || '')) || !P256.test(String(sub.keys?.p256dh || '')) || !AUTH.test(String(sub.keys?.auth || ''))) return { ok: false };
+      if (s.one('SELECT id FROM app_push WHERE endpoint = ?', sub.endpoint)) pushGone(s, row.id);
+      else s.run('UPDATE app_push SET endpoint = ?, p256dh = ?, auth = ?, fails = 0 WHERE id = ?', sub.endpoint, sub.keys.p256dh, sub.keys.auth, row.id);
+      return { ok: true };
+    }
+    case 'app/push-state': {
+      const u = userOf(s, b.session, now);
+      if (!u) return signedOut;
+      const { pushedDocs, ...prefs } = parse(u.prefs, {});
+      return { ok: true, devices: s.one('SELECT COUNT(*) AS n FROM app_push WHERE user_id = ?', u.id).n, prefs };
+    }
+    case 'app/push-enqueue':
+      return pushEnqueue(s, b, now);
+    // the next sendings (booking/appli-push.js): taken for 3 minutes; at night, only the urgent ones
+    case 'app/push-due': {
+      s.run("UPDATE app_push_out SET state = 'wait' WHERE state = 'sending' AND at < ?", now - 180000);
+      // a message whose time has passed (the reminder of an appointment already begun) is dropped
+      s.run("UPDATE app_push_out SET state = 'late' WHERE state = 'wait' AND msg_id IN (SELECT id FROM app_push_msgs WHERE until > 0 AND until < ?)", now);
+      const urgent = Object.keys(PUSH_KINDS).filter((k) => PUSH_KINDS[k].urgent);
+      const rows = s.all(
+        `SELECT o.id, o.msg_id, o.push_id, o.tries, m.kind, m.title, m.body, m.url, m.until, m.badge, p.endpoint, p.p256dh, p.auth, c.first
+         FROM app_push_out o JOIN app_push_msgs m ON m.id = o.msg_id JOIN app_push p ON p.id = o.push_id LEFT JOIN app_users a ON a.id = o.user_id LEFT JOIN clients c ON c.id = a.client_id
+         WHERE o.state = 'wait'${b.msg ? ' AND o.msg_id = ?' : ''}${b.quiet ? ` AND m.kind IN (${urgent.map(() => '?').join(',')})` : ''} ORDER BY o.id LIMIT ?`,
+        ...(b.msg ? [Number(b.msg)] : []),
+        ...(b.quiet ? urgent : []),
+        Math.min(50, Math.max(1, Number(b.limit) || 8))
+      );
+      for (const r of rows) s.run("UPDATE app_push_out SET state = 'sending', at = ? WHERE id = ?", now, r.id);
+      return { rows, left: s.one("SELECT COUNT(*) AS n FROM app_push_out WHERE state = 'wait'").n - rows.length };
+    }
+    // what the push services answered: sent, the phone gone (it no longer wants them), to try again
+    case 'app/push-done': {
+      for (const x of Array.isArray(b.results) ? b.results : []) {
+        const o = s.one('SELECT * FROM app_push_out WHERE id = ?', Number(x.id) || 0);
+        if (!o || o.state !== 'sending') continue;
+        if (x.r === 'ok') {
+          s.run("UPDATE app_push_out SET state = 'ok', at = ? WHERE id = ?", now, o.id);
+          s.run('UPDATE app_push_msgs SET sent = sent + 1 WHERE id = ?', o.msg_id);
+          s.run('UPDATE app_push SET last_ok = ?, fails = 0 WHERE id = ?', now, o.push_id);
+        } else if (x.r === 'gone') {
+          s.run('UPDATE app_push_msgs SET failed = failed + 1 WHERE id = ?', o.msg_id);
+          pushGone(s, o.push_id);
+        } else if (o.tries + 1 < 4) s.run("UPDATE app_push_out SET state = 'wait', tries = tries + 1, at = ? WHERE id = ?", now, o.id);
+        else {
+          s.run("UPDATE app_push_out SET state = 'error', at = ? WHERE id = ?", now, o.id);
+          s.run('UPDATE app_push_msgs SET failed = failed + 1 WHERE id = ?', o.msg_id);
+          s.run('UPDATE app_push SET fails = fails + 1 WHERE id = ?', o.push_id);
+          // a phone that never answers any more (10 failures in a row): forgotten
+          if ((s.one('SELECT fails FROM app_push WHERE id = ?', o.push_id)?.fails || 0) >= 10) pushGone(s, o.push_id);
+        }
+      }
+      return { ok: true };
+    }
+    // a notification touched on the phone (counted once)
+    case 'app/push-opened': {
+      const o = s.one('SELECT id, msg_id, opened FROM app_push_out WHERE id = ?', Number(b.id) || 0);
+      if (o && !o.opened) {
+        s.run('UPDATE app_push_out SET opened = ? WHERE id = ?', now, o.id);
+        s.run('UPDATE app_push_msgs SET opened = opened + 1 WHERE id = ?', o.msg_id);
+      }
+      return { ok: true };
+    }
+    // the evening before: a reminder for each appointment of tomorrow (the day and time it has now)
+    case 'app/push-reminders': {
+      const rows = s.all(
+        `SELECT b.session, b.date, b.time, b.items, b.vehicle, a.id AS user_id FROM bookings b JOIN app_users a ON a.client_id = b.client_id AND a.live = 1
+         WHERE b.date = ? AND b.live = 1 AND b.cancelled = 0 AND b.client_id > 0 AND EXISTS (SELECT 1 FROM app_push p WHERE p.user_id = a.id)`,
+        clip(b.day, 10)
+      );
+      let n = 0;
+      for (const r of rows) {
+        const items = parse(r.items, []).map((i) => String(i?.label || '')).filter(Boolean);
+        const what = [items.join(' + '), r.vehicle].filter(Boolean).join(' · ');
+        const q = pushEnqueue(s, { kind: 'veille', key: `veille:${r.session}:${r.date}:${r.time}`, users: [r.user_id], title: `Demain ${r.time ? `à ${hourFr(r.time)}` : ''} : votre rendez-vous`.replace('  ', ' '), body: `${what ? `${what}. ` : ''}${clip(b.where, 120) ? `À l’atelier, ${clip(b.where, 120)}.` : ''} À demain !`.trim(), url: '#/accueil', until: Number(b.until) || 0 }, now);
+        if (q.targets) n++;
+      }
+      return { ok: true, n };
+    }
+    // the vouchers and gift cards of the app's clients that end within 14 days (once each)
+    case 'app/push-gifts': {
+      const rows = s.all(
+        `SELECT g.code, g.balance, g.expires, g.source, a.id AS user_id FROM gifts g JOIN app_users a ON a.client_id = g.client_id AND a.live = 1
+         WHERE g.client_id > 0 AND g.live = 1 AND g.balance > 0.009 AND g.expires > ? AND g.expires < ? AND EXISTS (SELECT 1 FROM app_push p WHERE p.user_id = a.id)`,
+        now,
+        now + 14 * DAY
+      );
+      let n = 0;
+      for (const g of rows) {
+        const what = g.source === 'appli' ? 'bon de bienvenue' : g.source === 'suivi' || g.source === 'campagne' ? 'bon d’achat' : 'carte cadeau';
+        const q = pushEnqueue(s, { kind: 'bon', key: `bon:${g.code}`, users: [g.user_id], title: `Votre ${what} expire bientôt`, body: `Il vous reste ${euroFr(g.balance)} à utiliser avant le ${dayFr(g.expires)}. Réservez dans l’appli : il se déduit tout seul.`, url: '#/reserver', until: g.expires }, now);
+        if (q.targets) n++;
+      }
+      return { ok: true, n };
+    }
+    // the documents of each account that accepts their notifications (booking/appli-push.js finds the new ones)
+    case 'app/push-docs': {
+      const users = s
+        .all('SELECT a.id, a.client_id, a.prefs FROM app_users a WHERE a.live = 1 AND a.client_id > 0 AND EXISTS (SELECT 1 FROM app_push p WHERE p.user_id = a.id) ORDER BY a.last_seen DESC LIMIT 80')
+        .filter((u) => parse(u.prefs, {}).docs !== false);
+      return { users: users.map((u) => ({ id: u.id, clientId: u.client_id, pushed: parse(u.prefs, {}).pushedDocs ?? null, ...docsRows(s, u.client_id) })) };
+    }
+    // (several accounts at once: { marks: [{ userId, keys }] })
+    case 'app/push-docs-mark': {
+      const marks = Array.isArray(b.marks) ? b.marks.slice(0, 100) : [{ userId: b.userId, keys: b.keys }];
+      for (const m of marks) {
+        const u = s.one('SELECT id, prefs FROM app_users WHERE id = ?', Number(m?.userId) || 0);
+        if (!u) continue;
+        const prefs = parse(u.prefs, {});
+        const keys = [...new Set([...(Array.isArray(prefs.pushedDocs) ? prefs.pushedDocs : []), ...(Array.isArray(m.keys) ? m.keys.map((k) => clip(k, 140)) : [])])].slice(-300);
+        s.run('UPDATE app_users SET prefs = ? WHERE id = ?', JSON.stringify({ ...prefs, pushedDocs: keys }), u.id);
+      }
+      return { ok: true };
+    }
+    // the workshop's tab: the phones, the messages sent and what became of them
+    case 'app/push-admin': {
+      const users = s.all('SELECT a.id, a.prefs, c.first, c.last, (SELECT COUNT(*) FROM app_push p WHERE p.user_id = a.id) AS n FROM app_users a LEFT JOIN clients c ON c.id = a.client_id WHERE a.live = 1 AND EXISTS (SELECT 1 FROM app_push p WHERE p.user_id = a.id) ORDER BY c.first, c.last');
+      return {
+        devices: users.reduce((t, u) => t + u.n, 0),
+        users: users.length,
+        offers: users.filter((u) => parse(u.prefs, {}).news !== false).length,
+        people: users.map((u) => ({ id: u.id, name: [u.first, u.last].filter(Boolean).join(' ') || `Compte ${u.id}`, n: u.n })),
+        waiting: s.one("SELECT COUNT(*) AS n FROM app_push_out WHERE state IN ('wait', 'sending')").n,
+        msgs: s.all('SELECT id, kind, title, body, url, created, by, targets, sent, failed, opened FROM app_push_msgs ORDER BY id DESC LIMIT 30'),
+      };
     }
     // the account of a client file (its card in the workshop's space)
     case 'app/of-client': {

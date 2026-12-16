@@ -35,10 +35,16 @@ async function hmac(key, data) {
 /** HKDF (RFC 5869) with SHA-256: extract then expand to `length` bytes (32 at most) */
 const hkdf = async (salt, ikm, info, length) => (await hmac(await hmac(salt, ikm), concat(info, new Uint8Array([1])))).slice(0, length);
 
-/** the server's VAPID key pair, made once: { publicKey (base64url, raw), privateJwk } */
+/** the server's VAPID key pair, made once: { publicKey (base64url, raw), privateJwk } (kept in
+ *  memory too while this copy of the server runs: one call to the database less for each sending) */
+let keptKeys = null;
 export async function vapidKeys(env) {
+  if (keptKeys && env.ATELIER === keptKeys.atelier) return keptKeys.keys;
   const kept = (await db(env, 'setting/get', { key: 'vapid' })).value;
-  if (kept?.publicKey && kept?.privateJwk) return kept;
+  if (kept?.publicKey && kept?.privateJwk) {
+    keptKeys = { atelier: env.ATELIER, keys: kept };
+    return kept;
+  }
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const keys = { publicKey: b64u(await crypto.subtle.exportKey('raw', pair.publicKey)), privateJwk: await crypto.subtle.exportKey('jwk', pair.privateKey) };
   await db(env, 'setting/set', { key: 'vapid', value: keys });
@@ -73,15 +79,18 @@ export async function encrypt(sub, payload) {
   return concat(salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher);
 }
 
-/** one notification to one device: 'ok', 'gone' (the device unsubscribed) or 'error' */
-export async function sendPush(env, keys, sub, message, now = Date.now()) {
+/** one notification to one device: 'ok', 'gone' (the device unsubscribed), 'retry' (the push
+ *  service busy, or Cloudflare's limit of calls reached: to send again later) or 'error'.
+ *  o: { ttl (seconds the push service keeps it while the device is off), urgency } */
+export async function sendPush(env, keys, sub, message, now = Date.now(), o = {}) {
   const res = await fetch(sub.endpoint, {
     method: 'POST',
-    headers: { authorization: await vapidHeader(keys, sub.endpoint, now), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '86400', urgency: 'high' },
+    headers: { authorization: await vapidHeader(keys, sub.endpoint, now), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(Math.max(60, Math.round(o.ttl ?? 86400))), urgency: o.urgency || 'high' },
     body: await encrypt(sub, JSON.stringify(message)),
   }).catch((err) => ({ ok: false, status: 0, err }));
   if (res.ok) return 'ok';
   if (res.status === 404 || res.status === 410) return 'gone';
+  if (res.status === 429 || res.status >= 500 || /subrequest/i.test(res.err?.message || '')) return 'retry';
   console.error('[push]', new URL(sub.endpoint).host, res.status, res.err?.message || '');
   return 'error';
 }

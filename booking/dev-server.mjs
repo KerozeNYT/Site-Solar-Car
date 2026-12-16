@@ -44,6 +44,17 @@ const env = {
   SITE_URL: 'http://localhost:4190',
 };
 const { cal, sessions, mails } = installFakes({ CAR, HOME, PERSO }, { checkoutUrl: (id) => `${SELF}/fake-checkout/${id}` });
+// the phones' push services (the app's notifications): kept here, never sent (/dev/pushes)
+const pushes = [];
+{
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (!/(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(url.host)) return inner(input, init);
+    pushes.push({ endpoint: url.href, at: new Date().toISOString(), ttl: init.headers?.ttl, urgency: init.headers?.urgency, bytes: init.body?.byteLength || 0 });
+    return new Response(null, { status: 201 });
+  };
+}
 // DEV_DRAFT=1: the quote messages « written by Claude », faked here (a few seconds, the facts sent
 // turned into a short message): the editor's drafting seen without a key, nothing leaves
 if (process.env.DEV_DRAFT) {
@@ -123,6 +134,7 @@ http
     }
     if (url.pathname === '/dev/calendar') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(cal[CAR].filter((e) => e.extendedProperties), null, 1));
     // the e-mails caught: the list (attachments as name and size), and each one as it would show
+    if (url.pathname === '/dev/pushes') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(pushes, null, 1));
     if (url.pathname === '/dev/mails') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(mails.map(({ html, text, attachments, ...m }, i) => ({ n: i, ...m, attachments: (attachments || []).map((a) => ({ filename: a.filename, bytes: Math.floor((String(a.content).length * 3) / 4) })), page: `/dev/mail/${i}` })), null, 1));
     const shown = /^\/dev\/mail\/(\d+)$/.exec(url.pathname);
     if (shown && mails[shown[1]]) return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(mails[shown[1]].html);

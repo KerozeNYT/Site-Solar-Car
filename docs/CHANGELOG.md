@@ -1,5 +1,34 @@
 # Journal des changements
 
+## 16 décembre 2026 — Appli clients, étape 3 : notifications
+
+Le client est prévenu sur son téléphone, même appli fermée. Mode d'emploi : `docs/APPLI.md` →
+« Notifications ».
+
+- **Automatiques** (chacune activable dans l'atelier) : le rappel la veille (18 h – 20 h), « votre
+  véhicule est prêt » dès **Prêt** dans Ma journée (avec le reste à régler), un document arrivé dans
+  « Mes documents » (10 minutes après, groupés), un bon d'achat ou une carte cadeau qui expire dans
+  2 semaines. Rien entre 21 h et 8 h sauf « prêt » ; chacune une seule fois.
+- **Depuis l'atelier** (onglet « Appli clients », partie « Notifications sur leur téléphone ») :
+  4 modèles, `{prénom}`, aperçu écran verrouillé, essai sur un téléphone, envoi à ceux qui acceptent
+  les offres après confirmation (par lots de 10 par minute), suivi reçues / ouvertes. Cloche
+  « notifications » sur chaque client concerné ; le message « Prêt » dit si la notification est
+  partie.
+- **Côté client** : invitation sur l'accueil de l'appli installée, carte « Notifications » du profil
+  (ce téléphone + rendez-vous / documents / offres), notification touchée → le bon écran, pastille
+  sur l'icône pour les documents, téléphone oublié à la déconnexion. iPhone : dans l'appli ajoutée à
+  l'écran d'accueil (iOS 16.4+).
+- **Sécurité** : chiffrées pour chaque téléphone, signées VAPID (clé existante de l'atelier, aucun
+  secret ajouté), envoyées seulement aux services de Google, Apple, Mozilla, Microsoft ; « ouverte »
+  signé ; téléphone en 410 oublié.
+- **Serveur** : `booking/appli-push.js` (nouveau), tables `app_push`, `app_push_msgs`,
+  `app_push_out` (`booking/appli-store.js`), `booking/push.js` (durée de vie, urgence, « réessayer »),
+  cron de chaque minute (`booking/worker.js`). Le serveur de dev garde les notifications pour lui
+  (`/dev/pushes`).
+- Tests : `booking/test/appli-push.test.mjs` (chiffrement relu avec la clé du téléphone, VAPID,
+  adresses refusées, prêt, veille, documents, bon, nuit, essai, envoi, 410, 503, renouvellement).
+  `npm run test:booking` : 255 / 255.
+
 ## 16 décembre 2026 — Appli clients, étape 2 : « Mes documents »
 
 Le client retrouve dans l'appli (`/appli/#/documents`) tout ce que l'atelier a fait pour lui, sans

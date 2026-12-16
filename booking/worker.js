@@ -73,6 +73,7 @@ import { indexNow } from './indexnow.js';
 
 // the clients' app (www.solarcar37.fr/appli/): its accounts and sign-in (booking/appli.js)
 import { appApi, appClientOf } from './appli.js';
+import { pushJobs, pushReady } from './appli-push.js';
 
 // the Durable Object class of the statistics database (booking/wrangler.toml)
 export { Stats } from './stats.js';
@@ -1212,7 +1213,9 @@ export async function atelierStage(env, session, stage, o, now) {
     mailed = await sendVehicleReady(env, { c: clientOf(bk), vehicle: bk.vehicle, due: Math.max(0, round2(bk.total - bk.paid)), tint: isTint(bk) })
       .then(() => true)
       .catch((err) => (console.error('[mail] ready', err.message), false));
-  return { ok: true, booking: bk, mailed };
+  // and on the client's app, if it has it with the notifications on
+  const pushed = stage === 'pret' && o.mail ? await pushReady(env, bk, now).catch(() => 0) : 0;
+  return { ok: true, booking: bk, mailed, pushed };
 }
 
 /** the rest paid at the workshop (card terminal, cash, transfer, cheque): what is paid follows */
@@ -2403,6 +2406,8 @@ export default {
       // the campaign going on: a few e-mails every 10 minutes in the daytime (content/campaigns.js)
       ctx.waitUntil(campaignTick(env, t).then((r) => (r.sent || r.failed || r.finished || r.error || r.asked) && console.log('[campagne]', JSON.stringify(r))).catch((err) => console.error('[campagne]', err)));
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
+      // the notifications of the clients' app: reminders, documents, vouchers, then the queue
+      ctx.waitUntil(pushJobs(env, t).then((r) => Object.keys(r).length && console.log('[appli push]', JSON.stringify(r))).catch((err) => console.error('[appli push]', err)));
       // the deposits by transfer not arrived in time: said to the workshop (14 December 2026)
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(transferAlerts(env, t).then((n) => n && console.log('[virement] alertes', n)).catch((err) => console.error('[virement] alertes', err)));
       return;

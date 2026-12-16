@@ -3,6 +3,7 @@ import { premium, tierOf, nextTier } from '../../../content/offers.js';
 import { dust, confetti, holo, countUp, glassLight, tap, still } from './fx.js';
 import { bookScreen, bookReturn } from './book.js';
 import { docsScreen, loadDocs, docsState, forget as forgetDocs, docIcon } from './docs.js';
+import { notifCard, paintNotifCard, inviteWanted, inviteCard, syncPush, forgetPush, clearBadge } from './notifs.js';
 
 /**
  * The clients' app, www.solarcar37.fr/appli/ (docs/APPLI.md): an account opened with a code
@@ -76,6 +77,7 @@ function setMe(m) {
   LS.set(K.me, m);
   paintAvatar();
 }
+addEventListener('ax-me', (e) => e.detail && setMe(e.detail));
 function signIn(t, m) {
   token = t;
   LS.set(K.token, t);
@@ -619,6 +621,7 @@ function home() {
       </div>
       <header class="ax-hello ax-in"><p class="ax-kicker">${esc(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date()))}</p><h1 class="ax-title ax-title--md">${hello} <em>${esc(me.first)}</em></h1>${cars.length ? '' : `<button class="ax-btn ax-btn--ghost ax-btn--sm" type="button" data-go="#/garage">${icon.plus}Ajouter ma voiture</button>`}</header>
       ${rdv}
+      ${inviteWanted() ? inviteCard() : ''}
       ${giftBlock}
       <div class="ax-quick ax-in">
         <button type="button" data-go="#/reserver">${icon.cal}<span>Réserver</span></button>
@@ -771,7 +774,6 @@ function premiumScreen() {
 
 // ------------------------------------------------------------------ profile
 function profile() {
-  const p = me.prefs || {};
   render(
     `<section class="ax-screen ax-profile">
       <div class="ax-profile__id ax-in"><span class="ax-avatar ax-avatar--xl"><span>${esc(`${(me.first || '?')[0]}${(me.last || '')[0] || ''}`.toUpperCase())}</span></span><div><h1 class="ax-title ax-title--sm">${esc(me.first)} <em>${esc(me.last)}</em></h1><p class="ax-muted">${esc(me.email)}</p><p class="ax-fine">Client depuis ${esc(longDate(me.since))}${me.installed ? ' · appli installée' : ''}</p></div></div>
@@ -779,10 +781,10 @@ function profile() {
         <p class="ax-kicker">Mes coordonnées</p>
         <div class="ax-row"><label class="ax-field"><span>Prénom</span><input name="first" value="${esc(me.first)}" autocomplete="given-name" maxlength="60"></label><label class="ax-field"><span>Nom</span><input name="last" value="${esc(me.last)}" autocomplete="family-name" maxlength="60"></label></div>
         <label class="ax-field"><span>Téléphone</span><input name="phone" type="tel" value="${esc(me.phone)}" autocomplete="tel" inputmode="tel"></label>
-        <label class="ax-toggle"><input type="checkbox" name="news"${p.news !== false ? ' checked' : ''}><span class="ax-toggle__ui"></span><span><b>Offres et nouveautés</b><small>Remises, nouvelles prestations, ventes privées : par e-mail, rarement.</small></span></label>
         <p class="ax-error" data-error role="alert"></p>
         <button class="ax-btn ax-btn--gold" type="submit"><span>Enregistrer</span>${icon.check}</button>
       </form>
+      ${notifCard()}
       <section class="ax-card ax-in">
         <p class="ax-kicker">L’atelier</p>
         <ul class="ax-list ax-list--links">
@@ -799,6 +801,7 @@ function profile() {
     </section>`,
     { stage: 'off', tab: '' }
   );
+  paintNotifCard();
 }
 
 // ------------------------------------------------------------------ the router
@@ -929,7 +932,7 @@ document.addEventListener('submit', (e) => {
   if (kind === 'profile') {
     return busy(btn, async () => {
       try {
-        const j = await call('profil', { method: 'POST', body: { first: v('first'), last: v('last'), phone: v('phone'), prefs: { news: f.elements.news.checked, rdv: true } } });
+        const j = await call('profil', { method: 'POST', body: { first: v('first'), last: v('last'), phone: v('phone') } });
         setMe(j.me);
         toast('Coordonnées enregistrées.', 'ok');
         tap(14);
@@ -1049,6 +1052,8 @@ document.addEventListener('click', async (e) => {
   }
   if (act === 'logout') {
     return busy(t, async () => {
+      // this phone receives nothing more for this account
+      await forgetPush();
       await call('deconnexion', { method: 'POST', body: {} }).catch(() => {});
       signOut();
       go('#/bienvenue');
@@ -1085,7 +1090,9 @@ async function start() {
     },
     { passive: true }
   );
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/appli/sw.js', { scope: '/appli/' }).catch(() => {});
+  // (the booking server's address given to the service worker: the notifications touched are counted there)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register(`/appli/sw.js?api=${encodeURIComponent(API || '')}`, { scope: '/appli/' }).catch(() => {});
+  clearBadge();
   // signed in on this phone, its details not kept yet: read before the first screen
   if (token && !me) await refreshMe().catch(() => {});
   // back from the payment page (?paye=… or ?annule=1)
@@ -1095,6 +1102,7 @@ async function start() {
       .then(() => {
         unlock();
         loadDocs().catch(() => {});
+        syncPush().catch(() => {});
         // a screen drawn with the copy kept on the phone: drawn again with the fresh details
         if (!handled && ['', '#/accueil', '#/premium'].includes(location.hash)) route();
       })
@@ -1106,7 +1114,9 @@ async function start() {
   setTimeout(() => boot.remove(), 700);
   // the app shown again (back from the payment's window, from another app): fresh details
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !token) return;
+    if (document.hidden) return;
+    clearBadge();
+    if (!token) return;
     refreshMe()
       .then(() => {
         const r = location.hash;

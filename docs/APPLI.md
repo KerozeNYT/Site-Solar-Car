@@ -27,7 +27,8 @@ frais, les mises à jour arrivent d'elles-mêmes à chaque mise en ligne du site
   (certificats, état des lieux, facture) et ses photos avant / après (voir plus bas).
 - **Premium** : les paliers et le bouton pour souscrire (paiement unique, pas de renouvellement
   automatique).
-- **Profil** : ses coordonnées, ses préférences, la déconnexion, les crédits des modèles 3D.
+- **Profil** : ses coordonnées, ses notifications (voir plus bas), la déconnexion, les crédits des
+  modèles 3D.
 
 ## Mes documents (étape 2)
 
@@ -58,6 +59,50 @@ depuis la fiche client, sans rendez-vous, et les factures sans rendez-vous y son
 - **Nouveau** : une pastille sur l'onglet Documents et sur l'accueil quand un document arrive ;
   elle part dès que le client a ouvert l'onglet.
 - Sur l'accueil : la carte **Mes documents** (nombre de documents, garanties actives, le dernier).
+
+## Notifications (étape 3)
+
+Le client est prévenu sur son téléphone, même appli fermée, comme pour une appli du store.
+
+| Notification | Quand | Réglage du client |
+| --- | --- | --- |
+| « Notifications activées » | Dès qu'il les active (montre que tout marche) | — |
+| « Demain à 9 h : votre rendez-vous » | La veille, entre 18 h et 20 h (jour, heure, prestation, adresse) | Mes rendez-vous |
+| « Votre véhicule est prêt » | Dès que vous passez le rendez-vous à **Prêt** dans Ma journée (avec l'e-mail), avec le reste à régler | Mes rendez-vous |
+| « Votre bon d'achat expire bientôt » | 2 semaines avant la fin d'un bon ou d'une carte cadeau non utilisé, entre 10 h et 12 h | Mes rendez-vous |
+| « Votre certificat est arrivé », « Votre facture est disponible » | 10 minutes après qu'un document arrive dans « Mes documents » (le temps de corriger) ; plusieurs à la fois : une seule notification | Mes documents |
+| Votre message | Quand vous l'envoyez depuis l'atelier | Offres et nouveautés |
+
+- **Côté client** : une carte « Activez les notifications » sur l'accueil de l'appli installée
+  (avec un aperçu de notification), et la carte **Notifications** du profil : activer ou couper sur
+  ce téléphone, puis les 3 choix (rendez-vous, documents, offres et nouveautés ; ce dernier vaut aussi
+  pour les e-mails d'offres). Toucher une notification ouvre l'appli au bon écran.
+- **iPhone** : les notifications n'existent que dans l'appli **ajoutée à l'écran d'accueil**
+  (iOS 16.4 ou plus). Dans Safari, la carte du profil propose de l'installer. Android : partout.
+- **La nuit** : rien entre 21 h et 8 h, sauf « véhicule prêt » et vos essais ; le reste part le
+  matin.
+- **Jamais deux fois** : chaque notification automatique a sa clé (le rendez-vous et son heure, le
+  bon, le document). Un rendez-vous déplacé au lendemain redonne un rappel ; « Prêt » retiré puis
+  remis, non.
+- **Déconnexion** : le téléphone ne reçoit plus rien pour ce compte.
+
+### Dans l'atelier
+
+Onglet **Appli clients**, partie **Notifications sur leur téléphone** (le chiffre « avec les
+notifications » y mène ; dans le tableau, la cloche « notifications » à côté de chaque client
+concerné).
+
+- **Automatiques** : les 4 ci-dessus, chacune activable ou non (toutes activées au départ).
+- **Envoyer un message** : 4 modèles (Offre du mois, Créneaux libres, Nouveauté, Premium) à
+  modifier, un titre (60 signes), un message (180), l'écran qui s'ouvre, et `{prénom}` remplacé par
+  le prénom de chaque client. L'aperçu à droite montre l'écran verrouillé.
+- **Envoyer l'essai** : sur le téléphone d'un client choisi (le vôtre si vous avez un compte dans
+  l'appli), tout de suite, même la nuit.
+- **Envoyer à N clients** : seulement ceux qui acceptent les offres, après avoir coché « Je confirme
+  l'envoi ». Les 20 premiers partent tout de suite, les autres dans les minutes qui suivent (10 par
+  minute). Le soir, tout part le lendemain à partir de 8 h.
+- **Derniers envois** : chaque notification, combien de téléphones l'ont reçue, combien l'ont
+  ouverte.
 
 ## Le bon d'achat de 10 €
 
@@ -112,6 +157,11 @@ Pour les refaire après un changement de texte ou de design :
   chaque ouverture, le serveur vérifie la signature, l'heure et que le document est toujours à ce
   client (une facture annulée ou un certificat retiré ne s'ouvre plus). Un lien transféré à
   quelqu'un d'autre ne sert donc que quelques heures, et seulement pour ce document.
+- Notifications : chiffrées pour chaque téléphone (Web Push, RFC 8291) et signées par la clé du
+  serveur (VAPID, la même que pour les notifications de l'atelier) ; elles ne partent que vers les
+  services de Google, Apple, Mozilla et Microsoft (jamais vers une autre adresse donnée par
+  quelqu'un). Le numéro « ouverte » renvoyé par le téléphone est signé (HMAC) : impossible de gonfler
+  les chiffres. Un téléphone qui ne répond plus (410) est oublié ; 6 téléphones au plus par compte.
 - L'inclinaison du téléphone (bon holographique) est autorisée pour le site seulement
   (`Permissions-Policy`).
 
@@ -120,18 +170,27 @@ Pour les refaire après un changement de texte ou de design :
 - Page : `src/templates/appli.js`, `src/js/appli/` (`main.js` écrans, `book.js` réservation,
   `docs.js` documents, `scene.js` 3D), `src/styles/appli.css`.
 - Hors ligne : `public/appli/sw.js` (l'appli s'ouvre même sans réseau ; la réservation demande le
-  réseau). Manifeste écrit par `scripts/render.mjs` (`dist/appli/manifest.webmanifest`).
+  réseau). Il affiche aussi les notifications (icône, petite icône blanche `badge-96.png`, pastille
+  sur l'icône pour les documents), compte celles touchées et transmet la nouvelle adresse du
+  téléphone si son service la change. Manifeste écrit par `scripts/render.mjs` (`dist/appli/manifest.webmanifest`).
 - Serveur : `booking/appli.js` (adresses `/api/appli/…` ; documents : `docsOf` pour la liste,
   `/api/appli/doc` pour un fichier, qui refait le PDF du certificat ou demande celui de la facture
   à Abby), `booking/appli-store.js` (tables `app_users`, `app_sessions`, `app_codes` ; routes
   `app/docs`, `app/docs-seen`, `app/doc-owner`), e-mail `sendAppCode` dans `booking/mail.js`.
-- Tests : `booking/test/appli.test.mjs` et `booking/test/appli-docs.test.mjs` (dans
-  `npm run test:booking`).
+- Notifications : `src/js/appli/notifs.js` (abonnement, carte du profil, invitation de l'accueil),
+  `booking/appli-push.js` (les automatiques, l'envoi par lots ; appelé par le cron de chaque minute
+  de `booking/worker.js` et par « Prêt »), tables `app_push` (téléphones), `app_push_msgs`
+  (messages), `app_push_out` (un envoi par téléphone : en attente, envoyé, perdu, ouvert) dans
+  `booking/appli-store.js`, chiffrement dans `booking/push.js`. Réglages des automatiques : clé
+  `appPush` des réglages.
+- Tests : `booking/test/appli.test.mjs`, `booking/test/appli-docs.test.mjs` et
+  `booking/test/appli-push.test.mjs` (dans `npm run test:booking`).
 - Sur l'ordinateur : `node booking/dev-server.mjs`, un compte créé dans l'appli, puis
-  `http://localhost:8787/dev/appli-docs?email=…` remplit ses documents d'exemples.
+  `http://localhost:8787/dev/appli-docs?email=…` remplit ses documents d'exemples ;
+  `http://localhost:8787/dev/pushes` liste les notifications « envoyées » (rien ne sort de
+  l'ordinateur).
 
 ## Étapes suivantes
 
-- Notifications (offres, nouveautés, rappels de rendez-vous).
 - Publication sur l'App Store et Google Play, si l'atelier le décide (compte développeur Apple
   99 $ par an, Google Play 25 $ une fois, puis quelques jours de validation par magasin).
