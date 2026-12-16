@@ -11,6 +11,10 @@
   serveurs DNS.
 - Search Console dans Adspirer : abandonné (abonnement payant). Médiateur de la consommation :
   pas encore choisi, rien d'affiché.
+- **DMARC en quarantaine** (`p=none` → `p=quarantine`, Cloudflare DNS), avec l'accord de
+  l'atelier, après contrôle des e-mails réellement envoyés au nom du domaine (tous `dmarc=pass`) :
+  les rapports DMARC partent chez Brevo (reste de local.fr) et ne pouvaient pas être lus. Détails
+  et retour arrière : `docs/SECURITE.md`.
 
 ## 16 décembre 2026 — Appli clients, étape 2 : « Mes documents »
 
