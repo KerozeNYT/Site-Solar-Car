@@ -1,5 +1,49 @@
 # Journal des changements
 
+## 16 décembre 2026 — Audit Kerozia : WhatsApp, actualités, lettre d'information, carte, lisibilité
+
+Rapport Kerozia du 16 décembre (97/100, 1er sur 8) : chaque ligne où un concurrent faisait mieux est
+reprise, sauf ce qui dépend de l'atelier (réseaux sociaux, DNS, pages des communes).
+
+- **Titre de l'accueil** : « Vitres teintées & film solaire automobile, Vouvray | SOLAR CAR 37 » et
+  grand titre « Vitres teintées, film solaire & esthétique automobile près de Tours » (le métier
+  « film solaire automobile » en entier dans les deux). Titres trop longs ou trop courts corrigés
+  (covering 68 → 59 caractères, page « Votre devis »).
+- **WhatsApp** : lien « Écrire sur WhatsApp » (wa.me, même numéro de portable, premier message
+  écrit) dans les coordonnées, donc en bas de chaque page et sur la page contact
+  (`content/site.js` → `whatsapp`, `whatsappText` ; `null` le retire).
+- **Actualités** (`/actualites/`, `content/news.js`) : les nouveautés vérifiées de l'atelier
+  (pare-brise irisé, fermeture de fin d'année jusqu'au 3 janvier puis retirée d'elle-même au build
+  suivant, une page par réalisation, six guides, carte cadeau et Premium), les trois derniers
+  chantiers, les guides mis à jour. Dans le menu « L'atelier », le pied de page, le plan du site et
+  `llms.txt`.
+- **Lettre d'information** : formulaire en bas de `/actualites/` (`#lettre`). Double confirmation :
+  un e-mail « Confirmez votre inscription » (bouton), puis une page avec un bouton (un lien ouvert
+  par l'antivirus d'une messagerie n'inscrit personne). L'adresse n'entre dans le fichier clients
+  qu'après ce bouton (fiche « lettre d'information », `news_optin`) ; elle reçoit alors les
+  campagnes e-mail comme un client, et s'en désinscrit par le lien de chaque e-mail. Champ piège,
+  un e-mail par adresse toutes les 10 minutes (3 au plus), 40 inscriptions par jour au plus,
+  formulaires d'autres sites refusés, adresses non confirmées effacées après 7 jours. Notification
+  « Nouvel inscrit » sur le téléphone de l'atelier. Serveur : `booking/worker.js` (`/api/lettre`,
+  `/api/lettre/confirmer`), `booking/store.js` (`lettre/ask`, `lettre/confirm`, table
+  `lettre_wait`), e-mail `booking/mail.js` (`sendLettreConfirm`), tests
+  `booking/test/lettre.test.mjs`. Mentions légales : paragraphe « Lettre d'information ».
+- **Carte interactive** OpenStreetMap sur `/atelier-vouvray/`, sous le plan d'accès dessiné
+  (chargée seulement quand on y arrive ; autorisée par la Content-Security-Policy ; mentionnée dans
+  les mentions légales ; `liveMap: false` la retire).
+- **Lisibilité de l'accueil** 72 → 83 (Kandel-Moles, comme Kerozia) : textes des chapitres, de
+  l'intro, des étapes, de la loi et des questions réécrits en phrases courtes et mots simples, sans
+  rien changer au fond.
+- **Note Google** en haut des pages : le nom lu par les lecteurs d'écran commence par le texte
+  affiché (« 5,0 305 avis Google, note de 5,0 sur 5 »), les étoiles sont décoratives (WCAG 2.5.3).
+- **Script Cloudflare Web Analytics retiré** (`cloudflareToken: null`) : son jeton n'appartient à
+  aucun site Web Analytics du compte et chaque visite finissait sur deux erreurs dans la console.
+  La Content-Security-Policy continue d'autoriser le script de Cloudflare
+  (`cloudflareAllow: true`) au cas où son réseau ajoute le sien (`docs/STATISTIQUES.md`).
+- Photos avant / après : largeur et hauteur écrites sur les images.
+- Reste à l'atelier : DMARC en « quarantine » et DNSSEC (nom de domaine), au moins deux réseaux
+  sociaux de plus (Facebook, YouTube…), la décision sur les 64 pages de communes cachées.
+
 ## 15 décembre 2026 — Nouvel An programmé, IndexNow laissé à Cloudflare
 
 - **Nouvel An 2027 confirmé par l'atelier** : le look `nouvel-an` (noir et or, feux d'artifice à l'arrivée, confettis, guirlande de couleur) prend le relais de Noël le **1er janvier à minuit** et dure jusqu'au **10 janvier** inclus (`content/themes.js`), avec le bandeau « Bonne année 2027 » sans code, bouton « Prendre rendez-vous » (`content/promos.js`, `bannerSeeds`, `nouvel-an-2027`). Aperçu à toute date : `?apercu-theme=nouvel-an&feux=1` et `?apercu-bandeau=nouvel-an-2027`.

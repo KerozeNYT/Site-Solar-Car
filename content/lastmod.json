@@ -1,27 +1,31 @@
 {
  "/": {
-  "hash": "531da064fd8a234e",
-  "date": "2026-12-15"
+  "hash": "c6da6a9a91d0451c",
+  "date": "2026-12-16"
  },
  "/404.html": {
   "hash": "faae89d5f8097654",
   "date": "2026-10-13"
  },
+ "/actualites/": {
+  "hash": "dabbc605b4c6bdd8",
+  "date": "2026-12-16"
+ },
  "/atelier-vouvray/": {
-  "hash": "541aedccf11b46d8",
-  "date": "2026-12-08"
+  "hash": "9b1af59c0d94b220",
+  "date": "2026-12-16"
  },
  "/carte-cadeau/": {
-  "hash": "8550d721edee810e",
-  "date": "2026-12-15"
+  "hash": "bc74ad618d5dae32",
+  "date": "2026-12-16"
  },
  "/carte-cadeau/merci/": {
-  "hash": "72cbc7a9775eb38b",
-  "date": "2026-12-15"
+  "hash": "d43e040adca5bb78",
+  "date": "2026-12-16"
  },
  "/carte-cadeau/voir/": {
-  "hash": "58d3fa377a45fbdf",
-  "date": "2026-12-15"
+  "hash": "98ea81b4941514ff",
+  "date": "2026-12-16"
  },
  "/ciel-etoile/": {
   "hash": "f69ea52467c2f0b7",
@@ -32,8 +36,8 @@
   "date": "2026-11-23"
  },
  "/contact/": {
-  "hash": "971fb6600792743f",
-  "date": "2026-12-13"
+  "hash": "4870fc75d40cd1d5",
+  "date": "2026-12-16"
  },
  "/contact/merci/": {
   "hash": "2f49fcb7239e0a4a",
@@ -52,8 +56,8 @@
   "date": "2026-11-10"
  },
  "/design/visite-3d/": {
-  "hash": "2a68acd89ea2c9ce",
-  "date": "2026-12-14"
+  "hash": "d2b0ef705428f119",
+  "date": "2026-12-16"
  },
  "/design/vitres-teintees-chapitres/": {
   "hash": "823d487aea719594",
@@ -108,8 +112,8 @@
   "date": "2026-12-14"
  },
  "/guides/phares-jaunis-renovation/": {
-  "hash": "1a2e479bea0b29a7",
-  "date": "2026-12-14"
+  "hash": "0f0a128340f96475",
+  "date": "2026-12-16"
  },
  "/guides/polissage-ceramique-cire/": {
   "hash": "201e005702f5dd2d",
@@ -132,16 +136,16 @@
   "date": "2026-12-14"
  },
  "/mentions-legales/": {
-  "hash": "2cd41d9d8d3a948c",
-  "date": "2026-12-06"
+  "hash": "65bbce853d96be64",
+  "date": "2026-12-16"
  },
  "/pare-brise-irise/": {
   "hash": "258c0042c2738679",
   "date": "2026-12-14"
  },
  "/premium/": {
-  "hash": "cde5e10e9c0f0d00",
-  "date": "2026-12-15"
+  "hash": "2af7bb6c00db7386",
+  "date": "2026-12-16"
  },
  "/premium/bienvenue/": {
   "hash": "52a787a1b2f5197c",
@@ -152,8 +156,8 @@
   "date": "2026-11-19"
  },
  "/realisations/": {
-  "hash": "722004b43ad39a31",
-  "date": "2026-12-14"
+  "hash": "e09f2efbbd4646e6",
+  "date": "2026-12-16"
  },
  "/realisations/audi-a6-allroad-covering/": {
   "hash": "16b1d8560f20739d",
@@ -228,8 +232,8 @@
   "date": "2026-12-14"
  },
  "/realisations/volvo-xc90-renovation-phares/": {
-  "hash": "015fa3d025ee2198",
-  "date": "2026-12-02"
+  "hash": "a9b8dc3b24253345",
+  "date": "2026-12-16"
  },
  "/renovation-phares/": {
   "hash": "f216270a708df255",
@@ -332,8 +336,8 @@
   "date": "2026-12-14"
  },
  "/vitres-teintees-civray-de-touraine/": {
-  "hash": "1dcb651df9132e0a",
-  "date": "2026-12-14"
+  "hash": "b8df34f35e6174ec",
+  "date": "2026-12-16"
  },
  "/vitres-teintees-cormery/": {
   "hash": "49009f445b706add",
@@ -352,8 +356,8 @@
   "date": "2026-12-14"
  },
  "/vitres-teintees-joue-les-tours/": {
-  "hash": "1a9ff0944134ff74",
-  "date": "2026-12-14"
+  "hash": "42b46b2dc758be89",
+  "date": "2026-12-16"
  },
  "/vitres-teintees-la-croix-en-touraine/": {
   "hash": "65811ae8008583ab",
@@ -364,8 +368,8 @@
   "date": "2026-12-14"
  },
  "/vitres-teintees-la-membrolle-sur-choisille/": {
-  "hash": "33bd85bf995ccfa1",
-  "date": "2026-12-14"
+  "hash": "06b45e1c4b839124",
+  "date": "2026-12-16"
  },
  "/vitres-teintees-la-riche/": {
   "hash": "de9d51480c804d12",
@@ -392,8 +396,8 @@
   "date": "2026-12-14"
  },
  "/vitres-teintees-loches/": {
-  "hash": "c7eea419a7f4bd06",
-  "date": "2026-12-14"
+  "hash": "0167361b6b329657",
+  "date": "2026-12-16"
  },
  "/vitres-teintees-luynes/": {
   "hash": "9b554b0582d3d14d",
@@ -472,8 +476,8 @@
   "date": "2026-12-14"
  },
  "/vitres-teintees-rochecorbon/": {
-  "hash": "f358b89d7531c9c1",
-  "date": "2026-12-14"
+  "hash": "1c6f86ae5b589024",
+  "date": "2026-12-16"
  },
  "/vitres-teintees-romorantin-lanthenay/": {
   "hash": "be663431c64dce34",
@@ -512,8 +516,8 @@
   "date": "2026-12-14"
  },
  "/vitres-teintees-sainte-maure-de-touraine/": {
-  "hash": "e2364bc37dad8aea",
-  "date": "2026-12-14"
+  "hash": "cee22f87e44d0da8",
+  "date": "2026-12-16"
  },
  "/vitres-teintees-saumur/": {
   "hash": "290ea7ae3a10e7e4",

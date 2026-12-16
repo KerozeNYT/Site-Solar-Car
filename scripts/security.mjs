@@ -53,10 +53,14 @@ export function policy(business, hashes) {
   // visit statistics (docs/STATISTIQUES.md): the booking server, and Cloudflare Web Analytics on
   // the production build when its token is set
   const stats = origin(process.env.BOOKING_API ? `${process.env.BOOKING_API}/api/stats` : business.stats?.endpoint);
-  const beacon = !process.env.PREVIEW && !!business.stats?.cloudflareToken;
+  // (or allowed without ours: content/site.js `cloudflareAllow`, the copy Cloudflare's network may add)
+  const beacon = !process.env.PREVIEW && (!!business.stats?.cloudflareToken || business.stats?.cloudflareAllow === true);
   // advertising tags (content/site.js `ads`), loaded after the visitor's consent
   const meta = !!business.ads?.metaPixelId;
   const gads = !!business.ads?.googleAdsId;
+  const osm = business.liveMap !== false && !!business.geo;
+  // frames: the ads' tags, and the interactive map of /atelier-vouvray/ (OpenStreetMap's embed, 16 December 2026)
+  const frames = [...(gads ? ['https://td.doubleclick.net', 'https://www.googletagmanager.com'] : []), osm && 'https://www.openstreetmap.org'].filter(Boolean);
   const G = gads ? ['https://www.googletagmanager.com', 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net', 'https://www.google.com'] : [];
   const d = {
     'default-src': ["'self'"],
@@ -71,7 +75,7 @@ export function policy(business, hashes) {
     'connect-src': ["'self'", 'blob:', form, booking, stats, google && 'https://maps.googleapis.com', google && 'https://places.googleapis.com', insta, beacon && 'https://cloudflareinsights.com', meta && 'https://www.facebook.com', meta && 'https://connect.facebook.net', ...G, gads && 'https://pagead2.googlesyndication.com'],
     'media-src': ["'self'", 'blob:'],
     'worker-src': ["'self'", 'blob:'],
-    'frame-src': gads ? ['https://td.doubleclick.net', 'https://www.googletagmanager.com'] : ["'none'"],
+    'frame-src': frames.length ? frames : ["'none'"],
     'manifest-src': ["'self'"],
     // the quote form posted without JavaScript goes to the booking server (/api/demande)
     'form-action': ["'self'", form, booking],

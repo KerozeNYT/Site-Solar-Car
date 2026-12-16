@@ -77,8 +77,10 @@ export async function showRating(links) {
   if (!place.rating || !count) return;
   const score = place.rating.toFixed(1).replace('.', ',');
   for (const a of links) {
-    a.innerHTML = `<strong>${score}</strong>${stars(place.rating)}<span>${count} avis Google</span>`;
-    a.setAttribute('aria-label', `Note Google : ${score} sur 5, ${count} avis`);
+    // the stars are drawn only (aria-hidden): the name read aloud starts with the words shown,
+    // « 5,0 305 avis Google », then says what the figure is (WCAG 2.5.3, label in name)
+    a.innerHTML = `<strong>${score}</strong>${stars(place.rating).replace('role="img"', 'aria-hidden="true"')}<span>${count} avis Google</span>`;
+    a.setAttribute('aria-label', `${score} ${count} avis Google, note de ${score} sur 5`);
     a.classList.add('is-live');
   }
 }

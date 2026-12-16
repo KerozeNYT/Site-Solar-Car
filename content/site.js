@@ -32,6 +32,10 @@ export const business = {
   legalForm: 'Entrepreneur individuel (EI) — micro-entreprise',
   owner: 'Nicolas MALAGA',
   phone: '06 12 04 57 00',
+  // WhatsApp (16 December 2026): the same mobile number, international form without « + » or spaces
+  // (wa.me link: the conversation opens in WhatsApp, the first message written); null: no link
+  whatsapp: '33612045700',
+  whatsappText: 'Bonjour, je souhaite un renseignement pour mon véhicule.',
   email: 'contact@solarcar37.fr',
   emailAlt: null, // a second address to display (none: only contact@ is public)
   address: {
@@ -122,16 +126,19 @@ export const business = {
   // Visit statistics (docs/STATISTIQUES.md), without cookie: each page sends its view and the
   // visitor's actions to the booking server (`endpoint`), read on its /stats page.
   // `cloudflareToken`: Cloudflare Web Analytics (cookieless; real page speed, countries), added to
-  // the production build only, and allowed by the Content-Security-Policy; the site token of
-  // www.solarcar37.fr (the one Cloudflare's automatic setup puts in its own script).
-  // Keep it while Cloudflare's network knows this token: without our script in the page,
-  // Cloudflare injects its own (seen on 10 December 2026) and the Content-Security-Policy, which
-  // no longer allows it, blocks it with an error in the browser's console. As of that day the
-  // token records nothing (no measure for www.solarcar37.fr since 17 November): the repair is in
-  // the Cloudflare dashboard, docs/STATISTIQUES.md.
+  // the production build only, and allowed by the Content-Security-Policy, when set. Off since 16
+  // December 2026: the token in place since 17 November (4a0b5421…) belongs to no Web Analytics
+  // site of the account (only kerozia.fr and solarhome37.fr), records nothing, and each visit
+  // ended on two errors in the browser's console (the measure refused by Cloudflare: CORS), seen
+  // by the Kerozia audit. To put it back: add www.solarcar37.fr in Cloudflare → Web Analytics, then
+  // its token here (docs/STATISTIQUES.md). The site's own counter (`endpoint`) is untouched.
   stats: {
     endpoint: 'https://solarcar37-reservation.contact-solarcar37.workers.dev/api/stats',
-    cloudflareToken: '4a0b5421049446689e639957a1658ebd',
+    cloudflareToken: null,
+    // Cloudflare's network added its own copy of that script to pages without ours (seen on 10
+    // December): the Content-Security-Policy keeps allowing Cloudflare's script, so that such a
+    // copy is never blocked (a blocked script is a console error too). false: not allowed.
+    cloudflareAllow: true,
   },
   // Advertising measurement (docs/PUBLICITE.md): Meta pixel and Google Ads tag, loaded only after
   // the visitor accepts the cookie banner. Everything stays off (no banner, no script) while both
@@ -159,6 +166,7 @@ export const nav = [
       { label: 'L’atelier à Vouvray', short: 'Où nous trouver, les horaires, le plan d’accès', href: '/atelier-vouvray/' },
       { label: 'Réalisations', short: 'Nos derniers chantiers, en photos', href: '/realisations/' },
       { label: 'Guides pratiques', short: 'La loi, les teintes, les prix : tout comprendre avant de choisir', href: '/guides/' },
+      { label: 'Actualités', short: 'Nouveautés, fermetures et lettre d’information', href: '/actualites/' },
       { label: 'Carte cadeau', short: 'De 20 à 1 000 €, à offrir pour toutes les prestations', href: '/carte-cadeau/' },
       { label: 'SOLAR CAR Premium+', short: '−10 % toute l’année, rentable dès la première voiture', href: '/premium/' },
       { label: 'Zones d’intervention', short: 'Tours, Amboise, Blois… le trajet depuis chez vous', href: '/zones-intervention/' },
@@ -170,7 +178,9 @@ export const nav = [
 /** Home page. The tour chapters are matched to content/flight.js by id. */
 export const home = {
   seo: {
-    title: 'Vitres teintées & esthétique automobile, Vouvray | SOLAR CAR 37',
+    // « film solaire automobile » (the trade's own words, 16 December 2026, Kerozia audit) in the
+    // title and the H1; « esthétique automobile » stays in the H1 and the description. 65 characters.
+    title: 'Vitres teintées & film solaire automobile, Vouvray | SOLAR CAR 37',
     description:
       `Esthétique automobile à Vouvray, près de Tours : vitres teintées dès ${P.tintFrom}, feux fumés, phares ${P.headlights} la paire, detailing, covering, ciel étoilé. RDV en ligne.`,
   },
@@ -188,11 +198,11 @@ export const home = {
     chapters: {
       hero: {
         kicker: 'Atelier à Vouvray — Tours (37)',
-        // the H1 reads « SOLAR CAR 37 — Vitres teintées & esthétique automobile près de Tours »:
-        // the words people search for, under the name (the page title says the same); detailing,
-        // covering and the rest are named in the text just below
+        // the H1 reads « SOLAR CAR 37 — Vitres teintées, film solaire & esthétique automobile près
+        // de Tours »: the words people search for, under the name (the page title says the same);
+        // detailing, covering and the rest are named in the text just below
         brand: 'SOLAR CAR 37',
-        title: 'Vitres teintées & esthétique automobile près de Tours',
+        title: 'Vitres teintées, film solaire & esthétique automobile près de Tours',
         text: 'Vitres teintées, feux fumés, detailing, covering et déchromage, ciel étoilé, rénovation de phares : un atelier dédié à Vouvray, près de Tours.',
         ctas: [
           // online booking (window tint, tinted lights): /reservation/, content/booking.js
@@ -208,7 +218,7 @@ export const home = {
       tint: {
         kicker: '01 — Vitres teintées',
         title: 'Des films solaires *posés dans les règles*',
-        text: 'Intimité, confort thermique et protection UV, de 70 % à 5 % de lumière transmise. À l’avant, la loi impose au moins 70 % de lumière, vitre et film compris : nous faisons le point avec vous, zone par zone.',
+        text: 'Plus d’intimité, moins de chaleur et d’UV : de 70 % à 5 % de lumière. À l’avant, la loi veut au moins 70 % de lumière, vitre et film compris. Nous faisons le point avec vous, zone par zone.',
         readout: 'vlt',
         link: { label: 'Découvrir les vitres teintées', href: '/vitres-teintees/' },
         side: 'left',
@@ -216,7 +226,7 @@ export const home = {
       tail: {
         kicker: '02 — Feux arrière teintés',
         title: 'Un regard plus sombre, des feux *toujours lisibles*',
-        text: 'Film fumé découpé sur mesure, du voile léger au noir profond. Nous vous conseillons l’intensité adaptée et le cadre réglementaire avant toute pose.',
+        text: 'Film fumé coupé sur mesure, du voile léger au noir profond. Avant la pose, nous vous disons quelle teinte choisir et ce que dit la loi.',
         link: { label: 'Découvrir les feux teintés', href: '/feux-arriere-teintes/' },
         linkHint: 'Tarifs · réalisations · questions fréquentes',
         side: 'right',
@@ -224,14 +234,14 @@ export const home = {
       detailing: {
         kicker: '03 — Detailing carrosserie',
         title: 'Le brillant d’origine, *panneau par panneau*',
-        text: 'Décontamination, polissage et correction des micro-rayures, puis protection : la ligne qui avance sépare la peinture terne de la peinture corrigée.',
+        text: 'On lave, on décontamine, on polit les micro-rayures, puis on protège. La ligne qui avance sépare la peinture terne de la peinture corrigée.',
         link: { label: 'Découvrir le detailing', href: '/detailing-carrosserie/' },
         side: 'left',
       },
       covering: {
         kicker: '04 — Covering & déchromage',
         title: 'Une nouvelle couleur, *sans toucher à la peinture*',
-        text: 'Covering complet ou partiel, finitions brillantes, satinées, mates ou effet carbone, chromes passés au noir : changez de style sans repeindre, et revenez à la teinte d’origine quand vous le souhaitez.',
+        text: 'Covering complet ou partiel : brillant, satiné, mat ou effet carbone, et chromes passés au noir. Changez de style sans repeindre. Et revenez à la teinte d’origine quand vous le voulez.',
         link: { label: 'Découvrir le covering', href: '/covering-dechromage/' },
         linkHint: 'Offres · nuanciers à l’atelier · devis',
         side: 'left',
@@ -239,14 +249,14 @@ export const home = {
       stars: {
         kicker: '05 — Ciel étoilé',
         title: 'Une nuit étoilée *au-dessus de vos têtes*',
-        text: 'Des centaines de points de fibre optique intégrés au pavillon, une lumière douce et réglable : l’habitacle devient une nuit d’été.',
+        text: 'Des centaines de points de fibre optique dans le pavillon. Une lumière douce, que vous réglez. L’habitacle devient une nuit d’été.',
         link: { label: 'Découvrir le ciel étoilé', href: '/ciel-etoile/' },
         side: 'left',
       },
       headlights: {
         kicker: '06 — Rénovation de phares',
         title: 'Des optiques claires *comme au premier jour*',
-        text: 'Ponçage, polissage et protection anti-UV : les phares jaunis retrouvent leur transparence et votre éclairage son efficacité.',
+        text: 'Ponçage, polissage, puis protection anti-UV. Les phares jaunis redeviennent clairs, et vous voyez mieux la nuit.',
         readout: 'beforeAfter',
         link: { label: 'Découvrir la rénovation de phares', href: '/renovation-phares/' },
         linkHint: 'Tarifs · déroulé · questions fréquentes',
@@ -267,15 +277,15 @@ export const home = {
   },
   intro: {
     title: 'Un atelier, six savoir-faire',
-    text: 'SOLAR CAR 37 réunit sous un même toit la pose de films solaires, la teinte des feux, le detailing de carrosserie, le covering et le déchromage, l’installation de ciels étoilés et la rénovation d’optiques. Chaque véhicule est traité au cas par cas, avec un devis clair avant toute intervention.',
+    text: 'SOLAR CAR 37 fait tout sous un même toit : films solaires, feux teintés, detailing, covering et déchromage, ciels étoilés et phares. Chaque voiture est traitée au cas par cas. Vous avez un devis clair avant tout travail.',
   },
   process: {
     title: 'Comment se déroule *une prestation*',
     steps: [
-      { title: 'Votre demande', text: 'Formulaire, téléphone ou message : décrivez le véhicule et la prestation souhaitée.' },
-      { title: 'Devis détaillé', text: 'Nous vous conseillons (teinte, finition, réglementation) et chiffrons précisément.' },
-      { title: 'Intervention à l’atelier', text: 'Le véhicule est pris en charge dans un espace propre et éclairé, dédié à ces travaux.' },
-      { title: 'Restitution', text: 'Contrôle final avec vous et conseils d’entretien pour faire durer le résultat.' },
+      { title: 'Votre demande', text: 'Par le site, par téléphone ou par message : dites-nous quelle voiture, et ce que vous voulez faire.' },
+      { title: 'Devis détaillé', text: 'Nous vous aidons à choisir la teinte et la finition. Nous vous rappelons la loi, puis nous donnons un prix précis.' },
+      { title: 'Intervention à l’atelier', text: 'Votre voiture est prise en charge dans un local propre et bien éclairé, fait pour ces travaux.' },
+      { title: 'Restitution', text: 'Nous vérifions tout avec vous. Puis nous vous donnons nos conseils pour que le résultat dure.' },
     ],
   },
   law: {
@@ -287,12 +297,12 @@ export const home = {
       `En cas d’infraction : amende forfaitaire de ${G.fine} €, retrait de ${G.points} points et immobilisation possible du véhicule.`,
       'Dérogations limitées : véhicules blindés homologués et transport d’une personne atteinte d’une affection listée par l’arrêté du 18 octobre 2016.',
     ],
-    note: 'Toutes les teintes sont disponibles pour l’arrière. Pour l’avant, l’accord du client ne remplace pas la règle des 70 % : nous vous conseillons une configuration adaptée à la route.',
+    note: 'Toutes les teintes sont possibles à l’arrière. Pour l’avant, même avec votre accord, la règle des 70 % s’applique. Nous vous aidons à choisir une teinte faite pour la route.',
   },
   faq: [
     {
       q: 'Peut-on teinter les vitres avant de sa voiture ?',
-      a: `Depuis 2017, le pare-brise et les vitres avant doivent laisser passer au moins ${G.frontMin} % de la lumière, film compris : un film annoncé à 70 % fait en général passer l’ensemble sous ce seuil. Les vitres arrière et la lunette peuvent être teintées librement. L’accord du client ne remplace pas la règle : nous vous conseillons une configuration adaptée à la route.`,
+      a: `Depuis 2017, le pare-brise et les vitres avant doivent laisser passer au moins ${G.frontMin} % de la lumière, film compris. Or un film vendu à 70 % fait en général passer l’ensemble sous ce seuil. À l’arrière, vitres et lunette se teintent librement. Même avec votre accord, la règle reste la règle : nous vous aidons à choisir une teinte faite pour la route.`,
     },
     {
       q: 'Combien de temps dure la pose de vitres teintées ?',
@@ -300,19 +310,19 @@ export const home = {
     },
     {
       q: 'Les feux arrière teintés sont-ils autorisés ?',
-      a: 'Les feux sont homologués : un film modifie la lumière qu’ils émettent et peut les rendre non conformes pour circuler sur la voie publique, surtout à l’avant. Nous vous expliquons le cadre avant la pose et vous conseillons une intensité adaptée à votre usage.',
+      a: 'Les feux sont homologués. Un film change la lumière qu’ils émettent : ils peuvent ne plus être conformes sur la route, surtout à l’avant. Avant la pose, nous vous disons ce que dit la loi et quelle teinte choisir.',
     },
     {
       q: 'Qu’est-ce qu’une correction de peinture ?',
-      a: 'C’est un polissage en une ou plusieurs étapes qui retire une fine couche de vernis pour effacer micro-rayures, hologrammes et ternissement. La peinture retrouve sa profondeur, puis on la protège.',
+      a: 'C’est un polissage, en une ou plusieurs étapes. Il retire une fine couche de vernis et efface les micro-rayures, les hologrammes et le voile terne. La peinture retrouve son éclat, puis on la protège.',
     },
     {
       q: 'Comment est installé un ciel étoilé ?',
-      a: 'Le ciel de toit est déposé, des fibres optiques y sont insérées une à une puis reliées à un boîtier lumineux. L’intensité, voire la couleur et les effets, se règlent selon le kit choisi.',
+      a: 'On dépose le ciel de toit. On y passe les fibres optiques une à une, puis on les relie à un boîtier de lumière. Selon le kit, vous réglez la force de la lumière, et parfois la couleur et les effets.',
     },
     {
       q: 'Pourquoi rénover des phares jaunis ?',
-      a: 'Un phare opacifié diffuse moins de lumière : vous voyez moins bien et vous êtes moins bien vu. La rénovation retire la couche oxydée et protège l’optique contre les UV ; elle coûte bien moins qu’un remplacement.',
+      a: 'Un phare jauni éclaire moins : vous voyez moins bien, et on vous voit moins bien. La rénovation retire la couche abîmée et protège le phare des UV. Elle coûte bien moins cher qu’un phare neuf.',
     },
   ],
   servicesTitle: 'Six savoir-faire, *un seul atelier*',
@@ -344,7 +354,7 @@ export const services = [
     cardPhoto: { id: 'porsche-panamera-vitres-teintees', focus: '50% 62%' },
     still: 'tint',
     name: 'Vitres teintées',
-    short: 'Films solaires posés sur mesure : intimité, confort thermique et protection UV, avec un conseil clair sur la réglementation.',
+    short: 'Films solaires posés sur mesure : plus d’intimité, moins de chaleur et d’UV. Avec un conseil clair sur la loi.',
     seo: {
       // « vitres teintées Tours »: this page alone since 14 December 2026. The Tours page
       // (/vitres-teintees-tours/) is merged into it (301, content/redirects.js): Search Console
@@ -459,7 +469,7 @@ export const services = [
     cardPhoto: { id: 'bmw-m2-detailing-lustrage', focus: '50% 66%' },
     still: 'detailing',
     name: 'Detailing carrosserie',
-    short: 'Décontamination, polissage, correction de peinture et protection : le brillant d’origine.',
+    short: 'Lavage, polissage, correction et protection : le brillant d’origine.',
     seo: {
       // « detailing Tours »: this page alone since 14 December 2026 (/detailing-tours/ merged into it)
       title: 'Detailing Tours : polissage et céramique à Vouvray | SOLAR CAR 37',
@@ -509,7 +519,8 @@ export const services = [
     short: 'Covering complet ou partiel : 3M™, Avery Dennison, TeckWrap, Oracal…, choix sur nuancier à l’atelier.',
     seo: {
       // « covering Tours »: this page alone since 14 December 2026 (/covering-tours/ merged into it)
-      title: 'Covering voiture Tours, toit noir · atelier à Vouvray | SOLAR CAR 37',
+      // (65 characters at most: Google cuts longer titles)
+      title: 'Covering voiture Tours, toit noir, à Vouvray | SOLAR CAR 37',
       description:
         'Covering voiture près de Tours : couleur complète ou partielle, brillant, satiné, mat ou carbone. Films 3M™, Avery Dennison, TeckWrap, Oracal à l’atelier.',
     },

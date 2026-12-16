@@ -9149,3 +9149,94 @@ html[data-saison='nouvel-an'] .saison-fx {
 .rating-line .stars {
   font-size: 0.95rem;
 }
+
+/* ---------------------------------------------------------------- news (/actualites/, 16 December 2026) */
+.news-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+.news-item {
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.news-item h2 {
+  margin: 4px 0 10px;
+  font-size: clamp(1.2rem, 1rem + 1vw, 1.5rem);
+}
+.news-item p {
+  margin: 0 0 10px;
+  color: var(--text-2);
+}
+.news-item p:last-child {
+  margin-bottom: 0;
+}
+.news-item__date {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent) !important;
+}
+.news-item__more {
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: none;
+}
+.news-item__more:hover,
+.news-item__more:focus-visible {
+  text-decoration: underline;
+}
+.news-guides {
+  margin: 0 0 18px;
+  padding-left: 1.1em;
+}
+.news-guides li {
+  margin: 0 0 8px;
+}
+.news-guides span {
+  color: var(--text-3);
+  font-size: 0.86rem;
+}
+/* the sign-up of the lettre d'information */
+.newsletter__form {
+  margin-top: 14px;
+}
+.newsletter__row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.newsletter__row input {
+  flex: 1 1 240px;
+  width: auto !important;
+}
+.newsletter__row .btn {
+  flex: 0 0 auto;
+}
+/* the interactive map of /atelier-vouvray/ */
+.live-map__frame {
+  position: relative;
+  aspect-ratio: 16 / 7;
+  min-height: 320px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.live-map__frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.live-map__links {
+  margin: 10px 0 0;
+  font-size: 0.86rem;
+  color: var(--text-3);
+}

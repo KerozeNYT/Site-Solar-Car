@@ -595,6 +595,13 @@ export class Atelier {
     // a client the workshop took off a campaign (« Retirer »): left out of every campaign after it
     // too, until put back (30 November 2026); its day, else 0
     if (!ccols.has('camp_off')) x('ALTER TABLE clients ADD COLUMN camp_off INTEGER NOT NULL DEFAULT 0');
+    // the « lettre d'information » of the site (16 December 2026): the day the person confirmed their
+    // subscription (the link of the confirmation e-mail), else 0. With it, someone who is not (yet) a
+    // client receives the campaigns too: they asked for them (CNIL: consent, given twice)
+    if (!ccols.has('news_optin')) x('ALTER TABLE clients ADD COLUMN news_optin INTEGER NOT NULL DEFAULT 0');
+    // the sign-ups waiting for their confirmation (the address, the key of its link, when asked, how
+    // many e-mails sent): nothing goes in the client file before the link is followed; gone after 7 days
+    x('CREATE TABLE IF NOT EXISTS lettre_wait (email TEXT PRIMARY KEY, token TEXT NOT NULL, created INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, sends INTEGER NOT NULL DEFAULT 0)');
     // Noël 2026: 90 e-mails a day instead of 60 (asked on 30 November 2026), once
     if (!this.one("SELECT value FROM settings WHERE key = 'fix:noel-90'")) {
       this.run("UPDATE campaigns SET per_day = 90 WHERE seed = 'noel-2026' AND per_day = 60");
@@ -834,7 +841,8 @@ export class Atelier {
   /**
    * Who a campaign goes to: the clients (CONFIRMED) with a valid e-mail who did not stop the offers,
    * each address once, the professionals only when asked; never a prospect (CNIL: an offer by
-   * e-mail to someone who is not a client needs their consent). `rows`: each of them, the ones the
+   * e-mail to someone who is not a client needs their consent), unless subscribed to the lettre
+   * d'information (news_optin: their consent, confirmed by the link of an e-mail). `rows`: each of them, the ones the
    * workshop took off marked `excluded`; and how many were left aside, and why.
    */
   campaignAudience(c) {
@@ -842,9 +850,10 @@ export class Atelier {
     const n = { prospects: 0, off: 0, pros: 0, doubles: 0, invalid: 0, excluded: 0, aside: 0 };
     const seen = new Set();
     const rows = [];
-    for (const r of this.all(`SELECT c.id, c.first, c.last, lower(trim(c.email)) AS email, c.ctype, c.company, c.news_off, c.camp_off, ${CONFIRMED} AS confirmed FROM clients c WHERE trim(c.email) <> '' ORDER BY c.last_seen DESC`)) {
+    for (const r of this.all(`SELECT c.id, c.first, c.last, lower(trim(c.email)) AS email, c.ctype, c.company, c.news_off, c.camp_off, c.news_optin, ${CONFIRMED} AS confirmed FROM clients c WHERE trim(c.email) <> '' ORDER BY c.last_seen DESC`)) {
       if (!EMAIL_OK.test(r.email)) n.invalid++;
-      else if (r.confirmed == null) n.prospects++;
+      // (a prospect subscribed to the lettre d'information asked for the offers: in)
+      else if (r.confirmed == null && !r.news_optin) n.prospects++;
       else if (r.news_off) n.off++;
       // (taken off an earlier campaign by the workshop: shown, to put back if wanted)
       else if (r.camp_off && !off.has(r.id)) n.aside++;
@@ -2221,6 +2230,39 @@ export class Atelier {
         if (!b.off) for (const c of this.all('SELECT id, excluded FROM campaigns WHERE excluded LIKE ?', `%${id}%`)) this.run('UPDATE campaigns SET excluded = ? WHERE id = ?', JSON.stringify(jsonList(c.excluded).map(Number).filter((x) => x !== id)), c.id);
         return { ok: true };
       }
+      // ------------------------------------------------ the lettre d'information (16 December 2026)
+      // a sign-up from the site: { email, now } → { send: token } when a confirmation e-mail is to go,
+      // { already } when the address already receives the offers, { wait } when one went a moment
+      // ago (one e-mail per address per 10 minutes, 3 at most), { full } past 40 sign-ups a day
+      case 'lettre/ask': {
+        const email = clip(b.email, 120).trim().toLowerCase();
+        if (!EMAIL_OK.test(email)) return { error: 'Adresse e-mail non valable.' };
+        this.run('DELETE FROM lettre_wait WHERE created < ?', now - 7 * DAY);
+        const k = this.one('SELECT news_optin, news_off FROM clients WHERE lower(trim(email)) = ? ORDER BY news_optin DESC LIMIT 1', email);
+        if (k?.news_optin && !k.news_off) return { already: true };
+        const w = this.one('SELECT * FROM lettre_wait WHERE email = ?', email);
+        if (w && (now - w.sent < 10 * 60 * 1000 || w.sends >= 3)) return { wait: true };
+        if (this.one('SELECT COUNT(*) AS n FROM lettre_wait WHERE sent >= ?', now - DAY).n >= 40) return { full: true };
+        const token = w?.token || hex(16);
+        this.run('INSERT INTO lettre_wait (email, token, created, sent, sends) VALUES (?, ?, ?, ?, 1) ON CONFLICT(email) DO UPDATE SET sent = excluded.sent, sends = sends + 1', email, token, now, now);
+        return { send: token, email };
+      }
+      // the link of the confirmation e-mail followed (its button): the address in the client file
+      // (a new card « lettre d'information », or the client's own), the offers on. { ok, id, token }
+      case 'lettre/confirm': {
+        const email = clip(b.email, 120).trim().toLowerCase();
+        const w = email ? this.one('SELECT * FROM lettre_wait WHERE email = ?', email) : null;
+        const known = this.one('SELECT id, mail_token, news_optin, news_off FROM clients WHERE lower(trim(email)) = ? ORDER BY id LIMIT 1', email);
+        // (the link followed twice: still fine)
+        if (!w && known?.news_optin && !known.news_off) return { ok: true, id: known.id, token: known.mail_token, again: true };
+        if (!w || !b.token || String(b.token) !== w.token || w.created < now - 7 * DAY) return { ok: false, error: 'Ce lien n’est pas (ou plus) valable : inscrivez-vous de nouveau depuis le site.' };
+        const id = known?.id || this.upsertClient({ email }, now, 'lettre d’information');
+        const token = known?.mail_token || hex(12);
+        this.run('UPDATE clients SET news_optin = CASE WHEN news_optin > 0 AND news_off = 0 THEN news_optin ELSE ? END, news_off = 0, mail_token = ? WHERE id = ?', now, token, id);
+        this.run('DELETE FROM lettre_wait WHERE email = ?', email);
+        return { ok: true, id, token };
+      }
+
       // the offers stopped (the link of an e-mail: its key; or the workshop) or wanted again
       case 'client/news': {
         const k = this.one('SELECT id, first, mail_token, news_off FROM clients WHERE id = ?', Number(b.id) || 0);

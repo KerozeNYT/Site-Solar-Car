@@ -65,6 +65,8 @@ const ICONS = {
   mail:
     '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 4-8 5-8-5V6l8 5 8-5Z"/></svg>',
 };
+/** the WhatsApp conversation with the workshop (content/site.js `whatsapp`), its first words written */
+export const whatsappHref = (b) => (b.whatsapp ? `https://wa.me/${b.whatsapp}${b.whatsappText ? `?text=${encodeURIComponent(b.whatsappText)}` : ''}` : '');
 const SOCIAL_NAMES = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
 function socialLinks(b, cls = 'social') {
   const items = Object.entries(b.social || {}).filter(([, v]) => v);
@@ -432,6 +434,7 @@ function contactLines(b, { compact = false } = {}) {
   const addr = addressLine(b);
   if (addr) rows.push(`<li><span class="label">Adresse</span> ${esc(addr)}</li>`);
   if (b.phone) rows.push(`<li><span class="label">Téléphone</span> <a href="${telHref(b.phone)}">${esc(b.phone)}</a></li>`);
+  if (b.whatsapp) rows.push(`<li><span class="label">WhatsApp</span> <a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank">Écrire sur WhatsApp</a></li>`);
   if (b.email) rows.push(`<li><span class="label">E-mail</span> <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.emailAlt && !compact ? `<br><a href="mailto:${esc(b.emailAlt)}">${esc(b.emailAlt)}</a>` : ''}</li>`);
   // [data-hours]: src/js/closures.js adds the next exceptional closure there
   if (b.hoursText && !compact) rows.push(`<li data-hours><span class="label">Horaires</span> ${esc(b.hoursText)}</li>`);
@@ -475,7 +478,7 @@ function footer(ctx) {
     </nav>` : ''}
     <nav aria-label="Informations">
       <h2 class="site-footer__title">Informations</h2>
-      <ul><li><a href="/contact/">Contact &amp; devis</a></li><li><a href="/atelier-vouvray/">L’atelier à ${esc(b.address?.city || '')}</a></li><li><a href="/guides/">Guides pratiques</a></li><li><a href="/carte-cadeau/">Carte cadeau</a></li><li><a href="/premium/">${esc(premium.name)}</a></li><li><a href="${esc(links.maps)}" rel="noopener" target="_blank">Nos avis Google</a></li><li><a href="/mentions-legales/">Mentions légales</a></li>${adsOn(b) ? '<li><button type="button" class="site-footer__cookies" data-cookie-prefs>Gérer les cookies</button></li>' : ''}</ul>
+      <ul><li><a href="/contact/">Contact &amp; devis</a></li><li><a href="/atelier-vouvray/">L’atelier à ${esc(b.address?.city || '')}</a></li><li><a href="/guides/">Guides pratiques</a></li><li><a href="/actualites/">Actualités</a></li><li><a href="/carte-cadeau/">Carte cadeau</a></li><li><a href="/premium/">${esc(premium.name)}</a></li><li><a href="${esc(links.maps)}" rel="noopener" target="_blank">Nos avis Google</a></li><li><a href="/mentions-legales/">Mentions légales</a></li>${adsOn(b) ? '<li><button type="button" class="site-footer__cookies" data-cookie-prefs>Gérer les cookies</button></li>' : ''}</ul>
     </nav>
   </div>
   <div class="container site-footer__bottom">
@@ -1730,6 +1733,8 @@ export function legalPage(ctx) {
       <p><strong>Fichier clients :</strong> vos demandes de devis et vos réservations en ligne sont aussi enregistrées dans le fichier clients de l’atelier (hébergé par Cloudflare), réservé à l’atelier, pour le suivi de vos demandes et de vos rendez-vous. Une fiche sans nouveau contact pendant 3 ans est effacée automatiquement.</p>
       <p><strong>Destinataires :</strong> l’atelier uniquement.${ctx.booking?.bookingRules?.api ? ' Le formulaire de devis est transmis au serveur du site (hébergé par Cloudflare), qui envoie votre demande par e-mail à l’atelier et vous en adresse un accusé de réception. Les e-mails du site (accusé de réception d’une demande, confirmation et rappel d’un rendez-vous) passent par le service d’envoi Resend (Resend, Inc.), prestataire établi hors de l’Union européenne, qui ne les utilise pas à d’autres fins.' : b.formEndpoint && /formsubmit\.co/.test(b.formEndpoint) ? ' Le formulaire est acheminé par le service FormSubmit (formsubmit.co), prestataire établi hors de l’Union européenne, qui transmet votre demande par e-mail à l’atelier sans la publier.' : ''}</p>
       ${b.google?.placeId && b.google?.mapsApiKey ? '<p>Les avis Google affichés sur le site sont chargés depuis Google Maps Platform (Google Ireland Ltd) au moment de la visite ; Google reçoit alors l’adresse IP du visiteur.</p>' : ''}
+      ${b.liveMap !== false && b.geo ? '<p>La carte interactive de la page « L’atelier » est chargée depuis OpenStreetMap (OpenStreetMap Foundation, Royaume-Uni) quand elle s’affiche ; ce service reçoit alors l’adresse IP du visiteur.</p>' : ''}
+      ${ctx.booking?.bookingRules?.api ? '<p><strong>Lettre d’information :</strong> si vous vous y inscrivez (page « Actualités »), votre adresse e-mail est enregistrée dans le fichier clients de l’atelier, une fois l’inscription confirmée par le lien de l’e-mail reçu, pour vous envoyer les nouveautés et les offres de l’atelier (base légale : votre consentement, article 6.1.a du RGPD). Chaque lettre comporte un lien pour vous désinscrire en un clic ; sans confirmation, l’adresse est effacée sous 7 jours.</p>' : ''}
       ${b.instagramFeed?.feedUrl ? '<p>Les dernières publications Instagram sont chargées depuis le service de flux qui les met à disposition ; ce service reçoit alors l’adresse IP du visiteur.</p>' : ''}
       <p><strong>Durée de conservation :</strong> ${l.retention ? esc(l.retention) : 'le temps nécessaire pour répondre à votre demande et en assurer le suivi'}.</p>
       <p><strong>Vos droits :</strong> vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation du traitement, vous y opposer ou demander leur portabilité en écrivant${b.email ? ` à ${esc(b.email)}` : ' à l’atelier'}. Si vous estimez que vos droits ne sont pas respectés, vous pouvez adresser une réclamation à la CNIL (<a href="https://www.cnil.fr" rel="noopener">cnil.fr</a>).</p>
@@ -1745,6 +1750,30 @@ export function legalPage(ctx) {
 }
 
 // ------------------------------------------------------------------------- atelier (local page)
+/**
+ * The interactive map of the workshop (16 December 2026): OpenStreetMap's own embed, loaded when
+ * scrolled to (loading="lazy"), beside the drawn access plan. OpenStreetMap receives the visitor's
+ * IP address when it loads (said in the privacy notice); the CSP allows this one frame
+ * (scripts/security.mjs). content/site.js `liveMap: false` takes it away.
+ */
+function liveMap(ctx) {
+  const b = ctx.business;
+  if (b.liveMap === false || !b.geo) return '';
+  const { lat, lng } = b.geo;
+  const f = (n) => n.toFixed(5);
+  const bbox = [lng - 0.011, lat - 0.0055, lng + 0.011, lat + 0.0055].map(f).join(',');
+  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${f(lat)},${f(lng)}`;
+  const big = `https://www.openstreetmap.org/?mlat=${f(lat)}&mlon=${f(lng)}#map=17/${f(lat)}/${f(lng)}`;
+  return `<section class="section section--tight live-map" aria-labelledby="carte-title">
+  <div class="container">
+    <h2 id="carte-title">Carte interactive</h2>
+    <p>Zoomez et déplacez la carte pour situer l’atelier, ${esc(b.address?.street || '')}, dans la zone d’activités de l’Étang Vignon.</p>
+    <div class="live-map__frame"><iframe src="${esc(src)}" title="Carte OpenStreetMap : ${esc(b.name)}, ${esc(b.address?.street || '')} à ${esc(b.address?.city || '')}" width="1200" height="420" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    <p class="live-map__links"><a href="${esc(big)}" rel="noopener" target="_blank">Agrandir la carte</a> · Carte © contributeurs <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a></p>
+  </div>
+</section>`;
+}
+
 export function atelierPage(ctx) {
   const { atelierPage: a, business: b, services } = ctx;
   const body = `
@@ -1757,6 +1786,7 @@ export function atelierPage(ctx) {
     </div>
   </section>
   ${visitBlock(ctx, { title: 'Adresse, horaires et itinéraire', id: 'acces' })}
+  ${liveMap(ctx)}
   <section class="section section--paper">
     <div class="container container--narrow prose">
       <h2>Venir depuis Tours et la Touraine</h2>
@@ -1783,6 +1813,82 @@ export function atelierPage(ctx) {
       image: '/stills/hero-1600.jpg',
       bodyClass: 'page-atelier',
       extra: [ld(localBusiness(ctx)), ld(faqLd(a.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'L’atelier', path: '/atelier-vouvray/' }]))].join('\n'),
+    },
+    body
+  );
+}
+
+// ------------------------------------------------------------------------- news (16 December 2026)
+/**
+ * /actualites/: the news of the workshop (content/news.js), its latest jobs and guides, and the
+ * sign-up form of the lettre d'information (booking/worker.js /api/lettre: double opt-in).
+ */
+export function newsPage(ctx) {
+  const { newsPage: n, news, business: b } = ctx;
+  const today = new Date().toISOString().slice(0, 10);
+  const items = news.filter((x) => !x.until || x.until >= today);
+  const api = ctx.booking?.bookingRules?.api;
+  // (content/realisations.js lists the jobs newest first)
+  const works = (ctx.realisations || []).slice(0, 3);
+  const guides = [...(ctx.guides || [])].filter((g) => g.updated).sort((a, c) => c.updated.localeCompare(a.updated)).slice(0, 4);
+  const body = `
+  <section class="section page-intro">
+    <div class="container container--narrow">
+      <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">Actualités</li></ol></nav>
+      <h1>${esc(n.h1)}</h1>
+      <p class="lead">${esc(n.intro)}</p>
+      ${api ? '<p><a class="btn btn--ghost btn--sm" href="#lettre">Recevoir la lettre d’information</a></p>' : ''}
+    </div>
+  </section>
+  <section class="section section--tight" aria-label="Les nouvelles">
+    <div class="container container--narrow">
+      <ol class="news-list">${items
+        .map(
+          (x) => `<li><article class="news-item reveal-up">
+        <p class="news-item__date"><time datetime="${x.date}">${frDate(x.date)}</time></p>
+        <h2>${esc(x.title)}</h2>
+        <p>${esc(x.text)}</p>
+        ${x.href ? `<p><a class="news-item__more" href="${esc(x.href)}">${esc(x.cta || 'En savoir plus')} <span aria-hidden="true">→</span></a></p>` : ''}
+      </article></li>`
+        )
+        .join('')}</ol>
+    </div>
+  </section>
+  ${works.length ? `<section class="section works-block" aria-labelledby="news-works">
+  <div class="container">
+    <div class="section-head"><h2 id="news-works">Les derniers chantiers</h2></div>
+    <ul class="works">${works.map((r) => realisationCard(ctx, r, { story: false })).join('')}</ul>
+    <p><a class="btn btn--ghost" href="/realisations/">Voir toutes les réalisations</a></p>
+  </div>
+</section>` : ''}
+  ${guides.length ? `<section class="section section--tight" aria-labelledby="news-guides">
+    <div class="container container--narrow">
+      <h2 id="news-guides">Guides mis à jour</h2>
+      <ul class="news-guides">${guides.map((g) => `<li><a href="/guides/${g.slug}/">${esc(g.title)}</a> <span>mis à jour le ${frDate(g.updated)}</span></li>`).join('')}</ul>
+      <p><a class="btn btn--ghost" href="/guides/">Tous les guides</a></p>
+    </div>
+  </section>` : ''}
+  ${api ? `<section class="section section--paper newsletter" id="lettre" aria-labelledby="lettre-title">
+    <div class="container container--narrow">
+      <h2 id="lettre-title">Lettre d’information</h2>
+      <p>Les nouveautés de l’atelier, ses offres et ses dates de fermeture, par e-mail. Quelques lettres par an, pas plus.</p>
+      <form class="form newsletter__form" action="${esc(api)}/api/lettre" method="post">
+        <label for="lettre-email">Votre adresse e-mail</label>
+        <div class="newsletter__row"><input id="lettre-email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="120" placeholder="prenom.nom@exemple.fr"><button class="btn btn--primary" type="submit">M’inscrire</button></div>
+        <div class="visually-hidden" aria-hidden="true"><label for="lettre-piege">Laissez ce champ vide</label><input type="text" id="lettre-piege" name="_gotcha" tabindex="-1" autocomplete="off"></div>
+        <p class="form__hint">Un e-mail vous demande de confirmer votre inscription. Chaque lettre comporte un lien pour vous désinscrire en un clic. Votre adresse ne sert qu’à cela (voir <a href="/mentions-legales/#confidentialite">confidentialité</a>).</p>
+      </form>
+    </div>
+  </section>` : ''}
+  ${ctaBand(ctx)}`;
+  return page(
+    ctx,
+    {
+      title: n.seo.title,
+      description: n.seo.description,
+      path: '/actualites/',
+      bodyClass: 'page-news',
+      extra: ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Actualités', path: '/actualites/' }])),
     },
     body
   );
@@ -1922,12 +2028,45 @@ export function guidePage(ctx, x) {
 }
 
 // ------------------------------------------------------------------------- realisations
+/** width and height of a picture of public/ (WebP, JPEG or PNG), read from its header; null when
+ *  unknown. Written on <img> so that the page does not move while it loads. */
+function imageSize(src) {
+  try {
+    const buf = fs.readFileSync(path.join(ROOT, 'public', src.replace(/^\//, '')));
+    if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+      const kind = buf.toString('ascii', 12, 16);
+      if (kind === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+      if (kind === 'VP8L') {
+        const b = buf.readUInt32LE(21);
+        return [(b & 0x3fff) + 1, ((b >> 14) & 0x3fff) + 1];
+      }
+      if (kind === 'VP8X') return [buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1];
+    }
+    if (buf.readUInt32BE(0) === 0x89504e47) return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+    if (buf[0] === 0xff && buf[1] === 0xd8) {
+      for (let i = 2; i < buf.length - 9; ) {
+        if (buf[i] !== 0xff) return null;
+        const m = buf[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+        i += 2 + buf.readUInt16BE(i + 2);
+      }
+    }
+  } catch {
+    /* not found */
+  }
+  return null;
+}
+const sizeAttrs = (src) => {
+  const wh = imageSize(src);
+  return wh ? ` width="${wh[0]}" height="${wh[1]}"` : '';
+};
+
 /** before / after comparison of two real photos (same angle, same light) */
 function beforeAfter(ba, caption = '') {
   return `<figure class="ba" data-ba>
       <div class="ba__frame" style="--pos:50%">
-        <img class="ba__img" src="${esc(ba.after)}" alt="Après : ${esc(ba.alt || '')}" loading="lazy" decoding="async">
-        <img class="ba__img ba__before" src="${esc(ba.before)}" alt="Avant : ${esc(ba.alt || '')}" loading="lazy" decoding="async">
+        <img class="ba__img" src="${esc(ba.after)}"${sizeAttrs(ba.after)} alt="Après : ${esc(ba.alt || '')}" loading="lazy" decoding="async">
+        <img class="ba__img ba__before" src="${esc(ba.before)}"${sizeAttrs(ba.before)} alt="Avant : ${esc(ba.alt || '')}" loading="lazy" decoding="async">
         <span class="ba__tag ba__tag--before" aria-hidden="true">Avant</span><span class="ba__tag ba__tag--after" aria-hidden="true">Après</span>
         <span class="ba__handle" aria-hidden="true"></span>
         <input class="ba__range" type="range" min="0" max="100" value="50" aria-label="Comparer avant et après${ba.alt ? ` : ${esc(ba.alt)}` : ''}">
@@ -2961,7 +3100,7 @@ export function quoteAcceptPage(ctx) {
       <p>Une question, une remarque ? Répondez simplement à notre e-mail : votre message arrive directement à l’atelier. Ou ${b.phone ? `appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}${b.phone && b.email ? ', ou écrivez à ' : ''}${b.email ? `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}.</p>
     </div>
   </section>`;
-  return page(ctx, { title: 'Votre devis', description: 'Accepter votre devis SOLAR CAR 37.', path: '/devis/', noindex: true }, body);
+  return page(ctx, { title: 'Votre devis | SOLAR CAR 37', description: 'Accepter votre devis SOLAR CAR 37.', path: '/devis/', noindex: true }, body);
 }
 
 export function reservationDonePage(ctx) {
