@@ -276,7 +276,9 @@ td small,.dim{color:var(--dim);font-size:12.5px}td small{display:block}
 .chips b{font-weight:700;color:var(--dim)}.chips i{width:7px;height:7px;border-radius:50%;background:var(--c,var(--dim))}
 
 /* ---------------------------------------------------------------- the quotes */
-.qlist{display:grid;gap:10px}
+.qlist{display:grid;gap:10px}.qacts{align-items:center;margin:-6px 0 16px}.qacts__h{margin:0}.qitem{display:grid;gap:10px}.qitem[hidden]{display:none}
+/* « Rechercher » in the quotes (16 December 2026) */
+.qsearch{position:relative;display:flex;align-items:center;margin:0 0 14px}.qsearch>.ico{position:absolute;left:16px;width:19px;height:19px;color:var(--dim);pointer-events:none}.qsearch input{width:100%;margin:0;padding-left:46px;padding-right:46px;border-radius:999px}.qsearch input::-webkit-search-cancel-button{display:none}.qsearch__x{position:absolute;right:8px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--dim);text-decoration:none;font-size:15px}.qsearch__x:hover{color:var(--text);background:rgba(255,255,255,.06)}.qsearch__n{margin:-6px 0 14px}
 .q{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:2px 16px;align-items:start;padding:16px 18px 16px 20px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.01)),var(--glass);text-decoration:none;color:inherit;overflow:hidden;transition:transform .3s var(--ease),border-color .25s}
 .q::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c,transparent)}
 .q:hover{border-color:rgba(var(--gold-rgb),.45);transform:translateY(-1px)}
@@ -759,6 +761,33 @@ export const JS = String.raw`(function () {
   // of the page, stopped when the page leaves
   var PAGE = [], clocks = [];
   function onPage(fn) { PAGE.push(fn); }
+  // « Rechercher » in the quotes (16 December 2026): the list narrowed as it is typed (accents and
+  // capitals aside); « Entrée » searches all the requests on the server
+  onPage(function () {
+    var form = d.querySelector('[data-qsearch]');
+    if (!form) return;
+    var input = form.querySelector('input[name=q]'), none = d.querySelector('[data-qsearch-none]');
+    var items = d.querySelectorAll('.qitem[data-find]');
+    var fold = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+    var start = input.value;
+    input.addEventListener('input', function () {
+      var v = fold(input.value).trim(), words = v.split(/\s+/).filter(Boolean), digits = v.replace(/\D/g, '').replace(/^0+/, ''), shown = 0;
+      // (the server's search on the page already: typing again narrows it)
+      Array.prototype.forEach.call(items, function (it) {
+        var t = it.getAttribute('data-find');
+        var ok = !words.length || words.every(function (w) { return t.indexOf(w) !== -1; }) || (digits.length >= 4 && t.indexOf(digits) !== -1);
+        it.hidden = !ok;
+        if (ok) shown++;
+      });
+      if (none) none.hidden = !(v && !shown && v !== fold(start));
+    });
+  });
+  // a quote opened: the phone's notification « … regarde son devis » taken away too (15 December 2026)
+  onPage(function () {
+    var m = location.pathname.match(/^\/atelier\/devis\/(\d+)$/);
+    if (!m || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistration('/atelier/').then(function (reg) { return reg && reg.getNotifications ? reg.getNotifications({ tag: 'vu-' + m[1] }) : []; }).then(function (list) { (list || []).forEach(function (n) { n.close(); }); }).catch(function () {});
+  });
   function every(fn, ms) { clocks.push(setInterval(fn, ms)); }
   function setupPage(fresh) {
     clocks.forEach(clearInterval); clocks = [];
@@ -1442,6 +1471,9 @@ export const JS = String.raw`(function () {
     if (redo) redo.onclick = function () { el('note').setAttribute('data-auto', '1'); price(); };
     loadSlots();
     loadDays();
+    // prefilled (from a quote, a client): the total, the summary and the message shown at once
+    var bt0 = d.querySelector('[data-bartotal]');
+    if (bt0 && bt0.textContent === '—' && Array.prototype.some.call(form.querySelectorAll('[name=x_prix], [name=vt_formule], [name=feux]'), function (x) { return x.value; })) price();
   }
   // « Trouver la société »: the public directory read from this browser (the server's shared
   // addresses are rate-limited there); a SIRET fills the card, a name lists the companies; when the

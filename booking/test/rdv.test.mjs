@@ -614,7 +614,7 @@ test('a payment link sent for a quote: « Lien de paiement envoyé », the clien
   assert.ok(page.includes(`href="/atelier/rdv/nouveau?client=${cid}&amp;devis=${q.id}"`));
   const formPage = await (await go(`/atelier/rdv/nouveau?client=${cid}&devis=${q.id}`)).text();
   assert.ok(formPage.includes(`<input type="hidden" name="devis" value="${q.id}">`));
-  assert.match(formPage, /Pour le <a href="\/atelier\/devis\/\d+">devis n°\d+<\/a>/);
+  assert.match(formPage, /<p class="msg msg--link">[^]*?Prérempli d’après le <a href="\/atelier\/devis\/\d+">devis n°\d+<\/a>[^]*?puis envoyez : le devis passera en « Lien de paiement envoyé »/);
   assert.match(formPage, /value="matthieu@example\.com"/);
   // the link sent from « Nouveau RDV »
   const res = await go('/atelier/rdv/nouveau', { method: 'POST', form: form({ devis: String(q.id), prenom: 'Matthieu', nom: 'Deroi', email: 'matthieu@example.com', tel: '06 98 70 00 01', vehicule: 'Tesla Model 3', x_preset: '', date: later, heure: '08:00' }) });
@@ -1373,6 +1373,14 @@ test('« Vu par le client » (29 November 2026): « Voir mon devis en ligne » i
   assert.match(vus, new RegExp(`href="/atelier/devis/${q.id}"[^]*?tag--vu is-on[^>]*>👀 Vu`));
   assert.match(await (await go('/atelier')).text(), /devis vus? sans réponse/);
   assert.match(await (await go(`/atelier/devis/${q.id}`)).text(), /Devis consulté<\/dt><dd>2 fois · dernière fois [^<]* \(iPhone\)/);
+  // opened in the space (15 December 2026): off « Vus, sans réponse »; the client looking again, back
+  assert.doesNotMatch(await (await go('/atelier/devis?statut=vus')).text(), new RegExp(`href="/atelier/devis/${q.id}"`));
+  await new Promise((ok) => setTimeout(ok, 5));
+  await api('', IPHONE);
+  assert.match(await (await go('/atelier/devis?statut=vus')).text(), new RegExp(`href="/atelier/devis/${q.id}"[^]*?tag--vu is-on`));
+  const home = await (await go('/atelier')).text();
+  const pill = home.match(/<a class="pill" href="([^"]+)"[^>]*><i><\/i>(\d+) devis vus? sans réponse/);
+  assert.equal(pill[1], pill[2] === '1' ? `/atelier/devis/${q.id}` : '/atelier/devis?statut=vus');
   // its page: the PDF to download, or to print (inline); a wrong link, nothing
   const pdf = await worker.fetch(new Request(`${SELF}/api/devis/pdf?n=${q.id}&t=${token}`), env);
   assert.equal(pdf.headers.get('content-type'), 'application/pdf');
@@ -3012,7 +3020,9 @@ test('« RDV fixé + acompte » (10 December 2026): the day set in the quote edi
   const ed = await (await go(`/atelier/devis/${q.id}/rediger?mode=rdv`)).text();
   assert.match(ed, /name="apres" value="rdv" checked/);
   assert.match(ed, /class="drdv" data-drdv><div class="row">/);
-  const day1 = addDays(day, 29);
+  // (a weekday with nothing in the agenda yet: the other tests' days move with today's date)
+  let day1 = addDays(day, 29);
+  while ([0, 6].includes(new Date(`${day1}T12:00:00Z`).getUTCDay()) || cal[CAR].some((e) => e.status !== 'cancelled' && String(e.start?.dateTime || '').startsWith(day1))) day1 = addDays(day1, 1);
   const lines = [['l_preset', ''], ['l_label', 'Covering du toit'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '350'], ['vehicule', 'Audi A3'], ['duree', '180'], ['apres', 'rdv'], ['message', 'Bonjour Fabien,\n\nVoici votre devis et votre rendez-vous.']];
   // no day yet: said, nothing made nor sent
   const n0 = mails.length;
@@ -3194,4 +3204,57 @@ test('the certificate of warranty of renovated headlights under a PPF (11 Decemb
   assert.equal(Buffer.from(await (await go(`${paper}/phares.pdf`)).arrayBuffer()).slice(0, 5).toString(), '%PDF-');
   card = await (await go(`/atelier/clients/${cid}`)).text();
   assert.match(card, /sans rendez-vous · pose du 11 déc\. 2026<\/span><\/a><span><span class="tag tag--ok">phares · garantie 10 ans<\/span>/);
+});
+
+test('« Rechercher » in the quotes and « Prendre RDV » from a quote (16 December 2026): found by a name without its accent, a phone, a car, its number; the booking form filled in with all the quote (lines, time, code, discount, deposit), the same total', async () => {
+  const { db } = await import('../store.js');
+  const today = utcToZoned(Date.now(), TZ).date;
+  await db(env, 'promo/save', { code: 'RECH15', label: 'Test', percent: 15, services: ['tint'], starts: today, ends: addDays(today, 30) });
+  const q = await ask({ firstName: 'Mélanie', lastName: 'Cherchée', email: 'melanie.cherchee@example.com', phone: '0698711951', make: 'Peugeot', model: '3008' });
+  // the bar, each card's words for the search as it is typed
+  let p = await (await go('/atelier/devis')).text();
+  assert.match(p, /<form class="qsearch" method="get" action="\/atelier\/devis" role="search" data-qsearch>/);
+  assert.match(p, new RegExp(`<div class="qitem" data-find="melanie cherchee [^"]*0698711951[^"]*"><div class="qswipe" data-swipe>[^]*?href="/atelier/devis/${q.id}"`));
+  // « Entrée »: all the requests searched (accents, capitals, order of the words aside)
+  for (const s of ['melanie', 'CHERCHEE Mélanie', 'cherchee 3008', '06 98 71 19 51', `n°${q.id}`]) {
+    p = await (await go(`/atelier/devis?q=${encodeURIComponent(s)}`)).text();
+    assert.match(p, new RegExp(`href="/atelier/devis/${q.id}"`), s);
+    assert.match(p, /\d+ demandes? pour « /, s);
+  }
+  assert.match(p, new RegExp(`name="q" value="n°${q.id}"`));
+  p = await (await go('/atelier/devis?q=melanie')).text();
+  assert.match(p, /href="\/atelier\/devis\?statut=nouveau&amp;q=melanie"/);
+  assert.match(p, /class="qsearch__x" href="\/atelier\/devis"/);
+  p = await (await go('/atelier/devis?q=zzintrouvable')).text();
+  assert.match(p, /Aucune demande pour « zzintrouvable »/);
+  assert.doesNotMatch(p, /class="qitem"/);
+  // in a status: searched there only
+  assert.doesNotMatch(await (await go('/atelier/devis?statut=valide&q=melanie')).text(), new RegExp(`href="/atelier/devis/${q.id}"`));
+  // its quote: two lines, 5 h, the code (tint only), 10 € off, a 100 € deposit
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['l_preset', ''], ['l_label', 'Vitres teintées — Complet'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '300'], ['l_preset', ''], ['l_label', 'Rénovation de phares'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '80'], ['marque', 'Peugeot'], ['modele', '3008'], ['plaque', 'ab-951-cd'], ['code_promo', 'RECH15'], ['remise_type', 'amount'], ['remise', '10'], ['acompte_type', 'amount'], ['acompte', '100'], ['duree', '300'], ['apres', 'seul'], ['message', 'Bonjour Mélanie,'], ['action', 'garder']] });
+  const dv = JSON.parse(sql('SELECT devis FROM requests WHERE id = ?', q.id)[0].devis);
+  assert.deepEqual([dv.code, dv.codeOff], ['RECH15', 45]);
+  // the plate written on the quote: found too, with or without its dashes
+  for (const s of ['AB-951-CD', 'ab951']) assert.match(await (await go(`/atelier/devis?q=${encodeURIComponent(s)}`)).text(), new RegExp(`href="/atelier/devis/${q.id}"`), s);
+  assert.match(await (await go('/atelier/devis')).text(), /<div class="qitem" data-find="[^"]*ab-951-cd ab951cd /);
+  // « Prendre RDV » at the top of the quote
+  const cid = sql('SELECT client_id FROM requests WHERE id = ?', q.id)[0].client_id;
+  p = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(p, new RegExp(`<div class="btns qacts"><a class="btn small" href="/atelier/rdv/nouveau\\?client=${cid}&amp;devis=${q.id}">[^]*?Prendre RDV</a><span class="hint qacts__h">avec tout le devis prérempli</span>`));
+  // the form: all the quote
+  const form = await (await go(`/atelier/rdv/nouveau?client=${cid}&devis=${q.id}`)).text();
+  assert.match(form, new RegExp(`Prérempli d’après le <a href="/atelier/devis/${q.id}">devis n°${q.id}</a> \\(D-\\d{6}-\\d{4}, 325\\s€\\)`));
+  for (const re of [/name="prenom"[^>]*value="Mélanie"/, /name="tel"[^>]*value="0698711951"/, /name="plaque"[^>]*value="AB-951-CD"/i, /name="x_label" placeholder="Libellé" value="Vitres teintées — Complet"/, /name="x_label" placeholder="Libellé" value="Rénovation de phares"/, /<option value="300" selected>5 h<\/option>/, /name="code" value="RECH15"/, /name="remise" inputmode="decimal" value="10"/, /name="acompte" inputmode="decimal" value="100"/, /name="acompte_choix" value="montant" checked/, /<option value="amount" selected>€<\/option><\/select><\/div><\/div><\/div>/])
+    assert.match(form, re);
+  // the same total, the same deposit
+  let day = addDays(today, 50);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = addDays(day, 1);
+  const pr = await (await go('/atelier/rdv/prix', { method: 'POST', form: [['prenom', 'Mélanie'], ['nom', 'Cherchée'], ['email', 'melanie.cherchee@example.com'], ['x_preset', ''], ['x_label', 'Vitres teintées — Complet'], ['x_prix', '300'], ['x_min', '300'], ['x_preset', ''], ['x_label', 'Rénovation de phares'], ['x_prix', '80'], ['x_min', '0'], ['code', 'RECH15'], ['remise_type', 'amount'], ['remise', '10'], ['acompte_choix', 'montant'], ['acompte_unite', 'amount'], ['acompte', '100'], ['mode', 'deposit'], ['date', day], ['heure', '08:00'], ['devis', String(q.id)]] })).json();
+  assert.match(pr.html, /recap__tot[^]*?325\s€/);
+  assert.match(pr.html, /Acompte en ligne[^<]*<\/span><b>100\s€/);
+  // once the appointment is made: « Voir le RDV »
+  sql("INSERT INTO links (id, client_id, date, time, minutes, items, total, due, mode, status, created) VALUES (99951, ?, ?, '08:00', 300, '[]', 325, 100, 'deposit', 'attente', 1)", cid, day);
+  sql('UPDATE requests SET link = 99951 WHERE id = ?', q.id);
+  p = await (await go(`/atelier/devis/${q.id}`)).text();
+  assert.match(p, /<div class="btns qacts"><a class="btn ghost small" href="\/atelier\/rdv\/lien\/99951">[^]*?Voir le RDV du /);
 });

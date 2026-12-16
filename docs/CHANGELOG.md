@@ -44,6 +44,22 @@ reprise, sauf ce qui dépend de l'atelier (réseaux sociaux, DNS, pages des comm
 - Reste à l'atelier : DMARC en « quarantine » et DNSSEC (nom de domaine), au moins deux réseaux
   sociaux de plus (Facebook, YouTube…), la décision sur les 64 pages de communes cachées.
 
+## 16 décembre 2026 — Recherche dans les devis et « Prendre RDV » prérempli depuis un devis
+
+- **Barre de recherche** en haut de l'onglet Devis. Elle filtre la liste pendant que vous tapez. Avec Entrée, elle cherche dans **toutes** les demandes, pas seulement celles affichées. Elle trouve un devis par le nom (avec ou sans accents, prénom ou nom dans n'importe quel ordre), la société, l'e-mail, le téléphone (même avec des espaces), la plaque, la voiture, la prestation ou le numéro de devis (« n°12 », « D-202612-0012 »). Les filtres par statut gardent la recherche, et la croix ✕ l'efface.
+- **Bouton « Prendre RDV »** en haut de chaque devis, juste sous le nom du client. Il ouvre Nouveau RDV avec le devis prérempli : le client, la voiture et sa plaque, les prestations et leurs prix, la durée, la remise, le code promo (s'il est encore valable), la carte cadeau, l'acompte demandé et le jour convenu (s'il n'est pas passé). Un seul encadré en haut du formulaire rappelle d'où vient le préremplissage. Le total, le récapitulatif et le message s'affichent tout de suite. Il reste à choisir le jour, l'heure et le paiement, puis à envoyer.
+- Une fois le RDV pris, le bouton devient **« Voir le RDV du … »**.
+- Nouveau RDV : une ligne libre nommée « Vitres teintées … » ou « Feux … » est maintenant reconnue comme telle. Les codes promo réservés aux vitres (NOEL, etc.) s'y appliquent comme sur le devis, ce qui donne le même total des deux côtés.
+
+## 15 décembre 2026 — « Vu sans réponse » s'efface quand vous ouvrez le devis
+
+- Un devis « vu sans réponse » (le client a regardé son devis sans répondre) **sort de la liste dès que vous l'ouvrez** dans l'atelier. Avant, il y restait jusqu'à ce que vous écriviez au client. Cela vaut pour la pastille rose de l'accueil, le filtre « Vus, sans réponse » et l'étiquette 👀 Vu.
+- Si le client **regarde à nouveau** son devis, il revient dans la liste et vous recevez une nouvelle notification.
+- **Un seul devis vu** : la pastille de l'accueil ouvre directement ce devis, sans passer par la liste.
+- Si vous ouvrez le devis depuis l'appli, la notification « … regarde son devis » est aussi **retirée du téléphone**. Si vous ouvrez le devis en touchant la notification, elle disparaît d'elle-même, comme avant.
+- L'étiquette 👀 Vu (grise) et « Devis consulté : N fois » restent sur le devis, pour l'historique.
+- Tests : le test « RDV fixé + acompte » prend maintenant un jour libre dans l'agenda. Sa date fixe tombait sur un créneau déjà pris par un autre test.
+
 ## 15 décembre 2026 — Nouvel An programmé, IndexNow laissé à Cloudflare
 
 - **Nouvel An 2027 confirmé par l'atelier** : le look `nouvel-an` (noir et or, feux d'artifice à l'arrivée, confettis, guirlande de couleur) prend le relais de Noël le **1er janvier à minuit** et dure jusqu'au **10 janvier** inclus (`content/themes.js`), avec le bandeau « Bonne année 2027 » sans code, bouton « Prendre rendez-vous » (`content/promos.js`, `bannerSeeds`, `nouvel-an-2027`). Aperçu à toute date : `?apercu-theme=nouvel-an&feux=1` et `?apercu-bandeau=nouvel-an-2027`.
