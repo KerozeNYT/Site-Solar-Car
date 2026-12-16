@@ -1,5 +1,17 @@
 # Journal des changements
 
+## 16 décembre 2026 — Page Facebook, DNSSEC actif, NIS2 validé
+
+- **Page Facebook** de l'atelier ajoutée (`content/site.js`, `social.facebook`) : bouton
+  « Facebook » avec son icône dans « Suivez l'atelier » (accueil), le pied de page et le contact,
+  et dans `sameAs` des données structurées. Kerozia reconnaît maintenant 3 réseaux (Instagram,
+  TikTok, Facebook). Pas de YouTube ni de LinkedIn : l'atelier n'y publie pas.
+- **DNSSEC actif** (Cloudflare + DS chez OVH, key tag 2371) et **validation NIS2** faite par
+  l'atelier : notés dans `docs/SECURITE.md`, avec la précaution à prendre avant de toucher aux
+  serveurs DNS.
+- Search Console dans Adspirer : abandonné (abonnement payant). Médiateur de la consommation :
+  pas encore choisi, rien d'affiché.
+
 ## 16 décembre 2026 — Appli clients, étape 2 : « Mes documents »
 
 Le client retrouve dans l'appli (`/appli/#/documents`) tout ce que l'atelier a fait pour lui, sans

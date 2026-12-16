@@ -26,6 +26,15 @@ Si le site ajoute un service externe (réservation en ligne, flux Instagram…),
    Pour un site statique, la prise de contrôle d'un de ces comptes est le vrai risque.
 2. **Nom de domaine** : verrou de transfert activé chez le registraire, renouvellement
    automatique, DNSSEC s'il est proposé.
+   **DNSSEC actif depuis le 16 décembre 2026** : clé chez Cloudflare (key tag 2371, algorithme 13,
+   flag 257), enregistrement DS publié au registre du .fr par OVH (onglet « Enregistrements DS »
+   du domaine). Statut vérifié le même soir par l'API Cloudflare : `active`.
+   **Ne jamais désactiver DNSSEC dans Cloudflare ni changer les serveurs DNS du domaine sans
+   retirer d'abord le DS chez OVH** (puis attendre 24 à 48 h) : un DS qui ne correspond plus à
+   la clé rend le domaine injoignable (site, e-mails, réservation) pour tous les résolveurs qui
+   vérifient DNSSEC.
+   Validation NIS2 de l'e-mail du titulaire faite le 16 décembre 2026 (aucune opération en
+   attente chez OVH).
 3. **E-mail du domaine** : enregistrements SPF, DKIM et DMARC (au moins `p=quarantine`) pour
    qu'on ne puisse pas envoyer de faux e-mails « de » `solarcar37.fr`. À vérifier lors de la
    bascule DNS (`docs/MIGRATION-DOMAINE.md`).

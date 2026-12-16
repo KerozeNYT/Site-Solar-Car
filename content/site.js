@@ -74,7 +74,9 @@ export const business = {
   social: {
     instagram: 'https://www.instagram.com/solarcar37/',
     tiktok: 'https://www.tiktok.com/@solarcar37',
-    facebook: null,
+    // the workshop's Facebook page (16 December 2026, given by the workshop): its address is the
+    // numbered one Facebook gives a page until it chooses a name (facebook.com/<name>)
+    facebook: 'https://www.facebook.com/profile.php?id=61596911910789',
   },
   // Google: the business profile. Paste the share link of your Google profile (Maps > Partager)
   // in `profileUrl` and, if you have it, the review link (Profil > Demander des avis) in
