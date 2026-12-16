@@ -1,5 +1,15 @@
 # Journal des changements
 
+## 16 décembre 2026 — Note Google : texte visible et nom lu identiques (WCAG 2.5.3)
+
+Kerozia (axe-core, règle `label-content-name-mismatch`) signalait le lien de la note Google en
+haut des pages (`a[data-rating]`) : les morceaux affichés étaient collés (« 5,0305 avis Google »
+pour les outils) alors que le nom lu à voix haute dit « 5,0 305 avis Google, note de 5,0 sur 5 ».
+Des espaces entre la note, les étoiles et le nombre d'avis (`src/js/reviews.js`, `showRating`)
+règlent le défaut sans rien changer à l'écran (le lien est une boîte flex). Vérifié avec axe 4.14
+et les mêmes critères que Kerozia (WCAG 2.0 à 2.2, A et AA), note Google simulée : aucun défaut
+sur l'accueil.
+
 ## 16 décembre 2026 — Page Facebook, DNSSEC actif, NIS2 validé
 
 - **Page Facebook** de l'atelier ajoutée (`content/site.js`, `social.facebook`) : bouton
