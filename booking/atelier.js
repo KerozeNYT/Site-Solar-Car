@@ -21,6 +21,8 @@
  * of this server (booking/atelier-look.js) draws the garage and keeps the pages live, and the
  * pages work without it.
  */
+// the QR code of the client app (made by scripts/appli-assets.mjs)
+import APPLI_QR from './assets/appli-qr.js';
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow, atelierCatalogue, discountLines } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
@@ -208,6 +210,7 @@ const ICONS = {
   download: '<path d="M12 4v11M7 10.5l5 5 5-5M4 20h16"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   edit: '<path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  mobile: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
   gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V21h14v-8.5M12 8.5V21M12 8.5C10 4 6 4.5 6.8 7.2 7.3 8.6 12 8.5 12 8.5zM12 8.5c2-4.5 6-4 5.2-1.3-.5 1.4-5.2 1.3-5.2 1.3z"/>',
 };
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
@@ -220,6 +223,7 @@ const TABS = [
   ['/atelier/rdv', 'Rendez-vous', 'cal', 'RDV'],
   ['/atelier/factures', 'Factures', 'doc', 'Factures'],
   ['/atelier/clients', 'Clients', 'users', 'Clients'],
+  ['/atelier/appli', 'Appli clients', 'mobile', 'Appli'],
   ['/atelier/pros', 'Pros', 'briefcase', 'Pros'],
   '',
   ['/atelier/codes', 'Codes et promos', 'tag', 'Promos'],
@@ -233,7 +237,7 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
-const UNDER_PLUS = new Set(['/atelier/factures', '/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set(['/atelier/appli', '/atelier/factures', '/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -917,6 +921,8 @@ export async function atelier(req, env, url, now) {
     return back(`/atelier/rdv/lien/${lm[1]}`, r.ok ? { ok: 'Lien annulé, créneau libéré.' } : { err: r.error });
   }
   // the professionals (partners): their card, their logo, their partnership file
+  // the client app (www.solarcar37.fr/appli/): who opened an account, installed it, used the 10 €
+  if (path === '/atelier/appli' && req.method === 'GET') return appliPage(env, url, now);
   if (path === '/atelier/pros' && req.method === 'GET') return prosPage(env, url, now);
   if (path === '/atelier/pros' && req.method === 'POST') return proTermsPost(req, env, now);
   const pm = path.match(/^\/atelier\/pros\/(nouveau|\d+)(?:\/(logo|dossier\.pdf|supprimer|invitation|signer|convention|credit))?$/);
@@ -2987,6 +2993,7 @@ async function morePage(env, url, now) {
   const body = `<h1>Plus <em>d’outils</em></h1><p class="lead">Tous les espaces de l’atelier, rangés par thème.</p>
 ${group('Clients et partenaires', [
   tile('/atelier/clients', 'users', 'Clients', 'Le fichier, les fiches, l’import et l’export'),
+  tile('/atelier/appli', 'mobile', 'Appli clients', 'Qui a l’appli, bons de 10 €, QR code et affiche'),
   tile('/atelier/pros', 'briefcase', 'Pros', 'Partenaires, formules, crédit, nouveau pro'),
   tile('/atelier/recherche', 'search', 'Rechercher', 'Nom, plaque, téléphone, code'),
 ])}
@@ -4019,6 +4026,35 @@ ${gone.length ? `<section class="card"><h2>Retirés de l’agenda</h2><p class="
   return page('Rendez-vous', '/atelier/rdv', body, url, { refresh: true, now });
 }
 
+// ---------------------------------------------------------------- Appli clients
+/** the client app (www.solarcar37.fr/appli/, src/js/appli/): its accounts (booking/appli-store.js),
+    who installed it on the home screen, the 10 € voucher given then, the appointments it took */
+async function appliPage(env, url, now) {
+  const { users, counts: k } = await db(env, 'app/list', { now });
+  const f = ['installee', 'pas-installee', 'bon', 'rdv', 'nouveaux'].includes(url.searchParams.get('voir')) ? url.searchParams.get('voir') : '';
+  const booked = users.filter((u) => u.booked > 0).length;
+  const shown = users.filter((u) => (f === 'installee' ? u.installed : f === 'pas-installee' ? !u.installed : f === 'bon' ? u.giftUsed : f === 'rdv' ? u.booked > 0 : f === 'nouveaux' ? u.created > now - 7 * DAY : true));
+  const chip = (key, label, n, c) => `<a href="/atelier/appli${key ? `?voir=${key}` : ''}"${key === f ? ' aria-current="page"' : ''} style="--c:${c}">${key ? '<i></i>' : ''}${esc(label)} <b>${n}</b></a>`;
+  const site = siteUrl(env);
+  const carsOf = (u) => (u.cars || []).map((c) => [c.label, c.plate].filter(Boolean).join(' — ')).join(' · ');
+  const gift = (u) => (!u.gift ? '<span class="tag tag--off">pas encore</span>' : u.giftUsed ? '<span class="tag tag--ok">bon utilisé</span>' : '<span class="tag tag--gold">bon de 10 € disponible</span>');
+  const row = (u) => `<tr><td>${u.client_id ? `<a href="/atelier/clients/${u.client_id}"><b>${esc(name(u))}</b></a>` : `<b>${esc(name(u))}</b>`}${u.known ? ' <span class="tag tag--link">déjà client</span>' : ''}<small>${esc(carsOf(u) || 'pas de voiture enregistrée')}</small></td>
+<td class="hide-s">${u.phone ? `<a href="tel:${esc(tel(u.phone))}">${esc(u.phone)}</a>` : ''}<small>${esc(u.email)}</small></td>
+<td>${u.installed ? `<span class="tag tag--ok">écran d’accueil</span><small>${esc([{ ios: 'iPhone', android: 'Android' }[u.platform], `le ${dateOf(u.installed)}`].filter(Boolean).join(' · '))}</small>` : '<span class="tag tag--off">navigateur seul</span>'}</td>
+<td>${gift(u)}${u.booked ? `<small>${u.booked} RDV pris dans l’appli</small>` : ''}</td>
+<td class="n hide-s">${esc(dateOf(u.created))}<small>vu ${agoHtml(u.last_seen || u.created, now)}</small></td></tr>`;
+  const body = `<h1>Appli <em>clients</em></h1>
+<p class="lead">Vos clients dans <a href="${esc(site)}/appli/" target="_blank" rel="noopener">l’appli SOLAR CAR 37</a> : un compte par e-mail, rattaché à leur fiche (sans doublon), leur garage, la réservation en ligne. Le bon de 10 € est donné une fois par client, quand l’appli est ouverte depuis l’écran d’accueil.</p>
+<div class="figs"><a class="fig" href="/atelier/appli"><b>${k.accounts}</b><span>compte${k.accounts > 1 ? 's' : ''} ouvert${k.accounts > 1 ? 's' : ''}</span></a><a class="fig" href="/atelier/appli?voir=installee"><b>${k.installed}</b><span>appli${k.installed > 1 ? 's' : ''} sur l’écran d’accueil</span></a><a class="fig" href="/atelier/appli?voir=bon"><b>${k.giftsUsed}</b><span>bon${k.giftsUsed > 1 ? 's' : ''} de 10 € utilisé${k.giftsUsed > 1 ? 's' : ''}</span></a><a class="fig" href="/atelier/appli?voir=rdv"><b>${booked}</b><span>client${booked > 1 ? 's' : ''} ayant réservé dans l’appli</span></a></div>
+<details class="fold card"><summary><h2>${ico('mobile')} Faire connaître l’appli : QR code et affiche</h2></summary>
+<div class="appqr"><div class="appqr__code" role="img" aria-label="QR code de l’appli">${APPLI_QR}</div><div><p>À scanner avec l’appareil photo du téléphone : il ouvre <b>${esc(site.replace(/^https?:\/\//, ''))}/appli/</b>, le client crée son compte puis ajoute l’appli à son écran d’accueil, et son bon de 10 € s’affiche.</p>
+<div class="btns"><a class="btn small" href="${esc(site)}/appli/affiche-appli.pdf" target="_blank" rel="noopener">${ico('download')} L’affiche A4 (PDF)</a><a class="btn ghost small" href="${esc(site)}/appli/qr.svg" target="_blank" rel="noopener">Le QR code seul</a><a class="btn ghost small" href="${esc(site)}/appli/" target="_blank" rel="noopener">Ouvrir l’appli</a></div></div></div></details>
+<nav class="chips chips--scroll" aria-label="Filtrer">${chip('', 'Tous', k.accounts, 'var(--dim)')}${chip('installee', 'Installée', k.installed, 'var(--ok)')}${chip('pas-installee', 'Pas encore installée', k.accounts - k.installed, 'var(--amber)')}${chip('bon', 'Bon utilisé', k.giftsUsed, 'var(--gold)')}${chip('rdv', 'Ont réservé', booked, 'var(--blue)')}${chip('nouveaux', 'Cette semaine', k.week, 'var(--violet)')}</nav>
+<section class="card">${shown.length ? `<table><thead><tr><th>Client</th><th class="hide-s">Contact</th><th>Appli</th><th>Bon et RDV</th><th class="n hide-s">Inscrit le</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>` : `<p class="empty">${f ? 'Personne dans ce filtre pour l’instant.' : 'Aucun compte pour l’instant : affichez le QR code à l’atelier, il fait le reste.'}</p>`}</section>
+<p class="dim">${k.active} client${k.active > 1 ? 's ont' : ' a'} ouvert l’appli ces 30 derniers jours.</p>`;
+  return page('Appli clients', '/atelier/appli', body, url, { now });
+}
+
 // ---------------------------------------------------------------- Clients
 /** « Client confirmé » from the first appointment or quote validated (booking/store.js), else « Prospect » */
 const clientTag = (c) => (c.confirmed ? '<span class="tag tag--ok">Client confirmé</span>' : '<span class="tag tag--gold">Prospect</span>');
@@ -4044,7 +4080,7 @@ async function clients(env, url) {
 }
 
 async function clientCard(env, url, id) {
-  const c = id ? (await db(env, 'client/get', { id })).client : null;
+  const [c, app] = id ? await Promise.all([db(env, 'client/get', { id }).then((r) => r.client), db(env, 'app/of-client', { id }).then((r) => r.account).catch(() => null)]) : [null, null];
   if (id && !c) return page('Client', '/atelier/clients', '<h1>Client introuvable</h1><p><a href="/atelier/clients">Retour au fichier</a></p>', url);
   const v = c || {};
   const field = (n, label, value, attrs = '') => `<div><label for="f-${n}">${label}</label><input id="f-${n}" name="${n}" value="${esc(value)}" ${attrs}></div>`;
@@ -4088,7 +4124,7 @@ ${field('company', 'Société (client professionnel)', v.company, 'placeholder="
   const codes = c.codes.length
     ? `<ul class="list">${c.codes.map((k) => `<li><span class="code">${esc(k.code)}</span><span>${k.used ? `<span class="tag tag--gold">utilisé le ${esc(dateOf(k.used))}</span>` : k.expires < Date.now() ? '<span class="tag tag--off">expiré</span>' : `<span class="tag tag--ok">valable jusqu’au ${esc(dateOf(k.expires))}</span>`}</span></li>`).join('')}</ul>`
     : `<form method="post" action="/atelier/clients/${c.id}/code"><p class="dim">Pas encore de code de parrainage.</p><button class="small">Créer son code (${R.referral.amount} € à offrir)</button></form>`;
-  const body = `<h1>${esc(name(c))}${c.company ? ` <span class="dim">· ${esc(c.company)}</span>` : ''} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
+  const body = `<h1>${esc(name(c))}${c.company ? ` <span class="dim">· ${esc(c.company)}</span>` : ''} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}${app ? ` <a class="tag tag--new" href="/atelier/appli" title="Compte ouvert le ${esc(dateOf(app.created))}">${app.installed ? 'Appli installée' : 'Compte appli'}</a>` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
 <div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a><a class="btn ghost small" href="sms:${esc(tel(c.phone))}">${ico('chat')} SMS</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a><form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="small">${ico('doc')} Nouveau devis</button></form><a class="btn ghost small" href="#certificats">${ico('star')} Certificat de pose</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
     !c.confirmed

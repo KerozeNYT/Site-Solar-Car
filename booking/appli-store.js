@@ -149,7 +149,7 @@ function me(s, u, now, today) {
     giftAmount: APP_GIFT,
     cards,
     rdv: { upcoming: rdv.filter((r) => r.upcoming).reverse(), past: rdv.filter((r) => !r.upcoming).slice(0, 20) },
-    member: m ? { number: m.number, active: m.expires >= now, expires: m.expires, token: m.token } : null,
+    member: m ? { number: m.number, active: m.expires >= now, expires: m.expires, token: m.token, visits: s.one('SELECT COUNT(*) AS n FROM bookings WHERE member = ? AND counted > 0', m.number).n } : null,
   };
 }
 
