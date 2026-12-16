@@ -347,6 +347,45 @@ const amountOf = (v) => {
 };
 /** the page where the client accepts the quote (www.solarcar37.fr/devis/) */
 const acceptUrl = (env, r) => `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}/devis/?n=${r.id}&t=${r.token}`;
+/** words without accents nor capitals (« Gaëlle » finds « gaelle ») */
+export const folded = (t) =>
+  String(t || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+/**
+ * The requests a search finds (16 December 2026): every word in the client's name, company, e-mail,
+ * plate, car, services or the quote's number; or the phone's digits; or « 123 » / « n°123 », the
+ * request itself. Their ids (integers), the latest first; null when nothing is searched.
+ */
+function searchIds(store, raw) {
+  const q = String(raw || '').trim().slice(0, 60);
+  if (q.length < 2) return null;
+  const words = folded(q).split(/[\s,;]+/).filter(Boolean);
+  const digits = q.replace(/\D/g, '').replace(/^0+/, '');
+  const byPhone = digits.length >= 4 && !/[a-z]/i.test(q.replace(/^n\s*°?/i, ''));
+  const n = (q.match(/^n?\s*°?\s*(\d{1,7})$/i) || [])[1];
+  const rows = store.all(
+    `SELECT r.id, c.first, c.last, c.email, c.phone, c.plate, r.vehicle, r.services,
+      CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.company') END AS company,
+      CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.number') END AS number,
+      CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.abby.number') END AS abby,
+      CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.plate') END AS dplate
+     FROM requests r LEFT JOIN clients c ON c.id = r.client_id ORDER BY MAX(r.at, r.last_at) DESC`
+  );
+  const flat = (t) => folded(t).replace(/[^a-z0-9]/g, '');
+  return rows
+    .filter((r) => {
+      if (n && r.id === Number(n)) return true;
+      if (byPhone && String(r.phone || '').replace(/\D/g, '').replace(/^0+/, '').includes(digits)) return true;
+      const hay = folded([r.first, r.last, r.company, r.email, r.vehicle, r.services, r.plate, r.dplate, r.number, r.abby].filter(Boolean).join(' '));
+      const plate = flat([r.plate, r.dplate].filter(Boolean).join(' '));
+      return words.every((w) => hay.includes(w) || (w.length >= 3 && plate && plate.includes(flat(w))) || (w.length >= 3 && flat(r.number).includes(flat(w))));
+    })
+    .slice(0, 300)
+    .map((r) => r.id);
+}
+
 /** what a booking covers, in the words of a quote request: tint (windows, windscreen), lights */
 const kinds = (s) => {
   const t = String(s || '')
@@ -2443,16 +2482,21 @@ export class Atelier {
       case 'quotes/list': {
         this.age(now);
         const st = Object.hasOwn(QUOTE_STATUS, b.status) ? b.status : '';
+        // « Rechercher » (16 December 2026): a name, a phone, a plate, a car, a quote's number — the
+        // requests that match it (accents and capitals left aside), the latest 300
+        const found = searchIds(this, b.q);
         const rows = this.all(
-          `SELECT r.id, r.at, r.status, r.status_at, r.amount, r.services, r.vehicle, r.unread, r.last_at, r.client_id, c.first, c.last, c.phone, c.email,
+          `SELECT r.id, r.at, r.status, r.status_at, r.amount, r.services, r.vehicle, r.unread, r.last_at, r.client_id, c.first, c.last, c.phone, c.email, c.plate,
+            CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.plate') END AS dplate,
             CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.company') END AS company,
+            CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.number') END AS number,
             CASE WHEN r.devis LIKE '{%' THEN json_extract(r.devis, '$.sent') END AS written,
             (SELECT text FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_text,
             (SELECT dir FROM messages m WHERE m.request_id = r.id AND m.dir <> 'note' ORDER BY m.at DESC, m.id DESC LIMIT 1) AS last_dir,
             MAX(r.status_at, COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir IN ('in', 'out')), 0)) AS quiet,
             r.views, r.viewed_at, r.viewed_device, r.vu_ack,
             COALESCE((SELECT MAX(at) FROM messages m WHERE m.request_id = r.id AND m.dir = 'out'), 0) AS last_out
-           FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE ? = '' OR r.status = ?
+           FROM requests r LEFT JOIN clients c ON c.id = r.client_id WHERE (? = '' OR r.status = ?)${found ? ` AND r.id IN (${found.join(',') || '0'})` : ''}
            ORDER BY (r.unread > 0) DESC, MAX(r.at, r.last_at) DESC LIMIT 300`,
           st,
           st
