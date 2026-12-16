@@ -629,6 +629,13 @@ structurées : déjà là, mais Google ne les affiche plus que pour les sites pu
    autres restent en ligne et dans `/zones-intervention/`, en « noindex » et hors du plan du site
    (pages bâties sur un même modèle : « pages satellites » pour Google). Une ligne pour en
    remettre une.
+3. **Communes cachées fusionnées (16 décembre 2026)** : les 64 pages en « noindex » n'existent
+   plus. Chaque commune est un bloc de `/zones-intervention/` (distance, temps, le trajet décrit
+   avec ses propres mots, lien d'itinéraire), à l'adresse `/zones-intervention/#<commune>`, et
+   son ancienne adresse y mène en 301 (`content/redirects.js`, `zonesFolded`). Raison : cachées,
+   elles comptaient encore contre le site dans les audits (Kerozia : « 18 pages exclues de
+   Google ») et diluaient le maillage. Les 14 pages de `INDEXED` ne changent pas ; ajouter une
+   commune à `INDEXED` lui rend sa page et retire sa redirection d'elle-même.
 
 ### À relever mi-janvier puis mi-février 2027
 
@@ -636,4 +643,5 @@ Position moyenne de « vitre teinté tours », « vitre teintée tours », « co
 « covering voiture tours », « detailing tours », « rénovation phares tours », « pose film solaire
 tours » (objectif : sous 10, puis sous 3), et la page que Google montre pour chacune (attendu :
 la page de la prestation, plus l'accueil) ; disparition des trois adresses Tours de l'index ;
-pages communes en noindex sorties de l'index ; impressions de Blois (à garder).
+anciennes adresses des communes fusionnées sorties de l'index (« Page avec redirection » dans
+Search Console) ; impressions de `/zones-intervention/` ; impressions de Blois (à garder).

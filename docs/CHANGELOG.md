@@ -1,5 +1,25 @@
 # Journal des changements
 
+## 16 décembre 2026 — Communes cachées fusionnées dans « Zones d'intervention »
+
+Les 64 pages de communes en « noindex » (hors des 14 de `INDEXED`) ne sont plus construites.
+Kerozia les comptait comme « 18 pages exclues de Google » (les 18 que son passage de 100 pages
+avait vues) : c'était la seule ligne sous 100.
+
+- **`/zones-intervention/`** : dans chaque tranche de temps, les communes qui gardent leur page
+  (cartes liens) puis un bloc par commune fusionnée : distance, temps, direction, le trajet décrit
+  (le texte `intro` de la commune, propre à chacune) et « Itinéraire depuis … » (Google Maps). Le
+  bloc a une ancre (`#rochecorbon`) et s'encadre en or quand on y arrive.
+- **301** : `/vitres-teintees-<commune>` et `/vitres-teintees-<commune>/` →
+  `/zones-intervention/#<commune>` (`zonesFolded`, `content/zones.js` → `content/redirects.js`) ;
+  `.htaccess` avec `NE` pour garder le `#` ; `scripts/seo-audit.mjs` compare le chemin sans le `#`.
+- **Liens** : « Nous accueillons aussi… » des pages communes ne propose plus que les 14 pages
+  restantes ; le pied de page n'en listait déjà pas d'autres. Les textes des communes fusionnées
+  restent dans `content/zones-more.js` / `content/zones.js` : une commune ajoutée à `INDEXED`
+  retrouve sa page, et sa redirection disparaît.
+- Plan du site inchangé (69 adresses) ; `npm run check` et `node scripts/seo-audit.mjs` : rien à
+  signaler.
+
 ## 16 décembre 2026 — Appli clients SOLAR CAR, étape 1
 
 Une appli pour les clients, sur `www.solarcar37.fr/appli/`, à ajouter à l'écran d'accueil du

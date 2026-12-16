@@ -7,6 +7,8 @@
  * `.htaccess` (Apache, OVH) and, for hosts without redirect rules (GitHub Pages), a small page
  * at each old address that sends the visitor on (meta refresh + canonical).
  */
+import { zonesFolded } from './zones.js';
+
 export const redirects = [
   { from: '/renovation-des-optiques-de-phares', to: '/renovation-phares/' },
   { from: '/feux-teintes', to: '/feux-arriere-teintes/' },
@@ -42,4 +44,8 @@ export const redirects = [
   { from: '/vitres-teintees', to: '/vitres-teintees/' },
   { from: '/contact', to: '/contact/' },
   { from: '/mentions-legales', to: '/mentions-legales/' },
+  // 16 December 2026: the town pages that were hidden from Google (noindex), each now a block of
+  // /zones-intervention/ (content/zones.js, INDEXED): /vitres-teintees-rochecorbon/ →
+  // /zones-intervention/#rochecorbon
+  ...zonesFolded,
 ];

@@ -324,7 +324,7 @@ async function auditLive(d) {
   for (const r of d.redirects.filter((r) => r.code === '301')) {
     const c = await chain(live + r.from);
     const last = c.hops[c.hops.length - 1];
-    const ok = [301, 308].includes(c.hops[0].status) && last.status === 200 && new URL(last.url).pathname === r.to;
+    const ok = [301, 308].includes(c.hops[0].status) && last.status === 200 && new URL(last.url).pathname === r.to.split('#')[0];
     old.push({ from: r.from, to: r.to, hops: c.hops.map((h) => h.status).join(' → '), ok });
     if (!ok) add('error', 'ancienne adresse mal redirigée', r.from, `${c.hops.map((h) => `${h.status} ${h.url}`).join(' → ')} (attendu ${r.to})`);
     else if (c.hops.length > 2) add('warn', 'ancienne adresse en plusieurs redirections', r.from, c.hops.map((h) => `${h.status} ${h.url}`).join(' → '));

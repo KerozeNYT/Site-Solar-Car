@@ -2705,9 +2705,10 @@ export function zonePage(ctx, z) {
   const gap = (o) => Math.hypot((o.lon - z.lon) * 75, (o.lat - z.lat) * 111);
   // (and the next two pages of the list, so that a town far from the others, Angers or Loches,
   // is linked from more than its few neighbours)
-  const at = ctx.zones.indexOf(z);
-  const ring = [1, 2].map((k) => ctx.zones[(at + k) % ctx.zones.length]).filter((o) => o && o.slug !== z.slug && !o.merged);
-  const others = [...new Set([...ctx.zones.filter((o) => o.slug !== z.slug && !o.merged).sort((a, c) => gap(a) - gap(c)).slice(0, 6), ...ring])];
+  // (only the towns with a page of their own: content/zones.js, INDEXED)
+  const pages = ctx.zones.filter((o) => o.index);
+  const ring = [1, 2].map((k) => pages[(pages.indexOf(z) + k) % pages.length]).filter((o) => o && o.slug !== z.slug);
+  const others = [...new Set([...pages.filter((o) => o.slug !== z.slug).sort((a, c) => gap(a) - gap(c)).slice(0, 6), ...ring])];
   // two real jobs of the workshop, different on each town page (one window tinting job, one
   // other service); shown as the workshop's work, never as a job done for this town
   const i = Math.max(0, ctx.zones.indexOf(z));
@@ -2845,7 +2846,18 @@ export function zonesIndexPage(ctx) {
     ['En Touraine : de 20 à 40 minutes', (z) => z.minutes >= 20 && z.minutes < 40],
     ['Plus loin : 40 minutes et plus', (z) => z.minutes >= 40],
   ];
-  const card = (z) => `<li><a href="${esc(z.href)}"><strong>${esc(z.town)}</strong><span>${kmFr(z.roadKm)} km · ${esc(timeFr(z.minutes))} · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier</span></a></li>`;
+  const where = (z) => `${kmFr(z.roadKm)} km · ${esc(timeFr(z.minutes))} · ${esc(dirFrom((z.bearing + 180) % 360).replace(/^(au|à l’) ?/, ''))} de l’atelier`;
+  const card = (z) => `<li><a href="${esc(z.href)}"><strong>${esc(z.town)}</strong><span>${where(z)}</span></a></li>`;
+  // the towns without a page of their own (16 December 2026): their trip told here, at the
+  // address their old page now moves to (/zones-intervention/#<anchor>, content/redirects.js)
+  const fill = (z, t) => String(t).replace(/\{(\w+)\}/g, (_, k) => ({ km: kmFr(z.roadKm), crow: kmFr(z.crowKm), time: timeFr(z.minutes), dir: dirFrom(z.bearing) })[k] ?? '');
+  const route = (z) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${z.town}, France`)}&destination=${encodeURIComponent(addressLine(b))}`;
+  const trip = (z) => `<article class="zone-trip-card" id="${esc(z.anchor)}">
+          <h3>${esc(z.town)}</h3>
+          <p class="zone-trip-card__meta">${where(z)}</p>
+          ${z.intro ? `<p>${esc(fill(z, z.intro))}</p>` : ''}
+          <p class="zone-trip-card__route"><a href="${esc(route(z))}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(z.town)}</a></p>
+        </article>`;
   const body = `
   <section class="section page-intro">
     <div class="container container--narrow">
@@ -2859,8 +2871,15 @@ export function zonesIndexPage(ctx) {
       ${bands
         .map(([title, test]) => [title, sorted.filter(test)])
         .filter(([, list]) => list.length)
-        .map(([title, list]) => `<h2 class="zone-grid__title">${esc(title)}</h2>
-      <ul class="zone-grid">${list.map(card).join('')}</ul>`)
+        .map(([title, list]) => {
+          const pages = list.filter((z) => !z.folded);
+          const folded = list.filter((z) => z.folded);
+          return `<h2 class="zone-grid__title">${esc(title)}</h2>
+      ${pages.length ? `<ul class="zone-grid">${pages.map(card).join('')}</ul>` : ''}
+      ${folded.length ? `<div class="zone-trips">
+        ${folded.map(trip).join('\n        ')}
+      </div>` : ''}`;
+        })
         .join('\n      ')}
       ${
         ctx.zonesListed?.length
