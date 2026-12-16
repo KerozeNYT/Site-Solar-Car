@@ -26,9 +26,30 @@ Si le site ajoute un service externe (réservation en ligne, flux Instagram…),
    Pour un site statique, la prise de contrôle d'un de ces comptes est le vrai risque.
 2. **Nom de domaine** : verrou de transfert activé chez le registraire, renouvellement
    automatique, DNSSEC s'il est proposé.
+   **DNSSEC actif depuis le 16 décembre 2026** : clé chez Cloudflare (key tag 2371, algorithme 13,
+   flag 257), enregistrement DS publié au registre du .fr par OVH (onglet « Enregistrements DS »
+   du domaine). Statut vérifié le même soir par l'API Cloudflare : `active`.
+   **Ne jamais désactiver DNSSEC dans Cloudflare ni changer les serveurs DNS du domaine sans
+   retirer d'abord le DS chez OVH** (puis attendre 24 à 48 h) : un DS qui ne correspond plus à
+   la clé rend le domaine injoignable (site, e-mails, réservation) pour tous les résolveurs qui
+   vérifient DNSSEC.
+   Validation NIS2 de l'e-mail du titulaire faite le 16 décembre 2026 (aucune opération en
+   attente chez OVH).
 3. **E-mail du domaine** : enregistrements SPF, DKIM et DMARC (au moins `p=quarantine`) pour
    qu'on ne puisse pas envoyer de faux e-mails « de » `solarcar37.fr`. À vérifier lors de la
    bascule DNS (`docs/MIGRATION-DOMAINE.md`).
+   **DMARC en `p=quarantine` depuis le 16 décembre 2026** (accord de l'atelier ; avant : `p=none`).
+   Vérifié avant : tous les e-mails envoyés au nom du domaine le mois précédent (réservations,
+   devis, rappels, copies) partent par Resend et Gmail les note `dkim=pass` (`d=solarcar37.fr`,
+   sélecteur `resend`), `spf=pass` (`rsend.solarcar37.fr`), `dmarc=pass` ; les réponses de
+   l'atelier partent de son adresse Gmail, hors de ce domaine ; la boîte OVH (MX Plan) est dans
+   le SPF (`include:mx.ovh.com`), Brevo signe avec `brevo1/brevo2._domainkey`. Retour arrière :
+   remettre `p=none` dans l'enregistrement TXT `_dmarc` (Cloudflare → DNS).
+   **Rapports (`rua`) dans Cloudflare depuis le 16 décembre 2026** (zone solarcar37.fr → Email →
+   DMARC Management, activé par l'atelier) : l'adresse de Brevo, reste de local.fr que personne
+   ne lisait, est retirée. Enregistrement vérifié le même soir (un seul `_dmarc`) :
+   `v=DMARC1; p=quarantine; rua=mailto:…@dmarc-reports.cloudflare.net`. Étape suivante, une fois
+   quelques semaines de rapports propres dans ce tableau de bord : `p=reject`.
 4. **Clé Google Maps** (avis en direct, `content/site.js`, `google.mapsApiKey`) : elle est
    publique par nature, mais doit rester limitée dans
    [Google Cloud → Identifiants](https://console.cloud.google.com/apis/credentials) :

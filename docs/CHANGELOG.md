@@ -28,6 +28,32 @@ Le client est prévenu sur son téléphone, même appli fermée. Mode d'emploi :
 - Tests : `booking/test/appli-push.test.mjs` (chiffrement relu avec la clé du téléphone, VAPID,
   adresses refusées, prêt, veille, documents, bon, nuit, essai, envoi, 410, 503, renouvellement).
   `npm run test:booking` : 255 / 255.
+## 16 décembre 2026 — Note Google : texte visible et nom lu identiques (WCAG 2.5.3)
+
+Kerozia (axe-core, règle `label-content-name-mismatch`) signalait le lien de la note Google en
+haut des pages (`a[data-rating]`) : les morceaux affichés étaient collés (« 5,0305 avis Google »
+pour les outils) alors que le nom lu à voix haute dit « 5,0 305 avis Google, note de 5,0 sur 5 ».
+Des espaces entre la note, les étoiles et le nombre d'avis (`src/js/reviews.js`, `showRating`)
+règlent le défaut sans rien changer à l'écran (le lien est une boîte flex). Vérifié avec axe 4.14
+et les mêmes critères que Kerozia (WCAG 2.0 à 2.2, A et AA), note Google simulée : aucun défaut
+sur l'accueil.
+
+## 16 décembre 2026 — Page Facebook, DNSSEC actif, NIS2 validé
+
+- **Page Facebook** de l'atelier ajoutée (`content/site.js`, `social.facebook`) : bouton
+  « Facebook » avec son icône dans « Suivez l'atelier » (accueil), le pied de page et le contact,
+  et dans `sameAs` des données structurées. Kerozia reconnaît maintenant 3 réseaux (Instagram,
+  TikTok, Facebook). Pas de YouTube ni de LinkedIn : l'atelier n'y publie pas.
+- **DNSSEC actif** (Cloudflare + DS chez OVH, key tag 2371) et **validation NIS2** faite par
+  l'atelier : notés dans `docs/SECURITE.md`, avec la précaution à prendre avant de toucher aux
+  serveurs DNS.
+- Search Console dans Adspirer : abandonné (abonnement payant). Médiateur de la consommation :
+  pas encore choisi, rien d'affiché.
+- **DMARC en quarantaine** (`p=none` → `p=quarantine`, Cloudflare DNS), avec l'accord de
+  l'atelier, après contrôle des e-mails réellement envoyés au nom du domaine (tous `dmarc=pass`) :
+  les rapports DMARC partaient chez Brevo (reste de local.fr) et ne pouvaient pas être lus. Ils
+  arrivent désormais dans Cloudflare (DMARC Management, activé par l'atelier ; Brevo retiré).
+  Détails et retour arrière : `docs/SECURITE.md`.
 
 ## 16 décembre 2026 — Appli clients, étape 2 : « Mes documents »
 

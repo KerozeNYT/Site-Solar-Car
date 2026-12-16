@@ -78,8 +78,11 @@ export async function showRating(links) {
   const score = place.rating.toFixed(1).replace('.', ',');
   for (const a of links) {
     // the stars are drawn only (aria-hidden): the name read aloud starts with the words shown,
-    // « 5,0 305 avis Google », then says what the figure is (WCAG 2.5.3, label in name)
-    a.innerHTML = `<strong>${score}</strong>${stars(place.rating).replace('role="img"', 'aria-hidden="true"')}<span>${count} avis Google</span>`;
+    // « 5,0 305 avis Google », then says what the figure is (WCAG 2.5.3, label in name). The
+    // spaces between the parts matter: without them the text shown reads « 5,0305 avis Google »
+    // for the tools (axe « label-content-name-mismatch », Kerozia, 16 December 2026); the link is
+    // a flex box, so they change nothing on screen
+    a.innerHTML = `<strong>${score}</strong> ${stars(place.rating).replace('role="img"', 'aria-hidden="true"')} <span>${count} avis Google</span>`;
     a.setAttribute('aria-label', `${score} ${count} avis Google, note de ${score} sur 5`);
     a.classList.add('is-live');
   }
