@@ -1053,6 +1053,20 @@ export async function sendPremiumLink(env, m) {
   });
 }
 
+/** the clients' app (booking/appli.js): the 6-digit code that opens the account on a phone */
+export async function sendAppCode(env, x) {
+  await send(env, {
+    to: [x.email],
+    reply_to: B.email,
+    subject: `${x.code} : votre code de connexion à l’appli SOLAR CAR`,
+    html: luxShell(
+      x.signup ? 'Bienvenue dans l’appli' : 'Votre code de connexion',
+      `${lp(`Bonjour${x.first ? ` ${esc(x.first)}` : ''},`)}${lp(x.signup ? 'voici votre code pour créer votre compte, valable 15 minutes :' : 'voici votre code de connexion, valable 15 minutes :')}<p style="margin:6px 0 18px;text-align:center"><span style="display:inline-block;background:#141519;border:1px solid #6b5a33;border-radius:12px;padding:12px 22px;font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:700;letter-spacing:.3em;color:${GOLD}">${esc(x.code)}</span></p>${lp('Tapez-le dans l’appli, sur votre téléphone.', 'font-size:14px;color:#cfc9bc')}${lp('Ce code vous est réservé : ne le donnez à personne. Vous n’avez rien demandé ? Ignorez simplement cet e-mail.', 'margin-top:16px;font-size:13px;color:#a9a396')}`,
+      { preheader: `Code : ${x.code} (valable 15 minutes).`, kicker: 'Appli SOLAR CAR' }
+    ),
+  });
+}
+
 /** a level reached with an appointment: its gift waits at the workshop */
 export async function sendLevelUp(env, m, reached) {
   const t = P.tiers.find((x) => x.id === reached.id) || reached;

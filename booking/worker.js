@@ -71,6 +71,9 @@ import { notify } from './push.js';
 import { proSpace } from './pro-space.js';
 import { indexNow } from './indexnow.js';
 
+// the clients' app (www.solarcar37.fr/appli/): its accounts and sign-in (booking/appli.js)
+import { appApi, appClientOf } from './appli.js';
+
 // the Durable Object class of the statistics database (booking/wrangler.toml)
 export { Stats } from './stats.js';
 // the Durable Object class of the Google Business Profile robot
@@ -90,7 +93,7 @@ const longDate = (date, time) =>
 function cors(req, env) {
   const origin = req.headers.get('origin') || '';
   const ok = list(env.ALLOWED_ORIGINS).includes(origin);
-  return ok ? { 'access-control-allow-origin': origin, vary: 'origin', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' } : { vary: 'origin' };
+  return ok ? { 'access-control-allow-origin': origin, vary: 'origin', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '600' } : { vary: 'origin' };
 }
 const json = (data, status, headers) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 
@@ -304,7 +307,7 @@ async function confirm(env, session) {
       if (!r.ok) console.error('[cadeau]', gift.code, r.error);
     }
     // the client file and the list of bookings of the workshop's space
-    member = (await db(env, 'booking/add', { session: session.id, event: out?.id || m.event, date: m.date, time: m.time, minutes: q.minutes, items: q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price })), total: q.total, discount: q.discount || 0, code: m.code || '', codeKind: m.code ? m.codeKind || 'parrainage' : '', mode: m.mode, paid, customer: c, live: session.livemode !== false, gift: gift?.code, giftAmount: gift?.amount }).catch((err) => (console.error('[atelier] booking', err.message), {}))).member;
+    member = (await db(env, 'booking/add', { clientId: Number(m.appClient) || 0, session: session.id, event: out?.id || m.event, date: m.date, time: m.time, minutes: q.minutes, items: q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price })), total: q.total, discount: q.discount || 0, code: m.code || '', codeKind: m.code ? m.codeKind || 'parrainage' : '', mode: m.mode, paid, customer: c, live: session.livemode !== false, gift: gift?.code, giftAmount: gift?.amount }).catch((err) => (console.error('[atelier] booking', err.message), {}))).member;
   }
   // « Nouveau RDV » to the workshop, the confirmation to the client (never fails the booking)
   await sendBookingMails(env, { q, c, date: m.date, time: m.time, start: span.start, end: span.end, mode: m.mode, paid, sessionId: session.id, code: m.code, codeKind: m.codeKind, remise: Number(m.remise) || 0, canal: m.canal, gift, member: member?.number }).catch((err) => console.error('[mail]', err));
@@ -380,19 +383,23 @@ async function checkout(req, env, now) {
   const back = (() => {
     try {
       const u = new URL(b.back);
-      return list(env.ALLOWED_ORIGINS).includes(u.origin) ? u.origin + u.pathname.replace(/\/reservation\/?$/, '') : null;
+      return list(env.ALLOWED_ORIGINS).includes(u.origin) ? u.origin + u.pathname.replace(/\/(reservation|appli)\/?$/, '') : null;
     } catch {
       return null;
     }
   })();
   if (!back) return json({ error: 'Adresse de retour refusée' }, 400, h);
+  // booked in the clients' app (its key): the appointment goes on its account's file, and the
+  // payment comes back to the app
+  const app = b.app ? await appClientOf(env, b.app, now) : null;
+  if (b.app && !app) return json({ error: 'Session de l’appli expirée : reconnectez-vous.', signedOut: true }, 401, h);
   // still free? (another visitor may have taken it meanwhile)
   const free = await slotsFor(env, date, 1, q.minutes, now, quoteRules(q.minutes));
   if (!span || !free[0]?.times.includes(time)) return json({ error: 'Ce créneau vient d’être pris : choisissez-en un autre.', taken: true }, 409, h);
 
   // the gift card covers what is due now: the appointment is confirmed at once, no payment page
   if (gift && giftDue(q, mode, gift) === 0) {
-    const r = await giftBooking(env, { q, c, date, time, mode, span, code, codeKind, gift, back, now });
+    const r = await giftBooking(env, { q, c, date, time, mode, span, code, codeKind, gift, back, now, app });
     return json(r, r.error ? 400 : 200, h);
   }
   const holdUntil = now + R.holdMinutes * 60000 + 120000;
@@ -436,10 +443,11 @@ async function checkout(req, env, now) {
       ],
       payment_intent_data: { description: `SOLAR CAR 37 — ${what} — ${when}`, receipt_email: c.email },
       expires_at: Math.floor(now / 1000) + R.holdMinutes * 60,
-      success_url: `${back}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${back}/reservation/?annule=1`,
+      success_url: app ? `${back}/appli/?paye={CHECKOUT_SESSION_ID}` : `${back}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
+      cancel_url: app ? `${back}/appli/?annule=1` : `${back}/reservation/?annule=1`,
       metadata: {
         event: hold.id,
+        ...(app ? { appClient: String(app.id) } : {}),
         date,
         time,
         mode,
@@ -1832,7 +1840,7 @@ const cardUrlOf = (env, m) => `${siteOf(env)}/premium/carte/?n=${encodeURICompon
 const liveKey = (env) => String(env.STRIPE_SECRET_KEY || '').startsWith('sk_live');
 
 /** an online booking that the gift card pays alone (deposit or total): written at once, no payment page */
-async function giftBooking(env, { q, c, date, time, mode, span, code, codeKind, gift, back, now }) {
+async function giftBooking(env, { q, c, date, time, mode, span, code, codeKind, gift, back, now, app = null }) {
   const id = `cadeau-${hexId(12)}`;
   const by = `${c.firstName} ${c.lastName}`;
   const ev = await insertEvent(env, env.CALENDAR_WRITE, {
@@ -1854,10 +1862,10 @@ async function giftBooking(env, { q, c, date, time, mode, span, code, codeKind, 
   const site = liveKey(env) ? 'site' : 'apercu';
   const heard = howHeardParse(c.source);
   await record(env, [{ site, kind: 'rdv', page: '/reservation/', detail: q.items.map((i) => i.label).join(' + ').slice(0, 120), value: 0 }, ...heardRows({ site, page: '/reservation/' }, heard.channels, heard.other)]).catch((err) => console.error('[stats]', err));
-  const added = await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items: q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price })), total: q.total, discount: q.discount || 0, code, codeKind, mode, paid: g.amount, customer: c, live: liveKey(env), gift: g.code, giftAmount: g.amount }).catch((err) => (console.error('[atelier] booking', err.message), {}));
+  const added = await db(env, 'booking/add', { now, clientId: app?.id || 0, session: id, event: ev.id, date, time, minutes: q.minutes, items: q.items.map((i) => ({ label: i.label, detail: i.detail, price: i.price })), total: q.total, discount: q.discount || 0, code, codeKind, mode, paid: g.amount, customer: c, live: liveKey(env), gift: g.code, giftAmount: g.amount }).catch((err) => (console.error('[atelier] booking', err.message), {}));
   await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode, paid: g.amount, sessionId: id, code, codeKind, gift: g, member: added.member?.number }).catch((err) => console.error('[mail]', err));
   await notify(env, { title: 'Nouveau RDV réservé (carte cadeau)', body: `${by} — ${longDate(date, time)} · carte cadeau ${euros(g.amount)}`, url: '/atelier/rdv', tag: `rdv-${id}` });
-  return { url: `${back}/reservation/confirmee/?session=${id}`, confirmed: true };
+  return { url: app ? `${back}/appli/?paye=${id}` : `${back}/reservation/confirmee/?session=${id}`, confirmed: true };
 }
 
 /** a member's appointment opened a new level (counted on its day): its gift waits at the
@@ -2386,6 +2394,7 @@ export default {
       return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
     try {
+      if (url.pathname.startsWith('/api/appli/')) return await appApi(req, env, url, now);
       if (req.method === 'GET' && url.pathname === '/api/slots') return await slots(req, env, url, now);
       if (req.method === 'POST' && url.pathname === '/api/checkout') return await checkout(req, env, now);
       if (req.method === 'POST' && url.pathname === '/api/stripe-webhook') return await webhook(req, env);
