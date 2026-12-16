@@ -12,7 +12,7 @@ import cla from './cars/cla.js';
 import x6 from './cars/x6.js';
 import crafter from './cars/crafter.js';
 
-export default {
+const vehicles = {
   coupe: { config: porsche, preset: 'coupe', label: 'Coupé (Porsche 992 GT3 RS)' },
   citadine: { config: a45, preset: 'citadine', label: 'Citadine (Mercedes-AMG A 45)' },
   berline: { config: a5, preset: 'berline', label: 'Berline (Audi A5 Sportback)' },
@@ -20,6 +20,13 @@ export default {
   suv: { config: x6, preset: 'suv', label: 'SUV (BMW X6 M)' },
   utilitaire: { config: crafter, preset: 'utilitaire', label: 'Utilitaire (Volkswagen Crafter)' },
 };
+export default vehicles;
+
+/**
+ * The clients' app (www.solarcar37.fr/appli/): the same cars without the Porsche (removed at the
+ * workshop's request, 16 December 2026). Coupés and cabriolets are shown as the Audi A5 Sportback.
+ */
+export const appliVehicles = { ...vehicles, coupe: vehicles.berline };
 
 /**
  * Supplied cars parked around as scenery (desktop / high quality only). Positions in metres,

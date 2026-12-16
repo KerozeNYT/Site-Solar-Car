@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadCarModel } from '../tour/car-model.js';
 import { drawPlate, loadEmblem } from '../plate-art.js';
-import vehicles from '../../../content/vehicles.js';
+import { appliVehicles as vehicles } from '../../../content/vehicles.js';
 
 /**
  * The clients' app's 3D stage (www.solarcar37.fr/appli/): the client's own car, in its paint,

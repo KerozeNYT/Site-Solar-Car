@@ -1,5 +1,5 @@
 import { esc } from './pages.js';
-import vehicles from '../../content/vehicles.js';
+import { appliVehicles as vehicles } from '../../content/vehicles.js';
 
 /**
  * The clients' app, www.solarcar37.fr/appli/ (docs/APPLI.md): one page of its own, without the

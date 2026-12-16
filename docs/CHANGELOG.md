@@ -31,6 +31,10 @@ téléphone (pas de magasin d'applications). Mode d'emploi : `docs/APPLI.md`.
 - Serveur : `booking/appli.js` (`/api/appli/…`), `booking/appli-store.js` (tables `app_users`,
   `app_codes`, `app_sessions`), e-mail `sendAppCode`, tests `booking/test/appli.test.mjs`.
   Page : `src/templates/appli.js`, `src/js/appli/`, `src/styles/appli.css`.
+- **Sans la Porsche** (à la demande de l'atelier) : l'accueil de l'appli montre une Audi A5 Sportback
+  noire, et les coupés et cabriolets des clients s'affichent en A5 Sportback
+  (`content/vehicles.js` → `appliVehicles`). Affiche et aperçu refaits. Le site garde la Porsche
+  (film d'accueil, visite 3D).
 - Étapes suivantes : factures et certificats dans l'appli, notifications.
 
 ## 16 décembre 2026 — Audit Kerozia : WhatsApp, actualités, lettre d'information, carte, lisibilité

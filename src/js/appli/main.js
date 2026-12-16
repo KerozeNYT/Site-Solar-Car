@@ -136,7 +136,7 @@ export const typeLabel = (type) => tintVehicles.find((v) => v.id === type)?.labe
     and the plate is enough */
 const named = (c) => ({ ...c, label: String(c.label || '').trim() || typeLabel(c.type) });
 const filled = (c) => !!(String(c.label || '').trim() || c.type || c.plate);
-const DEMO = { label: 'SOLAR CAR 37', plate: '', type: 'coupe', color: '#101114', tint: 20 };
+const DEMO = { label: 'SOLAR CAR 37', plate: '', type: 'berline', color: '#101114', tint: 20 };
 /** the car on the stage, and its tag and readings on the screen */
 export async function showCar(car = DEMO, { front = null, tint = car.tint } = {}) {
   hud(car, tint);
