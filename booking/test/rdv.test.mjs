@@ -3020,9 +3020,18 @@ test('« RDV fixé + acompte » (10 December 2026): the day set in the quote edi
   const ed = await (await go(`/atelier/devis/${q.id}/rediger?mode=rdv`)).text();
   assert.match(ed, /name="apres" value="rdv" checked/);
   assert.match(ed, /class="drdv" data-drdv><div class="row">/);
-  // (a weekday with nothing in the agenda yet: the other tests' days move with today's date)
+  // (a working day whose morning, 8-12, and afternoon, 13-17, are free, asked of the server: the
+  // same agenda as the editor's check, every calendar read; the other tests' days move with
+  // today's date, so a fixed day would meet one of them sooner or later)
+  const freeDay = async (d) => {
+    const { times = [] } = await (await go(`/atelier/creneaux?date=${d}&minutes=240`)).json();
+    return times.includes('08:00') && times.includes('13:00');
+  };
   let day1 = addDays(day, 29);
-  while ([0, 6].includes(new Date(`${day1}T12:00:00Z`).getUTCDay()) || cal[CAR].some((e) => e.status !== 'cancelled' && String(e.start?.dateTime || '').startsWith(day1))) day1 = addDays(day1, 1);
+  for (let n = 0; !(await freeDay(day1)); n++) {
+    assert.ok(n < 60, `no free day from ${addDays(day, 29)} on`);
+    day1 = addDays(day1, 1);
+  }
   const lines = [['l_preset', ''], ['l_label', 'Covering du toit'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '350'], ['vehicule', 'Audi A3'], ['duree', '180'], ['apres', 'rdv'], ['message', 'Bonjour Fabien,\n\nVoici votre devis et votre rendez-vous.']];
   // no day yet: said, nothing made nor sent
   const n0 = mails.length;
