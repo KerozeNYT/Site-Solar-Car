@@ -375,6 +375,19 @@ première ligne (les autres « Sans durée »), la remise. Durées jusqu'à 80 h
   replace d'un seul tenant à partir de la nouvelle date.
 - **Acompte déjà reçu** (paiement) : le montant (plusieurs acomptes : le total) et le moyen (CB au
   TPE, virement, espèces, chèque), inscrits au livre des recettes avec ce moyen.
+- **Acompte par chèque** (paiement, 17 décembre 2026) : le créneau est réservé tout de suite
+  (« ⏳ Chèque attendu » dans l'agenda). Le client reçoit l'ordre (SOLAR CAR 37), l'adresse de
+  l'atelier (ou dépôt sur place), une référence à noter au dos et la date limite : **10 jours
+  ouvrés** après la prise du RDV (week-ends et jours fériés non comptés), jamais après la veille du
+  RDV ; trop proche (moins d'un jour ouvré), ce mode est refusé. La veille du délai, une alerte
+  (notification + e-mail). Sur la fiche du RDV : « **Chèque reçu : confirmer le RDV** » (livre des
+  recettes, moyen chèque ; RDV confirmé ; e-mail au client) ou « **Repousser le délai** » (3 jours
+  ouvrés de plus). **Pas reçu : le RDV s'annule tout seul** le lendemain du délai à 10 h (le soir
+  même à 18 h si le RDV est le lendemain) : retiré de l'agenda, le client reçoit un e-mail
+  d'annulation (sauf RDV enregistré sans envoi : à prévenir vous-même), vous êtes prévenu. Accueil :
+  pastille et carte « Chèques attendus ». Code : `booking/cheque.js` (délais), `worker.js`
+  (`atelierTransferBooking` avec `kind: 'cheque'`, `transferAlerts`, `atelierChequeDelay`),
+  `mail.js` (`sendChequeAsk`).
 - **Enregistrer sans envoyer** : le RDV dans l'agenda, rien au client.
 
 ## Campagnes e-mail (30 novembre 2026)

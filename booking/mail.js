@@ -11,6 +11,7 @@ import { business as B } from '../content/site.js';
 import { bookingRules as R, formatDuration, discountLines, CANALS, canalLead, depositName } from '../content/booking.js';
 import { vatNote } from '../content/pricing.js';
 import { premium as P, giftTimeText } from '../content/offers.js';
+import { CHEQUE, dayWords, whenWords } from './cheque.js';
 
 const euros = (n) => `${n.toFixed(2).replace('.', ',').replace(',00', '')} €`;
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -113,7 +114,7 @@ const tel = () => keep(B.phone);
 /** « suite à notre appel téléphonique », « suite à notre échange par e-mail », « suite à votre venue à l’atelier » */
 const leadOf = (canal) => (canalLead[canal] ? canalLead[canal].charAt(0).toLowerCase() + canalLead[canal].slice(1) : '');
 /** how what is already paid was paid: online (Stripe) or by card at the workshop */
-const paidLabel = (mode, how = '') => (how === 'virement' ? 'Acompte réglé par virement' : mode === 'tpe' ? 'Acompte réglé à l’atelier' : 'Payé en ligne');
+const paidLabel = (mode, how = '') => (how === 'virement' ? 'Acompte réglé par virement' : how === 'cheque' ? 'Acompte réglé par chèque' : mode === 'tpe' ? 'Acompte réglé à l’atelier' : 'Payé en ligne');
 const small = (t) => `<p style="margin:14px 0 0;font-size:13px;line-height:1.55;color:#77736b">${t}</p>`;
 const intro = (t) => `<p style="margin:0 0 4px;font-size:15px;line-height:1.6;color:#111;white-space:pre-wrap">${t}</p>`;
 
@@ -158,6 +159,7 @@ const button = (href, label) => `<a href="${esc(href)}" style="display:inline-bl
 function confirmWords(b, paid) {
   // (the same words whatever the way it was taken, 24 November 2026)
   if (b.how === 'virement') return `votre virement de ${euros(b.received || paid)} est bien reçu, merci : votre rendez-vous est confirmé, le créneau vous est réservé à l’atelier.`;
+  if (b.how === 'cheque') return `votre chèque d’acompte de ${euros(b.received || paid)} est bien reçu, merci : votre rendez-vous est confirmé, le créneau vous est réservé à l’atelier.`;
   if (!b.canal) return 'merci pour votre réservation : votre créneau vous est réservé à l’atelier.';
   if (b.mode === 'deposit' || b.mode === 'full') return `votre ${b.mode === 'full' ? 'règlement' : 'acompte'} de ${euros(paid)} est bien reçu : votre rendez-vous est confirmé, le créneau vous est réservé à l’atelier.`;
   return 'votre rendez-vous est confirmé : le créneau vous est réservé à l’atelier.';
@@ -175,11 +177,11 @@ export async function sendBookingMails(env, b) {
       await send(env, {
         to: env.NOTIFY_TO.split(',').map((x) => x.trim()),
         reply_to: c.email,
-        subject: `Nouveau RDV — ${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''} — ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)}${b.mode === 'virement' ? ' · virement attendu' : ''}`,
+        subject: `Nouveau RDV — ${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''} — ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)}${b.mode === 'virement' ? ' · virement attendu' : b.mode === 'cheque' ? ' · chèque attendu' : ''}`,
         html: shell(
           // « réservé en ligne » (the site, a gift card, a Premium member), « pris par e-mail · acompte
           // payé en ligne », « pris à l’atelier · acompte réglé au TPE » (the space)
-          CANALS[b.canal] ? `Nouveau rendez-vous${b.mode === 'none' ? '' : b.mode === 'virement' ? ' · acompte attendu par virement' : b.mode === 'tpe' ? ' · acompte réglé au TPE' : ` · ${b.mode === 'full' ? 'payé' : 'acompte payé'} en ligne`}` : `Nouveau rendez-vous réservé en ligne${b.gift?.amount ? ' · carte cadeau' : ''}${b.member ? ' · membre Premium' : ''}`,
+          CANALS[b.canal] ? `Nouveau rendez-vous${b.mode === 'none' ? '' : b.mode === 'virement' ? ' · acompte attendu par virement' : b.mode === 'cheque' ? ' · acompte attendu par chèque' : b.mode === 'tpe' ? ' · acompte réglé au TPE' : ` · ${b.mode === 'full' ? 'payé' : 'acompte payé'} en ligne`}` : `Nouveau rendez-vous réservé en ligne${b.gift?.amount ? ' · carte cadeau' : ''}${b.member ? ' · membre Premium' : ''}`,
           `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">${rows([
             ['Quand', whenHtml(date, time, end)],
             ['Client', esc(`${c.firstName} ${c.lastName}${c.company ? ` · ${c.company}` : ''}`)],
@@ -190,12 +192,13 @@ export async function sendBookingMails(env, b) {
             ...discountRows(q, b, true),
             ['Total', euros(q.total)],
             ['Carte cadeau', b.gift?.amount ? `${euros(b.gift.amount)} (carte ${esc(b.gift.code)})` : ''],
-            [b.mode === 'tpe' ? 'Réglé au TPE' : 'Payé en ligne', b.mode === 'none' || b.mode === 'virement' || !(paid - (b.gift?.amount || 0) > 0) ? '' : gold(`${euros(paid - (b.gift?.amount || 0))} (${b.mode === 'tpe' ? 'acompte en CB à l’atelier' : b.mode === 'full' ? 'totalité' : depositName(q, paid)})`)],
-            ['Acompte par virement', b.transfer ? gold(`${euros(b.transfer.amount)} attendu avant le ${esc(new Date(b.transfer.until).toLocaleDateString('fr-FR', { timeZone: R.timeZone }))} (réf. ${esc(b.transfer.ref)})`) : ''],
+            [b.mode === 'tpe' ? 'Réglé au TPE' : 'Payé en ligne', b.mode === 'none' || b.mode === 'virement' || b.mode === 'cheque' || !(paid - (b.gift?.amount || 0) > 0) ? '' : gold(`${euros(paid - (b.gift?.amount || 0))} (${b.mode === 'tpe' ? 'acompte en CB à l’atelier' : b.mode === 'full' ? 'totalité' : depositName(q, paid)})`)],
+            ['Acompte par chèque', b.transfer?.kind === 'cheque' ? gold(`${euros(b.transfer.amount)} attendu au plus tard le ${esc(dayWords(b.transfer.until))} (à l’ordre de ${esc(CHEQUE.payee)}, réf. ${esc(b.transfer.ref)})`) : ''],
+            ['Acompte par virement', b.transfer && b.transfer.kind !== 'cheque' ? gold(`${euros(b.transfer.amount)} attendu avant le ${esc(new Date(b.transfer.until).toLocaleDateString('fr-FR', { timeZone: R.timeZone }))} (réf. ${esc(b.transfer.ref)})`) : ''],
             ['Reste à régler', due ? euros(due) : 'rien'],
             ['Nous a connus', c.source ? esc(c.source) : ''],
             ['Message', c.message ? esc(c.message) : ''],
-          ])}</table><p style="margin:18px 0 0;font-size:13px;color:#6b6b6b">${b.transfer ? 'Le créneau est réservé dans l’agenda en attendant le virement : touchez « Virement reçu » sur la fiche du RDV dès qu’il arrive. ' : 'Le rendez-vous est dans l’agenda SOLAR CAR 37. '}Répondre à cet e-mail écrit au client.</p>`
+          ])}</table><p style="margin:18px 0 0;font-size:13px;color:#6b6b6b">${b.transfer?.kind === 'cheque' ? `Le créneau est réservé dans l’agenda en attendant le chèque : touchez « Chèque reçu » sur la fiche du RDV dès qu’il arrive. Sinon, le RDV s’annule tout seul le ${esc(whenWords(b.transfer.cancelAt))} (le client est prévenu). ` : b.transfer ? 'Le créneau est réservé dans l’agenda en attendant le virement : touchez « Virement reçu » sur la fiche du RDV dès qu’il arrive. ' : 'Le rendez-vous est dans l’agenda SOLAR CAR 37. '}Répondre à cet e-mail écrit au client.</p>`
         ),
       });
       sent.push('workshop');
@@ -391,6 +394,51 @@ ${services(q.items)}
 ${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], ['Acompte par virement', euros(due)], ['À régler à l’atelier', goldStrong(left > 0 ? euros(left) : 'rien'), true]], vatNote)}
 ${practical(c)}
 ${small(`Le créneau vous reste réservé jusqu’au ${esc(by)}. Sans virement reçu à cette date, nous vous appelons avant de libérer la place. Une question, un empêchement ? Appelez-nous au ${tel()}.`)}
+${small(`${esc(R.depositRule)} (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>)`)}
+${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}${attachedText(files)}`
+    ),
+    ...(files.length ? { attachments: files } : {}),
+  };
+  if (b.dry) return mail;
+  await send(env, mail);
+  return mail;
+}
+
+/**
+ * « Acompte par chèque » (17 December 2026): the appointment kept for the client, the deposit to
+ * send by cheque — to the order of SOLAR CAR 37, by post to the workshop or dropped there, the
+ * reference on its back — by a day said; without it then, the appointment cancelled by itself.
+ * b: { q, c, date, time, end, due, until (ms), cancelAt (ms), ref, note, files, dry }
+ */
+export async function sendChequeAsk(env, b) {
+  if (!env.RESEND_API_KEY) throw new Error('mail not set');
+  const { q, c, date, time, end, due, until, ref, note } = b;
+  const by = dayWords(until);
+  const left = Math.round((q.total - due) * 100) / 100;
+  const box = `${h2('Chèque de l’acompte')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f4ee;border:1px solid #e4ddd0;border-radius:16px"><tr><td style="padding:14px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${[
+    ['Montant', `<b style="font-size:17px;color:#a87b1f">${euros(due)}</b>`],
+    ['À l’ordre de', `<b style="color:#111">${esc(CHEQUE.payee)}</b>`],
+    ['À envoyer à', CHEQUE.address.map(esc).join('<br>')],
+    ['Au dos du chèque, notez', `<b style="color:#111">${esc(ref)}</b>`],
+    ['À recevoir au plus tard le', `<b style="color:#111">${esc(by)}</b>`],
+  ]
+    // (each name above its value, as for the transfer)
+    .map(([k, v], i) => `<tr><td style="padding:${i ? '10px' : '2px'} 0 0;color:#77736b;font-size:12px">${k}</td></tr><tr><td style="padding:2px 0 ${i ? '0' : '2px'};color:#111;font-weight:600;font-size:15px">${v}</td></tr>`)
+    .join('')}</table></td></tr></table>`;
+  const files = b.files || [];
+  const mail = {
+    to: [c.email],
+    reply_to: B.email,
+    subject: `Votre rendez-vous du ${dayLabel(date).replace(/ \d{4}$/, '')} à ${hour(time)} : acompte par chèque`,
+    html: card(
+      { badge: ['En attente de votre chèque', 'wait'], kicker: 'Votre rendez-vous', ...bandWhen(date, time, end) },
+      `${intro(note ? esc(note) : `Bonjour ${esc(c.firstName)},\nvotre créneau vous est réservé à l’atelier. Pour confirmer le rendez-vous, il vous suffit de nous faire parvenir un chèque d’acompte de ${euros(due)}, à l’ordre de ${esc(CHEQUE.payee)}, au plus tard le ${esc(by)} : par courrier à l’adresse ci-dessous, ou en le déposant directement à l’atelier. Je vous confirme le rendez-vous par e-mail dès réception.`)}
+${box}
+${small('Pensez à noter la référence au dos du chèque : c’est elle qui nous permet de le rattacher à votre rendez-vous. Par la poste, comptez 2 à 3 jours ouvrés : envoyez-le sans attendre. Vous passez près de Vouvray ? Déposez-le simplement à l’atelier.')}
+${services(q.items)}
+${moneyBox([...discountRows(q, b, false), ['Total', euros(q.total)], ['Acompte par chèque', euros(due)], ['À régler à l’atelier', goldStrong(left > 0 ? euros(left) : 'rien'), true]], vatNote)}
+${practical(c)}
+${small(`Le créneau vous reste réservé jusqu’au ${esc(by)}. <b style="color:#3b3833">Sans chèque reçu à cette date, le rendez-vous sera annulé automatiquement</b> et le créneau libéré. Une question, un empêchement ? Appelez-nous au ${tel()}.`)}
 ${small(`${esc(R.depositRule)} (<a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">conditions de réservation</a>)`)}
 ${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}${attachedText(files)}`
     ),

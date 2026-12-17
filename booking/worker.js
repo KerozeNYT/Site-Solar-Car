@@ -54,9 +54,10 @@
 import { business as B } from '../content/site.js';
 import { referralCode, bookingRules as R, quote, amountDue, depositName, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
+import { CHEQUE, chequeDeadline, chequeTimes, chequeLater, dayWords, whenWords } from './cheque.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites, suitesOf } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
-import { send, sendTransferAsk, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch, sendLettreConfirm } from './mail.js';
+import { send, sendTransferAsk, sendChequeAsk, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch, sendLettreConfirm } from './mail.js';
 import { campaignRules as CR } from '../content/campaigns.js';
 import { giftCard as G, premium as P, giftAmount, giftTime, giftTimeText } from '../content/offers.js';
 import { record, hitFromPage, heardRows } from './stats.js';
@@ -229,8 +230,8 @@ function eventText(q, c, { date, time, mode, paid, sessionId, code, codeKind, re
     `Total : ${euros(q.total)} — durée ${formatDuration(q.minutes)}`,
     gift?.amount ? `Carte cadeau ${gift.code} : ${euros(gift.amount)}` : null,
     // paid online (Stripe, less a gift card), paid by card at the workshop (its terminal), or all at the workshop
-    mode === 'virement'
-      ? `Acompte attendu par virement : ${euros(paid)} — reste à régler à l’atelier : ${euros(Math.max(0, q.total - paid))}`
+    mode === 'virement' || mode === 'cheque'
+      ? `Acompte attendu par ${mode === 'cheque' ? 'chèque' : 'virement'} : ${euros(paid)} — reste à régler à l’atelier : ${euros(Math.max(0, q.total - paid))}`
       : mode === 'none'
       ? `À régler sur place : ${euros(q.total)}`
       : mode === 'tpe'
@@ -546,12 +547,14 @@ export async function atelierBooking(env, b, now) {
   // a payment link (deposit or whole), a deposit already paid by card at the workshop, or nothing
   // « Enregistrer sans envoyer » (b.quiet): the appointment in the calendar, nothing to the client,
   // no payment link (the deposit handled at the workshop)
-  // (« Acompte par virement », 14 December 2026: the slot kept, the RIB e-mailed, confirmed by hand)
-  const asked = ['deposit', 'full', 'tpe', 'none', 'virement'].includes(b.mode) ? b.mode : 'deposit';
+  // (« Acompte par virement », 14 December 2026: the slot kept, the RIB e-mailed, confirmed by hand;
+  // « Acompte par chèque », 17 December 2026: the same, the payee and the address e-mailed)
+  const asked = ['deposit', 'full', 'tpe', 'none', 'virement', 'cheque'].includes(b.mode) ? b.mode : 'deposit';
   const mode = b.quiet && (asked === 'deposit' || asked === 'full') ? 'none' : asked;
   if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.email)) return { error: 'Adresse e-mail à vérifier.' };
   if ((mode === 'deposit' || mode === 'full') && !c.email) return { error: 'Il faut l’e-mail du client pour lui envoyer le lien de paiement.' };
   if (mode === 'virement' && !b.quiet && !c.email) return { error: 'Il faut l’e-mail du client pour lui envoyer le RIB (ou « Enregistrer sans envoyer », et donnez-lui le RIB vous-même).' };
+  if (mode === 'cheque' && !b.quiet && !c.email) return { error: 'Il faut l’e-mail du client pour lui envoyer l’ordre et l’adresse du chèque (ou « Enregistrer sans envoyer », et donnez-les-lui vous-même).' };
   const rib = mode === 'virement' ? (await db(env, 'setting/get', { key: 'rib' }).catch(() => ({}))).value : null;
   if (mode === 'virement' && !rib?.iban) return { error: 'Ajoutez d’abord votre RIB dans Plus → Connexions (« RIB pour les virements ») : il part dans l’e-mail du client.' };
   if (c.phone && c.phone.replace(/\D/g, '').length < 9) return { error: 'Numéro de téléphone à vérifier.' };
@@ -597,9 +600,10 @@ export async function atelierBooking(env, b, now) {
   const extraText = JSON.stringify(q.items.slice(base.error ? 0 : base.items.length).map((i) => ({ kind: i.kind, label: i.label, price: i.price, minutes: i.minutes })));
   if (extraText.length > 500) return { error: 'Libellés des prestations trop longs : raccourcissez-les.' };
   // a quote's deposit, chosen on the quote (else 30 %)
-  if ((mode === 'deposit' || mode === 'virement') && Number(b.deposit) > 0) q = { ...q, deposit: Math.min(q.total, round2(b.deposit)) };
-  else if ((mode === 'deposit' || mode === 'virement') && Number(b.depositPct) > 0) q = { ...q, deposit: round2((q.total * Math.min(100, Number(b.depositPct))) / 100) };
-  const due0 = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode === 'virement' ? 'deposit' : mode);
+  const asDeposit = mode === 'deposit' || mode === 'virement' || mode === 'cheque';
+  if (asDeposit && Number(b.deposit) > 0) q = { ...q, deposit: Math.min(q.total, round2(b.deposit)) };
+  else if (asDeposit && Number(b.depositPct) > 0) q = { ...q, deposit: round2((q.total * Math.min(100, Number(b.depositPct))) / 100) };
+  const due0 = mode === 'none' ? 0 : mode === 'tpe' ? tpeAmount(b.tpe, q) : amountDue(q, mode === 'virement' || mode === 'cheque' ? 'deposit' : mode);
   // a gift card from the client's own page (its quote, b.selfService, 30 November 2026): a means of
   // payment, on what is due now first, as online (one card, with one promotion code)
   // (or from « Nouveau RDV », the card written on the quote: 30 November 2026)
@@ -609,7 +613,7 @@ export async function atelierBooking(env, b, now) {
     if (!g.ok || g.kind !== 'cadeau') return { error: g.ok ? `${referralCode(b.gift)} n’est pas une carte cadeau.` : g.error, gift: true };
     gift = { code: g.code, amount: round2(Math.min(g.balance, q.total)) };
   }
-  if (gift && mode === 'virement') return { error: 'Avec une carte cadeau, choisissez « Acompte en ligne » ou « Sur place » ; ou créez le RDV sans la carte et déduisez-la depuis sa fiche (« Régler avec une carte cadeau »).', gift: true };
+  if (gift && (mode === 'virement' || mode === 'cheque')) return { error: 'Avec une carte cadeau, choisissez « Acompte en ligne » ou « Sur place » ; ou créez le RDV sans la carte et déduisez-la depuis sa fiche (« Régler avec une carte cadeau »).', gift: true };
   // the quote attached to the client's e-mail (« Joindre le devis (Abby) », 14 December 2026): made
   // once the appointment is written (its link known), just before the e-mail leaves
   const attach = async (linkId) => {
@@ -627,10 +631,13 @@ export async function atelierBooking(env, b, now) {
   // (« ⏳ Virement attendu »), the RIB and the reference e-mailed; within `days` (5 at most, never
   // after the appointment), else the workshop told (transferAlerts); confirmed by « Virement reçu »
   if (mode === 'virement' && due >= 0.5) return atelierTransferBooking(env, { q, c, date, time, span, blocks, manual, code, codeKind, remise, canal, due, note, rib, days: b.transferDays, quiet: !!b.quiet, attach, request: b.request, items }, now);
+  // « Acompte par chèque » (17 December 2026): the same, the cheque within 10 working days (never
+  // after the last working day before the appointment), else the appointment cancelled by itself
+  if (mode === 'cheque' && due >= 0.5) return atelierTransferBooking(env, { q, c, date, time, span, blocks, manual, code, codeKind, remise, canal, due, note, quiet: !!b.quiet, attach, request: b.request, items, kind: 'cheque' }, now);
 
   // no payment online (all at the workshop, or the deposit paid at its card terminal): the
   // appointment is written at once
-  if (mode === 'none' || mode === 'tpe' || mode === 'virement' || due < 0.5) {
+  if (mode === 'none' || mode === 'tpe' || mode === 'virement' || mode === 'cheque' || due < 0.5) {
     const how = mode === 'tpe' && due > 0 ? 'tpe' : 'none';
     const paid = how === 'tpe' ? due : 0;
     const id = `atelier-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -793,34 +800,53 @@ async function ribFile(env) {
   return v?.b64 ? [{ filename: String(v.name || 'RIB-SOLAR-CAR-37.pdf').replace(/[^\w.() -]/g, '_').slice(0, 80) || 'RIB.pdf', content: v.b64 }] : [];
 }
 
+/** the line under the calendar's text of a cheque awaited: by when, to whom, what happens */
+const chequeLine = (t) => `Chèque attendu au plus tard le ${new Date(t.until).toLocaleDateString('fr-FR', { timeZone: R.timeZone })} (à l’ordre de ${CHEQUE.payee}, référence ${t.ref} au dos) : touchez « Chèque reçu » sur la fiche du RDV dès qu’il arrive. Sans chèque, le RDV s’annule tout seul le ${whenWords(t.cancelAt)}.`;
+
 /**
- * An appointment whose deposit is paid by bank transfer (14 December 2026): written now, its slot
- * kept in the agenda (« ⏳ Virement attendu — … », yellow), the client's card made, the code counted;
- * the client e-mailed (the appointment, the deposit, the RIB, the reference, the RIB's PDF, the quote
- * when asked); the workshop told. The deposit to arrive within `days` (1 to 5, never after the
- * appointment): then an alert (transferAlerts), nothing cancelled by itself. { ok, id, session, transfer }
+ * An appointment whose deposit is paid by bank transfer (14 December 2026), or by cheque (kind
+ * 'cheque', 17 December 2026): written now, its slot kept in the agenda (« ⏳ Virement attendu — … »
+ * or « ⏳ Chèque attendu — … », yellow), the client's card made, the code counted; the client e-mailed
+ * (the appointment, the deposit, the RIB, the reference, the RIB's PDF — or the cheque's payee, the
+ * address, the reference to write on its back —, the quote when asked); the workshop told.
+ * A transfer within `days` (1 to 5, never after the appointment): then an alert, nothing cancelled
+ * by itself. A cheque within 10 working days (never after the last working day before the
+ * appointment): the workshop told the day before, the appointment cancelled by itself the day
+ * after (transferAlerts). { ok, id, session, transfer } or { error } (a cheque: too near).
  */
-async function atelierTransferBooking(env, { q, c, date, time, span, blocks, manual, code, codeKind, remise, canal, due, note, rib, days, quiet, attach, request, items }, now) {
-  const id = `virement-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  const d = Math.max(1, Math.min(5, Math.round(Number(days) || 5)));
-  const until = Math.max(now + 3600000, Math.min(now + d * DAY, span.start));
+async function atelierTransferBooking(env, { q, c, date, time, span, blocks, manual, code, codeKind, remise, canal, due, note, rib, days, quiet, attach, request, items, kind = 'virement' }, now) {
+  const cheque = kind === 'cheque';
+  const by = cheque ? chequeDeadline(utcToZoned(now, R.timeZone).date, date) : null;
+  if (cheque && !by) return { error: 'Ce rendez-vous est trop proche pour un acompte par chèque (il faut au moins un jour ouvré pour le recevoir) : choisissez « Acompte en ligne », ou « Acompte déjà reçu » (chèque) si le client le dépose à l’atelier.' };
+  const id = `${kind}-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const d = cheque ? CHEQUE.days : Math.max(1, Math.min(5, Math.round(Number(days) || 5)));
+  const times = cheque ? chequeTimes(by, date, now) : null;
+  const until = cheque ? times.until : Math.max(now + 3600000, Math.min(now + d * DAY, span.start));
   const ref = transferRef(date, c);
+  const transfer = cheque ? { kind: 'cheque', amount: round2(due), until, alertAt: times.alertAt, cancelAt: times.cancelAt, ref, asked: now, days: d, ...(quiet ? { quiet: true } : {}) } : { amount: round2(due), until, ref, asked: now, days: d };
   const untilText = new Date(until).toLocaleDateString('fr-FR', { timeZone: R.timeZone });
-  const body = { summary: `⏳ Virement attendu — ${titleOf(q, c)}`, description: `${eventText(q, c, { date, time, mode: 'virement', paid: due, code, codeKind, remise, canal })}\n\nVirement attendu avant le ${untilText} (référence ${ref}) : touchez « Virement reçu » sur la fiche du RDV dès qu’il arrive.`, colorId: '5' };
+  const wait = cheque ? chequeLine(transfer) : `Virement attendu avant le ${untilText} (référence ${ref}) : touchez « Virement reçu » sur la fiche du RDV dès qu’il arrive.`;
+  const body = { summary: `⏳ ${cheque ? 'Chèque' : 'Virement'} attendu — ${titleOf(q, c)}`, description: `${eventText(q, c, { date, time, mode: kind, paid: due, code, codeKind, remise, canal })}\n\n${wait}`, colorId: '5' };
   const ev = await insertEvent(env, env.CALENDAR_WRITE, {
     ...body,
     start: { dateTime: new Date(blocks[0][0]).toISOString(), timeZone: R.timeZone },
     end: { dateTime: new Date(blocks[0][1]).toISOString(), timeZone: R.timeZone },
-    extendedProperties: { private: { solarcarHold: '0', session: id, atelier: '1', transfer: '1', ...(manual ? { manualBlocks: '1' } : {}) } },
+    extendedProperties: { private: { solarcarHold: '0', session: id, atelier: '1', transfer: '1', ...(cheque ? { cheque: '1' } : {}), ...(manual ? { manualBlocks: '1' } : {}) } },
   });
   await addSuites(env, env.CALENDAR_WRITE, ev, blocks, body, R.timeZone).catch((err) => console.error('[calendar] suites', err.message));
   if (code) await useCode(env, code, codeKind, { by: `${c.firstName} ${c.lastName}`, ref: id, where: 'à l’atelier' });
-  const transfer = { amount: round2(due), until, ref, asked: now, days: d };
   await db(env, 'booking/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, discount: q.discount || 0, code, codeKind, mode: 'none', paid: 0, customer: c, atelier: true, transfer });
   const link = await db(env, 'link/add', { now, session: id, event: ev.id, date, time, minutes: q.minutes, items, total: q.total, due: 0, mode: 'none', status: 'confirme', canal, customer: c, request });
   if (quiet) return { ok: true, id: link.id, session: id, transfer, mailed: false };
-  // the workshop: « Nouveau rendez-vous · acompte attendu par virement »
-  await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode: 'virement', paid: 0, sessionId: id, code, codeKind, remise, canal, clientMail: false, transfer }).catch((err) => console.error('[mail] transfer workshop', err.message));
+  // the workshop: « Nouveau rendez-vous · acompte attendu par virement / par chèque »
+  await sendBookingMails(env, { q, c, date, time, start: span.start, end: span.end, mode: kind, paid: 0, sessionId: id, code, codeKind, remise, canal, clientMail: false, transfer }).catch((err) => console.error('[mail] transfer workshop', err.message));
+  if (cheque) {
+    const files = await attach(link.id);
+    const mailed = await sendChequeAsk(env, { q, c, date, time, start: span.start, end: span.end, due: transfer.amount, until, cancelAt: transfer.cancelAt, ref, note, code, codeKind, remise, files })
+      .then(() => true)
+      .catch((err) => (console.error('[mail] cheque ask', err.message), false));
+    return { ok: true, id: link.id, session: id, transfer, mailed };
+  }
   const ribPdf = await ribFile(env);
   const files = [...ribPdf, ...(await attach(link.id))];
   const mailed = await sendTransferAsk(env, { q, c, date, time, start: span.start, end: span.end, due: transfer.amount, until, ref, rib, note, code, codeKind, remise, files, ribAttached: ribPdf.length > 0 })
@@ -830,7 +856,8 @@ async function atelierTransferBooking(env, { q, c, date, time, span, blocks, man
 }
 
 /**
- * « Virement reçu » (14 December 2026): the deposit noted (by transfer, in the book of receipts), the
+ * « Virement reçu » (14 December 2026), « Chèque reçu » (17 December 2026): the deposit noted (by
+ * transfer or by cheque, in the book of receipts), the
  * appointment confirmed in the agenda (its title, its colour, its text), the client's confirmation
  * (o.mail) — or only that e-mail made, to be seen (o.dry). o: { amount (EUR, else the one asked),
  * mail, dry }. Returns { ok, booking, mailed, mail } or { ok: false, error }.
@@ -842,8 +869,10 @@ export async function atelierTransferReceived(env, session, o, now) {
   try {
     t = JSON.parse(bk.transfer || 'null');
   } catch {}
-  if (!t) return { ok: false, error: 'Ce rendez-vous n’attend pas de virement.' };
-  if (t.received) return { ok: false, error: `Le virement est déjà noté (le ${new Date(t.received).toLocaleDateString('fr-FR', { timeZone: R.timeZone })}).` };
+  if (!t) return { ok: false, error: 'Ce rendez-vous n’attend pas d’acompte par virement ou par chèque.' };
+  const how = t.kind === 'cheque' ? 'cheque' : 'virement';
+  const word = how === 'cheque' ? 'chèque' : 'virement';
+  if (t.received) return { ok: false, error: `Le ${word} est déjà noté (le ${new Date(t.received).toLocaleDateString('fr-FR', { timeZone: R.timeZone })}).` };
   if (bk.cancelled) return { ok: false, error: 'Ce rendez-vous est annulé.' };
   const typed = String(o.amount ?? '').trim();
   const amount = round2(typed ? Number(typed.replace(/\s|€/g, '').replace(',', '.')) : t.amount);
@@ -855,38 +884,70 @@ export async function atelierTransferReceived(env, session, o, now) {
   const start = span?.start || zonedToUtc(bk.date, bk.time, R.timeZone);
   const end = span?.end || start + (q.minutes || 60) * 60000;
   const paid = round2((Number(bk.paid) || 0) + amount);
-  const mailOf = (box) => sendBookingMails(box, { q, c, date: bk.date, time: bk.time, start, end, mode: 'tpe', how: 'virement', received: amount, paid, sessionId: session, code: bk.code, codeKind: bk.code_kind, canal: 'atelier', clientMail: true, shop: false });
+  const mailOf = (box) => sendBookingMails(box, { q, c, date: bk.date, time: bk.time, start, end, mode: 'tpe', how, received: amount, paid, sessionId: session, code: bk.code, codeKind: bk.code_kind, canal: 'atelier', clientMail: true, shop: false });
   if (o.dry) {
     const box = Object.assign(Object.create(env), { CAPTURE: [], MAIL_CLIENTS: '1', RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' });
     await mailOf(box);
     return { ok: true, mail: box.CAPTURE[0] || null };
   }
-  const r = await db(env, 'booking/payment', { session, amount, ref: `virement-${now}`, how: 'virement' });
+  const r = await db(env, 'booking/payment', { session, amount, ref: `${how}-${now}`, how });
   if (!r.ok) return r;
   const done = await db(env, 'booking/transfer', { session, transfer: { ...t, received: now, got: amount } });
   // the agenda: a confirmed appointment now (its title, its colour, the deposit said received)
   const ev = bk.event ? await getEvent(env, env.CALENDAR_WRITE, bk.event).catch(() => null) : null;
   if (ev && ev.status !== 'cancelled') {
-    const summary = String(ev.summary || '').replace(/^(⚠ À vérifier — )?⏳ Virement attendu — /, '$1RDV ');
+    const summary = String(ev.summary || '').replace(/^(⚠ À vérifier — )?⏳ (Virement|Chèque) attendu — /, '$1RDV ');
     const day = new Date(now).toLocaleDateString('fr-FR', { timeZone: R.timeZone });
     const description = String(ev.description || '')
-      .replace(/^Acompte attendu par virement : .*$/m, `Acompte reçu par virement le ${day} : ${euros(amount)} — reste à régler : ${euros(Math.max(0, q.total - paid))}`)
-      .replace(/\n*Virement attendu avant le [^\n]*/, '');
+      .replace(/^Acompte attendu par (virement|chèque) : .*$/m, `Acompte reçu par ${word} le ${day} : ${euros(amount)} — reste à régler : ${euros(Math.max(0, q.total - paid))}`)
+      .replace(/\n*(Virement attendu avant le|Chèque attendu au plus tard le) [^\n]*/, '');
     await patchEvent(env, env.CALENDAR_WRITE, ev.id, { summary, description, colorId: '9' }).catch((err) => console.error('[calendar] transfer', err.message));
     await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary, colorId: '9' }).catch(() => {});
     // (services changed or added since: their block written again under the text)
     if (editsOf(bk).length || items.some((i) => i.added)) await refreshEvent(env, done.booking || bk).catch(() => {});
   }
   const mailed = o.mail && bk.email ? await mailOf(env).then((sent) => sent.includes('client')).catch((err) => (console.error('[mail] transfer received', err.message), false)) : false;
-  return { ok: true, booking: done.booking, mailed, amount };
+  return { ok: true, booking: done.booking, mailed, amount, kind: how };
+}
+
+/**
+ * « Repousser le délai » of a cheque (17 December 2026: the client called, it was posted late):
+ * 3 working days more, never after the last working day before the appointment; the alert and
+ * the cancellation follow, the calendar's line too. Returns { ok, transfer } or { ok: false, error }.
+ */
+export async function atelierChequeDelay(env, session, now) {
+  const { booking: bk } = await db(env, 'booking/get', { session });
+  let t = null;
+  try {
+    t = JSON.parse(bk?.transfer || 'null');
+  } catch {}
+  if (!bk || t?.kind !== 'cheque' || t.received || bk.cancelled) return { ok: false, error: 'Ce rendez-vous n’attend pas de chèque.' };
+  const today = utcToZoned(now, R.timeZone).date;
+  const by = chequeLater(utcToZoned(t.until, R.timeZone).date, today, bk.date);
+  if (!by) return { ok: false, error: 'Le délai va déjà jusqu’à la veille du rendez-vous : il ne peut pas aller plus loin. Le client peut déposer son chèque à l’atelier.' };
+  const { alerted, ...rest } = t;
+  const next = { ...rest, ...chequeTimes(by, bk.date, now), delayed: (Number(t.delayed) || 0) + 1 };
+  await db(env, 'booking/transfer', { session, transfer: next });
+  const ev = bk.event ? await getEvent(env, env.CALENDAR_WRITE, bk.event).catch(() => null) : null;
+  if (ev && ev.status !== 'cancelled') await patchEvent(env, env.CALENDAR_WRITE, ev.id, { description: String(ev.description || '').replace(/Chèque attendu au plus tard le [^\n]*/, chequeLine(next)) }).catch((err) => console.error('[calendar] cheque delay', err.message));
+  return { ok: true, transfer: next };
 }
 
 /** every hour: the deposits by transfer not arrived in time, said once to the workshop (a
- *  notification, an e-mail); nothing cancelled. Returns how many were said. */
+ *  notification, an e-mail); nothing cancelled. The cheques (17 December 2026): the workshop told
+ *  the day before; not received the day after, the appointment cancelled by itself (one each
+ *  hour: the minute's run does much already, 50 subrequests at most), the client and the workshop told. Returns how many. */
 export async function transferAlerts(env, now) {
   const { transfers } = await db(env, 'transfers/pending').catch(() => ({ transfers: [] }));
   let said = 0;
+  let lapsed = 0;
   for (const x of transfers || []) {
+    if (x.transfer.kind === 'cheque') {
+      if (x.transfer.cancelAt && x.transfer.cancelAt <= now) {
+        if (lapsed < 1) lapsed += await chequeLapsed(env, x, now).catch((err) => (console.error('[cheque] annulation', x.session, err.message), 0));
+      } else if (x.transfer.alertAt && x.transfer.alertAt <= now && !x.transfer.alerted) said += await chequeAlert(env, x, now).catch((err) => (console.error('[cheque] alerte', x.session, err.message), 0));
+      continue;
+    }
     if (!(x.transfer.until <= now) || x.transfer.alerted) continue;
     await db(env, 'booking/transfer', { session: x.session, transfer: { ...x.transfer, alerted: now } });
     const who = [x.first, x.last].filter(Boolean).join(' ') || 'Le client';
@@ -897,7 +958,41 @@ export async function transferAlerts(env, now) {
       await send(env, { to: env.NOTIFY_TO.split(',').map((x) => x.trim()), subject: `Virement pas reçu — ${who} — RDV le ${when}`, text: `L’acompte de ${who} (${euros(x.transfer.amount)}, référence ${x.transfer.ref}) n’est pas noté comme reçu, et le délai est passé.\n\nLe rendez-vous du ${when} est toujours réservé dans l’agenda : rien n’a été annulé.\n\n— Arrivé : « Virement reçu » sur la fiche du RDV.\n— Pas arrivé : appelez le client (${x.phone || 'pas de téléphone'}), ou annulez le RDV depuis sa fiche.\n\n${String(env.ATELIER_URL || 'https://atelier.solarcar37.fr').replace(/\/$/, '')}${url}` }).catch((err) => console.error('[mail] transfer alert', err.message));
     said += 1;
   }
-  return said;
+  return said + lapsed;
+}
+
+const workshopUrl = (env, url) => `${String(env.ATELIER_URL || 'https://atelier.solarcar37.fr').replace(/\/$/, '')}${url}`;
+/** the cheque soon due: the workshop told once (a notification, an e-mail) */
+async function chequeAlert(env, x, now) {
+  const t = x.transfer;
+  await db(env, 'booking/transfer', { session: x.session, transfer: { ...t, alerted: now } });
+  const who = [x.first, x.last].filter(Boolean).join(' ') || 'Le client';
+  const when = longDate(x.date, x.time);
+  const by = dayWords(t.until);
+  const url = `/atelier/rdv/r/${encodeURIComponent(x.session)}`;
+  await notify(env, { title: 'Chèque attendu', body: `${who} — ${euros(t.amount)} au plus tard le ${by} · RDV le ${when}. Sans « Chèque reçu », le RDV s’annule tout seul le ${whenWords(t.cancelAt)}.`, url, tag: `cheque-${x.session}` }, now).catch(() => {});
+  if (env.NOTIFY_TO && env.RESEND_API_KEY)
+    await send(env, { to: env.NOTIFY_TO.split(',').map((m) => m.trim()), subject: `Chèque attendu au plus tard le ${by} — ${who} — RDV le ${when}`, text: `Le chèque d’acompte de ${who} (${euros(t.amount)}, à l’ordre de ${CHEQUE.payee}, réf. ${t.ref}) doit arriver au plus tard le ${by}.\n\n— Arrivé : « Chèque reçu » sur la fiche du RDV (le RDV passe confirmé, le client est prévenu).\n— Pas arrivé : sans rien de votre part, le RDV du ${when} s’annule tout seul le ${whenWords(t.cancelAt)} ; le créneau est libéré et le client reçoit un e-mail d’annulation.\n— Le client l’a posté en retard ? « Repousser le délai » sur la fiche du RDV.\n\n${workshopUrl(env, url)}` }).catch((err) => console.error('[mail] cheque alert', err.message));
+  return 1;
+}
+/** the cheque not received in time: the appointment cancelled (out of the agenda, the slot freed),
+ *  the client told by e-mail (not for one « Enregistré sans envoyer »), the workshop too */
+async function chequeLapsed(env, x, now) {
+  const t = x.transfer;
+  const who = [x.first, x.last].filter(Boolean).join(' ') || 'Le client';
+  const when = longDate(x.date, x.time);
+  const note = `Bonjour ${x.first || ''},\nnous n’avons pas reçu votre chèque d’acompte de ${euros(t.amount)}, attendu au plus tard le ${dayWords(t.until)} : comme indiqué lors de la réservation, votre rendez-vous du ${when} est annulé et le créneau est libéré.\nVotre chèque est déjà en route ? Appelez-nous au ${B.phone} : nous trouverons une solution.`;
+  const r = await atelierCancelBooking(env, x.session, { mail: !t.quiet, note, why: 'chèque d’acompte non reçu à temps : RDV annulé automatiquement' }, now);
+  if (!r.ok) {
+    console.error('[cheque] annulation', x.session, r.error);
+    return 0;
+  }
+  const url = `/atelier/rdv/r/${encodeURIComponent(x.session)}`;
+  const told = r.mailed ? 'Le client a reçu un e-mail d’annulation.' : x.email && !t.quiet ? 'L’e-mail d’annulation au client n’est pas parti : prévenez-le.' : `Le client n’a pas été prévenu par e-mail : appelez-le (${x.phone || 'pas de téléphone'}).`;
+  await notify(env, { title: 'RDV annulé : chèque non reçu', body: `${who} — RDV du ${when} annulé, le créneau est libéré. ${told}`, url, tag: `cheque-${x.session}` }, now).catch(() => {});
+  if (env.NOTIFY_TO && env.RESEND_API_KEY)
+    await send(env, { to: env.NOTIFY_TO.split(',').map((m) => m.trim()), subject: `RDV annulé (chèque non reçu) — ${who} — ${when}`, text: `Le chèque d’acompte de ${who} (${euros(t.amount)}, réf. ${t.ref}) n’était pas noté comme reçu au ${dayWords(t.until)} : le rendez-vous du ${when} est annulé automatiquement, retiré de l’agenda, et le créneau est libéré.\n\n${told}\n\n${workshopUrl(env, url)}` }).catch((err) => console.error('[mail] cheque lapsed', err.message));
+  return 1;
 }
 
 /**
@@ -1193,7 +1288,8 @@ export async function atelierCancelBooking(env, session, o, now) {
   if (bk.event) await deleteEvent(env, env.CALENDAR_WRITE, bk.event).catch((err) => console.error('[atelier] cancel event', err.message));
   if (bk.event) await dropSuites(env, env.CALENDAR_WRITE, bk.event);
   const label = { refund: `acompte remboursé en ligne (${euros(refunded)})`, refundHand: 'acompte remboursé à l’atelier', report: 'acompte reporté sur le prochain RDV', keep: 'acompte conservé (non remboursable)' }[deposit] || 'rien de payé';
-  await db(env, 'booking/cancel', { session, note: `${label}${o.note ? ` — ${String(o.note).slice(0, 200)}` : ''}`, now });
+  const why = o.why ?? o.note;
+  await db(env, 'booking/cancel', { session, note: `${label}${why ? ` — ${String(why).slice(0, 200)}` : ''}`, now });
   if (deposit === 'report' && bk.client_id) await db(env, 'client/note', { id: bk.client_id, text: `Acompte de ${euros(paid)} reporté (RDV du ${bk.date.split('-').reverse().join('/')} annulé) : à déduire du prochain RDV.`, now }).catch(() => {});
   let mailed = false;
   if (o.mail && bk.email)
@@ -1546,6 +1642,8 @@ export async function dailyMails(env, now = Date.now()) {
           c = JSON.parse(m.customer || '{}');
           paidNow = (session.amount_total || 0) / 100;
         } else if (!kept) continue;
+        // (a cheque still awaited: confirmed or cancelled soon, no reminder meanwhile)
+        if (kept && /"kind":"cheque"/.test(kept.transfer || '') && !/"received":/.test(kept.transfer || '')) continue;
         if (kept) {
           q = { items: itemsOfBooking(kept).map((i) => ({ ...i, detail: i.detail || '' })), total: kept.total, minutes: kept.minutes };
           c = c?.email ? c : { firstName: kept.first, lastName: kept.last, email: kept.email, phone: kept.phone, vehicle: kept.vehicle };

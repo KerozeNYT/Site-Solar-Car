@@ -853,3 +853,133 @@ test('a deposit by bank transfer (14 December 2026): the RIB first (« Connexion
   assert.equal(r.status, 303, await r.clone().text());
   assert.ok(!(mails.slice(sent4).find((x) => (x.to || []).includes('sacha.sans@example.com')).attachments || []).length);
 });
+
+test('a deposit by cheque (17 December 2026): the slot kept, the payee and the address e-mailed, 10 working days (never after the eve); the workshop told the day before; « Repousser le délai »; not received, the appointment cancels itself the day after (the slot freed, the client told); « Chèque reçu » confirms it', async () => {
+  const { transferAlerts } = await import('../worker.js');
+  const { chequeDeadline, chequeTimes } = await import('../cheque.js');
+  const { utcToZoned } = await import('../schedule.js');
+  // the 10 working days: public holidays and week-ends not counted; the eve of a nearer appointment
+  assert.equal(chequeDeadline('2026-12-17', '2027-01-20'), '2027-01-04');
+  assert.equal(chequeDeadline('2026-12-17', '2026-12-24'), '2026-12-23');
+  assert.equal(chequeDeadline('2026-12-18', '2026-12-21'), null);
+  assert.equal(chequeDeadline('2026-12-17', '2026-12-21'), '2026-12-18');
+  const nowT = Date.parse('2026-12-17T10:00:00Z');
+  const tt = chequeTimes('2027-01-04', '2027-01-20', nowT);
+  assert.deepEqual([utcToZoned(tt.alertAt, 'Europe/Paris'), utcToZoned(tt.cancelAt, 'Europe/Paris')].map((x) => `${x.date} ${x.time}`), ['2026-12-31 09:00', '2027-01-05 10:00']);
+  // (the appointment the next day: cancelled the same evening)
+  assert.equal(utcToZoned(chequeTimes('2027-01-19', '2027-01-20', nowT).cancelAt, 'Europe/Paris').time, '18:00');
+  let day = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
+  while ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) day = new Date(Date.parse(`${day}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  const form = { prenom: 'Camille', nom: 'Cheque', email: 'camille.cheque@example.com', tel: '0699887711', canal: 'telephone', marque: 'Renault', modele: 'Clio', x_label: 'Vitres teintées — Complet', x_prix: '300', x_min: '240', date: day, heure: '08:00', mode: 'cheque', joindre_devis: '1', force: '1', note: '' };
+  let page = await (await go('/atelier/rdv/nouveau')).text();
+  assert.match(page, /name="mode" value="cheque"/);
+  assert.match(page, /class="chqbox"/);
+  // the recap says the day; too near, it says so, and the appointment is refused
+  const pr = await (await go('/atelier/rdv/prix', { method: 'POST', form })).json();
+  assert.match(pr.html, /Acompte par chèque/);
+  assert.match(pr.html, /Chèque à recevoir au plus tard le <b>/);
+  assert.match(pr.draft, /chèque d’acompte de 90\s€, à l’ordre de SOLAR CAR 37, au plus tard le /);
+  const soon = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  assert.match((await (await go('/atelier/rdv/prix', { method: 'POST', form: { ...form, date: soon } })).json()).html, /RDV trop proche pour un chèque/);
+  assert.match(await (await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...form, date: soon, email: 'camille.tot@example.com' } })).text(), /trop proche pour un acompte par chèque/);
+  // the e-mail seen first: the payee, the address, the reference; nothing sent
+  const sent0 = mails.length;
+  const seen = await (await go('/atelier/rdv/apercu', { method: 'POST', form })).text();
+  assert.match(seen, /À l’ordre de/);
+  assert.match(seen, /395 rue des Entrepreneurs<br>37210 Vouvray/);
+  assert.match(seen, /SC37 \d{4} CHEQUE/);
+  assert.match(seen, /annulé automatiquement/);
+  assert.equal(mails.length, sent0);
+  // booked: the slot kept (« ⏳ Chèque attendu »), the client told how, the workshop too
+  const t0 = Date.now();
+  let r = await go('/atelier/rdv/nouveau', { method: 'POST', form });
+  assert.equal(r.status, 303, await r.clone().text());
+  assert.match(flash(r, 'ok'), /^Créneau réservé dans l’agenda en attendant le chèque de 90\s€, à recevoir au plus tard le [a-z]+ \d+ [a-zéû]+ \(réf\. SC37 \d{4} CHEQUE\)\. Ordre et adresse envoyés à camille\.cheque@example\.com\. Touchez « Chèque reçu » dès qu’il arrive ; sinon le RDV s’annule tout seul le /);
+  const loc = new URL(r.headers.get('location'), SELF).pathname;
+  assert.match(loc, /^\/atelier\/rdv\/r\/cheque-/);
+  const row = (email) => env.ATELIER.db.prepare('SELECT b.* FROM bookings b JOIN clients c ON c.id = b.client_id WHERE c.email = ?').get(email);
+  const b = row('camille.cheque@example.com');
+  const t = JSON.parse(b.transfer);
+  const by = chequeDeadline(utcToZoned(t0, 'Europe/Paris').date, day);
+  assert.deepEqual([t.kind, t.amount, t.days, b.paid, b.total, utcToZoned(t.until, 'Europe/Paris').date], ['cheque', 90, 10, 0, 300, by]);
+  assert.ok(t.cancelAt > t.until && t.alertAt < t.until);
+  const ev = cal[CAR].find((e) => e.extendedProperties?.private?.session === b.session);
+  assert.match(ev.summary, /^⏳ Chèque attendu — /);
+  assert.match(ev.description, /Acompte attendu par chèque : 90\s€ — reste à régler à l’atelier : 210\s€/);
+  assert.match(ev.description, /Chèque attendu au plus tard le .*à l’ordre de SOLAR CAR 37.*Sans chèque, le RDV s’annule tout seul le /);
+  const m = mails.slice(sent0).find((x) => (x.to || []).includes('camille.cheque@example.com'));
+  assert.match(m.subject, /: acompte par chèque$/);
+  assert.match(m.html, /En attente de votre chèque/);
+  assert.match(m.html, /à l’ordre de SOLAR CAR 37/);
+  assert.match(m.html, /395 rue des Entrepreneurs/);
+  assert.match(m.html, new RegExp(t.ref));
+  assert.deepEqual(m.attachments.map((a) => a.filename), [`Devis D-2026-000${estimates} - SOLAR CAR 37.pdf`]);
+  assert.ok(mails.slice(sent0).find((x) => (x.to || []).includes(env.NOTIFY_TO) && /· chèque attendu$/.test(x.subject) && /acompte attendu par chèque/.test(x.html)));
+  // its page, the home page
+  page = await (await go(loc)).text();
+  assert.match(page, /Chèque attendu<\/h2>/);
+  assert.match(page, /Chèque reçu : confirmer le RDV/);
+  assert.match(page, /Repousser le délai/);
+  assert.doesNotMatch(page, /Virement attendu<\/h2>/);
+  page = await (await go('/atelier')).text();
+  assert.match(page, /1 chèque attendu</);
+  assert.match(page, /id="cheques"/);
+  assert.doesNotMatch(page, /id="virements"/);
+  // the day before: the workshop told once; nothing cancelled, no reminder of the day before
+  const sent1 = mails.length;
+  await transferAlerts(env, t.alertAt + 1000);
+  await transferAlerts(env, t.alertAt + 3600000);
+  assert.equal(mails.slice(sent1).filter((x) => /^Chèque attendu au plus tard le /.test(x.subject)).length, 1);
+  assert.equal(row('camille.cheque@example.com').cancelled, 0);
+  // « Repousser le délai »: later, the alert to come again
+  r = await go(`${loc}/cheque`, { method: 'POST', form: { envoi: 'delai' } });
+  assert.match(flash(r, 'ok'), /^Délai repoussé : le chèque est attendu jusqu’au /);
+  const t2 = JSON.parse(row('camille.cheque@example.com').transfer);
+  assert.ok(t2.until > t.until && t2.cancelAt > t.cancelAt && !t2.alerted && t2.delayed === 1);
+  // a second one, never received: cancelled by itself the day after (two runs, once)
+  r = await go('/atelier/rdv/nouveau', { method: 'POST', form: { ...form, prenom: 'Dominique', nom: 'Oubli', email: 'dominique.oubli@example.com', tel: '0699887712', heure: '13:30', joindre_devis: '0' } });
+  assert.equal(r.status, 303, await r.clone().text());
+  const b2 = row('dominique.oubli@example.com');
+  const tb = JSON.parse(b2.transfer);
+  const sent2 = mails.length;
+  await transferAlerts(env, tb.cancelAt - 60000);
+  assert.equal(row('dominique.oubli@example.com').cancelled, 0);
+  await transferAlerts(env, tb.cancelAt + 1000);
+  await transferAlerts(env, tb.cancelAt + 3600000);
+  const gone = row('dominique.oubli@example.com');
+  assert.ok(gone.cancelled > 0);
+  assert.match(gone.cancel_note || '', /chèque d’acompte non reçu à temps/);
+  assert.ok(!cal[CAR].some((e) => e.extendedProperties?.private?.session === b2.session));
+  const bye = mails.slice(sent2).filter((x) => (x.to || []).includes('dominique.oubli@example.com'));
+  assert.equal(bye.length, 1);
+  assert.match(bye[0].subject, /est annulé$/);
+  assert.match(bye[0].html, /nous n’avons pas reçu votre chèque d’acompte de 90\s€/);
+  assert.equal(mails.slice(sent2).filter((x) => /^RDV annulé \(chèque non reçu\)/.test(x.subject)).length, 1);
+  // the first one still kept (its new day not come)
+  assert.equal(row('camille.cheque@example.com').cancelled, 0);
+  // « Chèque reçu »: the deposit noted (a cheque), the appointment confirmed, the client told
+  const sent3 = mails.length;
+  const look = await (await go(`${loc}/cheque`, { method: 'POST', form: { envoi: 'voir', montant: '90' } })).text();
+  assert.match(look, /chèque d’acompte de 90\s€ est bien reçu/);
+  assert.equal(mails.length, sent3);
+  r = await go(`${loc}/cheque`, { method: 'POST', form: { envoi: 'recu', montant: '90', prevenir: '1' } });
+  assert.match(flash(r, 'ok'), /^Chèque de 90\s€ noté : le RDV est confirmé dans l’agenda, confirmation envoyée au client\. Reste à régler à l’atelier : 210\s€\.$/);
+  const after = row('camille.cheque@example.com');
+  assert.equal(after.paid, 90);
+  assert.ok(JSON.parse(after.payments).some((p) => p.how === 'cheque' && p.amount === 90));
+  const ev2 = cal[CAR].find((e) => e.extendedProperties?.private?.session === b.session);
+  assert.match(ev2.summary, /^RDV /);
+  assert.equal(ev2.colorId, '9');
+  assert.match(ev2.description, /Acompte reçu par chèque le .* : 90\s€ — reste à régler : 210\s€/);
+  assert.doesNotMatch(ev2.description, /Chèque attendu au plus tard/);
+  const conf = mails.slice(sent3).find((x) => (x.to || []).includes('camille.cheque@example.com'));
+  assert.match(conf.html, /chèque d’acompte de 90\s€ est bien reçu/);
+  assert.match(conf.html, /Acompte réglé par chèque/);
+  assert.match(await (await go(loc)).text(), /Acompte reçu par chèque le/);
+  assert.doesNotMatch(await (await go('/atelier')).text(), /id="cheques"/);
+  // received: never cancelled later
+  await transferAlerts(env, t2.cancelAt + 1000);
+  assert.equal(row('camille.cheque@example.com').cancelled, 0);
+  r = await go(`${loc}/cheque`, { method: 'POST', form: { envoi: 'recu', montant: '90' } });
+  assert.match(flash(r, 'err'), /Le chèque est déjà noté/);
+});

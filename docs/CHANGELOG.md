@@ -1,5 +1,16 @@
 # Journal des changements
 
+## 17 décembre 2026 — Acompte par chèque dans Nouveau RDV
+
+- **Nouveau mode de paiement « Acompte par chèque »** dans Nouveau RDV (à côté du virement). Le créneau est **réservé tout de suite** dans l'agenda, en jaune : « ⏳ Chèque attendu — … ».
+- **E-mail au client** (« … : acompte par chèque », badge « En attente de votre chèque ») : le RDV, l'acompte (30 % ou au choix), et le cadre « Chèque de l'acompte » : montant, **à l'ordre de SOLAR CAR 37**, **adresse** (SOLAR CAR 37, 395 rue des Entrepreneurs, 37210 Vouvray, ou dépôt à l'atelier), **référence à noter au dos** (ex. « SC37 1801 MARTIN ») et date limite. Il dit clairement que **sans chèque reçu à cette date, le RDV est annulé automatiquement**. Le devis peut être joint (case cochée d'office, comme pour le virement).
+- **Délai : 10 jours ouvrés** après la prise du RDV (lundi au vendredi, jours fériés non comptés), jamais après la veille du RDV. Le récapitulatif affiche la date (avertissement quand c'est la veille du RDV) ; un RDV trop proche (moins d'un jour ouvré) est refusé pour ce mode.
+- **La veille du délai** : alerte à l'atelier (notification + e-mail « Chèque attendu au plus tard le … »).
+- **Pas reçu : annulation automatique** le lendemain du délai à 10 h (le soir même à 18 h si le RDV est le lendemain) : RDV retiré de l'agenda, créneau libéré, e-mail d'annulation au client (« nous n'avons pas reçu votre chèque… »), notification + e-mail à l'atelier « RDV annulé (chèque non reçu) ». Une annulation par heure au plus, les suivantes l'heure d'après (limite de Cloudflare). Pas de rappel « veille du RDV » tant que le chèque est attendu.
+- **Fiche du RDV, carte « Chèque attendu »** : montant modifiable, « Voir l'e-mail de confirmation », **« Chèque reçu : confirmer le RDV »** (livre des recettes, moyen chèque ; RDV confirmé dans l'agenda ; confirmation au client) et **« Repousser le délai (3 jours ouvrés) »** pour un client qui a posté en retard.
+- **Accueil** : pastille « N chèque(s) attendu(s) » et carte « Chèques attendus » (date limite, ou date d'annulation une fois le délai passé).
+- Technique : `booking/cheque.js` (nouveau : délais, jours ouvrés), `worker.js` (`atelierTransferBooking` / `atelierTransferReceived` / `transferAlerts` gèrent `kind: 'cheque'`, `atelierChequeDelay`), `mail.js` (`sendChequeAsk`), `atelier.js`, `atelier-look.js`. Test : `booking/test/abby.test.mjs`.
+
 ## 16 décembre 2026 — Appli clients : plus de voiture 3D, la vitrine des réalisations
 
 À la demande de l'atelier, toutes les voitures 3D qui tournaient sont retirées de l'appli clients
