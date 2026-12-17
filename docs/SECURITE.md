@@ -50,6 +50,11 @@ Si le site ajoute un service externe (réservation en ligne, flux Instagram…),
    ne lisait, est retirée. Enregistrement vérifié le même soir (un seul `_dmarc`) :
    `v=DMARC1; p=quarantine; rua=mailto:…@dmarc-reports.cloudflare.net`. Étape suivante, une fois
    quelques semaines de rapports propres dans ce tableau de bord : `p=reject`.
+   Contrôle programmé (17 décembre 2026) : chaque lundi à 9 h 35, Claude relit l'enregistrement
+   et les rapports (GraphQL Cloudflare, `dmarcReportsSourcesAdaptiveGroups` : le jeton d'API a
+   besoin du droit « Zone · Analytics · Read ») et propose `p=reject` à l'atelier quand il y a au
+   moins 3 semaines de rapports, dont une d'activité normale après la réouverture du 4 janvier
+   2027, et 100 % des envois légitimes conformes. Rien ne change sans l'accord de l'atelier.
 4. **Clé Google Maps** (avis en direct, `content/site.js`, `google.mapsApiKey`) : elle est
    publique par nature, mais doit rester limitée dans
    [Google Cloud → Identifiants](https://console.cloud.google.com/apis/credentials) :
