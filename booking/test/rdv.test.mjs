@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, createHmac } from 'node:crypto';
 import worker, { sendPlannedMails } from '../worker.js';
 import { Atelier } from '../store.js';
-import { zonedToUtc, addDays, utcToZoned } from '../schedule.js';
+import { zonedToUtc, addDays, utcToZoned, frenchHolidays } from '../schedule.js';
 import { installFakes } from './fakes.mjs';
 import { fakeDO } from './fake-do.mjs';
 import { fakeStats } from './fake-stats.mjs';
@@ -42,15 +42,26 @@ const sql = (q, ...b) => env.ATELIER.db.prepare(q).all(...b);
 let cookie = '';
 const go = (path, { method = 'GET', form } = {}) => worker.fetch(new Request(`${SELF}${path}`, { method, body: form ? new URLSearchParams(form) : undefined, redirect: 'manual', headers: { origin: method === 'GET' ? undefined : SELF, cookie } }), env);
 const where = (res) => new URL(res.headers.get('location'), SELF);
+// the first working day from `d` whose morning, 8-12, and afternoon, 13-17, are free, asked of the
+// server (the same agenda as the editor's check, every calendar read): the tests' days move with
+// today's date, so a day fixed from `day` would meet another test's appointment sooner or later
+const freeDayFrom = async (d) => {
+  for (let n = 0; n < 60; n++, d = addDays(d, 1)) {
+    const { times = [] } = await (await go(`/atelier/creneaux?date=${d}&minutes=240`)).json();
+    if (times.includes('08:00') && times.includes('13:00')) return d;
+  }
+  assert.fail(`no free day in the 60 days before ${d}`);
+};
 const hook = (event) => {
   const payload = JSON.stringify(event);
   const t = Math.floor(Date.now() / 1000);
   const v1 = createHmac('sha256', WHSEC).update(`${t}.${payload}`).digest('hex');
   return worker.fetch(new Request(`${SELF}/api/stripe-webhook`, { method: 'POST', body: payload, headers: { 'stripe-signature': `t=${t},v1=${v1}` } }), env);
 };
-// a Thursday two weeks ahead; HOME busy 13:00-15:00 that day
+// a Thursday two weeks ahead, a working day (no slot is offered on a public holiday: Ascension,
+// 11 November… fall on a Thursday some years); HOME busy 13:00-15:00 that day
 let day = utcToZoned(Date.now() + 14 * 86400000, TZ).date;
-while (new Date(`${day}T12:00:00Z`).getUTCDay() !== 4) day = addDays(day, 1);
+while (new Date(`${day}T12:00:00Z`).getUTCDay() !== 4 || frenchHolidays(Number(day.slice(0, 4))).has(day)) day = addDays(day, 1);
 cal[HOME].push({ id: 'h1', status: 'confirmed', start: { dateTime: new Date(zonedToUtc(day, '13:00', TZ)).toISOString() }, end: { dateTime: new Date(zonedToUtc(day, '15:00', TZ)).toISOString() } });
 
 const form = (extra = {}) => ({
@@ -349,7 +360,7 @@ test('a service booked changed at the workshop (all the windows, finally the fro
     return execFileSync('pdftotext', ['-layout', f, '-']).toString();
   };
   let txt = pdfText(await res.arrayBuffer());
-  assert.match(txt, /Devis mis à jour pour votre rendez-vous du \S+ \d+ \S+ \d{4} à 8 h 00 : il remplace le précédent\./);
+  assert.match(txt, /Devis mis à jour pour votre rendez-vous du \S+ \d+(?:er)? \S+ \d{4} à 8 h 00 : il remplace le précédent\./);
   assert.match(txt, /N° D-202\d+-\d{4}-2/);
   assert.match(txt, /Vitres teintées — Avant/);
   assert.match(txt, /Feux teintés — Feux arrière/);
@@ -2365,7 +2376,7 @@ test('« Nouveau RDV »: the deposit asked online, 30 % or the amount chosen (th
   assert.match(page, /<select name="x_min" aria-label="Durée de la prestation"><option value="">Durée<\/option>/);
   assert.match(page, /<option value="90">1 h 30<\/option>/);
   assert.match(page, /<div class="xhead" aria-hidden="true"><span>Prestation<\/span><span>Libellé<\/span><span>Prix<\/span><span>Durée<\/span>/);
-  const later2 = addDays(day, 21);
+  const later2 = await freeDayFrom(addDays(day, 21));
   const f = form({ date: later2, heure: '09:00', email: 'acompte.choisi@example.com', tel: '06 11 22 33 44', prenom: 'Inès', nom: 'Robert', acompte_choix: 'montant', acompte: '100', acompte_unite: 'amount' });
   // the recap: the amount chosen
   const recap = await (await go('/atelier/rdv/prix', { method: 'POST', form: f })).json();
@@ -2391,9 +2402,17 @@ test('« Nouveau RDV »: the deposit asked online, 30 % or the amount chosen (th
 });
 
 test('a long job (« Durée » 24 h): it fills the blocks 8-12, 13-17 one after the other (the weekend skipped), one calendar event per block; shown on each day; moved and cancelled with all its blocks; a time out of the opening hours refused', async () => {
-  // a Thursday well ahead: Thursday, Friday, then Monday
+  // a Thursday well ahead: Thursday, Friday, then Monday. Asked of the server, for that week and
+  // the next one (where the job is moved): from 8:00, the 24 h free in the agenda and done on the
+  // Monday at 17:00, so no public holiday on the way (Easter Monday, Whit Monday… move the job a
+  // day on); the other tests' days and the holidays move with today's date
+  const thuFriMon = async (d) => (await (await go(`/atelier/creneaux?date=${d}&minutes=1440`)).json()).ends?.['08:00'] === `${addDays(d, 4)} 17:00`;
   let thu = addDays(day, 42);
   while (new Date(`${thu}T12:00:00Z`).getUTCDay() !== 4) thu = addDays(thu, 1);
+  for (let n = 0; !((await thuFriMon(thu)) && (await thuFriMon(addDays(thu, 7)))); n++) {
+    assert.ok(n < 20, `no free Thursday from ${addDays(thu, -7 * n)} on`);
+    thu = addDays(thu, 7);
+  }
   const mon = addDays(thu, 4);
   const page = await (await go('/atelier/rdv/nouveau')).text();
   assert.match(page, /<option value="480">8 h \(1 journée\)<\/option>/);
@@ -2411,7 +2430,8 @@ test('a long job (« Durée » 24 h): it fills the blocks 8-12, 13-17 one after 
   assert.equal(res.status, 303);
   const first = cal[CAR].find((e) => /Covering complet/.test(e.summary || '') && e.extendedProperties?.private?.session && e.start.dateTime.startsWith(thu));
   assert.ok(first, 'the first block');
-  const blocks = () => cal[CAR].filter((e) => e.id === first.id || e.extendedProperties?.private?.suiteOf === first.id).map((e) => `${utcToZoned(Date.parse(e.start.dateTime), TZ).date.slice(5)} ${utcToZoned(Date.parse(e.start.dateTime), TZ).time}-${utcToZoned(Date.parse(e.end.dateTime), TZ).time}`).sort();
+  // (in the order of time: « 01-03 » comes after « 12-30 » when the job runs into January)
+  const blocks = () => cal[CAR].filter((e) => e.id === first.id || e.extendedProperties?.private?.suiteOf === first.id).sort((a, b) => Date.parse(a.start.dateTime) - Date.parse(b.start.dateTime)).map((e) => `${utcToZoned(Date.parse(e.start.dateTime), TZ).date.slice(5)} ${utcToZoned(Date.parse(e.start.dateTime), TZ).time}-${utcToZoned(Date.parse(e.end.dateTime), TZ).time}`);
   const fri = addDays(thu, 1);
   assert.deepEqual(blocks(), [`${thu.slice(5)} 08:00-12:00`, `${thu.slice(5)} 13:00-17:00`, `${fri.slice(5)} 08:00-12:00`, `${fri.slice(5)} 13:00-17:00`, `${mon.slice(5)} 08:00-12:00`, `${mon.slice(5)} 13:00-17:00`]);
   assert.ok(cal[CAR].some((e) => e.extendedProperties?.private?.suiteOf === first.id && /\(suite 6\/6\)$/.test(e.summary)));
@@ -3020,18 +3040,7 @@ test('« RDV fixé + acompte » (10 December 2026): the day set in the quote edi
   const ed = await (await go(`/atelier/devis/${q.id}/rediger?mode=rdv`)).text();
   assert.match(ed, /name="apres" value="rdv" checked/);
   assert.match(ed, /class="drdv" data-drdv><div class="row">/);
-  // (a working day whose morning, 8-12, and afternoon, 13-17, are free, asked of the server: the
-  // same agenda as the editor's check, every calendar read; the other tests' days move with
-  // today's date, so a fixed day would meet one of them sooner or later)
-  const freeDay = async (d) => {
-    const { times = [] } = await (await go(`/atelier/creneaux?date=${d}&minutes=240`)).json();
-    return times.includes('08:00') && times.includes('13:00');
-  };
-  let day1 = addDays(day, 29);
-  for (let n = 0; !(await freeDay(day1)); n++) {
-    assert.ok(n < 60, `no free day from ${addDays(day, 29)} on`);
-    day1 = addDays(day1, 1);
-  }
+  const day1 = await freeDayFrom(addDays(day, 29));
   const lines = [['l_preset', ''], ['l_label', 'Covering du toit'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '350'], ['vehicule', 'Audi A3'], ['duree', '180'], ['apres', 'rdv'], ['message', 'Bonjour Fabien,\n\nVoici votre devis et votre rendez-vous.']];
   // no day yet: said, nothing made nor sent
   const n0 = mails.length;
