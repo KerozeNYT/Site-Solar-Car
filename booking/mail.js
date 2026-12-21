@@ -118,6 +118,75 @@ const paidLabel = (mode, how = '') => (how === 'virement' ? 'Acompte réglé par
 const small = (t) => `<p style="margin:14px 0 0;font-size:13px;line-height:1.55;color:#77736b">${t}</p>`;
 const intro = (t) => `<p style="margin:0 0 4px;font-size:15px;line-height:1.6;color:#111;white-space:pre-wrap">${t}</p>`;
 
+const B64 = Uint8Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', (c) => c.charCodeAt(0));
+/** bytes in base64, written as ASCII into out from pos; the new pos */
+function base64Into(bytes, out, pos) {
+  const n = bytes.length;
+  const whole = n - (n % 3);
+  let i = 0;
+  for (; i < whole; i += 3) {
+    const v = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    out[pos++] = B64[v >> 18];
+    out[pos++] = B64[(v >> 12) & 63];
+    out[pos++] = B64[(v >> 6) & 63];
+    out[pos++] = B64[v & 63];
+  }
+  if (n > whole) {
+    const v = (bytes[i] << 16) | (n - whole === 2 ? bytes[i + 1] << 8 : 0);
+    out[pos++] = B64[v >> 18];
+    out[pos++] = B64[(v >> 12) & 63];
+    out[pos++] = n - whole === 2 ? B64[(v >> 6) & 63] : 61;
+    out[pos++] = 61;
+  }
+  return pos;
+}
+/** the e-mail as the sending service's JSON, with files of a form (up to 25 MB) base64-encoded
+ *  straight into the bytes sent, each file read piece by piece: never the whole e-mail as text, nor
+ *  a second copy of a file (a worker has 128 MB; 25 MB of files make 34 MB to send) */
+export async function jsonWithFiles(payload, blobs) {
+  const enc = new TextEncoder();
+  const { attachments = [], ...rest } = payload;
+  const head = enc.encode(`${JSON.stringify(rest).slice(0, -1)},"attachments":[${attachments.map((a) => `${JSON.stringify(a)},`).join('')}`);
+  const parts = blobs.map((x, i) => ({
+    open: enc.encode(`${i ? ',' : ''}{"filename":${JSON.stringify(x.filename)}${x.type ? `,"content_type":${JSON.stringify(x.type)}` : ''},"content":"`),
+    blob: x.blob,
+  }));
+  const shut = enc.encode('"}');
+  const tail = enc.encode(']}');
+  const total = head.length + tail.length + parts.reduce((a, p) => a + p.open.length + 4 * Math.ceil(p.blob.size / 3) + shut.length, 0);
+  const out = new Uint8Array(total);
+  out.set(head);
+  let pos = head.length;
+  for (const p of parts) {
+    out.set(p.open, pos);
+    pos += p.open.length;
+    // the bytes left over (1 or 2) go with the next piece: base64 works by 3
+    let carry = new Uint8Array(0);
+    const reader = p.blob.stream().getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      let piece = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+      if (carry.length) {
+        const joined = new Uint8Array(carry.length + piece.length);
+        joined.set(carry);
+        joined.set(piece, carry.length);
+        piece = joined;
+      }
+      const cut = piece.length - (piece.length % 3);
+      pos = base64Into(piece.subarray(0, cut), out, pos);
+      carry = piece.slice(cut);
+    }
+    pos = base64Into(carry, out, pos);
+    out.set(shut, pos);
+    pos += shut.length;
+  }
+  out.set(tail, pos);
+  pos += tail.length;
+  if (pos !== total) throw new Error(`attachments: ${pos} bytes written for ${total}`);
+  return out;
+}
+
 export async function send(env, mail) {
   // « Aperçu de l'e-mail » (the workshop's space): the e-mail kept to be shown, never sent
   if (Array.isArray(env.CAPTURE)) {
@@ -131,10 +200,12 @@ export async function send(env, mail) {
     const bcc = [...new Set([...[mail.bcc || []].flat().map((x) => String(x).toLowerCase()), ...shop])];
     mail = { ...mail, bcc };
   }
+  const { blobs, ...plain } = mail;
+  const payload = { from: env.MAIL_FROM || `${B.name} <onboarding@resend.dev>`, ...plain };
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM || `${B.name} <onboarding@resend.dev>`, ...mail }),
+    body: blobs?.length ? await jsonWithFiles(payload, blobs) : JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(`resend ${res.status} ${(await res.text()).slice(0, 200)}`);
   return (await res.json().catch(() => ({}))).id || '';
@@ -420,6 +491,8 @@ export async function sendClientMessage(env, m) {
     to: [m.to],
     reply_to: B.email,
     subject: m.subject,
+    // the files of the form (store.js client/write), sent as attachments
+    ...(m.files?.length && !m.dry ? { blobs: m.files } : {}),
     html: card({ kicker: m.kicker || 'Un mot de l’atelier', big: esc(m.subject) }, `${words}${button}${small(`Une question ? Répondez simplement à cet e-mail, ou appelez-nous au ${tel()}.`)}`),
     text: `${m.text}${m.button?.href ? `\n\n${m.button.label} : ${m.button.href}` : ''}`,
   };

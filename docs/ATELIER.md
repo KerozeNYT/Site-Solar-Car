@@ -542,6 +542,14 @@ de confirmation) ; la demande, ses messages et ses photos sont effacés, la fich
   **Message libre**. Objet et texte modifiables ; « Voir l'e-mail » (rien ne part), puis
   « Envoyer ». L'e-mail part de l'adresse de l'atelier (réponse du client sur contact@), une copie
   arrive à l'atelier, et la fiche note « E-mail « … » envoyé depuis l'atelier ».
+  **Pièces jointes** : photos, PDF, vidéos, tout type sauf ceux que Gmail refuse (.exe, .bat, .js…),
+  **25 Mo au total** (la limite de Gmail). On peut en ajouter en plusieurs fois, la liste montre le
+  poids de chacune et le total, « × » en retire une ; au-delà de 25 Mo, rien ne part. « Voir
+  l'e-mail » liste leurs noms (les fichiers ne partent qu'à l'envoi). La note de la fiche les nomme.
+  Technique : le formulaire est lu par la base (`store.js`, `client/write`), pas par le worker de
+  l'espace (ses quelques millisecondes de calcul) ; les fichiers sont encodés directement dans
+  l'envoi (`mail.js`, `jsonWithFiles` : 25 Mo de fichiers font 35 Mo à envoyer, sous les 40 Mo du
+  service d'envoi).
 - **Télécharger pour Excel** : un fichier `.csv` (séparateur « ; », accents conservés) avec
   coordonnées, statut (prospect ou client confirmé), véhicules, source, nombre de RDV, montant payé en ligne, demandes, code de parrainage,
   dates de premier et dernier contact, notes. À importer aussi dans le logiciel de facturation.

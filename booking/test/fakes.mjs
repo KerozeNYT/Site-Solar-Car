@@ -12,7 +12,8 @@ export function installFakes(calendars, { checkoutUrl = () => 'https://checkout.
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
     const method = init.method || 'GET';
-    const body = init.body;
+    // an e-mail with files (mail.js jsonWithFiles) goes as bytes
+    const body = init.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : init.body;
     const ok = (j, status = 200) => new Response(j == null ? null : JSON.stringify(j), { status, headers: { 'content-type': 'application/json' } });
     if (url.host === 'oauth2.googleapis.com') {
       const assertion = new URLSearchParams(body).get('assertion');

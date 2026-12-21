@@ -25,13 +25,14 @@
 import { listAllEvents, spanOf, versionOf } from './google.js';
 import { CAL_BACK, CAL_AHEAD } from './calendar-span.js';
 import { flagsOf, mover, reopen, give, receive } from './move.js';
-import { bookingRules as R, referralCode, howHeardText, CANALS, quoteDeposit } from '../content/booking.js';
+import { bookingRules as R, referralCode, howHeardText, CANALS, quoteDeposit, formatEuros } from '../content/booking.js';
 import { promoSeeds, bannerSeeds } from '../content/promos.js';
 import { campaignSeeds, blankCampaign, campaignRules as CR } from '../content/campaigns.js';
 import { business as B, services as SERVICES } from '../content/site.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
-import { giftCard as G, premium as P, tierOf, nextTier, isGiftCode, isPremiumCode, GIFT_PREFIX, PREMIUM_PREFIX, giftTime } from '../content/offers.js';
-import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject, slotText, niceName } from './mail.js';
+import { giftCard as G, premium as P, tierOf, nextTier, isGiftCode, isPremiumCode, GIFT_PREFIX, PREMIUM_PREFIX, giftTime, giftAmount } from '../content/offers.js';
+import { sendQuoteMails, sendToClient, notifyWorkshop, quoteSubject, slotText, niceName, sendClientMessage } from './mail.js';
+import { WRITE_MODELS, writeButton, WRITE_MAX, blockedType, sizeText, fileName } from './write.js';
 import { parseMail, freshText, htmlToText, bytesOf } from './mime.js';
 import { readTable } from './xlsx.js';
 import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './client-import.js';
@@ -1449,6 +1450,7 @@ export class Atelier {
     if (path === 'quote/submit') return Response.json(await this.quote(req));
     // the workshop's answer written in its space (multipart, with files)
     if (path === 'quote/reply') return Response.json(await this.quoteReply(req));
+    if (path === 'client/write') return Response.json(await this.clientWrite(req));
     // an e-mail to the discussion relay (booking/worker.js, email handler)
     if (path === 'mail/in') return Response.json(await this.mailIn(req));
     // a file of a discussion, as it is
@@ -1849,6 +1851,60 @@ export class Atelier {
     this.run('UPDATE requests SET unread = 0 WHERE id = ?', r.id);
     this.follow(r.id, now);
     return { ok: true };
+  }
+
+  /** POST client/write (x-client, multipart: modele, objet, message, montant, envoi, fichiers):
+   *  « Écrire » from a client's card (21 December 2026). The form is read here, not in the front
+   *  worker (its few milliseconds of work): its files (25 MB together, Gmail's limit; never a type
+   *  Gmail refuses) go with the e-mail, and the sending is noted on the card. envoi=voir: the
+   *  e-mail made to be seen, the files only named (fichiers_noms: « name|size », the page keeps them) */
+  async clientWrite(req) {
+    const now = Number(req.headers.get('x-now')) || Date.now();
+    const c = this.clientCard(Number(req.headers.get('x-client')) || 0);
+    if (!c) return { ok: false, gone: true, error: 'Client introuvable.' };
+    const f = await req.formData();
+    const g = (k) => String(f.get(k) ?? '').trim();
+    const values = { modele: g('modele'), objet: String(f.get('objet') ?? ''), message: String(f.get('message') ?? ''), montant: g('montant') };
+    const files = f
+      .getAll('fichiers')
+      .filter((v) => v && typeof v === 'object' && v.size > 0)
+      .map((v) => ({ filename: fileName(v.name), type: /^[\w.+-]+\/[\w.+-]+$/.test(v.type || '') ? v.type : '', blob: v }));
+    const named = files.length
+      ? files.map((x) => ({ name: x.filename, size: x.blob.size }))
+      : f
+          .getAll('fichiers_noms')
+          .slice(0, 100)
+          .map((v) => {
+            const [, name, size] = /^(.*)\|(\d+)$/.exec(String(v)) || [];
+            return name ? { name: fileName(name), size: Number(size) } : null;
+          })
+          .filter(Boolean);
+    const key = Object.hasOwn(WRITE_MODELS, values.modele) ? values.modele : 'libre';
+    const subject = values.objet.replace(/\s+/g, ' ').trim().slice(0, 150);
+    const text = values.message.replace(/\r\n?/g, '\n').trim().slice(0, 5000);
+    // a page made again: the browser cannot give the files back, so they are asked for again
+    const fail = (error) => ({ ok: false, error: files.length ? `${error} Choisissez à nouveau les pièces jointes.` : error, values });
+    if (!subject || !text) return fail('Écrivez l’objet et le message.');
+    if (key === 'cadeau' && values.montant && !giftAmount(values.montant)) return fail(`Montant de la carte : entre ${G.min} et ${formatEuros(G.max)} (ou laissez vide).`);
+    const bad = named.find((x) => blockedType(x.name));
+    if (bad) return fail(`Gmail refuse les fichiers .${blockedType(bad.name)} (« ${bad.name} ») : retirez-le.`);
+    const total = named.reduce((a, x) => a + x.size, 0);
+    if (total > WRITE_MAX) return fail(`Pièces jointes trop lourdes : ${sizeText(total)} pour 25 Mo au plus (la limite de Gmail).`);
+    const m = { to: c.email || 'client@exemple.fr', first: c.first, subject, text, kicker: WRITE_MODELS[key].kicker, button: writeButton(this.env, key, values.montant) };
+    if (g('envoi') === 'voir') {
+      const x = await sendClientMessage({ ...this.env, RESEND_API_KEY: this.env.RESEND_API_KEY || 're_apercu' }, { ...m, dry: true });
+      return { ok: true, preview: { to: c.email || '', subject: x.subject, html: x.html, files: named } };
+    }
+    if (!c.email) return fail('Ce client n’a pas d’adresse e-mail : ajoutez-la sur sa fiche.');
+    try {
+      await sendClientMessage(this.env, { ...m, files });
+    } catch (err) {
+      console.error('[mail] client message', err.message);
+      return fail('L’e-mail n’est pas parti : réessayez dans un instant.');
+    }
+    const joined = files.length ? ` (${files.length > 1 ? `${files.length} pièces jointes` : '1 pièce jointe'} : ${files.map((x) => x.filename).join(', ')})` : '';
+    this.route('client/note', { id: c.id, text: `E-mail « ${subject} » envoyé depuis l’atelier${joined}.` }, now);
+    return { ok: true, sent: true, email: c.email, subject, files: files.length };
   }
 
   /** a price agreed with the client, without a quote written in the space: the service, its price,

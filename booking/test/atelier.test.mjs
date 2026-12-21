@@ -33,7 +33,8 @@ const env = {
   MAIL_CLIENTS: '0',
   STATS_KEY: 'cle-stats',
   STATS: fakeStats(),
-  ATELIER: fakeDO(Atelier),
+  // the database sees the worker's settings, as on Cloudflare (its e-mails: « Écrire » with files)
+  ATELIER: fakeDO(Atelier, () => env),
   ATELIER_SECRET: 'secret-de-test',
 };
 const { cal, sessions, mails } = installFakes({ CAR, HOME, PERSO });
@@ -209,7 +210,7 @@ test('the client file: bookings and quote requests come in by themselves, one ca
   assert.equal((await db(env, 'clients/list', { q: 'petit' })).clients.length, 0);
 });
 
-test('« Écrire » from a client’s card (21 December 2026): an e-mail from the space, from a model (the gift card, its amount chosen in advance) or free; seen first, sent on the touch, noted on the card', async () => {
+test('« Écrire » from a client’s card (21 December 2026): an e-mail from the space, from a model (the gift card, its amount chosen in advance) or free, with attachments (25 MB, never a type Gmail refuses); seen first, sent on the touch, noted on the card', async () => {
   const made = await go('/atelier/clients', { method: 'POST', form: { firstName: 'Paul', lastName: 'Cadeau', email: 'paul.cadeau@example.com', phone: '06 44 55 66 77' } });
   const paul = { id: Number(where(made).pathname.split('/').pop()) };
   assert.ok(paul.id > 0, where(made).href);
@@ -258,6 +259,46 @@ test('« Écrire » from a client’s card (21 December 2026): an e-mail from th
   assert.match(m.text, /Choisir ma carte cadeau : https:\/\/www\.solarcar37\.fr\/carte-cadeau\/\?montant=150$/);
   assert.ok([m.bcc].flat().includes('contact.solarcar37@gmail.com'));
   assert.match((await db(env, 'client/get', { id: paul.id })).client.notes, /E-mail « Votre carte cadeau SOLAR CAR 37 » envoyé depuis l’atelier\./);
+  // attachments (21 December 2026): the form sent with its files (multipart), read by the database
+  p = await (await go(`/atelier/clients/${paul.id}/ecrire`)).text();
+  assert.match(p, /enctype="multipart\/form-data"/);
+  assert.match(p, /<input id="w-files" name="fichiers" type="file" multiple data-attach data-max="26214400" data-blocked="[^"]*\bexe\b/);
+  const fd = (extra, files = []) => {
+    const x = new FormData();
+    for (const [k, v] of Object.entries({ ...form, ...extra })) x.append(k, v);
+    for (const f of files) x.append('fichiers', f);
+    return x;
+  };
+  const pdf = new File([new Uint8Array(300000).map((_, i) => i & 255)], 'devis carte.pdf', { type: 'application/pdf' });
+  const jpg = new File([new Uint8Array([255, 216, 255, 1, 2])], 'photo.jpg', { type: 'image/jpeg' });
+  // seen first: the files stay on the page, their names only listed
+  const look = fd({ envoi: 'voir' });
+  look.append('fichiers_noms', 'devis carte.pdf|300000');
+  p = await (await go(`/atelier/clients/${paul.id}/ecrire`, { method: 'POST', body: look })).text();
+  assert.match(p, /Aperçu, rien n’est parti/);
+  assert.match(p, /Pièce jointe : <b[^>]*>devis carte\.pdf<\/b> \(293 Ko\)/);
+  // a type Gmail refuses, more than 25 MB: said, the words kept, nothing sent
+  const sent1 = mails.length;
+  p = await (await go(`/atelier/clients/${paul.id}/ecrire`, { method: 'POST', body: fd({ envoi: 'envoyer' }, [jpg, new File([new Uint8Array(10)], 'outil.EXE')]) })).text();
+  assert.match(p, /Gmail refuse les fichiers \.exe \(« outil\.EXE »\) : retirez-le\. Choisissez à nouveau les pièces jointes\./);
+  assert.match(p, /Voici le lien pour la carte cadeau\./);
+  p = await (await go(`/atelier/clients/${paul.id}/ecrire`, { method: 'POST', body: fd({ envoi: 'envoyer' }, [new File([new Uint8Array(25 * 1024 * 1024 + 1)], 'film.mov')]) })).text();
+  assert.match(p, /Pièces jointes trop lourdes : 25,0 Mo pour 25 Mo au plus \(la limite de Gmail\)/);
+  assert.equal(mails.length, sent1);
+  // sent with them: each file as it was, its type
+  const r2 = await go(`/atelier/clients/${paul.id}/ecrire`, { method: 'POST', body: fd({ envoi: 'envoyer', objet: 'Le devis et la photo' }, [pdf, jpg]) });
+  assert.equal(where(r2).searchParams.get('ok'), 'E-mail envoyé à paul.cadeau@example.com, avec 2 pièces jointes : « Le devis et la photo ».');
+  const m2 = mails.slice(sent1).find((x) => (x.to || []).includes('paul.cadeau@example.com'));
+  assert.equal(m2.subject, 'Le devis et la photo');
+  assert.deepEqual(
+    m2.attachments.map((x) => [x.filename, x.content_type, x.content]),
+    [
+      ['devis carte.pdf', 'application/pdf', Buffer.from(await pdf.arrayBuffer()).toString('base64')],
+      ['photo.jpg', 'image/jpeg', '/9j/AQI='],
+    ]
+  );
+  assert.ok([m2.bcc].flat().includes('contact.solarcar37@gmail.com'));
+  assert.match((await db(env, 'client/get', { id: paul.id })).client.notes, /E-mail « Le devis et la photo » envoyé depuis l’atelier \(2 pièces jointes : devis carte\.pdf, photo\.jpg\)\./);
   // no e-mail on the card: said, no « Envoyer »
   const made2 = await go('/atelier/clients', { method: 'POST', form: { firstName: 'Sans', lastName: 'Mail', phone: '06 44 55 66 78' } });
   const sans = { id: Number(where(made2).pathname.split('/').pop()) };

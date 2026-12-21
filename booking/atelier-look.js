@@ -225,6 +225,12 @@ input:hover,select:hover,textarea:hover{border-color:rgba(255,255,255,.22)}
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(var(--gold-rgb),.55);outline-offset:1px;border-color:transparent;background:rgba(0,0,0,.5)}
 input[type=file]{padding:8px;font-size:13px;color:var(--text-2)}
 input[type=file]::file-selector-button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:7px 13px;margin-right:10px;background:var(--gold-soft);color:var(--gold-2);box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.45);cursor:pointer}
+.attachlist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.attachlist li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:12px;background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 1px var(--line-2);font-size:13.5px}
+.attachlist b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--text)}
+.attachlist span{flex:none;color:var(--dim)}
+.attachlist__x{flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:transparent;color:var(--text-2);box-shadow:inset 0 0 0 1px var(--line-2);font-size:18px;line-height:1}
+[data-attach-sum].is-bad{color:var(--err)}
 textarea{min-height:110px;resize:vertical;line-height:1.55}
 .row{display:grid;gap:0 14px;grid-template-columns:repeat(2,minmax(0,1fr))}.row3{display:grid;gap:0 14px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .checks{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 14px}.checks label{display:flex;gap:9px;align-items:center;color:var(--text);margin:0;font-size:14px}.checks input{width:18px;height:18px;margin:0;accent-color:var(--gold)}
@@ -1217,6 +1223,11 @@ export const JS = String.raw`(function () {
     if (u.origin !== location.origin || u.pathname.indexOf('/atelier/') !== 0) return;
     var data = new FormData(f);
     if (sub && sub.name) data.append(sub.name, sub.value);
+    // the attachments stay on the page: only their names go, listed in the preview
+    Array.prototype.forEach.call(f.querySelectorAll('input[type=file][data-attach]'), function (i) {
+      data.delete(i.name);
+      Array.prototype.forEach.call(i.files || [], function (x) { data.append(i.name + '_noms', x.name + '|' + x.size); });
+    });
     var multi = (f.getAttribute('enctype') || '').toLowerCase() === 'multipart/form-data';
     e.preventDefault();
     sheetFrom(u.pathname + u.search, { method: 'POST', body: multi ? data : new URLSearchParams(data) }, function () { notice('Aperçu indisponible', 'Réessayez dans un instant.', true); });
@@ -1644,6 +1655,57 @@ export const JS = String.raw`(function () {
         inp.files = dt.files;
       }).finally(function () { busy = false; Array.prototype.forEach.call(btns, function (b) { b.disabled = false; }); });
     });
+  }); });
+  // « Écrire » (a client's card): attachments added in several goes (a browser keeps only its last
+  // choice), listed with their weight, one taken off with ×; past 25 MB together (Gmail's limit)
+  // or with a type Gmail refuses, the form is not sent
+  onPage(function () { Array.prototype.forEach.call(d.querySelectorAll('input[type=file][data-attach]'), function (inp) {
+    var form = inp.closest('form'), list = form.querySelector('[data-attach-list]'), sum = form.querySelector('[data-attach-sum]');
+    var max = Number(inp.getAttribute('data-max')) || 0, blocked = (inp.getAttribute('data-blocked') || '').split(' ');
+    var first = sum ? sum.textContent : '', kept = Array.prototype.slice.call(inp.files || []);
+    function mo(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'; }
+    function put(files) {
+      kept = files;
+      try { var dt = new DataTransfer(); files.forEach(function (f) { dt.items.add(f); }); inp.files = dt.files; } catch (err) { kept = Array.prototype.slice.call(inp.files || []); }
+      show();
+    }
+    function show() {
+      var total = 0, bad = '';
+      list.textContent = '';
+      kept.forEach(function (f, n) {
+        total += f.size;
+        var m = /\.([a-z0-9_]+)$/i.exec(f.name), ext = m ? m[1].toLowerCase() : '';
+        if (ext && blocked.indexOf(ext) >= 0 && !bad) bad = 'Gmail refuse les fichiers .' + ext + ' (« ' + f.name + ' ») : retirez-le.';
+        var li = d.createElement('li'), b = d.createElement('b'), s = d.createElement('span'), x = d.createElement('button');
+        b.textContent = f.name; s.textContent = mo(f.size);
+        x.type = 'button'; x.className = 'attachlist__x'; x.textContent = '×'; x.setAttribute('aria-label', 'Retirer ' + f.name);
+        x.addEventListener('click', function () { put(kept.filter(function (g, i) { return i !== n; })); });
+        li.appendChild(b); li.appendChild(s); li.appendChild(x);
+        list.appendChild(li);
+      });
+      list.hidden = !kept.length;
+      if (!bad && max && total > max) bad = 'Trop lourd : ' + mo(total) + ' pour 25 Mo au plus (la limite de Gmail). Retirez un fichier.';
+      inp.setCustomValidity(bad);
+      if (sum) { sum.textContent = bad || (kept.length ? kept.length + ' fichier' + (kept.length > 1 ? 's' : '') + ' · ' + mo(total) + ' sur 25 Mo' : first); sum.classList.toggle('is-bad', !!bad); }
+    }
+    inp.addEventListener('change', function () {
+      var all = kept.slice();
+      Array.prototype.forEach.call(inp.files || [], function (f) {
+        if (!all.some(function (g) { return g.name === f.name && g.size === f.size && g.lastModified === f.lastModified; })) all.push(f);
+      });
+      put(all);
+    });
+    // a heavy sending takes a while from a phone: said under the field until it is done
+    form.addEventListener('submit', function (e) {
+      var sub = e.submitter || null;
+      if (!kept.length || !sum || (sub && sub.getAttribute('formtarget'))) return;
+      sum.textContent = 'Envoi en cours (' + mo(kept.reduce(function (a, f) { return a + f.size; }, 0)) + ') : gardez la page ouverte, cela peut prendre un moment.';
+      if (sub && window.MutationObserver) {
+        var watch = new MutationObserver(function () { if (!sub.hasAttribute('aria-busy')) { watch.disconnect(); show(); } });
+        watch.observe(sub, { attributes: true, attributeFilter: ['aria-busy'] });
+      }
+    });
+    if (kept.length) show();
   }); });
   // gestures on a phone: a quote card slid to the left shows its statuses; the page pulled down
   // from its top is reloaded

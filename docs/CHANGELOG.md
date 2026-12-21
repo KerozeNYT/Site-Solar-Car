@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 21 décembre 2026 — « Écrire » : pièces jointes
+
+- **Pièces jointes** dans « Écrire à … » (fiche client) : photos, PDF, vidéos, tout type sauf ceux que Gmail refuse (.exe, .bat, .js…), **jusqu'à 25 Mo au total** (la limite de Gmail).
+- Ajoutées **en plusieurs fois** (le téléphone ne garde sinon que le dernier choix), **liste** avec le poids de chacune et le total (« 2 fichiers · 4,5 Mo sur 25 Mo »), **« × »** pour en retirer une. Au-delà de 25 Mo ou avec un type refusé : message en rouge, l'envoi est bloqué.
+- **« Voir l'e-mail »** liste les pièces jointes (noms et poids) sans les transférer ; pendant l'envoi : « Envoi en cours (… Mo) : gardez la page ouverte ».
+- Message après l'envoi : « E-mail envoyé à …, avec 2 pièces jointes » ; la note de la fiche nomme les fichiers.
+- Technique : `booking/write.js` (nouveau : modèles, limites, types refusés par Gmail), `store.js` (`client/write` : le formulaire lu et l'e-mail envoyé par la base), `mail.js` (`jsonWithFiles` : fichiers encodés directement dans l'envoi, sans copie), `atelier.js`, `atelier-look.js`. Test : `booking/test/atelier.test.mjs`.
+
 ## 21 décembre 2026 — Fiche client : « Écrire » prépare l'e-mail dans l'appli
 
 - **Le bouton « Écrire » de la fiche client** ouvrait l'appli Mail du téléphone (lien `mailto:`), rien n'était préparé. Il ouvre maintenant **« Écrire à … » dans l'espace atelier**.
