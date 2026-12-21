@@ -405,6 +405,30 @@ ${small(`<span style="color:#3b3833">${esc(R.lateRule)}</span>`)}${attachedText(
 }
 
 /**
+ * A message written to a client from its card (« Écrire », 21 December 2026), sent from the
+ * workshop's space rather than the phone's mail app: the workshop's own words (its links made
+ * clickable, the prices in bold), and a button to the page meant — the gift card, the booking, the
+ * quote form, the app — with the link written out under it. A copy to the workshop (send()).
+ * m: { to, first, subject, text, kicker, button: { href, label } | null, dry }
+ */
+export async function sendClientMessage(env, m) {
+  if (!env.RESEND_API_KEY) throw new Error('mail not set');
+  const linked = (html) => html.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)»]/g, (u) => `<a href="${u}" style="color:#9a7a2c;font-weight:700">${u.replace(/^https?:\/\//, '')}</a>`);
+  const words = `<p style="margin:0;font-size:15px;line-height:1.6;color:#111">${linked(rich(m.text))}</p>`;
+  const button = m.button?.href ? `${action(m.button.href, m.button.label)}${small(`Le bouton ne s’ouvre pas ? Copiez ce lien : <a href="${esc(m.button.href)}" style="color:#9a7a2c">${esc(m.button.href.replace(/^https?:\/\//, ''))}</a>`)}` : '';
+  const mail = {
+    to: [m.to],
+    reply_to: B.email,
+    subject: m.subject,
+    html: card({ kicker: m.kicker || 'Un mot de l’atelier', big: esc(m.subject) }, `${words}${button}${small(`Une question ? Répondez simplement à cet e-mail, ou appelez-nous au ${tel()}.`)}`),
+    text: `${m.text}${m.button?.href ? `\n\n${m.button.label} : ${m.button.href}` : ''}`,
+  };
+  if (m.dry) return mail;
+  await send(env, mail);
+  return mail;
+}
+
+/**
  * « Acompte par chèque » (17 December 2026): the appointment kept for the client, the deposit to
  * send by cheque — to the order of SOLAR CAR 37, by post to the workshop or dropped there, the
  * reference on its back — by a day said; without it then, the appointment cancelled by itself.

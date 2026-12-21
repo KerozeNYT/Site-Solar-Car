@@ -535,6 +535,13 @@ de confirmation) ; la demande, ses messages et ses photos sont effacés, la fich
   depuis le site y ajoute le client (ou complète sa fiche : un même client est reconnu à son e-mail,
   sinon à son téléphone ; un nouveau véhicule s'ajoute à sa liste).
 - Les clients venus par téléphone ou à l'atelier : « Ajouter un client ».
+- **« Écrire »** (sur sa fiche, 21 décembre 2026) : ouvre « Écrire à … » **dans l'espace** (plus
+  l'appli Mail du téléphone). Modèles : **Carte cadeau** (par défaut, bouton « Choisir ma carte
+  cadeau » vers la page carte cadeau ; « Montant déjà choisi » facultatif, de 20 à 1 000 €, et le
+  client arrive avec ce montant coché), **Prendre RDV en ligne**, **Demander un devis**, **L'appli**,
+  **Message libre**. Objet et texte modifiables ; « Voir l'e-mail » (rien ne part), puis
+  « Envoyer ». L'e-mail part de l'adresse de l'atelier (réponse du client sur contact@), une copie
+  arrive à l'atelier, et la fiche note « E-mail « … » envoyé depuis l'atelier ».
 - **Télécharger pour Excel** : un fichier `.csv` (séparateur « ; », accents conservés) avec
   coordonnées, statut (prospect ou client confirmé), véhicules, source, nombre de RDV, montant payé en ligne, demandes, code de parrainage,
   dates de premier et dernier contact, notes. À importer aussi dans le logiciel de facturation.

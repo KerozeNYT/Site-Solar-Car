@@ -30,7 +30,7 @@ import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
 import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW, updateKey, editText, transferRef, atelierTransferReceived, atelierChequeDelay } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, headlightsCertificatePdf, HEADLIGHT_PLACES, HEADLIGHT_YEARS, warrantyEnd, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, certClient, cardOf, poseDay, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
 import { glazing } from '../content/regulation.js';
-import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
+import { giftCard as G, premium as P, offerEuros, giftTimeText, giftAmount } from '../content/offers.js';
 import { business as B } from '../content/site.js';
 import { CHEQUE, chequeDeadline, chequeTimes, dayWords, whenWords } from './cheque.js';
 import { report, totalsOf } from './stats.js';
@@ -43,7 +43,7 @@ import { bookedEvents, listEvents, insertEvent, getEvent, patchEvent, deleteEven
 import { publishPhoto } from './fiche-google.js';
 import { calEvents } from './calendar-cache.js';
 import { getSession, getBalance, getBalanceTransactions, getPayouts, getAccount, instantPayout } from './stripe.js';
-import { rich, sendRdvDocuments, send, sendTransferAsk, sendChequeAsk, ibanText, sendBookingMails, sendPaymentLink, sendDepositLater, sendMeetingConfirmation, sendToClient, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText, sendCheckIn, campaignMail, sendCampaignBatch, niceName } from './mail.js';
+import { rich, sendRdvDocuments, send, sendTransferAsk, sendChequeAsk, ibanText, sendBookingMails, sendPaymentLink, sendDepositLater, sendMeetingConfirmation, sendToClient, sendClientMessage, shell as mailShell, sendBookingUpdate, sendGiftBuyer, sendGiftRecipient, sendPremiumWelcome, sendMembersOffer, slotText, sendCheckIn, campaignMail, sendCampaignBatch, niceName } from './mail.js';
 import { campaignRules as CR } from '../content/campaigns.js';
 import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
@@ -990,7 +990,7 @@ export async function atelier(req, env, url, now) {
   if (path === '/atelier/clients/import' && req.method === 'GET') return importPage(env, url, now);
   if (path === '/atelier/clients/import' && req.method === 'POST') return importPost(req, env, now);
   if (path === '/atelier/clients' && req.method === 'POST') return clientSave(req, env, now);
-  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis|offres|campagnes|certificat))?$/);
+  const m = path.match(/^\/atelier\/clients\/(\d+)(?:\/(supprimer|code|statut|devis|offres|campagnes|certificat|ecrire))?$/);
   // a certificate of fitting for a car that had no appointment in the agenda (10 December 2026)
   if (m && req.method === 'POST' && m[2] === 'certificat') {
     const f = await req.formData();
@@ -1030,6 +1030,9 @@ export async function atelier(req, env, url, now) {
     return back(`/atelier/clients/${m[1]}`, r.ok ? { ok: client ? 'C’est un client : il compte dans vos clients confirmés.' : r.confirmed ? 'Remis à zéro, mais il reste client (il a un rendez-vous ou un devis validé).' : 'Remis en prospect.' } : { err: r.error });
   }
   if (m && req.method === 'GET' && !m[2]) return clientCard(env, url, Number(m[1]));
+  // « Écrire » (21 December 2026): an e-mail from the space, from a model or free
+  if (m && req.method === 'GET' && m[2] === 'ecrire') return writePage(env, url, Number(m[1]));
+  if (m && req.method === 'POST' && m[2] === 'ecrire') return writePost(req, env, url, Number(m[1]), now);
   if (m && req.method === 'POST' && m[2] === 'supprimer') {
     const f = await req.formData();
     if (!f.get('confirme')) return back(`/atelier/clients/${m[1]}`, { err: 'Cochez la case de confirmation pour supprimer.' });
@@ -4218,6 +4221,109 @@ async function clients(env, url) {
   return page('Clients', '/atelier/clients', body, url);
 }
 
+/**
+ * « Écrire » from a client's card (21 December 2026): an e-mail written and sent from the space
+ * (the phone's mail app opened nothing ready), from a model — the gift card (its amount chosen in
+ * advance if wanted), the booking, a quote, the app — or free. Seen first (« Voir l’e-mail »),
+ * sent on the workshop's touch only, noted in the client's notes.
+ */
+const WRITE_MODELS = {
+  cadeau: {
+    label: 'Carte cadeau',
+    kicker: 'Carte cadeau',
+    subject: `Votre carte cadeau ${B.name}`,
+    path: '/carte-cadeau/',
+    button: 'Choisir ma carte cadeau',
+    text: (p) => `Bonjour ${p},\n\nComme convenu, voici le lien pour offrir une carte cadeau ${B.name} : vous choisissez le montant (de ${G.min} à ${formatEuros(G.max)}) et la finition, vous réglez en ligne, et la carte arrive par e-mail. Vous pouvez aussi la faire envoyer directement à la personne, le jour et à l’heure de votre choix.\n\nElle est valable ${G.months} mois sur toutes nos prestations, en une ou plusieurs fois.`,
+  },
+  rdv: {
+    label: 'Prendre RDV en ligne',
+    kicker: 'Votre rendez-vous',
+    subject: `Prendre rendez-vous chez ${B.name}`,
+    path: '/reservation/',
+    button: 'Choisir mon créneau',
+    text: (p) => `Bonjour ${p},\n\nVoici le lien pour prendre rendez-vous : vous choisissez la prestation et votre créneau directement dans notre agenda, puis vous réglez l’acompte en ligne pour le confirmer.`,
+  },
+  devis: {
+    label: 'Demander un devis',
+    kicker: 'Votre devis',
+    subject: `Votre demande de devis ${B.name}`,
+    path: '/contact/',
+    button: 'Demander mon devis',
+    text: (p) => `Bonjour ${p},\n\nPour votre demande, le plus simple est de passer par notre formulaire : décrivez votre véhicule et ce que vous souhaitez (vous pouvez joindre des photos), et je vous réponds rapidement avec un devis.`,
+  },
+  appli: {
+    label: 'L’appli',
+    kicker: 'L’appli SOLAR CAR 37',
+    subject: `L’appli ${B.name}`,
+    path: '/appli/',
+    button: 'Installer l’appli',
+    text: (p) => `Bonjour ${p},\n\nNotre appli est disponible : vos rendez-vous, vos factures et vos certificats de garantie au même endroit, la prise de rendez-vous en quelques secondes, et un bon d’achat de 10 € offert une fois l’appli installée sur votre téléphone.`,
+  },
+  libre: { label: 'Message libre', kicker: 'Un mot de l’atelier', subject: '', path: '', button: '', text: (p) => `Bonjour ${p},\n\n` },
+};
+const signOff = () => `\n\nÀ très vite,\n${(B.owner || '').split(' ')[0]}`;
+/** the button of a model: the site's page (the gift card: its amount already chosen) */
+const writeButton = (env, key, amount) => {
+  const x = WRITE_MODELS[key];
+  if (!x?.path) return null;
+  const n = key === 'cadeau' ? giftAmount(amount) : null;
+  return { href: `${String(env.SITE_URL || B.siteUrl).replace(/\/$/, '')}${x.path}${n ? `?montant=${encodeURIComponent(String(n))}` : ''}`, label: x.button };
+};
+async function writePage(env, url, id, values = null, error = '') {
+  const { client: c } = await db(env, 'client/get', { id });
+  if (!c) return back('/atelier/clients', { err: 'Client introuvable.' });
+  const who = name(c);
+  const key = Object.hasOwn(WRITE_MODELS, (values?.get('modele') ?? url.searchParams.get('modele')) || '') ? (values?.get('modele') ?? url.searchParams.get('modele')) : 'cadeau';
+  const x = WRITE_MODELS[key];
+  const first = niceName(c.first || '') || '';
+  const subject = values ? String(values.get('objet') ?? '') : x.subject;
+  const text = values ? String(values.get('message') ?? '') : `${x.text(first)}${key === 'libre' ? '' : signOff()}`;
+  const amount = values ? String(values.get('montant') ?? '') : url.searchParams.get('montant') || '';
+  const btn = writeButton(env, key, amount);
+  const chips = Object.entries(WRITE_MODELS)
+    .map(([k, m]) => `<a href="/atelier/clients/${c.id}/ecrire?modele=${k}"${k === key ? ' aria-current="page"' : ''}>${esc(m.label)}</a>`)
+    .join('');
+  const body = `<a class="crumb" href="/atelier/clients/${c.id}">${ico('back')} ${esc(who)}</a>
+<h1>Écrire à ${esc(who)}</h1>
+${error ? `<p class="msg msg--err">${esc(error)}</p>` : ''}
+<form class="card" method="post" action="/atelier/clients/${c.id}/ecrire" id="ecrire" style="max-width:720px"><input type="hidden" name="modele" value="${esc(key)}">
+${c.email ? `<p class="dim" style="margin:-4px 0 14px">${ico('mail')} À : <b>${esc(c.email)}</b></p>` : `<p class="msg msg--warn" style="margin:0 0 14px">Pas d’adresse e-mail sur sa fiche : <a href="/atelier/clients/${c.id}">ajoutez-la</a>, puis revenez ici.</p>`}
+<p class="seg__q">Modèle (le texte se remplit, modifiez-le à votre guise)</p><nav class="chips" aria-label="Modèles" style="margin:0 0 14px">${chips}</nav>
+<label for="w-objet">Objet</label><input id="w-objet" name="objet" required maxlength="150" value="${esc(subject)}" placeholder="ex. Votre carte cadeau">
+<label for="w-message">Message</label><textarea id="w-message" name="message" required style="min-height:260px">${esc(text)}</textarea>
+${btn ? `<p class="hint" style="margin:-4px 0 12px">Sous le message, un bouton « ${esc(btn.label)} » vers <a href="${esc(btn.href)}" target="_blank" rel="noopener">${esc(btn.href.replace(/^https?:\/\//, ''))}</a>.</p>` : ''}
+${key === 'cadeau' ? `<div class="row"><div><label for="w-montant">Montant déjà choisi (€)</label><input id="w-montant" name="montant" inputmode="decimal" value="${esc(amount)}" placeholder="facultatif : ex. 150"></div><div><p class="hint" style="margin:24px 0 0">Le client arrive sur la page avec ce montant coché (de ${G.min} à ${formatEuros(G.max)}) : il n’a plus qu’à choisir la finition et à régler.</p></div></div>` : ''}
+<div class="btns" style="margin-top:6px"><button class="ghost" name="envoi" value="voir" formtarget="_blank">${ico('search')} Voir l’e-mail</button>${c.email ? `<button name="envoi" value="envoyer" data-confirm="${esc(`Envoyer cet e-mail à ${who} (${c.email}) ?`)}">${ico('send')} Envoyer</button>` : ''}</div>
+<p class="hint">Rien ne part avant « Envoyer ». Vous recevez une copie, comme pour tous les e-mails aux clients, et l’envoi est noté dans les notes de sa fiche. Sa réponse arrive dans votre boîte e-mail.</p></form>`;
+  return page(`Écrire à ${who}`, '/atelier/clients', body, url);
+}
+async function writePost(req, env, url, id, now) {
+  const f = await req.formData();
+  const g = (k) => String(f.get(k) ?? '').trim();
+  const { client: c } = await db(env, 'client/get', { id });
+  if (!c) return back('/atelier/clients', { err: 'Client introuvable.' });
+  const key = Object.hasOwn(WRITE_MODELS, g('modele')) ? g('modele') : 'libre';
+  const subject = g('objet').replace(/\s+/g, ' ').slice(0, 150);
+  const text = String(f.get('message') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 5000);
+  if (!subject || !text) return writePage(env, url, id, f, 'Écrivez l’objet et le message.');
+  if (key === 'cadeau' && g('montant') && !giftAmount(g('montant'))) return writePage(env, url, id, f, `Montant de la carte : entre ${G.min} et ${formatEuros(G.max)} (ou laissez vide).`);
+  const m = { to: c.email || 'client@exemple.fr', first: c.first, subject, text, kicker: WRITE_MODELS[key].kicker, button: writeButton(env, key, g('montant')) };
+  if (g('envoi') === 'voir') {
+    const x = await sendClientMessage({ ...env, RESEND_API_KEY: env.RESEND_API_KEY || 're_apercu' }, { ...m, dry: true });
+    return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aperçu de l’e-mail</title></head><body style="margin:0;background:#f4f2ee"><div style="max-width:640px;margin:0 auto;padding:14px 16px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#555"><p style="margin:0 0 4px"><b>Aperçu, rien n’est parti.</b> À : ${esc(c.email || '(pas d’e-mail sur la fiche)')}</p><p style="margin:0 0 10px">Objet : <b style="color:#111">${esc(x.subject)}</b></p></div>${x.html.replace(/^[^]*?<body[^>]*>/i, '').replace(/<\/body>[^]*$/i, '')}</body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (!c.email) return writePage(env, url, id, f, 'Ce client n’a pas d’adresse e-mail : ajoutez-la sur sa fiche.');
+  try {
+    await sendClientMessage(env, m);
+  } catch (err) {
+    console.error('[mail] client message', err.message);
+    return writePage(env, url, id, f, 'L’e-mail n’est pas parti : réessayez dans un instant.');
+  }
+  await db(env, 'client/note', { id: c.id, text: `E-mail « ${subject} » envoyé depuis l’atelier.`, now }).catch(() => {});
+  return back(`/atelier/clients/${c.id}`, { ok: `E-mail envoyé à ${c.email} : « ${subject} ».` });
+}
+
 async function clientCard(env, url, id) {
   const [c, app] = id ? await Promise.all([db(env, 'client/get', { id }).then((r) => r.client), db(env, 'app/of-client', { id }).then((r) => r.account).catch(() => null)]) : [null, null];
   if (id && !c) return page('Client', '/atelier/clients', '<h1>Client introuvable</h1><p><a href="/atelier/clients">Retour au fichier</a></p>', url);
@@ -4265,7 +4371,7 @@ ${field('company', 'Société (client professionnel)', v.company, 'placeholder="
     : `<form method="post" action="/atelier/clients/${c.id}/code"><p class="dim">Pas encore de code de parrainage.</p><button class="small">Créer son code (${R.referral.amount} € à offrir)</button></form>`;
   const body = `<h1>${esc(name(c))}${c.company ? ` <span class="dim">· ${esc(c.company)}</span>` : ''} ${clientTag(c)}${c.member?.active ? ` ${PREMIUM_TAG} ${lvl(c.member.tier.id)}` : ''}${app ? ` <a class="tag tag--new" href="/atelier/appli" title="Compte ouvert le ${esc(dateOf(app.created))}">${app.installed ? 'Appli installée' : 'Compte appli'}</a>` : ''}</h1><p class="lead">${c.confirmed ? `Client confirmé depuis le ${esc(dateOf(c.confirmed))} · premier contact le ${esc(dateOf(c.created))}` : `Prospect · premier contact le ${esc(dateOf(c.created))}`}${c.origin ? ` · ${esc(c.origin)}` : ''}</p>
 ${c.member ? giftsDue(c.member, `/atelier/clients/${c.id}`) : ''}
-<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a><a class="btn ghost small" href="sms:${esc(tel(c.phone))}">${ico('chat')} SMS</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a><form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="small">${ico('doc')} Nouveau devis</button></form><a class="btn ghost small" href="#certificats">${ico('star')} Certificat de pose</a>${c.email ? `<a class="btn ghost small" href="mailto:${esc(c.email)}">Écrire</a>` : ''}${
+<div class="btns" style="margin:0 0 14px">${c.phone ? `<a class="btn small" href="tel:${esc(tel(c.phone))}">${ico('phone')} Appeler</a><a class="btn ghost small" href="sms:${esc(tel(c.phone))}">${ico('chat')} SMS</a>` : ''}<a class="btn small" href="/atelier/rdv/nouveau?client=${c.id}">${ico('cal')} Nouveau RDV</a><form method="post" action="/atelier/clients/${c.id}/devis" class="inline"><button class="small">${ico('doc')} Nouveau devis</button></form><a class="btn ghost small" href="#certificats">${ico('star')} Certificat de pose</a>${c.email ? `<a class="btn ghost small" href="/atelier/clients/${c.id}/ecrire">Écrire</a>` : ''}${
     !c.confirmed
       ? `<form method="post" action="/atelier/clients/${c.id}/statut" class="inline"><input type="hidden" name="client" value="1"><button class="ghost small">${ico('check')} Passer en client</button></form>`
       : c.client_since && !c.bookings.length

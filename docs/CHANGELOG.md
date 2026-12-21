@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 21 décembre 2026 — Fiche client : « Écrire » prépare l'e-mail dans l'appli
+
+- **Le bouton « Écrire » de la fiche client** ouvrait l'appli Mail du téléphone (lien `mailto:`), rien n'était préparé. Il ouvre maintenant **« Écrire à … » dans l'espace atelier**.
+- **Modèles** (le texte se remplit avec le prénom, modifiable) : **Carte cadeau** (par défaut : comment ça marche, 20 à 1 000 €, valable 12 mois, envoi possible à la personne le jour choisi ; bouton « Choisir ma carte cadeau »), **Prendre RDV en ligne**, **Demander un devis**, **L'appli**, **Message libre**.
+- **Carte cadeau : « Montant déjà choisi »** facultatif : le bouton du mail emmène le client sur la page avec ce montant coché (`?montant=`).
+- **« Voir l'e-mail »** (rien ne part), puis **« Envoyer »** (avec confirmation) : e-mail aux couleurs de l'atelier, réponse du client sur l'adresse de l'atelier, copie à l'atelier, note sur la fiche. Sans e-mail sur la fiche : avertissement, pas de bouton « Envoyer ».
+- Technique : `mail.js` (`sendClientMessage`), `atelier.js` (`WRITE_MODELS`, `writePage`, `writePost`, route `/atelier/clients/:id/ecrire`). Test : `booking/test/atelier.test.mjs`.
+
 ## 17 décembre 2026 — Acompte par chèque dans Nouveau RDV
 
 - **Nouveau mode de paiement « Acompte par chèque »** dans Nouveau RDV (à côté du virement). Le créneau est **réservé tout de suite** dans l'agenda, en jaune : « ⏳ Chèque attendu — … ».

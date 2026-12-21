@@ -209,6 +209,63 @@ test('the client file: bookings and quote requests come in by themselves, one ca
   assert.equal((await db(env, 'clients/list', { q: 'petit' })).clients.length, 0);
 });
 
+test('« Écrire » from a client’s card (21 December 2026): an e-mail from the space, from a model (the gift card, its amount chosen in advance) or free; seen first, sent on the touch, noted on the card', async () => {
+  const made = await go('/atelier/clients', { method: 'POST', form: { firstName: 'Paul', lastName: 'Cadeau', email: 'paul.cadeau@example.com', phone: '06 44 55 66 77' } });
+  const paul = { id: Number(where(made).pathname.split('/').pop()) };
+  assert.ok(paul.id > 0, where(made).href);
+  // the card's « Écrire »: the space's page, no more the phone's mail app
+  const card = await (await go(`/atelier/clients/${paul.id}`)).text();
+  assert.match(card, new RegExp(`href="/atelier/clients/${paul.id}/ecrire">[^<]*Écrire`));
+  assert.doesNotMatch(card, /href="mailto:paul\.cadeau@example\.com"/);
+  // the gift card's model by default: its words, its button
+  let p = await (await go(`/atelier/clients/${paul.id}/ecrire`)).text();
+  assert.match(p, /<h1>Écrire à Paul Cadeau<\/h1>/);
+  assert.match(p, /À : <b>paul\.cadeau@example\.com<\/b>/);
+  assert.match(p, /value="Votre carte cadeau SOLAR CAR 37"/);
+  assert.match(p, /Bonjour Paul,\n\nComme convenu, voici le lien pour offrir une carte cadeau SOLAR CAR 37/);
+  assert.match(p, /À très vite,\nNicolas<\/textarea>/);
+  assert.match(p, /un bouton « Choisir ma carte cadeau » vers <a href="https:\/\/www\.solarcar37\.fr\/carte-cadeau\/"/);
+  assert.match(p, /name="montant"/);
+  // the other models
+  p = await (await go(`/atelier/clients/${paul.id}/ecrire?modele=rdv`)).text();
+  assert.match(p, /Choisir mon créneau/);
+  assert.match(p, /\/reservation\//);
+  assert.doesNotMatch(p, /name="montant"/);
+  p = await (await go(`/atelier/clients/${paul.id}/ecrire?modele=libre`)).text();
+  assert.match(p, /<textarea id="w-message" name="message" required style="min-height:260px">Bonjour Paul,\n\n<\/textarea>/);
+  const form = { modele: 'cadeau', objet: 'Votre carte cadeau SOLAR CAR 37', message: 'Bonjour Paul,\n\nVoici le lien pour la carte cadeau.\n\nÀ très vite,\nNicolas', montant: '150' };
+  // seen first: the button with the amount chosen; nothing sent
+  const sent0 = mails.length;
+  const seen = await (await go(`/atelier/clients/${paul.id}/ecrire`, { method: 'POST', form: { ...form, envoi: 'voir' } })).text();
+  assert.match(seen, /Aperçu, rien n’est parti/);
+  assert.match(seen, /href="https:\/\/www\.solarcar37\.fr\/carte-cadeau\/\?montant=150"[^>]*>Choisir ma carte cadeau</);
+  assert.equal(mails.length, sent0);
+  // a wrong amount, an empty message: said, the words kept
+  p = await (await go(`/atelier/clients/${paul.id}/ecrire`, { method: 'POST', form: { ...form, montant: '5000', envoi: 'envoyer' } })).text();
+  assert.match(p, /Montant de la carte : entre 20 et 1\s000\s€/);
+  assert.match(p, /Voici le lien pour la carte cadeau\./);
+  p = await (await go(`/atelier/clients/${paul.id}/ecrire`, { method: 'POST', form: { ...form, message: ' ', envoi: 'envoyer' } })).text();
+  assert.match(p, /Écrivez l’objet et le message/);
+  assert.equal(mails.length, sent0);
+  // sent: to the client (a copy to the workshop), noted on the card
+  const r = await go(`/atelier/clients/${paul.id}/ecrire`, { method: 'POST', form: { ...form, envoi: 'envoyer' } });
+  assert.equal(where(r).pathname, `/atelier/clients/${paul.id}`);
+  assert.equal(where(r).searchParams.get('ok'), 'E-mail envoyé à paul.cadeau@example.com : « Votre carte cadeau SOLAR CAR 37 ».');
+  const m = mails.slice(sent0).find((x) => (x.to || []).includes('paul.cadeau@example.com'));
+  assert.equal(m.subject, 'Votre carte cadeau SOLAR CAR 37');
+  assert.match(m.html, /Voici le lien pour la carte cadeau\./);
+  assert.match(m.html, /href="https:\/\/www\.solarcar37\.fr\/carte-cadeau\/\?montant=150"/);
+  assert.match(m.text, /Choisir ma carte cadeau : https:\/\/www\.solarcar37\.fr\/carte-cadeau\/\?montant=150$/);
+  assert.ok([m.bcc].flat().includes('contact.solarcar37@gmail.com'));
+  assert.match((await db(env, 'client/get', { id: paul.id })).client.notes, /E-mail « Votre carte cadeau SOLAR CAR 37 » envoyé depuis l’atelier\./);
+  // no e-mail on the card: said, no « Envoyer »
+  const made2 = await go('/atelier/clients', { method: 'POST', form: { firstName: 'Sans', lastName: 'Mail', phone: '06 44 55 66 78' } });
+  const sans = { id: Number(where(made2).pathname.split('/').pop()) };
+  p = await (await go(`/atelier/clients/${sans.id}/ecrire`)).text();
+  assert.match(p, /Pas d’adresse e-mail sur sa fiche/);
+  assert.doesNotMatch(p, /value="envoyer"/);
+});
+
 test('appointments, the band, the purge after 3 years', async () => {
   const rdv = await (await go('/atelier/rdv')).text();
   assert.match(rdv, /Camille Roux/);
