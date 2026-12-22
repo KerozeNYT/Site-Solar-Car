@@ -10,7 +10,7 @@ import { addDays, zonedToUtc } from '../schedule.js';
 import { installFakes } from './fakes.mjs';
 import { fakeDO } from './fake-do.mjs';
 import { fakeStats } from './fake-stats.mjs';
-import { DEFAULTS, settingsOf, dueOn, legalDeadlines, gauges, limitsOf } from '../gestion.js';
+import { round2, DEFAULTS, settingsOf, dueOn, legalDeadlines, gauges, limitsOf, debtOf, debtPays, splitDebt } from '../gestion.js';
 import { tnsDues, tiYear, paymentsOf, isTi, isStart, tiOn, passOf, partOf, flatDues } from '../previsionnel.js';
 
 const TZ = 'Europe/Paris';
@@ -276,6 +276,53 @@ test('the settings handed over once: written, never twice, never over an amount 
   }
 });
 
+test('a delay of payment: asked for, granted, paid month by month, its place in the treasury and the reminders', async () => {
+  // three parts to the cent, the end of a month kept
+  assert.deepEqual(splitDebt(1000, 3, '2027-01-31').map((p) => [p.date, p.amount]), [['2027-01-31', 333.33], ['2027-02-28', 333.33], ['2027-03-31', 333.34]]);
+  assert.deepEqual([debtOf(undefined, '2026-12-22').state, debtOf({ amount: 10 }, '2026-12-22').state, debtPays({})], ['', '', []]);
+  const e = make();
+  await paid(e, '2026-10-10', 3000);
+  await db(e, 'gestion/settings', { set: { regime: 'ti', tiFrom: '2026-09-01', goals: { 2027: 40000 }, owed: { 2026: { amount: 1363, by: '2026-12-20', paid: '' } } } });
+  const now = at('2026-12-22');
+  const debt = async (b, t = now) => db(e, 'gestion/debt', { year: '2026', now: t, ...b });
+  const say = async (d) => (await db(e, 'gestion/morning', { now: at(d, '07:00') })).say.filter((x) => /annee=2026/.test(x.url)).map((x) => x.title);
+  const dues = async (year, t = now) => (await db(e, 'gestion/previsionnel', { year, now: t })).months.map((m) => m.dues);
+  assert.equal((await db(e, 'gestion/debt', { year: '2025', do: 'ask', now })).ok, false);
+  const before = [await dues('2026'), await dues('2027')];
+  // asked for: no more « date passed », the answer to look at once a week, no day in the treasury
+  const { debt: d } = await debt({ do: 'ask' });
+  assert.deepEqual([d.state, d.asked, d.ask, d.left], ['demande', '2026-12-22', '2026-12-29', 1363]);
+  assert.deepEqual([await say('2026-12-23'), await say('2026-12-28'), await say('2026-12-29'), await say('2026-12-30'), await say('2027-01-05')], [[], [], ['À faire aujourd’hui'], [], ['À faire aujourd’hui']]);
+  assert.equal(round2(before[0][11] - (await dues('2026'))[11]), 1363);
+  assert.deepEqual(await dues('2027'), before[1]);
+  // granted: the year keeps its amount, the payments are in the treasury of the months they leave
+  const kept = (await db(e, 'gestion/previsionnel', { year: '2026', now })).dues;
+  await debt({ do: 'plan', total: 1363, n: 4, first: '2027-01-15' });
+  assert.equal((await db(e, 'gestion/previsionnel', { year: '2026', now })).dues, kept);
+  assert.deepEqual((await dues('2027')).map((v, i) => round2(v - before[1][i])), [340.75, 340.75, 340.75, 340.75, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal((await dues('2026'))[11], round2(before[0][11] - 1363));
+  const list = async (t) => (await db(e, 'gestion/deadlines', { now: at(t) })).rows.filter((x) => x.kind === 'mens').map((x) => [x.key, x.days]);
+  assert.deepEqual(await list('2026-12-22'), [['mens-2026-1', 24]]);
+  assert.deepEqual([await say('2027-01-08'), await say('2027-01-14'), await say('2027-01-15'), await say('2027-01-16'), await say('2027-01-17'), await say('2027-01-22')], [[], ['Mensualité demain'], [], ['Mensualité à payer, ou à cocher'], [], ['Mensualité à payer, ou à cocher']]);
+  // (the one late stays, with the next one)
+  assert.deepEqual(await list('2027-01-20'), [['mens-2026-1', -5], ['mens-2026-2', 26]]);
+  assert.match((await db(e, 'gestion/overview', { now: at('2027-01-20') })).advice[0].title, /mensualité URSSAF en retard/);
+  await db(e, 'gestion/deadline/done', { key: 'mens-2026-1', now: at('2027-01-20') });
+  assert.deepEqual(await list('2027-01-20'), [['mens-2026-2', 26]]);
+  assert.ok(!(await db(e, 'gestion/overview', { now: at('2027-01-20') })).advice.some((x) => /mensualité/.test(x.title)));
+  assert.equal((await db(e, 'gestion/deadline/done', { key: 'mens-2026-9', now })).ok, false);
+  // the last one paid settles all; taken back, it is the only one to pay again
+  for (const i of [2, 3]) await debt({ do: 'tick', i });
+  const end = (await debt({ do: 'tick', i: 4 }, at('2027-04-15'))).debt;
+  assert.deepEqual([end.state, end.paid, end.left], ['paye', '2027-04-15', 0]);
+  const back = (await debt({ do: 'unpay' })).debt;
+  assert.deepEqual([back.state, back.left, back.done], ['accorde', 340.75, 3]);
+  // settled at once: what was left leaves that day
+  await debt({ do: 'tick', i: 3, undo: true });
+  await debt({ do: 'pay' }, at('2027-02-20'));
+  assert.deepEqual((await dues('2027')).slice(0, 5).map((v, i) => round2(v - before[1][i])), [340.75, 1022.25, 0, 0, 0]);
+});
+
 test('the pages, at the end of 2026 and in the middle of 2027', async () => {
   const env = make();
   const clock = Date.now;
@@ -316,7 +363,34 @@ test('the pages, at the end of 2026 and in the middle of 2027', async () => {
     assert.match(await read('/atelier/echeances'), /payer 1 363 € pour 2026[\s\S]*C’est payé/);
     assert.match(await read('/atelier/previsionnel?annee=2027'), /1 363 € à payer pour 2026/);
     assert.equal((await go('/atelier/previsionnel.csv?annee=2026')).status, 200);
-    assert.match((await to('/atelier/previsionnel/du', { annee: '2026', paye: '1' })).searchParams.get('ok'), /payés pour 2026/);
+    // a delay asked for, refused, asked for again, granted in six payments; one paid, then corrected
+    const du = async (form) => { const q = (await to('/atelier/previsionnel/du', { annee: '2026', ...form })).searchParams; return (q.get('ok') || `! ${q.get('err')}`).replace(/[\u00a0\u202f]/g, ' '); };
+    assert.match(await du({ demande: '1' }), /chaque semaine/);
+    let page = await read('/atelier/previsionnel?annee=2026');
+    assert.match(page, /Délai demandé[\s\S]*Demandé le 22 décembre[\s\S]*la somme reste due en entier[\s\S]*L’URSSAF a accepté/);
+    assert.ok(!page.includes('Date limite passée'));
+    assert.match(await read('/atelier'), /délai demandé, réponse à noter/);
+    assert.match(await read('/atelier/gestion'), /Délai demandé pour 1 363 €/);
+    assert.match(await read('/atelier/urssaf'), /Délai demandé/);
+    assert.match(await read('/atelier/echeances'), /regarder la réponse à votre demande de délai \(1 363 €\)[\s\S]*Noter la réponse/);
+    assert.match(await read('/atelier/previsionnel?annee=2027'), /Délai demandé, réponse attendue/);
+    assert.match(await du({ refuse: '1' }), /à payer tout de suite/);
+    assert.match(await read('/atelier/previsionnel?annee=2026'), /Date limite passée/);
+    await du({ demande: '1' });
+    assert.match(await du({ accorde: '1', total: '1363', nombre: '', premiere: '2027-01-10' }), /^! .*nombre/);
+    assert.match(await du({ accorde: '1', total: '1363', nombre: '6', premiere: '' }), /^! .*première/);
+    assert.match(await du({ accorde: '1', total: '1 363', nombre: '6', premiere: '2027-01-10' }), /227,16 € par mois jusqu’au 10 juin 2027/);
+    page = await read('/atelier/previsionnel?annee=2026');
+    assert.match(page, /Délai accordé[\s\S]*Reste à payer<\/small><b>1 363 €[\s\S]*0 mensualité sur 6[\s\S]*Corriger les dates/);
+    assert.match(await read('/atelier/previsionnel?annee=2027'), /1 363 € à payer pour 2026[\s\S]*en plus de vos cotisations 2027[\s\S]*Plus votre mensualité 2026[\s\S]*Vos mensualités 2026 y sont comprises \(1 363 €\)/);
+    assert.match(await read('/atelier/echeances'), /mensualité 1 sur 6, 227,16 €[\s\S]*C’est payé/);
+    assert.match((await to('/atelier/echeances/fait', { key: 'mens-2026-1' })).searchParams.get('ok') || '', /./);
+    assert.match(await read('/atelier/previsionnel?annee=2026'), /1 mensualité sur 6 payée, 227,16 € sur 1 363 €/);
+    assert.match(await du({ mensualite: '1', numero: '1', annuler: '1' }), /remise à payer/);
+    assert.match(await du({ corriger: '6', d1: '2027-01-10', a1: '300', d2: '2027-02-10', a2: '300', d3: '2027-03-10', a3: '300', d4: '2027-04-10', a4: '200', d5: '2027-05-10', a5: '200', d6: '2027-06-10', a6: '' }), /^! /);
+    assert.match(await du({ corriger: '6', d1: '2027-01-10', a1: '300', d2: '2027-02-10', a2: '300', d3: '2027-03-10', a3: '300', d4: '2027-04-10', a4: '200', d5: '2027-05-10', a5: '200', d6: '2027-06-10', a6: '131' }), /1 431 € en tout/);
+    assert.match(await read('/atelier/previsionnel?annee=2026'), /dont 68 € en plus du montant de départ/);
+    assert.match(await du({ paye: '1' }), /payés pour 2026/);
     assert.match(await read('/atelier/previsionnel?annee=2026'), /Réglées le 22 décembre 2026/);
     assert.ok(!(await read('/atelier')).includes('payer 1 363'));
     assert.match((await to('/atelier/previsionnel', { annee: '2027', ca: '' })).searchParams.get('err'), /encaisser/);

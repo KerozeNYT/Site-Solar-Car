@@ -663,6 +663,13 @@ après, plus aucune déclaration du mois n'est demandée (un rappel fait vérifi
   « Il vous reste », et restent en rappel (accueil, échéances, notification chaque semaine une fois la
   date passée) jusqu'à « C'est payé ». Le complément (ou le trop-payé) à attendre après la déclaration
   est **dit, jamais ajouté** ; il faut pour cela les encaissements d'avant l'atelier (`ti[année].outside`).
+- **Délai de paiement** (`debtOf`, `debtPays`, `splitDebt` dans `gestion.js` ; `gestion/debt` dans la
+  base) : le montant dû passe par `du` → `demande` (« J'ai demandé un délai » : plus de « date passée »,
+  mais un rappel chaque semaine pour regarder la réponse, `owed[année].asked`) → `accorde` (total, nombre
+  de mensualités et première date recopiés : `owed[année].plan`, corrigeables une par une, cochées une par
+  une) → `paye`. Un refus remet la somme à payer. L'année garde son montant dans « Il vous reste » ; les
+  mensualités comptent dans la **trésorerie** des mois où elles partent, même l'année suivante. Rappel la
+  veille, puis chaque semaine si elle n'est pas cochée.
 - **Deuxième année** : de janvier à mai, le même forfait sur l'année entière ; puis, à partir de juin
   (`AFTER`), après la déclaration d'avril, ce qui reste de l'année se partage. **Ensuite**, le début
   d'année suit les revenus d'il y a deux ans. La formation professionnelle est en novembre. Un montant de

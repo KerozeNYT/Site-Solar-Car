@@ -60,7 +60,9 @@ export const DEFAULTS = {
   tiDay: 5,
   ti: {}, // `goods`: share of goods sold; `outside`: received outside the app since the change
   calls: {},
-  owed: {}, // what the Urssaf asks for the year of the change: { 2026: { amount, by, paid } }
+  // what the Urssaf asks for the year of the change: { 2026: { amount, by, paid } }, then the delay
+  // asked for (`asked`: its day) and the monthly payments granted (`plan`: [{ date, amount, paid }])
+  owed: {},
   weeks: 46, // weeks worked in a year (goal of the year, a week)
   alerts: true, // the notifications of the deadlines
   brief: false, // the notification of the morning
@@ -171,6 +173,44 @@ export function occurrences(plan, after, upto) {
   return out;
 }
 
+// ---------------------------------------------------------------- the amount owed, and its delay
+/** `n` equal monthly payments from a day on (the last one carries the cents) */
+export function splitDebt(total, n, first) {
+  const cents = Math.round(total * 100);
+  const each = Math.floor(cents / n);
+  return occurrences({ starts: first, every: 'mois' }, '', addDays(first, n * 31 + 5)).slice(0, n).map((date, i) => ({ date, amount: round2((i === n - 1 ? cents - each * (n - 1) : each) / 100), paid: '' }));
+}
+/**
+ * Where an amount asked by the Urssaf stands. `state`: '' (nothing noted), 'du' (to pay), 'demande'
+ * (a delay asked for, no answer noted), 'accorde' (paid month by month), 'paye'. `left`: still to
+ * pay; `more`: what the plan adds to the amount (surcharges); `next`: the first payment to come,
+ * `late`: those whose day is passed; `ask`: the day to look at the answer again (once a week).
+ */
+export function debtOf(o, today) {
+  const amount = round2(o?.amount || 0);
+  const by = o?.by || '';
+  const plan = (o?.plan || []).map((p, i) => ({ i: i + 1, date: p.date, amount: round2(p.amount), paid: p.paid || '' }));
+  const total = plan.length ? round2(plan.reduce((a, p) => a + p.amount, 0)) : amount;
+  const wait = plan.filter((p) => !p.paid);
+  const state = !(amount > 0) || !by ? '' : o.paid ? 'paye' : plan.length ? 'accorde' : o.asked ? 'demande' : 'du';
+  let ask = '';
+  if (state === 'demande') for (ask = addDays(o.asked, 7); ask < today; ) ask = addDays(ask, 7);
+  return {
+    state, amount, by, asked: o?.asked || '', paid: o?.paid || '', plan, n: plan.length, total, more: round2(Math.max(0, total - amount)), done: plan.length - wait.length, ask,
+    left: state === 'paye' || !state ? 0 : plan.length ? round2(wait.reduce((a, p) => a + p.amount, 0)) : amount,
+    next: state === 'accorde' ? wait.find((p) => p.date >= today) || null : null, late: state === 'accorde' ? wait.filter((p) => p.date < today) : [], last: plan.at(-1)?.date || '',
+  };
+}
+/** the days this amount leaves the account: [{ date, amount }] (none while the answer is awaited) */
+export function debtPays(o) {
+  const d = debtOf(o, o?.by || '2000-01-01');
+  if (!d.state || d.state === 'demande') return [];
+  if (!d.n) return [{ date: d.by, amount: d.amount }];
+  const kept = d.plan.filter((p) => p.paid || d.state !== 'paye').map(({ date, amount }) => ({ date, amount }));
+  const rest = d.state === 'paye' ? round2(d.plan.filter((p) => !p.paid).reduce((a, p) => a + p.amount, 0)) : 0;
+  return rest > 0 ? [...kept, { date: d.paid, amount: rest }] : kept; // (settled at once before the end)
+}
+
 // ---------------------------------------------------------------- the services
 const SERVICES = [
   ['vitres', 'Vitres teintées', /vitres?\b|pare-brise|film solaire|\blunette\b|custode/],
@@ -274,6 +314,7 @@ export function goalPlan({ goal, basket, weeks, rate, fixed }) {
 export const fr = (d) => `${Number(d.slice(8)) === 1 ? '1er' : Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 /** those every craftsman has (computed), around today: { key, date, title, note, href, kind };
  *  `payments`: the contributions to come of the self-employed regime ([{ date, amount }]) */
+const exact = (n) => (Number.isInteger(round2(n)) ? euros(n) : `${round2(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '\u00a0')}\u00a0€`);
 export function legalDeadlines(today, s, urssafDone, payments = []) {
   const out = [];
   const micro = (year) => !isTi(s, year);
@@ -284,7 +325,11 @@ export function legalDeadlines(today, s, urssafDone, payments = []) {
   }
   // the amount asked for the year of the change: there until it is paid, its day passed or not
   for (const [year, o] of Object.entries(s.owed || {})) {
-    if (isStart(s, year) && o?.amount > 0 && o.by && !o.paid) out.push({ key: `du-${year}`, date: o.by, title: `URSSAF : payer ${euros(o.amount)} pour ${year}`, note: 'Dans votre espace sur urssaf.fr, « Échéancier », bouton « Payer ». Une fois réglé, cochez-le ici.', href: `/atelier/previsionnel?annee=${year}`, kind: 'du' });
+    const d = isStart(s, year) ? debtOf(o, today) : {};
+    const href = `/atelier/previsionnel?annee=${year}`;
+    if (d.state === 'demande') out.push({ key: `delai-${year}`, date: d.ask, title: `URSSAF : regarder la réponse à votre demande de délai (${exact(d.left)})`, note: 'Dans votre espace sur urssaf.fr. Accepté : notez les mensualités, elles se suivent ici. Refusé : la somme est à payer tout de suite.', href, kind: 'delai' });
+    for (const p of [...(d.late || []), ...(d.next ? [d.next] : [])]) out.push({ key: `mens-${year}-${p.i}`, date: p.date, title: `URSSAF : mensualité ${p.i} sur ${d.n}, ${exact(p.amount)}`, note: `Votre délai de paiement pour ${year}. Une fois la somme partie, cochez-la ici.`, href, kind: 'mens' });
+    if (d.state === 'du') out.push({ key: `du-${year}`, date: o.by, title: `URSSAF : payer ${euros(o.amount)} pour ${year}`, note: 'Dans votre espace sur urssaf.fr, « Échéancier », bouton « Payer ». Une fois réglé, cochez-le ici.', href: `/atelier/previsionnel?annee=${year}`, kind: 'du' });
   }
   const pay = payments.find((p) => p.date >= today && !p.owed);
   if (pay) out.push({ key: `cotis-${pay.date.slice(0, 7)}`, date: pay.date, title: `Cotisations URSSAF : ${euros(pay.amount)}`, note: pay.called ? 'Montant de votre échéancier URSSAF.' : 'Montant estimé par votre prévisionnel : celui de votre échéancier URSSAF fait foi.', href: '/atelier/previsionnel#echeancier', kind: 'prelevement' });
@@ -298,7 +343,7 @@ export function legalDeadlines(today, s, urssafDone, payments = []) {
   }
   out.push({ key: 'efacture-2027', date: '2027-09-01', title: 'Facturation électronique obligatoire', note: 'Au 1er septembre 2027, les micro-entreprises émettent leurs factures aux professionnels par une plateforme agréée et transmettent leurs ventes aux particuliers. Vérifiez avec Abby que tout est activé.', href: '/atelier/connexions', kind: 'impots' });
   const from = addDays(today, -30);
-  return out.filter((d) => d.kind === 'du' || (d.date >= from && d.date >= START && d.date <= addDays(today, 370) && !s.done[d.key]));
+  return out.filter((d) => ['du', 'delai', 'mens'].includes(d.kind) || (d.date >= from && d.date >= START && d.date <= addDays(today, 370) && !s.done[d.key]));
 }
 /** the next date of a deadline written by the workshop, once done */
 export const nextDate = (date, every) => (every ? occurrences({ starts: date, every }, date, addDays(date, 400))[0] || '' : '');
@@ -314,7 +359,10 @@ export function advice({ ti, owed, year, unpaid, quotes, services, relances, bas
   const out = [];
   const over = (gs || []).filter((g) => g.key !== 'micro' || g.state !== 'ok').find((g) => ['over', 'near', 'soon'].includes(g.state));
   if (over) out.push({ icon: 'gauge', tone: over.state === 'over' ? 'err' : 'warn', title: `${over.label} : ${euros(over.value)} sur ${euros(over.max)}`, text: over.words, href: '/atelier/urssaf#seuils', act: 'Voir les seuils' });
-  if (owed) out.unshift({ icon: 'shield', tone: owed.by < today ? 'err' : 'warn', title: `${euros(owed.amount)} à payer à l’URSSAF`, text: owed.by < today ? `Date limite passée depuis le ${fr(owed.by)} : réglez-les au plus vite pour limiter les majorations de retard.` : `Vos cotisations ${owed.year}, avant le ${fr(owed.by)}.`, href: `/atelier/previsionnel?annee=${owed.year}`, act: 'Voir' });
+  const debt = owed && { href: `/atelier/previsionnel?annee=${owed.year}`, icon: 'shield', act: 'Voir' };
+  if (owed?.state === 'du') out.unshift({ ...debt, tone: owed.by < today ? 'err' : 'warn', title: `${euros(owed.left)} à payer à l’URSSAF`, text: owed.by < today ? `Date limite passée depuis le ${fr(owed.by)} : réglez-les au plus vite, ou demandez un délai de paiement.` : `Vos cotisations ${owed.year}, avant le ${fr(owed.by)}.` });
+  if (owed?.state === 'demande') out.unshift({ ...debt, tone: 'warn', title: `Délai demandé pour ${euros(owed.left)}`, text: `Demandé le ${fr(owed.asked)}. Tant que l’URSSAF n’a pas accepté, la somme reste due : notez sa réponse dès qu’elle arrive.` });
+  if (owed?.late?.length) out.unshift({ ...debt, tone: 'err', title: `${owed.late.length > 1 ? `${owed.late.length} mensualités` : 'Une mensualité'} URSSAF en retard`, text: `Si la somme est partie, cochez-la. Sinon, payez-la vite : un échéancier qui n’est pas respecté peut être annulé.` });
   if (unpaid?.n) out.push({ icon: 'euro', tone: 'warn', title: `${euros(unpaid.total)} à régulariser`, text: `${some(unpaid.n, 'rendez-vous passé')} sans solde noté : encaissez-les, ou notez ce qui a été réglé sur place, sinon votre chiffre à déclarer est trop bas.`, href: '#impayes', act: 'Voir la liste' });
   if (quotes?.n) out.push({ icon: 'send', tone: 'gold', title: `${euros(quotes.amount)} de devis en attente`, text: `${some(quotes.n, 'devis envoyé', 'devis envoyés')} sans réponse définitive${quotes.rate ? `. Vous en transformez ${quotes.rate} % : environ ${euros((quotes.amount * quotes.rate) / 100)} à aller chercher` : ''}.`, href: '/atelier/devis?statut=envoye', act: 'Relancer' });
   if (relances?.n) out.push({ icon: 'users', tone: 'gold', title: `${some(relances.n, 'client')} à recontacter`, text: `Ils connaissent déjà votre travail.${relances.n >= 10 && basket ? ` Si un sur dix revient, à votre panier moyen : environ ${euros((relances.n / 10) * basket)}.` : ''}`, href: '/atelier/relances', act: 'Voir la liste' });

@@ -12,7 +12,7 @@
  */
 import { bookingRules as R } from '../content/booking.js';
 import { zonedToUtc, addDays, utcToZoned } from './schedule.js';
-import { START, round2, settingsOf, rateOf, dueOn, periodOf, periodSpan, periodBefore, occurrences, CATS, guessCat, serviceOf, serviceStats, paceOf, forecastOf, gauges, goalPlan, legalDeadlines, nextDate, advice } from './gestion.js';
+import { START, round2, settingsOf, rateOf, dueOn, periodOf, periodSpan, periodBefore, occurrences, CATS, guessCat, serviceOf, serviceStats, paceOf, forecastOf, gauges, goalPlan, legalDeadlines, nextDate, advice, debtOf, debtPays, splitDebt } from './gestion.js';
 import { isTi, isStart, tiOn, tiYear, paymentsOf, flatDues, partOf, goodsOf } from './previsionnel.js';
 
 const DAY = 86400000;
@@ -92,8 +92,8 @@ function startPlan(s, st, year, now) {
   return {
     year: String(year), ca: all, caFrom: 'reel', out: spentIn(s, `${year}-01-01`, `${Number(year) + 1}-01-01`), outFrom: 'reel', dues, rate,
     ti: { own: flat.base, sarl: 0, base: flat.base, share: 1, lines: amount === flat.total ? flat.lines : [], total: amount, cfp: flat.cfp, mine: amount, rate },
-    payments: o.by ? [{ date: o.by, amount, called: true, owed: true }] : [],
-    start: { from, ca, own, before, micro, amount, noted: Number(o.amount) > 0, by: o.by || '', paid: o.paid || '', known, sure, real, gap: round2(real - amount) },
+    payments: debtPays(o).map((p) => ({ ...p, called: true, owed: true })),
+    start: { from, ca, own, before, micro, amount, noted: Number(o.amount) > 0, by: o.by || '', paid: o.paid || '', debt: debtOf(o, day(now)), known, sure, real, gap: round2(real - amount) },
   };
 }
 /** what a year is planned with (its goal, else the pace; the expenses typed, else the usual ones)
@@ -141,10 +141,54 @@ function driftOf(s, plan, { received, forecast, spent, daysLeft }, st, now) {
   const asked = round2(plan.payments.reduce((a, p) => a + p.amount, 0));
   return { ca: forecast, received, out, total: real.total, asked, paid: round2(plan.payments.filter((p) => p.date <= day(now)).reduce((a, p) => a + p.amount, 0)), gap: round2(real.total - asked) };
 }
-/** the amount of the year of the change still to pay: { year, amount, by } or null */
-function owedOf(st) {
-  const [year, o] = Object.entries(st.owed).find(([y, x]) => isStart(st, y) && x?.amount > 0 && x.by && !x.paid) || [];
-  return year ? { year, amount: round2(o.amount), by: o.by } : null;
+/** the amount of the year of the change still to pay, and where it stands: { year, ...debtOf } or null */
+function owedOf(st, now) {
+  for (const [year, o] of Object.entries(st.owed)) {
+    const d = isStart(st, year) ? debtOf(o, day(now)) : null;
+    if (d?.left > 0) return { year, ...d };
+  }
+  return null;
+}
+/**
+ * What happens to that amount: a delay asked for (`ask`), refused or its plan taken away (`drop`),
+ * granted (`plan`: total, n, first), its payments corrected (`edit`: rows), one of them paid or not
+ * (`tick`: i, undo), everything paid (`pay`), or to pay again (`unpay`).
+ */
+function debtDo(s, b, now) {
+  const st = cfg(s);
+  const year = String(b.year || '');
+  const was = st.owed[year];
+  const today = day(now);
+  if (!(was?.amount > 0)) return { ok: false, error: 'Notez d’abord le montant demandé par l’URSSAF.' };
+  const keep = (o) => {
+    s.set('gestion', { ...st, owed: { ...st.owed, [year]: o } });
+    return { ok: true, debt: debtOf(o, today) };
+  };
+  const plan = was.plan || [];
+  const okPay = (p) => isDay(p.date) && p.amount > 0 && p.amount <= 200000;
+  if (b.do === 'ask') return keep({ ...was, asked: isDay(b.date) && b.date <= today ? b.date : today });
+  if (b.do === 'drop') return keep(plan.length ? { ...was, plan: [], asked: was.asked || today } : { ...was, asked: '' });
+  if (b.do === 'pay') return keep({ ...was, paid: today });
+  if (b.do === 'unpay') return keep({ ...was, paid: '', plan: plan.length && plan.every((p) => p.paid) ? plan.map((p, i) => (i === plan.length - 1 ? { ...p, paid: '' } : p)) : plan });
+  if (b.do === 'plan') {
+    const n = Math.round(Number(b.n) || 0);
+    if (!(b.total > 0) || b.total > 200000) return { ok: false, error: 'Indiquez le total accordé (ex. 1500).' };
+    if (n < 1 || n > 36) return { ok: false, error: 'Indiquez le nombre de mensualités (de 1 à 36).' };
+    if (!isDay(b.first)) return { ok: false, error: 'Indiquez la date de la première mensualité.' };
+    return keep({ ...was, paid: '', plan: splitDebt(round2(b.total), n, b.first) });
+  }
+  if (b.do === 'edit') {
+    const rows = (b.rows || []).map((p, i) => ({ date: p.date, amount: round2(p.amount), paid: plan[i]?.paid || '' }));
+    if (!plan.length || rows.length !== plan.length || !rows.every(okPay)) return { ok: false, error: 'Chaque mensualité a besoin d’une date et d’un montant.' };
+    return keep({ ...was, plan: rows.sort((a, z) => a.date.localeCompare(z.date)) });
+  }
+  if (b.do === 'tick') {
+    const i = Number(b.i) - 1;
+    if (!plan[i]) return { ok: false, error: 'Mensualité introuvable.' };
+    const next = plan.map((p, k) => (k === i ? { ...p, paid: b.undo ? '' : today } : p));
+    return keep({ ...was, plan: next, paid: next.every((p) => p.paid) ? today : '' });
+  }
+  return { ok: false, error: 'Action inconnue.' };
 }
 /**
  * Settings handed over once by the server (env.GESTION_SEED, a JSON text: { id, set }), for figures
@@ -351,7 +395,7 @@ function overview(s, b, now) {
     services, basket, jobs: past.length, unpaid, quotes, relances: { n: relances.n }, plan, goalYear, goalPlan: planned, spentYear, fixedYear, gauges: gs, stockLow, periods: per,
     deadlines: deadlinesOf(s, st, now), stock: s.one('SELECT COUNT(*) AS n FROM stock').n, plans: s.one('SELECT COUNT(*) AS n FROM expense_plans WHERE active = 1').n,
   };
-  out.advice = advice({ owed: owedOf(st), ti: { todo: ahead.ti && !ahead.start && st.ti[goalYear]?.out === undefined ? goalYear : '', gap: drift?.gap || 0 }, year, unpaid, quotes, services, relances, basket, gauges: gs, plan, goalYear: Number(goalYear) >= Number(thisYear) ? goalYear : '', goalPlan: planned, received, forecast, spentMonth: cur ? cur.out : 1, today, stockLow });
+  out.advice = advice({ owed: owedOf(st, now), ti: { todo: ahead.ti && !ahead.start && st.ti[goalYear]?.out === undefined ? goalYear : '', gap: drift?.gap || 0 }, year, unpaid, quotes, services, relances, basket, gauges: gs, plan, goalYear: Number(goalYear) >= Number(thisYear) ? goalYear : '', goalPlan: planned, received, forecast, spentMonth: cur ? cur.out : 1, today, stockLow });
   return out;
 }
 
@@ -485,7 +529,7 @@ export function gestionRoute(s, path, b, now) {
       const booked = s.one('SELECT COALESCE(SUM(total - paid), 0) AS n FROM bookings WHERE live = 1 AND cancelled = 0 AND date >= ? AND substr(date, 1, 4) = ? AND total > paid', today, y).n;
       const forecast = forecastOf({ received, booked, pace, daysLeft });
       const plans = [y, String(Number(y) + 1)].filter((k) => isTi(st, k)).map((k) => planOf(s, st, k, now));
-      return { today, year: y, settings: st, plan: plans[0] || null, rate: rateOf(st), periods: periods(s, st, rows, now, st.freq === 'trimestre' ? 6 : 13), received, outside: outsideOf(st, y), forecast, owed: owedOf(st), gauges: ceilings(st, y, gauges(y, received, forecast, goodsOf(st, y))), unpaid: unpaidOf(s, today) };
+      return { today, year: y, settings: st, plan: plans[0] || null, rate: rateOf(st), periods: periods(s, st, rows, now, st.freq === 'trimestre' ? 6 : 13), received, outside: outsideOf(st, y), forecast, owed: owedOf(st, now), gauges: ceilings(st, y, gauges(y, received, forecast, goodsOf(st, y))), unpaid: unpaidOf(s, today) };
     }
     // what to put aside on a month's receipts (the backup of the month)
     case 'gestion/dues': {
@@ -507,13 +551,15 @@ export function gestionRoute(s, path, b, now) {
       // (the shape of the year before when it is known, else twelve equal months)
       const known = before.months.filter((m) => m.ca > 0).length >= 10 && before.ca > 0;
       const share = plan.ti ? plan.ti.share : 1;
+      // (what is left to pay of the year of the change, when its payments fall in this one)
+      const arrears = Object.entries(st.owed).filter(([y, x]) => y !== year && isStart(st, y) && x?.plan?.length).flatMap(([y, x]) => debtPays(x).filter((p) => p.date.startsWith(year)).map((p) => ({ ...p, year: y })));
       let sum = 0;
       const months = data.months.map((m, i) => {
         // (the year of the change is told as it was, never spread)
         const past = m.key < today.slice(0, 7) || !!plan.start;
         const ca = past ? m.ca : Math.round(plan.ca * (known ? Math.max(0, before.months[i].ca) / before.months.reduce((a, x) => a + Math.max(0, x.ca), 0) : 1 / 12));
         const out = past ? m.out : Math.round(plan.out / 12);
-        const dues = (plan.start && m.key <= plan.start.from.slice(0, 7) ? duesOf(st, { ...plan, rate: 0 }, rows, m.key, m.ca) : 0) + (plan.ti ? Math.round(plan.payments.filter((p) => p.date.startsWith(m.key)).reduce((a, p) => a + p.amount, 0) * share) : dueOn(ca, st).total);
+        const dues = (plan.start && m.key <= plan.start.from.slice(0, 7) ? duesOf(st, { ...plan, rate: 0 }, rows, m.key, m.ca) : 0) + (plan.ti ? Math.round(plan.payments.filter((p) => p.date.startsWith(m.key)).reduce((a, p) => a + p.amount, 0) * share) : dueOn(ca, st).total) + round2(arrears.filter((p) => p.date.startsWith(m.key)).reduce((a, p) => a + p.amount, 0));
         const rest = round2(ca - out - dues);
         sum = round2(sum + rest);
         return { key: m.key, past, ca, out, dues, rest, sum };
@@ -532,7 +578,7 @@ export function gestionRoute(s, path, b, now) {
       // (the year of the change, seen from the next one; the same turnover without any goods sold)
       const was = plan.second ? planOf(s, st, String(Number(year) - 1), now).start : null;
       const services = plan.ti && plan.goods > 0 && st.tiBase !== 'reel' ? planOf(s, st, year, now, { goods: 0 }).ti.total : 0;
-      return { today, year, thisYear: y0, last, was, services, owed: owedOf(st), settings: st, plan, dues: plan.start ? plan.dues : plan.ti ? plan.ti.mine : dueOn(plan.ca, st).total, months, shaped: known, cases, drift: driftOf(s, plan, { received, forecast, spent: data.out, daysLeft }, st, now) };
+      return { today, year, thisYear: y0, last, was, services, owed: owedOf(st, now), arrears, settings: st, plan, dues: plan.start ? plan.dues : plan.ti ? plan.ti.mine : dueOn(plan.ca, st).total, months, shaped: known, cases, drift: driftOf(s, plan, { received, forecast, spent: data.out, daysLeft }, st, now) };
     }
     case 'gestion/urssaf/done': {
       const key = /^\d{4}-(\d{2}|T[1-4])$/.test(String(b.period)) ? String(b.period) : '';
@@ -545,6 +591,8 @@ export function gestionRoute(s, path, b, now) {
       s.run('INSERT OR REPLACE INTO urssaf (period, ca, amount, at) VALUES (?, ?, ?, ?)', key, round2(b.ca), round2(b.amount), now);
       return { ok: true };
     }
+    case 'gestion/debt':
+      return debtDo(s, b, now);
     // ------------------------------------------------ the deadlines
     case 'gestion/deadlines':
       return { today: day(now), rows: deadlinesOf(s, cfg(s), now), settings: cfg(s) };
@@ -569,13 +617,9 @@ export function gestionRoute(s, path, b, now) {
       }
       if (/^cotis-/.test(key)) return { ok: false, error: 'Un prélèvement se suit dans « Prévisionnel ».' };
       if (/^urssaf-/.test(key)) return { ok: false, urssaf: true, error: 'La déclaration se coche dans « URSSAF ».' };
-      const du = /^du-(\d{4})$/.exec(key);
-      if (du) {
-        const st = cfg(s);
-        if (!(st.owed[du[1]]?.amount > 0)) return { ok: false, error: 'Échéance introuvable.' };
-        s.set('gestion', { ...st, owed: { ...st.owed, [du[1]]: { ...st.owed[du[1]], paid: day(now) } } });
-        return { ok: true };
-      }
+      if (/^delai-/.test(key)) return { ok: false, error: 'Notez la réponse de l’URSSAF dans « Prévisionnel ».' };
+      const du = /^(?:du-(\d{4})|mens-(\d{4})-(\d+))$/.exec(key);
+      if (du) return debtDo(s, du[1] ? { do: 'pay', year: du[1] } : { do: 'tick', year: du[2], i: du[3] }, now);
       if (!/^[a-z]+-\d{4}$/.test(key)) return { ok: false, error: 'Échéance inconnue.' };
       s.set('gestion', { ...cfg(s), done: { ...cfg(s).done, [key]: now } });
       return { ok: true };
@@ -642,12 +686,13 @@ export function gestionRoute(s, path, b, now) {
       if (st.alerts) {
         for (const d of deadlinesOf(s, st, now)) {
           // (a contribution taken every month: said the day before, nothing more)
-          const late = d.kind === 'du' && d.days < 0; // (still to pay: said again every week)
-          const step = late ? `retard${Math.floor(-d.days / 7)}` : d.kind === 'prelevement' ? (d.days === 1 ? 1 : -1) : d.days === 0 ? 0 : d.days === 1 ? 1 : d.days > 1 && d.days <= 7 ? 7 : -1;
+          // (an answer awaited: once a week, the day to look at it)
+          const late = ['du', 'mens'].includes(d.kind) && d.days < 0; // (still to pay: said again every week)
+          const step = late ? `retard${Math.floor(-d.days / 7)}` : ['prelevement', 'mens'].includes(d.kind) ? (d.days === 1 ? 1 : -1) : d.kind === 'delai' ? (d.days === 0 ? 0 : -1) : d.days === 0 ? 0 : d.days === 1 ? 1 : d.days > 1 && d.days <= 7 ? 7 : -1;
           const key = `${d.key}@${d.date}:${step}`;
           if (step < 0 || st.told[key] || (step !== 0 && d.kind === 'gestion')) continue;
           told[key] = now;
-          say.push({ title: late ? 'Date de paiement dépassée' : step === 0 ? 'À faire aujourd’hui' : step === 1 ? (d.kind === 'prelevement' ? 'Prélèvement demain' : 'Échéance demain') : `Échéance dans ${d.days} jours`, body: d.title, url: d.kind === 'du' ? d.href : d.kind === 'urssaf' ? '/atelier/urssaf' : d.kind === 'prelevement' ? '/atelier/previsionnel' : '/atelier/echeances', tag: `echeance-${d.key}` });
+          say.push({ title: late ? (d.kind === 'mens' ? 'Mensualité à payer, ou à cocher' : 'Date de paiement dépassée') : step === 0 ? 'À faire aujourd’hui' : step === 1 ? (d.kind === 'prelevement' ? 'Prélèvement demain' : d.kind === 'mens' ? 'Mensualité demain' : 'Échéance demain') : `Échéance dans ${d.days} jours`, body: d.title, url: ['du', 'mens', 'delai'].includes(d.kind) ? d.href : d.kind === 'urssaf' ? '/atelier/urssaf' : d.kind === 'prelevement' ? '/atelier/previsionnel' : '/atelier/echeances', tag: `echeance-${d.key}` });
         }
         for (const k of lowStock(s)) {
           const key = `stock:${k.id}:${today.slice(0, 7)}`;

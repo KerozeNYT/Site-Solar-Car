@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 22 décembre 2026 — Atelier : suivi d'un délai de paiement URSSAF
+
+- **« J'ai demandé un délai »** sur la carte des cotisations de l'année du changement : la somme n'est plus dite en retard, l'atelier rappelle chaque semaine de regarder la réponse. « Délai refusé » la remet à payer.
+- **Accordé** : total, nombre de mensualités, première date → une liste à cocher, ce qui est payé, ce qu'il reste. Dates et montants se corrigent un par un.
+- **Partout** : rappel la veille de chaque mensualité (puis chaque semaine si elle n'est pas cochée), pastille d'accueil, échéances, conseils, et le prévisionnel de l'année suivante (« plus votre mensualité », trésorerie).
+- Technique : `gestion.js` (`debtOf`, `debtPays`, `splitDebt`), `gestion-store.js` (`gestion/debt`), `gestion-page.js` (`owedCard`), `atelier.js`, `atelier-look.js`. Tests : `booking/test/previsionnel.test.mjs` (11).
+
 ## 22 décembre 2026 — Atelier : indépendant depuis une date, ventes et prestations
 
 - **Le passage en travailleur indépendant se règle au jour près**, même en cours d'année : avant ce jour, micro-entreprise ; après, plus de déclaration du mois. Réglage « Indépendant depuis le ».
