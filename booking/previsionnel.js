@@ -1,8 +1,8 @@
 /**
  * The forecast of a year for a self-employed craftsman outside the micro-social regime
- * (« travailleur indépendant », 22 December 2026, docs/ATELIER.md): the workshop's owner also runs a
- * SARL. The contributions follow an income estimated for the year, paid month by month, then
- * adjusted once the tax return is made. Sums only: the pages are in booking/gestion-page.js.
+ * (« travailleur indépendant », 22 December 2026, docs/ATELIER.md). The contributions follow an income
+ * estimated for the year, paid month by month, then adjusted once the tax return is made. Sums only:
+ * the pages are in booking/gestion-page.js.
  *
  * Read on 22 December 2026:
  *   - rates 2026 of a craftsman, single base (income before contributions − 26 %):
@@ -14,6 +14,9 @@
  *   - minimum bases 2026: pension 5 409 € (450 h of Smic), daily allowances 40 % of the ceiling,
  *     disability 11,5 % (urssaf.fr, bpifrance-creation.fr)
  *   - ceiling 2027: 48 900 € (order of 18 November 2026, Légifrance)
+ *   - until the tax return of the spring, the payments follow the income of the year before last, the
+ *     turnover of the micro-entreprise included; then they are worked out again (urssaf.fr;
+ *     bpifrance-creation.fr, « Développement du micro-entrepreneur : sortie du régime »)
  *   - paid on the 5th or the 20th of each month, or on 5 February, May, August, November; the
  *     training contribution of the year in November (urssaf.fr)
  * The rates of 2027 were not published: those of 2026 on the ceiling of 2027.
@@ -81,17 +84,29 @@ export function tiYear(st, year, { ca, out, sarl = 0 }) {
 }
 
 const pad = (n) => String(n).padStart(2, '0');
-/** the payments of the year: an even part each time, the training contribution in November; from the
- *  month of a figure received from the Urssaf (`calls`: { '2027-04': 310 }), that figure */
-export function paymentsOf(st, year, { total, cfp }) {
+/** the first month worked out on the new estimate, once the tax return of April is made */
+export const AFTER = 6;
+/**
+ * The payments of the year. From January to May: `first` (the year's contributions on the income of
+ * the year before last), else an even part; from June on: what is left, evenly; the training
+ * contribution in November. A figure received from the Urssaf (`calls`: { '2027-04': 310 }) counts
+ * from its month on: until May for one of the first months, the rest of the year for a later one.
+ */
+export function paymentsOf(st, year, { total, cfp }, first = 0) {
   const months = st.tiPay === 'trimestre' ? [2, 5, 8, 11] : Array.from({ length: 12 }, (_, i) => i + 1);
   const day = st.tiPay === 'trimestre' ? 5 : Number(st.tiDay) === 20 ? 20 : 5;
-  const part = Math.floor((total - cfp) / months.length);
+  const part = Math.floor((first > 0 ? first : total - cfp) / months.length);
   const known = Object.keys(st.calls || {}).filter((k) => k.startsWith(`${year}-`) && Number(st.calls[k]) > 0).sort();
+  const from = `${year}-${pad(AFTER)}`;
+  const call = (key) => known.filter((k) => k <= key && k < from === key < from).at(-1);
+  const early = months.filter((m) => m < AFTER).map((m) => `${year}-${pad(m)}`);
+  const late = months.length - early.length;
+  const left = Math.max(0, total - cfp - early.reduce((a, k) => a + (call(k) ? Number(st.calls[call(k)]) : part), 0));
+  const each = Math.floor(left / late);
   return months.map((m, i) => {
     const key = `${year}-${pad(m)}`;
-    const call = known.filter((k) => k <= key).at(-1);
-    const rest = i === months.length - 1 ? total - cfp - part * months.length : 0;
-    return { date: `${key}-${pad(day)}`, amount: call ? round2(st.calls[call]) : part + rest + (m === 11 ? cfp : 0), called: !!call };
+    const k = call(key);
+    const share = m < AFTER ? part : each + (i === months.length - 1 ? round2(left - each * late) : 0);
+    return { date: `${key}-${pad(day)}`, amount: k ? round2(st.calls[k]) : round2(share + (m === 11 ? cfp : 0)), called: !!k };
   });
 }

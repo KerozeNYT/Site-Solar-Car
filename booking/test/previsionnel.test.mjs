@@ -96,7 +96,19 @@ test('the payments: the year to the euro, the 5th or the 20th, the amount of the
   assert.deepEqual(quarters.map((p) => p.date), ['2027-02-05', '2027-05-05', '2027-08-05', '2027-11-05']);
   assert.equal(sum(quarters), y.total);
   const known = paymentsOf({ ...st, calls: { '2027-04': 310, '2027-09': 280.5, '2026-12': 9, '2027-11': 0 } }, 2027, y);
-  assert.deepEqual([known[2].called, known[3].amount, known[7].amount, known[8].amount, known[11].amount], [false, 310, 310, 280.5, 280.5]);
+  assert.deepEqual([known[2].called, known[3].amount, known[4].amount, known[5].called, known[8].amount, known[11].amount], [false, 310, 310, false, 280.5, 280.5]);
+  // an amount of January to May: the rest of the year, from June, makes up the total
+  const winter = paymentsOf({ ...st, calls: { '2027-01': 310 } }, 2027, y);
+  assert.deepEqual([winter[4].amount, winter[5].amount, sum(winter)], [310, Math.floor((y.total - y.cfp - 1550) / 7), y.total]);
+  // until the return of April, the payments follow the income of two years before
+  const was = tiYear(st, 2027, { ca: 20000, out: 0 });
+  const two = paymentsOf(st, 2027, y, was.total - was.cfp);
+  assert.equal(two[0].amount, Math.floor((was.total - was.cfp) / 12));
+  assert.ok(two[5].amount > two[4].amount * 2 && two[4].amount === two[0].amount);
+  assert.equal(sum(two), y.total);
+  // already paid more than the year is worth: nothing more is asked, but the training contribution
+  const high = paymentsOf(st, 2027, tiYear(st, 2027, { ca: 5000, out: 0 }), 30000);
+  assert.deepEqual([high[0].amount, high[6].amount, high[10].amount], [2500, 0, y.cfp]);
 });
 
 test('the deadlines: the months of 2026 still declared, then the payments and the estimate', () => {
@@ -145,7 +157,7 @@ test('the workshop in December 2026, then in July 2027: what is due, asked, to a
   f = await db(e, 'gestion/previsionnel', { year: '2027', now: july });
   assert.deepEqual([f.months[0].past, f.months[0].ca, f.months[6].past], [true, 5000, false]);
   // the schedule received counts instead of the estimate: the gap closes
-  await db(e, 'gestion/settings', { set: { calls: { '2027-01': Math.round(o.ti.drift.total / 12) } } });
+  await db(e, 'gestion/settings', { set: { calls: { '2027-01': Math.round(o.ti.drift.total / 12), '2027-06': Math.round(o.ti.drift.total / 12) } } });
   const again = await db(e, 'gestion/overview', { now: july });
   assert.ok(Math.abs(again.ti.drift.gap) < 100 && !again.advice.some((a) => /cotisations en/.test(a.title)));
   // what the monthly backup writes
@@ -193,15 +205,19 @@ test('the pages, at the end of 2026 and in the middle of 2027', async () => {
     // another year keeps its own figures; the empty box goes back to the expenses noted
     await go('/atelier/previsionnel', { annee: '2027', ca: '45000', out: '', sarl: '20000', base: 'reel', pay: 'trimestre' });
     const { settings } = await db(env, 'gestion/settings');
-    assert.deepEqual([settings.goals[2027], settings.ti[2027], settings.tiBase, settings.tiPay], [45000, { out: null, sarl: 20000 }, 'reel', 'trimestre']);
+    assert.deepEqual([settings.goals[2027], settings.ti[2027], settings.tiBase, settings.tiPay], [45000, { out: null, sarl: 20000, before: null }, 'reel', 'trimestre']);
     await go('/atelier/previsionnel', { annee: '2027', ca: '45000', out: '15000', sarl: '20000', base: 'forfait', pay: '5' });
     assert.match(await read('/atelier/urssaf'), /En 2027, vous passez au régime des indépendants/);
-    assert.match(await read('/atelier/echeances'), /Estimer votre revenu 2027/);
+    assert.match(await read('/atelier/echeances'), /Impôts : déclarer 2026 et estimer 2027/);
+    // what was received in 2025: smaller payments until May, then the rest
+    await go('/atelier/previsionnel', { annee: '2027', ca: '45000', out: '', sarl: '', before: '20 000', base: 'forfait', pay: '5' });
+    assert.match(await read('/atelier/previsionnel'), /jusqu’en mai[\s\S]*À partir de juin/);
+    await go('/atelier/previsionnel', { annee: '2027', ca: '45000', out: '15000', sarl: '20000', before: '', base: 'forfait', pay: '5' });
     // the amount of the Urssaf, refused when empty, then taken away
     assert.match((await to('/atelier/previsionnel/appel', { annee: '2027', mois: '2027-03', montant: '' })).searchParams.get('err'), /montant/);
     assert.match((await to('/atelier/previsionnel/appel', { annee: '2027', mois: '2027-03', montant: '310,50' })).searchParams.get('ok'), /310,50\s€ à partir de mars/);
     html = await read('/atelier/previsionnel');
-    assert.equal(html.match(/<em>URSSAF<\/em>/g).length, 10);
+    assert.equal(html.match(/<em>URSSAF<\/em>/g).length, 3); // March to May: the return of April changes the rest
     await go('/atelier/previsionnel/appel', { annee: '2027', mois: '2027-01', effacer: '1' });
     assert.ok(!(await read('/atelier/previsionnel')).includes('<em>URSSAF</em>'));
     const csv = await go('/atelier/previsionnel.csv?annee=2027');

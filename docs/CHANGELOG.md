@@ -3,7 +3,8 @@
 ## 22 décembre 2026 — « Prévisionnel 2027 » : le régime des travailleurs indépendants
 
 - **Nouvelle page « Prévisionnel »** dans « Ma société » : encaissements, dépenses et rémunération de la SARL prévus → cotisations de l'année et de chaque mois, ce qu'il reste, trois scénarios, trésorerie mois par mois, export Excel.
-- **À envoyer à l'URSSAF** : les revenus estimés à reporter sur urssaf.fr, avec un bouton « Copier ». Le montant que l'URSSAF demande vraiment se note, il remplace l'estimation.
+- **En avril, avec les impôts** : l'encaissé de l'année finie et l'estimation de l'année en cours, prêts à copier. Rappel dans les échéances. Le montant que l'URSSAF demande vraiment se note, il remplace l'estimation.
+- **Début d'année** : jusqu'à la déclaration d'avril, les prélèvements suivent les revenus d'il y a deux ans ; le reste se répartit de juin à décembre.
 - **L'ajustement** : en cours d'année, l'atelier compare les cotisations demandées à celles que l'activité réelle donnera, et prévient de l'écart.
 - **Partout dans l'atelier** : à partir de 2027, « Il vous reste », l'objectif, les échéances (prélèvement rappelé la veille), l'accueil et la sauvegarde du mois suivent ce régime. 2026 reste en micro-entreprise. Un réglage permet d'y revenir.
 - Technique : `booking/previsionnel.js` (nouveau), `gestion.js`, `gestion-store.js`, `gestion-page.js`, `atelier.js`, `atelier-look.js`. Tests : `booking/test/previsionnel.test.mjs` (6). Détail et sources : docs/ATELIER.md.

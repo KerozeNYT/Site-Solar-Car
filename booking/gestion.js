@@ -50,7 +50,7 @@ export const DEFAULTS = {
   tiBase: 'forfait',
   tiPay: 'mois',
   tiDay: 5,
-  ti: {},
+  ti: {}, // `before`: what the workshop received two years earlier (the first payments follow it)
   calls: {},
   weeks: 46, // weeks worked in a year (goal of the year, a week)
   alerts: true, // the notifications of the deadlines
@@ -266,8 +266,8 @@ export function legalDeadlines(today, s, urssafDone, payments = []) {
   if (pay) out.push({ key: `cotis-${pay.date.slice(0, 7)}`, date: pay.date, title: `Cotisations URSSAF : ${euros(pay.amount)}`, note: pay.called ? 'Montant de votre échéancier URSSAF.' : 'Montant estimé par votre prévisionnel : celui de votre échéancier URSSAF fait foi.', href: '/atelier/previsionnel#echeancier', kind: 'prelevement' });
   const y = Number(today.slice(0, 4));
   for (const year of [y, y + 1]) {
-    if (!micro(year)) out.push({ key: `estimer-${year}`, date: `${year}-01-15`, title: `Estimer votre revenu ${year} à l’URSSAF`, note: 'Date conseillée, pas une date limite : plus l’estimation est faite tôt, plus les cotisations du début d’année sont justes. Les montants sont prêts dans « Prévisionnel ».', href: `/atelier/previsionnel?annee=${year}#estimer`, kind: 'impots' });
-    out.push({ key: `revenus-${year}`, date: `${year}-05-20`, title: `Déclaration de revenus ${year}`, note: `Vos encaissements ${year - 1} se reportent sur la déclaration complémentaire « Revenus des professions non salariées ».${micro(year - 1) ? '' : ` L’URSSAF recalcule ensuite vos cotisations ${year - 1} et ajuste celles de ${year}.`} La date limite exacte (fin mai à début juin selon le département) est publiée au printemps sur impots.gouv.fr.`, href: `/atelier/recettes?annee=${year - 1}`, kind: 'impots' });
+    if (!micro(year)) out.push({ key: `estimer-${year}`, date: `${year}-04-15`, title: `Impôts : déclarer ${year - 1} et estimer ${year}`, note: `La déclaration en ligne ouvre en avril (le 9 avril en 2026). Votre chiffre ${year - 1} et votre estimation ${year} sont prêts dans « Prévisionnel » : vos cotisations sont recalculées ensuite.`, href: `/atelier/previsionnel?annee=${year}#estimer`, kind: 'impots' });
+    out.push({ key: `revenus-${year}`, date: `${year}-05-20`, title: `Déclaration de revenus ${year}${micro(year) ? '' : ' : dernier rappel'}`, note: `Vos encaissements ${year - 1} se reportent sur la déclaration complémentaire « Revenus des professions non salariées ».${micro(year - 1) ? '' : ` L’URSSAF recalcule ensuite vos cotisations ${year - 1} et ajuste celles de ${year}.`} La date limite exacte (fin mai à début juin selon le département) est publiée au printemps sur impots.gouv.fr.`, href: `/atelier/recettes?annee=${year - 1}`, kind: 'impots' });
     out.push({ key: `cfe-${year}`, date: `${year}-12-15`, title: `Payer la CFE ${year}`, note: 'L’avis se lit en novembre dans votre espace professionnel sur impots.gouv.fr (aucun courrier). Paiement en ligne ou par prélèvement.', href: '', kind: 'impots' });
     out.push({ key: `bilan-${year}`, date: `${year}-01-05`, title: `Faire le point sur ${year - 1}`, note: 'Encaissements, TVA, tarifs, objectif de la nouvelle année : tout est dans « Ma société ».', href: `/atelier/gestion?annee=${year - 1}`, kind: 'gestion' });
   }

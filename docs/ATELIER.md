@@ -650,7 +650,7 @@ Code : `booking/gestion.js` (calculs seuls), `gestion-store.js` (base), `gestion
 
 ### Travailleur indépendant (à partir de 2027)
 
-Demandé le 22 décembre 2026 : l'atelier tourne à côté d'une SARL. Réglage `regime` (`ti` ou `micro`) et
+Réglage `regime` (`ti` ou `micro`) et
 `tiYear` (2027 par défaut), dans « URSSAF et seuils ». Avant cette année-là, tout reste compté en
 micro-entreprise : novembre et décembre 2026 se déclarent comme avant.
 
@@ -660,15 +660,20 @@ micro-entreprise : novembre et décembre 2026 se déclarent comme avant.
 - **Base** : au forfait, la moitié des encaissements ; au réel, encaissé − dépenses, moins 26 %. La
   rémunération de la SARL a ses 26 % en moins. Les cotisations se partagent au prorata : seule la part
   de l'atelier compte dans « Il vous reste ».
-- **Échéancier** : l'année divisée en 12 (ou 4), la formation professionnelle en novembre. Un montant
-  de l'URSSAF noté à partir d'un mois remplace l'estimation (`calls`).
+- **Échéancier** : de janvier à mai, les prélèvements suivent les revenus d'il y a deux ans (2025 pour
+  2027, chiffre demandé dans le formulaire : `ti[2027].before`) ; à partir de juin (`AFTER`), après la
+  déclaration d'avril, ce qui reste de l'année se partage. Sans chiffre 2025 : douze parts égales. La
+  formation professionnelle est en novembre. Un montant de l'URSSAF noté à partir d'un mois remplace
+  l'estimation (`calls`) : jusqu'en mai pour un montant du début d'année, ensuite pour les suivants.
+- **Avril** : les deux chiffres à donner sont prêts à copier, l'encaissé de l'année finie et
+  l'estimation de l'année en cours.
 - **Ajustement** : dans l'année, l'atelier recalcule les cotisations au rythme réel et montre l'écart
   avec ce qui est demandé (conseil au-delà de 100 €).
-- **Échéances** : le prochain prélèvement (rappel la veille), l'estimation à faire en janvier, la
-  déclaration de revenus au printemps.
-- **À confirmer avec l'URSSAF ou un comptable** : la place de Nicolas dans la SARL (un gérant
-  majoritaire ne peut pas garder une micro-entreprise, un minoritaire ou un égalitaire oui), la date du
-  changement, et la façon dont l'URSSAF réunit les deux revenus. Le calcul ne tient compte ni de l'impôt
+- **Échéances** : le prochain prélèvement (rappel la veille), la déclaration et l'estimation en avril,
+  un dernier rappel en mai.
+- **À confirmer avec l'URSSAF ou un comptable** : la gérance d'une SARL à côté (parts des cogérants, du
+  conjoint ou du partenaire de Pacs additionnées : au-delà de 50 %, pas de micro-entreprise), la date du
+  changement, l'année qui sert aux premiers prélèvements, et la façon dont l'URSSAF réunit les deux revenus. Le calcul ne tient compte ni de l'impôt
   sur le revenu, ni de la TVA si la franchise est dépassée.
 
 Tests : `booking/test/previsionnel.test.mjs`.

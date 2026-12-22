@@ -66,7 +66,11 @@ function planOf(s, st, year, now, over = {}) {
   const typed = v.out !== undefined && v.out !== null;
   const out = typed ? Number(v.out) || 0 : Math.round(spentYearOf(s, today).spentYear);
   const ti = isTi(st, year) ? tiYear(st, year, { ca, out, sarl: v.sarl }) : null;
-  return { year: String(year), ca, caFrom: goal ? 'objectif' : 'rythme', out, outFrom: typed ? 'saisi' : 'rythme', ti, rate: ti ? ti.rate : rateOf(st), payments: ti ? paymentsOf(st, year, ti) : [] };
+  // (until the return of the spring, the payments follow the income of the year before last)
+  const old = String(Number(year) - 2);
+  const known = v.before ?? (old >= '2026' ? round2(between(allRows(s, `${old}-01-01`, `${Number(old) + 1}-01-01`, now), `${old}-01-01`, `${Number(old) + 1}-01-01`) + (Number(st.outside[old]) || 0)) : 0);
+  const was = ti && known > 0 ? tiYear(isTi(st, old) ? st : { ...st, tiBase: 'forfait' }, year, { ca: known, out: Number(st.ti[old]?.out) || 0 }) : null;
+  return { before: Number(known) || 0, year: String(year), ca, caFrom: goal ? 'objectif' : 'rythme', out, outFrom: typed ? 'saisi' : 'rythme', ti, rate: ti ? ti.rate : rateOf(st), payments: ti ? paymentsOf(st, year, ti, was ? was.total - was.cfp : 0) : [] };
 }
 /** the year going on against its plan: what the contributions become at the present pace */
 function driftOf(s, plan, { received, forecast, spent, daysLeft }, st, now) {
@@ -433,7 +437,8 @@ export function gestionRoute(s, path, b, now) {
         const dues = p.ti ? p.ti.mine : dueOn(p.ca, st).total;
         return { k, ca: p.ca, dues, total: p.ti ? p.ti.total : dues, rest: round2(p.ca - p.out - dues) };
       });
-      return { today, year, thisYear: y0, settings: st, plan, dues: plan.ti ? plan.ti.mine : dueOn(plan.ca, st).total, months, shaped: known, cases, drift: driftOf(s, plan, { received, forecast, spent: data.out, daysLeft }, st, now) };
+      const last = round2(before.ca + (Number(st.outside[String(Number(year) - 1)]) || 0));
+      return { today, year, thisYear: y0, last, settings: st, plan, dues: plan.ti ? plan.ti.mine : dueOn(plan.ca, st).total, months, shaped: known, cases, drift: driftOf(s, plan, { received, forecast, spent: data.out, daysLeft }, st, now) };
     }
     case 'gestion/urssaf/done': {
       const key = /^\d{4}-(\d{2}|T[1-4])$/.test(String(b.period)) ? String(b.period) : '';
