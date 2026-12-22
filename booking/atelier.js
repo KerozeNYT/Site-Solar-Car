@@ -2757,14 +2757,14 @@ async function home(env, url, now) {
     transfers.length && [lateTransfers ? 'var(--amber)' : '#60a5fa', `${transfers.length} virement${transfers.length > 1 ? 's' : ''} attendu${transfers.length > 1 ? 's' : ''}${lateTransfers ? ` (${lateTransfers} en retard)` : ''}`, '/atelier#virements'],
     cheques.length && [lateCheques ? 'var(--amber)' : '#60a5fa', `${cheques.length} chèque${cheques.length > 1 ? 's' : ''} attendu${cheques.length > 1 ? 's' : ''}${lateCheques ? ` (${lateCheques} en retard)` : ''}`, '/atelier#cheques'],
     // « Ma société »: the deadlines of the week (the URSSAF's fifteen days before), the stock run low
-    ...(soc?.deadlines || []).filter((x) => x.days >= -30 && x.days <= ({ urssaf: 15, prelevement: 3 }[x.kind] || 7) && x.kind !== 'gestion').slice(0, 2).map((x) => [x.days <= 3 ? 'var(--err)' : 'var(--amber)', `${x.title}${x.days < 0 ? ' (date passée)' : x.days === 0 ? ' aujourd’hui' : x.days === 1 ? ' demain' : ` (${x.days} jours)`}`, { urssaf: '/atelier/urssaf', prelevement: '/atelier/previsionnel' }[x.kind] || '/atelier/echeances']),
+    ...(soc?.deadlines || []).filter((x) => (x.days >= -30 || x.kind === 'du') && x.days <= ({ urssaf: 15, prelevement: 3, du: 30 }[x.kind] || 7) && x.kind !== 'gestion').slice(0, 2).map((x) => [x.days <= 3 ? 'var(--err)' : 'var(--amber)', `${x.title}${x.days < 0 ? ' (date passée)' : x.days === 0 ? ' aujourd’hui' : x.days === 1 ? ' demain' : ` (${x.days} jours)`}`, { urssaf: '/atelier/urssaf', prelevement: '/atelier/previsionnel', du: x.href }[x.kind] || '/atelier/echeances']),
     soc?.stockLow?.length && ['var(--amber)', soc.stockLow.length === 1 ? `Stock bas : ${soc.stockLow[0].name}` : `${soc.stockLow.length} produits à commander`, '/atelier/stock'],
     // the campaign going on: the day's batch to approve, else where it stands
     camp?.campaign && (camp.toApprove ? ['#e9cd82', `${camp.toApprove} e-mail${camp.toApprove > 1 ? 's' : ''} de campagne à valider`, `/atelier/campagnes/${camp.campaign.id}#lot`] : ['var(--ok)', `${camp.campaign.name} : ${camp.counts.envoye}/${camp.counts.total} envoyés${camp.clicked ? ` · ${camp.clicked} clic${camp.clicked > 1 ? 's' : ''}` : ''}`, `/atelier/campagnes/${camp.campaign.id}#qui`]),
   ].filter(Boolean);
   const hello = `<div class="hello"><h1>Bonjour <em>${esc((B.owner || '').split(' ')[0] || '')}</em></h1>
 <p class="hello__date">${esc(cap(dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })))} · ${sum.totalClients} client${sum.totalClients > 1 ? 's' : ''} dans le fichier</p>
-<p class="hello__sum">${pills.length ? pills.map(([c, t, href]) => `<a class="pill" href="${href}" style="--c:${c}"><i></i>${esc(t)}</a>`).join('') : '<span class="pill pill--calm"><i></i>Tout est à jour</span>'}</p></div>`;
+<p class="hello__sum">${pills.length ? pills.map(([c, t, href]) => `<a class="pill" href="${href}" style="--c:${c}"><i></i><span>${esc(t)}</span></a>`).join('') : '<span class="pill pill--calm"><i></i>Tout est à jour</span>'}</p></div>`;
 
   // the appointment of the moment, else the next one
   const cur = nowOf(timed.filter((x) => x.date === today), now, (x) => x.start, (x) => x.end);
@@ -4808,7 +4808,7 @@ export async function monthlyBackup(env, now = Date.now(), { force = false } = {
     db(env, 'gestion/expenses', { from: `${year}-01-01`, to: `${year}-12-31`, now }),
   ]);
   const spent = Math.round(ex.rows.filter((x) => x.date.startsWith(month)).reduce((a, x) => a + x.amount, 0) * 100) / 100;
-  const { dues } = await db(env, 'gestion/dues', { year, ca: r.total, now });
+  const { dues } = await db(env, 'gestion/dues', { month, ca: r.total, now });
   const day = (ms) => (ms ? paris(ms).date.split('-').reverse().join('/') : '');
   const files = [
     [`livre-des-recettes-${month}.csv`, recettesCsv(r.rows)],

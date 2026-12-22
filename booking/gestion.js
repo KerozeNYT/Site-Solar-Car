@@ -15,6 +15,7 @@
  *     quarter on 30 April, 31 July, 31 October, 31 January (autoentrepreneur.urssaf.fr)
  */
 import { addDays } from './schedule.js';
+import { tiOn, isTi, isStart } from './previsionnel.js';
 
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const pad = (n) => String(n).padStart(2, '0');
@@ -25,13 +26,20 @@ export const START = '2026-12-22';
 export const SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 export const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
-/** the thresholds (services) of a year; a year not listed: the last one known */
+/** the thresholds of a year, for services; `all`: for the whole of a mixed activity (goods sold and
+ *  services: the services keep their own threshold inside it). A year not listed: the last one known */
 const LIMITS = {
-  2026: { vat: 37500, vatMax: 41250, micro: 83600 },
-  2027: { vat: 37500, vatMax: 41250, micro: 83600 },
-  2028: { vat: 37500, vatMax: 41250, micro: 83600 },
+  2026: { vat: 37500, vatMax: 41250, micro: 83600, all: { vat: 85000, vatMax: 93500, micro: 203100 } },
 };
-export const limitsOf = (year) => LIMITS[year] || LIMITS[Number(year) < 2026 ? 2026 : 2028];
+LIMITS[2027] = LIMITS[2026];
+LIMITS[2028] = LIMITS[2026];
+const yearLimits = (year) => LIMITS[year] || LIMITS[Number(year) < 2026 ? 2026 : 2028];
+/** the turnover of the year at which each threshold is reached, `goods` of it being goods sold (0-1) */
+export function limitsOf(year, goods = 0) {
+  const l = yearLimits(year);
+  const at = (k) => (goods > 0 ? Math.min(l.all[k], goods < 1 ? Math.round(l[k] / (1 - goods)) : l.all[k]) : l[k]);
+  return { vat: at('vat'), vatMax: at('vatMax'), micro: at('micro') };
+}
 
 /** the settings of « Ma société »; `ready`: checked once by the workshop */
 export const DEFAULTS = {
@@ -43,22 +51,26 @@ export const DEFAULTS = {
   vl: 0, // versement libératoire (1,7 when chosen)
   goals: {}, // { 2027: 60000 }
   outside: {}, // money received outside the app, by year: { 2026: 12000 }
-  // the self-employed regime (booking/previsionnel.js): since which year, its base (flat-rate or
-  // real profit), how it is paid, { 2027: { sarl, out } }, the figures received from the Urssaf
-  regime: 'ti', // or 'micro' (micro-social all along)
-  tiYear: 2027,
+  // the self-employed regime (booking/previsionnel.js): since which day, its base (flat-rate or real
+  // profit), how it is paid, by year { sarl, out, goods, outside }, the figures received from the Urssaf
+  regime: 'micro', // or 'ti' (self-employed, from `tiFrom` on)
+  tiFrom: '',
   tiBase: 'forfait',
   tiPay: 'mois',
   tiDay: 5,
-  ti: {}, // `before`: what the workshop received two years earlier (the first payments follow it)
+  ti: {}, // `goods`: share of goods sold; `outside`: received outside the app since the change
   calls: {},
+  owed: {}, // what the Urssaf asks for the year of the change: { 2026: { amount, by, paid } }
   weeks: 46, // weeks worked in a year (goal of the year, a week)
   alerts: true, // the notifications of the deadlines
   brief: false, // the notification of the morning
   done: {}, // the deadlines ticked: { 'cfe-2027': ms }
   told: {}, // the notifications already sent
 };
-export const settingsOf = (kept) => ({ ...DEFAULTS, ...(kept || {}), goals: { ...(kept?.goals || {}) }, outside: { ...(kept?.outside || {}) }, ti: { ...(kept?.ti || {}) }, calls: { ...(kept?.calls || {}) }, done: { ...(kept?.done || {}) }, told: { ...(kept?.told || {}) } });
+export function settingsOf(saved) {
+  const { tiYear, ...kept } = saved || {}; // (tiYear: a whole year, what was kept before `tiFrom`)
+  return { ...DEFAULTS, ...(tiYear ? { tiFrom: `${tiYear}-01-01` } : {}), ...kept, owed: { ...(kept.owed || {}) }, goals: { ...(kept.goals || {}) }, outside: { ...(kept.outside || {}) }, ti: { ...(kept.ti || {}) }, calls: { ...(kept.calls || {}) }, done: { ...(kept.done || {}) }, told: { ...(kept.told || {}) } };
+}
 /** all that is due on what is received, in % */
 export const rateOf = (s) => round2((Number(s.social) || 0) + (Number(s.cfp) || 0) + (Number(s.cma) || 0) + (Number(s.vl) || 0));
 /** what is due on an amount received, line by line (the URSSAF rounds to the euro) */
@@ -215,26 +227,32 @@ export const forecastOf = ({ received, booked, pace, daysLeft }) => round2(Math.
 
 /** the VAT franchise and the micro regime for a year's turnover: each { key, value, max, share,
  *  left, state: ok | near | soon | over } and what it means in words */
-export function gauges(year, received, forecast) {
-  const l = limitsOf(year);
-  const state = (max) => (received > max ? 'over' : received > max * 0.85 ? 'near' : forecast > max ? 'soon' : 'ok');
+export function gauges(year, total, coming, goods = 0) {
+  const l = yearLimits(year);
   const next = Number(year) + 1;
-  const one = (key, label, max, words) => ({ key, label, value: round2(received), max, forecast, share: Math.min(1, received / max), left: round2(Math.max(0, max - received)), state: state(max), words: words[state(max)] });
+  const one = (key, label, words) => {
+    // (goods sold too: the whole has its threshold, the services theirs; the nearest one is shown)
+    const own = goods > 0 && (1 - goods) / l[key] > 1 / l.all[key];
+    const max = goods > 0 && !own ? l.all[key] : l[key];
+    const [received, forecast] = own ? [total * (1 - goods), coming * (1 - goods)] : [total, coming];
+    const state = received > max ? 'over' : received > max * 0.85 ? 'near' : forecast > max ? 'soon' : 'ok';
+    return { key, label: own ? `${label} (prestations)` : label, value: round2(received), max, forecast: round2(forecast), share: Math.min(1, received / max), left: round2(Math.max(0, max - received)), state, words: words[state] };
+  };
   return [
-    one('vat', 'Franchise de TVA', l.vat, {
+    one('vat', 'Franchise de TVA', {
       ok: `Vous restez sans TVA tant que l’année finit sous ce seuil.`,
       soon: `À ce rythme, vous passez ce seuil en ${year} : la TVA serait à facturer dès le 1er janvier ${next}.`,
       near: `Vous approchez du seuil : au-dessus au 31 décembre, la TVA est à facturer dès le 1er janvier ${next}.`,
       over: `Seuil dépassé : la TVA est à facturer dès le 1er janvier ${next}. Prévenez votre service des impôts (SIE) et adaptez vos prix.`,
     }),
-    one('vatMax', 'Seuil majoré de TVA', l.vatMax, {
+    one('vatMax', 'Seuil majoré de TVA', {
       ok: 'Le dépasser ferait passer à la TVA le jour même, en cours d’année.',
       soon: `À ce rythme, vous le passez en ${year} : la TVA s’applique alors le jour même.`,
       near: 'Attention : le dépasser rend la TVA obligatoire le jour même.',
       over: 'Dépassé : la TVA s’applique depuis le jour du dépassement. Contactez votre service des impôts (SIE) sans attendre.',
     }),
-    one('micro', 'Plafond micro-entreprise', l.micro, {
-      ok: 'Le plafond du régime micro pour les prestations de services.',
+    one('micro', 'Plafond micro-entreprise', {
+      ok: goods > 0 ? 'Le plafond du régime micro pour une activité de vente et de prestations.' : 'Le plafond du régime micro pour les prestations de services.',
       soon: `À ce rythme, vous le passez en ${year} : le régime micro s’arrête après deux années de dépassement.`,
       near: 'Vous approchez du plafond du régime micro.',
       over: 'Plafond dépassé : deux années de suite, et vous quittez le régime micro au 1er janvier suivant.',
@@ -252,28 +270,35 @@ export function goalPlan({ goal, basket, weeks, rate, fixed }) {
 }
 
 // ---------------------------------------------------------------- the deadlines
+/** '2026-09-01' → « 1er septembre 2026 » */
+export const fr = (d) => `${Number(d.slice(8)) === 1 ? '1er' : Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 /** those every craftsman has (computed), around today: { key, date, title, note, href, kind };
  *  `payments`: the contributions to come of the self-employed regime ([{ date, amount }]) */
 export function legalDeadlines(today, s, urssafDone, payments = []) {
   const out = [];
-  const micro = (year) => s.regime !== 'ti' || Number(year) < Number(s.tiYear);
+  const micro = (year) => !isTi(s, year);
   // the period before (due now), then the one going on
   for (const key of [periodBefore(periodOf(today, s.freq)), periodOf(today, s.freq)]) {
     const p = periodSpan(key);
-    if (micro(key.slice(0, 4)) && !urssafDone[key]) out.push({ key: `urssaf-${key}`, date: p.due, title: `URSSAF : déclarer ${p.label}`, note: 'Sur autoentrepreneur.urssaf.fr. Le montant à déclarer est prêt dans « URSSAF ».', href: '/atelier/urssaf', kind: 'urssaf' });
+    if (!tiOn(s, p.from) && !urssafDone[key]) out.push({ key: `urssaf-${key}`, date: p.due, title: `URSSAF : déclarer ${p.label}`, note: 'Sur autoentrepreneur.urssaf.fr. Le montant à déclarer est prêt dans « URSSAF ».', href: '/atelier/urssaf', kind: 'urssaf' });
   }
-  const pay = payments.find((p) => p.date >= today);
+  // the amount asked for the year of the change: there until it is paid, its day passed or not
+  for (const [year, o] of Object.entries(s.owed || {})) {
+    if (isStart(s, year) && o?.amount > 0 && o.by && !o.paid) out.push({ key: `du-${year}`, date: o.by, title: `URSSAF : payer ${euros(o.amount)} pour ${year}`, note: 'Dans votre espace sur urssaf.fr, « Échéancier », bouton « Payer ». Une fois réglé, cochez-le ici.', href: `/atelier/previsionnel?annee=${year}`, kind: 'du' });
+  }
+  const pay = payments.find((p) => p.date >= today && !p.owed);
   if (pay) out.push({ key: `cotis-${pay.date.slice(0, 7)}`, date: pay.date, title: `Cotisations URSSAF : ${euros(pay.amount)}`, note: pay.called ? 'Montant de votre échéancier URSSAF.' : 'Montant estimé par votre prévisionnel : celui de votre échéancier URSSAF fait foi.', href: '/atelier/previsionnel#echeancier', kind: 'prelevement' });
   const y = Number(today.slice(0, 4));
   for (const year of [y, y + 1]) {
-    if (!micro(year)) out.push({ key: `estimer-${year}`, date: `${year}-04-15`, title: `Impôts : déclarer ${year - 1} et estimer ${year}`, note: `La déclaration en ligne ouvre en avril (le 9 avril en 2026). Votre chiffre ${year - 1} et votre estimation ${year} sont prêts dans « Prévisionnel » : vos cotisations sont recalculées ensuite.`, href: `/atelier/previsionnel?annee=${year}#estimer`, kind: 'impots' });
+    if (isStart(s, year)) out.push({ key: `arret-${year}`, date: `${year}-12-31`, title: 'URSSAF : vérifier l’arrêt des déclarations de micro-entreprise', note: `Vous êtes indépendant depuis le ${fr(s.tiFrom)} : l’atelier ne vous fait plus déclarer chaque mois. Si autoentrepreneur.urssaf.fr en réclame encore, ou si vous avez déclaré depuis cette date, demandez à l’URSSAF de rectifier pour ne pas payer deux fois.`, href: '/atelier/urssaf', kind: 'impots' });
+    if (tiOn(s, `${year}-04-15`)) out.push({ key: `estimer-${year}`, date: `${year}-04-15`, title: `Impôts : déclarer ${year - 1} et estimer ${year}`, note: `La déclaration en ligne ouvre en avril (le 9 avril en 2026). Votre chiffre ${year - 1} et votre estimation ${year} sont prêts dans « Prévisionnel » : vos cotisations sont recalculées ensuite.`, href: `/atelier/previsionnel?annee=${year}#estimer`, kind: 'impots' });
     out.push({ key: `revenus-${year}`, date: `${year}-05-20`, title: `Déclaration de revenus ${year}${micro(year) ? '' : ' : dernier rappel'}`, note: `Vos encaissements ${year - 1} se reportent sur la déclaration complémentaire « Revenus des professions non salariées ».${micro(year - 1) ? '' : ` L’URSSAF recalcule ensuite vos cotisations ${year - 1} et ajuste celles de ${year}.`} La date limite exacte (fin mai à début juin selon le département) est publiée au printemps sur impots.gouv.fr.`, href: `/atelier/recettes?annee=${year - 1}`, kind: 'impots' });
     out.push({ key: `cfe-${year}`, date: `${year}-12-15`, title: `Payer la CFE ${year}`, note: 'L’avis se lit en novembre dans votre espace professionnel sur impots.gouv.fr (aucun courrier). Paiement en ligne ou par prélèvement.', href: '', kind: 'impots' });
     out.push({ key: `bilan-${year}`, date: `${year}-01-05`, title: `Faire le point sur ${year - 1}`, note: 'Encaissements, TVA, tarifs, objectif de la nouvelle année : tout est dans « Ma société ».', href: `/atelier/gestion?annee=${year - 1}`, kind: 'gestion' });
   }
   out.push({ key: 'efacture-2027', date: '2027-09-01', title: 'Facturation électronique obligatoire', note: 'Au 1er septembre 2027, les micro-entreprises émettent leurs factures aux professionnels par une plateforme agréée et transmettent leurs ventes aux particuliers. Vérifiez avec Abby que tout est activé.', href: '/atelier/connexions', kind: 'impots' });
   const from = addDays(today, -30);
-  return out.filter((d) => d.date >= from && d.date >= START && d.date <= addDays(today, 370) && !s.done[d.key]);
+  return out.filter((d) => d.kind === 'du' || (d.date >= from && d.date >= START && d.date <= addDays(today, 370) && !s.done[d.key]));
 }
 /** the next date of a deadline written by the workshop, once done */
 export const nextDate = (date, every) => (every ? occurrences({ starts: date, every }, date, addDays(date, 400))[0] || '' : '');
@@ -285,10 +310,11 @@ const some = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
  * « Ce qui peut rapporter » : a few pieces of advice drawn from the figures, the most useful first:
  * [{ icon, tone: warn | gold | ok | info, title, text, href, act }]
  */
-export function advice({ ti, year, unpaid, quotes, services, relances, basket, gauges: gs, plan, goalYear, goalPlan: next, received, forecast, spentMonth, today, stockLow }) {
+export function advice({ ti, owed, year, unpaid, quotes, services, relances, basket, gauges: gs, plan, goalYear, goalPlan: next, received, forecast, spentMonth, today, stockLow }) {
   const out = [];
   const over = (gs || []).filter((g) => g.key !== 'micro' || g.state !== 'ok').find((g) => ['over', 'near', 'soon'].includes(g.state));
   if (over) out.push({ icon: 'gauge', tone: over.state === 'over' ? 'err' : 'warn', title: `${over.label} : ${euros(over.value)} sur ${euros(over.max)}`, text: over.words, href: '/atelier/urssaf#seuils', act: 'Voir les seuils' });
+  if (owed) out.unshift({ icon: 'shield', tone: owed.by < today ? 'err' : 'warn', title: `${euros(owed.amount)} à payer à l’URSSAF`, text: owed.by < today ? `Date limite passée depuis le ${fr(owed.by)} : réglez-les au plus vite pour limiter les majorations de retard.` : `Vos cotisations ${owed.year}, avant le ${fr(owed.by)}.`, href: `/atelier/previsionnel?annee=${owed.year}`, act: 'Voir' });
   if (unpaid?.n) out.push({ icon: 'euro', tone: 'warn', title: `${euros(unpaid.total)} à régulariser`, text: `${some(unpaid.n, 'rendez-vous passé')} sans solde noté : encaissez-les, ou notez ce qui a été réglé sur place, sinon votre chiffre à déclarer est trop bas.`, href: '#impayes', act: 'Voir la liste' });
   if (quotes?.n) out.push({ icon: 'send', tone: 'gold', title: `${euros(quotes.amount)} de devis en attente`, text: `${some(quotes.n, 'devis envoyé', 'devis envoyés')} sans réponse définitive${quotes.rate ? `. Vous en transformez ${quotes.rate} % : environ ${euros((quotes.amount * quotes.rate) / 100)} à aller chercher` : ''}.`, href: '/atelier/devis?statut=envoye', act: 'Relancer' });
   if (relances?.n) out.push({ icon: 'users', tone: 'gold', title: `${some(relances.n, 'client')} à recontacter`, text: `Ils connaissent déjà votre travail.${relances.n >= 10 && basket ? ` Si un sur dix revient, à votre panier moyen : environ ${euros((relances.n / 10) * basket)}.` : ''}`, href: '/atelier/relances', act: 'Voir la liste' });

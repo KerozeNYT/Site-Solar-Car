@@ -1379,7 +1379,7 @@ test('« Vu par le client » (29 November 2026): « Voir mon devis en ligne » i
   await api('', IPHONE);
   assert.match(await (await go('/atelier/devis?statut=vus')).text(), new RegExp(`href="/atelier/devis/${q.id}"[^]*?tag--vu is-on`));
   const home = await (await go('/atelier')).text();
-  const pill = home.match(/<a class="pill" href="([^"]+)"[^>]*><i><\/i>(\d+) devis vus? sans réponse/);
+  const pill = home.match(/<a class="pill" href="([^"]+)"[^>]*><i><\/i><span>(\d+) devis vus? sans réponse/);
   assert.equal(pill[1], pill[2] === '1' ? `/atelier/devis/${q.id}` : '/atelier/devis?statut=vus');
   // its page: the PDF to download, or to print (inline); a wrong link, nothing
   const pdf = await worker.fetch(new Request(`${SELF}/api/devis/pdf?n=${q.id}&t=${token}`), env);

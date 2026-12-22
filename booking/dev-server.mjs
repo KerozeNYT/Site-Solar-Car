@@ -259,6 +259,9 @@ async function fillDemo() {
   await db(env, 'gestion/stock/save', { name: 'Vernis céramique', kind: 'produits', unit: 'flacons', qty: 3, low: 1, cost: 45, now });
   await db(env, 'gestion/deadline/save', { title: 'Assurance de l’atelier : échéance du contrat', date: addDays(day, 26), every: 'an', note: 'Préavis de deux mois pour changer.', now });
   await db(env, 'gestion/settings', { set: { goals: { [day.slice(0, 4)]: 24000, [Number(day.slice(0, 4)) + 1]: 45000 } } });
+  // (self-employed since a 1 September, an example: its flat amount to pay, a mixed year after it)
+  const y0 = Number(day.slice(0, 4)) - (day.slice(5) < '09-01' ? 1 : 0);
+  await db(env, 'gestion/settings', { set: { regime: 'ti', tiFrom: `${y0}-09-01`, owed: { [y0]: { amount: 1363, by: `${y0}-12-20`, paid: day > `${y0}-12-31` ? `${y0}-12-28` : '' } }, ti: { [y0 + 1]: { goods: 0.5 } } } });
   console.log('demo: quotes, an appointment now, the next ones, Premium members, gift cards');
 }
 

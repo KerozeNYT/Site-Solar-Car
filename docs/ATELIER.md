@@ -622,8 +622,8 @@ déclaré ni payé à la place de l'atelier : ces pages calculent, préparent et
   la photo du ticket (lue par Claude **au toucher seulement**, si la clé est posée), charges fixes qui
   s'écrivent seules, frais Stripe du mois en un bouton (et seuls le 1er), export Excel. Les
   cotisations URSSAF sont refusées ici : elles sont déjà comptées, sinon elles compteraient deux fois.
-- **Prévisionnel** (`/atelier/previsionnel`, une année par page) : ce que l'atelier va encaisser,
-  dépenser, et ce que la SARL va verser → les cotisations de l'année au régime des **travailleurs
+- **Prévisionnel** (`/atelier/previsionnel`, une année par page) : ce que l'atelier va encaisser (part
+  de ventes et de prestations), dépenser, et ce que la SARL va verser → les cotisations de l'année au régime des **travailleurs
   indépendants**, le montant de chaque mois (le 5 ou le 20, ou par trimestre), les revenus à reporter
   sur urssaf.fr, la trésorerie mois par mois, l'ajustement à prévoir après la déclaration, et l'export
   Excel. Voir « Travailleur indépendant » plus bas.
@@ -648,33 +648,42 @@ déclaré ni payé à la place de l'atelier : ces pages calculent, préparent et
 Code : `booking/gestion.js` (calculs seuls), `gestion-store.js` (base), `gestion-page.js` (pages),
 `gestion-jobs.js` (lecture du ticket, frais Stripe, matin). Tests : `booking/test/gestion.test.mjs`.
 
-### Travailleur indépendant (à partir de 2027)
+### Travailleur indépendant (depuis une date)
 
-Réglage `regime` (`ti` ou `micro`) et
-`tiYear` (2027 par défaut), dans « URSSAF et seuils ». Avant cette année-là, tout reste compté en
-micro-entreprise : novembre et décembre 2026 se déclarent comme avant.
+Réglage `regime` (`ti` ou `micro`, `micro` par défaut) et `tiFrom` (le jour du changement, même en
+cours d'année), dans « URSSAF et seuils ». Avant ce jour, tout reste compté en micro-entreprise ;
+après, plus aucune déclaration du mois n'est demandée (un rappel fait vérifier l'arrêt à l'URSSAF).
 
 - **Calcul** (`booking/previsionnel.js`) : barème 2026 d'un artisan (Bpifrance Création, décrets
   2024-688 et 2025-1446) appliqué au plafond de la Sécurité sociale de l'année (2027 : 48 900 €). Les
   taux 2027 n'étaient pas publiés : à revoir dans `tnsDues` et `PASS` quand ils le seront.
-- **Base** : au forfait, la moitié des encaissements ; au réel, encaissé − dépenses, moins 26 %. La
-  rémunération de la SARL a ses 26 % en moins. Les cotisations se partagent au prorata : seule la part
-  de l'atelier compte dans « Il vous reste ».
-- **Échéancier** : de janvier à mai, les prélèvements suivent les revenus d'il y a deux ans (2025 pour
-  2027, chiffre demandé dans le formulaire : `ti[2027].before`) ; à partir de juin (`AFTER`), après la
-  déclaration d'avril, ce qui reste de l'année se partage. Sans chiffre 2025 : douze parts égales. La
-  formation professionnelle est en novembre. Un montant de l'URSSAF noté à partir d'un mois remplace
-  l'estimation (`calls`) : jusqu'en mai pour un montant du début d'année, ensuite pour les suivants.
-- **Avril** : les deux chiffres à donner sont prêts à copier, l'encaissé de l'année finie et
-  l'estimation de l'année en cours.
-- **Ajustement** : dans l'année, l'atelier recalcule les cotisations au rythme réel et montre l'écart
-  avec ce qui est demandé (conseil au-delà de 100 €).
-- **Échéances** : le prochain prélèvement (rappel la veille), la déclaration et l'estimation en avril,
-  un dernier rappel en mai.
-- **À confirmer avec l'URSSAF ou un comptable** : la gérance d'une SARL à côté (parts des cogérants, du
-  conjoint ou du partenaire de Pacs additionnées : au-delà de 50 %, pas de micro-entreprise), la date du
-  changement, l'année qui sert aux premiers prélèvements, et la façon dont l'URSSAF réunit les deux revenus. Le calcul ne tient compte ni de l'impôt
-  sur le revenu, ni de la TVA si la franchise est dépassée.
+- **Année du changement** (`startPlan`, `startPage`) : l'URSSAF demande un **forfait** (`flatDues` :
+  19 % du plafond, au prorata des jours ; indemnités journalières et formation entières), sans rapport
+  avec les encaissements. Le montant réclamé et sa date limite se notent (`owed[année]`), comptent dans
+  « Il vous reste », et restent en rappel (accueil, échéances, notification chaque semaine une fois la
+  date passée) jusqu'à « C'est payé ». Le complément (ou le trop-payé) à attendre après la déclaration
+  est **dit, jamais ajouté** ; il faut pour cela les encaissements d'avant l'atelier (`ti[année].outside`).
+- **Deuxième année** : de janvier à mai, le même forfait sur l'année entière ; puis, à partir de juin
+  (`AFTER`), après la déclaration d'avril, ce qui reste de l'année se partage. **Ensuite**, le début
+  d'année suit les revenus d'il y a deux ans. La formation professionnelle est en novembre. Un montant de
+  l'URSSAF noté à partir d'un mois remplace l'estimation (`calls`).
+- **Base** : au forfait, 50 % des prestations et 29 % des ventes de marchandises ; au réel, encaissé −
+  dépenses, moins 26 %. La rémunération de la SARL a ses 26 % en moins ; les cotisations se partagent au
+  prorata : seule la part de l'atelier compte dans « Il vous reste ».
+- **Ventes et prestations** (`ti[année].goods`, de 0 à 1, par année) : change la base, les montants à
+  déclarer en avril et les seuils (`LIMITS.all` : TVA 85 000 / 93 500 € et micro 203 100 € pour
+  l'ensemble, les prestations gardant les leurs ; le plus proche est montré). La page rappelle que ce
+  partage se constate sur les factures, et ce qu'il coûterait s'il était refusé.
+- **Avril** : les chiffres à donner sont prêts à copier. **Ajustement** : dans l'année, l'atelier
+  recalcule au rythme réel et montre l'écart avec ce qui est demandé (conseil au-delà de 100 €).
+- **À confirmer avec l'URSSAF, les impôts ou un comptable** : l'arrêt des déclarations de
+  micro-entreprise, le partage ventes / prestations du film posé (BOI-BIC-DECLA-10-10-20 cite le
+  bâtiment), la façon dont l'URSSAF réunit deux revenus. Le calcul ne tient compte ni de l'impôt sur le
+  revenu, ni de la TVA si la franchise est dépassée.
+- **Des réglages privés sans les écrire ici** (dépôt public) : `GESTION_SEED`, un texte JSON
+  `{ "id": "…", "set": { … } }` donné **une fois** au déploiement (`wrangler deploy --var`), écrit au
+  démarrage de la base (`seedGestion`), jamais deux fois pour le même `id` ni sur un montant déjà payé.
+  Redéployer ensuite sans la variable.
 
 Tests : `booking/test/previsionnel.test.mjs`.
 

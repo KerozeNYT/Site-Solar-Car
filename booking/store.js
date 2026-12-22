@@ -38,7 +38,7 @@ import { readTable } from './xlsx.js';
 import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './client-import.js';
 // the clients' app (www.solarcar37.fr/appli/): its accounts, codes, sessions and welcome voucher
 import { appSchema, appRoute } from './appli-store.js';
-import { gestionSchema, gestionRoute, expenseFile } from './gestion-store.js';
+import { gestionSchema, gestionRoute, expenseFile, seedGestion } from './gestion-store.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
 const TAKEN = CANALS;
@@ -741,6 +741,7 @@ export class Atelier {
       }
       this.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('fix:devis-27-revoir', ?)", JSON.stringify({ at: Date.now(), changed }));
     }
+    if (!this.movedTo) seedGestion(this);
   }
 
   all(q, ...b) {

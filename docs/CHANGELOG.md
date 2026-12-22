@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 22 décembre 2026 — Atelier : indépendant depuis une date, ventes et prestations
+
+- **Le passage en travailleur indépendant se règle au jour près**, même en cours d'année : avant ce jour, micro-entreprise ; après, plus de déclaration du mois. Réglage « Indépendant depuis le ».
+- **L'année du changement** a sa page : montant demandé par l'URSSAF, date limite, détail, « C'est payé », ce qu'il reste sur l'année. Tant que ce n'est pas payé : rappel à l'accueil, dans les échéances, les conseils et le prévisionnel, puis une notification par semaine.
+- **Le forfait des deux premières années** remplace, de janvier à mai, l'estimation sur les revenus d'il y a deux ans (la case « encaissé il y a deux ans » disparaît).
+- **Ventes et prestations** : le partage de l'année se choisit dans « Prévisionnel ». Il change les cotisations, les montants à déclarer en avril et les seuils de TVA et de micro-entreprise, avec la règle à respecter et ce qu'il coûterait s'il était refusé.
+- **Accueil** : un montant dans une pastille ne la coupe plus en morceaux.
+- Technique : `booking/previsionnel.js` (`partOf`, `flatDues`, `goods`), `gestion.js` (`limitsOf`, `gauges`), `gestion-store.js` (`startPlan`, `duesOf`, `seedGestion`), `gestion-page.js` (`startPage`), `atelier.js`, `store.js`. Tests : `booking/test/previsionnel.test.mjs` (10). Détail et sources : docs/ATELIER.md.
+
 ## 22 décembre 2026 — « Prévisionnel 2027 » : le régime des travailleurs indépendants
 
 - **Nouvelle page « Prévisionnel »** dans « Ma société » : encaissements, dépenses et rémunération de la SARL prévus → cotisations de l'année et de chaque mois, ce qu'il reste, trois scénarios, trésorerie mois par mois, export Excel.
