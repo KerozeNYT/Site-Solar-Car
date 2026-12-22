@@ -67,6 +67,7 @@ import { ficheRoute, runFiche, FICHE_CRON } from './fiche-google.js';
 import { db, referralFor, checkCode, redeemReferral, atelierFetch, atelierStub } from './store.js';
 import { calendarSync } from './calendar-cache.js';
 import { atelier, monthlyBackup, prepareDraft, sentQuotePdf, BRAND_ASSET } from './atelier.js';
+import { gestionMorning } from './gestion-jobs.js';
 import { gmailSync } from './gmail.js';
 import { notify } from './push.js';
 import { proSpace } from './pro-space.js';
@@ -2525,8 +2526,13 @@ export default {
     // every morning at 7:00 UTC: the Premium reminders (the gift cards go every minute); the 1st of
     // the month, the statistics e-mail too (one cron for both: booking/wrangler.toml)
     if (controller.cron === '0 7 * * *') ctx.waitUntil(morningMails(env, controller.scheduledTime).then((r) => console.log('[mail] morning', JSON.stringify(r))).catch((err) => console.error('[mail] morning', err)));
+    // « Ma société »: the month's Stripe fees (the 1st), the regular expenses of the day, then the
+    // deadlines, the stock and the day said on the workshop's devices (booking/gestion-jobs.js);
+    // the backup of the 1st goes after, the fees in it
+    const morning = controller.cron === '0 7 * * *' && env.ATELIER ? gestionMorning(env, controller.scheduledTime).then((r) => Object.keys(r).length && console.log('[gestion] matin', JSON.stringify(r))).catch((err) => console.error('[gestion] matin', err)) : null;
+    if (morning) ctx.waitUntil(morning);
     // the 1st of the month: the book of receipts of the month past and a backup, e-mailed
-    if (controller.cron === '0 7 * * *' && new Date(controller.scheduledTime).getUTCDate() === 1 && env.ATELIER) ctx.waitUntil(monthlyBackup(env, controller.scheduledTime).then((r) => console.log('[backup] monthly', JSON.stringify(r))).catch((err) => console.error('[backup] monthly', err)));
+    if (controller.cron === '0 7 * * *' && new Date(controller.scheduledTime).getUTCDate() === 1 && env.ATELIER) ctx.waitUntil(morning.then(() => monthlyBackup(env, controller.scheduledTime)).then((r) => console.log('[backup] monthly', JSON.stringify(r))).catch((err) => console.error('[backup] monthly', err)));
     if (controller.cron !== '0 7 * * *' || new Date(controller.scheduledTime).getUTCDate() === 1) ctx.waitUntil(sendMonthly(env, controller.scheduledTime).then((r) => console.log('[stats] monthly', JSON.stringify(r))).catch((err) => console.error('[stats] monthly', err)));
   },
 

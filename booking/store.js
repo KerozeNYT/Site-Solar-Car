@@ -38,6 +38,7 @@ import { readTable } from './xlsx.js';
 import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './client-import.js';
 // the clients' app (www.solarcar37.fr/appli/): its accounts, codes, sessions and welcome voucher
 import { appSchema, appRoute } from './appli-store.js';
+import { gestionSchema, gestionRoute, expenseFile } from './gestion-store.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
 const TAKEN = CANALS;
@@ -410,6 +411,7 @@ export class Atelier {
     this.busy = 0;
     const x = (q) => this.sql.exec(q);
     appSchema(x);
+    gestionSchema(x);
     x(`CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, owner TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', origin TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, used_by TEXT NOT NULL DEFAULT '', used_ref TEXT NOT NULL DEFAULT '', used_where TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS codes_origin ON codes (origin)');
     // added after the first codes were made (already there: the error is expected)
@@ -1459,6 +1461,8 @@ export class Atelier {
       const f = this.one('SELECT type, data FROM rdv_files WHERE id = ?', Number(new URL(req.url).searchParams.get('id')));
       return f?.data ? new Response(f.data, { headers: { 'content-type': f.type || 'image/jpeg' } }) : new Response('not found', { status: 404 });
     }
+    // the receipt of an expense (« Dépenses »), as it is
+    if (path === 'gestion/ticket') return expenseFile(this, new URL(req.url).searchParams.get('id'));
     // a professional's logo, as it is
     if (path === 'pro/logo') {
       const f = this.one('SELECT logo, logo_type FROM pros WHERE id = ? AND logo IS NOT NULL', Number(new URL(req.url).searchParams.get('id')));
@@ -1904,7 +1908,44 @@ export class Atelier {
     }
     const joined = files.length ? ` (${files.length > 1 ? `${files.length} pièces jointes` : '1 pièce jointe'} : ${files.map((x) => x.filename).join(', ')})` : '';
     this.route('client/note', { id: c.id, text: `E-mail « ${subject} » envoyé depuis l’atelier${joined}.` }, now);
+    // (out of « Clients à recontacter » for 90 days)
+    this.route('gestion/touch', { client: c.id, kind: 'ecrit' }, now);
     return { ok: true, sent: true, email: c.email, subject, files: files.length };
+  }
+
+  /**
+   * The payments of the invoices written without an appointment (« Factures »), once validated:
+   * money received like the rest, missing from the book of receipts until 22 December 2026. One
+   * already in the book (the same client, the same amount, within 3 days: the job had an
+   * appointment after all) is not counted twice. Marked « Payée » in Abby without its payments
+   * written here: the rest, on the day it was marked.
+   */
+  soloReceipts() {
+    const out = [];
+    const known = this.all("SELECT client_id, payments FROM bookings WHERE client_id > 0 AND payments <> '[]' AND payments <> ''").flatMap((bk) => jsonList(bk.payments).map((p) => ({ c: bk.client_id, a: round2(p.amount), at: Number(p.at) || 0 })));
+    for (const row of this.all("SELECT id, client_id, data, abby, updated FROM invoices WHERE abby LIKE '%\"number\"%'")) {
+      let a = {};
+      let d = {};
+      try {
+        a = JSON.parse(row.abby || '{}');
+        d = JSON.parse(row.data || '{}');
+      } catch {}
+      if (!a.number || a.cancelled) continue;
+      const lines = (d.lines || []).filter((l) => l.label);
+      const gross = round2(lines.reduce((t, l) => t + (Number(l.qty) || 1) * (Number(l.unit) || 0), 0));
+      const total = round2(gross - Math.min(Math.max(0, Number(d.discount) || 0), gross));
+      const who = [[d.first, d.last].filter(Boolean).join(' '), d.company].filter(Boolean).join(' · ') || 'Client';
+      const what = `Facture ${a.number} — ${lines.map((l) => l.label).join(' + ')}`;
+      const marked = Number(a.paidAt) || Number(a.finalizedAt) || row.updated;
+      const pays = (d.payments || []).filter((p) => Number(p.amount) > 0).map((p) => ({ amount: round2(p.amount), how: p.how || 'autre', at: p.date ? zonedToUtc(p.date, '12:00', R.timeZone) : marked }));
+      const rest = round2(total - pays.reduce((t, p) => t + p.amount, 0));
+      if (a.paid && rest > 0.01) pays.push({ amount: rest, how: 'autre', at: marked });
+      for (const p of pays) {
+        if (row.client_id && known.some((k) => k.c === row.client_id && Math.abs(k.a - p.amount) < 0.01 && Math.abs(k.at - p.at) < 3 * DAY)) continue;
+        out.push({ at: p.at, who, what, how: p.how, amount: p.amount, ref: `facture-${row.id}` });
+      }
+    }
+    return out;
   }
 
   /** a price agreed with the client, without a quote written in the space: the service, its price,
@@ -2020,6 +2061,8 @@ export class Atelier {
   route(path, b, now) {
     // the clients' app (booking/appli-store.js)
     if (path.startsWith('app/')) return appRoute(this, path, b, now);
+    // « Ma société »: expenses, URSSAF, deadlines, stock (booking/gestion-store.js)
+    if (path.startsWith('gestion/')) return gestionRoute(this, path, b, now);
     switch (path) {
       // ------------------------------------------------ e-mail campaigns (content/campaigns.js)
       // one gift card for an appointment (30 November 2026): another card already used on it, or a
@@ -3190,7 +3233,7 @@ export class Atelier {
       case 'bookings/list': {
         const where = b.from ? 'WHERE b.date BETWEEN ? AND ?' : '';
         const args = b.from ? [b.from, b.to] : [];
-        return { bookings: this.all(`SELECT b.*, c.first, c.last, c.phone, c.email, c.company FROM bookings b LEFT JOIN clients c ON c.id = b.client_id ${where} ORDER BY b.date ${b.desc ? 'DESC' : 'ASC'}, b.time ${b.desc ? 'DESC' : 'ASC'} LIMIT ${Math.min(500, Number(b.limit) || 200)}`, ...args) };
+        return { bookings: this.all(`SELECT b.*, c.first, c.last, c.phone, c.email, c.company FROM bookings b LEFT JOIN clients c ON c.id = b.client_id ${where} ORDER BY b.date ${b.desc ? 'DESC' : 'ASC'}, b.time ${b.desc ? 'DESC' : 'ASC'} LIMIT ${b.all ? 20000 : Math.min(500, Number(b.limit) || 200)}`, ...args) };
       }
       case 'clients/list': {
         const q = `%${clip(b.q, 60).toLowerCase()}%`;
@@ -3570,6 +3613,7 @@ export class Atelier {
           rows.push({ at: g.created, who: [g.buyer_first, g.buyer_last].filter(Boolean).join(' ') || 'Client', what: `Carte cadeau ${g.code}`, how: g.source === 'atelier' ? 'atelier' : 'stripe', amount: round2(g.paid), ref: g.session || g.code });
         for (const p of this.all('SELECT p.ref, p.amount, p.at, p.source, m.first, m.last, m.number FROM member_payments p LEFT JOIN members m ON m.number = p.number WHERE p.amount > 0 AND p.at >= ? AND p.at < ?', from, to))
           rows.push({ at: p.at, who: [p.first, p.last].filter(Boolean).join(' ') || 'Membre', what: `Adhésion ${P.name || 'Premium'} ${p.number || ''}`.trim(), how: p.source === 'atelier' ? 'atelier' : 'stripe', amount: round2(p.amount), ref: p.ref });
+        for (const r of this.soloReceipts()) if (inRange(r.at)) rows.push(r);
         rows.sort((a, z) => a.at - z.at);
         const byHow = {};
         for (const r of rows) byHow[r.how] = round2((byHow[r.how] || 0) + r.amount);

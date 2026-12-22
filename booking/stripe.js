@@ -35,6 +35,19 @@ export const expireSession = (env, id) => call(env, 'POST', `/checkout/sessions/
  *  they become available, the payouts to the bank, the account's payout schedule */
 export const getBalance = (env) => call(env, 'GET', '/balance');
 export const getBalanceTransactions = (env, limit = 15) => call(env, 'GET', `/balance_transactions?limit=${limit}`);
+/** the fees taken between two moments (seconds), in cents: those of each movement (a payment, an
+ *  instant payout…) and the fees billed apart; 300 movements at most */
+export async function feesBetween(env, from, to) {
+  let fees = 0;
+  let after = '';
+  for (let i = 0; i < 3; i++) {
+    const r = await call(env, 'GET', `/balance_transactions?limit=100&created[gte]=${from}&created[lt]=${to}${after ? `&starting_after=${encodeURIComponent(after)}` : ''}`);
+    for (const t of r.data || []) fees += (Number(t.fee) || 0) + (t.type === 'stripe_fee' ? Math.max(0, -(Number(t.amount) || 0)) : 0);
+    if (!r.has_more || !r.data?.length) break;
+    after = r.data.at(-1).id;
+  }
+  return fees;
+}
 export const getPayouts = (env, limit = 10) => call(env, 'GET', `/payouts?limit=${limit}`);
 export const getAccount = (env) => call(env, 'GET', '/account');
 /** an instant payout to the bank (« Virement instantané » of the space, 24 November 2026): `amount`

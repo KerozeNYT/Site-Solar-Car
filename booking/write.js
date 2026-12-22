@@ -7,6 +7,7 @@ import { business as B } from '../content/site.js';
 import { giftCard as G, giftAmount } from '../content/offers.js';
 import { formatEuros } from '../content/booking.js';
 
+const STOP = '\n\nSi vous préférez ne plus recevoir ce genre de message, répondez simplement « stop ».';
 export const WRITE_MODELS = {
   cadeau: {
     label: 'Carte cadeau',
@@ -39,6 +40,32 @@ export const WRITE_MODELS = {
     path: '/appli/',
     button: 'Installer l’appli',
     text: (p) => `Bonjour ${p},\n\nNotre appli est disponible : vos rendez-vous, vos factures et vos certificats de garantie au même endroit, la prise de rendez-vous en quelques secondes, et un bon d’achat de 10 € offert une fois l’appli installée sur votre téléphone.`,
+  },
+  // the clients to contact again (« Ma société », 22 December 2026): an offer to a client already
+  // served, so each one says how to receive no more of them
+  feux: {
+    label: 'Proposer les feux',
+    kicker: 'Pour votre véhicule',
+    subject: 'Et si on s’occupait de vos feux ?',
+    path: '/reservation/',
+    button: 'Choisir mon créneau',
+    text: (p) => `Bonjour ${p},\n\nJ’espère que vos vitres teintées vous donnent entière satisfaction. Beaucoup de clients poursuivent avec les feux : un film posé sur vos feux arrière, qui termine le look de la voiture et protège l’optique des rayures.\n\nVous pouvez choisir votre créneau en ligne, ou simplement répondre à cet e-mail avec une photo de vos feux : je vous dis ce qui est possible sur votre modèle.${STOP}`,
+  },
+  vitres: {
+    label: 'Proposer les vitres',
+    kicker: 'Pour votre véhicule',
+    subject: 'Et si on teintait vos vitres ?',
+    path: '/reservation/',
+    button: 'Choisir mon créneau',
+    text: (p) => `Bonjour ${p},\n\nJ’espère que vous êtes toujours content du travail réalisé sur votre véhicule. Si l’idée vous tente, je peux aussi m’occuper de vos vitres arrière : moins de chaleur, plus d’intimité, et une ligne plus affirmée.\n\nVous pouvez choisir votre créneau en ligne, ou répondre à cet e-mail : je vous donne le prix pour votre modèle.${STOP}`,
+  },
+  nouvelles: {
+    label: 'Prendre des nouvelles',
+    kicker: 'Un mot de l’atelier',
+    subject: 'Des nouvelles de votre voiture ?',
+    path: '/reservation/',
+    button: 'Prendre rendez-vous',
+    text: (p) => `Bonjour ${p},\n\nCela fait un moment que votre voiture est passée à l’atelier : tout tient bien ? Si vous voyez le moindre défaut, dites-le-moi, je regarde.\n\nEt si un nouveau projet vous tente (vitres, feux, covering, detailing), vous pouvez choisir votre créneau en ligne ou répondre à cet e-mail.${STOP}`,
   },
   libre: { label: 'Message libre', kicker: 'Un mot de l’atelier', subject: '', path: '', button: '', text: (p) => `Bonjour ${p},\n\n` },
 };

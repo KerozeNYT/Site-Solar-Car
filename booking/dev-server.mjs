@@ -237,6 +237,28 @@ async function fillDemo() {
   await item(day, '18:00', 'reel', 'monte', 'Audi TT : le reflet parfait sur la lunette');
   await item(day, '', 'story', 'idee', 'La voiture du jour');
   await item(addDays(day, 1), '10:00', 'reel', 'tourne', 'Nissan Z : avant / après');
+  // « Ma société »: a year of cars, the expenses, the regular ones, the stock, a deadline
+  const cars = [['Vitres teintées — 3/4 arrière', 220, 150], ['Vitres teintées — Complet', 320, 210], ['Feux teintés — Feux arrière', 120, 75], ['Rénovation de phares', 109, 90], ['Covering — Toit noir brillant', 290, 300], ['Detailing — Signature céramique', 690, 480]];
+  const names = ['Alice', 'Bruno', 'Chloé', 'David', 'Élodie', 'Fabien', 'Gaëlle', 'Hervé', 'Irina', 'Jules', 'Karine', 'Loïc', 'Manon', 'Noé', 'Océane', 'Pierre'];
+  for (let i = 0; i < 48; i++) {
+    const at = now - (4 + i * 8) * D;
+    const z = utcToZoned(at, TZ);
+    const [label, price, minutes] = cars[(i * 5) % cars.length];
+    const session = `cs_demo_year_${i}`;
+    await db(env, 'booking/add', { now: at - 9 * D, session, date: z.date, time: '09:00', minutes, items: [{ label, price }], total: price, paid: Math.round(price * 30) / 100, customer: { firstName: names[i % names.length], lastName: `Exemple ${String.fromCharCode(65 + (i % 26))}`, email: `client${i}@example.com`, phone: `06 11 22 33 ${String(10 + i)}`, vehicle: ['Audi A3', 'BMW Série 1', 'Renault Clio', 'Peugeot 208'][i % 4] } });
+    // (settled at the workshop, but two of them never written down)
+    if (i !== 2 && i !== 7) await db(env, 'booking/payment', { session, amount: Math.round(price * 70) / 100, how: i % 3 ? 'tpe' : 'especes', now: at }).catch(() => {});
+  }
+  const ago = (n) => addDays(day, -n);
+  for (const [n, amount, label, supplier, cat] of [[2, 189.9, 'Rouleau film 15 %', '3M', ''], [5, 62.4, 'Gazole', 'TotalEnergies', ''], [9, 34.8, 'Lames et microfibres', '', ''], [14, 79, 'Publicité Instagram', 'Meta', 'pub'], [33, 412, 'Vinyle noir brillant', 'Hexis', 'films'], [47, 58.2, 'Gazole', 'TotalEnergies', ''], [66, 149, 'Raclettes et décapeur', '', 'outils']]) await db(env, 'gestion/expense/save', { now: now - n * D, date: ago(n), amount, label, supplier, cat });
+  await db(env, 'gestion/plan/save', { label: 'Loyer de l’atelier', amount: 650, every: 'mois', starts: `${addDays(day, -150).slice(0, 8)}05`, cat: 'local', now });
+  await db(env, 'gestion/plan/save', { label: 'Assurance RC pro', supplier: 'AXA', amount: 68, every: 'mois', starts: `${addDays(day, -150).slice(0, 8)}10`, now });
+  await db(env, 'gestion/plan/save', { label: 'Téléphone et internet', amount: 39.99, every: 'mois', starts: `${addDays(day, -150).slice(0, 8)}15`, now });
+  await db(env, 'gestion/stock/save', { name: 'Film 15 % (1,52 m)', kind: 'films', supplier: '3M', unit: 'm', qty: 18, low: 6, cost: 12.6, per_job: 2.5, now });
+  await db(env, 'gestion/stock/save', { name: 'Film 5 % (1,52 m)', kind: 'films', supplier: '3M', unit: 'm', qty: 4, low: 6, cost: 12.6, per_job: 2.5, now });
+  await db(env, 'gestion/stock/save', { name: 'Vernis céramique', kind: 'produits', unit: 'flacons', qty: 3, low: 1, cost: 45, now });
+  await db(env, 'gestion/deadline/save', { title: 'Assurance de l’atelier : échéance du contrat', date: addDays(day, 26), every: 'an', note: 'Préavis de deux mois pour changer.', now });
+  await db(env, 'gestion/settings', { set: { goals: { [day.slice(0, 4)]: 24000, [Number(day.slice(0, 4)) + 1]: 45000 } } });
   console.log('demo: quotes, an appointment now, the next ones, Premium members, gift cards');
 }
 

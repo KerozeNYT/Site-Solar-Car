@@ -50,6 +50,8 @@ import { utcToZoned, addDays, zonedToUtc, jobSpan } from './schedule.js';
 import { siteThemes } from '../content/themes.js';
 import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
 import { notify, vapidKeys, SW } from './push.js';
+import { gestionPages } from './gestion-page.js';
+import { dueOn, settingsOf } from './gestion.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
 import { draftOn, writeDraft, checkDraftKey, SYSTEM_REPLY } from './redaction.js';
@@ -214,6 +216,12 @@ const ICONS = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   edit: '<path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   mobile: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+  layers: '<path d="m12 3.5 9 5-9 5-9-5z"/><path d="m3.5 12.7 8.5 4.8 8.5-4.8M3.5 16.7 12 21.5l8.5-4.8"/>',
+  drop: '<path d="M12 3.5c3.6 4.2 5.8 7.2 5.8 10.2a5.8 5.8 0 0 1-11.6 0C6.2 10.7 8.4 7.7 12 3.5z"/>',
+  tool: '<path d="M20 6.5a4.8 4.8 0 0 1-6.5 5.7L7 18.7a2 2 0 0 1-2.8-2.8l6.5-6.5A4.8 4.8 0 0 1 16.5 3l-2.8 2.8 3.3 3.3z"/>',
+  shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.1 7.7 7.5 9.5 4.4-1.8 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.2 10"/>',
+  gauge: '<path d="M4.2 18a9 9 0 1 1 15.6 0"/><path d="m12 13.5 4-5"/><circle cx="12" cy="13.5" r="1.4"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/>',
   gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V21h14v-8.5M12 8.5V21M12 8.5C10 4 6 4.5 6.8 7.2 7.3 8.6 12 8.5 12 8.5zM12 8.5c2-4.5 6-4 5.2-1.3-.5 1.4-5.2 1.3-5.2 1.3z"/>',
 };
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
@@ -228,6 +236,7 @@ const TABS = [
   ['/atelier/clients', 'Clients', 'users', 'Clients'],
   ['/atelier/appli', 'Appli clients', 'mobile', 'Appli'],
   ['/atelier/pros', 'Pros', 'briefcase', 'Pros'],
+  ['/atelier/gestion', 'Ma société', 'gauge', 'Société'],
   '',
   ['/atelier/codes', 'Codes et promos', 'tag', 'Promos'],
   ['/atelier/campagnes', 'Campagnes e-mail', 'mail', 'Campagnes'],
@@ -240,7 +249,9 @@ const TABS = [
 /** the dock of a phone: the four places of every day, and « Plus » for the rest */
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
-const UNDER_PLUS = new Set(['/atelier/appli', '/atelier/factures', '/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+/** the pages of « Ma société » (booking/gestion-page.js) */
+const SOCIETE = ['/atelier/gestion', '/atelier/depenses', '/atelier/urssaf', '/atelier/echeances', '/atelier/stock', '/atelier/relances', '/atelier/recettes'];
+const UNDER_PLUS = new Set([...SOCIETE, '/atelier/appli', '/atelier/factures', '/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -249,6 +260,7 @@ const NEW = [
   ['/atelier/rencontre', 'chat', 'RDV sans prestation', 'Une discussion, un projet : bloqué dans l’agenda'],
   ['/atelier/depot', 'car', 'Dépôt de véhicule', 'Noté dans l’agenda sans bloquer de créneau'],
   ['/atelier/factures/nouvelle', 'doc', 'Nouvelle facture', 'Sans RDV : rédigée ici, faite dans Abby'],
+  ['/atelier/depenses#ajouter', 'euro', 'Nouvelle dépense', 'Une ligne ou la photo du ticket'],
   ['/atelier/reseaux/contenu/nouveau', 'video', 'Idée de vidéo', 'Dans le calendrier des réseaux'],
 ];
 /** the site's seasonal look of the day (content/themes.js): the garage's tubes take its colours */
@@ -272,7 +284,7 @@ function page(title, active, body, url, opts = {}) {
   const badge = Number(url?.badge) || 0;
   const now = opts.now || Date.now();
   const badgeHtml = `<span class="badge" data-badge${badge ? ` aria-label="${badge} à traiter"` : ' hidden'}>${badge}</span>`;
-  const current = (href) => href === active || (href === '/atelier/plus' && UNDER_PLUS.has(active) && !TABS.some((t) => t && t[0] === active && t[0] !== '/atelier/plus'));
+  const current = (href) => href === active || (href === '/atelier/gestion' && SOCIETE.includes(active)) || (href === '/atelier/plus' && UNDER_PLUS.has(active) && !SOCIETE.includes(active) && !TABS.some((t) => t && t[0] === active && t[0] !== '/atelier/plus'));
   const link = ([href, label, icon, short], dock) => `<a href="${href}"${(dock ? href === active || (href === '/atelier/plus' && UNDER_PLUS.has(active)) : current(href)) ? ' aria-current="page"' : ''}>${ico(icon)}<span>${dock ? short : label}</span>${href === '/atelier/devis' ? badgeHtml : ''}</a>`;
   const ok = url?.searchParams.get('ok');
   const err = url?.searchParams.get('err');
@@ -714,6 +726,9 @@ export async function atelier(req, env, url, now) {
     return back(`/atelier/reseaux/contenu/${r.id}`, { ok: 'Enregistré.' });
   }
   // the book of receipts (micro-entreprise): the month, its export, the backup sent now
+  // « Ma société »: the year, the expenses, the URSSAF, the deadlines, the stock (booking/gestion-page.js)
+  const societe = await GESTION.route(req, env, url, path, now);
+  if (societe) return societe;
   if (path === '/atelier/recettes' && req.method === 'GET') return recettesPage(env, url, now);
   if (path === '/atelier/recettes.csv' && req.method === 'GET') {
     const { label, from, to, key } = recettesSpan(url, now);
@@ -2698,7 +2713,7 @@ const FEED = {
 async function home(env, url, now) {
   const today = paris(now).date;
   const from = `${today.slice(0, 8)}01`;
-  const [sum, events, band, visits, list, act, gifts, rv, camp, planned, vir] = await Promise.all([
+  const [sum, events, band, visits, list, act, gifts, rv, camp, planned, vir, soc] = await Promise.all([
     db(env, 'summary', { from, to: today, now }),
     agenda(env, today, addDays(today, 6)),
     db(env, 'banner/get'),
@@ -2714,6 +2729,8 @@ async function home(env, url, now) {
     db(env, 'campaigns/summary', { now }).catch(() => ({ campaign: null })),
     db(env, 'mails/planned').catch(() => ({ asks: [], links: [], gifts: [] })),
     db(env, 'transfers/pending').catch(() => ({ transfers: [] })),
+    // « Ma société »: the dials, and what is due soon
+    db(env, 'gestion/overview', { now }).catch((err) => (console.error('[gestion] accueil', err.message), null)),
   ]);
   const reviews = rv?.due || [];
   const transfers = (vir?.transfers || []).filter((x) => x.transfer.kind !== 'cheque');
@@ -2740,6 +2757,9 @@ async function home(env, url, now) {
     reviews.length && ['#f5b301', `${reviews.length} suivi${reviews.length > 1 ? 's' : ''} J+7 à envoyer`, '/atelier/suivi'],
     transfers.length && [lateTransfers ? 'var(--amber)' : '#60a5fa', `${transfers.length} virement${transfers.length > 1 ? 's' : ''} attendu${transfers.length > 1 ? 's' : ''}${lateTransfers ? ` (${lateTransfers} en retard)` : ''}`, '/atelier#virements'],
     cheques.length && [lateCheques ? 'var(--amber)' : '#60a5fa', `${cheques.length} chèque${cheques.length > 1 ? 's' : ''} attendu${cheques.length > 1 ? 's' : ''}${lateCheques ? ` (${lateCheques} en retard)` : ''}`, '/atelier#cheques'],
+    // « Ma société »: the deadlines of the week (the URSSAF's fifteen days before), the stock run low
+    ...(soc?.deadlines || []).filter((x) => x.days >= -30 && x.days <= (x.kind === 'urssaf' ? 15 : 7) && x.kind !== 'gestion').slice(0, 2).map((x) => [x.days <= 3 ? 'var(--err)' : 'var(--amber)', `${x.title}${x.days < 0 ? ' (date passée)' : x.days === 0 ? ' aujourd’hui' : x.days === 1 ? ' demain' : ` (${x.days} jours)`}`, x.kind === 'urssaf' ? '/atelier/urssaf' : '/atelier/echeances']),
+    soc?.stockLow?.length && ['var(--amber)', soc.stockLow.length === 1 ? `Stock bas : ${soc.stockLow[0].name}` : `${soc.stockLow.length} produits à commander`, '/atelier/stock'],
     // the campaign going on: the day's batch to approve, else where it stands
     camp?.campaign && (camp.toApprove ? ['#e9cd82', `${camp.toApprove} e-mail${camp.toApprove > 1 ? 's' : ''} de campagne à valider`, `/atelier/campagnes/${camp.campaign.id}#lot`] : ['var(--ok)', `${camp.campaign.name} : ${camp.counts.envoye}/${camp.counts.total} envoyés${camp.clicked ? ` · ${camp.clicked} clic${camp.clicked > 1 ? 's' : ''}` : ''}`, `/atelier/campagnes/${camp.campaign.id}#qui`]),
   ].filter(Boolean);
@@ -2825,11 +2845,11 @@ async function home(env, url, now) {
   // the month's money: booked, paid, left, the average, the quotes won; the goal as a gauge
   const [ms, socialCard] = await Promise.all([db(env, 'month/summary', { month: today.slice(0, 7) }), socialToday(env, now, todayN).catch(() => '')]);
   const pct = ms.goal ? Math.min(100, Math.round((ms.ca / ms.goal) * 100)) : 0;
-  const moneyCard = `<section class="card ca"><div class="ca__head"><h2>${ico('euro')} Chiffre de ${esc(month)}</h2><a class="btn small" href="/atelier/ecran">${ico('screen')} Tableau de bord</a></div>
-<div class="ca__big"><b data-n="${ms.ca}" data-eur>${eur(ms.ca)}</b><span>de prestations sur ${ms.n === 1 ? 'le rendez-vous' : `les ${ms.n} rendez-vous`} de ${esc(month)}${ms.cancelled ? ` (${ms.cancelled} annulé${ms.cancelled > 1 ? 's' : ''} non compté${ms.cancelled > 1 ? 's' : ''})` : ''}</span></div>
+  const moneyCard = `<section class="card ca cockpit"><div class="ca__head"><h2>${ico('gauge')} Chiffre de ${esc(month)}</h2><div class="btns" style="margin:0"><a class="btn small" href="/atelier/briefing">${ico('sun')} Briefing</a><a class="btn ghost small" href="/atelier/gestion">${ico('chart')} Ma société</a></div></div>
+${soc?.month ? GESTION.cockpit(soc, ms, month) : ''}<div class="ca__big${soc?.month ? ' ca__big--s' : ''}"><b${soc?.month ? '' : ` data-n="${ms.ca}" data-eur`}>${eur(ms.ca)}</b><span>de prestations sur ${ms.n === 1 ? 'le rendez-vous' : `les ${ms.n} rendez-vous`} de ${esc(month)}${ms.cancelled ? ` (${ms.cancelled} annulé${ms.cancelled > 1 ? 's' : ''} non compté${ms.cancelled > 1 ? 's' : ''})` : ''}</span></div>
 ${ms.goal ? `<div class="goal"><div class="goal__bar"><i style="width:${pct}%"></i></div><span>${pct} % de l’objectif de ${eur(ms.goal)}</span></div>` : ''}
 <div class="kpis">${[
-    ['Déjà encaissé', eur(ms.paid), 'acomptes et soldes reçus'],
+    ['Déjà réglé', eur(ms.paid), `sur les RDV de ${month}`],
     ['Reste à encaisser', eur(ms.left), 'à régler à l’atelier'],
     ['Panier moyen', eur(ms.basket), 'par rendez-vous'],
     ['Devis validés', `${ms.won} sur ${ms.asked}`, `demandes reçues en ${month}`],
@@ -3016,6 +3036,15 @@ async function morePage(env, url, now) {
   const tile = (href, icon, title, text) => `<a class="tile" href="${href}">${ico(icon)}<span><b>${esc(title)}</b><span>${esc(text)}</span></span></a>`;
   const group = (title, tiles) => `<h2 class="tiles__h">${esc(title)}</h2><div class="tiles">${tiles.join('')}</div>`;
   const body = `<h1>Plus <em>d’outils</em></h1><p class="lead">Tous les espaces de l’atelier, rangés par thème.</p>
+${group('Ma société', [
+  tile('/atelier/gestion', 'gauge', 'Vue d’ensemble', 'Ce qu’il vous reste, objectif de l’année, rentabilité'),
+  tile('/atelier/depenses', 'euro', 'Dépenses', 'Une ligne ou la photo du ticket, charges fixes'),
+  tile('/atelier/urssaf', 'shield', 'URSSAF et seuils', 'Montant à déclarer, à mettre de côté, TVA'),
+  tile('/atelier/echeances', 'bell', 'Échéances', 'CFE, impôts, assurances : rappelées à temps'),
+  tile('/atelier/stock', 'layers', 'Stock', 'Films et produits, alerte avant la panne'),
+  tile('/atelier/relances', 'users', 'À recontacter', 'Les clients à qui un mot peut rapporter'),
+  tile('/atelier/briefing', 'sun', 'Briefing du jour', 'La journée en cinq écrans, à lire ou à écouter'),
+])}
 ${group('Clients et partenaires', [
   tile('/atelier/clients', 'users', 'Clients', 'Le fichier, les fiches, l’import et l’export'),
   tile('/atelier/appli', 'mobile', 'Appli clients', 'Qui a l’appli, bons de 10 €, QR code et affiche'),
@@ -4750,15 +4779,15 @@ async function recettesPage(env, url, now) {
     .map((x) => `<tr><td>${esc(paris(x.at).date.split('-').reverse().join('/'))}<small>${esc(hour(paris(x.at).time))}</small></td><td><b>${esc(x.who)}</b><small>${esc(x.what)}</small></td><td class="hide-s">${esc(HOW[x.how] || x.how)}</td><td class="n${x.amount < 0 ? ' neg' : ''}">${eur(x.amount)}<small class="show-s">${esc(HOW[x.how] || x.how)}</small></td></tr>`)
     .join('');
   const body = `<div class="pagehead"><h1>Livre des <em>recettes</em></h1><a class="btn ghost small" href="/atelier/recettes.csv?${span.month ? `mois=${span.month}` : `annee=${span.year}`}">${ico('download')} Exporter pour Excel</a></div>
-<p class="lead">Chaque encaissement, dans l’ordre : acomptes payés en ligne, paiements à l’atelier (carte, espèces, chèque, virement), cartes cadeaux vendues, adhésions Premium, et les remboursements en négatif. C’est le registre que doit tenir un micro-entrepreneur.</p>
+${GESTION.nav('/atelier/recettes')}<p class="lead">Chaque encaissement, dans l’ordre : acomptes payés en ligne, paiements à l’atelier (carte, espèces, chèque, virement), factures sans rendez-vous une fois validées dans Abby, cartes cadeaux vendues, adhésions Premium, et les remboursements en négatif. C’est le registre que doit tenir un micro-entrepreneur.</p>
 <div class="monthnav">${span.month ? `<a class="btn ghost small" href="/atelier/recettes?mois=${prev}" aria-label="Mois précédent">‹</a><b>${esc(cap(span.label))}</b><a class="btn ghost small" href="/atelier/recettes?mois=${next}" aria-label="Mois suivant">›</a>` : `<b>${esc(cap(span.label))}</b>`}<a class="btn ghost small" href="/atelier/recettes?annee=${yearKey}">Toute l’année ${yearKey}</a></div>
-<div class="figs"><div class="fig"><b>${eur(r.total)}</b><span>encaissés en ${esc(span.label)}</span></div>${Object.entries(r.byHow)
+<div class="figs figs--eur"><div class="fig"><b>${eur(r.total)}</b><span>encaissés en ${esc(span.label)}</span></div>${Object.entries(r.byHow)
     .map(([k, v]) => `<div class="fig"><b>${eur(v)}</b><span>${esc(HOW[k] || k)}</span></div>`)
     .join('')}<div class="fig"><b>${eur(y.total)}</b><span>depuis le 1er janvier ${yearKey} (chiffre d’affaires encaissé)</span></div></div>
 <section class="card">${rows ? `<table class="recettes"><thead><tr><th>Date</th><th>Client · prestation</th><th class="hide-s">Mode</th><th class="n">Montant</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="2"><b>Total</b></td><td class="hide-s"></td><td class="n"><b>${eur(r.total)}</b></td></tr></tfoot></table>` : '<p class="empty">Aucun encaissement sur cette période.</p>'}</section>
 <section class="card"><h2>${ico('download')} Votre copie de sécurité</h2><p class="dim" style="margin:-6px 0 12px">Tout est enregistré dans l’atelier, sur les serveurs de Cloudflare (copiés sur plusieurs machines). Par sécurité, et parce que ce registre se garde 10 ans, l’atelier vous envoie aussi chaque 1er du mois un e-mail avec le livre des recettes du mois passé et une sauvegarde complète (clients, rendez-vous, devis) en fichiers Excel : gardez ces e-mails.</p>
 <form method="post" action="/atelier/recettes/sauvegarde"><button class="small">${ico('send')} M’envoyer la sauvegarde maintenant</button></form></section>`;
-  return page('Livre des recettes', '/atelier/plus', body, url, { now });
+  return page('Livre des recettes', '/atelier/recettes', body, url, { now });
 }
 
 /** the 1st of the month (or on demand): the last month's book of receipts and a backup of the
@@ -4770,17 +4799,22 @@ export async function monthlyBackup(env, now = Date.now(), { force = false } = {
   if (!force && !(await db(env, 'backup/mark', { month })).ok) return { ok: true, skipped: true };
   const span = recettesSpan(new URL(`https://x/?mois=${month}`), now);
   const year = month.slice(0, 4);
-  const [r, ry, cl, bk, qs] = await Promise.all([
+  const [r, ry, cl, bk, qs, ex, st] = await Promise.all([
     db(env, 'recettes', { from: span.from, to: span.to }),
     db(env, 'recettes', { from: zonedToUtcAt(`${year}-01-01`, '00:00'), to: span.to }),
     db(env, 'clients/list', { all: true, now }),
-    db(env, 'bookings/list', { from: '2000-01-01', to: '2100-01-01', limit: 500, desc: true }),
+    db(env, 'bookings/list', { from: '2000-01-01', to: '2100-01-01', all: true, desc: true }),
     db(env, 'quotes/list', { now, all: true }),
+    db(env, 'gestion/expenses', { from: `${year}-01-01`, to: `${year}-12-31`, now }),
+    db(env, 'gestion/settings'),
   ]);
+  const spent = Math.round(ex.rows.filter((x) => x.date.startsWith(month)).reduce((a, x) => a + x.amount, 0) * 100) / 100;
+  const dues = dueOn(r.total, settingsOf(st.settings)).total;
   const day = (ms) => (ms ? paris(ms).date.split('-').reverse().join('/') : '');
   const files = [
     [`livre-des-recettes-${month}.csv`, recettesCsv(r.rows)],
     [`livre-des-recettes-${year}-cumul.csv`, recettesCsv(ry.rows)],
+    ...(ex.rows.length ? [[`depenses-${year}.csv`, GESTION.expensesCsv(ex.rows)]] : []),
     [`clients-${month}.csv`, csvText(['Prénom', 'Nom', 'Société', 'E-mail', 'Téléphone', 'Véhicule(s)', 'Immatriculation', 'Nous a connus', 'Notes', 'Premier contact'], (cl.clients || []).map((c) => [c.first, c.last, c.company || '', c.email, c.phone, c.vehicles, c.plate, c.source, c.notes, day(c.created)]))],
     [`rendez-vous-${month}.csv`, csvText(['Date', 'Heure', 'Client', 'Véhicule', 'Prestations', 'Total (€)', 'Réglé (€)', 'Annulé'], (bk.bookings || []).filter((b) => b.live).map((b) => [b.date.split('-').reverse().join('/'), b.time, [b.first, b.last].filter(Boolean).join(' '), b.vehicle, itemsOf(b).map((i) => i.label).join(' + '), String(b.total).replace('.', ','), String(b.paid).replace('.', ','), b.cancelled ? 'oui' : '']))],
     [`devis-${month}.csv`, csvText(['N°', 'Date', 'Client', 'Véhicule', 'Prestations', 'Statut', 'Montant (€)'], (qs.quotes || []).map((q) => [q.id, day(q.at), q.company ? `${q.company} · ${name(q)}` : name(q), q.vehicle, q.services, QUOTE_STATUS[q.status] || q.status, q.amount ? String(q.amount).replace('.', ',') : '']))],
@@ -4793,7 +4827,8 @@ export async function monthlyBackup(env, now = Date.now(), { force = false } = {
     html: mailShell(
       `Livre des recettes — ${label}`,
       `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#111">Encaissé en ${esc(label)} : <b>${esc(eur(r.total))}</b>${Object.entries(r.byHow).length ? ` (${esc(Object.entries(r.byHow).map(([k, v]) => `${HOW[k] || k} ${eur(v)}`).join(' · '))})` : ''}. Depuis le 1er janvier : <b>${esc(eur(ry.total))}</b>.</p>
-<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#111">En pièces jointes, à ouvrir avec Excel : le livre des recettes du mois et le cumul de l’année, puis une sauvegarde complète de l’atelier (clients, rendez-vous, devis).</p>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#111">Dépenses notées : <b>${esc(eur(spent))}</b>. Cotisations URSSAF à mettre de côté sur ce mois : environ <b>${esc(eur(dues))}</b>. Il vous reste : <b>${esc(eur(r.total - spent - dues))}</b>.</p>
+<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#111">En pièces jointes, à ouvrir avec Excel : le livre des recettes du mois et le cumul de l’année, puis une sauvegarde complète de l’atelier (clients, rendez-vous, devis${ex.rows.length ? ', dépenses' : ''}).</p>
 <p style="margin:0;font-size:13px;line-height:1.55;color:#77736b">Gardez cet e-mail : c’est votre copie de sécurité. Le livre des recettes se conserve 10 ans.</p>`
     ),
     attachments: files.map(([filename, text]) => ({ filename, content: b64(new TextEncoder().encode(text)) })),
@@ -6189,19 +6224,43 @@ ${certButtons}
 }
 
 // ---------------------------------------------------------------- the search
+/** every page of the space, for the search: [address, name, words] */
+const PLACES = [
+  ...TABS.filter(Boolean).map(([h, l]) => [h, l, '']),
+  ...NEW.map(([h, , l, w]) => [h, l, w]),
+  ['/atelier/depenses', 'Dépenses', 'achats, charges fixes, tickets, loyer, facture fournisseur'],
+  ['/atelier/urssaf', 'URSSAF et seuils', 'cotisations, déclaration, TVA, plafond micro-entreprise'],
+  ['/atelier/echeances', 'Échéances', 'CFE, impôts, rappels, assurances'],
+  ['/atelier/stock', 'Stock', 'films, produits, commander'],
+  ['/atelier/relances', 'Clients à recontacter', 'relancer, relances'],
+  ['/atelier/recettes', 'Livre des recettes', 'encaissements, comptabilité, export Excel'],
+  ['/atelier/briefing', 'Briefing du jour', 'résumé, écouter'],
+  ['/atelier/stripe', 'Paiements Stripe', 'virements, acomptes, banque'],
+  ['/atelier/connexions', 'Connexions', 'Abby, RIB, Claude, réglages'],
+  ['/atelier/securite', 'Sécurité', 'appareils connectés'],
+  ['/atelier/suivi', 'Suivi J+7', 'avis Google, bon d’achat'],
+  ['/atelier/plus#notifications', 'Notifications', 'activer sur cet appareil'],
+  ['/atelier/clients.csv', 'Exporter les clients', 'Excel'],
+];
 async function searchPage(env, url, now) {
   const q = String(url.searchParams.get('q') || '').trim().slice(0, 60);
-  const r = q.length >= 2 ? await db(env, 'search', { q }) : { clients: [], bookings: [], quotes: [], pros: [] };
+  const [r, soc] = q.length >= 2 ? await Promise.all([db(env, 'search', { q }), db(env, 'gestion/find', { q })]) : [{ clients: [], bookings: [], quotes: [], pros: [] }, { expenses: [], stock: [] }];
+  // the pages of the space, by their name (« urssaf », « stock », « nouveau devis »)
+  const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const places = q.length >= 2 ? PLACES.filter(([, l, h]) => plain(q).split(/\s+/).every((w) => plain(`${l} ${h}`).includes(w))).slice(0, 5) : [];
   const groups = [
+    ['Aller à', places],
     ['Clients', r.clients.map((c) => [`/atelier/clients/${c.id}`, `${c.first} ${c.last}`.trim() || c.email, [c.phone, c.email, [c.vehicles, c.plate].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')])],
     ['Rendez-vous', r.bookings.map((b) => [bookingHref(b.session), `${[b.first, b.last].filter(Boolean).join(' ')} — ${dayLabel(b.date, { day: 'numeric', month: 'short', year: 'numeric' })} à ${hour(b.time)}`, [b.vehicle, eur(b.total), b.cancelled ? 'annulé' : ''].filter(Boolean).join(' · ')])],
     ['Devis', r.quotes.map((x) => [`/atelier/devis/${x.id}`, `${[x.first, x.last].filter(Boolean).join(' ')} — devis n°${x.id}`, [x.vehicle, x.services, QUOTE_STATUS[x.status] || x.status].filter(Boolean).join(' · ')])],
     ['Pros', r.pros.map((p) => [`/atelier/pros/${p.id}`, p.name, [p.contact, p.code, p.siret].filter(Boolean).join(' · ')])],
+    ['Dépenses', soc.expenses.map((x) => [`/atelier/depenses/${x.id}`, x.label, [dayLabel(x.date, { day: 'numeric', month: 'short', year: 'numeric' }), x.supplier, eur(x.amount)].filter(Boolean).join(' · ')])],
+    ['Stock', soc.stock.map((x) => [`/atelier/stock#s${x.id}`, x.name, [`${String(x.qty).replace('.', ',')} ${x.unit}`, x.supplier].filter(Boolean).join(' · ')])],
   ].filter(([, l]) => l.length);
   if (url.searchParams.get('json')) return new Response(JSON.stringify({ q, groups }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   const results = groups.map(([t, l]) => `<h3>${esc(t)}</h3><div class="hits">${l.map(([href, title, sub]) => `<a class="hit" href="${esc(href)}"><b>${esc(title)}</b><small>${esc(sub)}</small></a>`).join('')}</div>`).join('');
-  const body = `<h1>Rechercher</h1><form method="get" action="/atelier/recherche" class="searchbox" role="search"><input name="q" value="${esc(q)}" placeholder="Nom, plaque, téléphone, e-mail, code pro…" aria-label="Rechercher" autocomplete="off" autofocus data-search>${ico('search')}</form>
-<div data-search-out aria-live="polite">${q.length >= 2 ? results || `<p class="empty">Rien trouvé pour « ${esc(q)} ».</p>` : '<p class="dim">Tapez au moins deux lettres : un nom, une immatriculation (avec ou sans tirets), un numéro de téléphone, un e-mail, un code pro.</p>'}</div>`;
+  const body = `<h1>Rechercher</h1><form method="get" action="/atelier/recherche" class="searchbox" role="search"><input name="q" value="${esc(q)}" placeholder="Un client, une plaque, une dépense, une page…" aria-label="Rechercher" autocomplete="off" autofocus data-search>${ico('search')}</form>
+<div data-search-out aria-live="polite">${q.length >= 2 ? results || `<p class="empty">Rien trouvé pour « ${esc(q)} ».</p>` : '<p class="dim">Tapez au moins deux lettres : un nom, une immatriculation (avec ou sans tirets), un numéro de téléphone, un e-mail, un code pro, une dépense, ou le nom d’une page (« urssaf », « stock »).</p>'}</div>`;
   return page('Rechercher', '/atelier/recherche', body, url, { now });
 }
 
@@ -7215,3 +7274,6 @@ async function campaignPost(req, env, id, what, now) {
   }
   return back(href, {});
 }
+
+// ---------------------------------------------------------------- « Ma société » (booking/gestion-page.js)
+const GESTION = gestionPages({ page, esc, eur, ico, back, paris, dayLabel, hour, name, cap, csvText, atelierFetch, b64, agenda, bookingHref, kindNames });

@@ -1,5 +1,17 @@
 # Journal des changements
 
+## 22 décembre 2026 — « Ma société » : la gestion dans l'espace atelier
+
+- **Nouvel onglet « Ma société »** : ce qui reste vraiment (encaissé − dépenses − cotisations), mois par mois, marge avant la TVA, conseils tirés des chiffres, rentabilité à l'heure par prestation, objectif de l'année en voitures par semaine.
+- **Dépenses** : une ligne suffit (« 45,90 essence »), photo du ticket, charges fixes qui s'écrivent seules, frais Stripe, export Excel.
+- **URSSAF et seuils** : le montant à déclarer, la date limite, la somme à prévoir ; seuils de TVA et plafond micro-entreprise surveillés.
+- **Échéances**, **stock de films** (« − une voiture », alerte), **clients à recontacter** (rien ne part tout seul) avec trois nouveaux modèles dans « Écrire ».
+- **Accueil** : deux cadrans de plus (il vous reste, encaissé de l'année), échéances et stock bas en pastilles, **briefing** du jour en plein écran, à lire ou à écouter.
+- **Recherche** : trouve aussi les pages, les dépenses et le stock ; prête à écrire dès l'ouverture avec « / ».
+- **Corrigé** : les paiements des factures sans rendez-vous manquaient au livre des recettes ; la sauvegarde du mois s'arrêtait à 500 rendez-vous ; petits chiffres gris du livre des recettes ; « Déjà réglé » au lieu d'« Encaissé » pour les RDV du mois ; menu « Nouveau » coupé sur un écran bas.
+- Sauvegarde du 1er du mois : le fichier des dépenses s'ajoute quand il y en a.
+- Technique : `booking/gestion.js`, `gestion-store.js`, `gestion-page.js`, `gestion-jobs.js` (nouveaux), `store.js`, `atelier.js`, `atelier-look.js`, `write.js`, `stripe.js`, `worker.js`. Tests : `booking/test/gestion.test.mjs` (18). Détail : docs/ATELIER.md.
+
 ## 21 décembre 2026 — « Écrire » : pièces jointes
 
 - **Pièces jointes** dans « Écrire à … » (fiche client) : photos, PDF, vidéos, tout type sauf ceux que Gmail refuse (.exe, .bat, .js…), **jusqu'à 25 Mo au total** (la limite de Gmail).

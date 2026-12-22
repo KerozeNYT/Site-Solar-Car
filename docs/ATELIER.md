@@ -23,6 +23,7 @@ lui-même, aucune page indexée.
 | **Devis** | Les demandes de devis en discussions : répondre (montant, PDF, bouton « J'accepte »), statuts Nouveau / Devis envoyé / Réponse reçue / Validé / Sans suite, et « à relancer » (voir plus bas) |
 | **Rendez-vous** | **Nouveau RDV** (un client au téléphone, voir plus bas), les liens de paiement envoyés, les RDV réservés : à venir (lus dans l'agenda, à l'heure où ils y sont), retirés de l'agenda (penser au remboursement Stripe), passés |
 | **Clients** | Le fichier clients : recherche (nom, téléphone, e-mail, véhicule, immatriculation), fiche de chaque client (coordonnées, véhicules, notes, RDV, demandes de devis, code de parrainage), ajout à la main, suppression, **export pour Excel** |
+| **Ma société** | L'argent qui reste vraiment, l'URSSAF, les seuils, les dépenses, les échéances, le stock, les clients à recontacter, l'objectif de l'année, le livre des recettes (voir « Ma société » plus bas) |
 | **Codes et promos** | Le **bandeau** du site, les **codes promo**, le **parrainage** |
 | **Campagnes e-mail** | Une offre à tout le fichier client : message, carte cadeau à leur nom, essai, lancement, suivi de l'envoi (voir plus bas) |
 | **Cartes & Premium** | Les **cartes cadeaux** (solde, envoi, débiter, créer), les **membres SOLAR CAR Premium** (niveaux, cadeaux à remettre, ajouter), **écrire aux membres** (docs/CARTES.md) |
@@ -607,6 +608,40 @@ de confirmation) ; la demande, ses messages et ses photos sont effacés, la fich
 Voir docs/RESERVATION.md, section Parrainage : codes créés dans l'e-mail envoyé une semaine après le
 RDV, ou depuis la fiche d'un client, ou dans « Codes et promos » ; utilisés en ligne ou marqués
 « utilisés » à l'atelier.
+
+## Ma société (22 décembre 2026)
+
+Tout part du **livre des recettes** (ce qui est encaissé) et des **dépenses** notées. Rien n'est
+déclaré ni payé à la place de l'atelier : ces pages calculent, préparent et rappellent.
+
+- **Vue d'ensemble** (`/atelier/gestion`) : compte-tours de l'année, « Il vous reste » (encaissé −
+  dépenses − cotisations), marge avant la TVA, conseils tirés des chiffres, mois par mois,
+  rentabilité à l'heure par prestation (au temps **prévu** dans l'agenda), objectif de l'année
+  traduit en voitures par semaine (celui de l'année suivante dès novembre), RDV passés sans solde.
+- **Dépenses** (`/atelier/depenses`) : en une ligne (« 45,90 essence », la catégorie se devine), avec
+  la photo du ticket (lue par Claude **au toucher seulement**, si la clé est posée), charges fixes qui
+  s'écrivent seules, frais Stripe du mois en un bouton (et seuls le 1er), export Excel. Les
+  cotisations URSSAF sont refusées ici : elles sont déjà comptées, sinon elles compteraient deux fois.
+- **URSSAF et seuils** (`/atelier/urssaf`) : le montant à déclarer pour chaque mois ou trimestre, la
+  date limite, le montant à prévoir, « Marquer déclaré » (un chiffre qui change ensuite est signalé),
+  les seuils de TVA (37 500 / 41 250 €) et le plafond micro (83 600 €). **À régler une fois** :
+  déclaration au mois ou au trimestre, versement libératoire, ce qui a été encaissé hors de l'atelier.
+- **Échéances** (`/atelier/echeances`) : URSSAF, CFE, relevés, facture électronique, et les siennes
+  (assurance, contrôle…). Rien d'antérieur au 22 décembre 2026 n'est dit en retard (`START`).
+- **Stock** (`/atelier/stock`) : films et produits, « − une voiture », « Reçu » (le prix peut aller
+  dans les dépenses), alerte sous le minimum. Le stock **ne descend pas tout seul** à chaque RDV.
+- **À recontacter** (`/atelier/relances`) : devis sans suite, vitres sans feux, feux sans vitres,
+  venus il y a un an, pas revus. Jamais un client désinscrit, qui a un RDV à venir, ou contacté
+  depuis moins de 90 jours. **Rien ne part tout seul** : « Écrire » ouvre un message à relire.
+- **Briefing** (`/atelier/briefing`) : la journée en cinq écrans, à lire ou à écouter.
+- **Le matin** (tâche de 7 h UTC, `gestionMorning`) : charges fixes écrites, une notification par
+  échéance (7 jours avant, la veille et le jour même) et par produit bas ; résumé du matin sur option.
+
+**Taux et seuils** : `DEFAULTS` et `LIMITS` dans `booking/gestion.js` (2026 : 21,2 % + 0,3 % CFP +
+0,48 % taxe CMA). À revoir chaque janvier ; les taux se changent aussi dans la page, sans code.
+
+Code : `booking/gestion.js` (calculs seuls), `gestion-store.js` (base), `gestion-page.js` (pages),
+`gestion-jobs.js` (lecture du ticket, frais Stripe, matin). Tests : `booking/test/gestion.test.mjs`.
 
 ## Pour la gestion 2027
 
