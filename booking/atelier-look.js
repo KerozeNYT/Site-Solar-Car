@@ -656,7 +656,7 @@ button.calb.is-on i{color:#0a0a0b}
 .discret .eyebtn{border-color:rgba(var(--gold-rgb),.6);background:rgba(var(--gold-rgb),.14);color:var(--gold-2)}
 .eyebtn--wide{width:100%;height:auto;margin:0 0 10px;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;font:inherit;font-size:14px;font-weight:600;color:var(--text);background:rgba(0,0,0,.3);text-align:left}.eyebtn--wide:hover{border-color:rgba(var(--gold-rgb),.45)}.eyebtn--wide .ico{width:18px;height:18px;flex:none}
 .scr__head .eyebtn{margin:0}
-.discret #objectif input[name=objectif]{color:transparent}
+.discret #objectif input[name=objectif],.discret #chiffres input:not([type=radio]),.discret #chiffres input::placeholder{color:transparent}
 @media (max-width:700px){.goalform .btn{margin-top:12px}}
 .discret .m{-webkit-user-select:none;user-select:none;letter-spacing:.08em;white-space:nowrap}
 button>.m,.btn>.m,a.btn>.m{display:contents}
@@ -842,6 +842,8 @@ a.dial:hover .dial__r>small{color:var(--text)}
 /* the URSSAF */
 .declare{border-color:rgba(var(--gold-rgb),.4)}.declare h2{font-size:24px;margin:10px 0 2px}.declare__by{margin:0 0 14px;color:var(--text-2)}.declare__n{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:2px 12px;margin:0 0 10px;padding:14px 16px;border-radius:16px;background:rgba(var(--gold-rgb),.09);border:1px solid rgba(var(--gold-rgb),.3)}.declare__n small{grid-column:1/-1;color:var(--text-2);font-size:12.5px}.declare__n b{font-size:32px;letter-spacing:-.03em;color:var(--gold-2);line-height:1.1}
 .declare--late{border-color:rgba(255,138,122,.5)}.declare--late .now__k{color:var(--err)}.declare--ok{border-color:rgba(127,212,155,.35)}.declare--ok .now__k{color:var(--ok)}.declare--ok .now__k i{background:var(--ok);box-shadow:0 0 12px var(--ok);animation:none}
+.steps{margin:0;padding:0 0 0 20px;display:grid;gap:12px;color:var(--text-2);font-size:14px}.steps b{color:var(--text)}.steps .declare__n{margin:8px 0 0 -20px}.steps .declare__n b{font-size:26px;color:var(--gold-2)}.card>.plan+.msg+.steps,.dim+.steps{margin-top:16px}
+.pays{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.pays li{padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--line);min-width:0}.pays small{display:block;color:var(--dim);font-size:12px}.pays b{font-size:15px;white-space:nowrap}.pays em{display:block;font-style:normal;font-size:11px;color:var(--ok)}.pays .is-past{opacity:.5}.pays .is-next{border-color:rgba(var(--gold-rgb),.6);background:rgba(var(--gold-rgb),.1)}@media (max-width:640px){.pays{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .seuils{list-style:none;margin:0;padding:0;display:grid;gap:20px}.seuil__h{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.seuil__h>span{color:var(--text-2)}.seuil p{margin:6px 0 0;color:var(--dim);font-size:13px}.seuil__b{position:relative;height:12px;margin:8px 0 0;border-radius:6px;background:rgba(255,255,255,.07)}.seuil__b i{display:block;height:100%;border-radius:6px;background:var(--sc,var(--blue))}.seuil__b u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text)}.seuil__b em{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid var(--sc,var(--blue));background:#121318}
 .seuil--soon,.seuil--near{--sc:var(--amber)}.seuil--over{--sc:var(--err)}.seuil--over p{color:var(--err)}.seuil--soon p,.seuil--near p{color:var(--amber)}
 
@@ -3214,6 +3216,10 @@ export const JS = String.raw`(function () {
     if (!a) return;
     var nav = a.parentNode;
     if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2);
+  });
+  // what is open on a wide screen starts folded on a phone
+  onPage(function () {
+    if (w.matchMedia && w.matchMedia('(max-width: 700px)').matches) Array.prototype.forEach.call(d.querySelectorAll('details[data-wide]'), function (x) { x.open = false; });
   });
   // the months: on a phone, a first touch shows the figures, a second one opens the month
   onPage(function () {

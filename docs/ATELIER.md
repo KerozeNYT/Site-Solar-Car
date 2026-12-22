@@ -622,6 +622,11 @@ déclaré ni payé à la place de l'atelier : ces pages calculent, préparent et
   la photo du ticket (lue par Claude **au toucher seulement**, si la clé est posée), charges fixes qui
   s'écrivent seules, frais Stripe du mois en un bouton (et seuls le 1er), export Excel. Les
   cotisations URSSAF sont refusées ici : elles sont déjà comptées, sinon elles compteraient deux fois.
+- **Prévisionnel** (`/atelier/previsionnel`, une année par page) : ce que l'atelier va encaisser,
+  dépenser, et ce que la SARL va verser → les cotisations de l'année au régime des **travailleurs
+  indépendants**, le montant de chaque mois (le 5 ou le 20, ou par trimestre), les revenus à reporter
+  sur urssaf.fr, la trésorerie mois par mois, l'ajustement à prévoir après la déclaration, et l'export
+  Excel. Voir « Travailleur indépendant » plus bas.
 - **URSSAF et seuils** (`/atelier/urssaf`) : le montant à déclarer pour chaque mois ou trimestre, la
   date limite, le montant à prévoir, « Marquer déclaré » (un chiffre qui change ensuite est signalé),
   les seuils de TVA (37 500 / 41 250 €) et le plafond micro (83 600 €). **À régler une fois** :
@@ -642,6 +647,31 @@ déclaré ni payé à la place de l'atelier : ces pages calculent, préparent et
 
 Code : `booking/gestion.js` (calculs seuls), `gestion-store.js` (base), `gestion-page.js` (pages),
 `gestion-jobs.js` (lecture du ticket, frais Stripe, matin). Tests : `booking/test/gestion.test.mjs`.
+
+### Travailleur indépendant (à partir de 2027)
+
+Demandé le 22 décembre 2026 : l'atelier tourne à côté d'une SARL. Réglage `regime` (`ti` ou `micro`) et
+`tiYear` (2027 par défaut), dans « URSSAF et seuils ». Avant cette année-là, tout reste compté en
+micro-entreprise : novembre et décembre 2026 se déclarent comme avant.
+
+- **Calcul** (`booking/previsionnel.js`) : barème 2026 d'un artisan (Bpifrance Création, décrets
+  2024-688 et 2025-1446) appliqué au plafond de la Sécurité sociale de l'année (2027 : 48 900 €). Les
+  taux 2027 n'étaient pas publiés : à revoir dans `tnsDues` et `PASS` quand ils le seront.
+- **Base** : au forfait, la moitié des encaissements ; au réel, encaissé − dépenses, moins 26 %. La
+  rémunération de la SARL a ses 26 % en moins. Les cotisations se partagent au prorata : seule la part
+  de l'atelier compte dans « Il vous reste ».
+- **Échéancier** : l'année divisée en 12 (ou 4), la formation professionnelle en novembre. Un montant
+  de l'URSSAF noté à partir d'un mois remplace l'estimation (`calls`).
+- **Ajustement** : dans l'année, l'atelier recalcule les cotisations au rythme réel et montre l'écart
+  avec ce qui est demandé (conseil au-delà de 100 €).
+- **Échéances** : le prochain prélèvement (rappel la veille), l'estimation à faire en janvier, la
+  déclaration de revenus au printemps.
+- **À confirmer avec l'URSSAF ou un comptable** : la place de Nicolas dans la SARL (un gérant
+  majoritaire ne peut pas garder une micro-entreprise, un minoritaire ou un égalitaire oui), la date du
+  changement, et la façon dont l'URSSAF réunit les deux revenus. Le calcul ne tient compte ni de l'impôt
+  sur le revenu, ni de la TVA si la franchise est dépassée.
+
+Tests : `booking/test/previsionnel.test.mjs`.
 
 ## Pour la gestion 2027
 

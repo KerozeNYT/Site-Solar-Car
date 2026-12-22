@@ -6,6 +6,8 @@
  *                            weeks to fill, the appointments not settled
  *   /atelier/depenses        the expenses: written in a line or from a receipt's photo, the regular
  *                            ones, by category, exported for Excel
+ *   /atelier/previsionnel    the year ahead: what will come in, go out, the contributions of the
+ *                            self-employed regime (booking/previsionnel.js), their schedule
  *   /atelier/urssaf          the turnover to declare, what to put aside, the thresholds, the settings
  *   /atelier/echeances       the deadlines (legal ones computed, the workshop's own)
  *   /atelier/stock           films and products: what is left, the alert, received, used
@@ -18,7 +20,7 @@
 import { bookingRules as R } from '../content/booking.js';
 import { db } from './store.js';
 import { addDays, frenchHolidays, zonedToUtc } from './schedule.js';
-import { CATS, MONTHS, SHORT, limitsOf, catName, catIcon, amountOf, quickExpense, dueOn, round2 } from './gestion.js';
+import { CATS, MONTHS, SHORT, limitsOf, catName, catIcon, amountOf, quickExpense, round2 } from './gestion.js';
 import { draftOn } from './redaction.js';
 import { readTicket, stripeFeesOf } from './gestion-jobs.js';
 
@@ -56,6 +58,7 @@ export function gestionPages(ui) {
   const NAV = [
     ['/atelier/gestion', 'Vue d’ensemble'],
     ['/atelier/depenses', 'Dépenses'],
+    ['/atelier/previsionnel', 'Prévisionnel'],
     ['/atelier/urssaf', 'URSSAF et seuils'],
     ['/atelier/echeances', 'Échéances'],
     ['/atelier/stock', 'Stock'],
@@ -81,9 +84,9 @@ export function gestionPages(ui) {
   }
 
   /** received − spent − contributions = what is left */
-  const flow = ({ ca, out, dues, rate }) => {
+  const flow = ({ ca, out, dues, rate, words = 'Encaissé' }) => {
     const net = round2(ca - out - dues);
-    return `<div class="flow"><div><small>Encaissé</small><b>${eur(ca)}</b></div><i>−</i><div><small>Dépenses</small><b>${eur(out)}</b></div><i>−</i><div><small>Cotisations (${dec(rate)} %)</small><b>${eur(dues)}</b></div><i>=</i><div class="flow__net${net < 0 ? ' is-neg' : ''}"><small>Il vous reste</small><b>${eur(net)}</b></div></div>`;
+    return `<div class="flow"><div><small>${words}</small><b>${eur(ca)}</b></div><i>−</i><div><small>Dépenses</small><b>${eur(out)}</b></div><i>−</i><div><small>Cotisations (${dec(rate)} %)</small><b>${eur(dues)}</b></div><i>=</i><div class="flow__net${net < 0 ? ' is-neg' : ''}"><small>Il vous reste</small><b>${eur(net)}</b></div></div>`;
   };
 
   /** the home page's dials: the month, the year against the VAT threshold, what is left */
@@ -98,19 +101,19 @@ ${flow({ ca: m.ca, out: m.out, dues: m.dues, rate: o.rate })}`;
   }
 
   // ---------------------------------------------------------------- the months of the year
-  function monthsChart(o) {
-    const rows = o.months.map((m, i) => ({ ...m, spent: round2(m.out + dueOn(m.ca, o.settings).total), was: o.before[i]?.ca || 0 }));
+  // (the forecast draws it too: `next` names the hatched bars, `sums` adds what is left in the end)
+  function monthsChart(o, { title = 'Mois par mois', id = 'mois', next = 'Déjà réservé', words = 'déjà réservés', sums = null, note = '' } = {}) {
+    const rows = o.months.map((m, i) => ({ ...m, spent: round2(m.out + m.dues), was: o.before[i]?.ca || 0, net: round2((sums ? m.ca + m.booked : m.ca) - m.out - m.dues), sum: sums?.[i].sum }));
     const { top, step } = scaleOf(Math.max(...rows.map((m) => Math.max(m.ca + m.booked, m.spent))));
     const lines = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
     const h = (n) => `${Math.max(0, (n / top) * 100).toFixed(2)}%`;
     const cur = o.today.slice(0, 7);
     const col = (m) => {
       const label = cap(MONTHS[Number(m.key.slice(5)) - 1]);
-      const net = round2(m.ca - m.spent);
-      return `<a class="mch__m${m.key === cur ? ' is-now' : ''}" href="/atelier/recettes?mois=${m.key}" aria-label="${esc(label)} : ${esc(eur(m.ca))} encaissés, ${esc(eur(m.spent))} sortis"><span class="mch__bars"><span class="mch__b mch__b--in" style="height:${h(m.ca)}"></span>${m.booked > 0 ? `<span class="mch__b mch__b--next" style="height:${h(m.booked)};bottom:calc(${h(m.ca)} + ${m.ca > 0 ? 2 : 0}px)"></span>` : ''}<span class="mch__b mch__b--out" style="height:${h(m.spent)}"></span></span><span class="mch__l">${esc(label.slice(0, 1))}<em>${esc(SHORT[Number(m.key.slice(5)) - 1].slice(1))}</em></span><span class="mch__tip" role="tooltip"><b>${esc(label)}</b><span><i class="k k--in"></i>${eur(m.ca)} encaissés</span>${m.booked > 0 ? `<span><i class="k k--next"></i>${eur(m.booked)} déjà réservés</span>` : ''}<span><i class="k k--out"></i>${eur(m.spent)} sortis</span><span>Reste ${eur(net)}</span>${m.was ? `<span class="dim">${Number(o.year) - 1} : ${eur(m.was)}</span>` : ''}</span></a>`;
+      return `<a class="mch__m${m.key === cur ? ' is-now' : ''}" href="/atelier/recettes?mois=${m.key}" aria-label="${esc(label)} : ${sums ? `${esc(eur(m.ca + m.booked))} ${m.past ? 'encaissés' : words}` : `${esc(eur(m.ca))} encaissés`}, ${esc(eur(m.spent))} sortis"><span class="mch__bars"><span class="mch__b mch__b--in" style="height:${h(m.ca)}"></span>${m.booked > 0 ? `<span class="mch__b mch__b--next" style="height:${h(m.booked)};bottom:calc(${h(m.ca)} + ${m.ca > 0 ? 2 : 0}px)"></span>` : ''}<span class="mch__b mch__b--out" style="height:${h(m.spent)}"></span></span><span class="mch__l">${esc(label.slice(0, 1))}<em>${esc(SHORT[Number(m.key.slice(5)) - 1].slice(1))}</em></span><span class="mch__tip" role="tooltip"><b>${esc(label)}</b>${sums && !m.past ? '' : `<span><i class="k k--in"></i>${eur(m.ca)} encaissés</span>`}${m.booked > 0 ? `<span><i class="k k--next"></i>${eur(m.booked)} ${words}</span>` : ''}<span><i class="k k--out"></i>${eur(m.spent)} sortis</span><span>Reste ${eur(m.net)}</span>${m.was ? `<span class="dim">${Number(o.year) - 1} : ${eur(m.was)}</span>` : ''}</span></a>`;
     };
-    const table = `<details class="mch__t"><summary>Voir le tableau</summary><div class="tscroll"><table><thead><tr><th>Mois</th><th class="n">Encaissé</th><th class="n">Dépenses</th><th class="n">Cotisations</th><th class="n">Reste</th></tr></thead><tbody>${rows.map((m) => `<tr><td>${esc(cap(MONTHS[Number(m.key.slice(5)) - 1]))}</td><td class="n">${eur(m.ca)}</td><td class="n">${eur(m.out)}</td><td class="n">${eur(m.spent - m.out)}</td><td class="n">${eur(m.ca - m.spent)}</td></tr>`).join('')}</tbody></table></div></details>`;
-    return `<section class="card" id="mois"><h2>${ico('chart')} Mois par mois, ${esc(o.year)}</h2><div class="mch__k"><span><i class="k k--in"></i>Encaissé</span><span><i class="k k--next"></i>Déjà réservé</span><span><i class="k k--out"></i>Sorti (dépenses et cotisations)</span></div><div class="mch"><div class="mch__grid" aria-hidden="true">${lines.map((v) => `<span style="bottom:${h(v)}"><em>${flat(v)}</em></span>`).join('')}</div><div class="mch__cols">${rows.map(col).join('')}</div></div>${table}</section>`;
+    const table = `<details class="mch__t"><summary>Voir le tableau</summary><div class="tscroll"><table><thead><tr><th>Mois</th><th class="n">Encaissé</th><th class="n">Dépenses</th><th class="n">Cotisations</th><th class="n">Reste</th>${sums ? '<th class="n">Cumul</th>' : ''}</tr></thead><tbody>${rows.map((m) => `<tr><td>${esc(cap(MONTHS[Number(m.key.slice(5)) - 1]))}${sums && m.past ? '<small>réel</small>' : ''}</td><td class="n">${eur(sums ? m.ca + m.booked : m.ca)}</td><td class="n">${eur(m.out)}</td><td class="n">${eur(m.dues)}</td><td class="n">${eur(m.net)}</td>${sums ? `<td class="n">${eur(m.sum)}</td>` : ''}</tr>`).join('')}</tbody></table></div></details>`;
+    return `<section class="card" id="${id}"><h2>${ico('chart')} ${esc(title)}, ${esc(o.year)}</h2>${note ? `<p class="dim" style="margin:-6px 0 16px">${esc(note)}</p>` : ''}<div class="mch__k"><span><i class="k k--in"></i>Encaissé</span><span><i class="k k--next"></i>${esc(next)}</span><span><i class="k k--out"></i>Sorti (dépenses et cotisations)</span></div><div class="mch"><div class="mch__grid" aria-hidden="true">${lines.map((v) => `<span style="bottom:${h(v)}"><em>${flat(v)}</em></span>`).join('')}</div><div class="mch__cols">${rows.map(col).join('')}</div></div>${table}</section>`;
   }
 
   // ---------------------------------------------------------------- the weeks to fill
@@ -158,7 +161,7 @@ ${flow({ ca: m.ca, out: m.out, dues: m.dues, rate: o.rate })}`;
   const setup = (st) =>
     st.ready
       ? ''
-      : `<a class="setup" href="/atelier/urssaf#reglages">${ico('gear')}<span><b>Réglez votre gestion en une minute</b><span>Déclaration au mois ou au trimestre, versement libératoire, ce que vous avez encaissé avant l’atelier : tant que ce n’est pas fait, les cotisations et les seuils sont une estimation.</span></span></a>`;
+      : `<a class="setup" href="/atelier/urssaf#reglages">${ico('gear')}<span><b>Réglez votre gestion en une minute</b><span>Votre régime, versement libératoire, ce que vous avez encaissé avant l’atelier : tant que ce n’est pas fait, les cotisations et les seuils sont une estimation.</span></span></a>`;
 
   const adviceCard = (list) =>
     list.length
@@ -174,7 +177,7 @@ ${flow({ ca: m.ca, out: m.out, dues: m.dues, rate: o.rate })}`;
     return `<section class="card" id="objectif"><h2>${ico('target')} Objectif ${esc(y)}</h2>${
       g.goal
         ? `<div class="plan">${line(flat(g.month), 'à encaisser par mois')}${g.cars ? line(esc(dec(g.carsWeek)), `voitures par semaine, à ${flat(o.basket)} en moyenne`) : line(flat(g.week), 'par semaine travaillée')}${line(flat(g.dues), 'de cotisations sur l’année')}${line(flat(g.net), `pour vous, soit ${flat(g.netMonth)} par mois`)}</div>
-<p class="hint">Calculé avec ${dec(o.rate)} % de cotisations, ${flat(g.spent)} de dépenses sur l’année ${o.fixedYear ? `(dont ${flat(o.fixedYear)} de charges fixes)` : '(au rythme des 90 derniers jours)'} et ${o.settings.weeks} semaines travaillées.</p>${warn ? `<p class="msg msg--warn" style="margin:12px 0 0">${esc(warn)}</p>` : ''}`
+<p class="hint">Calculé avec ${dec(g.rate)} % de cotisations${g.ti ? ' (régime des indépendants)' : ''}, ${flat(g.spent)} de dépenses sur l’année ${o.fixedYear ? `(dont ${flat(o.fixedYear)} de charges fixes)` : '(au rythme des 90 derniers jours)'} et ${o.settings.weeks} semaines travaillées. <a href="/atelier/previsionnel?annee=${esc(y)}">Voir le prévisionnel ${esc(y)}</a></p>${warn ? `<p class="msg msg--warn" style="margin:12px 0 0">${esc(warn)}</p>` : ''}`
         : `<p class="dim" style="margin:-6px 0 12px">Donnez un chiffre à encaisser sur l’année : l’atelier le traduit en euros par mois, en voitures par semaine, et vous dit ce qu’il vous en restera.</p>`
     }<form method="post" action="/atelier/gestion/objectif" class="row goalform"><input type="hidden" name="annee" value="${esc(y)}"><div><label for="g-goal">À encaisser en ${esc(y)} (€)</label><input id="g-goal" name="objectif" inputmode="numeric" value="${g.goal || ''}" placeholder="ex. 60000"></div><div><label for="g-weeks">Semaines travaillées</label><input id="g-weeks" name="semaines" type="number" min="20" max="52" value="${o.settings.weeks}"></div><div class="goalform__b"><button class="small">${g.goal ? 'Recalculer' : 'Faire le plan'}</button></div></form></section>`;
   }
@@ -205,7 +208,8 @@ ${flow({ ca: m.ca, out: m.out, dues: m.dues, rate: o.rate })}`;
     const net = round2(o.ca - o.out - o.dues);
     const goal = o.plan.goal;
     const m = o.month;
-    const p = o.periods.find((x) => !x.open && !x.done && x.ca > 0) || o.periods[0];
+    const p = o.periods.find((x) => !x.open && !x.done && x.ca > 0) || (o.ti ? null : o.periods[0]);
+    const pay = o.ti?.next;
     const weeks = past || future ? '' : await weeksCard(env, o.today);
     const next = o.deadlines.slice(0, 4);
     const trend = m && m.prevSoFar > 0 ? Math.round(((m.ca - m.prevSoFar) / m.prevSoFar) * 100) : null;
@@ -218,7 +222,7 @@ ${flow({ ca: o.ca, out: o.out, dues: o.dues, rate: o.rate })}${o.outside ? `<p c
 ${
   m
     ? `<div class="grid"><section class="card"><h2>${ico('euro')} ${esc(cap(monthName(m.key)))}</h2><ul class="recap"><li><span>Encaissé${trend !== null ? `<small>${trend >= 0 ? '+' : '−'}${Math.abs(trend)} % par rapport au mois dernier à la même date</small>` : ''}</span><b>${eur(m.ca)}</b></li><li><span>Encore à encaisser<small>rendez-vous à venir ce mois-ci</small></span><b>${eur(m.booked)}</b></li><li><span>Dépenses${m.ahead ? `<small>et ${eur(m.ahead)} de charges fixes d’ici la fin du mois</small>` : ''}</span><b>${eur(m.out)}</b></li><li><span>Cotisations à mettre de côté</span><b>${eur(m.dues)}</b></li></ul><div class="recap__tot"><span>Il vous reste</span><b>${eur(m.ca - m.out - m.dues)}</b></div></section>
-<section class="card"><h2>${ico('shield')} URSSAF <a class="right" href="/atelier/urssaf">Déclarer</a></h2><ul class="recap"><li><span>${esc(cap(p.label))}<small>${p.done ? 'déclaré' : p.open ? 'période en cours' : `à déclarer avant le ${day(p.due, { day: 'numeric', month: 'long' })}`}</small></span><b>${eur(p.ca)}</b></li><li><span>À payer dessus</span><b>${eur(p.due2.total)}</b></li></ul><p class="hint">Mettez cette somme de côté dès l’encaissement : elle n’est pas à vous.</p></section></div>`
+${!p ? `<section class="card"><h2>${ico('shield')} URSSAF <a class="right" href="/atelier/previsionnel">Prévisionnel</a></h2><ul class="recap">${pay ? `<li><span>Prochain prélèvement<small>le ${day2(pay.date)}</small></span><b>${eur(pay.amount)}</b></li>` : ''}${o.ti?.drift ? `<li><span>Cotisations de l’année<small>au rythme actuel</small></span><b>${eur(o.ti.drift.total)}</b></li><li><span>Demandées par l’URSSAF<small>selon votre prévisionnel</small></span><b>${eur(o.ti.drift.asked)}</b></li>` : ''}</ul><p class="hint">L’écart se règle après votre déclaration de revenus : <a href="/atelier/previsionnel#ajustement">voir l’ajustement</a>.</p></section></div>` : `<section class="card"><h2>${ico('shield')} URSSAF <a class="right" href="/atelier/urssaf">Déclarer</a></h2><ul class="recap"><li><span>${esc(cap(p.label))}<small>${p.done ? 'déclaré' : p.open ? 'période en cours' : `à déclarer avant le ${day(p.due, { day: 'numeric', month: 'long' })}`}</small></span><b>${eur(p.ca)}</b></li><li><span>À payer dessus</span><b>${eur(p.due2.total)}</b></li></ul><p class="hint">Mettez cette somme de côté dès l’encaissement : elle n’est pas à vous.</p></section></div>`}`
     : ''
 }
 ${adviceCard(past ? [] : o.advice)}
@@ -333,9 +337,11 @@ ${ticketInput('x-ticket')}
   async function urssafPage(env, url, now) {
     const o = await db(env, 'gestion/urssaf', { now });
     const st = o.settings;
-    const cur = o.periods[0];
+    const cur = o.periods.find((x) => x.open);
+    const ti = o.plan?.ti && o.plan.year === o.year ? o.plan : null; // the self-employed regime has begun
+    const pay = ti?.payments.find((x) => x.date >= o.today);
     // the period to declare: the oldest one ended, not done, with its day still near (else the last)
-    const wait = o.periods.slice(1).filter((p) => !p.done && !p.before && p.due >= addDays(o.today, -60));
+    const wait = o.periods.filter((p) => !p.open && !p.done && !p.before && p.due >= addDays(o.today, -60));
     const p = wait.at(-1) || null;
     const lines = (d) => `<ul class="recap">${d.lines.map(([l, rate, n]) => `<li><span>${esc(l)}<small>${esc(dec(rate))} %</small></span><b>${eur(n)}</b></li>`).join('')}</ul><div class="recap__tot"><span>Total</span><b>${eur(d.total)}</b></div>`;
     const due = p
@@ -343,17 +349,23 @@ ${ticketInput('x-ticket')}
 <div class="declare__n"><small>Chiffre d’affaires à déclarer</small><b>${eur(p.due2.base)}</b><button type="button" class="ghost small" data-copy="${p.due2.base}">Copier</button></div>${lines(p.due2)}
 <p class="hint">Calculé sur le livre des recettes. Ajoutez ce que vous auriez encaissé sans le noter dans l’atelier.</p>${o.unpaid.n ? `<p class="msg msg--warn" style="margin:14px 0 0">${plural(o.unpaid.n, 'rendez-vous passé', 'rendez-vous passés')} sans solde noté (${eur(o.unpaid.total)}). S’ils ont été payés, notez-les avant de déclarer : <a href="/atelier/gestion#impayes">voir la liste</a>.</p>` : ''}
 <div class="btns" style="margin-top:16px"><a class="btn" href="${URSSAF}" target="_blank" rel="noopener">Ouvrir le site de l’URSSAF</a><form method="post" action="/atelier/urssaf/declare" class="inline"><input type="hidden" name="periode" value="${p.key}"><input type="hidden" name="ca" value="${p.due2.base}"><input type="hidden" name="montant" value="${p.due2.total}"><button class="ghost">${ico('check')} C’est déclaré</button></form></div></section>`
-      : `<section class="card declare declare--ok"><span class="now__k"><i></i>À jour</span><h2>Rien à déclarer pour le moment</h2><p class="dim" style="margin:0">Prochaine déclaration : ${esc(cur.label)}, à partir du ${day(cur.to, { day: 'numeric', month: 'long' })} et avant le ${day(cur.due, { day: 'numeric', month: 'long' })}.</p></section>`;
-    const past = o.periods.slice(1);
+      : `<section class="card declare declare--ok"><span class="now__k"><i></i>À jour</span><h2>Rien à déclarer pour le moment</h2><p class="dim" style="margin:0">${cur ? `Prochaine déclaration : ${esc(cur.label)}, à partir du ${day(cur.to, { day: 'numeric', month: 'long' })} et avant le ${day(cur.due, { day: 'numeric', month: 'long' })}.` : 'Au régime des indépendants, vous ne déclarez plus chaque mois : vos cotisations suivent votre prévisionnel, puis votre déclaration de revenus.'}</p></section>`;
+    const past = o.periods.filter((x) => !x.open);
+    const now2 = cur
+      ? `<section class="card"><h2>${ico('shield')} En cours : ${esc(cur.label)}</h2><p class="dim" style="margin:-6px 0 12px">${eur(cur.ca)} encaissés jusqu’ici. À mettre de côté dès maintenant :</p>${lines(cur.due2)}</section>`
+      : `<section class="card"><h2>${ico('shield')} Vos cotisations ${esc(o.year)}</h2>${pay ? `<div class="declare__n"><small>Prochain prélèvement, le ${day2(pay.date)}</small><b>${eur(pay.amount)}</b></div>` : ''}<p class="dim" style="margin:0 0 14px">${eur(ti ? ti.ti.total : 0)} prévus sur l’année.</p><a class="btn small" href="/atelier/previsionnel">Ouvrir le prévisionnel</a></section>`;
+    const coming = o.plan && !ti ? `<a class="setup" href="/atelier/previsionnel?annee=${esc(o.plan.year)}">${ico('shield')}<span><b>En ${esc(o.plan.year)}, vous passez au régime des indépendants</b><span>${eur(o.plan.payments[0]?.amount || 0)} ${o.settings.tiPay === 'trimestre' ? 'par trimestre' : 'par mois'} prévus : vérifiez vos chiffres dans le prévisionnel. Jusqu’à fin ${Number(o.plan.year) - 1}, vous déclarez comme avant.</span></span></a>` : '';
     const rate = (id, k, label, hint) => `<div><label for="${id}">${label}</label><input id="${id}" name="${k}" inputmode="decimal" value="${esc(dec(st[k]))}">${hint ? `<p class="hint" style="margin:-6px 0 12px">${hint}</p>` : ''}</div>`;
     const body = `<div class="pagehead"><h1>URSSAF et <em>seuils</em></h1></div>${nav('/atelier/urssaf')}
-<div class="grid">${due}<section class="card"><h2>${ico('shield')} En cours : ${esc(cur.label)}</h2><p class="dim" style="margin:-6px 0 12px">${eur(cur.ca)} encaissés jusqu’ici. À mettre de côté dès maintenant :</p>${lines(cur.due2)}</section></div>
+${coming}<div class="grid">${due}${now2}</div>
 ${gaugeCard(o)}
-<section class="card"><h2>${ico('doc')} Vos déclarations</h2><div class="tscroll"><table><thead><tr><th>Période</th><th class="n">Encaissé</th><th class="n">Cotisations</th><th></th></tr></thead><tbody>${past
+${past.length ? `<section class="card"><h2>${ico('doc')} Vos déclarations</h2><div class="tscroll"><table><thead><tr><th>Période</th><th class="n">Encaissé</th><th class="n">Cotisations</th><th></th></tr></thead><tbody>${past
       .map((x) => `<tr><td>${esc(cap(x.label))}<small>avant le ${day(x.due, { day: 'numeric', month: 'short', year: 'numeric' })}</small></td><td class="n">${eur(x.ca)}${x.done && Math.abs(x.done.ca - x.due2.base) >= 1 ? `<small class="warn">déclaré : ${eur(x.done.ca)}</small>` : ''}</td><td class="n">${eur(x.done ? x.done.amount : x.due2.total)}</td><td class="n">${x.done ? `<form method="post" action="/atelier/urssaf/declare" class="inline"><input type="hidden" name="periode" value="${x.key}"><input type="hidden" name="annuler" value="1"><button class="ghost small" title="Remettre à faire" data-confirm="Remettre cette période à déclarer ?">${ico('check')} Déclaré</button></form>` : `<form method="post" action="/atelier/urssaf/declare" class="inline"><input type="hidden" name="periode" value="${x.key}"><input type="hidden" name="ca" value="${x.due2.base}"><input type="hidden" name="montant" value="${x.due2.total}"><button class="ghost small">Marquer déclaré</button></form>`}</td></tr>`)
-      .join('')}</tbody></table></div><p class="hint">Un montant qui a changé depuis votre déclaration est signalé : un paiement noté en retard se corrige sur le site de l’URSSAF.${past.some((x) => x.before) ? ' Les périodes d’avant le 22 décembre 2026 ne sont pas suivies : cochez-les si vous voulez les garder en mémoire.' : ''}</p></section>
+      .join('')}</tbody></table></div><p class="hint">Un montant qui a changé depuis votre déclaration est signalé : un paiement noté en retard se corrige sur le site de l’URSSAF.${past.some((x) => x.before) ? ' Les périodes d’avant le 22 décembre 2026 ne sont pas suivies : cochez-les si vous voulez les garder en mémoire.' : ''}</p></section>` : ''}
 <form class="card" method="post" action="/atelier/urssaf/reglages" id="reglages"><h2>${ico('gear')} Réglages${st.ready ? '' : ' <span class="tag tag--warn">à vérifier une fois</span>'}</h2>
-<p class="seg__q">Vous déclarez votre chiffre d’affaires</p><div class="seg seg--2" role="radiogroup">${[['mois', 'Chaque mois', 'avant la fin du mois suivant'], ['trimestre', 'Chaque trimestre', '30 avril, 31 juillet, 31 octobre, 31 janvier']].map(([k, l, t]) => `<label><input type="radio" name="freq" value="${k}"${st.freq === k ? ' checked' : ''}><span><b>${l}</b><small>${t}</small></span></label>`).join('')}</div>
+<p class="seg__q">Votre régime</p><div class="seg seg--2" role="radiogroup">${[['ti', 'Travailleur indépendant', 'cotisations sur un revenu estimé, ajustées après la déclaration'], ['micro', 'Micro-entreprise', 'un pourcentage de ce que vous encaissez']].map(([k, l, t]) => `<label><input type="radio" name="regime" value="${k}"${(st.regime === 'ti') === (k === 'ti') ? ' checked' : ''}><span><b>${l}</b><small>${t}</small></span></label>`).join('')}</div>
+<label for="u-ti">Indépendant à partir de</label><select id="u-ti" name="ti_annee">${[2026, 2027, 2028].map((k) => `<option${Number(st.tiYear) === k ? ' selected' : ''}>${k}</option>`).join('')}</select><p class="hint" style="margin:-6px 0 14px">Avant cette année-là, tout reste compté en micro-entreprise, avec les réglages ci-dessous. Vos revenus, la SARL et le jour de prélèvement se règlent dans <a href="/atelier/previsionnel">Prévisionnel</a>.</p>
+<p class="seg__q">En micro-entreprise, vous déclarez votre chiffre d’affaires</p><div class="seg seg--2" role="radiogroup">${[['mois', 'Chaque mois', 'avant la fin du mois suivant'], ['trimestre', 'Chaque trimestre', '30 avril, 31 juillet, 31 octobre, 31 janvier']].map(([k, l, t]) => `<label><input type="radio" name="freq" value="${k}"${st.freq === k ? ' checked' : ''}><span><b>${l}</b><small>${t}</small></span></label>`).join('')}</div>
 <p class="seg__q">Versement libératoire de l’impôt sur le revenu</p><div class="seg seg--2" role="radiogroup">${[['0', 'Non', 'l’impôt se paie à part, avec vos revenus'], ['1.7', 'Oui', '1,7 % payé avec les cotisations']].map(([k, l, t]) => `<label><input type="radio" name="vl" value="${k}"${(Number(st.vl) > 0) === (k !== '0') ? ' checked' : ''}><span><b>${l}</b><small>${t}</small></span></label>`).join('')}</div>
 <label for="u-out">Encaissé en ${esc(o.year)} hors de l’atelier (€)</label><input id="u-out" name="outside" inputmode="decimal" value="${o.outside ? esc(dec(o.outside)) : ''}" placeholder="ex. 12500"><p class="hint" style="margin:-6px 0 12px">Ce que vous avez encaissé en ${esc(o.year)} avant d’utiliser l’atelier, ou à côté. Sans ce chiffre, vos seuils sont trop optimistes.</p>
 <details class="more"><summary>Les taux (en % de ce que vous encaissez)</summary><div class="row">${rate('u-social', 'social', 'Cotisations sociales', 'Prestations de services artisanales : 21,2 %. Avec l’ACRE, mettez votre taux réduit.')}${rate('u-cfp', 'cfp', 'Formation professionnelle')}</div><div class="row">${rate('u-cma', 'cma', 'Chambre de métiers', 'Non due si votre chiffre d’affaires d’il y a deux ans est sous 5 000 € : mettez 0.')}<div></div></div></details>
@@ -362,13 +374,83 @@ ${gaugeCard(o)}
     return page('URSSAF et seuils', '/atelier/urssaf', body, url, { now });
   }
 
+  // ---------------------------------------------------------------- the forecast of a year
+  const day2 = (d) => day(d, { day: 'numeric', month: 'long' });
+  const payWords = (st) => (st.tiPay === 'trimestre' ? 'chaque trimestre, le 5' : `chaque mois, le ${Number(st.tiDay) === 20 ? 20 : 5}`);
+  const OFFICIAL = {
+    cumul: 'https://bpifrance-creation.fr/encyclopedie/micro-entreprise-regime-auto-entrepreneur/lessentiel-ce-regime/cumul-dactivites-micro',
+    rates: 'https://bpifrance-creation.fr/encyclopedie/statut-du-dirigeant-son-conjoint/regime-social-independants-precisions/comparaison',
+    adapt: 'https://www.urssaf.fr/accueil/independant/comprendre-payer-cotisations/adapter-cotisations-revenus.html',
+    days: 'https://www.urssaf.fr/accueil/independant/comprendre-payer-cotisations/calendrier-paiement-cotisations.html',
+    pass: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055159295',
+  };
+  const out = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+
+  async function forecastPage(env, url, now) {
+    const o = await db(env, 'gestion/previsionnel', { year: url.searchParams.get('annee') || '', now });
+    const { plan, settings: st, year: y } = o;
+    const ti = plan.ti;
+    const typed = st.ti[y] || {};
+    const line = (v, t) => `<div><b>${v}</b><small>${t}</small></div>`;
+    const pays = plan.payments;
+    const next = pays.find((p) => p.date >= o.today);
+    const usual = pays.find((p) => p.date >= o.today && !p.date.startsWith(`${y}-11`)) || pays[0];
+    const rest = round2(plan.ca - plan.out - o.dues);
+    const hero = ti
+      ? `<section class="card declare"><span class="now__k"><i></i>Travailleur indépendant</span><h2>Vos cotisations ${esc(y)}</h2><p class="declare__by">${esc(cap(payWords(st)))}${next ? ` : prochain prélèvement le ${day2(next.date)}` : ''}</p>
+<div class="declare__n"><small>${st.tiPay === 'trimestre' ? 'À prévoir chaque trimestre' : 'À prévoir chaque mois'}${usual?.called ? ' (votre échéancier URSSAF)' : ', estimation'}</small><b>${eur(usual?.amount || 0)}</b></div>
+<ul class="recap"><li><span>Dues sur l’année<small>dont ${eur(ti.cfp)} de formation professionnelle, en novembre</small></span><b>${eur(ti.total)}</b></li>${ti.sarl ? `<li><span>Part de l’atelier<small>au prorata des revenus</small></span><b>${eur(ti.mine)}</b></li><li><span>Part de la SARL</span><b>${eur(ti.total - ti.mine)}</b></li>` : ''}</ul>
+<details class="more" data-wide open><summary>Le détail des cotisations</summary><p class="dim">Calculées sur ${eur(ti.base)} : ${st.tiBase === 'reel' ? `${eur(ti.own + ti.sarl)} de revenus avant cotisations, moins l’abattement de 26 %` : `${eur(ti.own)} pour l’atelier (la moitié de ce que vous encaissez)${ti.sarl ? ` et ${eur(ti.sarl)} de SARL, moins 26 %` : ''}`}.</p><ul class="recap">${ti.lines.map(([l, n]) => `<li><span>${esc(l)}</span><b>${eur(n)}</b></li>`).join('')}</ul></details></section>`
+      : `<section class="card declare"><span class="now__k"><i></i>Micro-entreprise</span><h2>Vos cotisations ${esc(y)}</h2><div class="declare__n"><small>${dec(plan.rate)} % de ce que vous encaissez, sur l’année</small><b>${eur(o.dues)}</b></div><p class="hint">En ${esc(y)}, l’atelier vous compte en micro-entreprise : chaque période se déclare dans <a href="/atelier/urssaf">URSSAF</a>. Le régime des indépendants ${st.regime === 'ti' ? `commence en ${esc(st.tiYear)}` : 'se choisit dans <a href="/atelier/urssaf#reglages">les réglages</a>'}.</p></section>`;
+    const radio = (n, k, l, t, on) => `<label><input type="radio" name="${n}" value="${k}"${on ? ' checked' : ''}><span><b>${l}</b><small>${t}</small></span></label>`;
+    const form = `<form class="card" method="post" action="/atelier/previsionnel" id="chiffres"><h2>${ico('edit')} Vos chiffres ${esc(y)}</h2><input type="hidden" name="annee" value="${esc(y)}">
+<label for="pv-ca">Ce que l’atelier va encaisser (€)</label><input id="pv-ca" name="ca" inputmode="numeric" required value="${plan.ca || ''}" placeholder="ex. 45000"><p class="hint" style="margin:-6px 0 12px">${plan.caFrom === 'objectif' ? 'C’est aussi votre objectif de l’année.' : 'Proposé d’après votre rythme des derniers mois : corrigez-le, il devient votre objectif.'}</p>
+<label for="pv-out">Vos dépenses, hors cotisations (€)</label><input id="pv-out" name="out" inputmode="numeric" value="${typed.out ?? ''}" placeholder="${plan.outFrom === 'saisi' ? '' : `${plan.out} d’après vos dépenses notées`}"><p class="hint" style="margin:-6px 0 12px">Laissez vide pour suivre vos dépenses notées et vos charges fixes.</p>
+${ti ? `<label for="pv-sarl">Ce que la SARL va vous verser (€)</label><input id="pv-sarl" name="sarl" inputmode="numeric" value="${typed.sarl ?? ''}" placeholder="0 si vous ne vous payez pas"><p class="hint" style="margin:-6px 0 12px">Votre rémunération de gérant sur l’année, cotisations comprises, plus la part des dividendes au-delà de 10 % du capital.</p>
+<p class="seg__q">Impôt sur les revenus de l’atelier</p><div class="seg seg--2" role="radiogroup">${radio('base', 'forfait', 'Au forfait', 'l’État retient la moitié de vos encaissements', st.tiBase !== 'reel')}${radio('base', 'reel', 'Au réel', 'encaissé moins dépenses, avec un comptable', st.tiBase === 'reel')}</div>
+<p class="seg__q">Vos prélèvements URSSAF</p><div class="seg" role="radiogroup">${radio('pay', '5', 'Le 5', 'chaque mois', st.tiPay !== 'trimestre' && Number(st.tiDay) !== 20)}${radio('pay', '20', 'Le 20', 'chaque mois', st.tiPay !== 'trimestre' && Number(st.tiDay) === 20)}${radio('pay', 'trimestre', 'Le trimestre', 'février, mai, août, novembre', st.tiPay === 'trimestre')}</div>` : ''}
+<button>${ico('check')} Calculer</button></form>`;
+    const l = limitsOf(y);
+    const warn = plan.ca > l.micro ? `À ${flat(plan.ca)}, vous dépassez le plafond du forfait (${flat(l.micro)}) et la franchise de TVA : parlez-en à un comptable avant d’y arriver.` : plan.ca > l.vat ? `À ${flat(plan.ca)}, vous dépassez la franchise de TVA (${flat(l.vat)}) : il faudra la facturer, et ce calcul n’en tient pas compte.` : '';
+    const result = `<section class="card" id="resultat"><h2>${ico('euro')} Ce qu’il vous reste en ${esc(y)}</h2>${flow({ ca: plan.ca, out: plan.out, dues: o.dues, rate: plan.rate, words: 'Prévu' })}<p class="hint">Soit ${flat(rest / 12)} par mois pour vous, avant l’impôt sur le revenu${ti?.sarl ? ' et sans compter la SARL' : ''}.</p>${warn ? `<p class="msg msg--warn" style="margin:12px 0 0">${esc(warn)}</p>` : ''}
+<div class="tscroll" style="margin-top:14px"><table><thead><tr><th>Si vous encaissez</th><th class="n">Encaissé</th><th class="n">Cotisations</th><th class="n">Reste</th></tr></thead><tbody>${o.cases.map((c) => `<tr><td>${c.k === 1 ? '<b>Comme prévu</b>' : c.k < 1 ? '20 % de moins' : '20 % de plus'}</td><td class="n">${eur(c.ca)}</td><td class="n">${eur(c.dues)}</td><td class="n">${eur(c.rest)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const send = ti
+      ? `<section class="card" id="estimer"><h2>${ico('send')} À envoyer à l’URSSAF</h2><p class="dim" style="margin:-6px 0 14px">Sans estimation de votre part, l’URSSAF vous prélève sur vos derniers revenus déclarés. Avec elle, vous payez dès le début au plus juste.</p>
+<ol class="steps"><li>Ouvrez votre espace sur ${out('https://www.urssaf.fr', 'urssaf.fr')}, puis « Cotisations et paiements », « Revenus », « Réévaluer les cotisations ».</li><li>Reportez vos revenus estimés ${esc(y)} :<div class="declare__n"><small>Atelier${st.tiBase === 'reel' ? ' (encaissé moins dépenses)' : ' (la moitié des encaissements)'}</small><b>${eur(ti.own)}</b><button type="button" class="ghost small" data-copy="${Math.round(ti.own)}">Copier</button></div>${ti.sarl ? `<div class="declare__n"><small>SARL (avant l’abattement de 26 %)</small><b>${eur(ti.sarl)}</b><button type="button" class="ghost small" data-copy="${Math.round(ti.sarl)}">Copier</button></div>` : ''}</li><li>L’URSSAF vous donne un nouvel échéancier : notez-le dans l’échéancier ci-après, l’atelier s’en sert à la place de l’estimation.</li></ol><p class="hint">Une hésitation sur la case à remplir ? Demandez à l’URSSAF ou à votre comptable avant de valider.</p></section>`
+      : '';
+    const called = Object.keys(st.calls).filter((k) => k.startsWith(`${y}-`) && Number(st.calls[k]) > 0).sort();
+    const plan12 = ti
+      ? `<section class="card" id="echeancier"><h2>${ico('cal')} Échéancier ${esc(y)} <span class="right">${eur(pays.reduce((a, p) => a + p.amount, 0))}</span></h2><ul class="pays">${pays.map((p) => `<li class="${p.date < o.today ? 'is-past' : ''}${p === next ? 'is-next' : ''}"><small>${day(p.date)}</small><b>${eur(p.amount)}</b>${p.called ? '<em>URSSAF</em>' : ''}</li>`).join('')}</ul>
+<form method="post" action="/atelier/previsionnel/appel"><input type="hidden" name="annee" value="${esc(y)}"><div class="row"><div><label for="pv-m">À partir de</label><select id="pv-m" name="mois">${pays.map((p) => `<option value="${p.date.slice(0, 7)}"${p === (next || pays[0]) ? ' selected' : ''}>${esc(cap(MONTHS[Number(p.date.slice(5, 7)) - 1]))}</option>`).join('')}</select></div><div><label for="pv-a">Montant demandé par l’URSSAF (€)</label><input id="pv-a" name="montant" inputmode="decimal" required placeholder="ex. 310"></div></div><div class="btns"><button class="small">${ico('check')} Noter ce montant</button>${called.length ? `<button class="ghost small" name="effacer" value="1" formnovalidate data-confirm="Revenir aux montants estimés pour toute l’année ?">Revenir à l’estimation</button>` : ''}</div></form></section>`
+      : '';
+    const d = o.drift;
+    const adjust = ti
+      ? `<section class="card" id="ajustement"><h2>${ico('gauge')} L’ajustement</h2>${
+          d
+            ? `<div class="plan">${line(eur(d.asked), 'de cotisations demandées sur l’année')}${line(eur(d.total), `dues si l’année finit à ${flat(d.ca)}`)}</div><p class="msg ${Math.abs(d.gap) <= 100 ? 'msg--ok' : d.gap > 0 ? 'msg--warn' : 'msg--ok'}" style="margin:0">${Math.abs(d.gap) <= 100 ? 'Vos prélèvements suivent votre activité : rien à changer.' : d.gap > 0 ? `À ce rythme, il manquera environ ${eur(d.gap)}, à payer après votre déclaration. Mettez cette somme de côté, ou refaites l’estimation à l’URSSAF pour l’étaler.` : `À ce rythme, vous aurez payé environ ${eur(-d.gap)} de trop sur l’année. L’URSSAF vous les rend après votre déclaration, ou refaites l’estimation pour baisser vos prochains prélèvements.`}</p>`
+            : `<p class="dim" style="margin:-6px 0 12px">Dès le 1er janvier ${esc(y)}, l’atelier compare ici ce que vous payez à ce que vous devrez vraiment, d’après vos encaissements.</p>`
+        }<ol class="steps"><li><b>En ${esc(y)}</b>, vous payez sur votre revenu estimé.</li><li><b>Au printemps ${Number(y) + 1}</b>, vous déclarez vos revenus ${esc(y)} aux impôts.</li><li><b>Ensuite</b>, l’URSSAF recalcule ${esc(y)} : elle vous rend le trop-payé ou étale ce qui manque, et ajuste ${Number(y) + 1}.</li></ol></section>`
+      : '';
+    const check = ti
+      ? `<section class="card" id="confirmer"><h2>${ico('shield')} À confirmer avant de vous y fier</h2><ul class="steps"><li><b>Votre place dans la SARL.</b> Un gérant majoritaire ne peut pas garder une micro-entreprise ; un gérant minoritaire ou égalitaire, ou un simple associé, le peut (${out(OFFICIAL.cumul, 'Bpifrance Création')}). S’il s’avère que vous restez en micro-entreprise, un réglage suffit : <a href="/atelier/urssaf#reglages">changer de régime</a>.</li><li><b>La date du changement.</b> L’atelier l’applique au 1er janvier ${esc(st.tiYear)}. D’ici là, vos encaissements se déclarent comme avant.</li><li><b>Les taux ${esc(y)}.</b> ${Number(y) >= 2027 ? `Ceux de ${esc(y)} n’étaient pas publiés le 22 décembre 2026 : ce sont ceux de 2026 (${out(OFFICIAL.rates, 'barème')}), avec le ${out(OFFICIAL.pass, 'plafond 2027')} de la Sécurité sociale.` : `Ceux du ${out(OFFICIAL.rates, 'barème 2026')}.`}</li></ul><p class="hint">Aussi sur le site de l’URSSAF : ${out(OFFICIAL.adapt, 'adapter ses cotisations')} et ${out(OFFICIAL.days, 'les dates de paiement')}. L’échéancier de l’URSSAF fait toujours foi.</p></section>`
+      : '';
+    const body = `<div class="pagehead"><h1>Prévisionnel <em>${esc(y)}</em></h1><div class="btns"><a class="btn ghost small" href="/atelier/previsionnel.csv?annee=${esc(y)}">${ico('download')} Exporter pour Excel</a><div class="yearnav"><a href="/atelier/previsionnel?annee=${Number(y) - 1}" aria-label="Année précédente">‹</a><b>${esc(y)}</b><a href="/atelier/previsionnel?annee=${Number(y) + 1}" aria-label="Année suivante">›</a></div></div></div>
+${nav('/atelier/previsionnel')}
+<div class="grid">${hero}${form}</div>
+${result}
+${ti ? `<div class="grid">${send}${plan12}</div>` : ''}
+${monthsChart({ ...o, months: o.months.map((m) => (m.past ? { ...m, booked: 0 } : { ...m, ca: 0, booked: m.ca })), before: [] }, { title: 'La trésorerie, mois par mois', next: 'Prévu', words: 'prévus', id: 'tresorerie', sums: o.months, note: `${o.shaped ? `Répartie comme en ${Number(y) - 1}, vos mois forts et vos mois creux compris.` : 'Répartie en douze mois égaux : l’atelier suivra la forme de vos saisons dès qu’il aura une année complète.'}${ti?.sarl ? ' Cotisations : la part de l’atelier.' : ''}` })}
+<div class="grid">${adjust}${check}</div>`;
+    return page(`Prévisionnel ${y}`, '/atelier/gestion', body, url, { now });
+  }
+
   // ---------------------------------------------------------------- the deadlines
   async function deadlinesPage(env, url, now) {
     const { rows, settings: st, today } = await db(env, 'gestion/deadlines', { now });
     const row = (d) =>
       deadlineRow(d).replace(
         '</li>',
-        `${d.note ? `<p class="ech__n">${esc(d.note)}</p>` : ''}<form method="post" action="/atelier/echeances/fait" class="ech__f"><input type="hidden" name="key" value="${esc(d.key)}">${d.kind === 'urssaf' ? `<a class="btn ghost small" href="/atelier/urssaf">Déclarer</a>` : `<button class="ghost small">${ico('check')} Fait</button>`}${d.id ? `<button class="ghost small" name="supprimer" value="1" aria-label="Supprimer" data-confirm="Supprimer cette échéance ?">${ico('trash')}</button>` : ''}</form></li>`
+        `${d.note ? `<p class="ech__n">${esc(d.note)}</p>` : ''}<form method="post" action="/atelier/echeances/fait" class="ech__f"><input type="hidden" name="key" value="${esc(d.key)}">${d.kind === 'urssaf' ? `<a class="btn ghost small" href="/atelier/urssaf">Déclarer</a>` : d.kind === 'prelevement' ? `<a class="btn ghost small" href="/atelier/previsionnel#echeancier">Voir</a>` : `<button class="ghost small">${ico('check')} Fait</button>`}${d.id ? `<button class="ghost small" name="supprimer" value="1" aria-label="Supprimer" data-confirm="Supprimer cette échéance ?">${ico('trash')}</button>` : ''}</form></li>`
       );
     const near = rows.filter((d) => d.days <= 31);
     const far = rows.filter((d) => d.days > 31);
@@ -561,6 +643,40 @@ ${groups.map(([t, d, l]) => `<section class="card"><h2>${esc(t)} <span class="ri
         return back(`/atelier/depenses/${id}`, bad ? { err: `Dépense enregistrée.${bad}` } : { ok: 'Dépense enregistrée.' });
       }
     }
+    // the forecast
+    if (path === '/atelier/previsionnel' && get) return forecastPage(env, url, now);
+    if (path === '/atelier/previsionnel.csv' && get) {
+      const o = await db(env, 'gestion/previsionnel', { year: url.searchParams.get('annee') || '', now });
+      const n = (v) => String(round2(v).toFixed(2)).replace('.', ',');
+      const cell = (l, v) => [l, '', '', '', '', n(v)];
+      return CSV(csvText(['Mois', 'Encaissé (€)', 'Dépenses (€)', 'Cotisations (€)', 'Reste (€)', 'Cumul (€)'], [...o.months.map((m) => [`${cap(MONTHS[Number(m.key.slice(5)) - 1])}${m.past ? ' (réel)' : ''}`, n(m.ca), n(m.out), n(m.dues), n(m.rest), n(m.sum)]), ...(o.plan.ti ? [[], cell('Revenu estimé de l’atelier', o.plan.ti.own), cell('Versé par la SARL', o.plan.ti.sarl), cell('Base des cotisations', o.plan.ti.base), ...o.plan.ti.lines.map(([l, v]) => cell(l, v)), cell('Total des cotisations', o.plan.ti.total)] : [])]), `previsionnel-${o.year}.csv`);
+    }
+    if (path === '/atelier/previsionnel' && post) {
+      const g = await form();
+      const year = /^20\d{2}$/.test(g('annee')) ? g('annee') : paris(now).date.slice(0, 4);
+      const n = (k) => Math.max(0, Math.min(5000000, Math.round(num(g(k)))));
+      if (!n('ca')) return back(`/atelier/previsionnel?annee=${year}#chiffres`, { err: 'Indiquez ce que l’atelier va encaisser (ex. 45000).' });
+      const { settings: st } = await db(env, 'gestion/settings');
+      const set = { goals: { [year]: n('ca') }, ti: { [year]: { ...(st.ti[year] || {}), out: g('out') === '' ? null : n('out'), ...(g('pay') ? { sarl: n('sarl') } : {}) } } };
+      if (g('pay')) Object.assign(set, { tiBase: g('base') === 'reel' ? 'reel' : 'forfait', tiPay: g('pay') === 'trimestre' ? 'trimestre' : 'mois', tiDay: g('pay') === '20' ? 20 : 5 });
+      await db(env, 'gestion/settings', { set });
+      return back(`/atelier/previsionnel?annee=${year}`, { ok: `Prévisionnel ${year} recalculé.` });
+    }
+    // the amount the Urssaf really asks for, from a month on
+    if (path === '/atelier/previsionnel/appel' && post) {
+      const g = await form();
+      const month = ym(g('mois')) ? g('mois') : '';
+      const year = month.slice(0, 4) || paris(now).date.slice(0, 4);
+      const { settings: st } = await db(env, 'gestion/settings');
+      if (g('effacer')) {
+        await db(env, 'gestion/settings', { set: { calls: Object.fromEntries(Object.keys(st.calls).filter((k) => k.startsWith(`${year}-`)).map((k) => [k, 0])) } });
+        return back(`/atelier/previsionnel?annee=${year}#echeancier`, { ok: 'L’échéancier revient à l’estimation.' });
+      }
+      const amount = round2(num(g('montant')));
+      if (!month || !(amount > 0) || amount > 100000) return back(`/atelier/previsionnel?annee=${year}#echeancier`, { err: 'Indiquez le montant demandé par l’URSSAF (ex. 310).' });
+      await db(env, 'gestion/settings', { set: { calls: { [month]: amount } } });
+      return back(`/atelier/previsionnel?annee=${year}#echeancier`, { ok: `Noté : ${eur(amount)} à partir de ${MONTHS[Number(month.slice(5)) - 1]}.` });
+    }
     // the URSSAF
     if (path === '/atelier/urssaf' && get) return urssafPage(env, url, now);
     if (path === '/atelier/urssaf/declare' && post) {
@@ -572,7 +688,7 @@ ${groups.map(([t, d, l]) => `<section class="card"><h2>${esc(t)} <span class="ri
       const g = await form();
       const rate = (k, d) => (g(k) === '' ? d : Math.max(0, Math.min(60, round2(num(g(k))))));
       const year = paris(now).date.slice(0, 4);
-      await db(env, 'gestion/settings', { set: { ready: true, freq: g('freq') === 'trimestre' ? 'trimestre' : 'mois', vl: g('vl') === '1.7' ? 1.7 : 0, social: rate('social', 21.2), cfp: rate('cfp', 0.3), cma: rate('cma', 0.48), outside: { [year]: Math.max(0, round2(num(g('outside')))) } } });
+      await db(env, 'gestion/settings', { set: { ready: true, regime: g('regime') === 'micro' ? 'micro' : 'ti', tiYear: ['2026', '2027', '2028'].includes(g('ti_annee')) ? Number(g('ti_annee')) : 2027, freq: g('freq') === 'trimestre' ? 'trimestre' : 'mois', vl: g('vl') === '1.7' ? 1.7 : 0, social: rate('social', 21.2), cfp: rate('cfp', 0.3), cma: rate('cma', 0.48), outside: { [year]: Math.max(0, round2(num(g('outside')))) } } });
       return back('/atelier/urssaf', { ok: 'Réglages enregistrés : tous les calculs les suivent.' });
     }
     // the deadlines

@@ -51,7 +51,6 @@ import { siteThemes } from '../content/themes.js';
 import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
 import { notify, vapidKeys, SW } from './push.js';
 import { gestionPages } from './gestion-page.js';
-import { dueOn, settingsOf } from './gestion.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
 import { draftOn, writeDraft, checkDraftKey, SYSTEM_REPLY } from './redaction.js';
@@ -250,7 +249,7 @@ const TABS = [
 const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelier/devis', '/atelier/rdv'].includes(t[0])), ['/atelier/plus', 'Plus', 'grid', 'Plus']];
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
 /** the pages of « Ma société » (booking/gestion-page.js) */
-const SOCIETE = ['/atelier/gestion', '/atelier/depenses', '/atelier/urssaf', '/atelier/echeances', '/atelier/stock', '/atelier/relances', '/atelier/recettes'];
+const SOCIETE = ['/atelier/gestion', '/atelier/depenses', '/atelier/previsionnel', '/atelier/urssaf', '/atelier/echeances', '/atelier/stock', '/atelier/relances', '/atelier/recettes'];
 const UNDER_PLUS = new Set([...SOCIETE, '/atelier/appli', '/atelier/factures', '/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
@@ -2758,7 +2757,7 @@ async function home(env, url, now) {
     transfers.length && [lateTransfers ? 'var(--amber)' : '#60a5fa', `${transfers.length} virement${transfers.length > 1 ? 's' : ''} attendu${transfers.length > 1 ? 's' : ''}${lateTransfers ? ` (${lateTransfers} en retard)` : ''}`, '/atelier#virements'],
     cheques.length && [lateCheques ? 'var(--amber)' : '#60a5fa', `${cheques.length} chèque${cheques.length > 1 ? 's' : ''} attendu${cheques.length > 1 ? 's' : ''}${lateCheques ? ` (${lateCheques} en retard)` : ''}`, '/atelier#cheques'],
     // « Ma société »: the deadlines of the week (the URSSAF's fifteen days before), the stock run low
-    ...(soc?.deadlines || []).filter((x) => x.days >= -30 && x.days <= (x.kind === 'urssaf' ? 15 : 7) && x.kind !== 'gestion').slice(0, 2).map((x) => [x.days <= 3 ? 'var(--err)' : 'var(--amber)', `${x.title}${x.days < 0 ? ' (date passée)' : x.days === 0 ? ' aujourd’hui' : x.days === 1 ? ' demain' : ` (${x.days} jours)`}`, x.kind === 'urssaf' ? '/atelier/urssaf' : '/atelier/echeances']),
+    ...(soc?.deadlines || []).filter((x) => x.days >= -30 && x.days <= ({ urssaf: 15, prelevement: 3 }[x.kind] || 7) && x.kind !== 'gestion').slice(0, 2).map((x) => [x.days <= 3 ? 'var(--err)' : 'var(--amber)', `${x.title}${x.days < 0 ? ' (date passée)' : x.days === 0 ? ' aujourd’hui' : x.days === 1 ? ' demain' : ` (${x.days} jours)`}`, { urssaf: '/atelier/urssaf', prelevement: '/atelier/previsionnel' }[x.kind] || '/atelier/echeances']),
     soc?.stockLow?.length && ['var(--amber)', soc.stockLow.length === 1 ? `Stock bas : ${soc.stockLow[0].name}` : `${soc.stockLow.length} produits à commander`, '/atelier/stock'],
     // the campaign going on: the day's batch to approve, else where it stands
     camp?.campaign && (camp.toApprove ? ['#e9cd82', `${camp.toApprove} e-mail${camp.toApprove > 1 ? 's' : ''} de campagne à valider`, `/atelier/campagnes/${camp.campaign.id}#lot`] : ['var(--ok)', `${camp.campaign.name} : ${camp.counts.envoye}/${camp.counts.total} envoyés${camp.clicked ? ` · ${camp.clicked} clic${camp.clicked > 1 ? 's' : ''}` : ''}`, `/atelier/campagnes/${camp.campaign.id}#qui`]),
@@ -3039,6 +3038,7 @@ async function morePage(env, url, now) {
 ${group('Ma société', [
   tile('/atelier/gestion', 'gauge', 'Vue d’ensemble', 'Ce qu’il vous reste, objectif de l’année, rentabilité'),
   tile('/atelier/depenses', 'euro', 'Dépenses', 'Une ligne ou la photo du ticket, charges fixes'),
+  tile('/atelier/previsionnel', 'target', 'Prévisionnel', 'L’année à venir, vos cotisations de chaque mois'),
   tile('/atelier/urssaf', 'shield', 'URSSAF et seuils', 'Montant à déclarer, à mettre de côté, TVA'),
   tile('/atelier/echeances', 'bell', 'Échéances', 'CFE, impôts, assurances : rappelées à temps'),
   tile('/atelier/stock', 'layers', 'Stock', 'Films et produits, alerte avant la panne'),
@@ -4799,17 +4799,16 @@ export async function monthlyBackup(env, now = Date.now(), { force = false } = {
   if (!force && !(await db(env, 'backup/mark', { month })).ok) return { ok: true, skipped: true };
   const span = recettesSpan(new URL(`https://x/?mois=${month}`), now);
   const year = month.slice(0, 4);
-  const [r, ry, cl, bk, qs, ex, st] = await Promise.all([
+  const [r, ry, cl, bk, qs, ex] = await Promise.all([
     db(env, 'recettes', { from: span.from, to: span.to }),
     db(env, 'recettes', { from: zonedToUtcAt(`${year}-01-01`, '00:00'), to: span.to }),
     db(env, 'clients/list', { all: true, now }),
     db(env, 'bookings/list', { from: '2000-01-01', to: '2100-01-01', all: true, desc: true }),
     db(env, 'quotes/list', { now, all: true }),
     db(env, 'gestion/expenses', { from: `${year}-01-01`, to: `${year}-12-31`, now }),
-    db(env, 'gestion/settings'),
   ]);
   const spent = Math.round(ex.rows.filter((x) => x.date.startsWith(month)).reduce((a, x) => a + x.amount, 0) * 100) / 100;
-  const dues = dueOn(r.total, settingsOf(st.settings)).total;
+  const { dues } = await db(env, 'gestion/dues', { year, ca: r.total, now });
   const day = (ms) => (ms ? paris(ms).date.split('-').reverse().join('/') : '');
   const files = [
     [`livre-des-recettes-${month}.csv`, recettesCsv(r.rows)],
@@ -6229,6 +6228,7 @@ const PLACES = [
   ...TABS.filter(Boolean).map(([h, l]) => [h, l, '']),
   ...NEW.map(([h, , l, w]) => [h, l, w]),
   ['/atelier/depenses', 'Dépenses', 'achats, charges fixes, tickets, loyer, facture fournisseur'],
+  ['/atelier/previsionnel', 'Prévisionnel', 'cotisations, indépendant, SARL, échéancier, trésorerie, revenu estimé'],
   ['/atelier/urssaf', 'URSSAF et seuils', 'cotisations, déclaration, TVA, plafond micro-entreprise'],
   ['/atelier/echeances', 'Échéances', 'CFE, impôts, rappels, assurances'],
   ['/atelier/stock', 'Stock', 'films, produits, commander'],
