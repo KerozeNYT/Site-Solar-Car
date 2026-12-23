@@ -135,6 +135,7 @@ export function startHud(d) {
   // ---- the car's credit (its author's licence asks for it wherever the car is shown)
   const c = el.querySelector('[data-credit]');
   const foot = document.querySelector('.site-footer__credit');
+  const plain = (t) => t.replace(/\s+/g, ' '); // the pages have French non-breaking spaces
   const credit = () => {
     const car = d.world.cars.current;
     const text = car?.credit?.text || car?.credit;
@@ -148,7 +149,7 @@ export function startHud(d) {
     if (note) c.firstChild.textContent = note;
     c.append(text);
     // at the foot of the page too (phones): the cars seen during the visit, one after the other
-    if (foot && !foot.textContent.includes(text)) foot.append(document.createElement('br'), text);
+    if (foot && !plain(foot.textContent).includes(plain(text))) foot.append(document.createElement('br'), text);
   };
   setInterval(credit, 1500);
   credit();
