@@ -256,6 +256,7 @@ export class Director {
     const O = w.opt;
     const sky = scene.stars ? { twinkle: true, ...scene.stars(k) } : S.stars || { count: 1000, twinkle: true };
     if (JSON.stringify(sky) !== JSON.stringify(O.stars)) O.stars = sky;
+    O.starMix = this.page.sky || null;
     const wind = scene.irid ? this.iridList?.[scene.irid(k)] : S.irid || this.iridList?.[0];
     if (wind) {
       O.colors = wind.colors;

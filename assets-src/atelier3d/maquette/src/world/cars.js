@@ -31,7 +31,7 @@ export class Cars {
     const job = (async () => {
       const cfg = { ...vehicles[id].config };
       cfg.model = window.__glb ? cfg.model.replace(/^\//, '') : cfg.model.replace(/^.*\/([^/]+)\.glb.*$/, 'm/$1.bin');
-      const car = await loadCarModel(cfg, { quality: this.quality, onProgress: (e) => onProgress?.(e.loaded, MODEL_KB[id] * 1024) });
+      const car = await loadCarModel(cfg, { quality: this.quality, starCount: 1720, onProgress: (e) => onProgress?.(e.loaded, MODEL_KB[id] * 1024) });
       const lights = [];
       const mats = new Set();
       const hide = [];

@@ -105,17 +105,78 @@ function frontPlate(car, { y, scale = 1 }) {
   car.group.add(f);
 }
 
-/** The stars of the coupé stay on the lining: none on the sun visors, the seats or the pillars. */
+/* the part of the ceiling in sight from the seats (metres, in the car): constellations, shooting stars */
+const SKY = { x: [-0.08, -0.31], z: [-0.25, 0.16] };
+/* a fibre seen from the seats: a sharp point and its halo */
+const STAR = /* glsl */ `
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main(){
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    float halo = pow(max(0.0, 1.0 - d), 3.0);
+    float core = smoothstep(0.4, 0.08, d);
+    vec3 c = mix(vColor, vec3(max(vColor.r, max(vColor.g, vColor.b))), core * 0.35);
+    gl_FragColor = vec4(c * (core * 1.7 + halo * 0.62) * vAlpha * 1.6, max(core, halo) * vAlpha);
+  }`;
+
+/* the whole star in front of the lining: seen at a low angle, the lining would cut its halo */
+const NEAR = ['gl_Position = projectionMatrix * mv;', `gl_Position = projectionMatrix * mv;
+        vec4 q = projectionMatrix * vec4(mv.xyz * 0.92, 1.0);
+        gl_Position.z = q.z / q.w * gl_Position.w;`];
+
+/**
+ * The starry sky of the coupé: the stars stay on the lining (none on the sun visors, the seats
+ * or the pillars), so the number asked for is the number seen.
+ */
 function lining(car) {
+  car.setSkyColors = () => {};
   car.group.traverse((o) => {
     if (o.name !== 'stars' || !o.isPoints) return;
-    const p = o.geometry.attributes.position;
-    const size = o.geometry.attributes.aSize;
+    const A = o.geometry.attributes;
+    const p = A.position;
     const top = {};
     const row = (i) => Math.round(p.getX(i) * 20);
     for (let i = 0; i < p.count; i++) top[row(i)] = Math.max(top[row(i)] ?? -9, p.getY(i));
-    for (let i = 0; i < p.count; i++) if (p.getX(i) > -0.05 || p.getY(i) < top[row(i)] - 0.045) size.setX(i, 0);
-    size.needsUpdate = true;
+    const keep = [];
+    for (let i = 0; i < p.count; i++) if (p.getX(i) <= -0.05 && p.getY(i) >= top[row(i)] - 0.045) keep.push(i);
+    for (const k of Object.keys(A)) {
+      const n = A[k].itemSize;
+      const from = A[k].array;
+      const to = new Float32Array(keep.length * n);
+      keep.forEach((i, j) => to.set(from.subarray(i * n, i * n + n), j * n));
+      o.geometry.setAttribute(k, new THREE.BufferAttribute(to, n));
+    }
+    const U = o.material.uniforms;
+    const look = (m) => Object.assign(m, { fragmentShader: STAR, vertexShader: m.vertexShader.replace(...NEAR) });
+    look(o.material);
+    U.uSize.value = 2.1;
+    U.uBoost.value = 1.5;
+    // a constellation: larger fibres, and the others a little lower so that it can be read
+    const [constellation, shooting] = car.group.getObjectByName('starExtras')?.children || [];
+    for (const [q, size, boost] of [[constellation, 1.45, 1.8], [shooting, 1.5, 1]]) {
+      if (!q) continue;
+      look(q.material);
+      q.material.uniforms.uSize.value = size;
+      q.material.uniforms.uBoost.value = boost;
+    }
+    const set = car.setStarlight;
+    car.setStarlight = (opt) => {
+      set(opt);
+      U.uBoost.value = opt.constellation ? 0.8 : 1.5;
+    };
+    // the colours of the fibres: the usual whites, or those of the job the page tells about
+    const own = o.geometry.attributes.aColor.array.slice();
+    const c = new THREE.Color();
+    car.setSkyColors = (list) => {
+      const col = o.geometry.attributes.aColor;
+      if (!list) col.array.set(own);
+      else
+        for (let i = 0; i < col.count; i++) {
+          c.set(list[Math.floor(((i * 0.61803) % 1) * list.length)]);
+          col.setXYZ(i, c.r, c.g, c.b);
+        }
+      col.needsUpdate = true;
+    };
   });
 }
 
@@ -141,7 +202,7 @@ export class Cars {
     const job = (async () => {
       const base = vehicles[id].config;
       const cfg = { ...base, model: asset(base.model) };
-      const car = await loadCarModel(cfg, { quality: this.quality, onProgress: (e) => onProgress?.(e.loaded / (MODEL_KB[id] * 1024)) });
+      const car = await loadCarModel(cfg, { quality: this.quality, starCount: 1720, skyArea: SKY, onProgress: (e) => onProgress?.(e.loaded / (MODEL_KB[id] * 1024)) });
       lining(car);
       const mats = new Set();
       const drop = [];

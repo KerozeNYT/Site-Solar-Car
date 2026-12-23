@@ -75,7 +75,7 @@ function markHood(model, paintMats, mesh, at, group) {
   return true;
 }
 
-export async function loadCarModel(cfg, { quality = 'high', onProgress } = {}) {
+export async function loadCarModel(cfg, { quality = 'high', onProgress, starCount, skyArea } = {}) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.loadAsync(cfg.model, onProgress);
@@ -464,12 +464,12 @@ export async function loadCarModel(cfg, { quality = 'high', onProgress } = {}) {
     o.material = m;
     dimMats.push({ m, base: m.color.clone() });
   }
-  const stars = buildStarsByRaycast(model, group, roofMeshes, glass, quality === 'high' ? 1400 : 900, starBox, ignore);
+  const stars = buildStarsByRaycast(model, group, roofMeshes, glass, starCount || (quality === 'high' ? 1400 : 900), starBox, ignore);
   if (stars) {
     stars.points.geometry.setDrawRange(0, Math.min(1100, stars.count));
     group.add(stars.points);
   }
-  const extras = stars ? buildStarExtras(stars) : null;
+  const extras = stars ? buildStarExtras(stars, skyArea) : null;
   if (extras) group.add(extras.group);
 
   // ------------------------------------------------------------ doors
@@ -609,10 +609,10 @@ export async function loadCarModel(cfg, { quality = 'high', onProgress } = {}) {
       polishU.uPolishX.value = x;
       polishU.uPolishDir.value = dir;
     },
-    setStars(v) {
+    setStars(v, dim = 0.72) {
       if (stars) stars.points.material.uniforms.uOn.value = v;
       if (extras) extras.cMat.uniforms.uOn.value = v;
-      for (const d of dimMats) d.m.color.copy(d.base).multiplyScalar(1 - 0.72 * v);
+      for (const d of dimMats) d.m.color.copy(d.base).multiplyScalar(1 - dim * v);
     },
     /** starlight configurator: count, palette, options */
     setStarlight({ count, twinkle = true, bicolor = false, c1, c2, shooting = false, constellation = null } = {}) {
@@ -769,11 +769,16 @@ function buildStarsByRaycast(model, group, roofMeshes, glass, count, area = null
       tris.push([a.x, a.z, a.y, b.x, b.z, b.y, c.x, c.z, c.y, isGlass]);
     }
   });
+  // the triangles sorted in slices along the car: only those of the star's slice are tested
+  const SLICES = 48;
+  const slice = (x) => clamp(Math.floor(((x - foot.min.x) / (foot.max.x - foot.min.x || 1)) * SLICES), 0, SLICES - 1);
+  const slices = Array.from({ length: SLICES }, () => []);
+  for (const t of tris) for (let i = slice(Math.min(t[0], t[3], t[6])), n = slice(Math.max(t[0], t[3], t[6])); i <= n; i++) slices[i].push(t);
   const hitY = (x, z) => {
     // highest point first found from below (the visible ceiling), or Infinity
     let best = Infinity;
     let glassHit = false;
-    for (const t of tris) {
+    for (const t of slices[slice(x)]) {
       const [ax, az, ay, bx, bz, by, cx, cz, cy] = t;
       const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
       if (Math.abs(d) < 1e-12) continue;
@@ -837,15 +842,30 @@ const CONSTELLATIONS = {
   'croix-du-sud': [[0.5, 0.12], [0.5, 0.88], [0.28, 0.46], [0.72, 0.56], [0.6, 0.66]],
 };
 
-function buildStarExtras(stars) {
+/** `area`: the part of the ceiling in sight, { x: [front, rear], z: [left, right] }; the pattern is
+ * then laid across the car, upright for who looks up from the seats, as large as it can be there */
+function buildStarExtras(stars, area = null) {
   const { foot, place } = stars;
   const group = new THREE.Group();
   group.name = 'starExtras';
-  const at = (u, v) => {
-    const x = THREE.MathUtils.lerp(foot.max.x - 0.08, foot.min.x + 0.08, u);
-    const z = THREE.MathUtils.lerp(foot.min.z + 0.1, foot.max.z - 0.1, v);
+  const on = (x, z) => {
     const y = place(x, z);
     return Number.isFinite(y) ? new THREE.Vector3(x, y, z) : null;
+  };
+  const X = area ? area.x : [foot.max.x - 0.08, foot.min.x + 0.08];
+  const Z = area ? area.z : [foot.min.z + 0.1, foot.max.z - 0.1];
+  const at = (u, v) => on(THREE.MathUtils.lerp(X[0], X[1], u), THREE.MathUtils.lerp(Z[0], Z[1], v));
+  /** the stars of a pattern, on the ceiling */
+  const lay = (pat) => {
+    if (!area) return pat.map(([u, v]) => at(u, v));
+    const span = (k) => {
+      const all = pat.map((q) => q[k]);
+      return [Math.min(...all), Math.max(...all)];
+    };
+    const [u0, u1] = span(0);
+    const [v0, v1] = span(1);
+    const k = Math.min(Math.abs(Z[1] - Z[0]) / (u1 - u0), Math.abs(X[1] - X[0]) / (v1 - v0));
+    return pat.map(([u, v]) => on((X[0] + X[1]) / 2 + (v - (v0 + v1) / 2) * k, (Z[0] + Z[1]) / 2 + (u - (u0 + u1) / 2) * k));
   };
   // constellation: bright fibres placed on the pattern
   const cMat = makeStarMaterial();
@@ -862,10 +882,7 @@ function buildStarExtras(stars) {
     cPoints.visible = !!pat;
     if (!pat) return;
     const pos = [];
-    for (const [u, v] of pat) {
-      const p = at(u, v);
-      if (p) pos.push(p.x, p.y, p.z);
-    }
+    for (const p of lay(pat)) if (p) pos.push(p.x, p.y, p.z);
     const n = pos.length / 3;
     cGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     cGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(new Array(n).fill(0.016), 1));
@@ -874,7 +891,7 @@ function buildStarExtras(stars) {
     cGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(new Array(n * 3).fill(1), 3));
   }
   // shooting stars: short trails of points sliding across the headliner
-  const TRAIL = 14;
+  const TRAIL = area ? 30 : 14;
   const N = 2;
   const sGeo = new THREE.BufferGeometry();
   const sPos = new Float32Array(N * TRAIL * 3);
@@ -912,7 +929,7 @@ function buildStarExtras(stars) {
       const prog = ph / 0.35;
       for (let k = 0; k < TRAIL; k++) {
         const idx = i * TRAIL + k;
-        const back = (k / TRAIL) * 0.22;
+        const back = (k / TRAIL) * (area ? 0.36 : 0.22);
         const u = u0 + Math.cos(ang) * len * Math.max(0, prog - back);
         const v = v0 + Math.sin(ang) * len * Math.max(0, prog - back);
         const p = active ? at(THREE.MathUtils.clamp(u, 0, 1), THREE.MathUtils.clamp(v, 0, 1)) : null;

@@ -139,7 +139,9 @@ export function startHud(d) {
     const car = d.world.cars.current;
     const text = car?.credit?.text || car?.credit;
     // on a job's page: the car of the photos is the customer's, the one in 3D is ours
-    const note = d.page.job ? 'En 3D : une voiture de démonstration, dans une teinte proche de celle des photos.' : '';
+    const inside = d.page.hero === 'stars/hero';
+    const near = d.page.sky ? ', avec un ciel aux couleurs proches de celles des photos' : inside ? '' : ', dans une teinte proche de celle des photos';
+    const note = d.page.job ? `En 3D : ${inside ? 'l’habitacle d’une' : 'une'} voiture de démonstration${near}.` : '';
     if (!text || c.dataset.t === text + note) return;
     c.dataset.t = text + note;
     c.innerHTML = note ? '<span class="hud__note"></span>' : '';

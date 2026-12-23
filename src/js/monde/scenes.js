@@ -95,7 +95,7 @@ export const SCENES = {
   'wrap/care': { shot: 'wheel', light: 'atelier', fx: () => ({ rear: 0.05 }) },
 
   // ------------------------------------------------------------ starlight
-  'stars/hero': { shot: 'sky', light: 'habitacle', stars: () => ({ count: 1000 }), fx: () => ({ stars: 1 }), enter: 'stars' },
+  'stars/hero': { shot: 'sky', light: 'habitacle', stars: () => ({ count: 1400 }), fx: () => ({ stars: 1 }), enter: 'stars' },
   'stars/sim': { shot: (S) => (S.view === 'habitacle' ? 'cabinL' : 'skyL'), light: 'habitacle', fx: (k, S) => ({ stars: S.off ? 0 : S.power ?? 1 }) },
   'stars/how': { shot: 'cabinR', light: 'habitacle', fx: () => ({ stars: 1 }) },
   'stars/set': { shot: 'skyL', light: 'habitacle', stars: (k) => (k < 0.4 ? { count: 700 } : k < 0.62 ? { count: 700, c1: '#9fc6ff', bicolor: true, c2: '#c49bff' } : { count: 700, shooting: true, constellation: 'grande-ourse' }), fx: () => ({ stars: 1 }) },
@@ -223,7 +223,8 @@ const JOBS = {
   'bmw-m2-grise-vitres-teintees': ['wind', 'coupe', real('gris-mineral', '#5a5f66', 0.5)],
   'volvo-xc90-renovation-phares': ['head', 'coupe', 'white'],
   'bmw-serie-2-ciel-etoile': ['stars', 'coupe', 'white'],
-  'audi-s1-ciel-etoile': ['stars', 'coupe', 'white'],
+  // white, violet and red stars, as on the photos of the job
+  'audi-s1-ciel-etoile': ['stars', 'coupe', 'white', ['#ffffff', '#ffffff', '#8b5cff', '#ffffff', '#ff3b5c', '#fff1de', '#b04dff', '#ffffff', '#ff4fa3', '#6a63ff']],
   'bmw-m2-noire-detailing': ['cera', 'coupe', 'black'],
   'porsche-911-detailing': ['cera', 'coupe', real('orange-lave', '#e33a0e', 0.1)],
   'mazda-3-detailing': ['cera', 'citadine', real('blanc-quartz', '#d3d0ca', 0.35)],
@@ -257,10 +258,10 @@ const AFTER = {
   cera: ['cera/how', 'cera/parts', 'cera/gain'],
   wind: ['wind/how', 'wind/colors', 'wind/law'],
 };
-const about = ([kind, car, paint]) => ({ car, paint, hero: `${kind}/hero`, ids: {}, seq: AFTER[kind], own: true });
+const about = ([kind, car, paint, sky]) => ({ car, paint, sky, hero: `${kind}/hero`, ids: {}, seq: AFTER[kind], own: true });
 
 /** the still picture a page opens on: the scene's own, or one with the car and the finish of the page */
-const shown = (P) => `${P.car} ${typeof P.paint === 'string' ? P.paint : P.paint.id}`;
+const shown = (P) => `${P.car} ${typeof P.paint === 'string' ? P.paint : P.paint.id}${P.sky ? '-couleurs' : ''}`;
 export const stillOf = (P) => {
   const name = (P.hero || 'home/live').replace('/', '-');
   const usual = Object.values(PAGES).find((x) => x.hero === P.hero);

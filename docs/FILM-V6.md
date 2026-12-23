@@ -39,3 +39,12 @@ calcul sans carte graphique. Puis :
 ```bash
 node scripts/film-assets.mjs '<images>/f%04d.jpg' --tall=<master-1080x1920.mp4>
 ```
+
+Un seul passage à refaire (un chapitre, une couleur) : ne recalculer que ses images, de A à B, deux multiples
+de 12, puis les greffer dans les sept vidéos. Le reste du film n'est pas réencodé. Utilisé pour le ciel étoilé
+(images 864 à 1031), avec les mêmes étoiles que dans l'atelier en direct :
+
+```bash
+LIGHT=atelier-2048 node render.mjs seq <dossier> 3840 2160 24 <A> <B>
+python3 greffe.py '<larges>/f%04d.jpg' '<hautes>/f%04d.jpg' <A> <B> public/video <sortie>
+```

@@ -9,6 +9,23 @@ import { addLivery } from '@site/scripts/film/livery.js';
 import vehicles from '@site/content/vehicles.js';
 import * as TL from './timeline.js';
 window.__glb = true;
+/* the whole star in front of the lining: seen at a low angle, the lining would cut its halo */
+const NEAR = ['gl_Position = projectionMatrix * mv;', `gl_Position = projectionMatrix * mv;
+        vec4 q = projectionMatrix * vec4(mv.xyz * 0.92, 1.0);
+        gl_Position.z = q.z / q.w * gl_Position.w;`];
+const SKY = { size: 2.3, boost: 1.5, dim: 0.84 };
+const STAR = /* glsl */ `
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main(){
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    float halo = pow(max(0.0, 1.0 - d), 3.0);
+    float core = smoothstep(0.4, 0.08, d);
+    vec3 c = mix(vColor, vec3(max(vColor.r, max(vColor.g, vColor.b))), core * 0.35);
+    gl_FragColor = vec4(c * (core * 1.7 + halo * 0.62) * vAlpha * 1.6, max(core, halo) * vAlpha);
+  }`;
+
+
 const q = new URLSearchParams(location.search);
 Object.assign(TIERS.ultra, { dpr: 1, msaa: 4, mirror: 0.75, envEvery: 1, envSize: 192, bloom: 6, dust: 900 });
 const cv = document.querySelector('canvas');
@@ -75,7 +92,19 @@ const init = (async () => {
     const rear = car.group.getObjectByName('plate');
     if (rear && best) { const f = rear.clone(); f.position.set(best.point.x + 0.02, 0.36, 0); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)); car.group.add(f); }
   }
-  car.setStarlight({ count: 1100, twinkle: true });
+  { // le ciel étoilé : une pointe nette et son halo, seulement sur la garniture, garniture plus sombre
+    car.group.traverse((o) => {
+      if (o.name !== 'stars' || !o.isPoints) return;
+      const A = o.geometry.attributes, p = A.position, top = {}, row = (i) => Math.round(p.getX(i) * 20), keep = [];
+      for (let i = 0; i < p.count; i++) top[row(i)] = Math.max(top[row(i)] ?? -9, p.getY(i));
+      for (let i = 0; i < p.count; i++) if (p.getX(i) <= -0.05 && p.getY(i) >= top[row(i)] - 0.045) keep.push(i);
+      for (const k of Object.keys(A)) { const n = A[k].itemSize, to = new Float32Array(keep.length * n); keep.forEach((i, j) => to.set(A[k].array.subarray(i * n, i * n + n), j * n)); o.geometry.setAttribute(k, new THREE.BufferAttribute(to, n)); }
+      o.material.fragmentShader = STAR; o.material.vertexShader = o.material.vertexShader.replace(...NEAR); o.material.uniforms.uSize.value = SKY.size; o.material.uniforms.uBoost.value = SKY.boost;
+      console.warn('étoiles', keep.length);
+    });
+    const set = car.setStars; car.setStars = (v) => set(v, SKY.dim);
+  }
+  car.setStarlight({ count: 1400, twinkle: true });
   w.lookT = clone(look('g')); w.look = clone(look('g'));
   Object.assign(w.lookT, { dust: 0.1, ca: 0.0015, sat: 1.04, vignette: 0.32 });
   Object.assign(w.fxT, FX0); w.fx = { ...w.fxT };

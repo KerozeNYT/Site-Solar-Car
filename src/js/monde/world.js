@@ -92,7 +92,7 @@ export class World {
     this.lightT = { ...LIGHTS.atelier };
     this.fx = { ...FX };
     this.fxT = { ...FX };
-    this.opt = { colors: null, film: [180, 400], stars: null, gateC: '#ffc27a', raysOn: 'rear' };
+    this.opt = { colors: null, film: [180, 400], stars: null, starMix: null, gateC: '#ffc27a', raysOn: 'rear' };
     // camera: angle around the car, distance, height, target, lens, place in the picture
     this.c = Object.fromEntries(['a', 'r', 'y', 'x', 'z', 'lx', 'ly', 'lz', 'fov', 'ox', 'oy', 'roll'].map((k) => [k, new Spring(0)]));
     this.pace = { cam: 3.1, light: 3, fx: 5 };
@@ -315,8 +315,9 @@ export class World {
     }
     if (c.paintU && ch('beads', r3(f.beads))) c.paintU.uBeads.value = f.beads;
     if (ch('carbon', r3(f.carbon))) c.setCarbon(f.carbon);
-    if (ch('stars', r3(f.stars))) c.setStars(f.stars);
+    if (ch('stars', r3(f.stars))) c.setStars(f.stars, 0.84);
     if (this.opt.stars && ch('starCfg', JSON.stringify(this.opt.stars))) c.setStarlight(this.opt.stars);
+    if (ch('starMix', String(this.opt.starMix || ''))) c.setSkyColors(this.opt.starMix);
     if (ch('drop', r3(f.drop))) c.setWindowDrop('R', f.drop);
     if (ch('clear', r3(f.clear))) c.setHeadlightClear(f.clear);
     if (ch('head', r3(f.head))) c.setHeadlights(f.head);

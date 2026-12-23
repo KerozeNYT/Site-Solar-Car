@@ -6,6 +6,7 @@ Sur la branche de travail seulement, en attente de l'accord de l'atelier.
 
 - **Film d'accueil V6** : un seul plan dans l'atelier de Vouvray reconstruit en 3D, plafond d'hexagones, vraie 4K, image dédiée aux téléphones. Même durée, mêmes textes. L'atelier s'allume à la première ouverture.
 - **L'atelier en direct derrière toutes les pages** : la caméra voyage avec le défilement, les pages s'enchaînent sans coupure, la voiture réagit aux choix (teinte, covering, feux, phares, pare-brise irisé, detailing, ciel étoilé vu de l'intérieur).
+- **Ciel étoilé** : pointes nettes et halo comme sur les vraies poses, dans le film et en direct ; le nombre d'étoiles demandé au simulateur est le nombre affiché ; constellations posées dans la partie du plafond que l'on voit ; étoiles blanches, violettes et rouges sur la page de l'Audi S1.
 - **« Éclairage » et « Explorer l'atelier »** : les quatre circuits de lumière, la visite libre, la montée à bord.
 - **Réalisations** : les vraies photos en tirages posés sur le sol de l'atelier.
 - **Téléphone** : la voiture en haut, les mots en bas, dès le premier écran.
