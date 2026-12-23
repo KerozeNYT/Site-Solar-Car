@@ -1118,7 +1118,7 @@ function richSections(ctx, s) {
           )
           .join('')}</ul>${note}</div>`;
       else if (x.type === 'compare')
-        inner = `<div class="container"><div class="section-head">${head}</div><div class="compare"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
+        inner = `<div class="container"><div class="section-head">${head}</div><div class="compare" tabindex="0" role="group" aria-label="Tableau${x.caption ? '' : ' comparatif'}${x.caption ? ` : ${esc(String(x.caption).replace(/[*_]/g, ''))}` : ''}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${h ? inline(h) : '<span class="visually-hidden">Critère</span>'}</th>`).join('')}</tr></thead><tbody>${x.rows
           .map((r) => `<tr><th scope="row">${inline(r[0])}</th>${r.slice(1).map((v) => `<td>${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}</div>`;
       else if (x.type === 'steps')
@@ -1193,7 +1193,7 @@ function chapterSections(ctx, s, plan) {
         // a table whose rows are shades (« 15 % ») reads as one card per shade on a phone
         const shades = x.rows.every((r) => /^\d+ %$/.test(String(r[0])));
         const swatch = (v) => `<span class="chap-swatch" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>`;
-        const table = `<div class="compare${shades ? ' compare--cards' : ''}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
+        const table = `<div class="compare${shades ? ' compare--cards' : ''}" tabindex="0" role="group" aria-label="Tableau${x.caption ? '' : ' comparatif'}${x.caption ? ` : ${esc(String(x.caption).replace(/[*_]/g, ''))}` : ''}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${h ? inline(h) : '<span class="visually-hidden">Critère</span>'}</th>`).join('')}</tr></thead><tbody>${x.rows
           .map((r) => `<tr><th scope="row">${shades ? swatch(r[0]) : ''}${inline(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>`;
         const towns = x.id === 'grille-tarifs' ? townLinks(ctx) : '';

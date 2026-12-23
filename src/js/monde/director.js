@@ -140,6 +140,7 @@ export class Director {
 
   /** the part in the middle of the screen */
   pick(force) {
+    if (this.gone) return;
     const mid = scrollY + innerHeight * 0.5;
     let best = null;
     let d = Infinity;
@@ -211,7 +212,7 @@ export class Director {
   }
   apply(first) {
     const st = this.scene();
-    if (!st || !this.world) return;
+    if (!st || !this.world || this.gone) return;
     const w = this.world;
     const { scene } = st;
     const k = st.k ?? 0;
@@ -480,6 +481,18 @@ export class Director {
     this.running = false;
     this.off = true;
   }
+  /** the device cannot follow, even with the least of everything: the still pictures again, as without
+   *  3D, for the rest of the visit (index.js) */
+  resign() {
+    if (this.visiting) this.visit(false);
+    this.stop();
+    this.gone = true;
+    this.ready = false;
+    html.classList.remove('monde-live', 'has-hud');
+    html.classList.add('monde-off');
+    this.onResign?.();
+    setTimeout(() => this.world.eng.renderer.forceContextLoss(), 1200); // once the canvas has faded
+  }
   loop(now) {
     if (!this.running) return;
     if (this.covered()) {
@@ -493,7 +506,7 @@ export class Director {
     if (w.step(dt)) {
       w.rested = 0;
       w.draw(false);
-      E.adapt(dt);
+      if (E.adapt(dt)) return this.resign();
     } else {
       w.rested += dt;
       // everything has settled: the same view, drawn again finer and finer, then nothing

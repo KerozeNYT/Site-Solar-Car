@@ -67,6 +67,7 @@ export class Engine {
   constructor(canvas, tierName, over = {}) {
     this.tierName = tierName;
     this.tier = { ...TIERS[tierName], ...over };
+    this.fixed = Object.keys(over).length > 0; // chosen by hand (tests): nothing adapts
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!over.keep }));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;
@@ -86,6 +87,7 @@ export class Engine {
     this.post = { bloom: 0.35, exposure: 1.4, vignette: 0.3, ca: 0, sat: 1.04, fade: 0, warp: 0 };
     this.samples = 0; // how many pictures the resting average holds
     this.frames = [];
+    this.spent = this.stalls = this.crawls = 0; // adapt()
     this.buildTargets();
     this.buildPost();
   }
@@ -339,20 +341,39 @@ export class Engine {
     r.autoClear = ac;
   }
 
-  /** the pictures come too slowly: less resolution first, then the floor's mirror */
+  /** the pictures come too slowly: less resolution first, then the floor's mirror. True when nothing
+   *  helps: the still pictures do better */
   adapt(dt) {
-    if (this.fixed || document.hidden) return;
-    // a stall (a shader compiled, a tab switched) says nothing about the steady pace
-    if (dt > 0.25) return;
+    if (this.fixed || document.hidden) return false;
+    // a stall (a shader compiled, a tab switched) says nothing about the steady pace; five in a row do
+    if (dt > 0.25) {
+      this.stalls = dt < 3 ? this.stalls + 1 : 0;
+      if (this.stalls < 5) return false;
+      this.stalls = this.spent = 0;
+      this.frames = [];
+      return this.crawl();
+    }
+    this.stalls = 0;
     this.frames.push(dt);
-    if (this.frames.length < 40) return;
-    const mid = this.frames.sort((a, b) => a - b)[20];
+    this.spent += dt;
+    const n = this.frames.length;
+    if (n < 40 && (n < 12 || this.spent < 1.6)) return false;
+    const mid = this.frames.sort((a, b) => a - b)[n >> 1];
     this.frames = [];
-    if (mid > 1 / 40) {
+    this.spent = 0;
+    if (mid > 1 / 12) return this.crawl();
+    this.crawls = 0;
+    if (mid > (this.held ? 1 / 27 : 1 / 40)) {
       this.quick = 0;
+      this.full ??= this.scale;
       this.top = Math.min(this.top || 1, this.scale - 0.02);
       if (this.scale > 0.52) this.scale = Math.max(0.5, this.scale * (mid > 1 / 24 ? 0.75 : 0.87));
-      else if (this.mirror && !this.noMirror) this.noMirror = true;
+      else if (!this.held && mid < 1 / 27) {
+        // thirty pictures a second whatever the resolution: a phone or a laptop that saves its battery
+        // holds the pace there. The resolution is given back
+        this.held = true;
+        this.scale = this.top = this.full;
+      } else if (this.mirror && !this.noMirror) this.noMirror = true;
     } else if (mid < 1 / 55 && this.scale < (this.top || 1)) {
       // steadily quick: a little sharper again
       if ((this.quick = (this.quick || 0) + 1) > 2) {
@@ -360,6 +381,21 @@ export class Engine {
         this.scale = Math.min(this.top || 1, this.scale * 1.08);
       }
     }
+    return false;
+  }
+  /** a long moment under twelve pictures a second: less, then the least of everything, then true */
+  crawl() {
+    this.quick = 0;
+    this.crawls++;
+    if (this.crawls < 2) {
+      this.scale = Math.max(0.5, this.scale * 0.75);
+      return false;
+    }
+    if (this.least) return true;
+    this.crawls = 0;
+    this.least = this.noMirror = true;
+    this.scale = this.top = 0.5;
+    return false;
   }
   dispose() {
     for (const t of [this.main, this.still, this.mirror, this.sum, ...this.levels]) t?.dispose();

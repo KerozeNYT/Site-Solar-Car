@@ -21,7 +21,7 @@ const ICON = {
 
 export function startHud(d) {
   const html = document.documentElement;
-  const el = h(`<div class="hud" data-hud>
+  const el = h(`<div class="hud" data-hud role="region" aria-label="L’atelier en 3D">
     <nav class="hud__rail" aria-label="Parties de la page"></nav>
     <div class="hud__dock">
       <button type="button" class="hud__btn" data-lights aria-expanded="false" aria-controls="hud-lights">${ICON.light}<span>Éclairage</span></button>

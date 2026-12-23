@@ -332,6 +332,10 @@ html[data-side='right'] .monde__shade::after {
   --in: inherit;
   --out: inherit;
 }
+/* far from the screen, a sheet lies at its real place and size (links to a part, tools that read the page) */
+.monde-js .monde-on [data-scene]:not([data-hero]):not(.is-near) > .container {
+  transform: none;
+}
 .monde-on [data-scene][data-side='right']:not([data-hero]) > .container {
   --s: -1;
   margin-left: auto;
@@ -419,15 +423,17 @@ html[data-side='right'] .monde__shade::after {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 7px;
 }
-/* the small card of the Premium offer: over the car, never over the text */
-.monde-on .premium-toast {
-  left: auto;
-  right: calc(var(--side) + 6px);
-  bottom: 74px;
-}
-html[data-at='right'] .monde-on .premium-toast {
-  left: 18px;
-  right: auto;
+/* the small card of the Premium offer: over the car, never over the text (a slim line on phones) */
+@media (min-width: 761px) {
+  .monde-on .premium-toast {
+    left: auto;
+    right: calc(var(--side) + 6px);
+    bottom: 74px;
+  }
+  html[data-at='right'] .monde-on .premium-toast {
+    left: 18px;
+    right: auto;
+  }
 }
 .monde-on .section-head {
   max-width: none;
@@ -1327,7 +1333,6 @@ html[data-at='center'] .hud__dock .hud__btn span {
   right: 12px;
   top: 50%;
   display: grid;
-  gap: 1px;
   transform: translateY(-50%);
 }
 .hud .hud__chev {
@@ -1335,7 +1340,7 @@ html[data-at='center'] .hud__dock .hud__btn span {
   display: grid;
   place-items: center;
   width: 28px;
-  height: 21px;
+  height: 24px;
   padding: 0;
   border: 0;
   color: rgba(255, 255, 255, 0.24);
@@ -1612,6 +1617,10 @@ main.is-arriving .service-hero__copy > :nth-child(n + 5) {
   .monde-js .monde-on [data-scene]:not([data-hero]) > .container {
     transform: perspective(900px) translate3d(0, calc((1 - var(--in)) * 40px), calc((1 - var(--in)) * -120px)) rotateX(calc((1 - var(--in)) * -8deg));
     opacity: calc(0.25 + var(--in) * 0.75);
+  }
+  .monde-js .monde-on [data-scene]:not([data-hero]):not(.is-near) > .container {
+    transform: none;
+    opacity: 1;
   }
   .monde-on [data-scene]:not([data-hero]):not([data-wide]) > .container::before,
   .monde-on [data-scene][data-side='right']:not([data-hero]):not([data-wide]) > .container::before {
@@ -2190,6 +2199,36 @@ main.is-arriving .service-hero__copy > :nth-child(n + 5) {
 .monde-on .brands__band {
   margin-top: 18px;
 }
+/* it fades at the two edges of the screen (not over a share of its whole length: a phone saw only the fade) */
+@media (prefers-reduced-motion: no-preference) {
+  .monde-on .brands__band {
+    --edge: clamp(26px, 7vw, 120px);
+    margin-left: calc(-1 * var(--side));
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--edge), #000 calc(100vw - var(--edge)), transparent 100vw);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--edge), #000 calc(100vw - var(--edge)), transparent 100vw);
+  }
+}
 .monde-on .brands__item {
   background: linear-gradient(180deg, rgba(20, 17, 33, 0.78), rgba(9, 8, 16, 0.84));
+}
+/* phones: the page ends with its foot, not with a strip of floor under it (the room the quick actions
+   need goes inside the foot) */
+@media (max-width: 760px) {
+  .monde-on {
+    padding-bottom: 0;
+  }
+  .monde-on .site-footer {
+    padding-bottom: 86px;
+  }
+}
+/* boxes to tick, a comfortable size under the thumb */
+.monde-on .choice {
+  align-items: center;
+  min-height: 28px;
+}
+.monde-on .choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
 }

@@ -25,6 +25,15 @@ et le référencement sont ceux du site : la 3D s'ajoute au HTML fini, elle ne l
 Moins d'animations, économie de données, pas de WebGL, carte graphique absente : la classe `monde-off`
 laisse les images fixes de l'atelier, les pages se lisent pareil. Sans JavaScript aussi.
 
+« Carte graphique absente » comprend une carte coupée dans le navigateur et les machines de mesure de
+Google : la 3D y serait dessinée par le processeur, à plusieurs secondes l'image (`webgl2.byProcessor`
+dans `main.js`). `?q=high` dans l'adresse force la 3D, pour essayer.
+
+Un appareil qui n'arrive pas à suivre même au plus léger (moins de 12 images par seconde, longtemps)
+revient de lui-même aux images fixes, pour le reste de la visite (`adapt()` dans `engine.js`, `resign()`
+dans `director.js`). Une cadence bloquée à 30 images par seconde (économie de batterie) n'est pas une
+lenteur : la définition est rendue.
+
 ## Les fichiers
 
 | Fichier | Rôle |

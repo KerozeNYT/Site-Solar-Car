@@ -11,7 +11,9 @@ Sur la branche de travail seulement, en attente de l'accord de l'atelier.
 - **« Éclairage » et « Explorer l'atelier »** : les quatre circuits de lumière, la visite libre, la montée à bord.
 - **Réalisations** : les vraies photos en tirages posés sur le sol de l'atelier.
 - **Téléphone** : la voiture en haut, les mots en bas, dès le premier écran.
-- **Sans 3D** (moins d'animations, économie de données, vieil appareil) : images fixes, même contenu.
+- **Sans 3D** (moins d'animations, économie de données, vieil appareil, carte graphique coupée, appareil trop lent) : images fixes, même contenu.
+- **Marques partenaires** : sur téléphone, le bandeau de logos n'est plus délavé (le fondu des bords prenait tout l'écran).
+- **Accessibilité** : étapes du detailing nommées avec leur numéro, tableaux accessibles au clavier, cases à cocher plus grandes.
 - Typographie : espaces insécables avant « : ; ! ? € % », mots à trait d'union jamais coupés dans les titres.
 - Technique : docs/MONDE-3D.md, docs/FILM-V6.md, `assets-src/atelier3d/`. Films V5 retirés de `public/video/`.
 

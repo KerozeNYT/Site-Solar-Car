@@ -81,7 +81,7 @@ const make = {
   wash(d) {
     const el = h(`<div class="console glass" data-console="wash">
       <p class="console__k">Un detailing, étape par étape</p>
-      <div class="steps-rail" role="group" aria-label="Étapes">${WASH.map(([t], i) => `<button type="button" data-v="${i}" aria-pressed="${i === 6}" aria-label="${t}"><span>${i}</span></button>`).join('')}</div>
+      <div class="steps-rail" role="group" aria-label="Étapes">${WASH.map(([t], i) => `<button type="button" data-v="${i}" aria-pressed="${i === 6}" aria-label="${i} : ${t}"><span>${i}</span></button>`).join('')}</div>
       <p class="console__stage"><b data-t>${WASH[6][0]}</b><span data-d>${WASH[6][1]}</span></p>
       <button type="button" class="console__play" data-play><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>Lancer le detailing</button>
     </div>`);

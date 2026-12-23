@@ -96,7 +96,12 @@ function webgl2() {
   try {
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-    if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (gl) {
+      let name = String(gl.getParameter(gl.RENDERER));
+      if (/^WebKit/.test(name)) name = String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+      webgl2.byProcessor = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
     gl2 = !!gl;
   } catch {
     gl2 = false;
@@ -1273,7 +1278,9 @@ if (monde) {
       m.startMonde({
         root: monde,
         live: html.classList.contains('tour-live'),
-        webgl: webgl2,
+        // the whole workshop needs a graphics card: without one (or one switched off), a picture takes
+        // seconds, the still ones do better (?q=high forces it, to try)
+        webgl: () => webgl2() && (!webgl2.byProcessor || /[?&]q=\w/.test(location.search) || !!window.__monde),
         onPage() {
           initPage();
           sendHit({ t: 'page', e: 0 });

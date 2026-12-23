@@ -9,6 +9,16 @@ import { startRouter } from './router.js';
 import { startShowroom } from './showroom.js';
 import { PAGES, pageOf } from './scenes.js';
 
+/** a device that could not follow is not asked again during the visit */
+const gaveUp = (now) => {
+  try {
+    if (now) sessionStorage.setItem('monde', 'off');
+    return sessionStorage.getItem('monde') === 'off' && !/[?&]q=\w/.test(location.search);
+  } catch {
+    return false;
+  }
+};
+
 export function startMonde({ root, live, webgl, onPage }) {
   const html = document.documentElement;
   const extra = window.__apercu || {}; // the private previews live at other addresses
@@ -28,7 +38,7 @@ export function startMonde({ root, live, webgl, onPage }) {
 
   const start = () =>
     (starting ||= (async () => {
-      if (!live || !webgl()) return void html.classList.add('monde-off');
+      if (!live || gaveUp() || !webgl()) return void html.classList.add('monde-off');
       html.classList.add('monde-loading');
       kit = await import('./stage.js');
       const x = new kit.Director(root);
@@ -36,6 +46,12 @@ export function startMonde({ root, live, webgl, onPage }) {
       kit.setConsoles(x);
       const from = path;
       d = x;
+      x.onResign = () => {
+        d = null;
+        gaveUp(true);
+        document.querySelector('.hud')?.remove();
+        document.querySelectorAll('.console').forEach((c) => c.remove());
+      };
       await x.start();
       if (path !== from) x.setPage(path);
       html.classList.remove('monde-loading');
