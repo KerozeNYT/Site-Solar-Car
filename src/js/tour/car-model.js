@@ -155,6 +155,7 @@ export async function loadCarModel(cfg, { quality = 'high', onProgress } = {}) {
     uWet: { value: 0 },
     uSweep: { value: 0 },
     uSwirl: { value: 1 },
+    uGlint: { value: 0.9 },
     uDullCoat: { value: 0.2 },
     uWrap: { value: 0 },
     uWrapX: { value: -10 },

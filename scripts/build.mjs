@@ -9,6 +9,7 @@ import { business } from '../content/site.js';
 import { addBeacon, applyCsp, htaccessBlock, writeHeadersFile, writeSecurityTxt } from './security.mjs';
 import { writeFicheGoogle } from './fiche-google.mjs';
 import { splitLarge } from './media-parts.mjs';
+import { dressAll } from './lib/monde.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const out = path.join(root, 'dist');
@@ -17,7 +18,7 @@ const dev = process.argv.includes('--dev');
 export async function bundle({ outdir = out, minify = true, hash = true, watch = false } = {}) {
   const opts = {
     // the client app (www.solarcar37.fr/appli/) has its own script and style sheet
-    entryPoints: { main: 'src/js/main.js', styles: 'src/styles/main.css', appli: 'src/js/appli/main.js', 'appli-styles': 'src/styles/appli.css' },
+    entryPoints: { main: 'src/js/main.js', styles: 'src/styles/index.css', appli: 'src/js/appli/main.js', 'appli-styles': 'src/styles/appli.css' },
     absWorkingDir: root,
     bundle: true,
     splitting: true,
@@ -52,7 +53,7 @@ export function assetsFrom(meta, outdir = out) {
   for (const [file, info] of Object.entries(meta.outputs)) {
     if (file.includes('/archivo-latin-wdth-normal-') && file.endsWith('.woff2')) titleFont = rel(file);
     if (info.entryPoint === 'src/js/main.js') js = rel(file);
-    if (file.endsWith('.css') && info.entryPoint === 'src/styles/main.css') css = rel(file);
+    if (file.endsWith('.css') && info.entryPoint === 'src/styles/index.css') css = rel(file);
     if (info.entryPoint === 'src/js/appli/main.js') appliJs = rel(file);
     if (file.endsWith('.css') && info.entryPoint === 'src/styles/appli.css') appliCss = rel(file);
     const i = FIRST.findIndex((f) => file.includes(`/${f}-`) && file.endsWith('.woff2'));
@@ -124,6 +125,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('fiche-google', await writeFicheGoogle(out), 'photos');
   const assets = assetsFrom(res.metafile);
   const pages = await renderSite(out, assets);
+  // the 3D workshop behind the pages (docs/MONDE-3D.md)
+  console.log('monde', dressAll(out), 'pages');
   // sub-folder hosting (GitHub Pages preview): SITE_BASE=/Site-Solar-Car/ ; PREVIEW=1 = noindex
   const base = process.env.SITE_BASE || '/';
   if (base !== '/') console.log('base', base, rebase(out, base).files, 'files');

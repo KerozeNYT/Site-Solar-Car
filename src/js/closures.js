@@ -55,6 +55,7 @@ export function startClosures(now = Date.now()) {
     if (!closure) return;
     const text = closureText(closure, today);
     for (const el of document.querySelectorAll('[data-hours]')) {
+      if (el.querySelector('.hours-closure')) continue; // already said (the foot of the page stays)
       const note = document.createElement('strong');
       note.className = 'hours-closure';
       note.textContent = text;

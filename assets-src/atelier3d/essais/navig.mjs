@@ -1,0 +1,23 @@
+// node navig.mjs <dist> <outdir> <w> <h> <scale> : visite réelle, d'une page à l'autre, retour compris
+import { serve } from './srv.mjs'; import fs from 'node:fs'; import { createRequire } from 'node:module';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const [dist,out,W=1280,H=720,sc=.35]=process.argv.slice(2);fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+const s=await serve(dist);const base=`http://127.0.0.1:${s.address().port}`;
+const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const touch=+W<700;const c=await b.newContext({viewport:{width:+W,height:+H},hasTouch:touch,isMobile:touch});const p=await c.newPage();
+p.on('pageerror',e=>console.log('PAGE',(e.stack||e).toString().slice(0,600)));p.on('console',m=>/error|warn/.test(m.type())&&!/Maps|CORS|Failed to load|KHR_/.test(m.text())&&console.log('>',m.text().slice(0,300)));
+await p.addInitScript((sc)=>{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){return g.call(this,t,o?{...o,failIfMajorPerformanceCaveat:false}:o)};window.__monde={dpr:sc,msaa:0};window.__n=0;addEventListener('beforeunload',()=>console.warn('PAGE RECHARGEE'))},+sc);
+let i=0;const shot=async(l)=>{await p.screenshot({path:`${out}/${String(i++).padStart(2,'0')}.jpg`,type:'jpeg',quality:80});console.log(i-1,l,await p.evaluate(()=>JSON.stringify({u:location.pathname+location.search,t:document.title.slice(0,40),y:Math.round(scrollY),scene:document.documentElement.dataset.scene,car:window.sc37Monde?.world.cars.current?.id,tint:window.sc37Monde?.S.tint,run:window.sc37Monde?.running,cls:document.documentElement.className.replace(/js tour-live|monde-js|has-hud/g,'').trim()})))};
+await p.goto(base+'/vitres-teintees/?apercu-theme=x&q=high',{waitUntil:'load'});
+await p.waitForFunction(()=>window.sc37Monde?.ready,null,{timeout:120000});await p.waitForTimeout(300);await shot('arrivée');
+await p.waitForTimeout(2500);await shot('après 2,5 s');
+const nav=async(href,l,ts)=>{await p.evaluate((h)=>{const a=[...document.querySelectorAll(`a[href="${h}"]`)][0];a.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'}));a.click()},href);let t0=0;for(const t of ts){await p.waitForTimeout(t-t0);t0=t;await shot(`${l} +${t}`)}};
+await nav('/covering-dechromage/','covering',[250,900,2500,5000]);
+await nav('/ciel-etoile/','ciel',[900,3500]);
+await p.evaluate(()=>scrollTo(0,2200));await p.waitForTimeout(1500);await shot('ciel, plus bas');
+await p.goBack();await p.waitForTimeout(3500);await shot('retour covering');
+await p.goBack();await p.waitForTimeout(3500);await shot('retour vitres');
+await p.goForward();await p.waitForTimeout(3000);await shot('avance covering');
+await nav('/','accueil',[1200,4000]);
+await p.evaluate(()=>document.querySelector('.hud [data-visit]')&&0);
+await b.close();s.close();

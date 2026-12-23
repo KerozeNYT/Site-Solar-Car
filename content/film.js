@@ -15,14 +15,13 @@ export const film = {
   duration: 46.125,
   start: 0,
   // the home page's share card (public/img/film/og.jpg, 1200×630): a second of the film, or a
-  // picture file. For now the retouched last picture: the wide shot 8 shows a wrong « GT3 CAR »
-  // lettering (docs/FILM-V5.md); back to a second (45) once shot 8 is generated again
-  share: 'assets-src/film/final-corrige.jpg',
+  // picture file
+  share: 45.6,
   // pictures per second of the film (the generated shots are 24)
   fps: 24,
   // a key frame every `gop` pictures: stepping back costs at most that many decoded pictures
   // (src/js/film-frames.js), and the <video> fallback seeks faster
-  gop: 8,
+  gop: 12,
   // scroll pace, in screen heights: the first `hold` keeps the opening still, then the film
   // follows the scroll at one steady rate (`rate` screens per second of film: 0.16 → about
   // 7.5 screens for the whole film). `glide` (s): with a mouse, the picture follows the wheel
@@ -39,16 +38,16 @@ export const film = {
   // scripts/film-assets.mjs (lower = sharper and heavier). File names carry the film version:
   // a new film never comes from a visitor's cache of the previous one.
   sources: {
-    preview: '/video/accueil-v5-540p.mp4',
+    preview: '/video/accueil-v6-540p.mp4',
     wide: [
-      { src: '/video/accueil-v5-1080p.mp4', w: 1920, crf: 25 },
-      { src: '/video/accueil-v5-1440p.mp4', w: 2560, crf: 27 },
-      { src: '/video/accueil-v5-2160p.mp4', w: 3840, crf: 29 },
+      { src: '/video/accueil-v6-1080p.mp4', w: 1920, crf: 23 },
+      { src: '/video/accueil-v6-1440p.mp4', w: 2560, crf: 25 },
+      { src: '/video/accueil-v6-2160p.mp4', w: 3840, crf: 27 },
     ],
-    previewTall: '/video/accueil-v5-mobile-540.mp4',
+    previewTall: '/video/accueil-v6-mobile-540.mp4',
     tall: [
-      { src: '/video/accueil-v5-mobile-720.mp4', w: 720, h: 1280, crf: 26 },
-      { src: '/video/accueil-v5-mobile-1080.mp4', w: 1080, h: 1920, crf: 26 },
+      { src: '/video/accueil-v6-mobile-720.mp4', w: 720, h: 1280, crf: 25 },
+      { src: '/video/accueil-v6-mobile-1080.mp4', w: 1080, h: 1920, crf: 26 },
     ],
   },
   // chapters in the order they appear. from / to: when the copy is on screen (s); still: the
@@ -58,10 +57,11 @@ export const film = {
   // words switched halfway between two keys).
   chapters: [
     // the wash: the dusty car under the ceiling spray bar, a curtain of water, the paint shines
-    { id: 'hero', from: 0, to: 5, still: 0, alt: 'Porsche 911 GT3 RS blanche poussiéreuse de trois quarts arrière sous la rampe de lavage du garage de SOLAR CAR 37, dalles noires encadrées de jaune, néons au plafond' },
-    { id: 'detailing', tab: 'Detailing', from: 7.3, to: 12, still: 8.6, alt: 'Flanc de la Porsche blanche marqué SOLAR CAR : une ligne de lumière dorée sépare la peinture polie, brillante, de la partie encore terne' },
+    { id: 'hero', from: 0, to: 5, still: 0, alt: 'Porsche 911 GT3 RS blanche dans l’atelier de SOLAR CAR 37, sous le plafond d’hexagones lumineux bordé d’une ligne violette' },
+    { id: 'detailing', tab: 'Detailing', from: 7.3, to: 12, still: 9.7, alt: 'Flanc de la Porsche blanche marqué SOLAR CAR : une ligne de lumière dorée sépare la peinture polie, brillante, de la partie encore terne' },
     {
       id: 'headlights',
+      side: 'left',
       tab: 'Phares',
       from: 12.8,
       to: 17.2,
@@ -78,7 +78,7 @@ export const film = {
       alt: 'Capot de la Porsche 911 GT3 RS blanche recouvert d’un film effet carbone, phare allumé',
       readout: { label: 'Capot', keys: [[19.2, 'Peinture'], [20.6, 'Carbone']] },
     },
-    { id: 'tail', tab: 'Feux teintés', from: 23, to: 28.9, still: 28.6, alt: 'Arrière de la Porsche 911 GT3 RS blanche, aileron col de cygne, bandeau de feux fumé allumé' },
+    { id: 'tail', side: 'left', tab: 'Feux teintés', from: 23, to: 28.9, still: 28.6, alt: 'Arrière de la Porsche 911 GT3 RS blanche, aileron col de cygne, bandeau de feux fumé allumé' },
     {
       id: 'tint',
       tab: 'Vitres teintées',
@@ -88,9 +88,8 @@ export const film = {
       alt: 'Profil arrière de la Porsche 911 GT3 RS blanche marquée SOLAR CAR : la vitre de custode est devenue noire',
       readout: { label: 'Lumière transmise à l’arrière', unit: '%', keys: [[30.4, 70], [33.2, 5]] },
     },
-    { id: 'stars', tab: 'Ciel étoilé', from: 37.7, to: 41.6, still: 40, alt: 'Habitacle de la Porsche sous un ciel étoilé en fibre optique, sièges baquets au premier plan, étoiles filantes' },
-    // wideStill: the retouched last picture (true SOLAR CAR lettering) until shot 8 is redone
-    { id: 'final', from: 43, to: 46.125, still: 45, wideStill: 'assets-src/film/final-corrige.jpg', alt: 'Porsche 911 GT3 RS blanche de trois quarts avant dans le garage, phares allumés, capot carbone, marquage SOLAR CAR et plaque SOLAR CAR 37' },
+    { id: 'stars', tab: 'Ciel étoilé', from: 37.7, to: 41.6, still: 40, alt: 'Habitacle de la Porsche sous un ciel étoilé en fibre optique, sièges baquets au premier plan' },
+    { id: 'final', from: 43, to: 46.125, still: 45, alt: 'Porsche 911 GT3 RS blanche de trois quarts avant dans le garage, phares allumés, capot carbone, marquage SOLAR CAR et plaque SOLAR CAR 37' },
   ],
 };
 

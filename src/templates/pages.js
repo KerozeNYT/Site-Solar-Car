@@ -815,15 +815,39 @@ function faqBlock(faq, title = 'Questions fréquentes') {
 
 // ------------------------------------------------------------------------- home
 /** image of a film chapter (public/img/film/, extracted by scripts/film-assets.mjs) */
-const filmStill = (id, alt, { eager = false } = {}) =>
-  `<picture><source media="(max-aspect-ratio: 2/3)" srcset="/img/film/${id}-tall-720.webp 720w, /img/film/${id}-tall-1080.webp 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920"><img src="/img/film/${id}-960.webp" srcset="/img/film/${id}-960.webp 960w, /img/film/${id}-1600.webp 1600w, /img/film/${id}-2560.webp 2560w" sizes="max(100vw, 177.7vh)" width="1600" height="900" alt="${esc(alt)}" ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}></picture>`;
+const filmStill = (id, alt, { eager = false } = {}) => {
+  // the opening picture also in AVIF (half the weight): it is the first thing the page shows
+  const set = (widths, ext, shape = '') => widths.map((w) => `/img/film/${id}${shape}-${w}.${ext} ${w}w`).join(', ');
+  const tall = `media="(max-aspect-ratio: 2/3)"`;
+  const tallSizes = 'sizes="max(100vw, 56.25vh)" width="1080" height="1920"';
+  const wideSizes = 'sizes="max(100vw, 177.7vh)"';
+  const wide = eager ? [960, 1600, 2560, 3840] : [960, 1600, 2560];
+  return `<picture>${eager ? `<source ${tall} type="image/avif" srcset="${set([720, 1080], 'avif', '-tall')}" ${tallSizes}>` : ''}<source ${tall} srcset="${set([720, 1080], 'webp', '-tall')}" ${tallSizes}>${eager ? `<source type="image/avif" srcset="${set(wide, 'avif')}" ${wideSizes}>` : ''}<img src="/img/film/${id}-960.webp" srcset="${set(wide, 'webp')}" ${wideSizes} width="1600" height="900" alt="${esc(alt)}" ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}></picture>`;
+};
+
+/**
+ * The opening of the home page: the workshop asleep, only the car's headlights on; the violet
+ * frame comes on, then the hexagons, from the back to the front (the film's first picture, drawn
+ * circuit by circuit: public/img/film/hero-noir-*, hero-violet-*). Two pictures over the opening
+ * one, faded out by the style sheet. Once per visit, never when the visitor asked for less motion,
+ * is already further down the page, or has a slow connection; a scroll or a slow picture ends it.
+ */
+function opening() {
+  const layer = (name, cls) => {
+    const file = `/img/film/hero-${name}`;
+    const tall = 'media="(max-aspect-ratio: 2/3)"';
+    return `<picture class="eveil__${cls}"><source ${tall} type="image/avif" srcset="${file}-tall-720.avif"><source ${tall} srcset="${file}-tall-720.webp"><source type="image/avif" srcset="${file}-1600.avif"><img src="${file}-1600.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>`;
+  };
+  const run = `(function(d){var h=d.documentElement,c=h.classList,e=d.querySelector('[data-eveil]'),n=navigator.connection,on=0;try{if(!c.contains('tour-live')||location.hash||scrollY>4||sessionStorage.getItem('eveil')||(n&&n.downlink<4))return;sessionStorage.setItem('eveil','1')}catch(x){return}c.add('is-eveil');function end(){if(c.contains('is-eveil'))c.add('eveil-fin')}function go(){if(on++)return;c.add('eveil-on');setTimeout(function(){c.remove('is-eveil','eveil-on','eveil-fin')},2700)}Promise.all([].map.call(e.querySelectorAll('img'),function(i){i.loading='eager';return i.decode()})).then(go,function(){end();go()});setTimeout(function(){if(!on){end();go()}},1500);addEventListener('scroll',end,{once:true,passive:true})})(document)`;
+  return `<div class="eveil" data-eveil aria-hidden="true">${layer('violet', 'avant')}${layer('violet', 'fond')}${layer('noir', 'noir')}</div><script>${run}</script>`;
+}
 
 /**
  * The chapters laid over the home film (or the 3D tour demo): kicker (numbered in the order
  * shown), title (h1 for the first), text, links. `image(id, i)` gives the chapter's picture,
  * `jump(id)` the attribute of the in-page links to a chapter, `attrs(id)` extra attributes.
  */
-function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = null, tour = false, extra = () => '' }) {
+function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = null, tour = false, extra = () => '', side = () => null }) {
   const { home, services, business: b } = ctx;
   const ch = home.tour.chapters;
   let n = 0;
@@ -852,7 +876,7 @@ function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = nul
         : '';
       const hintText = c.hint ? hint || c.hint : '';
       const hintHtml = hintText ? `<p class="hero-hint" aria-hidden="true"><span class="hero-hint__mouse"></span>${esc(hintText)}</p>` : '';
-      return `<article class="chapter chapter--${c.side || 'left'}${i === 0 ? ' is-active' : ''}" data-chapter="${id}" id="chapitre-${id}"${attrs(id)}>
+      return `<article class="chapter chapter--${side(id) || c.side || 'left'}${i === 0 ? ' is-active' : ''}" data-chapter="${id}" id="chapitre-${id}"${attrs(id)}>
         <div class="chapter__still">${image(id, i)}</div>
         <div class="chapter__copy">
           <p class="kicker">${esc(kicker)}</p>
@@ -920,10 +944,11 @@ function filmSection(ctx) {
   const at = (id) => (byId[id] ? Math.max(film.start, byId[id].from + 0.45).toFixed(2) : null);
   const jump = (id) => (at(id) ? ` data-film-at="${at(id)}"` : '');
   const chapters = chapterArticles(ctx, order, {
-    image: (id, i) => filmStill(id, byId[id].alt || '', { eager: i === 0 }),
+    image: (id, i) => filmStill(id, byId[id].alt || '', { eager: i === 0 }) + (i === 0 ? opening() : ''),
     jump,
     attrs: (id) => ` data-from="${byId[id].from}" data-to="${byId[id].to}"${byId[id].scroll ? ` data-scroll="${byId[id].scroll}"` : ''}`,
     hint: home.film.hint,
+    side: (id) => byId[id].side, // the film's own framing (the 3D tour keeps the sides of content/site.js)
     // a figure that follows the picture (content/film.js `readout`: keys [second, value])
     extra: (id) => {
       const r = byId[id].readout;
@@ -935,7 +960,7 @@ function filmSection(ctx) {
     .filter((c) => c.tab)
     .map((c) => `<li><a href="#chapitre-${c.id}" data-film-at="${at(c.id)}" data-tab="${c.id}">${esc(c.tab)}</a></li>`)
     .join('');
-  return `<section class="tour film" id="visite" aria-label="${esc(home.film.label)}" style="--travel:${Math.round(filmTravel(film) * 100)}" data-film data-duration="${film.duration}" data-start="${film.start}" data-pace="${esc(JSON.stringify(film.pace))}" data-src-preview="${film.sources.preview}" data-wide-srcset="${film.sources.wide.map((v) => `${v.src} ${v.w}w`).join(', ')}" data-src-preview-tall="${film.sources.previewTall}" data-tall-srcset="${film.sources.tall.map((v) => `${v.src} ${v.w}w`).join(', ')}"${film.parts && Object.keys(film.parts).length ? ` data-parts="${esc(JSON.stringify(film.parts))}"` : ''}>
+  return `<section class="tour film" id="visite" aria-label="${esc(home.film.label)}" style="--travel:${Math.round(filmTravel(film) * 100)}" data-film data-at="hero" data-duration="${film.duration}" data-start="${film.start}" data-pace="${esc(JSON.stringify(film.pace))}" data-src-preview="${film.sources.preview}" data-wide-srcset="${film.sources.wide.map((v) => `${v.src} ${v.w}w`).join(', ')}" data-src-preview-tall="${film.sources.previewTall}" data-tall-srcset="${film.sources.tall.map((v) => `${v.src} ${v.w}w`).join(', ')}"${film.parts && Object.keys(film.parts).length ? ` data-parts="${esc(JSON.stringify(film.parts))}"` : ''}>
     <div class="tour__stage" data-stage>
       <video class="tour__video" muted playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1" data-video></video>
       <div class="tour__chapters">
@@ -1015,7 +1040,7 @@ export function homePage(ctx) {
 
   ${visitBlock(ctx, { title: `Votre atelier à ${b.address?.city || b.department}, près de Tours` })}
   ${toursLine(ctx)}
-  ${realisationsBlock(ctx)}
+  ${realisationsBlock(ctx, { limit: 9 })}
   ${partnersBlock(ctx)}
   ${reviewsBlock(ctx)}
   ${instagramBlock(ctx)}
@@ -1025,8 +1050,8 @@ export function homePage(ctx) {
 
   // the first image of the film, the one each screen shape will show (see filmStill)
   const poster =
-    `<link rel="preload" as="image" href="/img/film/hero-1600.webp" imagesrcset="/img/film/hero-960.webp 960w, /img/film/hero-1600.webp 1600w, /img/film/hero-2560.webp 2560w" imagesizes="max(100vw, 177.7vh)" media="(min-aspect-ratio: 2/3)" fetchpriority="high">` +
-    `<link rel="preload" as="image" href="/img/film/hero-tall-720.webp" imagesrcset="/img/film/hero-tall-720.webp 720w, /img/film/hero-tall-1080.webp 1080w" imagesizes="max(100vw, 56.25vh)" media="(max-aspect-ratio: 2/3)" fetchpriority="high">`;
+    `<link rel="preload" as="image" type="image/avif" href="/img/film/hero-1600.avif" imagesrcset="/img/film/hero-960.avif 960w, /img/film/hero-1600.avif 1600w, /img/film/hero-2560.avif 2560w, /img/film/hero-3840.avif 3840w" imagesizes="max(100vw, 177.7vh)" media="(min-aspect-ratio: 2/3)" fetchpriority="high">` +
+    `<link rel="preload" as="image" type="image/avif" href="/img/film/hero-tall-720.avif" imagesrcset="/img/film/hero-tall-720.avif 720w, /img/film/hero-tall-1080.avif 1080w" imagesizes="max(100vw, 56.25vh)" media="(max-aspect-ratio: 2/3)" fetchpriority="high">`;
   return page(
     ctx,
     {
@@ -2109,7 +2134,7 @@ function realisationCard(ctx, r, { story = true, eager = false } = {}) {
 }
 
 /** latest jobs (all, or one service); nothing at all while there is none */
-function realisationsBlock(ctx, { service = null, limit = 3, title = 'Nos dernières réalisations', exclude = null, first = null } = {}) {
+function realisationsBlock(ctx, { service = null, limit = 6, title = 'Nos dernières réalisations', exclude = null, first = null } = {}) {
   // `first`: a job shown before the others (a page illustrated by its photo)
   const all = (ctx.realisations || []).filter((r) => (!service || r.service === service) && r.id !== exclude);
   const list = [...all.filter((r) => r.id === first), ...all.filter((r) => r.id !== first)].slice(0, limit);

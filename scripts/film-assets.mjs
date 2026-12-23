@@ -101,12 +101,18 @@ for (const c of chapters) {
     const m = await sharp(tallStill).metadata();
     tall = { left: 0, top: 0, width: m.width, height: m.height };
   }
+  // the opening image, on screen as the page arrives: 4K screens get theirs
+  if (c === film.chapters[0]) await img().resize(3840).webp({ quality: 80, effort: 6 }).toFile(path.join(imgDir, `${c.id}-3840.webp`));
+  // the opening picture also in AVIF: the first thing the home page shows
+  const AVIF = { quality: 56, effort: 6, chromaSubsampling: '4:2:0' };
+  if (c === film.chapters[0]) for (const w of [960, 1600, 2560, 3840]) await img().resize(w).avif(AVIF).toFile(path.join(imgDir, `${c.id}-${w}.avif`));
   await img().resize(2560).webp({ quality: 80, effort: 6 }).toFile(path.join(imgDir, `${c.id}-2560.webp`));
   await img().resize(1600).webp({ quality: 80, effort: 6 }).toFile(path.join(imgDir, `${c.id}-1600.webp`));
   await img().resize(960).webp({ quality: 76, effort: 6 }).toFile(path.join(imgDir, `${c.id}-960.webp`));
   await img().resize(1600).jpeg({ quality: 82, mozjpeg: true }).toFile(path.join(imgDir, `${c.id}-1600.jpg`));
   await sharp(tallStill).extract(tall).resize(1080).webp({ quality: 80, effort: 6 }).toFile(path.join(imgDir, `${c.id}-tall-1080.webp`));
   await sharp(tallStill).extract(tall).resize(720).webp({ quality: 78, effort: 6 }).toFile(path.join(imgDir, `${c.id}-tall-720.webp`));
+  if (c === film.chapters[0]) for (const w of [720, 1080]) await sharp(tallStill).extract(tall).resize(w).avif(AVIF).toFile(path.join(imgDir, `${c.id}-tall-${w}.avif`));
 }
 // the home page's share card (social networks, messaging apps): 1200×630 from the wide film
 if (film.share != null && wanted('share')) {

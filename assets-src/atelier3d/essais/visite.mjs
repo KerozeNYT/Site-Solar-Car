@@ -1,0 +1,11 @@
+import { serve } from './srv.mjs'; import { createRequire } from 'node:module';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const [W=390,H=844,out='out/visite']=process.argv.slice(2);
+const s=await serve('../site-v6/dist');const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const c=await b.newContext({viewport:{width:+W,height:+H},hasTouch:+W<700,isMobile:+W<700});const p=await c.newPage();p.on('pageerror',e=>console.log('PAGE',e.message));
+await p.addInitScript(()=>{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){return g.call(this,t,o?{...o,failIfMajorPerformanceCaveat:false}:o)};window.__monde={dpr:.6,msaa:0}});
+await p.goto(`http://127.0.0.1:${s.address().port}/ciel-etoile/?apercu-theme=x&q=high`);await p.waitForFunction(()=>window.sc37Monde?.ready,null,{timeout:120000});await p.waitForTimeout(3000);
+const go=async(sel)=>+W<700?p.tap(sel):p.click(sel);
+await p.screenshot({path:out+'-0.jpg',type:'jpeg'});await go('[data-lights]');await p.waitForTimeout(900);await p.screenshot({path:out+'-1.jpg',type:'jpeg'});await go('[data-lights]');
+await go('[data-visit]');await p.waitForTimeout(3500);await p.screenshot({path:out+'-2.jpg',type:'jpeg'});await go('[data-seat]');await p.waitForTimeout(3500);await p.screenshot({path:out+'-3.jpg',type:'jpeg'});
+await b.close();s.close();

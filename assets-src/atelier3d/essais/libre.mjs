@@ -1,0 +1,25 @@
+// node libre.mjs <dist> <sortie> <w> <h> <échelle> : visite libre, lumières, clavier, sans animation
+import { serve } from './srv.mjs'; import fs from 'node:fs'; import { createRequire } from 'node:module';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const [dist,out,W=1280,H=720,sc=.4]=process.argv.slice(2);fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+const s=await serve(dist);const base=`http://127.0.0.1:${s.address().port}`;
+const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const touch=+W<700;const c=await b.newContext({viewport:{width:+W,height:+H},hasTouch:touch,isMobile:touch});const p=await c.newPage();p.setDefaultTimeout(60000);
+p.on('pageerror',e=>console.log('PAGE',(e.stack||e).toString().slice(0,600)));
+await p.addInitScript((sc)=>{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){return g.call(this,t,o?{...o,failIfMajorPerformanceCaveat:false}:o)};window.__monde={dpr:sc,msaa:0}},+sc);
+let i=0;const shot=async(l)=>{await p.screenshot({path:`${out}/${String(i++).padStart(2,'0')}.jpg`,type:'jpeg',quality:82});console.log(i-1,l,await p.evaluate(()=>JSON.stringify({scene:document.documentElement.dataset.scene,vis:sc37Monde.visiting,in:sc37Monde.v?.inside,car:sc37Monde.world.cars.current?.id,foc:document.activeElement?.className?.toString().slice(0,40),y:Math.round(scrollY)})))};
+await p.goto(base+'/ceramique-automobile/?apercu-theme=x&q=high',{waitUntil:'load'}).catch(()=>{});
+if(!(await p.evaluate(()=>!!document.querySelector('[data-monde]'))))await p.goto(base+'/renovation-phares/?apercu-theme=x&q=high',{waitUntil:'load'});
+await p.waitForFunction(()=>window.sc37Monde?.ready,null,{timeout:120000});await p.waitForTimeout(4500);await shot('arrivée');
+await p.click('[data-lights]');await p.waitForTimeout(700);await shot('panneau lumières');
+await p.click('.hud__lights .switch[data-k=hex]');await p.waitForTimeout(2500);await shot('hexagones coupés');
+await p.click('.hud__lights .switch[data-k=ins]').catch(()=>console.log('pas de circuit ins'));await p.waitForTimeout(2500);await shot('inspection');
+await p.click('.hud__lights [data-auto]');await p.waitForTimeout(2000);
+await p.click('[data-visit]');await p.waitForTimeout(2500);await shot('visite');
+const x=+W/2,y=+H/2;await p.mouse.move(x,y);await p.mouse.down();for(let k=0;k<12;k++){await p.mouse.move(x+k*22,y-k*4);await p.waitForTimeout(40)}await p.mouse.up();await p.waitForTimeout(2500);await shot('tourné');
+await p.mouse.wheel(0,-600);await p.waitForTimeout(2200);await shot('approché');
+await p.click('[data-seat]').catch(e=>console.log('siège',e.message.slice(0,100)));await p.waitForTimeout(3500);await shot('à bord');
+await p.mouse.move(x,y);await p.mouse.down();for(let k=0;k<12;k++){await p.mouse.move(x-k*24,y+k*8);await p.waitForTimeout(40)}await p.mouse.up();await p.waitForTimeout(2500);await shot('regard tourné');
+await p.keyboard.press('Escape');await p.waitForTimeout(3500);await shot('sortie (Échap)');
+for(let k=0;k<4;k++)await p.keyboard.press('Tab');await shot('4 tabulations');
+await b.close();s.close();

@@ -1319,12 +1319,43 @@ p {
 .film.is-ready .tour__video--hd.is-on {
   opacity: 1;
 }
+.tour-live .film .tour__video--hd {
+  transition-duration: 0.3s;
+}
 /* until the video is there, each chapter shows its own image */
 .tour-live .film:not(.is-ready) .chapter.is-visible .chapter__still {
   display: block;
 }
 .tour-live .film .chapter__still::after {
   display: none;
+}
+/* the shade under the text stays above the opening image, and the text above the shade */
+.tour-live .film .chapter::before {
+  z-index: 1;
+}
+.tour-live .film .chapter__copy {
+  position: relative;
+  z-index: 2;
+}
+.tour-live .film .film__hud,
+.tour-live .film .tour__skip,
+.tour-live .film .tour__loading {
+  z-index: 3;
+}
+@media (max-width: 760px) {
+  /* phones: the shade belongs to the text block, exactly as tall as it is, so that the car
+     above it stays bright */
+  .tour-live .film .chapter::before,
+  .tour-live .film .chapter--right::before {
+    display: none;
+  }
+  .tour-live .film .chapter__copy::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -84px 0 0;
+    background: linear-gradient(180deg, rgba(5, 6, 8, 0) 0, rgba(5, 6, 8, 0.6) 96px, rgba(5, 6, 8, 0.72) 55%, rgba(5, 6, 8, 0.92) 100%);
+  }
 }
 /* the bar of tabs: one per service shown in the film, the current one in gold */
 .tour-live .film .film__hud {

@@ -1,5 +1,18 @@
 # Journal des changements
 
+## 23 décembre 2026 — Le site dans l'atelier en 3D, film d'accueil V6 (maquette, PAS EN LIGNE)
+
+Sur la branche de travail seulement, en attente de l'accord de l'atelier.
+
+- **Film d'accueil V6** : un seul plan dans l'atelier de Vouvray reconstruit en 3D, plafond d'hexagones, vraie 4K, image dédiée aux téléphones. Même durée, mêmes textes. L'atelier s'allume à la première ouverture.
+- **L'atelier en direct derrière toutes les pages** : la caméra voyage avec le défilement, les pages s'enchaînent sans coupure, la voiture réagit aux choix (teinte, covering, feux, phares, pare-brise irisé, detailing, ciel étoilé vu de l'intérieur).
+- **« Éclairage » et « Explorer l'atelier »** : les quatre circuits de lumière, la visite libre, la montée à bord.
+- **Réalisations** : les vraies photos en tirages posés sur le sol de l'atelier.
+- **Téléphone** : la voiture en haut, les mots en bas, dès le premier écran.
+- **Sans 3D** (moins d'animations, économie de données, vieil appareil) : images fixes, même contenu.
+- Typographie : espaces insécables avant « : ; ! ? € % », mots à trait d'union jamais coupés dans les titres.
+- Technique : docs/MONDE-3D.md, docs/FILM-V6.md, `assets-src/atelier3d/`. Films V5 retirés de `public/video/`.
+
 ## 22 décembre 2026 — Atelier : suivi d'un délai de paiement URSSAF
 
 - **« J'ai demandé un délai »** sur la carte des cotisations de l'année du changement : la somme n'est plus dite en retard, l'atelier rappelle chaque semaine de regarder la réponse. « Délai refusé » la remet à payer.

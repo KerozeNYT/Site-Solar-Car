@@ -1,0 +1,4 @@
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.json':'application/json','.glb':'model/gltf-binary','.bin':'application/octet-stream','.mp4':'video/mp4','.wasm':'application/wasm'};
+export function serve(dir,port=0){return new Promise(r=>{const s=http.createServer((q,a)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=path.join(dir,p);if(!f.startsWith(dir)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){a.writeHead(404);return a.end()}
+const st=fs.statSync(f);a.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream','content-length':st.size,'cache-control':'no-cache'});fs.createReadStream(f).pipe(a)}).listen(port,'127.0.0.1',()=>r(s))})}
