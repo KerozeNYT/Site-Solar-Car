@@ -135,7 +135,7 @@ export function parseMp4(buffer) {
  * once that picture is on the canvas. onError: the decoder failed (the caller falls back).
  * `have`: for a file still being downloaded into `buffer`, how many of its bytes are there;
  * covers(t): the picture at t seconds (and those decoded with it) has arrived; at(t): it is the
- * one on the canvas, or next to it.
+ * one on the canvas, or next to it; reach(t): t, or the last moment that has arrived before it.
  */
 export async function openFrames(buffer, canvas, { onError, have = () => Infinity } = {}) {
   if (typeof VideoDecoder === 'undefined' || typeof EncodedVideoChunk === 'undefined') return null;
@@ -260,6 +260,7 @@ export async function openFrames(buffer, canvas, { onError, have = () => Infinit
   decoder.addEventListener?.('dequeue', pump);
 
   const indexAt = (t) => Math.min(n - 1, Math.max(0, Math.round((t * m.timescale) / step)));
+  let far = -1; // the last picture arrived (they are in order in the file)
   return {
     width: m.width,
     height: m.height,
@@ -277,6 +278,11 @@ export async function openFrames(buffer, canvas, { onError, have = () => Infinit
     },
     covers: (t) => !closed && !failed && arrived(Math.min(n - 1, indexAt(t) + AHEAD)),
     at: (t) => drawn >= 0 && Math.abs(drawn - indexAt(t)) <= 2,
+    reach(t) {
+      while (far + 1 < n && arrived(far + 1)) far++;
+      const last = far === n - 1 ? far : Math.max(0, far - AHEAD);
+      return indexAt(t) <= last ? t : (last * step) / m.timescale;
+    },
     close() {
       closed = true;
       for (const f of cache.values()) f.close();

@@ -20,6 +20,12 @@ Chaque visiteur ne reçoit que la version légère et **une** version nette, lue
 nette s'affiche dès qu'elle est arrivée, sans attendre la fin (`openFrames({ have })`,
 `src/js/film-frames.js`). Au build, les fichiers de plus de 20 Mio sont coupés (`scripts/media-parts.mjs`).
 
+La version légère se lit elle aussi **pendant** son téléchargement (`viewOf` et `load` dans
+`src/js/film.js`, `reach()` dans `film-frames.js`) : sur une 4G moyenne, le film suit le doigt une seconde
+après l'arrivée au lieu de neuf. Un saut par les onglets au-delà de ce qui est arrivé montre l'image fixe
+du chapitre, puis le film. Elle part 3 secondes après le chargement, ou au premier geste ; un carrousel qui
+se place tout seul n'est pas un geste.
+
 ## Le passage à l'atelier en direct
 
 La dernière image = plan `film` + lumière `film` de `src/js/monde` : même cadrage, même lumière. Si l'un des

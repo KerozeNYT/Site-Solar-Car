@@ -5,6 +5,7 @@
 Sur la branche de travail seulement, en attente de l'accord de l'atelier.
 
 - **Film d'accueil V6** : un seul plan dans l'atelier de Vouvray reconstruit en 3D, plafond d'hexagones, vraie 4K, image dédiée aux téléphones. Même durée, mêmes textes. L'atelier s'allume à la première ouverture.
+- **Film sur téléphone** : il suit le doigt dès la première seconde, pendant son téléchargement (neuf secondes d'images fixes sur une 4G moyenne avant). L'onglet « Ciel étoilé » arrive au milieu des étoiles.
 - **L'atelier en direct derrière toutes les pages** : la caméra voyage avec le défilement, les pages s'enchaînent sans coupure, la voiture réagit aux choix (teinte, covering, feux, phares, pare-brise irisé, detailing, ciel étoilé vu de l'intérieur).
 - **Ciel étoilé** : pointes nettes et halo comme sur les vraies poses, dans le film et en direct ; le nombre d'étoiles demandé au simulateur est le nombre affiché ; constellations posées dans la partie du plafond que l'on voit ; étoiles blanches, violettes et rouges sur la page de l'Audi S1.
 - **Lavage** : mousse épaisse sur toute la voiture, qui glisse et part au rinçage, sol mouillé qui reflète l'atelier, décontaminant violet en fines coulures. Quitter les étapes est un fondu court : la voiture ne resalit plus à l'envers.

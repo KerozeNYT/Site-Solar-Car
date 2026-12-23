@@ -52,7 +52,8 @@ export const film = {
   },
   // chapters in the order they appear. from / to: when the copy is on screen (s); still: the
   // second used for the chapter's image (static page, posters), `alt` its description. `tab`:
-  // label of the tab in the bar under the film (none for the opening and the closing copy).
+  // label of the tab in the bar under the film (none for the opening and the closing copy); `at`:
+  // the second the tab goes to, if not the beginning of the chapter.
   // `readout`: a figure that follows the picture (keys [second, value]: numbers interpolated,
   // words switched halfway between two keys).
   chapters: [
@@ -88,7 +89,7 @@ export const film = {
       alt: 'Profil arrière de la Porsche 911 GT3 RS blanche marquée SOLAR CAR : la vitre de custode est devenue noire',
       readout: { label: 'Lumière transmise à l’arrière', unit: '%', keys: [[30.4, 70], [33.2, 5]] },
     },
-    { id: 'stars', tab: 'Ciel étoilé', from: 37.7, to: 41.6, still: 40, alt: 'Habitacle de la Porsche sous un ciel étoilé en fibre optique, sièges baquets au premier plan' },
+    { id: 'stars', tab: 'Ciel étoilé', from: 37.7, to: 41.6, at: 39.2, still: 40, alt: 'Habitacle de la Porsche sous un ciel étoilé en fibre optique, sièges baquets au premier plan' },
     { id: 'final', from: 43, to: 46.125, still: 45, alt: 'Porsche 911 GT3 RS blanche de trois quarts avant dans le garage, phares allumés, capot carbone, marquage SOLAR CAR et plaque SOLAR CAR 37' },
   ],
 };

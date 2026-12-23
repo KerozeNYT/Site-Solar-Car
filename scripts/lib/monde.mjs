@@ -70,13 +70,14 @@ export function dress(html, pagePath) {
   // in the titles, a short word with a hyphen (Mercedes-AMG, pare-brise, au-dessus) stays on one line
   main = main.replace(/<(h[1-3])([^>]*)>([\s\S]*?)<\/\1>/g, (all, h, at, t) => `<${h}${at}>${t.replace(/<[^>]+>|[^\s<>-]+(?:-[^\s<>-]+)+/g, (w) => (w[0] === '<' || w.length > 12 ? w : `<span class="nb">${w}</span>`))}</${h}>`);
   // the still picture under the canvas: what the page shows first, and all there is without 3D
+  // (home page: it waits behind the film, whose first picture comes first)
   const v = stillOf(P);
   const set = (shape, sizes, ext) => sizes.map((w) => `/monde/vues/${v}${shape}-${w}.${ext} ${w}w`).join(', ');
   const wideSet = set('', [1280, 1920], 'avif');
   const tallSet = set('-tall', [720, 1080], 'avif');
   const wideSizes = 'max(100vw, 177.7vh)';
   const tallSizes = 'max(100vw, 56.25vh)';
-  const layer = `<div class="monde" data-monde aria-hidden="true"><picture class="monde__still"><source media="(max-aspect-ratio: 1/1)" type="image/avif" srcset="${tallSet}" sizes="${tallSizes}"><source media="(max-aspect-ratio: 1/1)" srcset="/monde/vues/${v}-tall-720.webp"><source type="image/avif" srcset="${wideSet}" sizes="${wideSizes}"><img src="/monde/vues/${v}-1280.webp" alt="" width="2560" height="1440"${home ? ' loading="lazy"' : ' fetchpriority="high"'} decoding="async"></picture><canvas class="monde__canvas"></canvas><span class="monde__shade"></span><span class="monde__grain"></span></div>`;
+  const layer = `<div class="monde" data-monde aria-hidden="true"><picture class="monde__still"><source media="(max-aspect-ratio: 1/1)" type="image/avif" srcset="${tallSet}" sizes="${tallSizes}"><source media="(max-aspect-ratio: 1/1)" srcset="/monde/vues/${v}-tall-720.webp"><source type="image/avif" srcset="${wideSet}" sizes="${wideSizes}"><img src="/monde/vues/${v}-1280.webp" alt="" width="2560" height="1440"${home ? ' loading="lazy" fetchpriority="low"' : ' fetchpriority="high"'} decoding="async"></picture><canvas class="monde__canvas"></canvas><span class="monde__shade"></span><span class="monde__grain"></span></div>`;
   let head = html.slice(0, a);
   head = head.replace(/<body class="([^"]*)"/, (m, c) => `<body class="${c} monde-on"`).replace(/(<body[^>]*>)/, `$1\n${layer}`);
   if (!head.includes('monde-on')) head = head.replace(/<body/, '<body class="monde-on"');

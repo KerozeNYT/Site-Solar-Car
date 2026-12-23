@@ -941,7 +941,7 @@ function filmSection(ctx) {
   const { home, film } = ctx;
   const byId = Object.fromEntries(film.chapters.map((c) => [c.id, c]));
   const order = film.chapters.map((c) => c.id).filter((id) => home.tour.chapters[id]);
-  const at = (id) => (byId[id] ? Math.max(film.start, byId[id].from + 0.45).toFixed(2) : null);
+  const at = (id) => (byId[id] ? (byId[id].at ?? Math.max(film.start, byId[id].from + 0.45)).toFixed(2) : null);
   const jump = (id) => (at(id) ? ` data-film-at="${at(id)}"` : '');
   const chapters = chapterArticles(ctx, order, {
     image: (id, i) => filmStill(id, byId[id].alt || '', { eager: i === 0 }) + (i === 0 ? opening() : ''),
