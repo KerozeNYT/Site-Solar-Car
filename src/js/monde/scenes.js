@@ -76,10 +76,10 @@ export const SCENES = {
   'tail/law': { shot: 'tail', light: 'violet', fx: () => ({ smoke: 0.5, brake: 1, rear: 0.05 }) },
 
   // ------------------------------------------------------------ detailing
-  'wash/hero': { shot: 'front', light: 'travail', paint: 'black', fx: (k, S) => ({ wash: S.stage ?? 6, lamp: S.stage === undefined || S.stage === 6 ? 0.7 : 0 }), enter: 'wash' },
+  'wash/hero': { shot: 'front', light: 'travail', paint: 'black', fx: (k, S) => ({ wash: S.stage ?? 6, ceramic: 1, shine: 1, lamp: S.stage === undefined || S.stage === 6 ? 0.7 : 0 }), enter: 'wash' },
   'wash/packs': { shot: 'low', light: 'atelier', paint: 'black', fx: () => ({ ceramic: 1, shine: 1 }) },
   'wash/compare': { shot: 'wheel', light: 'inspection', paint: 'black', fx: () => ({ ceramic: 1, shine: 1 }) },
-  'wash/steps': { shot: 'flankL', light: 'travail', paint: 'black', fx: (k) => ({ wash: keys([[0.1, 0.12], [0.24, 1], [0.36, 2], [0.48, 3], [0.58, 4], [0.76, 5], [0.9, 6]], k) }) },
+  'wash/steps': { shot: 'flankL', light: 'travail', paint: 'black', fx: (k) => ({ ceramic: 1, shine: 1, wash: keys([[0.1, 0.12], [0.24, 1], [0.36, 2], [0.48, 3], [0.58, 4], [0.76, 5], [0.9, 6]], k) }) },
   'wash/scratch': { shot: 'flank', light: 'inspection', paint: 'black', fx: (k, S) => ({ lamp: 1.2, dull: 1, swirl: 1, line: S.line ?? lerp(2.2, -1.6, ss(0.15, 0.85, k)) }) },
   'wash/care': { shot: 'bonnet', light: 'travail', paint: 'black', fx: () => ({ ceramic: 1, shine: 1 }) },
   'wash/tours': { shot: 'room', light: 'travail', paint: 'black', fx: () => ({ ceramic: 1, shine: 1, head: 0.4 }) },
@@ -117,7 +117,7 @@ export const SCENES = {
   'cera/hero': { shot: 'low', light: 'travail', paint: 'black', fx: () => ({ ceramic: 1, shine: 1, beads: 1, lamp: 0.6 }), enter: 'cera' },
   'cera/how': { shot: 'bonnet', light: 'travail', paint: 'black', fx: () => ({ ceramic: 1, shine: 1, beads: 1 }) },
   'cera/gain': { shot: 'flank', light: 'inspection', paint: 'black', fx: () => ({ ceramic: 1, shine: 1, lamp: 1 }) },
-  'cera/steps': { shot: 'flankL', light: 'travail', paint: 'black', fx: (k) => ({ wash: keys([[0.15, 2.1], [0.35, 4], [0.6, 5], [0.85, 6]], k) }) },
+  'cera/steps': { shot: 'flankL', light: 'travail', paint: 'black', fx: (k) => ({ ceramic: 1, shine: 1, wash: keys([[0.15, 2.1], [0.35, 4], [0.6, 5], [0.85, 6]], k) }) },
   'cera/pack': { shot: 'front', light: 'atelier', paint: 'black', fx: () => ({ ceramic: 1, shine: 1, head: 0.4 }) },
   'cera/parts': { shot: 'wheel', light: 'travail', paint: 'black', fx: () => ({ ceramic: 1, shine: 1 }) },
 

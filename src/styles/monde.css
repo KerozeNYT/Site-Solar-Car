@@ -2186,3 +2186,10 @@ main.is-arriving .service-hero__copy > :nth-child(n + 5) {
     display: none;
   }
 }
+/* the partners' logos pass in front of the car: a dark plate behind each, a little air above */
+.monde-on .brands__band {
+  margin-top: 18px;
+}
+.monde-on .brands__item {
+  background: linear-gradient(180deg, rgba(20, 17, 33, 0.78), rgba(9, 8, 16, 0.84));
+}

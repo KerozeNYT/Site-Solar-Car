@@ -39,6 +39,7 @@ export const WASH = [
 export function washRun(d, onStage) {
   const w = d.world;
   let shown = -1;
+  w.fx.washIn = 0; // the clean car gives way to the dirty one in a dissolve
   const T = [0, 1.6, 3.4, 5.2, 6.8, 9.6, 11.4]; // the second each step is reached
   w.tween('wash', 0, T[T.length - 1] + 0.6, T[T.length - 1] + 0.6, (t) => {
     let i = 0;

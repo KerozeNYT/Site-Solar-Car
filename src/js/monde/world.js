@@ -5,6 +5,7 @@ import { LIGHTS, KEYS } from './lights.js';
 import { gateU, lampU, makeGate, makeDust, makeRays } from './fx.js';
 import { Cars, PAINTS } from './cars.js';
 import { asset } from './asset.js';
+import { makeFoam } from './foam.js';
 
 const V = THREE.Vector3;
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -19,7 +20,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 export const FX = {
   rear: 0.72, front: 0.75, wind: 0.8, irid: 0,
   smoke: 0, brake: 0, tail: 1, head: 0, headSmoke: 0, clear: 1,
-  wash: 0, line: -10, dull: 0, swirl: 0, ceramic: 0.7, shine: 0.5, beads: 0,
+  wash: 0, washIn: 0, line: -10, dull: 0, swirl: 0, ceramic: 0.7, shine: 0.5, beads: 0,
   carbon: -10, stars: 0, roof: 0, drop: 0, livery: 1,
   rays: 0, rejV: 0, rejIR: 0, rejUV: 0,
   gate: 0, gateX: -9, lamp: 0, car: 1, wet: 0,
@@ -55,14 +56,14 @@ class Spring {
 export function washAt(k, time) {
   const o = { side: -9, flow: time };
   o.dirt = (1 - ss(0.9, 1.7, k)) * ss(0, 0.02, k);
-  o.foam = ss(0.25, 0.9, k) * (1 - ss(1.15, 1.95, k));
-  o.foamTop = lerp(1.7, 0, ss(1.1, 1.9, k));
+  o.foam = 0; // the paint's own foam: replaced by the thick coat of foam.js
+  o.laid = ss(0.12, 0.95, k);
+  o.foamTop = k > 1.1 ? lerp(1.75, -0.4, ss(1.1, 1.95, k)) : 9;
   o.rinseY = k > 1.1 && k < 2.05 ? lerp(1.7, -0.1, ss(1.1, 1.95, k)) : 9;
-  o.floorFoam = ss(0.5, 1, k) * (1 - ss(2, 2.6, k));
+  o.suds = ss(0.45, 1, k) * (1 - ss(1.9, 2.7, k));
   o.iron = ss(2.15, 2.8, k) * (1 - ss(3.1, 3.8, k));
-  o.floorIron = ss(2.6, 3, k) * (1 - ss(3.4, 4, k)) * 0.8;
   o.wet = ss(1, 1.4, k) * (1 - ss(4, 4.5, k)) * 0.9;
-  o.floorWet = o.wet;
+  o.floor = ss(0.6, 1.3, k) * (1 - ss(4.2, 5, k)); // the floor under water
   o.ceramic = ss(5.05, 5.8, k);
   o.sweep = k > 5 && k < 6 ? k - 5 : 0;
   o.tyre = o.rims = ss(5.5, 6, k);
@@ -97,6 +98,8 @@ export class World {
     this.c = Object.fromEntries(['a', 'r', 'y', 'x', 'z', 'lx', 'ly', 'lz', 'fov', 'ox', 'oy', 'roll'].map((k) => [k, new Spring(0)]));
     this.pace = { cam: 3.1, light: 3, fx: 5 };
     this.inside = 0; // the camera is in the cabin
+    this.water = 0; // on the floor, while the car is washed
+    this.dullK = 1; // the state of the varnish, back after the washing
     this.pointer = { x: new Spring(0), y: new Spring(0), nx: 0, ny: 0 };
     this.orbit = { a: new Spring(0), y: new Spring(0) };
     this.sway = 1;
@@ -269,7 +272,7 @@ export class World {
     const g = this.shop.floorU;
     if (g) {
       const f = this.fx;
-      g.uWet.value = Math.max(L.wet, f.wet);
+      g.uWet.value = Math.max(L.wet, f.wet, this.water);
       g.uRain.value = L.rain;
       if (this.foot) g.uFoot.value.set(this.foot[0], this.foot[1], f.car);
       const box = this.cars.current?.box;
@@ -300,18 +303,28 @@ export class World {
     if (ch('tail', r3(f.tail))) c.setTailOn(f.tail);
     if (ch('brake', r3(f.brake))) c.setBrake(f.brake);
     const w = f.wash;
-    const flowing = w > 0.02 && w < 4.4;
-    if (ch('wash', `${r3(w)}|${flowing ? this.frame : 0}|${r3(f.dull)}|${r3(f.ceramic)}|${r3(f.shine)}`)) {
-      if (w > 0.001) c.setDetailing(washAt(w, this.time));
-      else c.setDetailing({ dirt: 0.75 * f.dull * (1 - f.swirl), side: -9, ceramic: f.ceramic * (1 - 0.6 * f.dull), tyre: f.shine, rims: f.shine });
+    const g = f.washIn; // how much of the washing shows
+    const washing = w > 0.001 && g > 0.001;
+    const flowing = washing && w < 4.4;
+    if (ch('wash', `${r3(w)}|${r3(g)}|${flowing ? this.frame : 0}|${r3(f.dull)}|${r3(f.ceramic)}|${r3(f.shine)}`)) {
+      const still = { dirt: 0.75 * f.dull * (1 - f.swirl), side: -9, ceramic: f.ceramic * (1 - 0.6 * f.dull), tyre: f.shine, rims: f.shine };
+      const o = washing ? washAt(w, this.time) : still;
+      this.water = washing ? o.floor * g : 0;
+      if (washing) {
+        for (const k of ['iron', 'wet', 'sweep', 'suds']) o[k] *= g;
+        for (const k of ['dirt', 'ceramic', 'tyre', 'rims']) o[k] = lerp(still[k], o[k], g);
+        if (c.paintU) c.foam ??= makeFoam(c, this.cars.active);
+      }
+      c.setDetailing(o);
+      c.foam?.set(washing ? { amount: g, laid: o.laid, top: o.foamTop, suds: o.suds, purple: ss(2.3, 2.9, w), flow: this.time } : {});
     }
-    if (c.paintU && ch('line', `${r3(f.line)}|${r3(w)}|${r3(f.swirl)}|${r3(f.dull)}`)) {
+    if (c.paintU && ch('line', `${r3(f.line)}|${r3(w)}|${r3(g)}|${r3(this.dullK)}|${r3(f.swirl)}|${r3(f.dull)}`)) {
       // before the polishing: dull and scratched (dull: how much; swirl: circles in the varnish)
-      const line = w > 0.001 ? (w < 4.08 ? 10 : w > 4.97 ? -10 : lerp(2.6, -2.6, ss(4.08, 4.97, w))) : f.line;
+      const line = washing ? (w < 4.08 ? 10 : w > 4.97 ? -10 : lerp(2.6, -2.6, ss(4.08, 4.97, w))) : f.line;
       c.setPolish(line, 1);
-      const sw = w > 0.001 ? 1 : f.swirl;
-      c.paintU.uSwirl.value = sw;
-      c.paintU.uDullCoat.value = 0.0525 + (w > 0.001 ? 0.1 : 0.7 * f.dull * (1 - 0.8 * f.swirl));
+      c.paintU.uSwirl.value = washing ? 1 : f.swirl;
+      c.paintU.uDullK.value = washing ? g : this.dullK;
+      c.paintU.uDullCoat.value = 0.0525 + (washing ? 0.1 : 0.7 * f.dull * (1 - 0.8 * f.swirl));
     }
     if (c.paintU && ch('beads', r3(f.beads))) c.paintU.uBeads.value = f.beads;
     if (ch('carbon', r3(f.carbon))) c.setCarbon(f.carbon);
@@ -368,15 +381,11 @@ export class World {
       const b = this.fxT[k];
       if (a === b) continue;
       const j = JUMP[k];
-      if (k === 'wash' && !this.tweens.has('wash')) {
-        const most = dt * Math.max(1.5, Math.abs(b - a) * 1.1);
-        this.fx[k] = Math.abs(b - a) <= most ? b : a + Math.sign(b - a) * most;
-        busy = 1;
-        continue;
-      }
+      if (k === 'wash' || k === 'washIn') continue; // below
       this.fx[k] = near(a, b, 0.0008) || (j && (Math.abs(a) >= j || Math.abs(b) >= j)) ? b : lerp(a, b, k === 'line' || k === 'carbon' ? Math.min(1, kf * 2) : kf);
       busy = 1;
     }
+    if (this.washing(dt)) busy = 1;
     const car = this.cars.current;
     if (car && this.foot) for (let i = 0; i < 2; i++) this.foot[i] = near(this.foot[i], car.foot[i], 0.002) ? car.foot[i] : lerp(this.foot[i], car.foot[i], kl);
 
@@ -409,9 +418,56 @@ export class World {
       }
     }
     // things that keep moving by themselves
-    if (this.fx.rays > 0.01 || (this.fx.stars > 0.05 && this.inside) || (this.fx.wash > 0.02 && this.fx.wash < 4.4) || this.hold) busy = 1;
+    if (this.fx.rays > 0.01 || (this.fx.stars > 0.05 && this.inside) || (this.fx.washIn > 0 && this.fx.wash > 0.02 && this.fx.wash < 4.4) || this.hold) busy = 1;
     if (this.onStep?.(dt, this)) busy = 1;
     return !!busy;
+  }
+
+  /**
+   * The stages of the washing. A step to the next one is played (the foam is laid, rinsed…); a long
+   * way, or coming to the washing and leaving it, is a short dissolve: they never run backwards.
+   */
+  washing(dt) {
+    const f = this.fx;
+    const to = this.fxT.wash;
+    const played = this.tweens.has('wash');
+    const way = Math.abs(to - f.wash);
+    if (this.dullK < 1) this.dullK = Math.min(1, this.dullK + dt / 0.4);
+    if (!played && (to <= 0.001 || (f.wash > 0.001 && way > 2.2))) {
+      if (f.washIn > 0) f.washIn = Math.max(0, f.washIn - dt / 0.28);
+      if (f.washIn > 0) return true;
+      if (f.wash === 0 && to <= 0.001) return this.dullK < 1;
+      f.wash = to > 0.001 ? Math.max(0.05, to - 0.9) : 0;
+      this.dullK = 0;
+      return true;
+    }
+    let busy = this.dullK < 1;
+    if (f.washIn < 1) {
+      if (!played && f.washIn === 0) f.wash = Math.max(0.05, to - 0.9); // comes in with the step under way
+      f.washIn = Math.min(1, f.washIn + dt / 0.35);
+      busy = true;
+    }
+    if (!played && f.wash !== to) {
+      const most = dt * Math.max(1.1, (way - 0.6) * 5);
+      f.wash = way <= most ? to : f.wash + Math.sign(to - f.wash) * most;
+      busy = true;
+    }
+    return busy;
+  }
+
+  /** the foam and its shaders, ready before the visitor starts the washing (drawn once, in a few pixels) */
+  prepareWash() {
+    const c = this.cars.current;
+    if (!c?.paintU || c.foam) return;
+    c.foam = makeFoam(c, this.cars.active);
+    const r = this.eng.renderer;
+    const t = this.eng.target(8, 8, { depthBuffer: true });
+    c.foam.warm(true);
+    r.setRenderTarget(t);
+    r.render(this.scene, this.eng.camera);
+    r.setRenderTarget(null);
+    c.foam.warm(false);
+    t.dispose();
   }
 
   aim() {

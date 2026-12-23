@@ -157,6 +157,7 @@ export async function loadCarModel(cfg, { quality = 'high', onProgress, starCoun
     uSwirl: { value: 1 },
     uGlint: { value: 0.9 },
     uDullCoat: { value: 0.2 },
+    uDullK: { value: 1 },
     uWrap: { value: 0 },
     uWrapX: { value: -10 },
     uWrapCol: { value: new THREE.Color() },

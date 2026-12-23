@@ -69,6 +69,7 @@ export class Director {
     Object.assign(w.fx, w.fxT);
     shopU.uIgn.value = 9.6;
     w.fade.set(0);
+    if (this.washes()) w.prepareWash();
     w.step(0.016);
     w.draw(false);
     this.ready = true;
@@ -100,6 +101,11 @@ export class Director {
       .map((el) => ({ el, name: el.dataset.scene, scene: SCENES[el.dataset.scene] }));
     this.measure();
     this.rail?.();
+    if (this.ready && this.washes()) setTimeout(() => this.world.prepareWash(), 2600); // once the camera has arrived
+  }
+  /** does the page wash a car */
+  washes() {
+    return this.stations.some((s) => /^(wash|cera\/steps)/.test(s.name));
   }
   measure() {
     for (const s of this.stations) {
@@ -240,6 +246,7 @@ export class Director {
     // the car
     const S = this.S;
     Object.assign(w.fxT, FX, scene.fx?.(k, S) || {});
+    w.fxT.washIn = w.fxT.wash > 0.001 ? 1 : 0;
     if (this.visiting) Object.assign(w.fxT, { stars: seated ? 1 : w.fxT.stars, head: Math.max(w.fxT.head, seated ? 0 : 0.3) });
     const paint = this.paintOf(scene, k);
     const look = typeof paint === 'string' ? filmLook(paint) : paint;

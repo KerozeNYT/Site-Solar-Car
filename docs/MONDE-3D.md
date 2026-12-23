@@ -38,6 +38,7 @@ laisse les images fixes de l'atelier, les pages se lisent pareil. Sans JavaScrip
 | `src/js/monde/looks.js`, `consoles.js` | Films et finitions sur la voiture ; commandes posées devant elle |
 | `src/js/monde/director.js` | La mise en scène : quelle scène, la caméra, quand dessiner |
 | `src/js/monde/engine.js`, `workshop.js`, `world.js`, `cars.js`, `env.js`, `fx.js` | Le moteur, l'atelier, les voitures, les reflets, les effets |
+| `src/js/monde/foam.js` | La mousse du lavage : une couche posée sur les pièces extérieures de la voiture, dessinée seulement quand il y en a. Étapes : `washAt()` et `washing()` dans `world.js` |
 | `src/js/monde/router.js` | D'une page à l'autre sans quitter l'atelier. Adresses, titres et bouton retour sont ceux des vraies pages. Paiement, réservation, devis, Premium et textes légaux s'ouvrent normalement |
 | `src/js/monde/hud.js`, `showroom.js`, `sheets.js` | Commandes (éclairage, visite libre), carrousel et liste des prestations, arrivée des feuilles |
 | `public/monde/hd`, `sd` | L'atelier et sa lumière calculée (ordinateur, téléphone) |
