@@ -74,9 +74,9 @@ ${r.kept.length ? `<section class="card"><h2>Pas d’e-mail pour eux <span class
       ['E-mail', esc(x.email)],
       x.car && ['Véhicule', esc(x.car)],
       x.services && ['Prestation', esc(x.services)],
-      x.total > 0 && ['Prix', x.after ? `${eur(x.total)} → <b>${eur(x.after)}</b> avec ${esc(r.promo.code)}` : eur(x.total)],
-      ['Le bouton', x.mode === 'agenda' ? 'ouvre l’agenda sur son devis, remise appliquée' : x.mode === 'reservation' ? 'ouvre la réservation en ligne, remise appliquée' : 'le client accepte, vous l’appelez pour la date'],
-    ].filter(Boolean);
+      ['Prix', !x.total ? (x.kind === 'devis' ? 'aucun prix noté dans l’atelier' : '') : x.after ? `${eur(x.total)} → <b>${eur(x.after)}</b> avec ${esc(r.promo.code)}` : eur(x.total)],
+      ['Le bouton', x.mode === 'agenda' ? 'ouvre l’agenda sur son devis, remise appliquée' : x.mode === 'reservation' ? 'ouvre la réservation en ligne, remise appliquée' : `ouvre son devis${x.after ? ', remise appliquée' : ` avec le code ${esc(r.promo.code)}`} ; il accepte, vous l’appelez pour la date`],
+    ].filter((f) => f && f[1]);
     // (the first button of the form is the one « Entrée » presses in the subject: it only shows, never sends)
     const body = `<a class="crumb" href="${HERE}">${ico('back')} Dernier jour ${esc(offText(r.promo))}</a>
 <div class="pagehead"><h1>${esc(x.who)}</h1>${passed ? '' : `<span class="dim">${r.at} sur ${r.left}</span>`}</div>

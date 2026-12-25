@@ -231,13 +231,38 @@ test('sent on the workshop’s touch only: the client’s e-mail, noted, then th
   assert.ok(sql('SELECT news_off FROM clients WHERE email = ?', 'golf@example.com')[0].news_off > 0);
 });
 
+test('a price without a calendar: its page shows the discount, accepted before midnight it stays', async () => {
+  const n = ids.ciel;
+  const t = sql('SELECT token FROM requests WHERE id = ?', n)[0].token;
+  const page = async (more = '') => (await worker.fetch(new Request(`${SELF}/api/devis?n=${n}&t=${t}${more}`, { headers: { origin: SITE } }), env)).json();
+  // before the e-mail: the client's page as it was; the workshop tries the button
+  assert.equal((await page()).amount, 900);
+  assert.equal((await page('&atelier=1')).total, 765);
+  const x = (await list()).todo.find((y) => y.key === `d${n}`);
+  assert.deepEqual([x.total, x.after], [900, 765]);
+  await go(`/atelier/dernier-jour/d${n}`, { method: 'POST', form: { geste: 'envoyer' } });
+  assert.match(mails.at(-1).html, /Je profite des −15\s%/);
+  const p = await page();
+  assert.deepEqual([p.lines[0].label, p.lines[0].unit, p.promo.label, p.promo.off, p.discount, p.total, p.bookable], ['Ciel étoilé', 900, 'Code FETES (−15 %)', 135, 135, 765, false]);
+  // the promotion over: the full price again
+  const ends = sql("SELECT expires FROM promos WHERE code = 'FETES'")[0].expires;
+  assert.equal((await db(env, 'lastday/page', { n, t, now: ends + 1000 })).pub, undefined);
+  // accepted in time: noted for the workshop, and the page keeps it after
+  const ok = await (await worker.fetch(new Request(`${SELF}/api/devis/accepter`, { method: 'POST', headers: { origin: SITE }, body: JSON.stringify({ n, t }) }), env)).json();
+  assert.equal(ok.ok, true);
+  assert.match(sql("SELECT text FROM messages WHERE request_id = ? AND dir = 'note' ORDER BY id DESC LIMIT 1", n)[0].text, /Code FETES \(−15 %\) : 765 € au lieu de 900 €/);
+  assert.equal((await db(env, 'lastday/page', { n, t, now: ends + DAY })).pub.total, 765);
+  // a wrong key: nothing
+  assert.deepEqual(await db(env, 'lastday/page', { n, t: 'b'.repeat(32), now }), {});
+});
+
 test('a sending refused: said, and the e-mail is still to send', async () => {
   const before = mails.length;
   resend.fail = 1;
-  const res = await go(`/atelier/dernier-jour/d${ids.ciel}`, { method: 'POST', form: { geste: 'envoyer' } });
+  const res = await go(`/atelier/dernier-jour/d${ids.tel}`, { method: 'POST', form: { geste: 'envoyer' } });
   resend.fail = 0;
   assert.match(where(res).searchParams.get('err') || '', /parti/);
-  assert.ok((await list()).todo.some((x) => x.key === `d${ids.ciel}`));
+  assert.ok((await list()).todo.some((x) => x.key === `d${ids.tel}`));
   assert.equal(mails.length, before);
 });
 

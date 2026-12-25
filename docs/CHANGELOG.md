@@ -3,10 +3,10 @@
 ## 25 décembre 2026 — Atelier : « Dernier jour » d'une remise, les e-mails à valider un par un
 
 - **Le dernier jour d'un code promo, un e-mail est prêt pour chaque personne** : devis en attente, clients qui ont cliqué dans la campagne sans réserver, ceux qui ont écrit en dernier, devis classés sans réponse.
-- **Le bouton « Réserver avec −15 % »** ouvre l'agenda sur le devis du client, la remise déjà appliquée.
+- **Le bouton « Réserver avec −15 % »** ouvre l'agenda sur le devis du client, la remise déjà appliquée. Sans durée connue (covering, ciel étoilé…), le client voit son prix remisé, accepte, et l'atelier l'appelle.
 - **Rien ne part tout seul** : vous lisez l'e-mail tel qu'il arrivera, vous changez le texte si besoin, « Envoyer » ou « Passer », et le suivant arrive. Une notification à l'atelier le matin, une pastille à l'accueil.
 - **Laissés de côté** : désinscrits, rendez-vous déjà pris, adresse déjà écrite, et devis où le code est déjà écrit (leur remise reste après ce soir).
-- Technique : `booking/dernier-jour.js`, `booking/dernier-jour-page.js` (nouveaux), `mail.js` (`lastDayMail`), `store.js`, `worker.js` (`lastDayTick`), `atelier.js`, `atelier-look.js`. Tests : `booking/test/dernier-jour.test.mjs` (8).
+- Technique : `booking/dernier-jour.js`, `booking/dernier-jour-page.js` (nouveaux), `mail.js` (`lastDayMail`), `store.js`, `worker.js` (`lastDayTick`), `atelier.js`, `atelier-look.js`. Tests : `booking/test/dernier-jour.test.mjs` (9).
 
 ## 22 décembre 2026 — Atelier : suivi d'un délai de paiement URSSAF
 

@@ -1721,6 +1721,8 @@ async function quotePublic(req, env, url, now = Date.now()) {
   const h = cors(req, env);
   if (!env.ATELIER) return json({ ok: false, error: 'Indisponible.' }, 503, h);
   const r = await db(env, 'quote/public', { n: Number(url.searchParams.get('n')) || 0, t: url.searchParams.get('t') || '' });
+  // from a « dernier jour » e-mail, a price without lines: shown with the discount (booking/dernier-jour.js)
+  if (r.ok && !r.lines.length) Object.assign(r, (await db(env, 'lastday/page', { n: r.n, t: url.searchParams.get('t') || '', peek: url.searchParams.get('atelier') === '1', now }).catch(() => null))?.pub || {});
   // « Vu par le client » (29 November 2026): the page opened by the client (never the workshop's own
   // copy of the e-mail, « atelier=1 », nor a robot checking links), the workshop told
   const ua = req.headers.get('user-agent') || '';
@@ -1879,8 +1881,8 @@ async function quoteAccept(req, env, now) {
     b = JSON.parse((await req.text()).slice(0, 2000));
   } catch {}
   const r = await db(env, 'quote/accept', { n: Number(b.n) || 0, t: String(b.t || ''), now });
-  if (r.ok && !r.already) await notify(env, { title: `Devis n°${Number(b.n)} accepté`, body: `${r.firstName || 'Le client'} a accepté le devis : appelez-le pour fixer la date.`, url: `/atelier/devis/${Number(b.n)}`, tag: `devis-${Number(b.n)}` }, now);
-  const { status, ...body } = r;
+  if (r.ok && !r.already) await notify(env, { title: `Devis n°${Number(b.n)} accepté`, body: `${r.firstName || 'Le client'} a accepté le devis${r.code ? ` (${r.code})` : ''} : appelez-le pour fixer la date.`, url: `/atelier/devis/${Number(b.n)}`, tag: `devis-${Number(b.n)}` }, now);
+  const { status, code, ...body } = r;
   return json(body, r.ok ? 200 : status || 400, h);
 }
 

@@ -481,8 +481,11 @@ termine, l'atelier prépare un e-mail par personne. **Aucun ne part sans « Envo
   classés sans suite sans réponse, dernier message de moins de 60 jours.
 - **Le bouton** suit le devis : « agenda » (un devis chiffré : `/devis/?…&choix=1&code=NOEL`, le
   calendrier avec la remise), « réservation » (pas de devis en ligne, vitres ou feux :
-  `/reservation/?code=NOEL`, et la carte cadeau de la campagne), « rappel » (les autres prestations :
-  le client accepte, l'atelier l'appelle pour la date).
+  `/reservation/?code=NOEL`, et la carte cadeau de la campagne), « rappel » (les autres prestations,
+  sans lignes ni durée : `/devis/?…&rappel=1`, son prix avec la remise ; il accepte, l'atelier
+  l'appelle pour la date). Cette remise n'est montrée qu'après l'e-mail et jusqu'à l'heure de fin ;
+  acceptée à temps, elle reste, et une note « Accepté le dernier jour avec la remise… » le dit dans
+  la discussion (`lastDayOffer`).
 - **Laissés de côté** : désinscrits des offres, rendez-vous pris depuis, une adresse déjà écrite pour
   ce code. Un devis où le code est **déjà écrit** garde sa remise après le dernier jour : il est
   montré à part, sans e-mail.

@@ -53,6 +53,38 @@ export function lastDayPromo(s, now) {
   return p ? { ...p, services: String(p.services || '').split(',').filter(Boolean), id: `${p.code}@${today}` } : null;
 }
 
+/** a price agreed without a quote written (no lines): one line of it, for the code to be counted on
+ *  (a code kept to some services: only when it covers all of them) */
+const oneLine = (pub, promo) => {
+  const names = String(pub.services || '').split(/,\s*/).filter(Boolean);
+  const all = !promo.services.length || (names.length > 0 && names.every((n) => promo.services.includes(kindOf(n))));
+  const lines = [{ label: names.join(', ') || 'Votre prestation', detail: '', qty: 1, unit: round2(pub.amount), minutes: 0 }];
+  return { lines, sums: all && pub.amount > 0 ? withPromo({ lines, discount: 0, total: pub.amount }, { ...promo, services: [] }) : { off: 0, after: 0 } };
+};
+
+/**
+ * The quote of a « rappel » e-mail on the client's page (GET /api/devis): no lines, no calendar, so
+ * the code cannot be typed there. Its price with the discount is given to the page while the
+ * promotion runs, and after it for a client who accepted in time. `peek`: the workshop trying the
+ * button before sending. { pub: what changes on the page, off, was, after } or null.
+ */
+export function lastDayOffer(s, pub, now, peek = false) {
+  if (!pub?.ok || pub.lines.length || pub.booked) return null;
+  const row = s.one("SELECT promo FROM lastday WHERE key = ? AND state IN ('envoye', 'envoi') ORDER BY at DESC LIMIT 1", `d${pub.n}`);
+  let promo = null;
+  if (row) {
+    const [code, day] = row.promo.split('@');
+    const p = s.one('SELECT code, percent, amount, services, expires FROM promos WHERE code = ?', code);
+    const at = pub.status === 'valide' ? s.one('SELECT status_at FROM requests WHERE id = ?', pub.n)?.status_at || now : now;
+    if (p && parisDay(p.expires) === day && at <= p.expires) promo = { ...p, services: String(p.services || '').split(',').filter(Boolean) };
+  } else if (peek) promo = lastDayPromo(s, now);
+  if (!promo) return null;
+  const label = `Code ${promo.code} (${offText(promo)})`;
+  const { lines, sums } = oneLine(pub, promo);
+  if (!sums.off) return { label, was: round2(pub.amount), after: 0, pub: { services: `${pub.services ? `${pub.services} · ` : ''}${label}` } };
+  return { label, was: round2(pub.amount), after: sums.after, pub: { lines, promo: { code: promo.code, label, off: sums.off }, discount: sums.off, total: sums.after, amount: sums.after } };
+}
+
 const carOf = (t) => String(t || '').split(' — ')[0].replace(/\s*[([]?(19|20)\d{2}[)\]]?\s*$/, '').trim();
 
 /** everyone the last day may help, each address once; what was sent, passed, left out */
@@ -125,7 +157,7 @@ export function lastDayList(s, now) {
       services: pub.lines.length ? pub.lines.map((l) => lower1(l.label)).join(', ') : services.map(lower1).join(', '),
       number: pub.number,
       total: round2(pub.total),
-      after: sums?.off ? sums.after : 0,
+      after: sums?.off ? sums.after : mode === 'rappel' ? oneLine(pub, promo).sums.after : 0,
       remise: round2(pub.discount),
       asked: q.at,
       lastDir: q.last_dir || '',
@@ -133,7 +165,7 @@ export function lastDayList(s, now) {
       lastAt: q.talk_at || q.at,
       viewed: q.viewed_at || 0,
       mode,
-      href: mode === 'agenda' ? `${link}&choix=1&code=${code}` : mode === 'reservation' ? `${site}/reservation/?code=${code}` : pub.amount > 0 ? `${link}&rappel=1` : `${site}/contact/?code=${code}`,
+      href: mode === 'agenda' ? `${link}&choix=1&code=${code}` : mode === 'reservation' ? `${site}/reservation/?code=${code}` : `${link}&rappel=1`,
       view: pub.lines.length ? `${link}&code=${code}` : '',
     });
   }
@@ -201,7 +233,7 @@ export function lastDayWords(x, promo, now) {
   const how = {
     agenda: 'Pour en profiter, il suffit de réserver votre rendez-vous en ligne avant ce soir, 23 h 59. Le bouton ci-dessous ouvre notre agenda avec la remise déjà appliquée : vous choisissez la date qui vous arrange, même dans plusieurs semaines, et l’acompte confirme votre rendez-vous.',
     reservation: 'Pour en profiter, il suffit de réserver votre rendez-vous en ligne avant ce soir, 23 h 59. Le bouton ci-dessous ouvre notre agenda avec la remise déjà appliquée : vous choisissez votre véhicule, la prestation et la date qui vous arrange, même dans plusieurs semaines.',
-    rappel: 'Pour en profiter, il suffit de nous donner votre accord avant ce soir, 23 h 59, avec le bouton ci-dessous ou en répondant à cet e-mail. Nous vous rappelons ensuite pour fixer ensemble la date qui vous arrange, même dans plusieurs semaines.',
+    rappel: 'Pour en profiter, il suffit de nous donner votre accord avant ce soir, 23 h 59, avec le bouton ci-dessous ou en répondant à cet e-mail. La remise est déjà appliquée. Nous vous appelons ensuite pour fixer ensemble la date qui vous arrange, même dans plusieurs semaines.',
   }[x.mode];
   return {
     subject: `Dernier jour : ${off} sur votre projet${x.car ? ` ${x.car}` : ''}`,
@@ -247,6 +279,7 @@ export function lastDayRoute(s, path, b, now) {
     }
     return { ok: true };
   }
+  if (path === 'lastday/page') return lastDayOffer(s, s.route('quote/public', { n: b.n, t: b.t }, now), now, b.peek === true) || {};
   const r = lastDayList(s, now);
   switch (path) {
     case 'lastday/list':

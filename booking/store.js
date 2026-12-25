@@ -39,7 +39,7 @@ import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './cl
 // the clients' app (www.solarcar37.fr/appli/): its accounts, codes, sessions and welcome voucher
 import { appSchema, appRoute } from './appli-store.js';
 import { gestionSchema, gestionRoute, expenseFile, seedGestion } from './gestion-store.js';
-import { lastDaySchema, lastDayRoute } from './dernier-jour.js';
+import { lastDaySchema, lastDayRoute, lastDayOffer } from './dernier-jour.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
 const TAKEN = CANALS;
@@ -2040,10 +2040,15 @@ export class Atelier {
     const r = this.request(b.n);
     if (!r || !r.token || String(b.t || '') !== r.token) return { ok: false, status: 404, error: 'Ce lien de devis n’est pas valable.' };
     if (r.status === 'valide') return { ok: true, already: true, firstName: r.first };
+    // (accepted from a « dernier jour » e-mail: the discount the client saw, written for the workshop)
+    const last = lastDayOffer(this, this.route('quote/public', { n: r.id, t: r.token }, now), now);
+    const price = (v) => `${v.toFixed(2).replace('.', ',').replace(',00', '')} €`;
+    const code = last ? `${last.label}${last.after ? ` : ${price(last.after)} au lieu de ${price(last.was)}` : ''}` : '';
     this.setStatus(r.id, 'valide', now, 'Devis accepté par le client (bouton de l’e-mail).');
+    if (code) this.addMessage(r.id, { at: now + 1, dir: 'note', text: `Accepté le dernier jour avec la remise. ${code}. À reprendre sur le devis ou la facture.` });
     this.run('UPDATE requests SET unread = unread + 1 WHERE id = ?', r.id);
     await notifyWorkshop(this.env, r, 'accepted', { refs: refsOf(r.owner_refs) }).catch((err) => console.error('[quote] accepted', err.message));
-    return { ok: true, firstName: r.first };
+    return { ok: true, firstName: r.first, code };
   }
 
   /** the line written above a request about the code typed in it, checked the day it arrives */
