@@ -39,7 +39,7 @@ export const guide = {
         'le *covering complet* : ailes, portières, capot, hayon, boucliers et bas de caisse, soit toutes les surfaces peintes visibles ;',
         'les *encadrements de portes* : une option à part entière, pour que l’ancienne couleur ne réapparaisse pas portière ouverte ; ils ajoutent des démontages et du temps de pose ;',
         'le *covering partiel* : toit, capot, coques de rétroviseurs, becquet, chaque zone dans sa propre référence de film ;',
-        'les *accents* : deux bandes sur le capot, un liseré sur le bouclier, des filets le long des bas de caisse.',
+        'les *accents* : deux bandes sur le capot, un liseré sur le bouclier, des filets le long des bas de caisse, comme sur cette [Mercedes Classe A](/realisations/mercedes-classe-a-covering/).',
       ],
     },
     {

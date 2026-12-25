@@ -98,7 +98,7 @@ export const sections = [
   {
     h2: 'Rénover ses phares près de Tours',
     p: [
-      'Les phares sont rénovés à l’atelier SOLAR CAR 37, 395 rue des Entrepreneurs, dans la zone d’activités de l’Étang Vignon à Vouvray, à une dizaine de kilomètres de Tours et facile d’accès depuis l’est de l’agglomération. La page de l’[atelier de Vouvray](/atelier-vouvray/) donne la carte, l’itinéraire et les horaires.',
+      'Les phares sont rénovés à l’atelier SOLAR CAR 37, 395 rue des Entrepreneurs, dans la zone d’activités de l’Étang Vignon à Vouvray, à 13 km de Tours et facile d’accès depuis l’est de l’agglomération. La page de l’[atelier de Vouvray](/atelier-vouvray/) donne la carte, l’itinéraire et les horaires.',
       'La rénovation ne se réserve pas en ligne : appelez-nous ou [décrivez votre véhicule](/contact/) avant de passer, et nous convenons ensemble d’un créneau. Elle peut se faire le même jour que la pose de vitres teintées. Pour l’offrir, notre [carte cadeau](/carte-cadeau/), de 20 à 1 000 €, vaut pour toutes les prestations de l’atelier.',
     ],
   },

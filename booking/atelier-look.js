@@ -857,6 +857,9 @@ input.quick{font-size:20px;padding:16px 18px;border-radius:16px}.ticketread{disp
 /* the stock */
 .stks{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px;margin:0 0 18px;align-items:start}.stks>.card{margin:0}.stk__h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.stk__h h2{margin:0}.stk>.dim{margin:2px 0 10px}.stk__n>b{font-size:34px;letter-spacing:-.03em;color:var(--gold-2);line-height:1}.stk__n>span{color:var(--text-2)}.stk__b{position:relative;height:10px;margin:10px 0 14px;border-radius:5px;background:rgba(255,255,255,.07)}.stk__b i{display:block;height:100%;border-radius:5px;background:var(--ok)}.stk__b u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text-2)}.stk--low{border-color:rgba(255,176,103,.45)}.stk--low .stk__b i{background:var(--amber)}.stk--low .stk__n>b{color:var(--amber)}.stk__f button{width:100%}
 
+/* « Dernier jour » of a promotion: one e-mail to read, to send or to pass */
+.lastday{position:relative}.lastday__enter{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);border:0;opacity:0;pointer-events:none}.lastday .recap li>span:last-child{text-align:right;overflow-wrap:anywhere}.lastday .recap li>span:first-child{color:var(--dim);white-space:nowrap}.lastday .fold>summary .ico{width:18px;height:18px;vertical-align:-4px}.lastday__go{margin:16px 0}.lastday__mail{display:block;width:100%;height:900px;border:1px solid var(--line-2);border-radius:14px;background:#050608}
+
 /* the clients to contact again */
 .rels{list-style:none;margin:0;padding:0}.rel{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.rel:last-child{border:0}.rel__w a{color:var(--text);text-decoration:none}.rel__w a:hover{color:var(--gold-2)}.rel__w small{display:block;color:var(--dim);font-size:12.5px}.rel__v{font-weight:650;text-align:right;white-space:nowrap}.rel__v small{display:block;color:var(--dim);font-weight:500;font-size:11.5px}.rel .btns{margin:0;flex-wrap:nowrap}
 
@@ -888,6 +891,20 @@ export const JS = String.raw`(function () {
   // of the page, stopped when the page leaves
   var PAGE = [], clocks = [];
   function onPage(fn) { PAGE.push(fn); }
+  // an e-mail shown in its frame (« Dernier jour »): the frame as tall as the e-mail, no scroll in it
+  onPage(function () {
+    Array.prototype.forEach.call(d.querySelectorAll('iframe[data-fit]'), function (fr) {
+      var fit = function () {
+        try {
+          var b = fr.contentDocument && fr.contentDocument.body;
+          if (b && b.scrollHeight > 200) fr.style.height = (b.scrollHeight + 4) + 'px';
+        } catch (e) {}
+      };
+      fr.addEventListener('load', function () { fit(); setTimeout(fit, 600); });
+      fit();
+      w.addEventListener('resize', fit);
+    });
+  });
   // « Rechercher » in the quotes (16 December 2026): the list narrowed as it is typed (accents and
   // capitals aside); « Entrée » searches all the requests on the server
   onPage(function () {

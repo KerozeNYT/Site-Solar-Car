@@ -7,7 +7,7 @@
  * list?: [] }], faq [{ q, a }].
  */
 import { priceText as P, tint, vehicleTypes } from './pricing.js';
-import { glazing as G } from './regulation.js';
+import { glazing as G, glazingSources } from './regulation.js';
 import * as moreLoi from './guides-more/vitres-teintees-loi.js';
 import * as moreFeux from './guides-more/feux-teintes-legal.js';
 import * as morePhares from './guides-more/phares-jaunis-renovation.js';
@@ -39,12 +39,15 @@ const baseGuides = [
       description: `Loi sur les vitres teintées : ${G.frontMin} % de lumière minimum au pare-brise et aux vitres avant, sinon ${G.fine} € et ${G.points} points. Vitres arrière libres, dérogations, contrôle.`,
     },
     kicker: 'Réglementation',
-    updated: '2026-12-09',
+    published: '2026-10-13',
+    updated: '2026-12-25',
     service: 'vitres-teintees',
+    sources: { list: glazingSources, note: 'Règle, amende et retrait de points relus sur Service-Public le 25 décembre 2026.' },
     brief: [
       `À l’avant (pare-brise, vitres conducteur et passager) : au moins ${G.frontMin} % de lumière, vitre et film mesurés ensemble.`,
       'À l’arrière (vitres latérales et lunette) : aucun pourcentage imposé, avec deux rétroviseurs extérieurs.',
       `En dessous du seuil à l’avant : amende forfaitaire de ${G.fine} € et retrait de ${G.points} points.`,
+      'Lors d’un contrôle, l’agent n’a pas besoin d’appareil de mesure : ce qu’il constate suffit.',
       'Pour la teinte elle-même : notre guide pour [choisir son pourcentage](/guides/choisir-teinte-vitres/), et les [prix des vitres teintées](/vitres-teintees/).',
     ],
     photo: { id: 'audi-a7-sportback-vitres-teintees', focus: '50% 60%', alt: 'Audi A7 Sportback grise aux vitres arrière teintées, devant l’atelier SOLAR CAR 37' },
@@ -68,8 +71,13 @@ const baseGuides = [
       },
       {
         h2: 'Quelle amende pour des vitres avant trop teintées ?',
-        p: ['Rouler avec des vitres avant ou un pare-brise sous le seuil des 70 % expose le conducteur à :'],
-        list: [`une amende forfaitaire de ${G.fine} € ;`, `un retrait de ${G.points} points sur le permis de conduire ;`, 'une possible immobilisation du véhicule.'],
+        p: ['Rouler avec des vitres avant ou un pare-brise sous le seuil des 70 % est une contravention de 4e classe. Le conducteur s’expose à :'],
+        list: [
+          `une amende forfaitaire de ${G.fine} €, ramenée à ${G.finePaidEarly} € si elle est réglée dans les 15 jours, portée à ${G.finePaidLate} € passé 45 jours (15 jours de plus pour qui paie en ligne) ;`,
+          `jusqu’à ${G.fineMax} € si l’affaire est jugée ;`,
+          `un retrait de ${G.points} points sur le permis de conduire ;`,
+          'une possible immobilisation du véhicule.',
+        ],
       },
       {
         h2: 'Dérogations : raisons médicales et véhicules blindés',
@@ -96,7 +104,7 @@ const baseGuides = [
       },
       {
         q: 'Le film est-il visible au contrôle technique ?',
-        a: 'Le contrôle technique vérifie notamment l’état et la visibilité à travers le pare-brise. À l’avant, respectez le seuil de 70 % : c’est la règle que les forces de l’ordre peuvent contrôler avec un appareil de mesure.',
+        a: 'Le contrôle technique vérifie notamment l’état et la visibilité à travers le pare-brise. À l’avant, respectez le seuil de 70 % : c’est la règle que les forces de l’ordre contrôlent sur la route, avec ou sans appareil de mesure.',
       },
     ],
   },
@@ -109,6 +117,7 @@ const baseGuides = [
         'Film fumé sur les feux : homologation, visibilité, contrôle technique, réversibilité. Ce qu’il faut savoir avant de teinter vos feux.',
     },
     kicker: 'Réglementation',
+    published: '2026-10-13',
     updated: '2026-12-09',
     service: 'feux-arriere-teintes',
     brief: [
@@ -167,6 +176,7 @@ const baseGuides = [
         `Pourquoi les optiques jaunissent, ce que change une rénovation (ponçage, polissage, protection), quand remplacer le phare. Les deux phares : ${P.headlights}.`,
     },
     kicker: 'Entretien',
+    published: '2026-10-13',
     updated: '2026-12-09',
     service: 'renovation-phares',
     brief: [
@@ -232,6 +242,7 @@ const baseGuides = [
         : 'Fibre optique, générateur LED, scintillement, étoiles filantes, constellation : comment se pose un ciel étoilé dans le pavillon d’une voiture.',
     },
     kicker: 'Personnalisation',
+    published: '2026-10-13',
     updated: '2026-12-14',
     service: 'ciel-etoile',
     brief: [
@@ -307,6 +318,7 @@ const baseGuides = [
         'Lustrage, polissage, cire, scellant ou céramique : ce que chacun corrige ou protège sur une peinture terne ou micro-rayée, et dans quel ordre les faire.',
     },
     kicker: 'Detailing',
+    published: '2026-10-13',
     updated: '2026-12-09',
     brief: [
       'Le polissage corrige : il retire une très fine épaisseur de vernis pour effacer micro-rayures et hologrammes.',
@@ -367,6 +379,7 @@ const baseGuides = [
       description: `Tarifs de pose de films solaires à Vouvray, près de Tours : 3/4 arrière dès ${P.tintFrom} selon la catégorie, vitres avant, pare-brise. Ce qui fait varier le prix.`,
     },
     kicker: 'Tarifs',
+    published: '2026-10-13',
     updated: '2026-12-09',
     service: 'vitres-teintees',
     brief: [
@@ -422,6 +435,7 @@ const baseGuides = [
       description: 'Pourcentage de teinte des vitres : ce que veut dire 5, 15, 25, 35 ou 50 %, le rendu de chaque teinte, la vision de nuit et la règle des 70 % à l’avant.',
     },
     kicker: 'Conseils',
+    published: '2026-10-13',
     updated: '2026-12-09',
     service: 'vitres-teintees',
     brief: [
@@ -484,6 +498,7 @@ const baseGuides = [
       description: 'Film teinté, métallisé ou nano-céramique : comment chacun agit sur la lumière et la chaleur, et pourquoi le pourcentage de teinte ne dit pas tout.',
     },
     kicker: 'Technologie',
+    published: '2026-10-13',
     updated: '2026-12-09',
     service: 'vitres-teintees',
     brief: [
@@ -537,7 +552,8 @@ const baseGuides = [
 /**
  * The long-form additions of 29 November 2026 (content/guides-more/<slug>.js): each new section
  * goes after the existing one whose heading is its `after`, in order, else at the end; the new
- * questions follow the existing ones. The guide keeps its first date (`published`) and takes the
+ * questions follow the existing ones. The guide keeps its first date (`published`, written in the
+ * guide itself: without it, each update moved the date given to Google) and takes the
  * day of the additions as its last update.
  */
 const MORE = {

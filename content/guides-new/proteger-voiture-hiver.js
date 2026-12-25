@@ -82,7 +82,7 @@ export const guide = {
     {
       h2: 'Une céramique avant l’hiver ?',
       p: [
-        'Un revêtement céramique résiste mieux aux salissures et aux produits agressifs, et rend le lavage plus simple. C’est un vrai confort pour une voiture qui roule tout l’hiver et qu’il faut rincer souvent.',
+        'Un [revêtement céramique](/traitement-ceramique/) résiste mieux aux salissures et aux produits agressifs, et rend le lavage plus simple. C’est un vrai confort pour une voiture qui roule tout l’hiver et qu’il faut rincer souvent.',
         'Il se pose sur un vernis lavé, décontaminé et dégraissé, corrigé si besoin, puis demande un temps de séchage : en règle générale, ni pluie ni lavage pendant les premières 24 heures. Mieux vaut donc le prévoir avant que les routes ne soient salées. Le rôle de la céramique, face à la cire et au scellant, est détaillé dans notre guide [polissage, céramique ou cire](/guides/polissage-ceramique-cire/).',
       ],
     },
@@ -105,7 +105,7 @@ export const guide = {
     {
       h2: 'Préparer l’hiver à l’atelier de Vouvray, près de Tours',
       p: [
-        'SOLAR CAR 37 vous reçoit au 395 rue des Entrepreneurs, 37210 Vouvray, dans la zone d’activités de l’Étang Vignon, à une dizaine de kilomètres de Tours, du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Décontamination, polissage et céramique se font sur place, dans un local propre et éclairé.',
+        'SOLAR CAR 37 vous reçoit au 395 rue des Entrepreneurs, 37210 Vouvray, dans la zone d’activités de l’Étang Vignon, à 13 km de Tours, du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Décontamination, polissage et céramique se font sur place, dans un local propre et éclairé.',
         'Le detailing est établi sur devis, après examen de la peinture : [demandez un devis](/contact/?prestation=detailing-carrosserie) en indiquant le modèle, la couleur, l’usage de la voiture et les défauts remarqués, ou appelez le 06 12 04 57 00. La rénovation des phares peut figurer sur le même devis ; les vitres teintées, elles, se réservent en ligne.',
       ],
     },

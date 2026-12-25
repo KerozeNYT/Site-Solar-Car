@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker.js';
-import { hitFromPage, sourceOf, hostOf, record } from '../stats.js';
+import { hitFromPage, sourceOf, hostOf, record, HEARD } from '../stats.js';
+import { howHeard, howHeardKeys, howHeardText, howHeardParse } from '../../content/booking.js';
 import { monthFigures, monthMail, sendMonthly, shiftMonth } from '../stats-report.js';
 import { fakeStats } from './fake-stats.mjs';
 
@@ -35,6 +36,16 @@ test('sources: search engines, Google profile, social networks, other sites, dir
   assert.equal(sourceOf('facebook.com'), 'reseaux');
   assert.equal(sourceOf('pagesjaunes.fr'), 'sites');
   assert.equal(sourceOf(''), 'direct');
+  // the assistants: by the referring site, or by the utm_source ChatGPT adds to its links (its app
+  // sends no referring site); gemini.google.com is not a Google search
+  for (const h of ['chatgpt.com', 'perplexity.ai', 'gemini.google.com', 'copilot.microsoft.com', 'claude.ai', 'chat.mistral.ai']) assert.equal(sourceOf(h), 'ia', h);
+  assert.equal(sourceOf('', 'chatgpt.com'), 'ia');
+  assert.equal(sourceOf('monsite-chatgpt.com'), 'sites');
+  assert.equal(sourceOf('', 'chatgpt.com', 'cpc'), 'pub');
+  const app = hitFromPage(JSON.stringify({ t: 'page', p: '/vitres-teintees/', e: 1, r: '', u: 'chatgpt.com', m: '', g: '' }), 'site');
+  assert.deepEqual([app.source, app.ref, app.detail], ['ia', 'chatgpt.com', undefined]);
+  const web = hitFromPage(JSON.stringify({ t: 'page', p: '/', e: 1, r: 'www.perplexity.ai', u: '', m: '', g: '' }), 'site');
+  assert.deepEqual([web.source, web.ref], ['ia', 'perplexity.ai']);
   // an ad click (Google Ads adds gclid; other campaigns say utm_medium=cpc)
   assert.equal(sourceOf('google.com', '', '', true), 'pub');
   assert.equal(sourceOf('', 'facebook', 'cpc'), 'pub');
@@ -219,6 +230,14 @@ test('« Comment nous avez-vous connus ? »: one row per ticked box, sorted on t
   const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }).format(new Date());
   const mail = monthMail(await monthFigures(env, month), {});
   assert.match(mail.html || mail, /Comment ils vous ont connus[\s\S]*Réseaux sociaux[\s\S]*>2</);
+});
+
+test('every answer of « Comment nous avez-vous connus ? » has its name in the statistics', () => {
+  for (const c of howHeard) assert.ok(HEARD[howHeardKeys[c]], c);
+  const ai = howHeard.find((c) => /Assistant IA/.test(c));
+  // written on the client's card then read back (its label holds a comma)
+  assert.deepEqual(howHeardParse(howHeardText([ai, 'Autre'], 'Salon auto')), { channels: [ai, 'Autre'], other: 'Salon auto' });
+  assert.deepEqual(hitFromPage(JSON.stringify({ t: 'connu', p: '/contact/', c: [ai] }), 'site').map((x) => x.source), ['ia']);
 });
 
 test('the statistics page says what made visits « Publicité », and where they came from', async () => {

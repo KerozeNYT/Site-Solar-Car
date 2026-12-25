@@ -1390,6 +1390,56 @@ ${terms.length ? `<p style="margin:16px 0 0;font-size:12px;line-height:1.55;colo
 }
 
 /**
+ * « Dernier jour » (booking/dernier-jour.js, 25 December 2026): the e-mail to one person the day a
+ * promotion ends, approved by the workshop. x: { kind ('devis' | 'client'), email, first, last, client,
+ * subject, body, mode, href (the calendar, the discount on it), view (the quote's page), asked,
+ * token (its link to stop the offers), refs, campaign, gift }; promo: { code, percent, amount, expires }.
+ * A client of the campaign: the campaign's look, its gift card, its counted clicks.
+ */
+export function lastDayMail(env, x, promo) {
+  const off = promo.percent ? `−${String(promo.percent).replace('.', ',')} %` : `−${euros(promo.amount)}`;
+  const whole = (t) => String(t).replace(/(\d) (?=[%€])/g, '$1\u00a0'); // (« −15 % » never cut at the end of a line)
+  const tight = whole(off);
+  const xmas = /^2[0-6] décembre/.test(fullDate(promo.expires));
+  const wish = xmas ? 'Je vous souhaite un très joyeux Noël, à vous et à vos proches.' : 'À très bientôt à l’atelier,';
+  if (x.kind === 'client')
+    return campaignMail(
+      env,
+      { id: x.campaign, code: promo.code, promo, subject: x.subject, title: `Dernier jour : ${tight}`, text: whole(x.body), outro: `Une question, un projet pour votre voiture ? Répondez simplement à cet e-mail : je vous réponds personnellement.\n\n${wish}` },
+      { clientId: x.client, email: x.email, first: x.first, last: x.last, token: x.token, gift: x.gift }
+    );
+  const api = String(R.api || '').replace(/\/$/, '');
+  const stop = x.token ? `${api}/api/desinscription?c=${encodeURIComponent(x.client)}&t=${encodeURIComponent(x.token)}` : '';
+  const owner = (B.owner || '').split(' ')[0] || B.name;
+  const label = x.mode === 'rappel' ? `Je profite des ${tight}` : `Réserver avec ${tight}`;
+  const ask = 'Une question, une hésitation ? Répondez simplement à cet e-mail, ou appelez-nous : nous en parlons volontiers.';
+  const until = fullDate(promo.expires);
+  const terms = x.mode === 'rappel' ? `Le code ${promo.code} (${off}) vaut pour les accords donnés jusqu’au ${until} à 23 h 59, même pour un rendez-vous après cette date.` : `Le code ${promo.code} (${off}) vaut pour les réservations faites jusqu’au ${until} à 23 h 59, même pour un rendez-vous après cette date.`;
+  return {
+    from: `${B.name} <${B.email}>`,
+    to: [x.email],
+    reply_to: relayAddress(env) ? named(B.name, relayAddress(env)) : B.email,
+    subject: subjectFor(x.subject, niceName(x.first)),
+    headers: { ...(threadHeaders(x.refs) || {}), ...(stop ? { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : {}) },
+    html: luxShell(
+      `Dernier jour : ${tight}`,
+      `${luxParas(whole(withName(x.body, niceName(x.first))))}
+<p style="margin:6px 0 10px;text-align:center">${goldButton(x.href, label)}</p>
+${x.view ? `<p style="margin:0 0 6px;text-align:center"><span style="display:inline-block;margin:5px 4px">${ghostButton(x.view, 'Revoir mon devis')}</span></p>` : ''}
+<div style="height:8px;line-height:8px">&nbsp;</div>${lp(esc(ask))}${lp(esc(wish))}
+${lp(`<b>${esc(owner)}</b> — ${esc(B.name)}`)}
+<p style="margin:16px 0 0;font-size:12px;line-height:1.55;color:${MUTED}">${esc(terms)}</p>`,
+      {
+        preheader: `${off} avec le code ${promo.code}, jusqu’à ce soir 23 h 59 : la remise est déjà appliquée.`,
+        kicker: 'Jusqu’à ce soir, 23 h 59',
+        foot: `Vous recevez cet e-mail parce que vous nous avez demandé un devis le ${esc(fullDate(x.asked))}.${stop ? ` <a href="${esc(stop)}" style="color:#9c927c">Ne plus recevoir nos offres</a>.` : ''}`,
+      }
+    ),
+    text: [withName(x.body, niceName(x.first)), `${label} : ${x.href}`, x.view ? `Revoir mon devis : ${x.view}` : '', ask, wish, `${owner} — ${B.name}\n${B.phone}`, terms, stop ? `Ne plus recevoir nos offres : ${stop}` : ''].filter(Boolean).join('\n\n').replace(/\*\*/g, ''),
+  };
+}
+
+/**
  * A batch of campaign e-mails, one request (Resend's batch, 100 at most): no copy to the workshop
  * (it would get hundreds). Returns { ok: [index…], failed: [{ index, error }] }; throws when Resend
  * refuses the whole batch for a passing reason (too many requests, its servers): tried again later.

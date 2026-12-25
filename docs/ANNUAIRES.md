@@ -146,8 +146,8 @@ automatique ») n'apportent rien et peuvent nuire.
 
 | Annuaire | Fait le | Nom vérifié `SOLAR CAR 37` | Vérification reçue |
 |---|---|---|---|
-| Bing Webmaster Tools | | sans objet | |
-| Bing Places | | | |
+| Bing Webmaster Tools | 8 décembre 2026 (e-mail de Bing) | sans objet | oui |
+| Bing Places | 11 décembre 2026 (e-mail « Votre entreprise est active sur Bing ») | **non : « Solar Car Tours (37) », à corriger** | oui |
 | Apple Business Connect | | | |
 | PagesJaunes | | | |
 | CMA 37 / CCI Touraine | | | |
@@ -194,7 +194,7 @@ fausse (adresse, prix, nom « Tours ») ?
 |---|---|---|---|---|
 | | ChatGPT | | | |
 | | Gemini | | | |
-| | Claude | | | |
+| Décembre 2026 (25, 8 questions, recherche web de Claude) | Claude | 0 sur 8 | aucun atelier d'Indre-et-Loire ; idGarages, PagesJaunes, Custplace, AD, Vroomly, GoodMecano | sans objet (atelier non cité) |
 | | Copilot | | | |
 
 Envoie-moi le relevé : une info fausse vient presque toujours d'un annuaire ou d'une fiche qui dit

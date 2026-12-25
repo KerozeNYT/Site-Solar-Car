@@ -6,6 +6,13 @@
  * Légifrance before going live: articles R316-3 and R316-3-1 of the Code de la route, décret
  * n° 2016-448 of 13 April 2016, arrêté of 18 October 2016.
  *
+ * Read again on 25 December 2026: the rule, the fine and the points on Service-Public (F19459,
+ * checked there on 2 November 2026; amounts F18509, 20 November 2026). How the offence is proved:
+ * Cour de cassation, 13 November 2018, n° 18-80.944 (what the officer sees and writes down is
+ * enough, no measuring device needed), known from the extracts of Légifrance shown by the search
+ * engine and from several lawyers' comments: Légifrance refuses robots, so its pages were not
+ * opened. The links to the code and to the order of 18 October 2016 are those Service-Public gives.
+ *
  * Key point: the 70 % threshold applies to the glazing WITH its film. A film's own percentage
  * never makes a window compliant: the total is roughly glass × film (85 % × 70 % ≈ 60 %).
  */
@@ -16,11 +23,28 @@ export const glazing = {
   decree: 'décret n° 2016-448 du 13 avril 2016',
   fine: 135, // € (amende forfaitaire, 4e classe)
   points: 3,
+  finePaidEarly: 90, // € within 15 days (15 more when paying online)
+  finePaidLate: 375, // € after 45 days (15 more when paying online)
+  fineMax: 750, // € at most, before the court
+  // the offences of the latest year known (ONISR, « Bilan 2025 des infractions au code de la route »,
+  // 3 December 2026: 5 717 by the national forces and 339 by the municipal police)
+  year: { year: 2025, offences: 6056, points: 13647 },
   // typical factory glass, only to explain the arithmetic (never presented as a measurement)
   typicalGlass: 85,
   exemptions:
     'véhicules blindés homologués, et véhicules transportant une personne atteinte de l’une des affections listées par l’arrêté du 18 octobre 2016 (protoporphyrie érythropoïétique, porphyrie érythropoïétique congénitale, xeroderma pigmentosum)',
 };
+
+/** The official pages behind those facts, listed at the end of the guide about the law. */
+export const glazingSources = [
+  { label: 'Code de la route, articles R316-1 à R316-10 (transparence des vitres : R316-3)', by: 'Légifrance', url: 'https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006074228/LEGISCTA000006159582' },
+  { label: 'Décret n° 2016-448 du 13 avril 2016', by: 'Légifrance', url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000032396247' },
+  { label: 'Arrêté du 18 octobre 2016 : homologation des vitrages et installation dans les véhicules', by: 'Légifrance', url: 'https://www.legifrance.gouv.fr/loda/id/JORFTEXT000033334651/' },
+  { label: 'Cour de cassation, arrêt n° 18-80.944 du 13 novembre 2018 : la preuve de l’infraction', by: 'Légifrance', url: 'https://www.legifrance.gouv.fr/juri/id/JURITEXT000037644558/' },
+  { label: 'Équipements obligatoires en voiture : les vitres', by: 'Service-Public', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F19459' },
+  { label: 'Amende forfaitaire au code de la route : montants et délais', by: 'Service-Public', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F18509' },
+  { label: 'Bilan 2025 des infractions au code de la route', by: 'Observatoire national interministériel de la sécurité routière', url: 'https://www.onisr.securite-routiere.gouv.fr/etat-de-linsecurite-routiere/bilans-annuels-infractions-et-permis-points/bilan-2025-des-infractions-au-code-de-la-route' },
+];
 
 /** Rough total transmission of a film on typical factory glass (explanation only). */
 export const onTypicalGlass = (filmVlt) => Math.round((filmVlt * glazing.typicalGlass) / 100);

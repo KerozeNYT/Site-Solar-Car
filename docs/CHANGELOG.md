@@ -1,5 +1,23 @@
 # Journal des changements
 
+## 25 décembre 2026 — Site : la loi sur les vitres relue aux textes, « Assistant IA » dans les provenances
+
+- **Guide « Vitres teintées : ce que dit la loi »** : un agent peut verbaliser sans appareil de mesure (le guide disait le contraire) ; amende à 90 €, 135 €, 375 € ou 750 € selon le cas ; chiffres nationaux de 2025 ; liste « Sources officielles » en bas de page.
+- **« À 13 km de Tours » partout** : le site disait tantôt « une dizaine de kilomètres », tantôt 10 km. Mesuré par la route : 13 km.
+- **Guides signés** : « Publié par l'atelier SOLAR CAR 37, à Vouvray, près de Tours » sous le chapeau. Huit guides donnaient à Google leur date de mise à jour comme date de publication : corrigé (13 octobre 2026).
+- **Traitement céramique** : 8 pages y mènent dans leur texte, contre 2. Trois réalisations (break C 63, Classe A, BMW Série 2) gagnent aussi un lien.
+- **« Comment nous avez-vous connus ? »** : nouvelle réponse « Assistant IA (ChatGPT, Gemini…) ». Les statistiques ont une nouvelle source, « Assistants IA ».
+- **Formulaire de devis sur téléphone** : la phrase de consentement ne se coupe plus en deux colonnes.
+- Technique : `content/regulation.js` (`glazingSources`), `src/templates/pages.js` (`guidePage`), `booking/stats.js` (`ASSISTANT`), `content/booking.js` (`howHeard`). Mise en ligne : le serveur de réservation d'abord, le site ensuite. Mesures et suite : docs/SEO-SUIVI.md (25 décembre).
+
+## 25 décembre 2026 — Atelier : « Dernier jour » d'une remise, les e-mails à valider un par un
+
+- **Le dernier jour d'un code promo, un e-mail est prêt pour chaque personne** : devis en attente, clients qui ont cliqué dans la campagne sans réserver, ceux qui ont écrit en dernier, devis classés sans réponse.
+- **Le bouton « Réserver avec −15 % »** ouvre l'agenda sur le devis du client, la remise déjà appliquée. Sans durée connue (covering, ciel étoilé…), le client voit son prix remisé, accepte, et l'atelier l'appelle.
+- **Rien ne part tout seul** : vous lisez l'e-mail tel qu'il arrivera, vous changez le texte si besoin, « Envoyer » ou « Passer », et le suivant arrive. Une notification à l'atelier le matin, une pastille à l'accueil.
+- **Laissés de côté** : désinscrits, rendez-vous déjà pris, adresse déjà écrite, et devis où le code est déjà écrit (leur remise reste après ce soir).
+- Technique : `booking/dernier-jour.js`, `booking/dernier-jour-page.js` (nouveaux), `mail.js` (`lastDayMail`), `store.js`, `worker.js` (`lastDayTick`), `atelier.js`, `atelier-look.js`. Tests : `booking/test/dernier-jour.test.mjs` (9).
+
 ## 23 décembre 2026 — Le site dans l'atelier en 3D, film d'accueil V6 (maquette, PAS EN LIGNE)
 
 Sur la branche de travail seulement, en attente de l'accord de l'atelier.

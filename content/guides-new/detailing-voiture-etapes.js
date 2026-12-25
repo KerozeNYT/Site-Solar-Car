@@ -87,7 +87,7 @@ export const guide = {
     {
       h2: 'Étape 4 : protéger, puis finir',
       p: [
-        'Après un polissage, la carrosserie est dégraissée : les résidus de polish sont retirés pour que la protection accroche au vernis, et non à un film gras. Vient ensuite la protection prévue au forfait (protection légère, scellant ou revêtement céramique), avec le temps de séchage qu’elle demande.',
+        'Après un polissage, la carrosserie est dégraissée : les résidus de polish sont retirés pour que la protection accroche au vernis, et non à un film gras. Vient ensuite la protection prévue au forfait (protection légère, scellant ou [revêtement céramique](/traitement-ceramique/)), avec le temps de séchage qu’elle demande.',
         'Les finitions font la différence à la livraison : jantes lustrées, brillant sur les pneus, joints, vitrages et optiques repris un à un. Un dernier contrôle sous la lumière permet de vérifier chaque élément. À la restitution, nous vous expliquons comment laver la voiture pour garder le résultat.',
       ],
     },
@@ -118,7 +118,7 @@ export const guide = {
     {
       h2: 'Un detailing à l’atelier de Vouvray, près de Tours',
       p: [
-        'SOLAR CAR 37 réalise ses detailings au 395 rue des Entrepreneurs, 37210 Vouvray, dans la zone d’activités de l’Étang Vignon, à une dizaine de kilomètres de Tours. Polissage et céramique se font sur place, dans un local propre et bien éclairé. L’atelier est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h.',
+        'SOLAR CAR 37 réalise ses detailings au 395 rue des Entrepreneurs, 37210 Vouvray, dans la zone d’activités de l’Étang Vignon, à 13 km de Tours. Polissage et céramique se font sur place, dans un local propre et bien éclairé. L’atelier est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h.',
         'Le detailing ne se réserve pas en ligne. Pour [demander un devis](/contact/?prestation=detailing-carrosserie), indiquez le modèle, l’année, la couleur et l’usage de la voiture, les défauts remarqués et le forfait qui vous intéresse, ou appelez l’atelier au 06 12 04 57 00. Des voitures passées entre nos mains sont présentées dans nos [réalisations](/realisations/), et notre page [detailing près de Tours](/detailing-carrosserie/#detailing-pres-de-tours) s’adresse aux conducteurs de l’agglomération.',
       ],
     },

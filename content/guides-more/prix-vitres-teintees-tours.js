@@ -109,7 +109,7 @@ export const sections = [
   {
     h2: 'Vous venez de Tours ?',
     p: [
-      'L’atelier est à Vouvray, dans la zone d’activités de l’Étang Vignon, à une dizaine de kilomètres de Tours : on rejoint la rive droite de la Loire, on suit le quai jusqu’à Vouvray, puis la route de Monnaie jusqu’à la zone. Les prix sont les mêmes, sans supplément de distance, et vous repartez avec la voiture le jour même.',
+      'L’atelier est à Vouvray, dans la zone d’activités de l’Étang Vignon, à 13 km de Tours : on rejoint la rive droite de la Loire, on suit le quai jusqu’à Vouvray, puis la route de Monnaie jusqu’à la zone. Les prix sont les mêmes, sans supplément de distance, et vous repartez avec la voiture le jour même.',
       'Le trajet détaillé et les questions des conducteurs tourangeaux sont sur la page [vitres teintées à Tours](/vitres-teintees/#atelier-touraine).',
     ],
   },
@@ -130,6 +130,6 @@ export const faq = [
   },
   {
     q: 'Y a-t-il un supplément quand on vient de Tours ?',
-    a: 'Non : les prix sont les mêmes, sans supplément de distance. L’atelier est à Vouvray, à une dizaine de kilomètres de Tours, et la pose se fait dans la journée.',
+    a: 'Non : les prix sont les mêmes, sans supplément de distance. L’atelier est à Vouvray, à 13 km de Tours, et la pose se fait dans la journée.',
   },
 ];
