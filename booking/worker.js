@@ -2284,6 +2284,20 @@ export async function campaignTick(env, now = Date.now(), { force = false, max =
 }
 
 /**
+ * The last day of a promotion (booking/dernier-jour.js): once, from 9 o'clock, the workshop told on
+ * its phone that the e-mails of the last day are ready to read, one by one. Nothing is sent to anyone.
+ */
+export async function lastDayTick(env, now = Date.now()) {
+  if (!env.ATELIER) return {};
+  const [h, m] = utcToZoned(now, R.timeZone).time.split(':').map(Number);
+  if (h < CR.from || h >= 21 || m % CR.everyMinutes !== CR.atMinute) return {};
+  const r = await db(env, 'lastday/ask', { now });
+  if (!r.n) return {};
+  await notify(env, { title: `Dernier jour ${r.off} : ${r.n} e-mail${r.n > 1 ? 's' : ''} à valider`, body: 'Un par personne, prêts à relire. Rien ne part sans vous.', url: '/atelier/dernier-jour', tag: 'dernier-jour' }, now);
+  return { n: r.n, kept: r.kept, by: r.by };
+}
+
+/**
  * « Envoyer tout de suite » (1 December 2026): the campaign's e-mail to one person at once, its gift
  * card made, counted with the others (who received it, clicks). { ok, to } or { error, needName }
  */
@@ -2504,6 +2518,7 @@ export default {
       ctx.waitUntil(sendPlannedMails(env, t).then((r) => r.sent + r.failed + r.dropped && console.log('[mail] planned', JSON.stringify(r))).catch((err) => console.error('[mail] planned', err)));
       // the campaign going on: a few e-mails every 10 minutes in the daytime (content/campaigns.js)
       ctx.waitUntil(campaignTick(env, t).then((r) => (r.sent || r.failed || r.finished || r.error || r.asked) && console.log('[campagne]', JSON.stringify(r))).catch((err) => console.error('[campagne]', err)));
+      ctx.waitUntil(lastDayTick(env, t).then((r) => r.n && console.log('[dernier jour]', JSON.stringify(r))).catch((err) => console.error('[dernier jour]', err)));
       if (new Date(t).getUTCMinutes() === 23) ctx.waitUntil(plannedDeposits(env, t).then((r) => r.sent + r.freed && console.log('[deposit] planned', JSON.stringify(r))).catch((err) => console.error('[deposit] planned', err)));
       // the notifications of the clients' app: reminders, documents, vouchers, then the queue
       ctx.waitUntil(pushJobs(env, t).then((r) => Object.keys(r).length && console.log('[appli push]', JSON.stringify(r))).catch((err) => console.error('[appli push]', err)));

@@ -39,6 +39,7 @@ import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './cl
 // the clients' app (www.solarcar37.fr/appli/): its accounts, codes, sessions and welcome voucher
 import { appSchema, appRoute } from './appli-store.js';
 import { gestionSchema, gestionRoute, expenseFile, seedGestion } from './gestion-store.js';
+import { lastDaySchema, lastDayRoute } from './dernier-jour.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
 const TAKEN = CANALS;
@@ -412,6 +413,7 @@ export class Atelier {
     const x = (q) => this.sql.exec(q);
     appSchema(x);
     gestionSchema(x);
+    lastDaySchema(x);
     x(`CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, owner TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', origin TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, used_by TEXT NOT NULL DEFAULT '', used_ref TEXT NOT NULL DEFAULT '', used_where TEXT NOT NULL DEFAULT '')`);
     x('CREATE INDEX IF NOT EXISTS codes_origin ON codes (origin)');
     // added after the first codes were made (already there: the error is expected)
@@ -2064,6 +2066,8 @@ export class Atelier {
     if (path.startsWith('app/')) return appRoute(this, path, b, now);
     // « Ma société »: expenses, URSSAF, deadlines, stock (booking/gestion-store.js)
     if (path.startsWith('gestion/')) return gestionRoute(this, path, b, now);
+    // « Dernier jour » of a promotion: the e-mails to approve one by one (booking/dernier-jour.js)
+    if (path.startsWith('lastday/')) return lastDayRoute(this, path, b, now);
     switch (path) {
       // ------------------------------------------------ e-mail campaigns (content/campaigns.js)
       // one gift card for an appointment (30 November 2026): another card already used on it, or a

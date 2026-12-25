@@ -470,6 +470,30 @@ envoyée à tout le fichier client, chaque e-mail à une seule personne.
   Premium) : elles se suivent sur la page de leur campagne. Elles se règlent comme les autres (en
   ligne à l'étape du paiement, à l'atelier depuis la page du RDV).
 
+## Dernier jour d'une remise (25 décembre 2026)
+
+`/atelier/dernier-jour` (accueil, « Plus d'outils », recherche). Le jour où un code promo public se
+termine, l'atelier prépare un e-mail par personne. **Aucun ne part sans « Envoyer ».**
+
+- **Pour qui**, dans cet ordre : les devis envoyés sans rendez-vous (demande ou dernier message de
+  moins de 120 jours) ; les clients qui ont touché un bouton de la campagne de ce code sans réserver
+  depuis ; ceux qui ont écrit en dernier (leur message s'affiche au-dessus de l'e-mail) ; les devis
+  classés sans suite sans réponse, dernier message de moins de 60 jours.
+- **Le bouton** suit le devis : « agenda » (un devis chiffré : `/devis/?…&choix=1&code=NOEL`, le
+  calendrier avec la remise), « réservation » (pas de devis en ligne, vitres ou feux :
+  `/reservation/?code=NOEL`, et la carte cadeau de la campagne), « rappel » (les autres prestations :
+  le client accepte, l'atelier l'appelle pour la date).
+- **Laissés de côté** : désinscrits des offres, rendez-vous pris depuis, une adresse déjà écrite pour
+  ce code. Un devis où le code est **déjà écrit** garde sa remise après le dernier jour : il est
+  montré à part, sans e-mail.
+- **Prix** : avant et après la remise dans l'atelier seulement, jamais dans l'e-mail. Un devis qui a
+  déjà une remise le dit en orange : les deux se cumulent.
+- **Une page par e-mail** : l'e-mail tel qu'il arrivera, « Modifier le texte » (gardé), « Essayer le
+  bouton », « Envoyer », « Passer » (se remet dans la liste). L'envoi est noté dans la discussion ou
+  sur la fiche. Un e-mail refusé reste à envoyer. Après l'heure de fin, plus rien ne part.
+- **L'atelier est prévenu** une fois, à partir de 9 h (`lastDayTick`), et une pastille reste à
+  l'accueil tant qu'il en reste.
+
 ## Suivi J+7 : nouvelles, bon d'achat et avis Google (27 novembre 2026)
 
 Une tuile « Suivi J+7 » sur l'accueil, à côté des devis, et la page `/atelier/suivi` : chaque

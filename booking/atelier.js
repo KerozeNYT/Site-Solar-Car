@@ -51,6 +51,7 @@ import { siteThemes } from '../content/themes.js';
 import { CSS, JS, CSS_V, JS_V, EARLY_JS, EARLY_V } from './atelier-look.js';
 import { notify, vapidKeys, SW } from './push.js';
 import { gestionPages } from './gestion-page.js';
+import { lastDayPages } from './dernier-jour-page.js';
 import { proSheetPdf, PRO_TERMS, SHEETS } from './pro-sheet.js';
 import { agreementHtml, inviteToken } from './pro-space.js';
 import { draftOn, writeDraft, checkDraftKey, SYSTEM_REPLY } from './redaction.js';
@@ -250,7 +251,7 @@ const DOCK = [...TABS.filter((t) => t && ['/atelier', '/atelier/ecran', '/atelie
 // (the dock: Accueil, Bureau (the office screen, the day), Devis, RDV, Plus)
 /** the pages of « Ma société » (booking/gestion-page.js) */
 const SOCIETE = ['/atelier/gestion', '/atelier/depenses', '/atelier/previsionnel', '/atelier/urssaf', '/atelier/echeances', '/atelier/stock', '/atelier/relances', '/atelier/recettes'];
-const UNDER_PLUS = new Set([...SOCIETE, '/atelier/appli', '/atelier/factures', '/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
+const UNDER_PLUS = new Set([...SOCIETE, '/atelier/dernier-jour', '/atelier/appli', '/atelier/factures', '/atelier/campagnes', '/atelier/connexions', '/atelier/securite', '/atelier/reseaux', '/atelier/recettes', '/atelier/stripe', '/atelier/clients', '/atelier/pros', '/atelier/codes', '/atelier/premium', '/atelier/stats', '/atelier/fiche', '/atelier/plus', '/atelier/recherche']);
 /** « + Nouveau »: what is made most often */
 const NEW = [
   ['/atelier/rdv/nouveau', 'cal', 'Nouveau rendez-vous', 'Téléphone, e-mail ou atelier : créneau, acompte'],
@@ -728,6 +729,9 @@ export async function atelier(req, env, url, now) {
   // « Ma société »: the year, the expenses, the URSSAF, the deadlines, the stock (booking/gestion-page.js)
   const societe = await GESTION.route(req, env, url, path, now);
   if (societe) return societe;
+  // « Dernier jour » of a promotion: the e-mails to read and send one by one (booking/dernier-jour-page.js)
+  const lastDay = await LASTDAY.route(req, env, url, path, now);
+  if (lastDay) return lastDay;
   if (path === '/atelier/recettes' && req.method === 'GET') return recettesPage(env, url, now);
   if (path === '/atelier/recettes.csv' && req.method === 'GET') {
     const { label, from, to, key } = recettesSpan(url, now);
@@ -2712,7 +2716,7 @@ const FEED = {
 async function home(env, url, now) {
   const today = paris(now).date;
   const from = `${today.slice(0, 8)}01`;
-  const [sum, events, band, visits, list, act, gifts, rv, camp, planned, vir, soc] = await Promise.all([
+  const [sum, events, band, visits, list, act, gifts, rv, camp, planned, vir, soc, last] = await Promise.all([
     db(env, 'summary', { from, to: today, now }),
     agenda(env, today, addDays(today, 6)),
     db(env, 'banner/get'),
@@ -2730,6 +2734,8 @@ async function home(env, url, now) {
     db(env, 'transfers/pending').catch(() => ({ transfers: [] })),
     // « Ma société »: the dials, and what is due soon
     db(env, 'gestion/overview', { now }).catch((err) => (console.error('[gestion] accueil', err.message), null)),
+    // a promotion ending today: its e-mails to approve
+    db(env, 'lastday/count', { now }).catch((err) => (console.error('[dernier jour] accueil', err.message), null)),
   ]);
   const reviews = rv?.due || [];
   const transfers = (vir?.transfers || []).filter((x) => x.transfer.kind !== 'cheque');
@@ -2746,6 +2752,7 @@ async function home(env, url, now) {
 
   // the greeting, and what waits, in a few words
   const pills = [
+    last?.n && ['#ff7a5c', `Dernier jour ${last.off} : ${last.n} e-mail${last.n > 1 ? 's' : ''} à valider`, '/atelier/dernier-jour'],
     qf.open && ['var(--blue)', `${qf.open} devis à répondre`, '/atelier/devis?statut=nouveau'],
     qf.reply && ['var(--violet)', `${qf.reply} réponse${qf.reply > 1 ? 's' : ''} reçue${qf.reply > 1 ? 's' : ''}`, '/atelier/devis?statut=reponse'],
     remind.length && ['var(--amber)', `${remind.length} à relancer`, '/atelier/devis?statut=relancer'],
@@ -3043,6 +3050,7 @@ ${group('Ma société', [
   tile('/atelier/echeances', 'bell', 'Échéances', 'CFE, impôts, assurances : rappelées à temps'),
   tile('/atelier/stock', 'layers', 'Stock', 'Films et produits, alerte avant la panne'),
   tile('/atelier/relances', 'users', 'À recontacter', 'Les clients à qui un mot peut rapporter'),
+  tile('/atelier/dernier-jour', 'clock', 'Dernier jour d’une remise', 'Un e-mail prêt par personne, validé un par un'),
   tile('/atelier/briefing', 'sun', 'Briefing du jour', 'La journée en cinq écrans, à lire ou à écouter'),
 ])}
 ${group('Clients et partenaires', [
@@ -6233,6 +6241,7 @@ const PLACES = [
   ['/atelier/echeances', 'Échéances', 'CFE, impôts, rappels, assurances'],
   ['/atelier/stock', 'Stock', 'films, produits, commander'],
   ['/atelier/relances', 'Clients à recontacter', 'relancer, relances'],
+  ['/atelier/dernier-jour', 'Dernier jour d’une remise', 'relances, promo, NOEL, code, e-mails à valider'],
   ['/atelier/recettes', 'Livre des recettes', 'encaissements, comptabilité, export Excel'],
   ['/atelier/briefing', 'Briefing du jour', 'résumé, écouter'],
   ['/atelier/stripe', 'Paiements Stripe', 'virements, acomptes, banque'],
@@ -7276,4 +7285,5 @@ async function campaignPost(req, env, id, what, now) {
 }
 
 // ---------------------------------------------------------------- « Ma société » (booking/gestion-page.js)
+const LASTDAY = lastDayPages({ page, esc, eur, ico, back, paris, dayLabel, hour });
 const GESTION = gestionPages({ page, esc, eur, ico, back, paris, dayLabel, hour, name, cap, csvText, atelierFetch, b64, agenda, bookingHref, kindNames });
