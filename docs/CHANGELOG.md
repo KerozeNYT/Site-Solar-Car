@@ -1,5 +1,15 @@
 # Journal des changements
 
+## 25 décembre 2026 — Site : la loi sur les vitres relue aux textes, « Assistant IA » dans les provenances
+
+- **Guide « Vitres teintées : ce que dit la loi »** : un agent peut verbaliser sans appareil de mesure (le guide disait le contraire) ; amende à 90 €, 135 €, 375 € ou 750 € selon le cas ; chiffres nationaux de 2025 ; liste « Sources officielles » en bas de page.
+- **« À 13 km de Tours » partout** : le site disait tantôt « une dizaine de kilomètres », tantôt 10 km. Mesuré par la route : 13 km.
+- **Guides signés** : « Publié par l'atelier SOLAR CAR 37, à Vouvray, près de Tours » sous le chapeau. Huit guides donnaient à Google leur date de mise à jour comme date de publication : corrigé (13 octobre 2026).
+- **Traitement céramique** : 8 pages y mènent dans leur texte, contre 2. Trois réalisations (break C 63, Classe A, BMW Série 2) gagnent aussi un lien.
+- **« Comment nous avez-vous connus ? »** : nouvelle réponse « Assistant IA (ChatGPT, Gemini…) ». Les statistiques ont une nouvelle source, « Assistants IA ».
+- **Formulaire de devis sur téléphone** : la phrase de consentement ne se coupe plus en deux colonnes.
+- Technique : `content/regulation.js` (`glazingSources`), `src/templates/pages.js` (`guidePage`), `booking/stats.js` (`ASSISTANT`), `content/booking.js` (`howHeard`). Mise en ligne : le serveur de réservation d'abord, le site ensuite. Mesures et suite : docs/SEO-SUIVI.md (25 décembre).
+
 ## 25 décembre 2026 — Atelier : « Dernier jour » d'une remise, les e-mails à valider un par un
 
 - **Le dernier jour d'un code promo, un e-mail est prêt pour chaque personne** : devis en attente, clients qui ont cliqué dans la campagne sans réserver, ceux qui ont écrit en dernier, devis classés sans réponse.

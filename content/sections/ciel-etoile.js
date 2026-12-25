@@ -219,9 +219,9 @@ export const sections = [
     kicker: 'Près de Tours',
     title: 'Votre ciel étoilé posé *à Vouvray*',
     text: [
-      'SOLAR CAR 37 installe les ciels étoilés dans son atelier du 395 rue des Entrepreneurs, à Vouvray (ZA de l’Étang Vignon), à une dizaine de kilomètres au nord-est de Tours. Le travail se fait sur place, du démontage du pavillon jusqu’aux essais.',
+      'SOLAR CAR 37 installe les ciels étoilés dans son atelier du 395 rue des Entrepreneurs, à Vouvray (ZA de l’Étang Vignon), à 13 km de Tours par la route, au nord-est de l’agglomération. Le travail se fait sur place, du démontage du pavillon jusqu’aux essais.',
       'Les conducteurs viennent de Tours, de son agglomération et plus largement d’Indre-et-Loire : la page [zones d’intervention](/zones-intervention/) indique la distance et le trajet depuis chaque commune voisine. Pour fixer un rendez-vous, téléphonez au 06 12 04 57 00 ou passez par le formulaire de devis ; la date de prise en charge est convenue ensemble.',
-      'L’atelier réunit d’autres savoir-faire, à prévoir sur le même devis si vous le souhaitez : des [vitres teintées](/vitres-teintees/) à l’arrière pour un habitacle plus intime, ou un [covering](/covering-dechromage/) pour changer de style à l’extérieur. Pour juger du rendu d’un ciel étoilé, les pavillons d’une BMW Série 2 et d’une Audi S1 figurent parmi nos [réalisations](/realisations/). Accès et horaires : voir la page de [l’atelier de Vouvray](/atelier-vouvray/).',
+      'L’atelier réunit d’autres savoir-faire, à prévoir sur le même devis si vous le souhaitez : des [vitres teintées](/vitres-teintees/) à l’arrière pour un habitacle plus intime, ou un [covering](/covering-dechromage/) pour changer de style à l’extérieur. Pour juger du rendu d’un ciel étoilé, les pavillons d’une [BMW Série 2](/realisations/bmw-serie-2-ciel-etoile/) et d’une [Audi S1](/realisations/audi-s1-ciel-etoile/) figurent parmi nos [réalisations](/realisations/). Accès et horaires : voir la page de [l’atelier de Vouvray](/atelier-vouvray/).',
     ],
   },
 ];

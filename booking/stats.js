@@ -32,7 +32,7 @@ export const ACTIONS = {
 const FROM_PAGES = new Set(['page', 'connu', ...Object.keys(ACTIONS).filter((k) => k !== 'rdv')]);
 
 /** « Comment nous avez-vous connus ? » (quote form and booking page), by short name */
-export const HEARD = { internet: 'Recherche Internet', reseaux: 'Réseaux sociaux', bouche: 'Bouche-à-oreille', client: 'Déjà client', autre: 'Autre', sans: 'Sans réponse' };
+export const HEARD = { internet: 'Recherche Internet', ia: 'Assistant IA', reseaux: 'Réseaux sociaux', bouche: 'Bouche-à-oreille', client: 'Déjà client', autre: 'Autre', sans: 'Sans réponse' };
 
 /** the answers of one form as rows (kind "connu"): one per ticked box (source = its short name,
  *  detail = the « Autre » text), or one "sans" when nothing was ticked */
@@ -44,6 +44,7 @@ export function heardRows(base, channels = [], other = '') {
 
 export const SOURCES = {
   moteurs: 'Moteurs de recherche',
+  ia: 'Assistants IA',
   pub: 'Publicité',
   fiche: 'Fiche Google',
   direct: 'Accès direct',
@@ -52,6 +53,12 @@ export const SOURCES = {
 };
 const SEARCH = /(^|\.)(google\.[a-z.]{2,7}|bing\.com|qwant\.com|duckduckgo\.com|ecosia\.org|yahoo\.com|search\.brave\.com|yandex\.[a-z]{2,3}|startpage\.com|lilo\.org|baidu\.com)$/;
 const SOCIAL = /(^|\.)(facebook\.com|fb\.com|fb\.me|instagram\.com|t\.co|x\.com|twitter\.com|linkedin\.com|lnkd\.in|tiktok\.com|pinterest\.[a-z.]{2,7}|youtube\.com|youtu\.be|snapchat\.com|whatsapp\.com|wa\.me|threads\.net|reddit\.com)$/;
+// the assistants that answer with links (tested before the search engines: gemini.google.com would
+// pass for Google). ChatGPT also signs its links with ?utm_source=chatgpt.com, which stays when the
+// app sends no referring site. The answers written by Google itself (AI Overviews, AI mode) come
+// from google.*: they can't be told apart from a search
+const ASSISTANT = /(^|\.)(chatgpt\.com|chat\.openai\.com|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|copilot\.com|claude\.ai|chat\.mistral\.ai|chat\.deepseek\.com|grok\.com|meta\.ai|you\.com|phind\.com)$/;
+const ASSISTANT_UTM = /^(chatgpt|openai|perplexity|gemini|copilot|claude|mistral)(\.(com|ai))?$/i;
 // the website link of the Google Business Profile, when it carries ?utm_source=fiche-google
 const PROFILE = /^(fiche[-_ ]?google|gbp|gmb|google[-_ ]?(my[-_ ]?)?business)$/i;
 
@@ -72,6 +79,7 @@ const AD_IDS = /^(gclid|gbraid|wbraid|ttclid)(\+(gclid|gbraid|wbraid|ttclid)){0,
 export function sourceOf(ref, utm = '', medium = '', ad = false) {
   if (ad || (medium && PAID.test(medium))) return 'pub';
   if (utm && PROFILE.test(utm)) return 'fiche';
+  if (ASSISTANT.test(ref) || ASSISTANT_UTM.test(utm)) return 'ia';
   if (!ref) return 'direct';
   // Google Maps (web or app): the profile's "Site web" button
   if (/^maps\.google\./.test(ref) || ref === 'com.google.android.apps.maps') return 'fiche';
@@ -105,7 +113,8 @@ export function hitFromPage(text, site) {
       // the ad click ids found in the address (pages before 14 December 2026 sent 1 for « one »)
       const ids = h.g === 1 ? 'identifiant' : typeof h.g === 'string' && AD_IDS.test(h.g) ? h.g : '';
       row.source = sourceOf(ref, str(h.u), str(h.m), !!ids);
-      row.ref = row.source === 'moteurs' || row.source === 'reseaux' || row.source === 'sites' || row.source === 'pub' ? ref : '';
+      // an assistant's app sends no referring site: its name then comes from utm_source
+      row.ref = row.source === 'ia' ? (ASSISTANT.test(ref) ? ref : hostOf(h.u)) : row.source === 'moteurs' || row.source === 'reseaux' || row.source === 'sites' || row.source === 'pub' ? ref : '';
       // what made a visit « Publicité »: the ids, or the utm_medium of the link
       if (row.source === 'pub') row.detail = ids || `utm_medium=${str(h.m).replace(/[^\w-]/g, '').slice(0, 20)}`;
     }

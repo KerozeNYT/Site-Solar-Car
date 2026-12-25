@@ -18,19 +18,27 @@ const big = (n) => n.toLocaleString("fr-FR");
 // NEW sections only, in the order they should appear after the existing ones; `after` (optional) = the exact h2 of the existing section to insert after, else appended at the end
 export const sections = [
   {
-    h2: 'Comment le taux est-il calculé et contrôlé ?',
+    h2: 'Comment le taux est-il calculé ?',
     after: 'Quel pourcentage de teinte à l’avant ? La règle des 70 %',
     p: [
       `La règle figure à l’${G.article}. Elle ne vise pas le pourcentage écrit sur le film, mais la lumière qui traverse réellement la vitre équipée. En première approche, les deux valeurs se multiplient : avec un verre qui laisse passer environ ${G.typicalGlass} % de la lumière et un film annoncé à 70 %, le vitrage obtenu tourne autour de 60 %. Le film affiche le bon chiffre, la vitre est pourtant sous le seuil.`,
-      'Lors d’un contrôle routier, les forces de l’ordre disposent d’appareils qui mesurent cette transmission sur place. Ce qui compte est donc le résultat de cette mesure, pas la fiche du film ni la facture de pose.',
       'C’est pour cette raison que nous ne promettons jamais la conformité d’une vitre avant sur la foi d’un pourcentage : seule une mesure sur le véhicule, film posé, permet de conclure.',
+    ],
+  },
+  {
+    h2: 'Contrôle routier : faut-il un appareil pour verbaliser ?',
+    after: 'Quel pourcentage de teinte à l’avant ? La règle des 70 %',
+    p: [
+      'Non. Il existe des appareils de mesure, mais l’agent n’est pas tenu d’en utiliser un : pour la Cour de cassation, ce qu’il constate et décrit dans son procès-verbal suffit. Dans l’affaire jugée le 13 novembre 2018, il avait noté qu’il ne distinguait pas le conducteur à travers des vitres latérales avant couvertes d’un film noir.',
+      `C’est ensuite au conducteur de prouver le contraire, notamment en démontrant que la vitre laisse passer au moins ${G.frontMin} % de la lumière. La fiche du film n’y suffit pas : elle donne le taux du film seul, pas celui de la vitre équipée.`,
+      `En ${G.year.year}, les forces de l’ordre ont relevé ${big(G.year.offences)} infractions pour vitres surteintées en France, et ${big(G.year.points)} points ont été retirés pour ce motif, selon l’Observatoire national interministériel de la sécurité routière.`,
     ],
   },
   {
     h2: 'Et le film sur le pare-brise ?',
     after: 'Quel pourcentage de teinte à l’avant ? La règle des 70 %',
     p: [
-      `Le pare-brise suit exactement la même règle que les vitres avant : au moins ${G.frontMin} % de lumière, film compris. Comme un pare-brise d’origine ne laisse déjà pas passer toute la lumière, même un film clair fait le plus souvent descendre l’ensemble sous ce seuil.`,
+      `Le pare-brise suit exactement la même règle que les vitres avant : au moins ${G.frontMin} % de lumière, film compris. Comme un pare-brise d’origine ne laisse déjà pas passer toute la lumière, même un film clair fait le plus souvent descendre l’ensemble sous ce seuil. Le texte ajoute que ces vitres ne doivent ni déformer ce que l’on voit au travers, ni en modifier les couleurs.`,
       `À l’atelier, le film athermique (${P.windshield('athermique')}) et le film irisé à effet caméléon (${P.windshield('irise')}) sont chiffrés à part, et leur référence comme leur transmission figurent sur le devis. Un film teinté plus sombre, à 50 % par exemple, n’est pas autorisé sur route pour un pare-brise. Le détail des tarifs est dans notre guide sur le [prix des vitres teintées](/guides/prix-vitres-teintees-tours/).`,
     ],
   },
@@ -74,7 +82,7 @@ export const sections = [
   {
     h2: 'Faire le point à l’atelier de Vouvray',
     p: [
-      'Vous hésitez sur ce qui est permis pour votre voiture ? À l’atelier de la ZA de l’Étang Vignon, à Vouvray, à une dizaine de kilomètres de Tours, nous faisons le point avec vous, vitre par vitre, échantillons en main et à la lumière du jour. Le devis indique ensuite la référence du film, le prix et la durée d’immobilisation du véhicule.',
+      'Vous hésitez sur ce qui est permis pour votre voiture ? À l’atelier de la ZA de l’Étang Vignon, à Vouvray, à 13 km de Tours, nous faisons le point avec vous, vitre par vitre, échantillons en main et à la lumière du jour. Le devis indique ensuite la référence du film, le prix et la durée d’immobilisation du véhicule.',
       'Accès et horaires sont sur la page de [l’atelier](/atelier-vouvray/). Pour un devis ou une question sur un film déjà posé, passez par le [formulaire de contact](/contact/) ; pour teinter l’arrière, le créneau se [réserve en ligne](/reservation/).',
     ],
   },

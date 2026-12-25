@@ -579,7 +579,7 @@ export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', heading
       <${H} id="${id}-title">${esc(title)}</${H}>
       <address class="visit__address">${esc(b.name)}<br>${esc(b.address?.street || '')}<br>${esc(b.address?.postalCode || '')} ${esc(b.address?.city || '')}</address>
       ${b.hoursText ? `<p class="visit__hours" data-hours><span class="label">Horaires</span> ${esc(b.hoursText)}</p>` : ''}
-      ${near.length ? `<p class="visit__near">À une dizaine de kilomètres de Tours, facile d’accès depuis ${esc(near.slice(1).join(', '))}…</p>` : ''}
+      ${near.length ? `<p class="visit__near">À 13 km de Tours, facile d’accès depuis ${esc(near.slice(1).join(', '))}…</p>` : ''}
       <div class="visit__actions">
         <a class="btn btn--primary" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
         ${b.phone ? `<a class="btn btn--ghost" href="${telHref(b.phone)}">${ICONS.phone} ${esc(b.phone)}</a>` : ''}
@@ -1676,7 +1676,7 @@ export function contactPage(ctx) {
         </div>
         ${howHeardField(ctx, 'f-connu-autre')}
         <div class="form__row form__consent">
-          <label class="choice"><input type="checkbox" name="consentement" required aria-describedby="err-consent"> J’accepte que mes données soient utilisées pour répondre à ma demande (voir <a href="/mentions-legales/#confidentialite">confidentialité</a>). <span class="req" aria-hidden="true">*</span></label>
+          <label class="choice"><input type="checkbox" name="consentement" required aria-describedby="err-consent"> <span>J’accepte que mes données soient utilisées pour répondre à ma demande (voir <a href="/mentions-legales/#confidentialite">confidentialité</a>). <span class="req" aria-hidden="true">*</span></span></label>
           <p class="form__error" id="err-consent" data-error-for="consentement" hidden>Cochez cette case pour que nous puissions vous répondre.</p>
         </div>
         <div class="visually-hidden" aria-hidden="true"><label for="f-piege">Laissez ce champ vide</label><input type="text" id="f-piege" name="${formsubmit ? '_honey' : '_gotcha'}" tabindex="-1" autocomplete="off"></div>
@@ -1964,8 +1964,12 @@ export function guidePage(ctx, x) {
   ids.forEach((id, i) => { if (ids.indexOf(id) !== i) ids[i] = `${id}-${i + 1}`; });
   const toc =
     x.sections.length >= 5
-      ? `<nav class="guide__brief guide__toc" aria-labelledby="guide-toc"><p class="guide__brief-title" id="guide-toc">Au sommaire</p><ol>${x.sections.map((sec, i) => `<li><a href="#${ids[i]}">${esc(sec.h2)}</a></li>`).join('')}${x.faq?.length ? '<li><a href="#faq-title">Questions fréquentes</a></li>' : ''}</ol></nav>`
+      ? `<nav class="guide__brief guide__toc" aria-labelledby="guide-toc"><p class="guide__brief-title" id="guide-toc">Au sommaire</p><ol>${x.sections.map((sec, i) => `<li><a href="#${ids[i]}">${esc(sec.h2)}</a></li>`).join('')}${x.sources ? '<li><a href="#sources-officielles">Sources officielles</a></li>' : ''}${x.faq?.length ? '<li><a href="#faq-title">Questions fréquentes</a></li>' : ''}</ol></nav>`
       : '';
+  // the official pages a guide relies on ({ list: [{ label, by, url }], note }), after its text
+  const sources = x.sources
+    ? `<section class="guide__sources" aria-labelledby="sources-officielles"><h2 id="sources-officielles">Sources officielles</h2><ul>${x.sources.list.map((o) => `<li><a href="${esc(o.url)}" rel="noopener" target="_blank">${esc(o.label)}</a> <span>${esc(o.by)}</span></li>`).join('')}</ul>${x.sources.note ? `<p>${esc(x.sources.note)}</p>` : ''}</section>`
+    : '';
   const section = (sec, i) =>
     `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
   const article = {
@@ -1990,6 +1994,7 @@ export function guidePage(ctx, x) {
         <p class="kicker">${esc(x.kicker)} · mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time></p>
         <h1>${esc(x.title)}</h1>
         <p class="lead">${esc(x.intro)}</p>
+        <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours</p>
       </div>
     </header>
     <div class="guide__media container">${realOr(ctx, x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1200px) 1200px, 100vw' })}</div>
@@ -1998,6 +2003,7 @@ export function guidePage(ctx, x) {
         ${x.brief?.length ? `<aside class="guide__brief" aria-labelledby="guide-brief"><p class="guide__brief-title" id="guide-brief">En bref</p><ul>${x.brief.map((t) => `<li>${txt(t)}</li>`).join('')}</ul></aside>` : ''}
         ${toc}
         ${x.sections.map(section).join('\n        ')}
+        ${sources}
         ${service ? `<div class="guide__cta"><p><strong><a href="/${esc(service.slug)}/">${esc(service.name)} près de Tours</a>, à l’atelier de ${esc(b.address?.city || '')}.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="/${service.slug}/#simulateur">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
       </div>
     </div>

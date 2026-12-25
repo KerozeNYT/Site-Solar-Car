@@ -105,7 +105,7 @@ export const sections = [
   {
     h2: 'Préparer votre demande de devis',
     p: [
-      'La pose demande de déposer le ciel de toit : elle se fait donc à [l’atelier de Vouvray](/atelier-vouvray/), à une dizaine de kilomètres au nord-est de Tours, et la date de prise en charge se convient ensemble. Le devis reprend toute la configuration (nombre d’étoiles, couleurs, effets, kit et mode de commande) ainsi que la durée d’immobilisation, qui dépend du modèle et des équipements à démonter.',
+      'La pose demande de déposer le ciel de toit : elle se fait donc à [l’atelier de Vouvray](/atelier-vouvray/), à 13 km de Tours par la route, et la date de prise en charge se convient ensemble. Le devis reprend toute la configuration (nombre d’étoiles, couleurs, effets, kit et mode de commande) ainsi que la durée d’immobilisation, qui dépend du modèle et des équipements à démonter.',
       'Pour un chiffrage précis dès le premier échange, joignez à votre [demande de devis](/contact/) :',
     ],
     list: [

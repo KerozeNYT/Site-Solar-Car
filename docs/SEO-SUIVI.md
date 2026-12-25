@@ -645,3 +645,74 @@ tours » (objectif : sous 10, puis sous 3), et la page que Google montre pour ch
 la page de la prestation, plus l'accueil) ; disparition des trois adresses Tours de l'index ;
 anciennes adresses des communes fusionnées sorties de l'index (« Page avec redirection » dans
 Search Console) ; impressions de `/zones-intervention/` ; impressions de Blois (à garder).
+
+## Relevé du 25 décembre 2026 (vidéo sur Treg, audit du site en ligne)
+
+Point de départ : la vidéo « Claude a TUÉ le SEO » (Melvynx, 18 décembre 2026) et la méthode en
+12 étapes qu'elle suit, lue sur le site de l'outil (`treg.to/ai-seo`). Les paroles de la vidéo
+n'ont pas été écoutées : seuls ses chapitres et sa description ont servi.
+
+### Le calendrier de Google
+
+Mise à jour générale (« core update ») du **2 au 18 décembre 2026**, mise à jour antispam les 8 et
+9 décembre. Le relevé du 14 décembre est tombé en plein milieu : **ses positions sont à refaire
+avant de juger quoi que ce soit** (Google conseille d'attendre une semaine pleine après la fin,
+soit à partir du 25 décembre). Une autre mise à jour est annoncée pour janvier 2027, sur la
+fraîcheur des réponses aux questions longues ; sa date n'est pas donnée.
+
+### Ce qui a été mesuré
+
+| Mesure | Résultat |
+|---|---|
+| Pages du plan du site | 69, toutes en ligne (code 200), toutes ouvertes à Google, une seule adresse chacune |
+| Titres, descriptions, titres de page | aucun doublon, aucun vide, un seul titre principal par page |
+| Images sans texte de remplacement | 0 |
+| Pages de moins de 350 mots | 0 |
+| Distance depuis l'accueil | 2 clics au plus |
+| Robots testés | 17 (Google, Bing, ChatGPT, Perplexity, Claude, Mistral, Apple…) : tous reçoivent la page |
+| Questions de clients déjà traitées | environ 190 : ne pas ajouter de contenu pour en ajouter |
+| Réponses des IA (recherche web de Claude, 8 questions, un passage) | atelier cité **0 fois sur 8** ; aucun concurrent d'Indre-et-Loire non plus |
+
+Le site est connu de cet index (il sort sur son nom), mais il n'est pas choisi comme source. Les
+réponses citent des annuaires et des comparateurs : idGarages, PagesJaunes, Custplace, AD, Vroomly,
+GoodMecano. La place locale est libre ; elle se gagne par des mentions ailleurs que sur le site
+(docs/ANNUAIRES.md), pas par des pages de plus.
+
+### Ce qui manquait, et ce que le lot du 25 décembre corrige
+
+| Constat | Correction |
+|---|---|
+| Le guide de la loi disait que le contrôle se fait par une mesure | l'agent peut verbaliser sans appareil (Cour de cassation, 13 novembre 2018, n° 18-80.944) : section, « En bref » et FAQ corrigés |
+| Aucune source officielle citée | liste de 7 pages officielles en bas du guide (`glazingSources`, `content/regulation.js`) |
+| Aucun auteur sur les guides | « Publié par l'atelier SOLAR CAR 37 » avec lien vers la page de l'atelier |
+| 8 guides donnaient à Google leur date de mise à jour comme date de publication | `published: '2026-10-13'` |
+| Distance contradictoire (« une dizaine de kilomètres », 10 km, 13 km) | 13 km partout (mesuré par la route) |
+| `/traitement-ceramique/` : 2 liens dans les textes | 8 |
+| Impossible de savoir si un client vient d'une IA | réponse « Assistant IA » dans les formulaires, source « Assistants IA » dans les statistiques |
+
+### Treg : ce que c'est, décision à prendre par l'atelier
+
+Un seul compte pour interroger à l'unité des milliers d'outils de données (Google, volumes de
+recherche, réponses de ChatGPT, carte Google), payés à l'appel, sans abonnement. 1 $ offert une
+fois, sans carte. Search Console s'y branche gratuitement. En accès anticipé : aucune garantie de
+service. La méthode vise des sites en anglais et des logiciels : elle ne dit rien de la carte
+Google ni des avis, qui comptent le plus pour un atelier local ; l'outil Local Falcon, disponible
+dans Treg, comble ce manque (position sur la carte, point par point, autour de Tours).
+
+**Aucun compte n'a été créé et rien n'a été dépensé** : c'est la décision de l'atelier. S'il est
+branché : lecture seule, un plafond de dépense à chaque appel, Search Console seulement (la fiche
+Google n'est pas à relier : l'outil peut la modifier).
+
+### À faire ensuite, dans l'ordre
+
+1. Refaire le relevé Search Console (après la mise à jour de décembre) : c'est le vrai point de
+   départ. Mêmes requêtes que la carte des mots-clés.
+2. Poser dix questions de clients à ChatGPT, trois fois chacune, avec la France pour lieu.
+3. Relever la carte Google autour de Tours sur « vitres teintées », « covering », « detailing ».
+4. Une seule amélioration par semaine, sur une page, jugée 28 jours plus tard.
+5. Côté atelier : fiche Bing Places à renommer `SOLAR CAR 37`, Apple Business Connect,
+   PagesJaunes ; Search Console → Paramètres : « Search generative AI » doit être sur « inclus ».
+
+Question ouverte pour l'atelier : le texte officiel interdit aussi de modifier les couleurs vues à
+travers le pare-brise et les vitres avant. C'est écrit dans le guide de la loi, pas encore sur
+`/pare-brise-irise/`.

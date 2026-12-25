@@ -89,7 +89,7 @@ export const guide = {
     {
       h2: 'Entretien : des gestes proches, des produits différents',
       p: [
-        'Une peinture brillante se lave, se polit pour effacer les micro-rayures, puis se protège : notre guide [polissage, céramique ou cire](/guides/polissage-ceramique-cire/) détaille ces étapes.',
+        'Une peinture brillante se lave, se polit pour effacer les micro-rayures, puis se protège, d’une cire, d’un scellant ou d’un [traitement céramique](/traitement-ceramique/) : notre guide [polissage, céramique ou cire](/guides/polissage-ceramique-cire/) détaille ces étapes.',
         'Un covering se lave avec des gestes tout aussi doux : shampoing doux, gant microfibre, séchage par tamponnage, lance haute pression éloignée et jamais braquée sur un bord de film. Les portiques à rouleaux sont à éviter. Mais un film ne se traite pas comme un vernis :',
       ],
       list: [

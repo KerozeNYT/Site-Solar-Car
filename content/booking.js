@@ -243,10 +243,10 @@ export function atelierCatalogue(items = []) {
 
 /** « Comment nous avez-vous connus ? »: the answers offered on the quote form and the booking
  * page (several can be ticked; « Autre » opens a short text) */
-export const howHeard = ['Recherche Internet (Google…)', 'Réseaux sociaux (Instagram, Facebook…)', 'Bouche-à-oreille', 'Déjà client', 'Autre'];
+export const howHeard = ['Recherche Internet (Google…)', 'Assistant IA (ChatGPT, Gemini…)', 'Réseaux sociaux (Instagram, Facebook…)', 'Bouche-à-oreille', 'Déjà client', 'Autre'];
 
 /** their short names, for the statistics (booking/stats.js) */
-export const howHeardKeys = { 'Recherche Internet (Google…)': 'internet', 'Réseaux sociaux (Instagram, Facebook…)': 'reseaux', 'Bouche-à-oreille': 'bouche', 'Déjà client': 'client', Autre: 'autre' };
+export const howHeardKeys = { 'Recherche Internet (Google…)': 'internet', 'Assistant IA (ChatGPT, Gemini…)': 'ia', 'Réseaux sociaux (Instagram, Facebook…)': 'reseaux', 'Bouche-à-oreille': 'bouche', 'Déjà client': 'client', Autre: 'autre' };
 
 /** the answers as one line, from the ticked boxes and the « Autre » text (checked against the
  *  list, in its order: « Autre » comes last) */

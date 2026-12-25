@@ -693,18 +693,18 @@ export const atelierPage = {
   seo: {
     title: 'Atelier SOLAR CAR 37 à Vouvray : accès, horaires, itinéraire',
     description:
-      'SOLAR CAR 37, 395 rue des Entrepreneurs, 37210 Vouvray, à 10 km de Tours. Ouvert du lundi au vendredi, 8 h – 12 h et 13 h – 17 h. Carte et itinéraire.',
+      'SOLAR CAR 37, 395 rue des Entrepreneurs, 37210 Vouvray, à 13 km de Tours. Ouvert du lundi au vendredi, 8 h – 12 h et 13 h – 17 h. Carte et itinéraire.',
   },
   kicker: 'L’atelier',
   h1: 'Votre atelier de vitres teintées et de detailing à Vouvray, près de Tours',
   intro:
-    'SOLAR CAR 37 vous accueille dans son atelier de Vouvray, à une dizaine de kilomètres de Tours : un espace dédié à la pose de films solaires, au detailing et à la personnalisation de votre véhicule.',
+    'SOLAR CAR 37 vous accueille dans son atelier de Vouvray, à 13 km de Tours : un espace dédié à la pose de films solaires, au detailing et à la personnalisation de votre véhicule.',
   access:
     'Facile d’accès depuis Tours et l’est de l’agglomération, l’atelier reçoit les conducteurs de toute la Touraine. Pour être sûr d’être accueilli dans les meilleures conditions, appelez-nous ou envoyez votre demande avant de passer : nous convenons ensemble d’un créneau.',
   faq: [
     {
       q: 'Où se trouve l’atelier SOLAR CAR 37 ?',
-      a: 'Au 395 rue des Entrepreneurs, 37210 Vouvray (Indre-et-Loire), à une dizaine de kilomètres de Tours.',
+      a: 'Au 395 rue des Entrepreneurs, 37210 Vouvray (Indre-et-Loire), à 13 km de Tours.',
     },
     {
       q: 'Quels sont vos horaires d’ouverture ?',

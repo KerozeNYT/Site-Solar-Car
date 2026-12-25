@@ -53,7 +53,7 @@ export const sections = [
       '*matériel ou bagages à bord* : 5 % ou 15 % ; ce qui ne se voit pas attire moins l’attention, un argument pour les professionnels, utilitaires compris ;',
       '*beaucoup de route de nuit* : 25 % à 35 % ; la lunette reste plus lisible en marche arrière qu’avec un 5 % ou un 15 %, et l’éblouissement des phares dans le rétroviseur est adouci ;',
       '*un chien sur la banquette* : quelle que soit la teinte, ses griffes peuvent rayer le film, posé côté habitacle, et ces rayures ne sont pas couvertes par la garantie ;',
-      '*le look avant tout* : sur une carrosserie blanche, des vitres noires donnent le contraste le plus marqué ; sur une teinte foncée, elles affinent la silhouette ; voyez nos [réalisations](/realisations/) ;',
+      '*le look avant tout* : sur une carrosserie blanche, des vitres noires donnent le contraste le plus marqué, comme sur ce [break Mercedes-AMG C 63](/realisations/mercedes-c63-break-vitres-teintees/) ; sur une teinte foncée, elles affinent la silhouette ; voyez nos [réalisations](/realisations/) ;',
       '*du confort sans assombrir* : 50 % ou 70 %, contre le soleil rasant et la chaleur, sans changer l’aspect de la voiture.',
     ],
   },
@@ -78,7 +78,7 @@ export const sections = [
   {
     h2: 'Comparer les teintes à l’atelier, près de Tours',
     p: [
-      'Les photos de nos réalisations permettent un premier tri ; pour décider, rien ne vaut l’échantillon posé sur votre propre vitre. Nous les comparons avec vous à l’atelier de la ZA de l’Étang Vignon, à Vouvray, à une dizaine de kilomètres de Tours, ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Accès et plan sont sur la page de [l’atelier](/atelier-vouvray/), et les vitres teintées se [réservent en ligne](/reservation/).',
+      'Les photos de nos réalisations permettent un premier tri ; pour décider, rien ne vaut l’échantillon posé sur votre propre vitre. Nous les comparons avec vous à l’atelier de la ZA de l’Étang Vignon, à Vouvray, à 13 km de Tours, ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h. Accès et plan sont sur la page de [l’atelier](/atelier-vouvray/), et les vitres teintées se [réservent en ligne](/reservation/).',
       'Quelques conseils pour bien comparer :',
     ],
     list: [

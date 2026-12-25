@@ -89,7 +89,7 @@ export const sections = [
   {
     h2: 'Faire teinter ses feux près de Tours',
     p: [
-      'Les feux sont filmés à l’atelier SOLAR CAR 37, 395 rue des Entrepreneurs, dans la zone d’activités de l’Étang Vignon à Vouvray, à une dizaine de kilomètres de Tours. Nous vous recevons du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h.',
+      'Les feux sont filmés à l’atelier SOLAR CAR 37, 395 rue des Entrepreneurs, dans la zone d’activités de l’Étang Vignon à Vouvray, à 13 km de Tours. Nous vous recevons du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h.',
       `Le vinyle fumé se [réserve en ligne](/reservation/) à ${P.lightsPair} la paire, à partir de 48 h à l’avance. Pour le PPF teinté, [demandez un devis](/contact/) en indiquant le modèle et l’année de la voiture : nous vous répondons avec un chiffrage.`,
     ],
   },
