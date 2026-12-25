@@ -190,7 +190,7 @@ async function fillDemo() {
     const id = r.requestId;
     for (const [i, [dir, ago, text]] of msgs.entries()) run('INSERT INTO messages (request_id, at, dir, via, text) VALUES (?, ?, ?, ?, ?)', id, now - ago, dir, i === 0 ? 'site' : dir === 'out' ? 'atelier' : 'mail', text);
     const last_at = now - msgs.at(-1)[1];
-    run('UPDATE requests SET status = ?, status_at = ?, amount = ?, unread = ?, last_at = ?, token = ? WHERE id = ?', status, status === 'valide' ? now - 20 * H : last_at, amount || 0, status === 'reponse' ? 1 : 0, last_at, 'demo', id);
+    run('UPDATE requests SET status = ?, status_at = ?, amount = ?, unread = ?, last_at = ?, token = ? WHERE id = ?', status, status === 'valide' ? now - 20 * H : last_at, amount || 0, status === 'reponse' ? 1 : 0, last_at, 'd'.repeat(32), id);
     // a quote written and sent: its client books from its page (« Dernier jour » of a promotion)
     if (first === 'Camille') run('UPDATE requests SET devis = ?, token = ? WHERE id = ?', JSON.stringify({ number: `D-${id}`, sent: last_at, vehicle, minutes: 240, acompte: '30', message: msgs[1][2], lines: [{ label: 'Vitres teintées — Complet', detail: '', qty: 1, unit: 450, minutes: 240 }] }), 'c'.repeat(32), id);
     if (status === 'valide') run('INSERT INTO messages (request_id, at, dir, text) VALUES (?, ?, ?, ?)', id, now - 20 * H, 'note', 'Devis accepté par le client (bouton de l’e-mail).');
