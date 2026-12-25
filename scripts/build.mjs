@@ -9,6 +9,7 @@ import { business } from '../content/site.js';
 import { addBeacon, applyCsp, htaccessBlock, writeHeadersFile, writeSecurityTxt } from './security.mjs';
 import { writeFicheGoogle } from './fiche-google.mjs';
 import { splitLarge } from './media-parts.mjs';
+import { spaceAll } from './lib/espaces.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const out = path.join(root, 'dist');
@@ -124,6 +125,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('fiche-google', await writeFicheGoogle(out), 'photos');
   const assets = assetsFrom(res.metafile);
   const pages = await renderSite(out, assets);
+  console.log('espaces', spaceAll(out), 'pages');
   // sub-folder hosting (GitHub Pages preview): SITE_BASE=/Site-Solar-Car/ ; PREVIEW=1 = noindex
   const base = process.env.SITE_BASE || '/';
   if (base !== '/') console.log('base', base, rebase(out, base).files, 'files');

@@ -688,6 +688,7 @@ GoodMecano. La place locale est libre ; elle se gagne par des mentions ailleurs 
 | 8 guides donnaient à Google leur date de mise à jour comme date de publication | `published: '2026-10-13'` |
 | Distance contradictoire (« une dizaine de kilomètres », 10 km, 13 km) | 13 km partout (mesuré par la route) |
 | `/traitement-ceramique/` : 2 liens dans les textes | 8 |
+| `/atelier-vouvray/` sur téléphone : page de 747 px pour un écran de 390, menu et boutons hors de l'écran (la carte interactive, depuis le 16 décembre) | la carte prend la largeur de l'écran ; les 77 pages vérifiées de 320 à 1920 px, aucun débordement |
 | Impossible de savoir si un client vient d'une IA | réponse « Assistant IA » dans les formulaires, source « Assistants IA » dans les statistiques |
 
 ### Treg : ce que c'est, décision à prendre par l'atelier

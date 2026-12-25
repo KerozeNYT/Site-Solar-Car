@@ -7,8 +7,10 @@
 - **Guides signés** : « Publié par l'atelier SOLAR CAR 37, à Vouvray, près de Tours » sous le chapeau. Huit guides donnaient à Google leur date de mise à jour comme date de publication : corrigé (13 octobre 2026).
 - **Traitement céramique** : 8 pages y mènent dans leur texte, contre 2. Trois réalisations (break C 63, Classe A, BMW Série 2) gagnent aussi un lien.
 - **« Comment nous avez-vous connus ? »** : nouvelle réponse « Assistant IA (ChatGPT, Gemini…) ». Les statistiques ont une nouvelle source, « Assistants IA ».
-- **Formulaire de devis sur téléphone** : la phrase de consentement ne se coupe plus en deux colonnes.
-- Technique : `content/regulation.js` (`glazingSources`), `src/templates/pages.js` (`guidePage`), `booking/stats.js` (`ASSISTANT`), `content/booking.js` (`howHeard`). Mise en ligne : le serveur de réservation d'abord, le site ensuite. Mesures et suite : docs/SEO-SUIVI.md (25 décembre).
+- **Page « L'atelier à Vouvray » sur téléphone** : la carte rendait la page deux fois trop large, le menu, « Devis », « RDV » et la barre du bas sortaient de l'écran (en ligne depuis le 16 décembre). Corrigé.
+- **Accueil sur un téléphone réglé sur « réduire les animations »** : le texte d'accueil n'est plus coupé à droite.
+- **Textes sur téléphone** : aucune ligne ne commence plus par « : », « ? » ou « € » (127 cas), la date des 14 guides et la phrase de consentement du devis ne se coupent plus en deux colonnes, l'adresse reste dans sa colonne.
+- Technique : `content/regulation.js` (`glazingSources`), `src/templates/pages.js` (`guidePage`), `booking/stats.js` (`ASSISTANT`), `content/booking.js` (`howHeard`), `scripts/lib/espaces.mjs` (nouveau : espaces insécables, au moment de construire les pages), `src/styles/main.css`. Mise en ligne : le serveur de réservation d'abord, le site ensuite. Mesures et suite : docs/SEO-SUIVI.md (25 décembre).
 
 ## 25 décembre 2026 — Atelier : « Dernier jour » d'une remise, les e-mails à valider un par un
 
