@@ -87,6 +87,8 @@ export const landing = {
       text: [
         glazingReminder,
         `C’est le point à connaître avant de choisir : le seuil de ${G.frontMin} % concerne le pare-brise et son film ensemble. Un film irisé est clair, mais il s’ajoute au verre d’origine, qui ne laisse déjà pas passer toute la lumière : sur la plupart des voitures, l’ensemble passe sous ${G.frontMin} %. Seule une mesure sur le véhicule, film posé, permet de conclure ; personne ne peut promettre la conformité sans elle.`,
+        // the official wording, read on service-public.gouv.fr (F19459) on 25 December 2026
+        'La lumière n’est pas la seule condition : d’après Service-Public, le pare-brise ne doit provoquer « aucune déformation des objets vus par transparence ni aucune modification de leurs couleurs ». Les textes officiels sont en bas de notre [guide de la loi sur les vitres teintées](/guides/vitres-teintees-loi/).',
         'Nous vous le disons avant la pose, et la décision vous revient. Le film reste côté habitacle : le pare-brise lui-même n’est ni percé ni modifié.',
       ],
     },
@@ -149,7 +151,7 @@ export const landing = {
     },
     {
       q: 'Un pare-brise irisé est-il légal ?',
-      a: `Le pare-brise doit laisser passer au moins ${G.frontMin} % de la lumière, verre et film ensemble. Un film irisé est clair, mais il s’ajoute au verre : sur la plupart des voitures, l’ensemble passe sous ce seuil. Seule une mesure sur le véhicule, film posé, permet de conclure. En dessous du seuil : amende de ${G.fine} € et retrait de ${G.points} points.`,
+      a: `Le pare-brise doit laisser passer au moins ${G.frontMin} % de la lumière, verre et film ensemble. Un film irisé est clair, mais il s’ajoute au verre : sur la plupart des voitures, l’ensemble passe sous ce seuil. Seule une mesure sur le véhicule, film posé, permet de conclure. Le pare-brise ne doit pas non plus modifier les couleurs de ce que l’on voit au travers. En dessous du seuil : amende de ${G.fine} € et retrait de ${G.points} points.`,
     },
     {
       q: 'Quelles couleurs de film irisé proposez-vous ?',
