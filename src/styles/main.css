@@ -710,6 +710,9 @@ p {
 .chapter {
   position: relative;
   display: grid;
+  /* one column no wider than the screen: the row of services, which scrolls sideways, pushed the
+     text to 640px and cut it on a phone set to « reduce motion » */
+  grid-template-columns: minmax(0, 1fr);
   min-height: min(92svh, 860px);
   align-items: end;
   overflow: hidden;
@@ -3095,6 +3098,17 @@ p {
 .contact-lines li {
   padding: 4px 0;
 }
+/* the label hangs in the margin: a value on two lines stays in its column (not on the narrowest
+   phones, where the e-mail address would not fit beside it) */
+@media (min-width: 360px) {
+  .contact-lines li:not(.todo) {
+    padding-left: 96px;
+    text-indent: -96px;
+  }
+  .contact-lines li > * {
+    text-indent: 0;
+  }
+}
 .contact-lines .label {
   display: inline-block;
   min-width: 92px;
@@ -3480,6 +3494,12 @@ p {
   min-height: 52px;
   padding: 0.6em 1.4em;
   font-size: 1.02rem;
+}
+/* the narrowest phones (320px): the button was 2px wider than the page */
+@media (max-width: 340px) {
+  .btn-premium--big {
+    padding-inline: 0.8em;
+  }
 }
 @media (max-width: 860px) {
   .pp {
@@ -4843,6 +4863,7 @@ p {
 }
 /* who publishes the guide, under its first lines */
 .guide__by {
+  text-wrap: balance;
   margin: 14px 0 0;
   font-size: 0.92rem;
   color: var(--muted);
@@ -9292,6 +9313,9 @@ html[data-saison='nouvel-an'] .saison-fx {
   position: relative;
   aspect-ratio: 16 / 7;
   min-height: 320px;
+  /* without a width of its own, the minimum height asks (through the ratio) for 731px: on a phone,
+     the menu and the buttons went off the screen on /atelier-vouvray/ */
+  width: 100%;
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--border);

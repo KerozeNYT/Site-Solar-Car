@@ -10,6 +10,7 @@ import { addBeacon, applyCsp, htaccessBlock, writeHeadersFile, writeSecurityTxt 
 import { writeFicheGoogle } from './fiche-google.mjs';
 import { splitLarge } from './media-parts.mjs';
 import { dressAll } from './lib/monde.mjs';
+import { spaceAll } from './lib/espaces.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const out = path.join(root, 'dist');
@@ -127,6 +128,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const pages = await renderSite(out, assets);
   // the 3D workshop behind the pages (docs/MONDE-3D.md)
   console.log('monde', dressAll(out), 'pages');
+  console.log('espaces', spaceAll(out), 'pages');
   // sub-folder hosting (GitHub Pages preview): SITE_BASE=/Site-Solar-Car/ ; PREVIEW=1 = noindex
   const base = process.env.SITE_BASE || '/';
   if (base !== '/') console.log('base', base, rebase(out, base).files, 'files');

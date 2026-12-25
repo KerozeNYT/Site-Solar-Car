@@ -2016,7 +2016,7 @@ export function guidePage(ctx, x) {
     <header class="section page-intro guide__head">
       <div class="container container--narrow">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/guides/">Guides</a></li><li aria-current="page">${esc(x.title)}</li></ol></nav>
-        <p class="kicker">${esc(x.kicker)} · mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time></p>
+        <p class="kicker"><span>${esc(x.kicker)} · mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time></span></p>
         <h1>${esc(x.title)}</h1>
         <p class="lead">${esc(x.intro)}</p>
         <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours</p>
