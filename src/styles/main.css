@@ -6542,6 +6542,11 @@ button.cal__day.is-on {
   .promo-band__cta {
     animation: none !important;
   }
+  /* the fade of both edges is for the text that scrolls: here it rubbed out the first letter of each line */
+  .promo-band__ticker {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
   .promo-band__track {
     animation: none;
     width: auto;
