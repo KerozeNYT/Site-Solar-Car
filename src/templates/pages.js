@@ -816,11 +816,11 @@ const jobOf = (ctx, photoId) => {
 /** page header photo: its 16:9 crop on wide screens, the full photo on phones */
 const heroPicture = (p) =>
   p.wide
-    ? `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">${photo(p, { eager: true })}</picture>`
+    ? `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900"><source type="image/avif" media="(max-width: 760px)" srcset="${RP}${p.id}-phone.avif" width="750" height="1200"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">${photo(p, { eager: true })}</picture>`
     : photo(p, { eager: true });
 const heroPreload = (p) =>
   p.wide
-    ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">\n<link rel="preload" as="image" media="(max-width: 760px)" href="${RP}${p.id}-phone.webp" fetchpriority="high">`
+    ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`
     : `<link rel="preload" as="image" href="${RP}${p.id}-1280.webp" imagesrcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" imagesizes="100vw" fetchpriority="high">`;
 /** a real photo for a card or a page when its web version exists ({ id, focus, alt }), else the
  * 3D still (`fallback`) */
@@ -856,7 +856,7 @@ function faqBlock(faq, title = 'Questions fréquentes') {
 // ------------------------------------------------------------------------- home
 /** image of a film chapter (public/img/film/, extracted by scripts/film-assets.mjs) */
 const filmStill = (id, alt, { eager = false } = {}) =>
-  `<picture><source media="(max-aspect-ratio: 2/3)" srcset="/img/film/${id}-tall-720.webp 720w, /img/film/${id}-tall-1080.webp 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920"><img src="/img/film/${id}-960.webp" srcset="/img/film/${id}-960.webp 960w, /img/film/${id}-1600.webp 1600w, /img/film/${id}-2560.webp 2560w" sizes="max(100vw, 177.7vh)" width="1600" height="900" alt="${esc(alt)}" ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}></picture>`;
+  `<picture>${eager ? `<source type="image/avif" media="(max-aspect-ratio: 2/3)" srcset="/img/film/${id}-tall-720.avif 720w, /img/film/${id}-tall-1080.avif 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920">` : ''}<source media="(max-aspect-ratio: 2/3)" srcset="/img/film/${id}-tall-720.webp 720w, /img/film/${id}-tall-1080.webp 1080w" sizes="max(100vw, 56.25vh)" width="1080" height="1920"><img src="/img/film/${id}-960.webp" srcset="/img/film/${id}-960.webp 960w, /img/film/${id}-1600.webp 1600w, /img/film/${id}-2560.webp 2560w" sizes="max(100vw, 177.7vh)" width="1600" height="900" alt="${esc(alt)}" ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}></picture>`;
 
 /**
  * The chapters laid over the home film (or the 3D tour demo): kicker (numbered in the order
@@ -1068,7 +1068,8 @@ export function homePage(ctx) {
   // the first image of the film, the one each screen shape will show (see filmStill)
   const poster =
     `<link rel="preload" as="image" href="/img/film/hero-1600.webp" imagesrcset="/img/film/hero-960.webp 960w, /img/film/hero-1600.webp 1600w, /img/film/hero-2560.webp 2560w" imagesizes="max(100vw, 177.7vh)" media="(min-aspect-ratio: 2/3)" fetchpriority="high">` +
-    `<link rel="preload" as="image" href="/img/film/hero-tall-720.webp" imagesrcset="/img/film/hero-tall-720.webp 720w, /img/film/hero-tall-1080.webp 1080w" imagesizes="max(100vw, 56.25vh)" media="(max-aspect-ratio: 2/3)" fetchpriority="high">`;
+    // (phones: AVIF, 40 % lighter; a browser that cannot read it leaves this line and takes the WebP)
+    `<link rel="preload" as="image" type="image/avif" href="/img/film/hero-tall-720.avif" imagesrcset="/img/film/hero-tall-720.avif 720w, /img/film/hero-tall-1080.avif 1080w" imagesizes="max(100vw, 56.25vh)" media="(max-aspect-ratio: 2/3)" fetchpriority="high">`;
   return page(
     ctx,
     {
@@ -1078,7 +1079,7 @@ export function homePage(ctx) {
       bodyClass: 'page-home',
       // the share card: the last picture of the film (scripts/film-assets.mjs)
       image: '/img/film/og.jpg',
-      // the type face of « SOLAR CAR » in the title (Archivo), wanted on the first screen
+      // the letters of « SOLAR CAR » in the title (src/fonts/), wanted on the first screen
       preload: poster + (ctx.assets.titleFont ? `\n<link rel="preload" href="${ctx.assets.titleFont}" as="font" type="font/woff2" crossorigin>` : ''),
       extra: [ld(localBusiness(ctx)), ld(faqLd(home.faq)), ld({ '@context': 'https://schema.org', '@type': 'WebSite', name: b.name, url: abs(b, '/'), inLanguage: 'fr-FR', publisher: { '@id': abs(b, '/#entreprise') } })].join('\n'),
     },
@@ -3538,16 +3539,17 @@ export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender =
   const site = ctx.business.siteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
   // flip: false = a picture of the card (in a link, a teaser): it moves, it does not turn over
   const attrs = flip ? `tabindex="0" role="button" aria-pressed="${flipped}" aria-label="Carte cadeau ${esc(ctx.business.name)} (appuyez pour la retourner)"` : 'aria-hidden="true"';
+  const lazy = flip ? '' : 'loading="lazy" ';
   return `<div class="card3d-stage${cls ? ` ${cls}` : ''}" data-card3d${flip ? '' : '="static"'}>
   <div class="card3d card3d--gift card3d--look-${esc(look)}${flipped ? ' is-flipped' : ''}" data-look="${esc(look)}" ${attrs}>
     <div class="card3d__tilt"><div class="card3d__flip">${CARD_LAYERS}
       <div class="card3d__face card3d__face--front"${flipped ? ' aria-hidden="true"' : ''}>
         <span class="card3d__pattern" aria-hidden="true"></span><span class="card3d__ribbon" aria-hidden="true"></span>
-        <img class="card3d__logo" src="/img/brand/logo-horizontal-clair-400.webp" width="400" height="154" alt="${esc(ctx.business.name)}" decoding="async">
+        <img class="card3d__logo" src="/img/brand/logo-horizontal-clair-400.webp" width="400" height="154" alt="${esc(ctx.business.name)}" ${lazy}decoding="async">
         <p class="card3d__kicker">Carte cadeau</p>
         <p class="card3d__amount"><span class="foil" data-c="amount" data-len="${amt.length}">${esc(amt)}</span><span class="card3d__cur foil">€</span></p>
         <p class="card3d__to"><span class="card3d__label">Pour</span><span class="card3d__name" data-c="to" data-empty="Vous ?">${esc(to || 'Vous ?')}</span></p>
-        <img class="card3d__seal" src="/img/brand/embleme-256.webp" width="256" height="256" alt="" decoding="async">
+        <img class="card3d__seal" src="/img/brand/embleme-256.webp" width="256" height="256" alt="" ${lazy}decoding="async">
         <span class="card3d__sheen" aria-hidden="true"></span>
       </div>
       <div class="card3d__face card3d__face--back"${flipped ? '' : ' aria-hidden="true"'}>
@@ -3572,12 +3574,13 @@ export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender =
 export function premiumCardHtml(ctx, { name = '', number = 'PREMIUM-····-····', since = '', until = '', tier = premium.tiers[0], flipped = false, flip = true, cls = '', hint = '' } = {}) {
   const b = ctx.business;
   const attrs = flip ? `tabindex="0" role="button" aria-pressed="${flipped}" aria-label="Carte ${esc(premium.name)} (appuyez pour la retourner)"` : 'aria-hidden="true"';
+  const lazy = flip ? '' : 'loading="lazy" ';
   return `<div class="card3d-stage card3d-stage--premium${cls ? ` ${cls}` : ''}" data-card3d${flip ? '' : '="static"'}>
   <div class="card3d card3d--premium${flipped ? ' is-flipped' : ''}" data-tier="${esc(tier.id)}" style="--lvl:${esc(tier.color)}" ${attrs}>
     <div class="card3d__tilt"><div class="card3d__flip">${CARD_LAYERS}
       <div class="card3d__face card3d__face--front"${flipped ? ' aria-hidden="true"' : ''}>
         <span class="card3d__pattern" aria-hidden="true"></span><span class="card3d__neon" aria-hidden="true"></span>
-        <img class="card3d__logo" src="/img/brand/logo-horizontal-clair-400.webp" width="400" height="154" alt="${esc(b.name)}" decoding="async">
+        <img class="card3d__logo" src="/img/brand/logo-horizontal-clair-400.webp" width="400" height="154" alt="${esc(b.name)}" ${lazy}decoding="async">
         <p class="card3d__lvl"><i aria-hidden="true"></i><span data-c="tier">${esc(tier.label)}</span></p>
         <span class="card3d__chip" aria-hidden="true"></span>
         <p class="card3d__word foil">Premium</p>
@@ -3591,7 +3594,7 @@ export function premiumCardHtml(ctx, { name = '', number = 'PREMIUM-····-·�
         <p class="card3d__perks"><b>−${premium.percent} %</b> sur toutes les prestations, toute l’année<br>Offres réservées aux membres<br>Un cadeau à chaque niveau</p>
         <p class="card3d__sign"><span class="card3d__label">Carte nominative</span><span class="card3d__name" data-c="name" data-empty="Votre nom">${esc(name || 'Votre nom')}</span></p>
         <p class="card3d__valid"><span data-c="number">${esc(number)}</span><span>${esc(b.phone || '')}</span></p>
-        <img class="card3d__seal" src="/img/brand/embleme-256.webp" width="256" height="256" alt="" decoding="async">
+        <img class="card3d__seal" src="/img/brand/embleme-256.webp" width="256" height="256" alt="" ${lazy}decoding="async">
         <span class="card3d__sheen" aria-hidden="true"></span>
       </div>
     </div></div>

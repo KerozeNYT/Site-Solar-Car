@@ -203,6 +203,7 @@ export function startAmbient() {
       drawDust(dust);
       host.querySelector('[data-haze]').after(dust);
       host.classList.add('is-live');
+      setTimeout(() => host.classList.add('is-breathing'), 2200); // the tubes' fade in is over (1.6 s)
     });
   afterLoad(go);
 }

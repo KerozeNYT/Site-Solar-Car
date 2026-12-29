@@ -116,6 +116,11 @@ export function startFireworks() {
     let t0 = performance.now();
     let raf = 0;
     const frame = (t) => {
+      // on a phone, the confetti alone: thirty pictures a second are plenty (the bursts keep them all)
+      if (phone && t - t0 < 30 && !sparks.length && !rockets.length && !flashes.length) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = Math.min(0.05, (t - t0) / 1000);
       t0 = t;
       clock += dt;

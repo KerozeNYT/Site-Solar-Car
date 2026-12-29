@@ -244,6 +244,7 @@ export function startFilm(section) {
     v.removeAttribute('data-video');
     v.className = cls;
     const url = source instanceof Blob ? URL.createObjectURL(source) : source;
+    let asked = NaN; // the last moment asked: some browsers stop on the picture beside it
     v.src = url;
     v.load();
     if (!(await playable(v))) {
@@ -251,12 +252,13 @@ export function startFilm(section) {
       return null;
     }
     const seekTo = (t, force) => {
-      if (v.readyState >= 1 && (force || (!v.seeking && Math.abs(v.currentTime - t) > 1 / 120))) v.currentTime = t;
+      if (v.readyState >= 1 && (force || (!v.seeking && Math.abs(v.currentTime - t) > 1 / 120))) v.currentTime = asked = t;
     };
     return {
       el: v,
       video: v,
       show: seekTo,
+      settled: (t) => !v.seeking && (asked === t || Math.abs(v.currentTime - t) <= 1 / 120),
       ready: (t) =>
         new Promise((resolve) => {
           v.addEventListener('seeked', resolve, { once: true });
@@ -280,6 +282,7 @@ export function startFilm(section) {
       view = v;
       frames?.close();
       v.show(current, true);
+      wake();
     };
     try {
       frames = await openFrames(await blob.arrayBuffer(), canvas, { onError: fallBack });
@@ -287,7 +290,8 @@ export function startFilm(section) {
       console.warn('[film] decoding', err);
     }
     if (!frames) return videoView(blob, cls);
-    return { el: canvas, show: (t) => frames.show(t), ready: (t) => frames.ready(t), close: () => frames.close() };
+    // (settled at once: the decoder draws the picture asked by itself, as soon as it has it)
+    return { el: canvas, show: (t) => frames.show(t), settled: () => true, ready: (t) => frames.ready(t), close: () => frames.close() };
   }
   /** put a view on the stage, its picture at the current time, before it shows */
   async function mount(v, before) {
@@ -327,6 +331,7 @@ export function startFilm(section) {
     view = first;
     loaded = true;
     if (current > start + 0.01) show();
+    wake();
     // the sharp version, quietly in the background, once the visitor starts the film (the first
     // scroll), on computers as on phones since 5 December 2026: a visit that stays on the first
     // screen never downloads it (25 to 44 MB were fetched in the first seconds of every visit on
@@ -342,6 +347,7 @@ export function startFilm(section) {
       const old = view;
       view = hd;
       hd.el.classList.add('is-on');
+      wake();
       setTimeout(() => {
         old.el.remove();
         old.close();
@@ -434,8 +440,12 @@ export function startFilm(section) {
     if (!ready && loaded && current > start + 0.01) show();
     seek();
     // while the video is loading and the visitor has gone past the opening, say so
-    if (!ready) loading.hidden = current < start + 0.8;
-    if (visible) requestAnimationFrame(frame);
+    const early = current < start + 0.8;
+    if (!ready && loading.hidden !== early) loading.hidden = early;
+    // the loop rests once the picture has caught up with the scroll, and starts again with it
+    // (until 29 December 2026 it ran sixty times a second as long as the film was on screen, even
+    // with a visitor who does not move: 3 s of a phone's processor in Google's measure)
+    if (visible && !(current === target && (!view || view.settled(current)))) requestAnimationFrame(frame);
     else running = false;
   }
   const wake = () => {
@@ -448,6 +458,7 @@ export function startFilm(section) {
     visible = en.isIntersecting;
     wake();
   }).observe(section);
+  addEventListener('scroll', wake, { passive: true });
   addEventListener('resize', () => {
     measure();
     wake();

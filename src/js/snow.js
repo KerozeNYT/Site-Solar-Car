@@ -112,6 +112,11 @@ export function startSnow() {
     let t0 = performance.now();
     let raf = 0;
     const frame = (t) => {
+      // thirty pictures a second are plenty for snow on a phone
+      if (W < 760 && t - t0 < 30) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = Math.min(0.05, (t - t0) / 1000);
       t0 = t;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);

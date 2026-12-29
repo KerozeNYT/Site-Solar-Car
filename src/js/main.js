@@ -20,9 +20,10 @@ startSnow();
 // New Year (look « nouvel-an »): a few gold fireworks when a visitor arrives
 startFireworks();
 {
-  // the backdrop rests while the 3D tour fills the screen (it is hidden behind it anyway)
+  // the backdrop rests while the home film (or the 3D tour) fills the screen, hidden behind it: the
+  // stage, one screen high (the section around it is many screens long and never counted as full)
   const ambient = document.querySelector('[data-ambient]');
-  const stage = document.querySelector('[data-tour], [data-film]');
+  const stage = document.querySelector('[data-stage]') || document.querySelector('[data-tour], [data-film]');
   if (ambient && stage && 'IntersectionObserver' in window)
     new IntersectionObserver(([en]) => ambient.classList.toggle('is-paused', en.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(stage);
 }
@@ -48,6 +49,23 @@ startFireworks();
       seen.observe(m);
     }
   }
+}
+
+// the light and the dot that travel along a map rest while it is out of sight: an SVG animation
+// keeps the page's own thread busy sixty times a second wherever it is, and the plan is at the very
+// bottom of the pages (measured on 29 December 2026: a quarter of a phone's processor, for nothing)
+if ('IntersectionObserver' in window) {
+  const sight = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        target.classList.toggle('is-away', !isIntersecting);
+        if (isIntersecting && !reduceMotion) target.unpauseAnimations();
+        else target.pauseAnimations();
+      }
+    },
+    { rootMargin: '60px' }
+  );
+  for (const move of document.querySelectorAll('svg animateMotion')) if (move.ownerSVGElement?.pauseAnimations) sight.observe(move.ownerSVGElement);
 }
 
 // ---------------------------------------------------------------- December (look « noel »)

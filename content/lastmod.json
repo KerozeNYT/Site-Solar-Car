@@ -1,6 +1,6 @@
 {
  "/": {
-  "hash": "85706c42179ab05d",
+  "hash": "c908b4b643edc57c",
   "date": "2026-12-29"
  },
  "/404.html": {
@@ -20,7 +20,7 @@
   "date": "2026-12-29"
  },
  "/carte-cadeau/": {
-  "hash": "1219951d01305722",
+  "hash": "df58e7ab005a13f2",
   "date": "2026-12-29"
  },
  "/carte-cadeau/merci/": {
@@ -32,7 +32,7 @@
   "date": "2026-12-29"
  },
  "/ciel-etoile/": {
-  "hash": "554f006701a47175",
+  "hash": "d8a36989a931f89a",
   "date": "2026-12-29"
  },
  "/conditions-reservation/": {
@@ -48,11 +48,11 @@
   "date": "2026-10-13"
  },
  "/covering-dechromage/": {
-  "hash": "1abe2b4ae9fd8adc",
+  "hash": "a9e46119262f2036",
   "date": "2026-12-29"
  },
  "/dechromage/": {
-  "hash": "7c94e7aa887d9473",
+  "hash": "648786ae7bcecaa6",
   "date": "2026-12-29"
  },
  "/design/style-tile/": {
@@ -64,11 +64,11 @@
   "date": "2026-12-29"
  },
  "/design/vitres-teintees-chapitres/": {
-  "hash": "ea4f59c1255f2aa8",
+  "hash": "50eb19927304e01f",
   "date": "2026-12-29"
  },
  "/detailing-carrosserie/": {
-  "hash": "04ef39fa318e8fbb",
+  "hash": "9cca0cc81a45519f",
   "date": "2026-12-29"
  },
  "/devis/": {
@@ -76,7 +76,7 @@
   "date": "2026-12-01"
  },
  "/feux-arriere-teintes/": {
-  "hash": "d02b487497f5e836",
+  "hash": "6406489a1d76f629",
   "date": "2026-12-29"
  },
  "/guides/": {
@@ -148,7 +148,7 @@
   "date": "2026-12-29"
  },
  "/premium/": {
-  "hash": "41fc07c357e6ddd3",
+  "hash": "c2e4c03ea42b46cd",
   "date": "2026-12-29"
  },
  "/premium/bienvenue/": {
@@ -180,8 +180,8 @@
   "date": "2026-12-14"
  },
  "/realisations/bmw-m2-noire-detailing/": {
-  "hash": "435d9931093f5d11",
-  "date": "2026-12-25"
+  "hash": "9218b786e45daae3",
+  "date": "2026-12-29"
  },
  "/realisations/bmw-m2-violet-covering/": {
   "hash": "47a4aec985657b27",
@@ -192,16 +192,16 @@
   "date": "2026-12-02"
  },
  "/realisations/bmw-serie-2-ciel-etoile/": {
-  "hash": "da0df94f828233c4",
-  "date": "2026-12-09"
+  "hash": "be77e9f0d0d2d1f0",
+  "date": "2026-12-29"
  },
  "/realisations/mazda-3-detailing/": {
   "hash": "2b9c3802e439119b",
   "date": "2026-12-25"
  },
  "/realisations/mclaren-720s-covering/": {
-  "hash": "c9fb6e5fc88cdf4b",
-  "date": "2026-12-02"
+  "hash": "54133ac778e70c02",
+  "date": "2026-12-29"
  },
  "/realisations/mercedes-a45-vitres-teintees/": {
   "hash": "97b9f091e9f5beea",
@@ -228,19 +228,19 @@
   "date": "2026-12-14"
  },
  "/realisations/porsche-cayenne-feux/": {
-  "hash": "207d5f94657617d6",
-  "date": "2026-12-02"
+  "hash": "af1ff1532ddf60fd",
+  "date": "2026-12-29"
  },
  "/realisations/porsche-panamera-vitres-teintees/": {
-  "hash": "3759f4cfd061c950",
-  "date": "2026-12-14"
+  "hash": "c6e3dd41a3db3fd1",
+  "date": "2026-12-29"
  },
  "/realisations/volvo-xc90-renovation-phares/": {
-  "hash": "a9b8dc3b24253345",
-  "date": "2026-12-16"
+  "hash": "ec877afd93d2c871",
+  "date": "2026-12-29"
  },
  "/renovation-phares/": {
-  "hash": "9fbeb6466abd88bc",
+  "hash": "627e5d50a1cb11b7",
   "date": "2026-12-29"
  },
  "/reservation/": {
@@ -320,7 +320,7 @@
   "date": "2026-12-29"
  },
  "/vitres-teintees/": {
-  "hash": "a5b765929822322a",
+  "hash": "446c5248b978f7bb",
   "date": "2026-12-29"
  },
  "/zones-intervention/": {

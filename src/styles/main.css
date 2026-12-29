@@ -26,8 +26,19 @@
   src: url('../../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-/* Archivo : la plaque dessinée dans la 3D (src/js/plate-art.js) et « SOLAR CAR » du titre de
-   l'accueil (.titre-nom, préchargée sur cette page seulement). */
+/* « SOLAR CAR » du titre de l'accueil (.titre-nom, préchargée sur cette page) et « PREMIUM » de la
+   carte 3D : Archivo figée à la graisse et à la largeur de ces mots, réduite aux capitales et aux
+   chiffres (4 Ko ; la police entière, chargée jusqu'au 29 décembre 2026 sur toutes les pages qui
+   montrent la carte, en pesait 88). Licence : src/fonts/archivo-titre.OFL.txt. */
+@font-face {
+  font-family: 'Archivo Titre';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  font-stretch: 125%;
+  src: url('../fonts/archivo-titre.woff2') format('woff2');
+}
+/* Archivo entière : la plaque dessinée dans la 3D (src/js/plate-art.js), chargée par elle seule. */
 @font-face {
   font-family: 'Archivo';
   font-style: normal;
@@ -443,12 +454,12 @@ p {
 }
 @media (min-width: 981px) {
   /* underline drawn from the centre, in gold */
-  .site-nav__list > li > a:not(.btn),
+  .site-nav__list > li > a:not(.btn, .btn-premium),
   .site-nav__trigger {
     position: relative;
     border-bottom-color: transparent !important;
   }
-  .site-nav__list > li > a:not(.btn)::after,
+  .site-nav__list > li > a:not(.btn, .btn-premium)::after,
   .site-nav__trigger::after {
     content: '';
     position: absolute;
@@ -461,8 +472,8 @@ p {
     transform: scaleX(0);
     transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
-  .site-nav__list > li > a:not(.btn):hover::after,
-  .site-nav__list > li > a[aria-current='page']::after,
+  .site-nav__list > li > a:not(.btn, .btn-premium):hover::after,
+  .site-nav__list > li > a[aria-current='page']:not(.btn-premium)::after,
   .site-nav__trigger:hover::after,
   .site-nav__group.is-current .site-nav__trigger::after,
   .site-nav__group.is-open .site-nav__trigger::after {
@@ -783,7 +794,7 @@ p {
 }
 .chapter__brand .titre-nom {
   max-width: min-content; /* one word a line: SOLAR / CAR */
-  font-family: 'Archivo', var(--font);
+  font-family: 'Archivo Titre', var(--font);
   font-stretch: 125%;
   font-weight: 800;
   text-transform: uppercase;
@@ -2037,6 +2048,10 @@ p {
   to {
     stroke-dashoffset: -1;
   }
+}
+/* the map is out of sight (src/js/main.js) */
+.is-away .map-streak {
+  animation-play-state: paused;
 }
 .map-car__glow {
   fill: rgba(var(--accent-rgb), 0.28);
@@ -3361,35 +3376,59 @@ p {
 
 /* ------------------------------------------------------------------ SOLAR CAR Premium button
    (src/templates/pages.js, premiumButton): the levels' neon colours turning around a black pill,
-   a small card on hover or focus that says why the card pays for itself */
-@property --premium-a {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
+   a small card on hover or focus that says why the card pays for itself.
+   The colours are a disc that turns behind the pill (::before), the black is laid over it with
+   the ring left free (::after): a rotation, done by the graphics chip. Until 29 December 2026 the
+   angle of the gradient itself was animated: repainted sixty times a second by the page's own
+   thread, on every page, even with the button out of sight (nearly all the work of a page at rest) */
 .site-nav__cta--premium {
   position: relative;
 }
 .btn-premium {
-  --premium-a: 0deg;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 0.42em;
   min-height: 40px;
-  padding: 0.42em 0.95em;
+  padding: calc(0.42em + 2px) calc(0.95em + 2px);
   border-radius: 999px;
-  border: 2px solid transparent;
-  background:
-    linear-gradient(#0b0b10, #0b0b10) padding-box,
-    conic-gradient(from var(--premium-a), #ff3d8b, #8a6bff, #3dd6ff, #c6ff3d, #e9cd82, #ff8a3d, #ff3d8b) border-box;
+  border: 0;
+  background: #0b0b10;
   color: #fff;
   font-weight: 700;
   font-size: 0.9rem;
   text-decoration: none;
   white-space: nowrap;
   box-shadow: 0 0 22px -4px rgba(138, 107, 255, 0.55), 0 0 30px -10px rgba(255, 61, 139, 0.6);
-  animation: premium-turn 5s linear infinite;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.btn-premium::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  width: 116%;
+  aspect-ratio: 1;
+  background: conic-gradient(#ff3d8b, #8a6bff, #3dd6ff, #c6ff3d, #e9cd82, #ff8a3d, #ff3d8b);
+  transform: translate(-50%, -50%);
+  animation: premium-turn 5s linear infinite;
+}
+.btn-premium::after,
+.site-nav__list a.btn-premium::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+  background: #0b0b10;
+  opacity: 1;
+  transform: none;
+  transition: none;
 }
 .btn-premium:hover,
 .btn-premium:focus-visible {
@@ -3418,8 +3457,11 @@ p {
   color: #0b0c0f;
 }
 @keyframes premium-turn {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
   to {
-    --premium-a: 360deg;
+    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
 @keyframes premium-spark {
@@ -3504,7 +3546,7 @@ p {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn-premium,
+  .btn-premium::before,
   .btn-premium__spark {
     animation: none;
   }
@@ -3512,19 +3554,16 @@ p {
 /* (the menu's links rules never touch the button: its own padding, colour, no gold underline) */
 .site-nav__list a.btn-premium {
   display: inline-flex;
-  padding: 0.42em 0.95em;
-  border-bottom: 2px solid transparent;
+  padding: calc(0.42em + 2px) calc(0.95em + 2px);
+  border-bottom: 0;
   color: #fff;
-}
-.site-nav__list a.btn-premium::after {
-  display: none;
 }
 @media (max-width: 980px) {
   .site-nav__list a.btn-premium {
     display: flex;
     justify-content: center;
-    padding: 0.7em 1em;
-    border-bottom: 2px solid transparent;
+    padding: calc(0.7em + 2px) calc(1em + 2px);
+    border-bottom: 0;
   }
 }
 /* « Premium+ » on the costlier services' pages (src/templates/pages.js, premiumPitch) */
@@ -3599,13 +3638,13 @@ p {
 }
 .btn-premium--big {
   min-height: 52px;
-  padding: 0.6em 1.4em;
+  padding: calc(0.6em + 2px) calc(1.4em + 2px);
   font-size: 1.02rem;
 }
 /* the narrowest phones (320px): the button was 2px wider than the page */
 @media (max-width: 340px) {
   .btn-premium--big {
-    padding-inline: 0.8em;
+    padding-inline: calc(0.8em + 2px);
   }
 }
 @media (max-width: 860px) {
@@ -3691,7 +3730,7 @@ p {
   .premium-toast .btn-premium {
     justify-self: end;
     min-height: 34px;
-    padding: 0.3em 0.8em;
+    padding: calc(0.3em + 2px) calc(0.8em + 2px);
     font-size: 0.8rem;
   }
   .premium-toast__x {
@@ -5140,7 +5179,9 @@ p {
 .ambient.is-live .ambient__smoke--b {
   animation: smoke-b 34s ease-in-out infinite alternate, smoke-breathe 12s ease-in-out -4s infinite alternate;
 }
-.ambient.is-live .ambient__room {
+/* (the tubes: once they have finished appearing; begun during that fade, the breathing stayed on
+   the page's own thread for the whole visit) */
+.ambient.is-breathing .ambient__room {
   animation: tubes-breathe 7s ease-in-out infinite alternate;
 }
 @keyframes smoke-breathe {
@@ -5153,10 +5194,10 @@ p {
 }
 @keyframes tubes-breathe {
   from {
-    opacity: calc(var(--tubes-on, 0.42) * 0.82);
+    opacity: var(--tubes-on, 0.42);
   }
   to {
-    opacity: var(--tubes-on, 0.42);
+    opacity: calc(var(--tubes-on, 0.42) * 0.82);
   }
 }
 /* dust in the light, rising slowly (a canvas twice the screen's height, looped) */
@@ -6137,20 +6178,22 @@ button.cal__day.is-on {
 .paysafe::after {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 260%;
   background: linear-gradient(112deg, transparent 42%, rgba(255, 244, 214, 0.09) 50%, transparent 58%);
-  background-size: 260% 100%;
-  background-position: 130% 0;
+  transform: translateX(-80%);
   pointer-events: none;
   animation: paysafe-sheen 7s ease-in-out infinite;
 }
 @keyframes paysafe-sheen {
   0%,
   55% {
-    background-position: 130% 0;
+    transform: translateX(-80%);
   }
   100% {
-    background-position: -40% 0;
+    transform: translateX(24.6%);
   }
 }
 .paysafe > * {
@@ -6365,12 +6408,26 @@ button.cal__day.is-on {
 }
 .promo-band.is-in {
   visibility: visible;
-  animation: band-drop 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.25) both, band-shift 9s linear 0.9s infinite;
+  animation: band-drop 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.25) both;
 }
 /* it is simply there: the page scrolls to show it, or its room was kept from a previous page */
 .promo-band.is-kept.is-in {
   transform: none;
-  animation: band-shift 9s linear infinite;
+  animation: none;
+}
+/* the colours slide behind the message: two lengths of the gradient on a wide layer moved by the
+   graphics chip (its position was repainted sixty times a second until 29 December 2026) */
+.promo-band::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 440%;
+  background: var(--band-bg);
+  background-size: 50% 100%;
+  animation: band-shift 7.5s linear infinite;
+  pointer-events: none;
 }
 .promo-band.is-out {
   animation: band-up 0.45s ease-in both;
@@ -6392,11 +6449,8 @@ button.cal__day.is-on {
   }
 }
 @keyframes band-shift {
-  from {
-    background-position: 0% 0;
-  }
   to {
-    background-position: 220% 0;
+    transform: translateX(-50%);
   }
 }
 /* a shine that sweeps across every few seconds */
@@ -6484,15 +6538,27 @@ button.cal__day.is-on {
   font-size: 0.88rem;
   text-decoration: none;
   white-space: nowrap;
-  animation: band-glow 2s ease-in-out infinite;
+}
+/* a ring leaves the button and fades */
+.promo-band__cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  border-radius: inherit;
+  opacity: 0;
+  animation: band-glow 2s ease-out infinite;
+  pointer-events: none;
 }
 @keyframes band-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.45);
+  0% {
+    transform: none;
+    opacity: 0.7;
   }
-  60% {
-    box-shadow: 0 0 0 8px rgba(255, 255, 255, 0);
+  60%,
+  100% {
+    transform: scale(1.14, 1.4);
+    opacity: 0;
   }
 }
 .promo-band__close {
@@ -6619,7 +6685,9 @@ button.cal__day.is-on {
 .promo-band--neon .promo-band__cta {
   border: 1px solid #ff5fb0;
   box-shadow: 0 0 10px rgba(255, 95, 176, 0.7);
-  animation: none;
+}
+.promo-band--neon .promo-band__cta::after {
+  display: none;
 }
 .promo-band--neon .promo-band__fx {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'%3E%3Cg fill='%2314001f'%3E%3Cpath d='M30 80c2-18 3-34 1-50l3 0c2 16 1 32-1 50z'/%3E%3Cpath d='M32 30c-8-6-18-7-27-3 9-1 17 1 24 6-9-2-18 0-25 6 9-4 18-4 26-1-6 3-11 9-13 16 4-7 10-12 17-14l-2-10z'/%3E%3Cpath d='M33 30c7-7 17-9 27-6-9 0-17 2-23 7 9-3 18-2 25 3-9-2-18-1-25 3 6 3 10 9 11 16-3-7-9-11-16-13l1-10z'/%3E%3Cpath d='M92 80c1-14 2-27 0-40l3 0c2 13 1 26-1 40z'/%3E%3Cpath d='M94 40c-6-5-14-6-21-3 7 0 13 1 19 5-7-1-14 0-20 5 7-3 14-3 21-1-5 2-9 7-10 13 3-6 8-10 13-11l-2-8z'/%3E%3Cpath d='M95 40c6-5 13-7 21-5-7 0-13 2-18 6 7-2 14-1 20 2-7-1-14 0-20 3 5 2 8 7 9 12-3-5-7-8-12-10l0-8z'/%3E%3C/g%3E%3C/svg%3E") left bottom / 120px 80px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'%3E%3Cg fill='%2314001f'%3E%3Cpath d='M30 80c2-18 3-34 1-50l3 0c2 16 1 32-1 50z'/%3E%3Cpath d='M32 30c-8-6-18-7-27-3 9-1 17 1 24 6-9-2-18 0-25 6 9-4 18-4 26-1-6 3-11 9-13 16 4-7 10-12 17-14l-2-10z'/%3E%3Cpath d='M33 30c7-7 17-9 27-6-9 0-17 2-23 7 9-3 18-2 25 3-9-2-18-1-25 3 6 3 10 9 11 16-3-7-9-11-16-13l1-10z'/%3E%3Cpath d='M92 80c1-14 2-27 0-40l3 0c2 13 1 26-1 40z'/%3E%3Cpath d='M94 40c-6-5-14-6-21-3 7 0 13 1 19 5-7-1-14 0-20 5 7-3 14-3 21-1-5 2-9 7-10 13 3-6 8-10 13-11l-2-8z'/%3E%3Cpath d='M95 40c6-5 13-7 21-5-7 0-13 2-18 6 7-2 14-1 20 2-7-1-14 0-20 3 5 2 8 7 9 12-3-5-7-8-12-10l0-8z'/%3E%3C/g%3E%3C/svg%3E") right bottom / 120px 80px no-repeat;
@@ -6676,10 +6744,11 @@ button.cal__day.is-on {
     animation: none;
     transform: none;
   }
+  .promo-band::before,
   .promo-band::after,
   .promo-band__fx,
   .promo-band__title,
-  .promo-band__cta {
+  .promo-band__cta::after {
     animation: none !important;
   }
   /* the fade of both edges is for the text that scrolls: here it rubbed out the first letter of each line */
@@ -7277,23 +7346,15 @@ html[data-saison='nouvel-an'] .kicker::before {
   background: none;
   font-size: 1.1em;
   letter-spacing: 0;
-  color: var(--accent);
+  color: #f0c050;
   text-shadow: 0 0 8px currentColor;
   animation: ny-star 6s linear infinite;
 }
+/* gold, rose, violet, blue, and back (hues turned: the colour itself, animated, was worked out by
+   the page's own thread for every title of the page) */
 @keyframes ny-star {
-  0%,
-  100% {
-    color: #e9cd82;
-  }
-  25% {
-    color: #ff5f8f;
-  }
-  50% {
-    color: #b26bff;
-  }
-  75% {
-    color: #4fd1ff;
+  to {
+    filter: hue-rotate(-360deg);
   }
 }
 html[data-saison='nouvel-an'] .btn--primary {
@@ -7815,7 +7876,7 @@ html[data-saison='nouvel-an'] .saison-fx {
 .card3d__word {
   top: 21.2cqw;
   right: 5.6cqw;
-  font-family: 'Archivo', var(--font);
+  font-family: 'Archivo Titre', var(--font);
   font-stretch: 125%;
   font-weight: 800;
   font-size: 7cqw;

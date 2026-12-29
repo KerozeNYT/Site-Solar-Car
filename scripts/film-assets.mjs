@@ -107,6 +107,8 @@ for (const c of chapters) {
   await img().resize(1600).jpeg({ quality: 82, mozjpeg: true }).toFile(path.join(imgDir, `${c.id}-1600.jpg`));
   await sharp(tallStill).extract(tall).resize(1080).webp({ quality: 80, effort: 6 }).toFile(path.join(imgDir, `${c.id}-tall-1080.webp`));
   await sharp(tallStill).extract(tall).resize(720).webp({ quality: 78, effort: 6 }).toFile(path.join(imgDir, `${c.id}-tall-720.webp`));
+  // the opening, the first image a phone downloads: AVIF beside the WebP (src/templates/pages.js, filmStill)
+  if (c.id === film.chapters[0].id) for (const w of [720, 1080]) await sharp(tallStill).extract(tall).resize(w).avif({ quality: 54, effort: 7 }).toFile(path.join(imgDir, `${c.id}-tall-${w}.avif`));
 }
 // the home page's share card (social networks, messaging apps): 1200×630 from the wide film
 if (film.share != null && wanted('share')) {
