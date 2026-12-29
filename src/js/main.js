@@ -314,7 +314,7 @@ if (sims.length) {
 
 // ---------------------------------------------------------------- mobile quick actions
 // tucked away while the 3D tour (it has its own calls to action) or the footer is on screen
-const bar = document.querySelector('.action-bar');
+const bar = document.querySelector('.action-bar:not(.book-bar)');
 if (bar && 'IntersectionObserver' in window) {
   const hideOn = [...document.querySelectorAll('[data-tour], [data-film], .site-footer')];
   const seen = new Set();

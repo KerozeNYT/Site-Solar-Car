@@ -3055,7 +3055,7 @@ export function reservationPage(ctx) {
 
         <fieldset class="booking__step" data-step="contact" disabled>
           <legend><span class="booking__num">3</span> Vos coordonnées</legend>
-          <div class="form__row form__row--2">
+          <div class="form__row form__row--2 form__row--pair">
             <div><label for="b-first">Prénom <span class="req" aria-hidden="true">*</span></label><input id="b-first" name="firstName" autocomplete="given-name" required></div>
             <div><label for="b-last">Nom <span class="req" aria-hidden="true">*</span></label><input id="b-last" name="lastName" autocomplete="family-name" required></div>
           </div>
@@ -3063,13 +3063,13 @@ export function reservationPage(ctx) {
             <div><label for="b-email">E-mail <span class="req" aria-hidden="true">*</span></label><input id="b-email" name="email" type="email" autocomplete="email" required></div>
             <div><label for="b-phone">Téléphone <span class="req" aria-hidden="true">*</span></label><input id="b-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></div>
           </div>
-          <div class="form__row form__row--2">
+          <div class="form__row form__row--2 form__row--pair">
             <div><label for="b-make">Marque <span class="req" aria-hidden="true">*</span></label><input id="b-make" name="carMake" placeholder="ex. Peugeot" autocomplete="off" required></div>
             <div><label for="b-vehicle">Modèle <span class="req" aria-hidden="true">*</span></label><input id="b-vehicle" name="carModel" placeholder="ex. 308 SW" autocomplete="off" required></div>
           </div>
-          <div class="form__row form__row--2">
-            <div><label for="b-year">Année <span class="optional">(facultatif)</span></label><input id="b-year" name="carYear" inputmode="numeric" maxlength="4" pattern="(19|20)[0-9]{2}" placeholder="ex. 2021" autocomplete="off"></div>
-            <div><label for="b-plate">Immatriculation <span class="optional">(facultatif)</span></label><input id="b-plate" name="plate" autocomplete="off" placeholder="AB-123-CD" style="text-transform:uppercase"></div>
+          <div class="form__row form__row--2 form__row--pair">
+            <div><label for="b-year">Année <span class="optional">(option)</span></label><input id="b-year" name="carYear" inputmode="numeric" maxlength="4" pattern="(19|20)[0-9]{2}" placeholder="ex. 2021" autocomplete="off"></div>
+            <div><label for="b-plate">Plaque <span class="optional">(option)</span></label><input id="b-plate" name="plate" autocomplete="off" placeholder="AB-123-CD" style="text-transform:uppercase"></div>
           </div>
           <div class="form__row"><label for="b-msg">Un message pour l’atelier <span class="optional">(facultatif)</span></label><textarea id="b-msg" name="message" rows="3"></textarea></div>
           ${howHeardField(ctx, 'b-connu-autre')}
@@ -3097,7 +3097,7 @@ export function reservationPage(ctx) {
             <label class="pick pick--big"><input type="radio" name="mode" value="deposit" checked><span class="pick__body"><b>Acompte de 30 % : <span data-pay-deposit></span></b><small data-mode-note="deposit">Le reste, <span data-pay-rest></span>, se règle à l’atelier</small><small class="pick__gift" data-gift-note="deposit" hidden></small></span></label>
             <label class="pick pick--big"><input type="radio" name="mode" value="full"><span class="pick__body"><b>Totalité : <span data-pay-total></span></b><small data-mode-note="full">Plus rien à régler le jour du rendez-vous</small><small class="pick__gift" data-gift-note="full" hidden></small></span></label>
           </div>
-          <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${R.moveHours} h avant  ; en cas de retard, je préviens l’atelier (sans nouvelles au-delà de ${R.lateMinutes} minutes, le rendez-vous ne peut pas être maintenu).</span></label>
+          <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${R.moveHours} h avant ; en cas de retard, je préviens l’atelier (sans nouvelles au-delà de ${R.lateMinutes} minutes, le rendez-vous ne peut pas être maintenu).</span></label>
           <label class="check" data-early hidden><input type="checkbox" name="early"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <p class="form__summary" role="alert" data-error hidden></p>
           <button class="btn btn--primary btn--lg booking__pay" type="submit" disabled data-pay>Payer <span data-pay-amount></span></button>
@@ -3120,6 +3120,11 @@ export function reservationPage(ctx) {
         </dl>
         <p class="booking__where">${esc(b.name)} · ${esc(addressLine(b))}</p>
       </aside>
+      <div class="action-bar book-bar" data-book-bar>
+        <p class="book-bar__sum"><b data-bar-main>Étape 1 sur 4</b><small data-bar-info>Votre prestation</small></p>
+        <p class="book-bar__help" data-bar-help>${b.phone ? `<a href="${telHref(b.phone)}" aria-label="Appeler l’atelier">${ICONS.phone}</a>` : ''}${b.whatsapp ? `<a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${ICONS.whatsapp}</a>` : ''}</p>
+        <button class="btn btn--primary" type="button" data-bar-next hidden></button>
+      </div>
     </div>
   </section>`;
   return page(
@@ -3129,6 +3134,7 @@ export function reservationPage(ctx) {
       description: `Réservez en ligne vos vitres ou feux teintés à l’atelier ${b.name} de Vouvray, près de Tours : créneau en direct, acompte de 30 %, paiement sécurisé.`,
       path: '/reservation/',
       noindex: !open,
+      bar: false,
     },
     body
   );

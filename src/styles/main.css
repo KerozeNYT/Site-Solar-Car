@@ -5895,7 +5895,7 @@ button.cal__day {
 button.cal__day:hover,
 button.cal__day.is-on {
   background: var(--gold-300);
-  color: var(--on-accent);
+  color: #15110a;
 }
 .cal__status {
   margin: 10px 0 0;
@@ -5937,7 +5937,7 @@ button.cal__day.is-on {
 .times__btn.is-on {
   background: var(--gold-300);
   border-color: var(--gold-300);
-  color: var(--on-accent);
+  color: #15110a;
 }
 /* payment */
 .form .check,
@@ -6680,15 +6680,77 @@ button.cal__day.is-on {
   text-transform: uppercase;
 }
 @media (max-width: 900px) {
+  /* one column: the four steps, the summary coming in just before the payment (and only once
+     something is chosen) */
   .booking {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .booking__steps {
+    display: contents;
+  }
+  .booking__step[data-step='pay'] {
+    order: 2;
   }
   .booking__summary {
     position: static;
-    order: -1;
+    order: 1;
+  }
+  .booking__summary:has(.booking__empty) {
+    display: none;
   }
   .booking__preview {
     display: none;
+  }
+}
+/* the booking page's own bar on a phone: the price, then the next step */
+@media (max-width: 760px) {
+  .picks--vehicles {
+    grid-template-columns: 1fr 1fr;
+  }
+  .action-bar.book-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 8px 8px 8px 16px;
+  }
+  .book-bar p {
+    margin: 0;
+  }
+  .book-bar__sum {
+    display: grid;
+    line-height: 1.25;
+  }
+  .book-bar__sum b {
+    color: var(--on-dark);
+    font-size: 1.05rem;
+  }
+  .book-bar__sum small {
+    overflow: hidden;
+    color: var(--text-3);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .book-bar__help {
+    display: flex;
+    gap: 6px;
+  }
+  .book-bar__help[hidden] {
+    display: none;
+  }
+  .action-bar .book-bar__help a {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+  }
+  .book-bar .btn {
+    min-height: 48px;
+    padding-inline: 1.3em;
   }
 }
 .book-cta {
@@ -9640,7 +9702,7 @@ html[data-saison='nouvel-an'] .saison-fx {
   }
 }
 @media (max-width: 760px) {
-  body.no-bar {
+  body.no-bar:not(:has(.book-bar)) {
     padding-bottom: 0;
   }
 }
