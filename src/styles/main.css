@@ -1329,6 +1329,26 @@ p {
 .tour-live .film .chapter__still::after {
   display: none;
 }
+/* the opening: its veil lay UNDER the opening image (a later element of the chapter), so the words
+   were read straight on the white car until the film took over (seen on 29 December 2026). It is
+   now over the image, and lighter than in the chapters: the picture comes first here */
+.tour-live .film .chapter[data-chapter='hero']::before {
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(5, 6, 8, 0.8) 0%, rgba(5, 6, 8, 0.62) 26%, rgba(5, 6, 8, 0.26) 44%, rgba(5, 6, 8, 0) 58%);
+}
+.tour-live .film .chapter[data-chapter='hero'] .chapter__copy {
+  z-index: 2;
+}
+/* on a large screen, the tabs wait for the film: the direct links beside them say the same */
+@media (min-width: 1200px) {
+  .tour-live .film .film__tabs {
+    transition: opacity 0.3s ease, visibility 0.3s;
+  }
+  .tour-live .film.is-opening .film__tabs {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
 /* the bar of tabs: one per service shown in the film, the current one in gold */
 .tour-live .film .film__hud {
   flex-direction: column;
@@ -1392,6 +1412,124 @@ p {
   .tour-live .film .chapter__copy,
   .tour-live .film .chapter--right .chapter__copy {
     padding-bottom: 112px;
+  }
+
+  /* the chapters of the film on a phone: the veil follows the words, whatever their height (it
+     stopped at 62 % of the screen: the titles of the longer chapters were read on the white car) */
+  .tour-live .film .chapter:not([data-chapter='hero'])::before {
+    background: none;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__copy {
+    padding-bottom: 96px;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__copy::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -90px 0 0;
+    background: linear-gradient(180deg, rgba(5, 6, 8, 0) 0, rgba(5, 6, 8, 0.62) 92px, rgba(5, 6, 8, 0.7) 60%, rgba(5, 6, 8, 0.94) 100%);
+    pointer-events: none;
+  }
+  .film .chapter__hint {
+    display: none;
+  }
+  /* the words in italics go to the next line together (« au- / dessus de vos têtes ») */
+  .film .chapter__title em {
+    display: inline-block;
+  }
+
+  /* the first screen of a phone (29 December 2026): the name at the top, the car in clear in the
+     middle, what to do at the bottom. Before, everything was stacked over the car, the button that
+     skips the film lay across the title, and on a short phone the title went under the header.
+     Measured on the SMALL viewport (svh): the browser's own bar covered the last lines */
+  .tour-live .film .chapter[data-chapter='hero'] {
+    align-items: flex-start;
+  }
+  .tour-live .film .chapter[data-chapter='hero'] .chapter__copy {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100svh;
+    padding: calc(var(--header-h) + 18px) var(--gutter) 14px;
+  }
+  .tour-live .film .chapter[data-chapter='hero']::before {
+    background:
+      linear-gradient(180deg, rgba(5, 6, 8, 0.82) 0, rgba(5, 6, 8, 0.56) 160px, rgba(5, 6, 8, 0) 262px),
+      linear-gradient(180deg, rgba(5, 6, 8, 0) calc(100svh - 350px), rgba(5, 6, 8, 0.6) calc(100svh - 284px), rgba(5, 6, 8, 0.8) calc(100svh - 200px), rgba(5, 6, 8, 0.94) 100svh);
+  }
+  .chapter[data-chapter='hero'] .chapter__title--brand {
+    margin-bottom: auto;
+  }
+  .chapter[data-chapter='hero'] .chapter__text {
+    margin: 14px 0 0;
+    font-size: 0.96rem;
+    line-height: 1.5;
+  }
+  .chapter[data-chapter='hero'] .ctas {
+    margin-top: 14px;
+    gap: 10px;
+  }
+  .chapter[data-chapter='hero'] .ctas .btn {
+    flex: 1 1 auto;
+    padding-inline: 1em;
+  }
+  /* « Découvrir l’expérience »: on a phone, the thumb does it */
+  .tour-live .film .chapter[data-chapter='hero'] .ctas [data-film-at] {
+    display: none;
+  }
+  .chapter[data-chapter='hero'] .rating-line {
+    margin-top: 10px;
+  }
+  .chapter[data-chapter='hero'] .hero-quick {
+    margin-top: 12px;
+  }
+  .hero-quick ul::-webkit-scrollbar {
+    display: none;
+  }
+  .tour-live .film .chapter[data-chapter='hero'] .hero-hint {
+    display: flex;
+    justify-content: center;
+    margin-top: 12px;
+    font-size: 0.78rem;
+    line-height: 1.3;
+  }
+  .hero-hint__mouse {
+    width: 12px;
+    height: 18px;
+    border-width: 1px;
+  }
+  .hero-hint__mouse::after {
+    top: 3px;
+    height: 4px;
+  }
+  /* the tabs repeat the direct links, and there is nothing to skip yet */
+  .tour-live .film.is-opening .film__hud,
+  .tour-live .film.is-opening .tour__skip {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .tour-live .film .film__hud,
+  .tour-live .film .tour__skip {
+    transition: opacity 0.3s ease, visibility 0.3s;
+  }
+}
+/* a very short phone: the sentence gives way to the car */
+@media (max-width: 760px) and (max-height: 520px) {
+  .tour-live .film .chapter[data-chapter='hero'] .chapter__text,
+  .tour-live .film .chapter[data-chapter='hero'] .hero-hint {
+    display: none;
+  }
+}
+.hero-quick small {
+  margin-left: 6px;
+  color: var(--gold-200);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+@media (min-width: 761px) {
+  .hero-quick small {
+    display: none;
   }
 }
 
@@ -10407,5 +10545,322 @@ html[data-saison='nouvel-an'] .saison-fx {
   .site-footer__grid > div:first-child,
   .site-footer__grid > nav:has(.site-footer__zones) {
     grid-column: 1 / -1;
+  }
+}
+
+/* ================================================================== prices (/tarifs/, 29 December 2026)
+   the board of the first screen: every price of the workshop, a name and a figure per line */
+.tarifs-top {
+  padding-bottom: clamp(20px, 3vw, 40px);
+}
+.tarifs-top__grid {
+  display: grid;
+  gap: clamp(20px, 4vw, 64px);
+}
+.board {
+  align-self: start;
+  margin: 0;
+  padding: 4px 18px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)), rgba(8, 9, 12, 0.78);
+}
+.board li + li {
+  border-top: 1px solid var(--line);
+}
+.board a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 16px;
+  padding: 12px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.board__name {
+  grid-column: 1;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.board__time {
+  grid-column: 1;
+  color: var(--text-2);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.board__price {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+  font-size: 1.04rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-align: right;
+  white-space: nowrap;
+}
+.board a:hover .board__name {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 4px;
+}
+/* one block per service: its photo and what sets the price, then the table */
+.tarif {
+  padding-block: clamp(30px, 5vw, 72px);
+}
+.tarif__grid {
+  display: grid;
+  gap: 18px clamp(28px, 5vw, 80px);
+}
+.tarif__head h2 {
+  margin: 0 0 0.35em;
+}
+.tarif__photo {
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+.tarif__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tarif__table {
+  margin-top: 0;
+}
+.tarif__table tbody th {
+  font-weight: 600;
+}
+.tarif__table small {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 0.86rem;
+}
+.tarif__table td.num {
+  white-space: nowrap;
+}
+.tarif__quote {
+  color: var(--text-2);
+  font-family: var(--font-sans);
+}
+.tarif__more {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.tarif__more li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.tarif__more strong {
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* priced on quote: what sets the price, then the request */
+.quote-cards,
+.examples {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quote-cards li,
+.examples li {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.025);
+}
+.quote-cards h3 {
+  margin: 0 0 8px;
+  font-size: 1.16rem;
+}
+.quote-cards h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.quote-cards h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.quote-cards p {
+  margin: 0 0 14px;
+  color: var(--text-2);
+}
+.quote-cards__label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.quote-cards__cta {
+  margin-top: auto;
+  padding: 6px 0;
+  color: var(--accent-strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+.quote-cards__cta:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.quote-cards__chat {
+  margin: 20px 0 0;
+}
+
+/* three orders, their total and the deposit */
+.examples p {
+  margin: 0;
+}
+.examples__car {
+  font-size: 1.16rem;
+  font-weight: 600;
+}
+.examples__what {
+  color: var(--text-2);
+}
+.examples .examples__total {
+  margin-top: 14px;
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+  font-size: clamp(1.7rem, 1.4rem + 1vw, 2.2rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.examples__sum {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+.examples .examples__time {
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--text-2);
+  font-size: 0.92rem;
+}
+
+/* the deposit, the VAT, the cards */
+.rules {
+  margin: 0;
+}
+.rules > div {
+  display: grid;
+  gap: 2px 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.rules dt {
+  font-weight: 600;
+}
+.rules dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* the home cards: the price under the name */
+.service-card__body .service-card__price {
+  margin-top: -0.35em;
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  letter-spacing: -0.02em;
+}
+.service-grid__all {
+  margin: 22px 0 0;
+  text-align: center;
+}
+
+@media (min-width: 700px) {
+  .quote-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .examples {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .examples__what {
+    min-height: 2.9em;
+  }
+  .rules > div {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+}
+@media (min-width: 900px) {
+  .tarifs-top__grid {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  .tarifs-top__text {
+    align-self: center;
+  }
+  .tarif__grid {
+    grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .tarif__photo {
+    margin-bottom: 20px;
+    aspect-ratio: 16 / 10;
+  }
+}
+@media (min-width: 1100px) {
+  .quote-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* on a phone: the photo is a thumbnail beside the name, the board starts on the first screen */
+@media (max-width: 899px) {
+  .tarifs-top .lead {
+    margin-bottom: 0;
+  }
+  .tarifs-top__ctas {
+    display: none;
+  }
+  .tarif__head {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 14px;
+  }
+  .tarif__head h2 {
+    margin: 0;
+  }
+  .tarif__photo {
+    width: 72px;
+    height: 72px;
+    border-radius: 14px;
+  }
+  .tarif__head > p {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .tarif .ctas {
+    margin-top: 1em;
+  }
+}
+@media (max-width: 520px) {
+  .board {
+    padding-inline: 14px;
+  }
+  .board__price {
+    font-size: 0.96rem;
+  }
+  .tarif__table th:first-child {
+    padding-left: 0;
+  }
+  .tarif__table tr > :last-child {
+    padding-right: 0;
+  }
+  .tarif__more li {
+    padding-inline: 0;
+  }
+  .tarif .ctas .btn {
+    width: 100%;
   }
 }

@@ -156,6 +156,8 @@ export function startFilm(section) {
       }
     }
     for (const c of chapters) c.el.classList.toggle('is-active', c.id === active);
+    // the first screen of a phone has its own layout (src/styles/main.css, .film.is-opening)
+    section.classList.toggle('is-opening', active === chapters[0].id);
     progressEl.style.transform = `scaleX(${clamp((t - start) / (end - start)).toFixed(4)})`;
     for (const r of readouts) {
       const v = String(readoutAt(r.keys, t));

@@ -162,6 +162,7 @@ export const business = {
 // beside them (src/templates/pages.js, header).
 export const nav = [
   { label: 'Nos prestations', services: true },
+  { label: 'Tarifs', href: '/tarifs/' },
   {
     label: 'L’atelier',
     id: 'atelier',

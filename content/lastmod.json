@@ -1,6 +1,6 @@
 {
  "/": {
-  "hash": "2df6e5ca96d53f70",
+  "hash": "85706c42179ab05d",
   "date": "2026-12-29"
  },
  "/404.html": {
@@ -60,8 +60,8 @@
   "date": "2026-11-10"
  },
  "/design/visite-3d/": {
-  "hash": "d2b0ef705428f119",
-  "date": "2026-12-16"
+  "hash": "35c25f8a51fc2183",
+  "date": "2026-12-29"
  },
  "/design/vitres-teintees-chapitres/": {
   "hash": "ea4f59c1255f2aa8",
@@ -250,6 +250,10 @@
  "/reservation/confirmee/": {
   "hash": "84c09403b4909125",
   "date": "2026-11-19"
+ },
+ "/tarifs/": {
+  "hash": "e3bf1f6d8dae403b",
+  "date": "2026-12-29"
  },
  "/traitement-ceramique/": {
   "hash": "1540763299166ae8",

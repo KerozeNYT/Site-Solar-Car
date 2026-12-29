@@ -10,6 +10,7 @@ import { giftCard, premium, offerEuros } from '../../content/offers.js';
 import { pick as pickServices } from '../../content/zones-services.js';
 import { chaptersCss, chaptersJs } from './chapters-assets.js';
 import { brefs, brefWhere } from '../../content/bref.js';
+import { tarifs, eur } from '../../content/tarifs.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
@@ -219,6 +220,7 @@ function offerPrice(ctx, slug) {
   }
   if (slug === 'feux-arriere-teintes') return spec(P.lights.perPair.min, P.lights.perPair.max * 2);
   if (slug === 'renovation-phares') return spec(P.headlights.renovation, P.headlights.renovation + P.headlights.options.reduce((a, o) => a + o.price, 0));
+  if (slug === 'ciel-etoile' && P.starlight.range.validated) return spec(P.starlight.range.min, P.starlight.range.max);
   return {};
 }
 
@@ -487,7 +489,7 @@ function footer(ctx) {
     </nav>` : ''}
     <nav aria-label="Informations">
       <h2 class="site-footer__title">Informations</h2>
-      <ul><li><a href="/contact/">Contact &amp; devis</a></li><li><a href="/atelier-vouvray/">L’atelier à ${esc(b.address?.city || '')}</a></li><li><a href="/guides/">Guides pratiques</a></li><li><a href="/actualites/">Actualités</a></li><li><a href="/carte-cadeau/">Carte cadeau</a></li><li><a href="/premium/">${esc(premium.name)}</a></li><li><a href="${esc(links.maps)}" rel="noopener" target="_blank">Nos avis Google</a></li><li><a href="/mentions-legales/">Mentions légales</a></li>${adsOn(b) ? '<li><button type="button" class="site-footer__cookies" data-cookie-prefs>Gérer les cookies</button></li>' : ''}</ul>
+      <ul><li><a href="/tarifs/">Tarifs</a></li><li><a href="/contact/">Contact &amp; devis</a></li><li><a href="/atelier-vouvray/">L’atelier à ${esc(b.address?.city || '')}</a></li><li><a href="/guides/">Guides pratiques</a></li><li><a href="/actualites/">Actualités</a></li><li><a href="/carte-cadeau/">Carte cadeau</a></li><li><a href="/premium/">${esc(premium.name)}</a></li><li><a href="${esc(links.maps)}" rel="noopener" target="_blank">Nos avis Google</a></li><li><a href="/mentions-legales/">Mentions légales</a></li>${adsOn(b) ? '<li><button type="button" class="site-footer__cookies" data-cookie-prefs>Gérer les cookies</button></li>' : ''}</ul>
     </nav>
   </div>
   <div class="container site-footer__bottom">
@@ -886,7 +888,7 @@ function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = nul
       const brand = brandParts ? `<span class="titre-nom">${esc(brandParts[1])}</span> <span class="titre-37">${esc(brandParts[2])}</span>` : esc(c.brand);
       const heading = c.brand ? `<span class="chapter__brand">${brand}</span> <span class="chapter__line">${esc(plain(c.title))}</span>` : rich(c.title);
       const quick = c.quick
-        ? `<nav class="hero-quick" aria-label="Accès direct aux prestations"><span class="hero-quick__label">${esc(c.quick)}</span><ul>${services.map((s) => `<li><a href="/${s.slug}/">${esc(s.shortName || s.name)}</a></li>`).join('')}</ul></nav>`
+        ? `<nav class="hero-quick" aria-label="Accès direct aux prestations"><span class="hero-quick__label">${esc(c.quick)}</span><ul>${services.map((s) => `<li><a href="/${s.slug}/">${esc(s.shortName || s.name)}${quickPrice(ctx, s.slug)}</a></li>`).join('')}</ul></nav>`
         : '';
       const hintText = c.hint ? hint || c.hint : '';
       const hintHtml = hintText ? `<p class="hero-hint" aria-hidden="true"><span class="hero-hint__mouse"></span>${esc(hintText)}</p>` : '';
@@ -973,7 +975,7 @@ function filmSection(ctx) {
     .filter((c) => c.tab)
     .map((c) => `<li><a href="#chapitre-${c.id}" data-film-at="${at(c.id)}" data-tab="${c.id}">${esc(c.tab)}</a></li>`)
     .join('');
-  return `<section class="tour film" id="visite" aria-label="${esc(home.film.label)}" style="--travel:${Math.round(filmTravel(film) * 100)}" data-film data-duration="${film.duration}" data-start="${film.start}" data-pace="${esc(JSON.stringify(film.pace))}" data-src-preview="${film.sources.preview}" data-wide-srcset="${film.sources.wide.map((v) => `${v.src} ${v.w}w`).join(', ')}" data-src-preview-tall="${film.sources.previewTall}" data-tall-srcset="${film.sources.tall.map((v) => `${v.src} ${v.w}w`).join(', ')}"${film.parts && Object.keys(film.parts).length ? ` data-parts="${esc(JSON.stringify(film.parts))}"` : ''}>
+  return `<section class="tour film is-opening" id="visite" aria-label="${esc(home.film.label)}" style="--travel:${Math.round(filmTravel(film) * 100)}" data-film data-duration="${film.duration}" data-start="${film.start}" data-pace="${esc(JSON.stringify(film.pace))}" data-src-preview="${film.sources.preview}" data-wide-srcset="${film.sources.wide.map((v) => `${v.src} ${v.w}w`).join(', ')}" data-src-preview-tall="${film.sources.previewTall}" data-tall-srcset="${film.sources.tall.map((v) => `${v.src} ${v.w}w`).join(', ')}"${film.parts && Object.keys(film.parts).length ? ` data-parts="${esc(JSON.stringify(film.parts))}"` : ''}>
     <div class="tour__stage" data-stage>
       <video class="tour__video" muted playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1" data-video></video>
       <div class="tour__chapters">
@@ -1008,6 +1010,7 @@ export function homePage(ctx) {
           <div class="service-card__body">
             <p class="kicker">0${i + 1}</p>
             <h3>${esc(s.name)}</h3>
+            <p class="service-card__price">${esc(cardPrice(ctx, s.slug))}</p>
             <p>${esc(s.short)}</p>
             <span class="service-card__more">Découvrir <span aria-hidden="true">→</span></span>
           </div>
@@ -1031,6 +1034,7 @@ export function homePage(ctx) {
       <ul class="service-grid">
       ${cards}
       </ul>
+      <p class="service-grid__all"><a class="btn btn--ghost" href="/tarifs/">Voir tous les tarifs</a></p>
     </div>
   </section>
 
@@ -2002,6 +2006,99 @@ export function atelierPage(ctx) {
   );
 }
 
+// ------------------------------------------------------------------------- prices (29 December 2026)
+/**
+ * /tarifs/: every price of the workshop on one page (content/tarifs.js): the board of the first
+ * screen, one block per service, what is priced on quote, three complete examples, the deposit.
+ */
+export function tarifsPage(ctx) {
+  const { business: b, services } = ctx;
+  const online = !!ctx.booking?.bookingRules?.api;
+  const T = tarifs;
+  const figure = (p) => (p == null ? '<span class="tarif__quote">Sur devis</span>' : Array.isArray(p) ? `${eur(p[0]).replace(/\u00a0€$/, '')} à ${eur(p[1])}` : eur(p));
+  const photoOf = (x) => {
+    if (x.service) return services.find((s) => s.slug === x.service)?.cardPhoto;
+    return (ctx.landings || []).find((l) => l.slug === x.job)?.photo;
+  };
+  const button = (x, cls) => (x && (!x.online || online) ? `<a class="btn ${cls}" href="${esc(x.href)}"${x.href.includes('#') && x.href.startsWith('#') ? ' data-scroll' : ''}>${esc(x.label)}</a>` : '');
+  const block = (x) => {
+    const pic = photoOf(x);
+    return `<section class="section tarif" id="${esc(x.id)}" aria-labelledby="${esc(x.id)}-title">
+    <div class="container tarif__grid">
+      <div class="tarif__head">
+        ${pic ? `<div class="tarif__photo">${realOr(ctx, pic, () => '', { alt: '', sizes: '(min-width: 900px) 420px, 96px' })}</div>` : ''}
+        <h2 id="${esc(x.id)}-title">${rich(x.title)}</h2>
+        <p>${esc(x.text)}</p>
+      </div>
+      <div class="tarif__body">
+        <table class="price-table tarif__table${x.head.length > 2 ? ' tarif__table--two' : ''}">
+          <caption>${esc(x.caption)}</caption>
+          <thead><tr>${x.head.map((h, i) => `<th scope="col"${i ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
+          <tbody>${x.rows.map((r) => `<tr><th scope="row">${inline(r.name)}${r.small ? `<small>${esc(r.small)}</small>` : ''}</th>${r.prices.map((p) => `<td class="num">${figure(p)}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table>
+        ${x.more ? `<ul class="tarif__more">${x.more.map(([n, p]) => `<li><span>${esc(n)}</span> <strong>${esc(p)}</strong></li>`).join('')}</ul>` : ''}
+        ${x.note ? `<p class="price-note">${esc(x.note)}</p>` : ''}
+        <div class="ctas">${button(x.main, 'btn--primary')}${button(x.page, 'btn--ghost')}</div>
+      </div>
+    </div>
+  </section>`;
+  };
+  const body = `
+  <section class="section page-intro tarifs-top">
+    <div class="container tarifs-top__grid">
+      <div class="tarifs-top__text">
+        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">Tarifs</li></ol></nav>
+        <h1>${rich(T.h1)}</h1>
+        <p class="lead">${esc(T.lead)}</p>
+        <div class="ctas tarifs-top__ctas">${online ? '<a class="btn btn--primary" href="/reservation/">Prendre RDV</a>' : ''}<a class="btn ${online ? 'btn--ghost' : 'btn--primary'}" href="/contact/">Demander un devis</a></div>
+      </div>
+      <ul class="board" aria-label="Les prix en bref">${T.board
+        .map((r) => `<li><a href="#${esc(r.to)}" data-scroll><span class="board__name">${esc(r.name)}</span><span class="board__price">${esc(r.price)}</span><span class="board__time">${esc(r.time)}</span></a></li>`)
+        .join('')}</ul>
+    </div>
+  </section>
+  ${pageToc(T)}
+  ${T.blocks.map(block).join('\n  ')}
+  <section class="section section--paper" id="sur-devis" aria-labelledby="sur-devis-title">
+    <div class="container">
+      <div class="section-head"><h2 id="sur-devis-title">${rich(T.onQuote.title)}</h2><p class="lead">${esc(T.onQuote.text)}</p></div>
+      <ul class="quote-cards">${T.onQuote.items
+        .map((x) => `<li><h3><a href="${esc(x.href)}">${esc(x.name)}</a></h3><p><span class="quote-cards__label">Ce qui fait le prix</span> ${esc(x.why)}</p><a class="quote-cards__cta" href="/contact/?prestation=${esc(x.quote)}">Demander un devis<span class="visually-hidden"> : ${esc(x.name)}</span> <span aria-hidden="true">→</span></a></li>`)
+        .join('')}</ul>
+      ${b.whatsapp && b.whatsappBar !== false ? `<p class="quote-cards__chat"><a class="btn btn--ghost" href="${esc(whatsappHref(b, 'Bonjour, voici ma voiture en photo, pour un devis : '))}" rel="noopener" target="_blank">${ICONS.whatsapp} Envoyer une photo</a></p>` : ''}
+    </div>
+  </section>
+  <section class="section" aria-labelledby="exemples-title">
+    <div class="container">
+      <div class="section-head"><h2 id="exemples-title">${rich(T.examples.title)}</h2><p class="lead">${esc(T.examples.text)}</p></div>
+      <ul class="examples">${T.examples.items
+        .map((x) => `<li><p class="examples__car">${esc(x.label)}</p><p class="examples__what">${esc(x.what)}</p><p class="examples__total">${eur(x.total)}</p>${x.lines.length > 1 ? `<p class="examples__sum">${x.lines.map(eur).join(' + ')}</p>` : ''}<p class="examples__time">Un rendez-vous de ${esc(x.time)}, ${eur(x.deposit)} d’acompte</p></li>`)
+        .join('')}</ul>
+    </div>
+  </section>
+  <section class="section section--paper" id="reserver" aria-labelledby="reserver-title">
+    <div class="container container--narrow">
+      <h2 id="reserver-title">${rich(T.rules.title)}</h2>
+      <dl class="rules">${T.rules.items.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${inline(v)}</dd></div>`).join('')}</dl>
+    </div>
+  </section>
+  ${reviewsBand(ctx)}
+  ${faqBlock(T.faq, 'Questions sur les prix')}
+  ${ctaBand(ctx)}`;
+  return page(
+    ctx,
+    {
+      title: T.seo.title,
+      description: T.seo.description,
+      path: T.path,
+      bodyClass: 'page-tarifs',
+      bar: { book: true },
+      extra: [ld(localBusiness(ctx)), ld(faqLd(T.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Tarifs', path: T.path }]))].join('\n'),
+    },
+    body
+  );
+}
+
 // ------------------------------------------------------------------------- news (16 December 2026)
 /**
  * /actualites/: the news of the workshop (content/news.js), its latest jobs and guides, and the
@@ -2561,6 +2658,15 @@ function priceHint(ctx, slug) {
   if (slug === 'ciel-etoile' && P.starlight.range.validated) return `de ${P.starlight.range.min} à ${f(P.starlight.range.max)}`;
   return 'sur devis';
 }
+/** the price on the direct links of the home page's first screen (phones: the row slides sideways);
+ *  nothing for a service priced on quote */
+const quickPrice = (ctx, slug) => {
+  const p = priceHint(ctx, slug);
+  if (p === 'sur devis') return '';
+  return ` <small>${esc(slug === 'ciel-etoile' ? `dès ${eur(ctx.pricing.starlight.range.min)}` : p.replace(' les deux phares', '').replace(' la paire', ''))}</small>`;
+};
+/** the same line, with its capital, on the cards of the home page */
+const cardPrice = (ctx, slug) => priceHint(ctx, slug).replace(/^./, (c) => c.toUpperCase());
 /** a range is published, but the exact price is still set by a quote (the starlight headliner) */
 const quoted = (ctx, slug) => priceHint(ctx, slug) === 'sur devis' || (slug === 'ciel-etoile' && !!ctx.pricing.starlight.quote);
 
