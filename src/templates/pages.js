@@ -66,9 +66,15 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5Z"/></svg>',
   mail:
     '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 4-8 5-8-5V6l8 5 8-5Z"/></svg>',
+  whatsapp:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M12 2.2a9.7 9.7 0 0 0-8.4 14.6L2.3 21.7l5-1.3A9.7 9.7 0 1 0 12 2.2Zm0 1.8a7.9 7.9 0 1 1-4.2 14.6l-.3-.2-2.7.7.7-2.6-.2-.3A7.9 7.9 0 0 1 12 4Zm-3.3 3.9c-.2 0-.5.1-.7.3-.3.3-1 .9-1 2.3s1 2.7 1.2 2.9c.1.2 2 3.1 4.9 4.2 2.4 1 2.9.8 3.4.7.5 0 1.7-.7 1.9-1.3.2-.7.2-1.2.2-1.3-.1-.2-.3-.2-.5-.3l-1.9-.9c-.3-.1-.5-.2-.7.1l-.8 1c-.2.2-.3.2-.6.1-.3-.2-1.2-.5-2.2-1.4-.8-.7-1.4-1.6-1.5-1.9-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.3 0-.5l-.9-2.1c-.2-.5-.4-.5-.6-.5h-.9Z"/></svg>',
+  calendar:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M8 2a1 1 0 0 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1.5A2.5 2.5 0 0 1 21 6.5v12a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-12A2.5 2.5 0 0 1 5.5 4H7V3a1 1 0 0 1 1-1Zm11 8H5v8.5c0 .3.2.5.5.5h13c.3 0 .5-.2.5-.5V10Zm-4 2.7a1 1 0 0 1 0 1.4l-3 3a1 1 0 0 1-1.4 0l-1.5-1.5a1 1 0 1 1 1.4-1.4l.8.8 2.3-2.3a1 1 0 0 1 1.4 0Z"/></svg>',
+  photo:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M9.2 4a2 2 0 0 0-1.7.9L6.6 6H4.5A2.5 2.5 0 0 0 2 8.5v9A2.5 2.5 0 0 0 4.5 20h15a2.5 2.5 0 0 0 2.5-2.5v-9A2.5 2.5 0 0 0 19.5 6h-2.1l-.9-1.1A2 2 0 0 0 14.8 4H9.2ZM12 8.5a4.25 4.25 0 1 1 0 8.5 4.25 4.25 0 0 1 0-8.5Zm0 2a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5Z"/></svg>',
 };
 /** the WhatsApp conversation with the workshop (content/site.js `whatsapp`), its first words written */
-export const whatsappHref = (b) => (b.whatsapp ? `https://wa.me/${b.whatsapp}${b.whatsappText ? `?text=${encodeURIComponent(b.whatsappText)}` : ''}` : '');
+export const whatsappHref = (b, text = b.whatsappText) => (b.whatsapp ? `https://wa.me/${b.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}` : '');
 const SOCIAL_NAMES = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
 function socialLinks(b, cls = 'social') {
   const items = Object.entries(b.social || {}).filter(([, v]) => v);
@@ -490,14 +496,31 @@ function footer(ctx) {
 </footer>`;
 }
 
-/** phone-size quick actions, always within thumb reach: call, directions, quote */
-function actionBar(ctx) {
+/**
+ * Phone-size quick actions, always within thumb reach. `bar`, from the page (29 December 2026):
+ *   book   « Prendre RDV » as the main button, for this service of the online booking ('vitres',
+ *          'feux', or true for the booking page as it opens); otherwise the quote
+ *   quote  the service the quote form opens on
+ *   what   the service named in the first words of the WhatsApp message
+ *   route  the way to the workshop in place of WhatsApp (the pages about the place)
+ *   false  no bar (the page has its own: quote form, online booking)
+ * content/site.js `whatsappBar: false` puts the way to the workshop back everywhere.
+ */
+function actionBar(ctx, bar = {}) {
+  if (bar === false) return '';
   const b = ctx.business;
   const links = placeLinks(b);
+  const online = !!ctx.booking?.bookingRules?.api;
+  const chat = b.whatsapp && b.whatsappBar !== false && !bar.route;
+  const text = bar.what ? `Bonjour, je souhaite un renseignement (${bar.what}). Ma voiture : ` : undefined;
+  const main =
+    bar.book && online
+      ? `<a class="action-bar__main" href="/reservation/${bar.book === true ? '' : `?prestation=${bar.book}`}">${ICONS.calendar}<span>Prendre RDV</span></a>`
+      : `<a class="action-bar__main" href="/contact/${bar.quote ? `?prestation=${bar.quote}` : ''}">${ICONS.mail}<span>Devis</span></a>`;
   return `<nav class="action-bar" aria-label="Actions rapides">
   ${b.phone ? `<a href="${telHref(b.phone)}">${ICONS.phone}<span>Appeler</span></a>` : ''}
-  <a href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route}<span>Itinéraire</span></a>
-  <a class="action-bar__main" href="/contact/">${ICONS.mail}<span>Devis</span></a>
+  ${chat ? `<a href="${esc(whatsappHref(b, text))}" rel="noopener" target="_blank">${ICONS.whatsapp}<span>WhatsApp</span></a>` : `<a href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route}<span>Itinéraire</span></a>`}
+  ${main}
 </nav>`;
 }
 
@@ -694,14 +717,14 @@ function instagramBlock(ctx) {
 
 function page(ctx, opts, body) {
   return `${head(ctx, opts)}
-<body class="${opts.bodyClass || ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}>
+<body class="${opts.bodyClass || ''}${opts.bar === false ? ' no-bar' : ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}>
 <div class="ambient" data-ambient aria-hidden="true"><div class="ambient__haze" data-haze></div><div class="ambient__sweep"></div></div>
 ${header(ctx, opts.path)}
 <main id="contenu">
 ${body}
 </main>
 ${footer(ctx)}
-${actionBar(ctx)}
+${actionBar(ctx, opts.bar)}
 <div class="saison-fx" aria-hidden="true"></div>
 <script type="module" src="${ctx.assets.js}"></script>
 </body>
@@ -1615,6 +1638,36 @@ function guideFor(ctx, slug) {
 const field = (id, label, open, error, tag = 'input') =>
   `<label for="${id}">${esc(label)} <span class="req" aria-hidden="true">*</span></label>${open} aria-describedby="err-${id}">${tag === 'textarea' ? '</textarea>' : ''}<p class="form__error" id="err-${id}" data-error-for="${id}" hidden>${esc(error)}</p>`;
 
+/** what each service's box of the quote form suggests writing in the message (its placeholder) */
+const MESSAGE_HINTS = {
+  'vitres-teintees': 'ex. les 3/4 arrière, une teinte moyenne',
+  'feux-arriere-teintes': 'ex. les deux feux arrière, fumé léger',
+  'detailing-carrosserie': 'ex. micro-rayures sur le capot, peinture noire',
+  'covering-dechromage': 'ex. toit et rétroviseurs en noir brillant',
+  dechromage: 'ex. entourages de vitres et calandre en noir satiné',
+  'ciel-etoile': 'ex. environ 450 étoiles, blanc chaud, toit sans ouverture',
+  'renovation-phares': 'ex. les deux phares jaunis, avec la protection céramique',
+};
+
+/** the quickest ways to the workshop, above the quote form: call, WhatsApp, online booking */
+function quickContact(ctx) {
+  const b = ctx.business;
+  const online = !!ctx.booking?.bookingRules?.api;
+  const items = [
+    b.phone && `<li><a href="${telHref(b.phone)}">${ICONS.phone}<span><strong>Appeler</strong><small>${esc(b.phone)}</small></span></a></li>`,
+    b.whatsapp && `<li><a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank">${ICONS.whatsapp}<span><strong>WhatsApp</strong><small>Envoyer une photo</small></span></a></li>`,
+    online && `<li><a href="/reservation/">${ICONS.calendar}<span><strong>Prendre RDV</strong><small>Vitres et feux</small></span></a></li>`,
+  ].filter(Boolean);
+  return `<ul class="quick-contact">${items.join('')}</ul>`;
+}
+
+/**
+ * The quote form (29 December 2026: shorter). Six answers are asked for: the service, the car, first
+ * name, last name, phone, e-mail; the message, the photos and the rest are optional (src/js/main.js
+ * writes a line in place of an empty message: the server, booking/store.js, wants one). The service
+ * comes first, the visitor's details last. No box to tick for the personal data: a quote is sent
+ * at the visitor's request (article 6.1.b of the GDPR), the notice stands above the button.
+ */
 export function contactPage(ctx) {
   const { contactPage: c, business: b, services } = ctx;
   // the site's server when there is one (booking/store.js: e-mails to the workshop and to the
@@ -1622,89 +1675,94 @@ export function contactPage(ctx) {
   const api = ctx.booking?.bookingRules?.api;
   const action = api ? `${api}/api/demande` : b.formEndpoint || '';
   const formsubmit = !api && /formsubmit\.co/.test(b.formEndpoint || '');
+  const step = (n, text) => `<legend><span class="booking__num">${n}</span> ${text}</legend>`;
   const body = `
-  <section class="section page-intro">
-    <div class="container container--narrow">
+  <section class="section page-intro page-intro--tight">
+    <div class="container">
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">Contact</li></ol></nav>
       <h1>${esc(c.h1)}</h1>
       <p class="lead">${esc(c.intro)}</p>
+      ${quickContact(ctx)}
     </div>
   </section>
-  <section class="section section--tight">
+  <section class="section section--tight quote" aria-label="Formulaire de devis">
     <div class="container contact-grid">
-      <form class="form" data-form action="${esc(action)}" method="post"${api ? ' enctype="multipart/form-data"' : ''} novalidate>
-        <p class="form__req">Champs obligatoires marqués d’un <span class="req" aria-hidden="true">*</span> ; la photo et le rendez-vous sont facultatifs.</p>
+      <form class="form quote-form" id="devis" data-form action="${esc(action)}" method="post"${api ? ' enctype="multipart/form-data"' : ''} novalidate>
         <div class="form__summary" role="alert" data-form-summary hidden></div>
-        <div class="form__row form__row--2">
-          <div>${field('f-last', 'Nom', '<input id="f-last" name="nom" autocomplete="family-name" required', 'Indiquez votre nom.')}</div>
-          <div>${field('f-first', 'Prénom', '<input id="f-first" name="prenom" autocomplete="given-name" required', 'Indiquez votre prénom.')}</div>
-        </div>
-        <div class="form__row form__row--2">
-          <div>${field('f-email', 'E-mail', '<input id="f-email" name="email" type="email" autocomplete="email" required', 'Indiquez une adresse e-mail valide, par exemple prenom.nom@exemple.fr.')}</div>
-          <div>${field('f-phone', 'Téléphone', '<input id="f-phone" name="telephone" type="tel" autocomplete="tel" inputmode="tel" pattern="[0-9+\\(\\)\\.\\s\\-]{10,20}" required', 'Indiquez un numéro de téléphone, par exemple 06 12 34 56 78.')}</div>
-        </div>
-        <div class="form__row form__row--3">
-          <div>${field('f-make', 'Marque du véhicule', '<input id="f-make" name="marque" placeholder="ex. Peugeot" required', 'Indiquez la marque du véhicule.')}</div>
-          <div>${field('f-model', 'Modèle du véhicule', '<input id="f-model" name="modele" placeholder="ex. 308 SW" required', 'Indiquez le modèle du véhicule.')}</div>
-          <div>${field('f-year', 'Année du véhicule', `<input id="f-year" name="annee" type="number" inputmode="numeric" min="1950" max="${new Date().getFullYear() + 1}" placeholder="ex. 2019" required`, `Indiquez l’année du véhicule (entre 1950 et ${new Date().getFullYear() + 1}).`)}</div>
-        </div>
-        <fieldset class="form__row" data-required-group aria-describedby="err-presta">
-          <legend>Prestation(s) souhaitée(s) <span class="req" aria-hidden="true">*</span></legend>
-          <div class="choices">${services.map((s) => `<label class="choice"><input type="checkbox" name="prestations" value="${s.slug}"> ${esc(s.name)}</label>`).join('')}<label class="choice"><input type="checkbox" name="prestations" value="autre"> Autre demande</label></div>
+        <fieldset class="booking__step" data-required-group aria-describedby="err-presta">
+          ${step(1, 'Que souhaitez-vous ?')}
+          <div class="chips">${services.map((s) => `<label class="chip"><input type="checkbox" name="prestations" value="${s.slug}"${MESSAGE_HINTS[s.slug] ? ` data-hint="${esc(MESSAGE_HINTS[s.slug])}"` : ''}><span>${esc(s.name)}</span></label>`).join('')}<label class="chip"><input type="checkbox" name="prestations" value="autre"><span>Autre demande</span></label></div>
           <p class="form__error" id="err-presta" data-error-for="prestations" hidden>Choisissez au moins une prestation (ou « Autre demande »).</p>
+          ${api ? '<p class="quote-form__book" data-book-hint hidden>Vitres et feux teintés se réservent aussi en ligne, prix et créneaux affichés : <a href="/reservation/">prendre RDV directement</a>.</p>' : ''}
         </fieldset>
-        <div class="form__row">
-          ${field('f-msg', 'Votre message', '<textarea id="f-msg" name="message" rows="5" required', 'Écrivez votre message : ce que vous souhaitez faire sur le véhicule.', 'textarea')}
-        </div>
-        ${`<div class="form__row">
-          <label for="f-files">Photos ou documents <span class="optional">(facultatif)</span></label>
-          <input id="f-files" name="attachment" type="file" accept="image/*,.pdf" multiple data-max-mb="10">
-          <p class="form__hint">Photos du véhicule, des vitres, des phares ou de la carrosserie. Images (JPG, PNG, HEIC…) ou PDF, 10 Mo maximum au total${api ? ' (les photos sont allégées avant l’envoi)' : ''}. Inutile d’envoyer une carte grise complète.</p>
-        </div>`}
-        <fieldset class="form__row form__row--2 form__slot">
-          <legend>Rendez-vous souhaité <span class="optional">(facultatif)</span></legend>
-          <div><label for="f-date">À partir du</label><input id="f-date" name="date_souhaitee" type="date"></div>
-          <div><label for="f-slot">Moment</label><select id="f-slot" name="moment"><option value="">Indifférent</option><option>Matin (8 h – 12 h)</option><option>Après-midi (13 h – 17 h)</option></select></div>
-          <p class="form__hint">Atelier ouvert du lundi au vendredi. Ce n’est pas une réservation : nous vous confirmons le créneau.</p>
+        <fieldset class="booking__step">
+          ${step(2, 'Votre véhicule')}
+          ${field('f-car', 'Marque, modèle et année', '<input id="f-car" name="vehicule" autocomplete="off" placeholder="ex. Peugeot 308 SW, 2019" maxlength="80" required', 'Indiquez votre véhicule, par exemple « Peugeot 308 SW, 2019 ».')}
+          <label for="f-msg">Quelques précisions <span class="optional">(facultatif)</span></label>
+          <textarea id="f-msg" name="message" rows="3" placeholder="ex. ce que vous souhaitez, la teinte, la date idéale"></textarea>
+          <div class="upload">
+            <input id="f-files" name="attachment" type="file" accept="image/*,.pdf" multiple data-max-mb="10" aria-describedby="hint-files">
+            <label for="f-files">${ICONS.photo}<span><strong data-files-label>Ajouter des photos</strong><small id="hint-files">Du véhicule, de l’élément à traiter… (facultatif)</small></span></label>
+          </div>
         </fieldset>
-        <div class="form__row referral" data-code-field>
-          <label for="f-code">Code promo, parrainage, carte Premium ou carte cadeau <span class="optional">(facultatif)</span></label>
-          <div class="referral__row"><input id="f-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ex. NOEL, JEAN-7K2QX, PREMIUM-…"><button class="btn btn--ghost" type="button" data-code-check>Vérifier</button></div>
-          <p class="form__hint">Un seul code de remise par demande (code promo, parrainage et carte Premium ne se cumulent pas ; une carte cadeau se déduit à l’atelier). La remise est appliquée à votre devis si le code est valable le jour où vous envoyez la demande.</p>
-          <p class="referral__status" data-code-status aria-live="polite"></p>
-          <p class="referral__deadline" data-code-deadline hidden></p>
-        </div>
-        ${howHeardField(ctx, 'f-connu-autre')}
-        <div class="form__row form__consent">
-          <label class="choice"><input type="checkbox" name="consentement" required aria-describedby="err-consent"> <span>J’accepte que mes données soient utilisées pour répondre à ma demande (voir <a href="/mentions-legales/#confidentialite">confidentialité</a>). <span class="req" aria-hidden="true">*</span></span></label>
-          <p class="form__error" id="err-consent" data-error-for="consentement" hidden>Cochez cette case pour que nous puissions vous répondre.</p>
-        </div>
+        <fieldset class="booking__step">
+          ${step(3, 'Vos coordonnées')}
+          <div class="form__row form__row--2 form__row--pair">
+            <div>${field('f-first', 'Prénom', '<input id="f-first" name="prenom" autocomplete="given-name" maxlength="60" required', 'Indiquez votre prénom.')}</div>
+            <div>${field('f-last', 'Nom', '<input id="f-last" name="nom" autocomplete="family-name" maxlength="60" required', 'Indiquez votre nom.')}</div>
+          </div>
+          <div class="form__row form__row--2">
+            <div>${field('f-phone', 'Téléphone', '<input id="f-phone" name="telephone" type="tel" autocomplete="tel" inputmode="tel" pattern="[0-9+\\(\\)\\.\\s\\-]{10,20}" required', 'Indiquez un numéro de téléphone, par exemple 06 12 34 56 78.')}</div>
+            <div>${field('f-email', 'E-mail', '<input id="f-email" name="email" type="email" autocomplete="email" required', 'Indiquez une adresse e-mail valide, par exemple prenom.nom@exemple.fr.')}</div>
+          </div>
+          ${howHeardField(ctx, 'f-connu-autre')}
+          <details class="gift-field quote-form__more" data-form-more>
+            <summary><span class="gift-field__icon" aria-hidden="true"></span>Une date en tête, un code promo ou une carte ?</summary>
+            <div class="gift-field__body">
+              <div class="form__row form__row--2 form__row--pair">
+                <div><label for="f-date">À partir du</label><input id="f-date" name="date_souhaitee" type="date"></div>
+                <div><label for="f-slot">Moment</label><select id="f-slot" name="moment"><option value="">Indifférent</option><option>Matin (8 h – 12 h)</option><option>Après-midi (13 h – 17 h)</option></select></div>
+              </div>
+              <p class="form__hint">Atelier ouvert du lundi au vendredi. Ce n’est pas une réservation : nous vous confirmons le créneau.</p>
+              <div class="referral" data-code-field>
+                <label for="f-code">Code promo, parrainage, carte Premium ou carte cadeau</label>
+                <div class="referral__row"><input id="f-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ex. NOEL, JEAN-7K2QX, PREMIUM-…"><button class="btn btn--ghost" type="button" data-code-check>Vérifier</button></div>
+                <p class="form__hint">Un seul code de remise par demande ; une carte cadeau se déduit à l’atelier. La remise est appliquée à votre devis si le code est valable le jour où vous envoyez la demande.</p>
+                <p class="referral__status" data-code-status aria-live="polite"></p>
+                <p class="referral__deadline" data-code-deadline hidden></p>
+              </div>
+            </div>
+          </details>
+        </fieldset>
         <div class="visually-hidden" aria-hidden="true"><label for="f-piege">Laissez ce champ vide</label><input type="text" id="f-piege" name="${formsubmit ? '_honey' : '_gotcha'}" tabindex="-1" autocomplete="off"></div>
         ${formsubmit ? '<input type="hidden" name="_subject" value="Nouvelle demande de devis"><input type="hidden" name="_template" value="table">' : ''}
-        <button class="btn btn--primary" type="submit">Envoyer la demande</button>
-        <p class="form__status" role="status" aria-live="polite" data-form-status></p>
+        <div class="quote-form__send">
+          <button class="btn btn--primary btn--lg" type="submit">Envoyer ma demande</button>
+          <p class="form__hint">Vos informations servent uniquement à répondre à votre demande : <a href="/mentions-legales/#confidentialite">confidentialité</a>.</p>
+          <p class="form__status" role="status" aria-live="polite" data-form-status></p>
+        </div>
       </form>
+      <div class="quote-done" data-quote-done tabindex="-1" hidden>
+        <span class="quote-done__mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.6 4.5L19 7.5"/></svg></span>
+        <h2>${esc(c.thanks.h1)}</h2>
+        <p data-done-mail hidden>Un e-mail de confirmation vient de partir vers <b data-done-address></b>. S’il n’arrive pas, regardez dans les indésirables.</p>
+        <ol class="quote-done__steps">
+          <li><b>Nous étudions votre demande</b><span>Vos photos et vos précisions servent à calculer le prix juste.</span></li>
+          <li><b>Vous recevez votre devis détaillé</b><span>Par e-mail ou par téléphone : gardez votre téléphone à portée.</span></li>
+          <li><b>Vous choisissez votre date</b><span>Rien n’est réservé tant que vous n’avez pas dit oui.</span></li>
+        </ol>
+        <div class="ctas">${b.whatsapp ? `<a class="btn btn--ghost" href="${esc(whatsappHref(b, 'Bonjour, je viens d’envoyer une demande de devis sur le site. Voici des photos : '))}" rel="noopener" target="_blank">Envoyer d’autres photos</a>` : ''}<a class="btn btn--ghost" href="/realisations/">Voir nos réalisations</a></div>
+      </div>
       <div class="contact-card">
-        <h2>Nous joindre</h2>
+        <h2>L’atelier</h2>
         <p>${esc(b.name)} — ${esc(b.address?.city || '')} (${esc(b.departmentCode)})</p>
         ${contactLines(b)}
         ${socialLinks(b, 'social')}
       </div>
     </div>
   </section>
-  ${
-    ctx.booking.bookingRules.api
-      ? `<section class="section section--tight" id="rendez-vous" aria-labelledby="booking-title">
-    <div class="container container--narrow book-cta">
-      <h2 id="booking-title">Vitres ou feux teintés : prenez RDV en ligne</h2>
-      <p class="lead">Choisissez votre prestation et un créneau libre de l’atelier, puis réglez un acompte de 30 % ou la totalité : le rendez-vous est confirmé aussitôt.</p>
-      <a class="btn btn--primary" href="/reservation/">Prendre RDV</a>
-    </div>
-  </section>`
-      : ''
-  }
   ${visitBlock(ctx, { title: 'Venir à l’atelier' })}`;
-  return page(ctx, { title: c.seo.title, description: c.seo.description, path: '/contact/', bodyClass: 'page-contact', extra: ld(localBusiness(ctx)) }, body);
+  return page(ctx, { title: c.seo.title, description: c.seo.description, path: '/contact/', bodyClass: 'page-contact', bar: false, extra: ld(localBusiness(ctx)) }, body);
 }
 
 // ------------------------------------------------------------------------- legal
@@ -2920,11 +2978,12 @@ export function zonesIndexPage(ctx) {
 function howHeardField(ctx, id) {
   const opts = ctx.booking?.howHeard || [];
   if (!opts.length) return '';
-  return `<fieldset class="form__row how-heard" data-how-heard>
-          <legend>Comment nous avez-vous connus ? <span class="optional">(facultatif)</span></legend>
-          <div class="choices">${opts.map((o) => `<label class="choice"><input type="checkbox" name="connu" value="${esc(o)}"${o === 'Autre' ? ' data-how-other' : ''}> ${esc(o)}</label>`).join('')}</div>
-          <div class="how-heard__other" data-how-text><label class="visually-hidden" for="${id}">Précisez</label><input id="${id}" name="connu_autre" maxlength="120" autocomplete="off" placeholder="Précisez : salon, flyer, passage devant l’atelier…"></div>
-        </fieldset>`;
+  // one line, one answer (29 December 2026; six boxes to tick before): the phone's own list
+  return `<div class="form__row how-heard" data-how-heard>
+          <label for="${id}-choix">Comment nous avez-vous connus ? <span class="optional">(facultatif)</span></label>
+          <select id="${id}-choix" name="connu"><option value="">Choisir…</option>${opts.map((o) => `<option value="${esc(o)}"${o === 'Autre' ? ' data-how-other' : ''}>${esc(o)}</option>`).join('')}</select>
+          <div class="how-heard__other" data-how-text hidden><label class="visually-hidden" for="${id}">Précisez</label><input id="${id}" name="connu_autre" maxlength="120" autocomplete="off" placeholder="Précisez : salon, flyer, passage devant l’atelier…"></div>
+        </div>`;
 }
 
 // ------------------------------------------------------------------------- online booking

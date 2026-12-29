@@ -538,7 +538,7 @@ export function startBooking(root) {
     const year = /^(19|20)\d{2}$/.test(field('carYear')) ? ` (${field('carYear')})` : '';
     const customer = { firstName: field('firstName'), lastName: field('lastName'), email: field('email'), phone: field('phone'), vehicle: `${[field('carMake'), field('carModel')].filter(Boolean).join(' ')}${year}`, plate: field('plate').toUpperCase(), message: field('message') };
     // « Comment nous avez-vous connus ? » (optional)
-    customer.source = { channels: $$('input[name="connu"]:checked').map((i) => i.value), other: field('connu_autre') };
+    customer.source = { channels: [value('connu')].filter(Boolean), other: field('connu_autre') };
     store.set('booking-contact', customer);
     const btn = $('[data-pay]');
     btn.disabled = true;
@@ -601,7 +601,7 @@ export function startBooking(root) {
   if (saved?.mode) setRadio('mode', saved.mode);
   const contact = saved ? store.get('booking-contact') : null;
   if (contact?.source) {
-    for (const c of contact.source.channels || []) setRadio('connu', c);
+    if (form.elements.connu) form.elements.connu.value = contact.source.channels?.[0] || '';
     if (form.elements.connu_autre) form.elements.connu_autre.value = contact.source.other || '';
     const t = root.querySelector('[data-how-text]');
     if (t) t.hidden = !(contact.source.channels || []).includes('Autre');

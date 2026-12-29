@@ -223,17 +223,19 @@ if (tour) {
 }
 
 // ---------------------------------------------------------------- « Comment nous avez-vous connus ? »
-// the short text opens when « Autre » is ticked (always visible without JavaScript)
+// the short text opens when « Autre » is chosen in the list
 for (const box of document.querySelectorAll('[data-how-heard]')) {
-  const other = box.querySelector('[data-how-other]');
+  const list = box.querySelector('select');
   const text = box.querySelector('[data-how-text]');
-  if (!other || !text) continue;
+  if (!list || !text) continue;
   const sync = () => {
-    text.hidden = !other.checked;
-    if (other.checked && document.activeElement === other) text.querySelector('input')?.focus();
+    text.hidden = list.value !== 'Autre';
   };
-  other.addEventListener('change', sync);
-  text.hidden = !other.checked;
+  list.addEventListener('change', () => {
+    sync();
+    if (!text.hidden) text.querySelector('input')?.focus();
+  });
+  sync();
 }
 
 // ---------------------------------------------------------------- online booking
@@ -587,13 +589,11 @@ function fileRequest(d, { prestations, wish }) {
     lastName: d.get('nom') || '',
     email: d.get('email') || '',
     phone: d.get('telephone') || '',
-    make: d.get('marque') || '',
-    model: d.get('modele') || '',
-    year: d.get('annee') || '',
+    ...carParts(d.get('vehicule')),
     services: prestations.join(', '),
     wish: wish || '',
-    message: d.get('message') || '',
-    source: { channels: d.getAll('connu'), other: String(d.get('connu_autre') || '') },
+    message: messageOf(d),
+    source: { channels: heardIn(d), other: String(d.get('connu_autre') || '') },
     // checked again by the server, at the time it receives the request
     code: String(d.get('code') || ''),
   });
@@ -835,11 +835,21 @@ if (api && !/\/(reservation\/confirmee|devis)\//.test(location.pathname)) {
 } else document.documentElement.classList.remove('has-band');
 
 // ---------------------------------------------------------------- contact form
-/** « Comment nous avez-vous connus ? » as one line: the ticked boxes, « Autre : … » with its text */
+/** the car typed in one line, as the server reads it: its make (the first word), then the rest;
+ *  a make on its own says that the model is still to ask */
+const carParts = (v) => {
+  const words = String(v || '').replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  return { make: words[0] || '', model: words.slice(1).join(' ').slice(0, 40) || (words.length ? '(modèle à préciser)' : '') };
+};
+/** the message, or the line the workshop reads when the visitor wrote none (the server,
+ *  booking/store.js, wants one) */
+const messageOf = (d) => String(d.get('message') || '').trim() || 'Aucune précision ajoutée : à voir avec le client.';
+/** « Comment nous avez-vous connus ? »: the answer chosen in the list (none: an empty list) */
+const heardIn = (d) => d.getAll('connu').filter(Boolean);
+/** the same as one line, « Autre : … » with its text */
 const howHeardLine = (d) => {
   const other = String(d.get('connu_autre') || '').replace(/\s+/g, ' ').trim();
-  return d
-    .getAll('connu')
+  return heardIn(d)
     .map((c) => (c === 'Autre' && other ? `Autre : ${other}` : c))
     .join(', ');
 };
@@ -851,7 +861,8 @@ if (form) {
   if (dateInput) dateInput.min = new Date().toISOString().slice(0, 10);
   // prefill from a simulator ("demander ce devis") or a service page link
   const q = new URLSearchParams(location.search);
-  const presta = q.get('prestation');
+  // the pages of one job of a service (content/landings.js) are asked under that service
+  const presta = { 'traitement-ceramique': 'detailing-carrosserie', 'pare-brise-irise': 'vitres-teintees' }[q.get('prestation')] || q.get('prestation');
   if (presta) form.querySelectorAll(`input[name="prestations"][value="${CSS.escape(presta)}"]`).forEach((i) => (i.checked = true));
   const config = q.get('config');
   const vehicle = q.get('vehicule');
@@ -865,7 +876,44 @@ if (form) {
     if (config) lines.push(config);
     if (vehicle && !(config || '').includes(vehicle)) lines.push(`Catégorie de véhicule : ${vehicle}`);
     msg.value = lines.join('\n') + '\n\n';
+    msg.rows = Math.min(9, Math.max(3, msg.value.split('\n').length + 1));
   }
+  // the boxes ticked: an example of what to write for that service, and the way to the online
+  // booking for the windows and the lights
+  {
+    const ticks = [...form.querySelectorAll('input[name="prestations"]')];
+    const usual = msg?.placeholder || '';
+    const book = form.querySelector('[data-book-hint]');
+    const sync = () => {
+      const on = ticks.filter((i) => i.checked);
+      if (msg) msg.placeholder = on.length === 1 && on[0].dataset.hint ? on[0].dataset.hint : usual;
+      if (!book) return;
+      const kind = on.some((i) => i.value === 'vitres-teintees') ? 'vitres' : on.some((i) => i.value === 'feux-arriere-teintes') ? 'feux' : '';
+      book.hidden = !kind || on.some((i) => !['vitres-teintees', 'feux-arriere-teintes'].includes(i.value));
+      if (kind) book.querySelector('a').search = `?prestation=${kind}`;
+    };
+    for (const i of ticks) i.addEventListener('change', sync);
+    sync();
+  }
+  // the photos chosen, named on their button
+  const photos = form.querySelector('input[type="file"]');
+  const photosLabel = form.querySelector('[data-files-label]');
+  if (photos && photosLabel) {
+    const usual = photosLabel.textContent;
+    const said = form.querySelector('#hint-files');
+    const usualHint = said?.textContent || '';
+    const sync = () => {
+      const l = [...photos.files];
+      photosLabel.textContent = l.length ? (l.length === 1 ? '1 fichier ajouté' : `${l.length} fichiers ajoutés`) : usual;
+      if (said) said.textContent = l.length ? l.map((f) => f.name).join(', ').slice(0, 90) : usualHint;
+      photos.closest('.upload')?.classList.toggle('has-files', l.length > 0);
+    };
+    photos.addEventListener('change', sync);
+    form.addEventListener('reset', () => setTimeout(sync));
+  }
+  // the first answer given: a form begun, counted once (the statistics compare it with the
+  // requests sent)
+  form.addEventListener('input', () => track('formulaire'), { once: true });
   // ---- a promo or referral code (one only): checked by the booking server, said in the e-mail
   // with the result, so that the workshop knows it was valid the day the request was sent
   const codeBox = form.querySelector('[data-code-field]');
@@ -945,6 +993,7 @@ if (form) {
     // from a link (an ad, the band, the booking page): /contact/?code=NOEL
     if (q.get('code')) {
       codeInput.value = q.get('code');
+      codeInput.closest('details')?.setAttribute('open', '');
       checkCode();
     }
   }
@@ -955,8 +1004,8 @@ if (form) {
     ...[...form.querySelectorAll('[data-error-for]')].map((err) => {
       const key = err.dataset.errorFor;
       if (key === 'prestations') return { err, label: 'la prestation souhaitée', target: boxes[0], ok: () => boxes.some((b) => b.checked) };
-      const input = key === 'consentement' ? form.elements.consentement : form.querySelector('#' + CSS.escape(key));
-      const label = key === 'consentement' ? 'votre accord pour l’utilisation de vos données' : (form.querySelector(`label[for="${key}"]`)?.firstChild.textContent || key).trim().toLowerCase();
+      const input = form.querySelector('#' + CSS.escape(key));
+      const label = (form.querySelector(`label[for="${key}"]`)?.firstChild.textContent || key).trim().toLowerCase();
       return { err, label, target: input, ok: () => (input.type === 'checkbox' ? input.checked : input.value.trim() !== '' && input.checkValidity()) };
     }),
   ];
@@ -1003,7 +1052,7 @@ if (form) {
   const fields = (d) => {
     const label = (v) => form.querySelector(`input[name="prestations"][value="${CSS.escape(v)}"]`)?.parentElement.textContent.trim() || v;
     const prestations = d.getAll('prestations').map(label);
-    const car = [d.get('marque'), d.get('modele'), d.get('annee')].filter(Boolean).join(' ');
+    const car = String(d.get('vehicule') || '').replace(/\s+/g, ' ').trim();
     const wish = [d.get('date_souhaitee') ? `à partir du ${new Date(d.get('date_souhaitee')).toLocaleDateString('fr-FR')}` : '', d.get('moment') || ''].filter(Boolean).join(', ');
     // the e-mail's subject, as the workshop asked: the details are in the e-mail itself
     return { prestations, car, wish, subject: 'Nouvelle demande de devis' };
@@ -1014,7 +1063,7 @@ if (form) {
   const DUP_KEY = 'sc37:derniere-demande';
   const signature = () => {
     const d = new FormData(form);
-    return JSON.stringify(['nom', 'prenom', 'email', 'telephone', 'marque', 'modele', 'message'].map((k) => String(d.get(k) || '').trim().toLowerCase()).concat(d.getAll('prestations').sort()));
+    return JSON.stringify(['nom', 'prenom', 'email', 'telephone', 'vehicule', 'message'].map((k) => String(d.get(k) || '').trim().toLowerCase()).concat(d.getAll('prestations').sort()));
   };
   const lastSent = () => {
     try {
@@ -1112,15 +1161,14 @@ if (form) {
             lastName: d.get('nom') || '',
             email: d.get('email') || '',
             phone: d.get('telephone') || '',
-            make: d.get('marque') || '',
-            model: d.get('modele') || '',
-            year: d.get('annee') || '',
+            ...carParts(d.get('vehicule')),
             services: prestations.join(', '),
             wish,
-            message: d.get('message') || '',
-            source: { channels: d.getAll('connu'), other: String(d.get('connu_autre') || '') },
+            message: messageOf(d),
+            source: { channels: heardIn(d), other: String(d.get('connu_autre') || '') },
             code: String(d.get('code') || ''),
-            consent: !!d.get('consentement'),
+            // what the details are used for is said above the button: no box to tick
+            consent: true,
             trap: String(d.get('_gotcha') || ''),
             files: prepared.map(({ name, type, data }) => ({ name, type, data })),
           }),
@@ -1141,14 +1189,12 @@ if (form) {
           Prénom: d.get('prenom') || '',
           email: d.get('email') || '',
           Téléphone: d.get('telephone') || '',
-          Marque: d.get('marque') || '',
-          Modèle: d.get('modele') || '',
-          Année: d.get('annee') || '',
+          Véhicule: d.get('vehicule') || '',
           'Prestation(s)': prestations.join(', '),
           'Rendez-vous souhaité': wish || 'indifférent',
           'Nous a connus': howHeardLine(d) || 'non précisé',
           ...(code ? { 'Code promo ou parrainage': code.line } : {}),
-          Message: d.get('message') || '',
+          Message: messageOf(d),
           _subject: subject,
           _template: 'table',
           _captcha: 'false',
@@ -1175,7 +1221,7 @@ if (form) {
           document.body.append(post);
           remember(sig);
           track('demande_envoyee', { pieces_jointes: files.length });
-          sendHit({ t: 'connu', c: d.getAll('connu'), o: String(d.get('connu_autre') || '') });
+          sendHit({ t: 'connu', c: heardIn(d), o: String(d.get('connu_autre') || '') });
           fileRequest(d, { prestations, wish });
           post.submit();
           return;
@@ -1204,12 +1250,22 @@ if (form) {
       hideDeadline();
       track('demande_envoyee', { pieces_jointes: 0 });
       // the answers to « Comment nous avez-vous connus ? », counted in the statistics
-      sendHit({ t: 'connu', c: heard.getAll('connu'), o: String(heard.get('connu_autre') || '') });
-      status.textContent = acked
-        ? 'Merci ! Votre demande a bien été envoyée : un e-mail de confirmation vient de vous être adressé. Nous revenons vers vous rapidement.'
-        : 'Merci ! Votre demande a bien été envoyée, nous revenons vers vous rapidement.';
-      status.classList.add('is-ok');
-      status.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+      sendHit({ t: 'connu', c: heardIn(heard), o: String(heard.get('connu_autre') || '') });
+      const done = document.querySelector('[data-quote-done]');
+      if (done) {
+        // the confirmation takes the place of the form: what was sent, what comes next
+        done.querySelector('[data-done-address]').textContent = String(heard.get('email') || '');
+        done.querySelector('[data-done-mail]').hidden = !acked;
+        status.textContent = '';
+        form.hidden = true;
+        done.hidden = false;
+        done.scrollIntoView({ block: 'start', behavior: 'auto' });
+        done.focus({ preventScroll: true });
+      } else {
+        status.textContent = 'Merci ! Votre demande a bien été envoyée, nous revenons vers vous rapidement.';
+        status.classList.add('is-ok');
+        status.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
     } catch (err) {
       // e.g. "This form needs Activation": the first request sends an activation e-mail to the
       // workshop address, to click once
