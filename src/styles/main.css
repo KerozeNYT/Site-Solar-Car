@@ -4408,8 +4408,8 @@ p {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--navy-900);
+  background: var(--gold-metal);
+  color: #15110a;
   font-weight: 800;
   box-shadow: 0 6px 18px rgba(5, 6, 8, 0.35);
 }
@@ -5431,6 +5431,7 @@ p {
 
 /* ------------------------------------------------------------------ rich service sections */
 .rich .container--narrow > p,
+.rich .container--narrow .fold__in > p,
 .rich .cov-films__block p {
   color: var(--text-2);
 }
@@ -9704,5 +9705,707 @@ html[data-saison='nouvel-an'] .saison-fx {
 @media (max-width: 760px) {
   body.no-bar:not(:has(.book-bar)) {
     padding-bottom: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ service pages: the answer first (29 December 2026) */
+/* the line under the title: the price, what it covers, the time */
+.hero-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 1em 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--on-dark);
+}
+.hero-key__price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.hero-key strong {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2rem, 1.6rem + 1.5vw, 2.9rem);
+  line-height: 1.05;
+  color: var(--accent);
+}
+.hero-key span {
+  font-weight: 600;
+}
+.hero-key__time {
+  padding: 5px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: rgba(5, 6, 8, 0.42);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.hero-key + .lead {
+  max-width: 46ch;
+  margin-top: 0.75em;
+}
+
+/* wide screens: the breadcrumb stays readable on a bright sky */
+@media (min-width: 761px) {
+  .page-service .service-hero__media {
+    isolation: isolate;
+  }
+  .page-service .service-hero__media::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 240px;
+    background: linear-gradient(180deg, rgba(5, 6, 8, 0.72), rgba(5, 6, 8, 0.5) 45%, transparent);
+  }
+}
+
+/* the menu of a long page: chips to slide on a phone, a bar that follows the reading on a wide screen */
+.page-toc {
+  border-bottom: 1px solid var(--line);
+  background: rgba(7, 8, 10, 0.88);
+}
+.page-toc ul {
+  display: flex;
+  gap: 8px;
+  max-width: calc(var(--wide) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 10px var(--gutter);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.page-toc ul::-webkit-scrollbar {
+  display: none;
+}
+.page-toc li {
+  flex: none;
+}
+.page-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.page-toc a:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.page-toc a[aria-current] {
+  border-color: transparent;
+  background: var(--gold-metal);
+  color: #15110a;
+}
+@media (min-width: 1000px) {
+  .page-toc {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 45;
+    -webkit-backdrop-filter: saturate(1.3) blur(14px);
+    backdrop-filter: saturate(1.3) blur(14px);
+  }
+  .page-toc a {
+    min-height: 36px;
+  }
+  html:has(.page-toc) {
+    scroll-padding-top: calc(var(--header-h) + 74px);
+  }
+}
+
+/* « En bref »: the whole answer in a paragraph, then the facts one per line */
+.bref__grid {
+  display: grid;
+  gap: clamp(20px, 4vw, 56px);
+  align-items: start;
+}
+.bref h2 {
+  margin-bottom: 0.5em;
+}
+.bref__answer {
+  margin: 0;
+  font-size: clamp(1.06rem, 1rem + 0.35vw, 1.22rem);
+  line-height: 1.62;
+  color: var(--text);
+}
+.bref__more {
+  margin: 1em 0 0;
+  color: var(--text-2);
+}
+.bref__facts {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--surface);
+}
+.bref__facts > div {
+  display: grid;
+  grid-template-columns: 7.4em minmax(0, 1fr);
+  gap: 2px 14px;
+  padding: 13px 18px;
+}
+.bref__facts > div + div {
+  border-top: 1px solid var(--line);
+}
+.bref__facts dt {
+  padding-top: 0.25em;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.bref__facts dd {
+  margin: 0;
+  color: var(--text-2);
+}
+@media (min-width: 900px) {
+  .bref__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  }
+}
+
+/* a call to action between two sections */
+.ask {
+  padding-block: clamp(6px, 1.4vw, 18px) clamp(26px, 4vw, 52px);
+}
+.section--paper + .ask {
+  padding-top: clamp(26px, 4vw, 52px);
+}
+.ask__in {
+  display: grid;
+  gap: 16px;
+  padding: clamp(18px, 2.4vw, 28px) clamp(18px, 2.8vw, 34px);
+  border: 1px solid rgba(var(--accent-rgb), 0.36);
+  border-radius: calc(var(--radius) + 4px);
+  background: linear-gradient(115deg, rgba(var(--accent-rgb), 0.13), rgba(var(--accent-rgb), 0.03) 62%), var(--surface);
+}
+.ask p {
+  margin: 0;
+  color: var(--text-2);
+}
+.ask .ask__title {
+  margin-bottom: 4px;
+  font-size: clamp(1.2rem, 1.1rem + 0.5vw, 1.45rem);
+  font-weight: 700;
+  color: var(--text);
+}
+.ask .ctas {
+  margin: 0;
+}
+.ask .btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+@media (min-width: 900px) {
+  .ask__in {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+/* the Google reviews between two sections */
+.reviews--band__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 22px;
+}
+.reviews--band__head h2,
+.reviews--band__head p {
+  margin: 0;
+}
+.reviews--band__head a {
+  color: var(--accent);
+  font-weight: 700;
+}
+/* the reviews are there: they come with their own link */
+.reviews--band:has(.reviews__live:not([hidden])) .reviews--band__head p {
+  display: none;
+}
+
+/* a service told by a single before / after job: the photo wide, its text beside it */
+@media (min-width: 900px) {
+  .page-service .works:has(> li:only-child .ba) {
+    grid-template-columns: minmax(0, 980px);
+  }
+  .page-service .works > li:only-child:has(.ba) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .page-service .works > li:only-child:has(.ba) .work__body {
+    padding: 28px 34px;
+  }
+}
+
+/* folded on a phone, shown in full on a wide screen */
+.fold > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary h3 {
+  margin: 0;
+}
+.fold__in > :first-child {
+  margin-top: 0;
+}
+.slide-hint {
+  display: none;
+}
+.compare__table small {
+  display: block;
+  font-size: 0.86em;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.compare__table thead small {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.compare--cards tbody th {
+  white-space: nowrap;
+}
+.shade {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-radius: 5px;
+  background: linear-gradient(rgba(4, 5, 7, var(--d)), rgba(4, 5, 7, var(--d))), linear-gradient(180deg, #cfe0ee, #7f98ab);
+  vertical-align: -3px;
+}
+@media (min-width: 761px) {
+  .fold::details-content {
+    content-visibility: visible;
+  }
+  .bref .bref__more {
+    margin-top: 1em;
+  }
+  .fold--text > summary {
+    display: none;
+  }
+  .fold--item > summary {
+    margin-bottom: 0.3em;
+    cursor: auto;
+    pointer-events: none;
+  }
+}
+
+/* phones: shorter pages, one screen per idea */
+@media (max-width: 760px) {
+  .page-service .section {
+    padding-block: 44px;
+  }
+  .page-service .section--tight {
+    padding-top: 0;
+  }
+  .page-service .service-hero__copy {
+    padding-top: calc(var(--header-h) + 18px);
+    padding-bottom: 46px;
+  }
+  .page-service .service-hero__credit {
+    bottom: 10px;
+  }
+  /* the text runs over the whole photo: a veil strong enough to read it on a bright sky */
+  .page-service .service-hero__media::after {
+    background: linear-gradient(180deg, rgba(5, 6, 8, 0.7) 0, rgba(5, 6, 8, 0.6) 24%, rgba(5, 6, 8, 0.66) 62%, rgba(5, 6, 8, 0.6) 84%, var(--bg) 100%);
+  }
+  .page-service .service-hero .lead,
+  .page-service .service-hero .breadcrumb,
+  .page-zone .hero-key + .lead {
+    color: var(--text);
+  }
+  .page-service .service-hero .kicker {
+    display: none;
+  }
+  .page-service .service-hero .breadcrumb ol {
+    margin-bottom: 12px;
+  }
+  .bref__facts > div {
+    grid-template-columns: 5.3em minmax(0, 1fr);
+    gap: 2px 10px;
+    padding: 10px 14px;
+  }
+  .bref__facts dt {
+    font-size: 0.69rem;
+    letter-spacing: 0;
+  }
+  .bref__facts dd {
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .bref__more {
+    margin-top: 0;
+  }
+
+  /* the rest of a text, on demand */
+  .fold--text > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 44px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .fold--text > summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+  .fold--text[open] > summary::after {
+    margin-top: 4px;
+    transform: rotate(225deg);
+  }
+  .fold__less,
+  .fold--text[open] .fold__more {
+    display: none;
+  }
+  .fold--text[open] .fold__less {
+    display: inline;
+  }
+  /* one line per explanation */
+  .cov-films__grid.is-folded {
+    gap: 0;
+    border-top: 1px solid var(--line);
+  }
+  .fold--item {
+    border-bottom: 1px solid var(--line);
+  }
+  .fold--item > summary {
+    position: relative;
+    padding: 15px 44px 15px 0;
+  }
+  .fold--item > summary h3 {
+    font-size: 1.05rem;
+  }
+  .fold--item > summary::after {
+    content: '+';
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    color: var(--accent);
+    font-size: 1.6rem;
+    font-weight: 400;
+    line-height: 1;
+    translate: 0 -50%;
+    transition: rotate 0.2s ease;
+  }
+  .fold--item[open] > summary::after {
+    rotate: 45deg;
+  }
+  .fold--item > .fold__in {
+    padding-bottom: 8px;
+  }
+
+  /* what was a long column becomes a row to slide */
+  .page-service .rich-steps,
+  .page-service .works,
+  .page-service .compare--cards tbody {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 82%;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scroll-padding-inline: var(--gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .page-service .rich-steps::-webkit-scrollbar,
+  .page-service .works::-webkit-scrollbar,
+  .page-service .compare--cards tbody::-webkit-scrollbar {
+    display: none;
+  }
+  .page-service .rich-steps > li,
+  .page-service .works > li,
+  .page-service .compare--cards tr {
+    scroll-snap-align: start;
+  }
+  /* a single job: the whole width */
+  .page-service .works:not(:has(> li + li)) {
+    grid-auto-columns: 100%;
+  }
+  .page-service .rich-steps > li {
+    padding: 16px 18px 18px;
+  }
+  .page-service .rich-steps > li::before {
+    position: static;
+    display: block;
+    margin-bottom: 6px;
+  }
+  /* a package: its price and its button on one line */
+  .page-service .cov-offer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .page-service .cov-offer > * {
+    grid-column: 1 / -1;
+  }
+  .page-service .cov-offer > .cov-offer__price {
+    display: block;
+    grid-column: 1;
+    margin: 8px 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .page-service .cov-offer > .cov-offer__price span {
+    display: none;
+  }
+  .page-service .cov-offer > .btn {
+    grid-column: 2;
+    margin-top: 8px;
+  }
+  .page-service .cov-offer > .btn + .btn {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+  /* the job told in full: its facts on one line each, its photos to slide */
+  .cov-feature__facts {
+    gap: 0;
+    margin: 16px 0 20px;
+    border-top: 1px solid var(--line);
+  }
+  .cov-feature__facts div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+  .cov-feature__facts dd {
+    margin: 0;
+  }
+  .cov-feature__strip {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scroll-padding-inline: var(--gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .cov-feature__strip::-webkit-scrollbar {
+    display: none;
+  }
+  .cov-feature__strip > li {
+    scroll-snap-align: start;
+  }
+  .fold--text .compare,
+  .fold--text .pp__calc {
+    margin-top: 10px;
+  }
+  .page-service .works {
+    margin-block: 18px;
+    padding-bottom: 6px;
+  }
+  .page-service .works .work__finish ~ p {
+    display: none;
+  }
+  .slide-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0 0;
+    color: var(--text-3);
+    font-size: 0.84rem;
+  }
+  .slide-hint span {
+    color: var(--accent);
+  }
+
+  /* the prices hold in the width of a phone */
+  .compare--prices {
+    overflow: visible;
+  }
+  .compare--prices .compare__table {
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 0.9rem;
+  }
+  .compare--prices .compare__table th,
+  .compare--prices .compare__table td {
+    padding: 10px 6px;
+  }
+  .compare--prices .compare__table tbody th,
+  .compare--prices .compare__table .compare__corner {
+    width: 37%;
+    padding-left: 13px;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .compare--prices .compare__table td,
+  .compare--prices .compare__table thead th:not(.compare__corner) {
+    text-align: right;
+  }
+  .compare--prices .compare__table td {
+    white-space: nowrap;
+    color: var(--text);
+  }
+  .compare--prices .compare__table tr > :last-child {
+    padding-right: 13px;
+  }
+  .compare--prices .compare__table thead th {
+    font-family: var(--font);
+    font-size: 0.72rem;
+    line-height: 1.25;
+    letter-spacing: 0;
+    text-transform: none;
+    vertical-align: bottom;
+  }
+  /* the shades: one card each */
+  .compare.compare--cards {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .compare--cards .compare__table {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .compare--cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .compare--cards caption {
+    order: 2;
+    padding: 12px 0 0;
+  }
+  .compare--cards tr {
+    display: block;
+    padding: 16px 18px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .compare--cards tbody th {
+    display: flex;
+    align-items: center;
+    padding: 0 0 4px;
+    border: 0;
+    color: var(--accent);
+    font-family: var(--font-serif);
+    font-size: 2rem;
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.1;
+  }
+  .compare--cards tbody th .shade {
+    width: 30px;
+    height: 30px;
+    margin-right: 12px;
+    border-radius: 8px;
+  }
+  .compare--cards td {
+    display: block;
+    padding: 9px 0 0;
+    border: 0;
+  }
+  .compare--cards td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    color: var(--text-3);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  /* the other tables slide, their first column stays */
+  .compare--slide th[scope='row'],
+  .compare--slide .compare__corner {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 128px;
+    max-width: 128px;
+    background: var(--surface-solid);
+  }
+  .compare--slide .compare__table th,
+  .compare--slide .compare__table td {
+    padding-inline: 12px;
+  }
+
+  /* gains, other services: two by two */
+  .page-service .benefits,
+  .page-service .related__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .page-service .benefits li {
+    padding: 15px 14px;
+  }
+  .page-service .benefits li::before {
+    width: 26px;
+    height: 3px;
+    margin-bottom: 10px;
+  }
+  .page-service .benefits h3 {
+    margin-bottom: 0.3em;
+    font-size: 1rem;
+  }
+  .page-service .benefits p {
+    font-size: 0.89rem;
+    line-height: 1.45;
+  }
+  .page-service .related__list a {
+    padding: 13px 14px;
+  }
+  .page-service .related__list span {
+    font-size: 0.84rem;
+    line-height: 1.4;
+  }
+  .ask .ctas {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+/* the footer on a phone: services and information side by side */
+@media (max-width: 760px) {
+  .site-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+  }
+  .site-footer__grid > div:first-child,
+  .site-footer__grid > nav:has(.site-footer__zones) {
+    grid-column: 1 / -1;
   }
 }

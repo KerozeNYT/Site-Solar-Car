@@ -148,6 +148,58 @@ document.addEventListener('click', (e) => {
   history.replaceState(null, '', a.getAttribute('href'));
 });
 
+// ---------------------------------------------------------------- what is folded on phones
+// src/styles/main.css shows it in full on a wide screen from the first paint; opened here too, for
+// the browsers that do not know ::details-content and for the screen readers
+{
+  const folds = [...document.querySelectorAll('details[data-fold]')];
+  const wide = matchMedia('(min-width: 761px)');
+  const unfold = () => {
+    if (!wide.matches) return;
+    for (const d of folds) {
+      d.open = true;
+      d.querySelector('summary').tabIndex = -1;
+    }
+  };
+  if (folds.length) {
+    unfold();
+    wide.addEventListener('change', unfold);
+  }
+}
+
+// ---------------------------------------------------------------- the menu of a long page
+// the section being read is lit, and kept in view in the row of chips
+const tocEl = document.querySelector('[data-page-toc]');
+if (tocEl) {
+  const row = tocEl.querySelector('ul');
+  const links = [...tocEl.querySelectorAll('a')];
+  const parts = links.map((a) => {
+    const el = document.getElementById(a.hash.slice(1));
+    return el && (el.closest('section') || el);
+  });
+  let lit = -1;
+  let asked = false;
+  const read = () => {
+    asked = false;
+    const line = innerHeight * 0.42;
+    let i = -1;
+    parts.forEach((p, k) => {
+      if (p && p.getBoundingClientRect().top <= line) i = k;
+    });
+    if (i === lit) return;
+    lit = i;
+    links.forEach((a, k) => (k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+    row.scrollTo({ left: i < 0 ? 0 : links[i].offsetLeft - (row.clientWidth - links[i].offsetWidth) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
+  };
+  const ask = () => {
+    if (asked) return;
+    asked = true;
+    requestAnimationFrame(read);
+  };
+  addEventListener('scroll', ask, { passive: true });
+  read();
+}
+
 // ---------------------------------------------------------------- home film
 // the video moved by the scroll; without it (reduced motion, data saver, ?static) the chapters
 // stay one under the other over their images (CSS)

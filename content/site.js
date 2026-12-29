@@ -8,6 +8,7 @@
 
 import { priceText as P } from './pricing.js';
 import { glazing as G } from './regulation.js';
+import { bookingRules } from './booking.js';
 // long-form sections and extra FAQ of the service pages (one file per page)
 import * as detailingMore from './sections/detailing-carrosserie.js';
 import * as starsMore from './sections/ciel-etoile.js';
@@ -308,7 +309,7 @@ export const home = {
     },
     {
       q: 'Combien de temps dure la pose de vitres teintées ?',
-      a: 'Cela dépend du véhicule et du nombre de vitres. Nous vous indiquons la durée d’immobilisation au moment du devis.',
+      a: `Un créneau de ${bookingRules.jobMinutes / 60} heures à l’atelier : vous repartez avec la voiture le jour même. Seule la lunette d’une Tesla Model 3 teintée en entier demande la journée.`,
     },
     {
       q: 'Les feux arrière teintés sont-ils autorisés ?',

@@ -9,6 +9,7 @@ import { siteThemes } from '../../content/themes.js';
 import { giftCard, premium, offerEuros } from '../../content/offers.js';
 import { pick as pickServices } from '../../content/zones-services.js';
 import { chaptersCss, chaptersJs } from './chapters-assets.js';
+import { brefs, brefWhere } from '../../content/bref.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
@@ -391,8 +392,8 @@ function premiumPitch(ctx, s) {
           <p class="kicker pp__kicker"><span aria-hidden="true">✦</span> ${esc(premium.name)}<span class="btn-premium__plus">+</span></p>
           <h2 id="premium-${s.slug}">${firstCar ? 'Rentable dès la première voiture' : `Rentabilisée dès ${e(m.breakEven)} de prestation`}</h2>
           <p class="lead">${price} par an, −${premium.percent} % sur toutes les prestations toute l’année : la carte est remboursée dès <b>${e(m.breakEven)}</b> de prestation${firstCar ? `, et la plus petite pose de vitres teintées (${e(m.tintFrom)}) les dépasse déjà` : ''}. Au-delà, tout ce que vous économisez est pour vous.</p>
-          <ul class="pp__calc" aria-label="Exemples avec la carte">${table}</ul>
-          <p class="pp__gifts">En plus, un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : microfibre et parfum, carte cadeau de 50 €, vitres avant offertes, feux teintés offerts…</p>
+          ${foldText(`<ul class="pp__calc" aria-label="Exemples avec la carte">${table}</ul>
+          <p class="pp__gifts">En plus, un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : microfibre et parfum, carte cadeau de 50 €, vitres avant offertes, feux teintés offerts…</p>`, premium.name, 'Voir des exemples et les cadeaux')}
           <p class="ctas"><a class="btn-premium btn-premium--big" href="/premium/"><span class="btn-premium__spark" aria-hidden="true">✦</span><span>Je prends la carte<b class="btn-premium__plus">+</b></span><span class="btn-premium__tag">${price}</span></a></p>
         </div>
       </div>
@@ -516,7 +517,7 @@ function actionBar(ctx, bar = {}) {
   const main =
     bar.book && online
       ? `<a class="action-bar__main" href="/reservation/${bar.book === true ? '' : `?prestation=${bar.book}`}">${ICONS.calendar}<span>Prendre RDV</span></a>`
-      : `<a class="action-bar__main" href="/contact/${bar.quote ? `?prestation=${bar.quote}` : ''}">${ICONS.mail}<span>Devis</span></a>`;
+      : `<a class="action-bar__main" href="/contact/${bar.quote ? `?prestation=${esc(bar.quote)}` : ''}">${ICONS.mail}<span>Devis</span></a>`;
   return `<nav class="action-bar" aria-label="Actions rapides">
   ${b.phone ? `<a href="${telHref(b.phone)}">${ICONS.phone}<span>Appeler</span></a>` : ''}
   ${chat ? `<a href="${esc(whatsappHref(b, text))}" rel="noopener" target="_blank">${ICONS.whatsapp}<span>WhatsApp</span></a>` : `<a href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route}<span>Itinéraire</span></a>`}
@@ -770,6 +771,15 @@ const paySafe = () =>
 
 /** the gift card, in a line under a service, a car model or a town (internal links to /carte-cadeau/,
  *  which otherwise only the home page and the menu point to) */
+const GIFT_WORDS = {
+  'vitres-teintees': 'des vitres teintées',
+  'feux-arriere-teintes': 'des feux teintés',
+  'detailing-carrosserie': 'un detailing',
+  'covering-dechromage': 'un covering',
+  dechromage: 'un déchromage',
+  'ciel-etoile': 'un ciel étoilé',
+  'renovation-phares': 'une rénovation de phares',
+};
 const giftLine = (what) =>
   `<section class="section section--gift" aria-label="Carte cadeau"><div class="container container--narrow"><p class="gift-line">${what} La <a href="/carte-cadeau/">carte cadeau SOLAR CAR 37</a>, de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, se dépense sur toutes les prestations de l’atelier, en une ou plusieurs fois, pendant ${giftCard.months} mois.</p></div></section>`;
 
@@ -828,10 +838,15 @@ function ctaBand(ctx) {
 }
 
 function faqBlock(faq, title = 'Questions fréquentes') {
+  const item = (f) => `<details class="faq__item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`;
+  // on a phone: the first seven, the others on demand (all shown on a wide screen)
+  const cut = faq.length > 9 ? 7 : faq.length;
+  const rest = faq.slice(cut);
   return `<section class="faq section" aria-labelledby="faq-title">
   <div class="container container--narrow">
     <h2 id="faq-title">${esc(title)}</h2>
-    ${faq.map((f) => `<details class="faq__item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('\n    ')}
+    ${faq.slice(0, cut).map(item).join('\n    ')}
+    ${rest.length ? foldText(rest.map(item).join('\n    '), '', `Voir les ${rest.length} autres questions`) : ''}
   </div>
 </section>`;
 }
@@ -1079,9 +1094,79 @@ const frList = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} 
 const inline = (t = '') => rich(t).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
 const cell = (v) => (v === true ? '<span class="yes" aria-label="oui">✓</span>' : v === false ? '<span class="no" aria-label="non">—</span>' : inline(String(v)));
 
+/** what a visitor in a hurry, and an AI engine, must find at once on a service page (content/bref.js) */
+const brefOf = (slug) => brefs[slug] || null;
+
+/** the line under the title: the price first, what it covers, then the time */
+const heroKey = (B) =>
+  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li></ul>` : '';
+
+/** the bar at the bottom of a phone, for that service */
+const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
+
+/** the menu of a long page: its main sections, one tap away; it follows the reading on wide screens
+ *  (src/js/main.js, data-page-toc) */
+const pageToc = (B) =>
+  B?.toc ? `<nav class="page-toc" aria-label="Sur cette page" data-page-toc><ul>${B.toc.map(([label, id]) => `<li><a href="#${esc(id)}" data-scroll>${esc(label)}</a></li>`).join('')}</ul></nav>` : '';
+
+/** « En bref »: the answer in one paragraph that stands on its own, then the facts, one per line */
+const brefBlock = (B, more) =>
+  B
+    ? `<section class="section bref" id="en-bref" aria-labelledby="bref-title">
+      <div class="container bref__grid">
+        <div class="bref__text">
+          <h2 id="bref-title">${rich(B.title)}</h2>
+          <p class="bref__answer">${esc(B.answer)}</p>
+          ${more ? foldText(`<p class="bref__more">${esc(more)}</p>`, plain(B.title), 'En savoir plus') : ''}
+        </div>
+        <dl class="bref__facts">${[...B.facts, brefWhere].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${inline(v)}</dd></div>`).join('')}</dl>
+      </div>
+    </section>`
+    : '';
+
+/** a call to action between two sections: the step that fits what has just been read, and a second way */
+function askStrip(ctx, B, a) {
+  const b = ctx.business;
+  const online = !!ctx.booking?.bookingRules?.api;
+  const chat = b.whatsapp && b.whatsappBar !== false;
+  const quote = (cls) => `<a class="btn ${cls}" href="/contact/?prestation=${esc(B.quote)}">Demander un devis</a>`;
+  const photoChat = (cls) => `<a class="btn ${cls}" href="${esc(whatsappHref(b, `Bonjour, voici une photo de ma voiture (${B.what}) : `))}" rel="noopener" target="_blank">${ICONS.whatsapp} Envoyer une photo</a>`;
+  const call = b.phone ? `<a class="btn btn--ghost" href="${telHref(b.phone)}">${ICONS.phone} Appeler</a>` : '';
+  const buttons =
+    a.main === 'book' && online
+      ? `<a class="btn btn--primary" href="/reservation/${B.book ? `?prestation=${esc(B.book)}` : ''}">Choisir mon créneau</a>${call}`
+      : a.main === 'chat' && chat
+        ? `${photoChat('btn--primary')}${quote('btn--ghost')}`
+        : `${quote('btn--primary')}${chat ? photoChat('btn--ghost') : call}`;
+  return `<aside class="ask" aria-label="${esc(a.title)}"><div class="container"><div class="ask__in"><div><p class="ask__title">${esc(a.title)}</p><p>${esc(a.text)}</p></div><div class="ctas">${buttons}</div></div></div></aside>`;
+}
+
+/** the Google reviews of the moment, on a service page: only what Google gives at the visit
+ *  (src/js/reviews.js, showReviews); without an answer, the link to the profile stays */
+function reviewsBand(ctx) {
+  const b = ctx.business;
+  if (!(b.google?.placeId && b.google?.mapsApiKey)) return '';
+  return `<section class="section section--tight reviews reviews--band" aria-labelledby="avis-title" data-reviews data-place="${esc(b.google.placeId)}" data-key="${esc(b.google.mapsApiKey)}">
+    <div class="container reviews--band__head"><h2 id="avis-title">Ce que disent nos clients</h2><p><a href="${esc(placeLinks(b).maps)}" rel="noopener" target="_blank">Lire tous les avis Google</a></p></div>
+    <div class="container reviews__live" data-reviews-list hidden></div>
+  </section>`;
+}
+
+/** what is folded on a phone and shown in full on a wide screen (src/styles/main.css, .fold;
+ *  src/js/main.js opens it there): the text is in the page in both cases */
+const foldText = (html, about = '', label = 'Lire la suite') =>
+  `<details class="fold fold--text" data-fold><summary><span class="fold__more">${esc(label)}</span><span class="fold__less">Replier</span>${about ? `<span class="visually-hidden"> : ${esc(about)}</span>` : ''}</summary><div class="fold__in">${html}</div></details>`;
+/** from this many characters on, a section is folded on phones (about one screen of text) */
+const FOLD_TEXT = 340;
+const FOLD_BLOCKS = 760;
+const chars = (l) => l.join('').length;
+/** « Citadine (ex. Audi A3) »: what is between brackets at the end of a cell, on a line of its own */
+const cellNote = (t) => inline(t).replace(/ \(([^()]+)\)$/, ' <small>($1)</small>');
+
 /**
  * The long-form sections of a service page (content: `sections` of a service), between the
- * simulator and the benefits. Types:
+ * simulator and the benefits. `between(id)` gives what is shown after the section `id` (a call to
+ * action, the photos of jobs). Types:
  * - prose    { id, kicker?, title, text: [], points? }        a few paragraphs, an optional list
  * - blocks   { id, title, lead?, items: [{ title, text: [] }] } short explanations side by side
  * - packages { id, title, lead?, items: [{ id, label, tagline?, includes: [], forWho?, price? }], note? }
@@ -1089,7 +1174,7 @@ const cell = (v) => (v === true ? '<span class="yes" aria-label="oui">✓</span>
  * - steps    { id, title, lead?, items: [{ title, text }] }   the work, step by step
  * Text accepts *emphasis* and [links](/path/).
  */
-function richSections(ctx, s) {
+function richSections(ctx, s, between = () => '') {
   if (!s.sections) return '';
   return s.sections
     .map((x, i) => {
@@ -1097,34 +1182,56 @@ function richSections(ctx, s) {
       const head = `${x.kicker ? `<p class="kicker">${esc(x.kicker)}</p>` : ''}<h2 id="${x.id}-title">${rich(x.title)}</h2>${x.lead ? `<p class="lead">${inline(x.lead)}</p>` : ''}`;
       const note = x.note ? `<p class="rich__note">${inline(x.note)}</p>` : '';
       let inner = '';
-      if (x.type === 'prose')
-        inner = `<div class="container container--narrow">${head}${x.text.map((t) => `<p>${inline(t)}</p>`).join('')}${x.points ? `<ul class="checklist">${x.points.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>` : ''}${note}</div>`;
-      else if (x.type === 'blocks')
-        inner = `<div class="container"><div class="section-head">${head}</div><div class="cov-films__grid">${x.items.map((b) => `<div class="cov-films__block"><h3>${rich(b.title)}</h3>${b.text.map((t) => `<p>${inline(t)}</p>`).join('')}</div>`).join('')}</div>${note}</div>`;
-      else if (x.type === 'packages')
+      if (x.type === 'prose') {
+        // on a phone: the first paragraph and the points to remember, the rest on demand
+        const [first, ...rest] = x.text.map((t) => `<p>${inline(t)}</p>`);
+        const more = chars(x.text.slice(1)) > FOLD_TEXT ? foldText(rest.join(''), plain(x.title)) : rest.join('');
+        inner = `<div class="container container--narrow">${head}${first || ''}${more}${x.points ? `<ul class="checklist">${x.points.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>` : ''}${note}</div>`;
+      } else if (x.type === 'blocks') {
+        // on a phone: one line per explanation, its text on demand
+        const long = chars(x.items.flatMap((b) => b.text)) > FOLD_BLOCKS;
+        const text = (b) => b.text.map((t) => `<p>${inline(t)}</p>`).join('');
+        inner = `<div class="container"><div class="section-head">${head}</div><div class="cov-films__grid${long ? ' is-folded' : ''}">${x.items
+          .map((b) => (long ? `<details class="cov-films__block fold fold--item" data-fold><summary><h3>${rich(b.title)}</h3></summary><div class="fold__in">${text(b)}</div></details>` : `<div class="cov-films__block"><h3>${rich(b.title)}</h3>${text(b)}</div>`))
+          .join('')}</div>${note}</div>`;
+      } else if (x.type === 'packages')
         inner = `<div class="container"><div class="section-head">${head}</div><ul class="cov-offers__list packages-list">${x.items
           .map(
             (p) => `<li class="cov-offer" id="forfait-${p.id}">
           <p class="kicker">${esc(p.kicker || 'Forfait')}</p>
           <h3>${esc(p.label)}</h3>
           ${p.tagline ? `<p>${inline(p.tagline)}</p>` : ''}
-          <ul class="checklist">${p.includes.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>
+          ${foldText(`<ul class="checklist">${p.includes.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>`, p.label, 'Ce qui est compris')}
           ${p.forWho ? `<p class="package__for"><strong>Pour qui :</strong> ${inline(p.forWho)}</p>` : ''}
           <p class="cov-offer__price"><span>Tarif</span> <strong>${esc(p.price || 'Sur devis')}</strong></p>
           ${p.href ? `<a class="btn btn--primary btn--sm" href="${esc(p.href)}">${esc(p.cta || 'Réserver')}</a>` : `<a class="btn btn--ghost btn--sm" href="/contact/?prestation=${s.slug}&amp;forfait=${p.id}">Demander un devis</a>`}
         </li>`
           )
           .join('')}</ul>${note}</div>`;
-      else if (x.type === 'compare')
-        inner = `<div class="container"><div class="section-head">${head}</div><div class="compare"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
-          .map((r) => `<tr><th scope="row">${inline(r[0])}</th>${r.slice(1).map((v) => `<td>${cell(v)}</td>`).join('')}</tr>`)
-          .join('')}</tbody></table></div>${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}</div>`;
-      else if (x.type === 'steps')
-        inner = `<div class="container container--narrow">${head}<ol class="rich-steps">${x.items.map((st) => `<li><h3>${rich(st.title)}</h3><p>${inline(st.text)}</p></li>`).join('')}</ol>${note}</div>`;
-      return `<section class="section rich rich--${x.type}${paper}" id="${x.id}" aria-labelledby="${x.id}-title">${inner}</section>`;
+      else if (x.type === 'compare') {
+        const cells = x.rows.flatMap((r) => r.slice(1));
+        const prices = cells.every((v) => v === false || /€$/.test(String(v)));
+        const shades = x.rows.every((r) => /^\d+\s%$/.test(String(r[0])));
+        const kind = prices ? ' compare--prices' : shades ? ' compare--cards' : ' compare--slide';
+        const swatch = (v) => (shades ? `<span class="shade" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>` : '');
+        const slides = `<p class="slide-hint" aria-hidden="true">Faites glisser pour ${shades ? 'voir les autres teintes' : 'comparer'} <span>→</span></p>`;
+        const long = !prices && !shades && x.rows.length > 7;
+        const table = `<div class="compare${kind}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
+          .map((r) => `<tr><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
+          .join('')}</tbody></table></div>${prices ? '' : slides}`;
+        const after = `${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}`;
+        inner = `<div class="container"><div class="section-head">${head}</div>${long ? foldText(table, plain(x.title), 'Ouvrir le comparatif') : table}${prices && x.note?.length > FOLD_TEXT ? foldText(after, plain(x.title), 'Précisions sur les prix et les trajets') : after}</div>`;
+      } else if (x.type === 'steps')
+        inner = `<div class="container container--narrow">${head}<ol class="rich-steps">${x.items.map((st) => `<li><h3>${rich(st.title)}</h3><p>${inline(st.text)}</p></li>`).join('')}</ol><p class="slide-hint" aria-hidden="true">Faites glisser pour voir les ${x.items.length} étapes <span>→</span></p>${note}</div>`;
+      return `<section class="section rich rich--${x.type}${paper}" id="${x.id}" aria-labelledby="${x.id}-title">${inner}</section>${between(x.id)}`;
     })
     .join('\n');
 }
+
+/** what is shown between the sections of a service page: its calls to action and, once, the jobs
+ *  and the reviews (`proof`); `works` is that block, `at` says whether the page places it there */
+const betweenSections = (ctx, B, works = '') => (id) =>
+  !B ? '' : `${B.proof === id ? works : ''}${(B.asks || []).filter((a) => a.after === id).map((a) => askStrip(ctx, B, a)).join('')}`;
 
 // ------------------------------------------------------------------------- a service page in chapters (trial)
 /**
@@ -1303,7 +1410,8 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   const hero = heroJob?.photo || null;
   const b = ctx.business;
   const others = ctx.services.filter((o) => o.slug !== s.slug);
-  const law = s.law
+  // « Bon à savoir », unless a section of the page already says it
+  const law = s.law && !(s.sections || []).some((x) => /^loi-|-consequences$/.test(x.id))
     ? `<section class="section section--paper" aria-labelledby="law-${s.slug}"><div class="container container--narrow">
         <h2 id="law-${s.slug}">Bon à savoir</h2>
         <ul class="checklist">${s.law.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
@@ -1321,6 +1429,10 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
     image: abs(b, shareImage(hero, s)),
     ...offersFor(ctx, s.slug),
   };
+  const B = brefOf(s.slug);
+  // the simulators come first (window tint, starlight): « En bref » follows them; elsewhere it opens the page
+  const simFirst = ['vitres-teintees', 'ciel-etoile'].includes(s.slug);
+  const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
   const body = `
   <article class="service">
     <header class="service-hero">
@@ -1329,20 +1441,28 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
         <h1>${rich(s.h1)}${h1Place(s)}</h1>
-        <p class="lead">${esc(s.intro)}</p>
+        ${heroKey(B)}
+        <p class="lead">${esc(B?.lead || s.intro)}</p>
         <div class="ctas">${heroCtas(s, ctx)}</div>
         ${heroProof(ctx, s)}
       </div>
-    </header>${chapters ? `\n    ${chapterNav(chapters)}` : ''}
+    </header>
+    ${chapters ? chapterNav(chapters) : pageToc(B)}
+    ${simFirst ? '' : brefBlock(B, s.intro)}
     ${simFor(ctx, s.slug)}
-    ${chapters ? chapterSections(ctx, s, chapters) : richSections(ctx, s)}
+    ${simFirst ? brefBlock(B, s.intro) : ''}
+    ${chapters ? chapterSections(ctx, s, chapters) : richSections(ctx, s, betweenSections(ctx, B, works))}
 
-    <section class="section" aria-labelledby="benefits-${s.slug}">
+    ${
+      B && !chapters
+        ? '' // « En bref » and the sections already say it (29 December 2026)
+        : `<section class="section" aria-labelledby="benefits-${s.slug}">
       <div class="container">
         <h2 id="benefits-${s.slug}">Ce que vous y gagnez</h2>
         <ul class="benefits">${s.benefits.map((x) => `<li><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p></li>`).join('')}</ul>
       </div>
-    </section>
+    </section>`
+    }
     ${premiumPitch(ctx, s)}
 
     ${
@@ -1356,8 +1476,8 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
     </section>`
     }
     ${law}
-    ${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.id })}
-    ${giftLine(`Envie d’offrir ${esc(plain(s.name).toLowerCase())} à un proche ?`)}
+    ${B?.proof && !chapters ? '' : works}
+    ${giftLine(`Envie d’offrir ${GIFT_WORDS[s.slug] || 'une prestation'} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
 
@@ -1382,6 +1502,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       noindex: !!chapters,
       image: shareImage(hero, s),
       bodyClass: chapters ? 'page-service page-chapters' : 'page-service',
+      bar: barOf(B),
       extra: chapters ? `<style>${chaptersCss}</style>` : [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
       preload: hero
         ? heroPreload(hero)
@@ -1413,6 +1534,7 @@ export function modelPage(ctx, m) {
     offers: m.offers.map((o) => ({ '@type': 'Offer', name: o.name, price: String(o.price), priceCurrency: 'EUR', url: abs(b, online ? o.href : `/${m.slug}/`) })),
   };
   const proof = ['Film nano-céramique garanti à vie', 'Prix affichés', online && 'Réservation en ligne', tours && `À ${kmFr(tours.roadKm)} km de Tours`].filter(Boolean);
+  const B = brefOf(m.slug);
   const body = `
   <article class="service">
     <header class="service-hero">
@@ -1421,14 +1543,17 @@ export function modelPage(ctx, m) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/vitres-teintees/">Vitres teintées</a></li><li aria-current="page">${esc(m.name)}</li></ol></nav>
         <p class="kicker">${esc(m.kicker)} · ${esc(placeLabel(b))}</p>
         <h1>${rich(m.h1)}${h1Place(m)}</h1>
+        ${heroKey(B)}
         <p class="lead">${esc(m.lead)}</p>
         <div class="ctas">${online ? `<a class="btn btn--primary" href="${esc(book)}">Prendre RDV</a>` : `<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>`}<a class="btn btn--ghost" href="#${m.sections[0].id}" data-scroll>Voir les deux forfaits</a></div>
         <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
         ${ratingLine(ctx)}
       </div>
     </header>
-    ${richSections(ctx, m)}
+    ${pageToc(B)}
+    ${richSections(ctx, m, betweenSections(ctx, B))}
     ${realisationsBlock(ctx, { service: 'vitres-teintees', title: 'Vitres teintées : nos réalisations' })}
+    ${reviewsBand(ctx)}
     ${giftLine(`Un proche roule en ${esc(m.name)} ?`)}
     ${faqBlock(m.faq)}
   </article>
@@ -1442,6 +1567,7 @@ export function modelPage(ctx, m) {
       path: `/${m.slug}/`,
       image: `/img/vitres/${m.image.id}-og.jpg${tintPicturesQuery()}`,
       bodyClass: 'page-service',
+      bar: barOf(B) || { book: 'vitres', quote: 'vitres-teintees', what: `vitres teintées ${m.name}` },
       extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(m.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Vitres teintées', path: '/vitres-teintees/' }, { name: m.name, path: `/${m.slug}/` }]))].join('\n'),
       preload: `<link rel="preload" as="image" href="${img(1600)}" imagesrcset="${img(960)} 960w, ${img(1600)} 1600w" imagesizes="100vw" fetchpriority="high">`,
     },
@@ -1486,6 +1612,7 @@ function coveringServicePage(ctx, s) {
   const others = ctx.services.filter((o) => o.slug !== s.slug);
   const works = (ctx.realisations || []).filter((r) => r.service === s.slug);
   const insta = b.social?.instagram;
+  const B = brefOf(s.slug);
   const range = filmRanges[0];
   const verified = [...new Set(coveringFilms.map((f) => f.verified))].sort().pop();
   const offers = CP.offers.items
@@ -1493,7 +1620,7 @@ function coveringServicePage(ctx, s) {
       (o) => `<li class="cov-offer" id="offre-${o.id}">
         <h3>${esc(o.title)}</h3>
         <p>${esc(o.text)}</p>
-        <ul class="checklist">${o.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        ${foldText(`<ul class="checklist">${o.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`, o.title, 'Voir le détail')}
         <p class="cov-offer__price"><span>Tarif</span> <strong>${esc(CP.offers.price)}</strong></p>
         ${o.more ? `<a class="btn btn--primary btn--sm" href="${esc(o.more.href)}">${esc(o.more.label)}</a> ` : ''}<a class="btn btn--ghost btn--sm" href="/contact/?prestation=${o.id === 'dechromage' ? 'dechromage' : s.slug}">Demander un devis</a>
       </li>`
@@ -1536,11 +1663,14 @@ function coveringServicePage(ctx, s) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
         <h1>${rich(s.h1)}${h1Place(s)}</h1>
-        <p class="lead">${esc(s.intro)}</p>
+        ${heroKey(B)}
+        <p class="lead">${esc(B?.lead || s.intro)}</p>
         <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a><a class="btn btn--ghost" href="#offres-title" data-scroll>Voir les offres</a></div>
         ${heroProof(ctx, s)}
       </div>
     </header>
+    ${pageToc(B)}
+    ${brefBlock(B, s.intro)}
     ${feature}
 
     <section class="section cov-offers" aria-labelledby="offres-title">
@@ -1553,19 +1683,17 @@ function coveringServicePage(ctx, s) {
     <section class="section section--paper cov-films" aria-labelledby="films-title">
       <div class="container">
         <h2 id="films-title">${esc(CP.films.title)}</h2>
-        <div class="cov-films__grid">${CP.films.blocks.map((x) => `<div class="cov-films__block"><h3>${esc(x.title)}</h3>${x.text.map((t) => `<p>${esc(t)}</p>`).join('')}</div>`).join('')}</div>
+        <div class="cov-films__grid is-folded">${CP.films.blocks.map((x) => `<details class="cov-films__block fold fold--item" data-fold><summary><h3>${esc(x.title)}</h3></summary><div class="fold__in">${x.text.map((t) => `<p>${esc(t)}</p>`).join('')}</div></details>`).join('')}</div>
         ${table}
       </div>
     </section>
-
-    ${richSections(ctx, s)}
-
-    <section class="section" aria-labelledby="benefits-${s.slug}">
-      <div class="container">
-        <h2 id="benefits-${s.slug}">Ce que vous y gagnez</h2>
-        <ul class="benefits">${s.benefits.map((x) => `<li><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p></li>`).join('')}</ul>
-      </div>
-    </section>
+    ${
+      works.length
+        ? realisationsBlock(ctx, { service: s.slug, title: CP.works.title, exclude: fMain ? F.job : null })
+        : `<section class="section section--tight" aria-labelledby="works-cov"><div class="container container--narrow"><h2 id="works-cov">${esc(CP.works.title)}</h2><p>${esc(CP.works.empty)}</p>${insta ? `<p><a class="btn btn--ghost" href="${esc(insta)}" rel="noopener" target="_blank">Voir l’atelier sur Instagram</a></p>` : ''}</div></section>`
+    }
+    ${reviewsBand(ctx)}
+    ${richSections(ctx, s, betweenSections(ctx, B))}
 
     <section class="section section--paper" aria-labelledby="steps-${s.slug}">
       <div class="container container--narrow">
@@ -1573,14 +1701,8 @@ function coveringServicePage(ctx, s) {
         <ol class="numbered">${s.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
       </div>
     </section>
-
-    ${
-      works.length
-        ? realisationsBlock(ctx, { service: s.slug, title: CP.works.title, exclude: fMain ? F.job : null })
-        : `<section class="section section--tight" aria-labelledby="works-cov"><div class="container container--narrow"><h2 id="works-cov">${esc(CP.works.title)}</h2><p>${esc(CP.works.empty)}</p>${insta ? `<p><a class="btn btn--ghost" href="${esc(insta)}" rel="noopener" target="_blank">Voir l’atelier sur Instagram</a></p>` : ''}</div></section>`
-    }
     ${premiumPitch(ctx, s)}
-    ${giftLine(`Envie d’offrir ${esc(plain(s.name).toLowerCase())} à un proche ?`)}
+    ${giftLine(`Envie d’offrir ${GIFT_WORDS[s.slug] || 'une prestation'} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
 
@@ -1606,6 +1728,7 @@ function coveringServicePage(ctx, s) {
       path: `/${s.slug}/`,
       image: shareImage(hero, s),
       bodyClass: 'page-service page-covering',
+      bar: barOf(B),
       extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
       preload: hero
         ? heroPreload(hero)
@@ -1872,6 +1995,7 @@ export function atelierPage(ctx) {
       path: '/atelier-vouvray/',
       image: '/stills/hero-1600.jpg',
       bodyClass: 'page-atelier',
+      bar: { route: true },
       extra: [ld(localBusiness(ctx)), ld(faqLd(a.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'L’atelier', path: '/atelier-vouvray/' }]))].join('\n'),
     },
     body
@@ -2243,6 +2367,7 @@ export function landingPage(ctx, l) {
   const label = l.local === false ? l.name : `${l.name} près de Tours`;
   const proof = [...(l.proof || []), tours && `À ${kmFr(tours.roadKm)} km de Tours`].filter(Boolean);
   const first = l.sections?.[0];
+  const B = brefOf(l.slug);
   const body = `
   <article class="service">
     <header class="service-hero">
@@ -2251,13 +2376,16 @@ export function landingPage(ctx, l) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(label)}</li></ol></nav>
         <p class="kicker">${esc(l.kicker)}</p>
         <h1>${rich(l.h1)}</h1>
-        <p class="lead">${esc(l.lead)}</p>
+        ${heroKey(B)}
+        <p class="lead">${esc(B?.lead || l.lead)}</p>
         <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}${l.forfait ? `&amp;forfait=${esc(l.forfait)}` : ''}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
         <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
         ${ratingLine(ctx)}
       </div>
     </header>
-    ${richSections(ctx, { ...l, slug: s.slug })}
+    ${pageToc(B)}
+    ${brefBlock(B, l.lead)}
+    ${richSections(ctx, { ...l, slug: s.slug }, betweenSections(ctx, B))}
     ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations`, first: l.jobFirst })}
     ${reviewsBlock(ctx)}
     ${giftLine(`Un passionné d’automobile à Tours ?`)}
@@ -2273,6 +2401,7 @@ export function landingPage(ctx, l) {
       path: `/${l.slug}/`,
       ...(heroP?.wide ? { image: `${RP}${heroP.id}-wide-1600.jpg`, preload: heroPreload(heroP) } : {}),
       bodyClass: 'page-service',
+      bar: barOf(B) || { quote: s.slug, what: l.name.toLowerCase() },
       extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(l.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }, { name: label, path: `/${l.slug}/` }]))].join('\n'),
     },
     body
@@ -2788,6 +2917,7 @@ export function zonePage(ctx, z) {
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
       <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
+      <ul class="hero-key"><li class="hero-key__price"><strong>Dès ${esc(vars.priceFrom)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
       <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}
@@ -2897,6 +3027,7 @@ export function zonePage(ctx, z) {
       noindex: !z.index,
       image: '/stills/hero-1600.jpg',
       bodyClass: 'page-zone',
+      bar: { book: 'vitres', quote: 'vitres-teintees', what: `vitres teintées, je viens ${from}` },
       extra: [ld(localBusiness(ctx)), ld(serviceLd), ld(faqLd(faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Zones d’intervention', path: zp.path }, { name: town, path }]))].join('\n'),
     },
     body
