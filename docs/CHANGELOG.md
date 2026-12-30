@@ -8,6 +8,7 @@
 - **Pages de prestations** : prix et durée dès le premier écran, « En bref » (une réponse complète et les faits un par ligne), boutons au milieu de la page, longs textes repliés sur téléphone. Deux blocs qui répétaient la page ont été retirés (« Ce que vous y gagnez », et « Bon à savoir » sur les vitres et les phares).
 - **Réservation sur téléphone** : les étapes d'abord, le récapitulatif avant le paiement, une barre avec le prix et l'étape suivante.
 - **Accueil sur téléphone** : le nom en haut, la voiture dégagée, les boutons en bas.
+- **Sur un PC portable** : le nom « SOLAR CAR 37 » de l'accueil n'est plus coupé par le menu (défaut déjà en ligne, écrans de moins de 800 px de haut), les boutons et les liens tiennent chacun sur une ligne. Sur les prestations, le prix et les boutons sont dans le premier écran.
 - **Vitesse** : police du titre, photos d'ouverture et icônes allégées ; les animations s'arrêtent quand rien ne bouge à l'écran.
 - **Référencement** : titre de l'accueil avec « près de Tours », grands titres du detailing et de la céramique avec les mots tapés, chaque page mène aux prestations, au traitement céramique, au pare-brise irisé, à la Tesla Model 3 et aux tarifs. Un plan du site temporaire aide Google à relire les 67 adresses fusionnées en décembre.
 - **Guide de la loi** : relu sur Service-Public le 30 décembre, avec la réponse pour 2027.
