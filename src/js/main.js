@@ -400,22 +400,40 @@ if (reliefs.length && !reduceMotion && !navigator.connection?.saveData && !(navi
 // knows how to (the header is named « photo » in main.css; elsewhere the pages simply cross-fade)
 let pressed = null;
 document.addEventListener('click', (e) => (pressed = e.target.closest?.('a[href]')), true);
-addEventListener('pageswap', (e) => {
-  const img = e.viewTransition && pressed?.closest('.work, .service-card, .vue')?.querySelector('.work__img, .service-card__media img, .vue__shot.is-on img');
-  if (!img) return;
-  const canvas = img.nextElementSibling;
+const carried = () => !reduceMotion && pressed?.closest('.work, .service-card, .vue')?.querySelector('.work__img, .service-card__media img, .vue__shot.is-on img');
+const carry = (img) => {
+  const over = img.nextElementSibling;
   document.querySelector('.service-hero__media')?.style.setProperty('view-transition-name', 'none');
-  (canvas?.matches('canvas.relief:not([hidden])') ? canvas : img).style.viewTransitionName = 'photo';
+  (over?.matches('canvas.relief:not([hidden])') ? over : img).style.viewTransitionName = 'photo';
+};
+const putDown = () => document.querySelectorAll('[style*="view-transition-name"]').forEach((el) => el.style.removeProperty('view-transition-name'));
+addEventListener('pageswap', (e) => {
+  const img = e.viewTransition && e.activation?.navigationType !== 'traverse' && carried();
+  if (!img) return;
+  carry(img);
+  // the next page shows this same photo at once in its header, until its own version has arrived
+  // (read by the small script in the <head>, templates/pages.js)
+  try {
+    sessionStorage.setItem('sc37-photo', JSON.stringify([img.currentSrc || img.src, getComputedStyle(img).objectPosition]));
+  } catch {
+    // no storage: the header fades in
+  }
 });
-addEventListener('pageshow', (e) => {
-  if (e.persisted) document.querySelectorAll('[style*="view-transition-name"]').forEach((el) => el.style.removeProperty('view-transition-name'));
+// « back » finds this page as it was left: the photo returns to its card
+addEventListener('pageshow', (e) => e.persisted && putDown());
+addEventListener('pagereveal', (e) => {
+  const img = e.viewTransition && carried();
+  if (!img) return;
+  carry(img);
+  e.viewTransition.finished.finally(putDown);
 });
 
 // a touch on a photo of a job, or on its button: the photos one by one, as large as the screen
 if (document.body.dataset.galerie && 'showModal' in HTMLDialogElement.prototype) {
   const full = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
-  document.querySelectorAll('.work__media, .job__shot').forEach((box) => {
-    const img = box.querySelector('img');
+  document.querySelectorAll('.work__media, .job__shot, .cov-feature__main, .cov-feature__strip figure, .guide__media').forEach((box) => {
+    const img = [...box.querySelectorAll('img')].find((i) => /\/realisations\/[a-z0-9-]+-(?:960|1280)\./.test(i.src));
+    if (!img || box.querySelector('[data-vue]')) return;
     box.classList.add('has-vue');
     img.insertAdjacentHTML('afterend', `<button class="vue-open-btn" type="button" data-vue aria-label="Voir en plein écran : ${img.alt.replace(/"/g, '')}">${full}</button>`);
   });

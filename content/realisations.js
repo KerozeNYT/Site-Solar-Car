@@ -199,7 +199,7 @@ export const realisations = [
     text: 'Une carrosserie grise relevée de filets orange sur les bas de caisse et le bouclier.',
     photos: [
       { id: 'mercedes-classe-a-covering', alt: 'Mercedes Classe A grise aux accents orange devant l’atelier ouvert', focus: '50% 87%' },
-      { id: 'mercedes-classe-a-covering-34', alt: 'Mercedes Classe A grise de trois quarts avant, filets orange sur le bouclier', focus: '50% 82%' },
+      { id: 'mercedes-classe-a-covering-34', alt: 'Mercedes Classe A grise de trois quarts avant, filets orange sur le bouclier', focus: '50% 82%', large: false },
     ],
   },
   {

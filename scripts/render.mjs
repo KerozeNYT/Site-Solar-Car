@@ -83,7 +83,7 @@ export async function renderSite(out, assets) {
   // the photos of the full-screen view (src/js/galerie.js), job after job; `large: false` keeps one out
   const shots = JSON.stringify(
     realisations.flatMap((r) =>
-      r.photos.filter((p) => p.id && p.large !== false).map((p) => ({ id: p.id, alt: p.alt || r.vehicle, focus: p.focus, car: r.vehicle, what: r.finish, service: r.service, page: `/realisations/${r.slug}/` }))
+      r.photos.filter((p) => p.id && p.large !== false).map((p) => ({ id: p.id, alt: p.alt || r.vehicle, focus: p.focus, car: r.vehicle, what: r.finish, service: r.service, page: `/realisations/${r.slug}/`, flat: fs.existsSync(path.join(root, 'public/img/relief', `${p.id}.webp`)) ? undefined : true }))
     )
   );
   ctx.galerie = `/assets/galerie-${crypto.createHash('sha1').update(shots).digest('hex').slice(0, 8).toUpperCase()}.json`;

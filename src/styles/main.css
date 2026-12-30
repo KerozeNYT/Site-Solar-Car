@@ -11083,6 +11083,9 @@ html.vue-open :is(.site-header, .service-hero__media, .service-hero__copy) {
 /* the header photo of a page: what the photo of a card grows into (main.js, pageswap) */
 .service-hero__media {
   view-transition-name: photo;
+  overflow: clip;
+  /* the photo of the card one comes from, until this page's own has arrived (head script) */
+  background: var(--photo, none) var(--photo-at, 50% 50%) / cover no-repeat;
 }
 .service-hero__copy {
   view-transition-name: hero-copy;
@@ -11282,10 +11285,15 @@ html.vue-open :is(.site-header, .service-hero__media, .service-hero__copy) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  animation-duration: 0.5s;
+  animation-duration: 0.26s;
 }
 @media (prefers-reduced-motion: reduce) {
   .vue__strip {
     scroll-behavior: auto;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

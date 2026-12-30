@@ -103,7 +103,7 @@ export async function openGallery({ id, img, engine }) {
       f.toggleAttribute('inert', k !== i && innerWidth <= innerHeight);
       const el = f.firstElementChild;
       const close = Math.abs(k - i) <= 1;
-      if (engine && !engine.stopped && el.dataset.ready && f.dataset.near !== String(close)) {
+      if (engine && !engine.stopped && !photos[k].flat && el.dataset.ready && f.dataset.near !== String(close)) {
         if (close) engine.add(el, { strength: 0.13, pan: 0.16, limit: 2.2e6, stage: true });
         engine.watch(el, close);
         f.dataset.near = close;
