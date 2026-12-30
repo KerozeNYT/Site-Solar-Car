@@ -348,11 +348,40 @@ Ne compte jamais : votre propre copie de l'e-mail (envoyée à part, ses liens m
 suivie (pas d'image invisible : la CNIL demande le consentement du client pour ce suivi).
 Un « devis seul » ouvert en ligne ne propose pas de rendez-vous.
 
+## Code promo sur un devis ou un prix convenu (30 décembre 2026)
+
+Un code de **toute sorte** peut être mis par l'atelier : promotion (NOEL…), code d'un professionnel
+(`PRO-…`), code partenaire, parrainage, carte Premium. Trois endroits :
+
+- **« Juste un message »** → « Prix convenu, code promo, créneau en ligne » : le montant **avant**
+  le code, puis le code. Le calcul s'affiche en direct (320 € − 32 € = 288 €, acompte 86,40 €) et la
+  case « J'accepte ce devis » se coche toute seule.
+- **« Réservation en ligne »** (sans e-mail, pour un lien par SMS) : le même champ.
+- **L'éditeur de devis** → « Code promo » : la liste, et « Un autre code (le taper)… ».
+
+Les codes utiles sont proposés d'un doigt : celui écrit dans la demande, celui de la société du
+client (reconnue dans « Pros » par son e-mail ou son nom), sa carte Premium, les promotions en cours.
+
+- **Promotion terminée** : acceptée si elle était valable **le jour de la demande** du client ; un
+  code déjà sur le devis y reste. Une demande faite après la fin : refusée.
+- **Code pro** : il faut la convention signée et la formule « revente » (sinon, le message le dit).
+- **Carte cadeau, bon d'achat** : ce n'est pas un code. Champ « Carte cadeau » du devis, ou le client
+  la saisit en réservant.
+- **Code refusé** : rien ne part, le message tapé est gardé.
+- **Le rendez-vous porte le code** : il compte dans le mois du professionnel (−15 % à partir du
+  volume), crédite le partenaire, et un parrainage est marqué utilisé. Avant le 30 décembre, un code
+  mis par l'atelier n'était qu'une remise sans nom sur le rendez-vous.
+
+Technique : `booking/codes.js` (nom et calcul), `store.js` (`quoteCode`, `quoteCodes`, `offerCode`,
+routes `quote/code`, `quote/codes`), `atelier.js` (`priceFields`, `codeCheck`, `withOffers`),
+`worker.js` (`atelierBooking`, `onQuote`). Tests : `booking/test/codes.test.mjs`.
+
 ## Une demande : quatre chemins, et les gros chantiers (28 novembre 2026)
 
 Sur chaque demande sans devis envoyé, quatre boutons :
 
-- **Juste un message** : pas de devis (une question, des photos, une fourchette de prix).
+- **Juste un message** : pas de devis (une question, des photos, une fourchette de prix ; ou un prix
+  convenu, avec un code promo et la réservation en ligne).
 - **Devis seul** : rédigé ici (numéroté dans Abby), envoyé sans aucun bouton ; le devis passe en
   « Validé » (pas de relance). Pour un client qui a déjà accepté et dont le RDV est fixé.
 - **Devis + son créneau** : le client choisit son créneau en ligne, selon le temps estimé, et règle

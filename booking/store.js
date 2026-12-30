@@ -40,6 +40,7 @@ import { rowToClient, guessField, fieldOk, norm, plateKey, phoneKey } from './cl
 import { appSchema, appRoute } from './appli-store.js';
 import { gestionSchema, gestionRoute, expenseFile, seedGestion } from './gestion-store.js';
 import { lastDaySchema, lastDayRoute, lastDayOffer } from './dernier-jour.js';
+import { codeAmount, codeKept } from './codes.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
 const TAKEN = CANALS;
@@ -1818,10 +1819,6 @@ export class Atelier {
     if (!r.email) return { ok: false, status: 400, error: 'Ce client n’a pas d’adresse e-mail.' };
     if (!this.env.RESEND_API_KEY) return { ok: false, status: 503, error: 'Envoi d’e-mail non configuré.' };
     const amount = amountOf(f.get('montant'));
-    if (amount !== null) {
-      this.run('UPDATE requests SET amount = ? WHERE id = ?', amount, r.id);
-      r.amount = amount;
-    }
     const accept = f.get('accepter') === '1' && r.status !== 'valide';
     // a price agreed (no quote written): what the client books online from « J'accepte ce devis »
     let saved = null;
@@ -1830,8 +1827,26 @@ export class Atelier {
     } catch {}
     const writtenSent = !!(saved?.sent && saved.lines?.length);
     let bookable = accept && (f.get('devis') === '1' || writtenSent);
-    if (accept && !bookable && r.amount > 0 && Number(f.get('offre_duree')) > 0) {
-      this.offerSave(r, { label: f.get('offre_label'), amount: r.amount, minutes: f.get('offre_duree'), acompte: f.get('offre_acompte') }, now);
+    const price = amount ?? (saved?.offer?.unit > 0 ? saved.offer.unit : r.amount);
+    const booking = accept && !bookable && price > 0 && Number(f.get('offre_duree')) > 0;
+    // its code (30 December 2026): checked before anything is written or sent; refused, the message
+    // stays in the form (the reply's draft)
+    const typed = f.has('offre_code') ? referralCode(f.get('offre_code')) : '';
+    const offer = { label: f.get('offre_label'), amount: price, minutes: f.get('offre_duree'), acompte: f.get('offre_acompte'), code: typed };
+    if (typed && !writtenSent) {
+      const why = !booking ? `Pour appliquer le code ${typed}, indiquez le montant convenu et cochez « J’accepte ce devis ».` : this.offerCode(r, offer, saved?.offer, now).error;
+      if (why) {
+        this.run('UPDATE requests SET reply_draft = ? WHERE id = ?', text.slice(0, 6000), r.id);
+        return { ok: false, status: 400, error: `${why} Rien n’est parti, votre message est gardé.` };
+      }
+    }
+    // (the price before its code, sent back as it was: what the client pays stays the request's sum)
+    if (amount !== null && !(saved?.offer?.code && amount === saved.offer.unit)) {
+      this.run('UPDATE requests SET amount = ? WHERE id = ?', amount, r.id);
+      r.amount = amount;
+    }
+    if (booking) {
+      this.offerSave(r, offer, now);
       bookable = true;
     } else if (accept && !bookable && saved?.offer?.unit > 0) bookable = true;
     // the free slots proposed by the workshop (checked again just before): one button each
@@ -1953,7 +1968,8 @@ export class Atelier {
 
   /** a price agreed with the client, without a quote written in the space: the service, its price,
    *  the appointment's length, the deposit (empty: 30 %); the client books it from its quote link.
-   *  null: taken away. A quote written and sent keeps the lead (its lines) */
+   *  null: taken away. A quote written and sent keeps the lead (its lines). o.code: a code, checked
+   *  before (offerCode), taken off the price */
   offerSave(r, o, now) {
     let d = {};
     try {
@@ -1961,11 +1977,67 @@ export class Atelier {
     } catch {}
     if (!o) delete d.offer;
     else {
+      const { off = 0, rule = null } = this.offerCode(r, o, d.offer, now);
       const raw = String(o.acompte ?? '').replace(/\s|€/g, '').replace(',', '.');
-      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(4800, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now };
+      d.offer = { label: clip(o.label, 120) || clip(r.services, 120) || 'Prestation convenue', unit: round2(o.amount), minutes: Math.max(15, Math.min(4800, Math.round(Number(o.minutes) || 120))), acompte: raw && Number(raw) > 0 ? String(round2(raw)) : '', acompteType: 'amount', at: now, ...(rule ? codeKept(rule, off) : {}) };
     }
-    this.run('UPDATE requests SET devis = ?, amount = ? WHERE id = ?', JSON.stringify(d), o ? d.offer.unit : r.amount, r.id);
+    this.run('UPDATE requests SET devis = ?, amount = ? WHERE id = ?', JSON.stringify(d), o ? round2(d.offer.unit - (d.offer.codeOff || 0)) : r.amount, r.id);
     return d.offer || null;
+  }
+
+  /** the code of a price agreed: { off, rule } (nothing typed: {}), or { error } */
+  offerCode(r, o, before, now) {
+    if (!referralCode(o?.code)) return {};
+    const rule = this.quoteCode(r, o.code, before, now);
+    if (!rule.ok) return { error: rule.error };
+    const off = codeAmount(rule, [{ label: clip(o.label, 120) || r.services, qty: 1, unit: round2(o.amount) }]);
+    return off > 0 ? { off, rule } : { error: `Le code ${rule.code} ne s’applique pas à cette prestation.` };
+  }
+
+  /**
+   * A code the workshop puts on a request's quote (booking/codes.js): any kind but a gift card. It
+   * stands today, or stood the day of the request (`day`: the client asked in time, the workshop
+   * answers after the promotion); or it is there already (`before`: { code, codeOff, codeLabel,
+   * codeRule }), kept as it was. The code/check answer ({ ok, kind, code, percent, amount, services }).
+   */
+  quoteCode(r, raw, before, now) {
+    const code = referralCode(raw);
+    if (!code) return { ok: false, error: 'Tapez un code.' };
+    const today = this.route('code/check', { code, now }, now) || { ok: false, error: 'Ce code n’existe pas : vérifiez-le.' };
+    if (today.ok && today.kind === 'cadeau') return { ok: false, gift: true, error: `${code} est une carte cadeau ou un bon d’achat, pas un code promo : le client la saisit lui-même en réservant, ou choisissez-la dans « Carte cadeau » du devis.` };
+    if (today.ok) return today;
+    const then = r?.at ? this.route('code/check', { code, now: r.at }, r.at) : null;
+    if (then?.ok && then.kind !== 'cadeau') return { ...then, day: r.at };
+    if (before?.code === code && Number(before.codeOff) > 0) {
+      // (a quote written before this rule was kept: its percentage as its label says, else its sum)
+      const pct = Number((/−(\d+(?:,\d+)?) ?%/.exec(before.codeLabel || '') || [])[1]?.replace(',', '.')) || 0;
+      const rule = before.codeRule || { percent: pct, amount: pct ? 0 : Number(before.codeOff), services: [] };
+      return { ok: true, kind: before.codeKind || (isPremiumCode(code) ? 'premium' : 'promo'), code, ...rule, kept: true };
+    }
+    return { ok: false, error: today.error };
+  }
+
+  /** the codes worth proposing on a request's quote: the one the client wrote in it, the client's
+   *  own (a professional, a Premium member), then the promotions on, or on the day of the request */
+  quoteCodes(r, now) {
+    const out = [];
+    const email = String(r.email || '').trim().toLowerCase();
+    const m = this.memberOf({ email, clientId: r.client_id }, now);
+    const add = (code, from) => {
+      if (!code || out.some((x) => x.code === referralCode(code))) return;
+      const x = this.quoteCode(r, code, null, now);
+      // (one kept for the Premium members: proposed to them)
+      if (x.ok && !(x.members && from === 'promo' && !m?.active)) out.push({ code: x.code, kind: x.kind, percent: x.percent || 0, amount: x.amount || 0, services: x.services || [], pro: x.pro || 0, from, day: x.day || 0, expires: x.expires || 0 });
+    };
+    // (the line codeLine wrote above the client's words)
+    const asked = /^(?:Code promo|Code partenaire|Code de parrainage|Carte Premium|Code) ([A-Z0-9][A-Z0-9-]{2,19})\b/.exec(String(r.message || ''))?.[1];
+    add(asked, 'demande');
+    const company = String(r.client_company || '').trim().toLowerCase();
+    const pro = email || company ? this.one("SELECT id, code FROM pros WHERE (email <> '' AND lower(trim(email)) = ?) OR (? <> '' AND lower(trim(name)) = ?) ORDER BY code DESC LIMIT 1", email || '#', company, company) : null;
+    add(pro?.code, 'pro');
+    if (m?.active) add(m.number, 'premium');
+    for (const p of this.all('SELECT code FROM promos WHERE active = 1 AND ((starts <= ? AND expires >= ?) OR (starts <= ? AND expires >= ?)) ORDER BY expires DESC LIMIT 12', now, now, r.at || now, r.at || now)) add(p.code, 'promo');
+    return out;
   }
 
   /** the request an e-mail to the relay is about: its number in the subject, the e-mail it
@@ -2607,7 +2679,8 @@ export class Atelier {
         const v = Number(String(d?.remise ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
         const remiseOff = written ? Math.max(0, Math.min(gross, round2(d.remiseType === 'amount' ? v : (gross * Math.min(100, v)) / 100))) : 0;
         // a promotion code written on the quote (30 November 2026): its amount fixed when it was written
-        const codeOff = written && d.code ? Math.max(0, Math.min(gross, round2(Number(d.codeOff) || 0))) : 0;
+        const coded = written ? d : offer;
+        const codeOff = coded?.code ? Math.max(0, Math.min(gross, round2(Number(coded.codeOff) || 0))) : 0;
         const off = Math.min(gross, round2(remiseOff + codeOff));
         const link = r.link ? this.one('SELECT status FROM links WHERE id = ?', r.link) : null;
         const booked = !!link && ['paye', 'confirme'].includes(link.status);
@@ -2620,7 +2693,7 @@ export class Atelier {
         const fixed = held && held.status === 'attente' && held.url && held.expires > now ? { date: held.date, time: held.time, due: held.due, url: held.url } : null;
         const seul = written && (d.accept === false && !d.rdvMode);
         // and its gift card (paid with it when the client books: worker.js quoteOffer, atelierBooking)
-        const promo = codeOff ? { code: d.code, label: d.codeLabel || `Code ${d.code}`, off: codeOff } : null;
+        const promo = codeOff ? { code: coded.code, label: coded.codeLabel || `Code ${coded.code}`, off: codeOff, kind: coded.codeKind || (isPremiumCode(coded.code) ? 'premium' : 'promo') } : null;
         const gift = written && d.gift && Number(d.giftAmount) > 0 ? { code: d.gift, label: d.giftLabel || 'Carte cadeau', amount: Math.min(total, round2(Number(d.giftAmount))) } : null;
         return { ok: true, n: r.id, firstName: r.first, vehicle: d?.vehicle || r.vehicle, services: r.services, amount: total, status: r.status, at: r.at, number: written ? d.number || '' : '', lines, discount: off, promo, gift, total, deposit: quoteDeposit(offer || d, total).amount, depositPct: quoteDeposit(offer || d, total).pct, minutes, booked, seul, rdv: booked ? null : fixed, bookable: lines.length > 0 && !!r.email && !booked && !seul && !fixed };
       }
@@ -2673,8 +2746,23 @@ export class Atelier {
       case 'quote/offer': {
         const r = this.request(b.id);
         if (!r) return { ok: false, error: 'Demande introuvable.' };
+        let before = null;
+        try {
+          before = JSON.parse(r.devis || 'null')?.offer || null;
+        } catch {}
+        const { error } = b.offer ? this.offerCode(r, b.offer, before, now) : {};
+        if (error) return { ok: false, error };
         const offer = this.offerSave(this.ready(r), b.offer, now);
         return { ok: true, offer };
+      }
+      // a code for this request's quote (« before »: the one already on it), and those to propose
+      case 'quote/code': {
+        const r = this.request(b.id);
+        return r ? this.quoteCode(r, b.code, b.before || null, now) : { ok: false, error: 'Demande introuvable.' };
+      }
+      case 'quote/codes': {
+        const r = this.request(b.id);
+        return { codes: r ? this.quoteCodes(r, now) : [] };
       }
       case 'quote/get': {
         const r = this.request(b.id);
