@@ -9,18 +9,21 @@
  *
  * Facts from the pages already on line only: content/sections/detailing-carrosserie.js (forfait
  * Signature céramique, steps, care, questions), content/guides-more/polissage-ceramique-cire.js
- * (what a ceramic does and does not, new or used car), content/pricing.js (`detailing`: no
- * validated price, « sur devis »; `headlights`: the ceramic option of the headlight renovation),
+ * (what a ceramic does and does not, new or used car), content/pricing.js (`detailing`: the
+ * starting price of the forfait; `headlights`: the ceramic option of the headlight renovation),
  * content/site.js (`business`: address, hours, phone), content/zones-data.js (Tours 13,1 km by
  * road, 11 min without traffic) and content/booking.js (only window tint and tinted lights are
- * booked online). No price, no product, no brand, no lifespan, no warranty: none is validated.
+ * booked online). No product, no brand, no lifespan, no warranty: none is validated.
  * The workshop is in Vouvray: nothing here may read as if it were in Tours.
  *
  * To be read by the workshop before it goes on line (it describes its own work).
  *
  * FAQ answers are plain text (no *emphasis*, no links).
  */
-import { priceText } from '../pricing.js';
+import { priceText, quoteTerms, detailing } from '../pricing.js';
+
+/** the starting price of the forfait Signature céramique */
+const from = priceText.detailingFrom('signature');
 
 export const landing = {
   slug: 'traitement-ceramique',
@@ -28,22 +31,23 @@ export const landing = {
   name: 'Traitement céramique',
   // a page of the job itself, listed with the services; not one of the pages written for Tours
   local: false,
+  // the starting price, in the structured data of the page
+  from: detailing.packages.find((p) => p.id === 'signature').from,
   // the jobs shown under the page are detailing jobs: not all of them received a ceramic
   jobsTitle: 'Detailing : des voitures passées par l’atelier',
   seo: {
     title: 'Traitement céramique voiture à Vouvray (Tours) | SOLAR CAR 37',
-    description:
-      'Traitement céramique pour votre voiture à Vouvray, à 13 km de Tours : peinture corrigée, puis protégée par un revêtement céramique. Sur devis, après examen.',
+    description: `Traitement céramique voiture à Vouvray, à 13 km de Tours, dès ${from} : peinture corrigée, puis protégée par un revêtement céramique. Devis gratuit.`,
   },
   kicker: 'Protection céramique · Vouvray, près de Tours',
   h1: 'Traitement céramique voiture *près de Tours*',
-  lead: 'Un revêtement céramique scelle le vernis sous une couche dure et hydrophobe : la peinture garde sa brillance et se lave plus simplement. À l’atelier SOLAR CAR 37, à Vouvray (13,1 km du centre de Tours), il se pose après une correction adaptée à l’état de la peinture. Sur devis.',
+  lead: 'Un revêtement céramique scelle le vernis sous une couche dure et hydrophobe : la peinture garde sa brillance et se lave plus simplement. À l’atelier SOLAR CAR 37, à Vouvray (13,1 km du centre de Tours), il se pose après une correction adaptée à l’état de la peinture.',
   photo: {
     id: 'porsche-911-detailing',
     alt: 'Porsche 911 orange après detailing devant l’atelier SOLAR CAR 37 de Vouvray',
     focus: '50% 84%',
   },
-  proof: ['Correction, puis céramique, sur place', 'Sur devis, après examen de la peinture', 'Du lundi au vendredi, 8 h – 12 h et 13 h – 17 h'],
+  proof: ['Correction, puis céramique, sur place', 'Réponse sous 48\u00a0h ouvrées', 'Du lundi au vendredi, 8 h – 12 h et 13 h – 17 h'],
   sections: [
     {
       type: 'prose',
@@ -130,7 +134,7 @@ export const landing = {
         'Jantes, pneus et vitres extérieures nettoyés',
         'Consignes d’entretien pour les premières semaines',
       ],
-      note: 'Le forfait est établi *sur devis* : le prix dépend de l’état de la peinture et du gabarit du véhicule, et il est confirmé après examen de la carrosserie, comme la durée d’immobilisation. Les trois autres forfaits sont sur la page [detailing carrosserie](/detailing-carrosserie/).',
+      note: `Le forfait commence à *${from}*. Le montant exact dépend de l’état de la peinture et du gabarit du véhicule ; il est confirmé après examen de la carrosserie, comme la durée d’immobilisation. Les trois autres forfaits sont sur la page [detailing carrosserie](/detailing-carrosserie/).`,
     },
     {
       type: 'prose',
@@ -202,7 +206,7 @@ export const landing = {
   faq: [
     {
       q: 'Combien coûte un traitement céramique ?',
-      a: 'Il est établi sur devis. Le prix dépend de l’état de la peinture, donc du travail de correction à prévoir, et du gabarit de la voiture. Il est confirmé après examen de la carrosserie à l’atelier.',
+      a: `À partir de ${from} à l’atelier SOLAR CAR 37 de Vouvray, près de Tours, dans le forfait Signature céramique, qui comprend la correction de la peinture. Le montant exact dépend de l’état du vernis et du gabarit de la voiture. Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`,
     },
     {
       q: 'Combien de temps tient une céramique ?',

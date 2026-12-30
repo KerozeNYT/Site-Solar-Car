@@ -58,10 +58,10 @@ export const services = [
     href: '/detailing-carrosserie/',
     name: 'detailing',
     texts: [
-      'Le detailing remet une carrosserie en valeur : lavage et décontamination, polissage contre les micro-rayures, puis protection, selon le forfait (Essentiel, Éclat ou Signature céramique). Sur devis, après avoir vu la peinture.',
-      'Une peinture terne, couverte d’hologrammes au soleil ? Le polissage efface les micro-rayures, la protection céramique scelle le résultat. Le detailing se chiffre sur devis, voiture sous les yeux, à {time} {ofTown}.',
-      'Avant une revente, ou pour retrouver l’éclat du neuf : le forfait Éclat ajoute un polissage en une étape au lavage complet. Sur devis ; notre [guide polissage, lustrage ou céramique](/guides/polissage-ceramique-cire/) aide à choisir.',
-      'Detailing carrosserie : inspection de la peinture sous éclairage, décontamination, correction panneau par panneau, protection. Jantes, joints et vitrages sont traités avec le même soin ; le prix dépend de l’état de la peinture et se fixe sur devis.',
+      'Le detailing remet une carrosserie en valeur : lavage et décontamination, polissage contre les micro-rayures, puis protection, selon le forfait (Essentiel, Éclat, Correction ou Signature céramique). À partir de {detailing}, devis gratuit.',
+      'Une peinture terne, couverte d’hologrammes au soleil ? Le polissage efface les micro-rayures, la protection céramique scelle le résultat. Le detailing commence à {detailing}, et le devis se fait voiture sous les yeux, à {time} {ofTown}.',
+      'Avant une revente, ou pour retrouver l’éclat du neuf : le forfait Éclat, à partir de {eclat}, ajoute un polissage en une étape au lavage complet. Notre [guide polissage, lustrage ou céramique](/guides/polissage-ceramique-cire/) aide à choisir.',
+      'Detailing carrosserie : inspection de la peinture sous éclairage, décontamination, correction panneau par panneau, protection. Jantes, joints et vitrages sont traités avec le même soin. De {detailing} à {signature} en prix de départ, selon le forfait.',
     ],
   },
   {
@@ -69,10 +69,10 @@ export const services = [
     href: '/covering-dechromage/',
     name: 'covering',
     texts: [
-      'Le covering change la couleur d’une voiture sans la repeindre : un film adhésif posé panneau par panneau, en brillant, satiné, mat ou carbone. Les nuanciers de six marques de films sont à l’atelier ; prix sur devis.',
+      'Le covering change la couleur d’une voiture sans la repeindre : un film adhésif posé panneau par panneau, en brillant, satiné, mat ou carbone. Les nuanciers de six marques de films sont à l’atelier ; un covering complet commence à {covering}.',
       'Un toit noir, des coques de rétroviseurs contrastées ou toute la carrosserie : le covering se fait en partie ou en totalité, et se retire par un professionnel. Une McLaren 720S en noir satiné et une BMW M2 violette sont passées à l’atelier.',
       'Covering pour les conducteurs {ofTown} : choix du film sur échantillon, à la lumière du jour, puis pose à l’atelier de Vouvray. Le prix dépend du véhicule, des surfaces et du film ; notre [guide du prix d’un covering](/guides/covering-voiture-prix/) donne les repères.',
-      'Changer de couleur sans toucher à la peinture d’origine : le film de covering se pose dessus et se retire quand vous voulez changer. Complet ou partiel, il se chiffre sur devis, après étude de la voiture.',
+      'Changer de couleur sans toucher à la peinture d’origine : le film de covering se pose dessus et se retire quand vous voulez changer. Complet, à partir de {covering}, ou partiel, sur devis.',
     ],
   },
   {
@@ -80,10 +80,10 @@ export const services = [
     href: '/dechromage/',
     name: 'déchromage',
     texts: [
-      'Le déchromage passe au noir les pièces chromées (calandre, entourages de vitres, baguettes) avec un film brillant, satiné ou mat, sans remplacer les pièces. Sur devis, selon les chromes de votre voiture.',
-      'Des chromes qui alourdissent la ligne ? Le déchromage les habille d’un film noir : une silhouette plus sobre, qui s’accorde avec des vitres teintées. Seules les pièces réellement chromées sont concernées ; prix sur devis.',
-      'Déchromage pour les conducteurs {ofTown} : entourages de vitres, calandre, baguettes, chaque pièce chromée est recouverte d’un film noir. Il se combine avec un covering partiel ou complet, et se chiffre sur devis.',
-      'Pour une voiture sombre de bout en bout : vitres teintées, feux fumés et chromes passés au noir. Le déchromage garde les pièces d’origine sous le film ; il se chiffre sur devis, selon les pièces à habiller.',
+      'Le déchromage passe au noir les pièces chromées (calandre, entourages de vitres, baguettes) avec un film brillant, satiné ou mat, sans remplacer les pièces. À partir de {dechromage}, selon les chromes de votre voiture.',
+      'Des chromes qui alourdissent la ligne ? Le déchromage les habille d’un film noir : une silhouette plus sobre, qui s’accorde avec des vitres teintées. Seules les pièces réellement chromées sont concernées ; le prix commence à {dechromage}.',
+      'Déchromage pour les conducteurs {ofTown} : entourages de vitres, calandre, baguettes, chaque pièce chromée est recouverte d’un film noir. Il se combine avec un covering partiel ou complet, et commence à {dechromage}.',
+      'Pour une voiture sombre de bout en bout : vitres teintées, feux fumés et chromes passés au noir. Le déchromage garde les pièces d’origine sous le film ; il commence à {dechromage}, selon les pièces à habiller.',
     ],
   },
   {

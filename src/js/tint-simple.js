@@ -80,7 +80,7 @@ export function startTintSimple(section) {
       ? car.whole && zone !== 'front'
         ? `${ZONES[zone].label} : ${ZONES[zone].detail}, la lunette teintée jusqu’à la bande foncée d’origine. Lunette entière : ${fmt(p + car.whole)}.`
         : `${ZONES[zone].label} : ${ZONES[zone].detail}.`
-      : `${car.label} : forfait spécifique, nous vous répondons avec un devis détaillé.`;
+      : `${car.label} : forfait spécifique. Le devis est gratuit, avec une réponse sous 48\u00a0h ouvrées.`;
     law.hidden = zone === 'rear';
     const config = `Vitres teintées — ${ZONES[zone].label} (${ZONES[zone].detail}) — ${car.label} (${car.example})${p == null ? ' — sur devis' : ` — ${fmt(p)} indicatif`}`;
     const url = new URL(quote.getAttribute('href'), location.href);

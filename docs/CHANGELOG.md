@@ -3,6 +3,9 @@
 ## 30 décembre 2026 — Site : tarifs réunis, devis court, pages allégées, vitesse, liens (prêt, en attente de l'accord de l'atelier)
 
 - **Page « Tarifs »** : tous les prix de l'atelier au même endroit, dans le menu et le pied de page, avec trois exemples calculés comme la réservation. Les prix sont aussi sur les cartes de l'accueil.
+- **Six prix de départ, donnés par l'atelier le 30 décembre** : detailing Essentiel 190 €, Éclat 390 €, Correction 590 €, Signature céramique 790 €, covering complet 2 800 €, déchromage 120 €, toujours écrits « à partir de » ou « dès ». Ils sont sur les pages, les cartes, « Tarifs », les guides, les communes, les réalisations, `llms.txt` et les données lues par Google. Restent sur devis : covering partiel, feux en PPF teinté, ciel étoilé d'un utilitaire, vitre seule, toit vitré.
+- **Devis gratuit, réponse sous 48 h ouvrées** : dit sur les pages, le formulaire, la page de remerciement et l'e-mail de confirmation (ce dernier demande la mise à jour du serveur de réservation).
+- **Photos d'iPhone** : depuis iOS 26.4, un iPhone envoie ses photos en HEIC, un format que beaucoup d'ordinateurs n'ouvrent pas. Le formulaire de devis les convertit en JPEG avant l'envoi.
 - **Devis** : 6 réponses obligatoires au lieu de 10. La prestation d'abord, puis le véhicule, puis les coordonnées. Le message, les photos et le code sont facultatifs. La case d'accord devient une phrase d'information.
 - **WhatsApp** : un bouton dans la barre du téléphone (à la place d'« Itinéraire ») et « Envoyer une photo » au milieu des pages de prestations. Un seul réglage remet « Itinéraire » (`whatsappBar`, `content/site.js`).
 - **Pages de prestations** : prix et durée dès le premier écran, « En bref » (une réponse complète et les faits un par ligne), boutons au milieu de la page, longs textes repliés sur téléphone. Deux blocs qui répétaient la page ont été retirés (« Ce que vous y gagnez », et « Bon à savoir » sur les vitres et les phares).

@@ -3,8 +3,8 @@
  * `richSections` in src/templates/pages.js) and extra FAQ entries. The déchromage has its own
  * page (/dechromage/, content/sections/dechromage.js): it is only linked from here.
  *
- * Everything reads « Sur devis ». Nothing here may promise a warranty, a lifespan or a duration
- * of the workshop's own work (« selon le véhicule, confirmé au devis »). Durability belongs to
+ * Prices: content/pricing.js only (the full wrap « à partir de », 30 December 2026; the rest on
+ * quote). Nothing here may promise a warranty, a lifespan or a duration of the workshop's own work (« selon le véhicule, confirmé au devis »). Durability belongs to
  * the film makers' technical sheets and is always presented as their claim, never as a figure.
  *
  * Colour change and registration (checked in November 2026, from secondary sources only: the
@@ -17,6 +17,7 @@
  * FAQ answers are plain text (no *emphasis*, no links): faqBlock escapes them.
  */
 import { tours, where, neighbours, whereAnswer } from '../from-tours.js';
+import { priceText, quoteTerms } from '../pricing.js';
 
 export const sections = [
   {

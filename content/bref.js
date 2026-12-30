@@ -18,10 +18,11 @@
  *
  * Facts only: every figure comes from content/pricing.js, content/booking.js and
  * content/zones-data.js; the rest is already said on the pages (content/sections/, content/landings/).
- * What is not validated is not said: no price for the detailing, the covering, the ceramic; no
- * duration where the pages say « sur le devis ».
+ * What is not validated is not said: no price for a partial wrap or the tinted PPF; no duration where
+ * the pages say « sur le devis ». The detailing, the full wrap and the chrome delete have a starting
+ * price, said « dès » or « à partir de » (30 December 2026).
  */
-import { tint, lights, headlights, starlight, formatPrice } from './pricing.js';
+import { tint, lights, headlights, starlight, detailing, covering, quoteTerms, formatPrice } from './pricing.js';
 import { bookingRules as R, lightsBooking, atelierExtras } from './booking.js';
 import { glazing as G } from './regulation.js';
 import zones from './zones-data.js';
@@ -44,6 +45,12 @@ const km = String(zones.Tours.roadKm).replace('.', ',');
 /** the last line of every « En bref »: the way to the workshop (content/zones-data.js) */
 export const brefWhere = ['L’atelier', `[395 rue des Entrepreneurs, Vouvray](/atelier-vouvray/), à ${min} min du centre de Tours.`];
 const colors = tint.windshield.colors.map((c) => c.label.toLowerCase());
+/** the starting price of a detailing package */
+const pack = (id) => e(detailing.packages.find((p) => p.id === id).from);
+const wrap = e(covering.full.from);
+const chrome = e(covering.dechromage.from);
+/** the end of an answer on a service priced on quote */
+const freeQuote = `Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`;
 const list = (l) => `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`;
 // the Tesla Model 3: rear window up to its factory tint or whole, without and with the front windows
 const [t3Rear, t3Full, t3RearWhole, t3FullWhole] = models.find((m) => m.vehicle === 'tesla').offers.map((o) => o.price);
@@ -114,15 +121,15 @@ export const brefs = {
   'detailing-carrosserie': {
     quote: 'detailing-carrosserie',
     what: 'detailing',
-    key: { price: 'Quatre forfaits', note: 'du grand nettoyage à la céramique', time: 'prix sur devis' },
+    key: { price: `Dès ${pack('essentiel')}`, note: 'quatre forfaits', time: 'devis gratuit' },
     lead: 'Nettoyage en profondeur, micro-rayures corrigées au polissage, peinture protégée : votre carrosserie retrouve sa profondeur.',
     title: 'Detailing près de Tours, *en bref*',
-    answer: `Le detailing est le soin complet d’une carrosserie : décontamination, polissage contre les micro-rayures et les hologrammes, puis protection. L’atelier SOLAR CAR 37, à Vouvray, à ${min} minutes de Tours, propose quatre forfaits : Essentiel, Éclat, Correction et Signature céramique. Le prix dépend de la taille de la voiture et de l’état du vernis : il est fixé par un devis.`,
+    answer: `Le detailing est le soin complet d’une carrosserie : décontamination, polissage contre les micro-rayures et les hologrammes, puis protection. À l’atelier SOLAR CAR 37 de Vouvray, à ${min} minutes de Tours, le forfait Essentiel commence à ${pack('essentiel')}, Éclat à ${pack('eclat')}, Correction à ${pack('correction')} et Signature céramique à ${pack('signature')}. Le montant exact dépend de la taille de la voiture et de l’état du vernis. ${freeQuote}`,
     facts: [
+      ['Prix', `Essentiel dès ${pack('essentiel')}, Éclat dès ${pack('eclat')}, Correction dès ${pack('correction')}, Signature céramique dès ${pack('signature')}.`],
       ['Lustrage', 'C’est le forfait Éclat : un polissage en une étape, qui ravive les reflets.'],
       ['Rayures', 'Les micro-rayures de lavage partent en grande partie avec le forfait Correction. Une rayure qui accroche l’ongle, rarement.'],
       ['Céramique', 'Dans le forfait Signature : une peinture corrigée, puis scellée. [Le traitement céramique](/traitement-ceramique/).'],
-      ['Prix', 'Sur devis, selon la taille de la voiture et l’état du vernis.'],
       ['Durée', 'Selon le forfait : elle est indiquée sur le devis.'],
     ],
     toc: [
@@ -136,23 +143,23 @@ export const brefs = {
     ],
     proof: 'comparatif-forfaits',
     asks: [
-      { after: 'comparatif-forfaits', title: 'Quel forfait pour votre voiture ?', text: 'Décrivez l’état de la peinture, ajoutez quelques photos : nous revenons vers vous avec un devis.', main: 'quote' },
+      { after: 'comparatif-forfaits', title: 'Quel forfait pour votre voiture ?', text: `Décrivez l’état de la peinture, ajoutez quelques photos. ${freeQuote}`, main: 'quote' },
     ],
   },
 
   'covering-dechromage': {
     quote: 'covering-dechromage',
     what: 'covering',
-    key: { price: 'Complet ou partiel', note: 'réversible', time: 'prix sur devis' },
+    key: { price: `Dès ${wrap}`, note: 'le covering complet', time: 'devis gratuit' },
     lead: 'Une nouvelle couleur sans peinture : toute la carrosserie, un toit noir ou quelques accents, choisis sur nuancier à l’atelier.',
     title: 'Covering près de Tours, *en bref*',
-    answer: `Le covering change la couleur ou la finition d’une voiture avec un film adhésif, sans la repeindre. L’atelier SOLAR CAR 37, à Vouvray, à ${min} minutes de Tours, pose des films 3M™, Avery Dennison, TeckWrap, Oracal, APA et Ravoony, en covering complet ou partiel. Un professionnel peut retirer le film quand vous voulez changer. Le prix dépend des éléments à couvrir et du film : il est fixé par un devis.`,
+    answer: `Le covering change la couleur ou la finition d’une voiture avec un film adhésif, sans la repeindre. L’atelier SOLAR CAR 37, à Vouvray, à ${min} minutes de Tours, pose des films 3M™, Avery Dennison, TeckWrap, Oracal, APA et Ravoony, en covering complet ou partiel. Un covering complet commence à ${wrap} ; un covering partiel se chiffre selon les éléments. Un professionnel peut retirer le film quand vous voulez changer. ${freeQuote}`,
     facts: [
+      ['Prix', `Complet dès ${wrap}. Partiel sur devis, selon les éléments et le film : [ce qui fait le prix](/guides/covering-voiture-prix/).`],
       ['Complet', 'Toute la carrosserie : brillant, satiné, mat, métallisé ou à reflets changeants.'],
       ['Partiel', 'Un [toit noir](/guides/toit-noir-covering/), un capot, des rétroviseurs, ou les chromes : c’est le [déchromage](/dechromage/).'],
       ['Couleur', 'Choisie sur nuancier, à l’atelier, sur rendez-vous.'],
       ['Retrait', 'La peinture d’origine reste dessous : un professionnel peut retirer le film.'],
-      ['Prix', 'Sur devis, selon les éléments et le film : [ce qui fait le prix](/guides/covering-voiture-prix/).'],
     ],
     toc: [
       ['Offres', 'offres-title'],
@@ -163,21 +170,21 @@ export const brefs = {
       ['Carte grise', 'couleur-carte-grise'],
       ['Questions', 'faq-title'],
     ],
-    asks: [{ after: 'choisir-teinte', title: 'Une couleur en tête ?', text: 'Décrivez votre idée et votre voiture : nous revenons vers vous avec un devis.', main: 'quote' }],
+    asks: [{ after: 'choisir-teinte', title: 'Une couleur en tête ?', text: `Décrivez votre idée et votre voiture. ${freeQuote}`, main: 'quote' }],
   },
 
   dechromage: {
     quote: 'dechromage',
     what: 'déchromage',
-    key: { price: 'Pièce par pièce', note: 'réversible', time: 'prix sur devis' },
+    key: { price: `Dès ${chrome}`, note: 'selon les pièces', time: 'devis gratuit' },
     lead: 'Calandre, entourages de vitres, baguettes, logos : les chromes passent au noir brillant, satiné, mat ou carbone, sans peinture.',
     title: 'Déchromage près de Tours, *en bref*',
-    answer: `Le déchromage habille de film les pièces chromées d’une voiture : calandre, entourages de vitres, baguettes, logos. Elles passent au noir sans peinture ni pièce neuve, et le chrome d’origine reste intact dessous. L’atelier SOLAR CAR 37 le réalise à Vouvray, à ${min} minutes de Tours. Le prix dépend du nombre de pièces et de leur forme : il est fixé par un devis.`,
+    answer: `Le déchromage habille de film les pièces chromées d’une voiture : calandre, entourages de vitres, baguettes, logos. Elles passent au noir sans peinture ni pièce neuve, et le chrome d’origine reste intact dessous. L’atelier SOLAR CAR 37 le réalise à Vouvray, à ${min} minutes de Tours, à partir de ${chrome}. Le montant exact dépend du nombre de pièces et de leur forme. ${freeQuote}`,
     facts: [
+      ['Prix', `Dès ${chrome}, selon les pièces et leur forme.`],
       ['Pièces', 'Calandre, entourages de vitres, baguettes, logos : ensemble ou séparément.'],
       ['Finitions', 'Noir brillant, satiné, mat, ou carbone.'],
       ['Retrait', 'Le chrome d’origine reste sous le film : un professionnel peut le retirer.'],
-      ['Prix', 'Sur devis, selon les pièces.'],
     ],
     toc: [
       ['Le principe', 'principe-dechromage'],
@@ -188,7 +195,7 @@ export const brefs = {
       ['Questions', 'faq-title'],
     ],
     proof: 'finitions-dechromage',
-    asks: [{ after: 'pose-dechromage', title: 'Quels chromes chez vous ?', text: 'Une photo de face et une de profil suffisent pour préparer votre devis.', main: 'quote' }],
+    asks: [{ after: 'pose-dechromage', title: 'Quels chromes chez vous ?', text: `Une photo de face et une de profil suffisent. ${freeQuote}`, main: 'quote' }],
   },
 
   'ciel-etoile': {
@@ -264,17 +271,17 @@ export const brefs = {
   'traitement-ceramique': {
     quote: 'detailing-carrosserie&forfait=signature',
     what: 'traitement céramique',
-    key: { price: 'Correction, puis céramique', note: 'au même endroit', time: 'prix sur devis' },
+    key: { price: `Dès ${pack('signature')}`, note: 'correction et céramique', time: 'devis gratuit' },
     lead: 'Une couche dure sur le vernis : la peinture garde sa brillance, l’eau glisse et la voiture se lave plus simplement.',
     title: 'Le traitement céramique, *en bref*',
-    answer: `Un traitement céramique est un revêtement posé sur le vernis d’une voiture : en durcissant, il forme une couche dure et hydrophobe, qui garde la brillance et simplifie le lavage. Il n’efface aucune micro-rayure : la peinture est donc corrigée avant. L’atelier SOLAR CAR 37 le pose à Vouvray, à ${km} km de Tours, dans son forfait Signature céramique, sur devis.`,
+    answer: `Un traitement céramique est un revêtement posé sur le vernis d’une voiture : en durcissant, il forme une couche dure et hydrophobe, qui garde la brillance et simplifie le lavage. Il n’efface aucune micro-rayure : la peinture est donc corrigée avant. L’atelier SOLAR CAR 37 le pose à Vouvray, à ${km} km de Tours, dans son forfait Signature céramique, à partir de ${pack('signature')}. ${freeQuote}`,
     facts: [
+      ['Prix', `À partir de ${pack('signature')}, avec la correction de la peinture. Le montant exact est fixé après l’avoir examinée.`],
       ['Avant', 'La peinture est examinée, puis corrigée par polissage si besoin.'],
       ['Le résultat', 'Brillance gardée, eau qui glisse, lavage plus simple.'],
       ['Ses limites', 'Elle n’efface pas les rayures et ne remplace pas le lavage.'],
       ['En option', 'Les jantes, les vitres et les phares.'],
       ['Durée', 'Selon l’état du vernis, séchage compris : elle est sur le devis.'],
-      ['Prix', 'Sur devis, après examen de la peinture.'],
     ],
     toc: [
       ['Le principe', 'ceramique-principe'],
@@ -284,7 +291,7 @@ export const brefs = {
       ['Entretien', 'ceramique-entretien'],
       ['Questions', 'faq-title'],
     ],
-    asks: [{ after: 'forfait-signature-ceramique', title: 'Voiture neuve ou déjà marquée ?', text: 'Décrivez votre voiture, ajoutez quelques photos de la peinture : nous préparons votre devis.', main: 'quote' }],
+    asks: [{ after: 'forfait-signature-ceramique', title: 'Voiture neuve ou déjà marquée ?', text: `Décrivez votre voiture, ajoutez quelques photos de la peinture. ${freeQuote}`, main: 'quote' }],
   },
 
   'pare-brise-irise': {

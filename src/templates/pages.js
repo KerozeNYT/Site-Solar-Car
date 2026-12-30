@@ -240,6 +240,11 @@ function offerCatalog(ctx) {
     ...(price != null ? { price: String(price), priceCurrency: 'EUR' } : {}),
     itemOffered: { '@type': 'Service', name, url: abs(b, `/${slug}/`) },
   });
+  // a starting price (« à partir de »), or a range: the quote sets the exact amount
+  const offerFrom = (name, min, slug, max) => ({
+    ...offer(name, null, slug),
+    priceSpecification: { '@type': 'PriceSpecification', priceCurrency: 'EUR', minPrice: String(min), ...(max ? { maxPrice: String(max) } : {}) },
+  });
   const catalog = (slug, items) => (svc(slug) && items.length ? { '@type': 'OfferCatalog', name: svc(slug).name, url: abs(b, `/${slug}/`), itemListElement: items } : null);
   const tint = B?.tintFormulas
     ? [
@@ -252,13 +257,16 @@ function offerCatalog(ctx) {
     : [];
   const lights = (B?.lightsBooking?.pairs || []).map((p) => offer(`Feux teintés (vinyle fumé) — ${p.label}`, P.lights.perPair.max * p.count, 'feux-arriere-teintes'));
   const phares = [offer('Rénovation de phares (les deux)', P.headlights.renovation, 'renovation-phares'), ...P.headlights.options.map((o) => offer(`Rénovation de phares + ${o.label.toLowerCase()}`, P.headlights.renovation + o.price, 'renovation-phares'))];
-  const detailing = P.detailing.packages.map((p) => offer(`Detailing — ${p.label}`, null, 'detailing-carrosserie'));
+  const detailing = P.detailing.packages.map((p) => offerFrom(`Detailing — ${p.label}`, p.from, 'detailing-carrosserie'));
+  const sky = P.starlight.range;
   const list = [
     catalog('vitres-teintees', tint),
     catalog('feux-arriere-teintes', lights),
     catalog('renovation-phares', phares),
     catalog('detailing-carrosserie', detailing),
-    ...['covering-dechromage', 'dechromage', 'ciel-etoile'].map((slug) => catalog(slug, [offer(svc(slug)?.name || slug, null, slug)])),
+    catalog('covering-dechromage', [offerFrom(P.covering.full.label, P.covering.full.from, 'covering-dechromage'), offer(P.covering.partial.label, null, 'covering-dechromage')]),
+    catalog('dechromage', [offerFrom(P.covering.dechromage.label, P.covering.dechromage.from, 'dechromage')]),
+    catalog('ciel-etoile', [sky.validated ? offerFrom('Ciel étoilé', sky.min, 'ciel-etoile', sky.max) : offer('Ciel étoilé', null, 'ciel-etoile')]),
   ].filter(Boolean);
   return { '@type': 'OfferCatalog', name: `Prestations ${b.name}`, itemListElement: list };
 }
@@ -1317,8 +1325,16 @@ function chapterSections(ctx, s, plan) {
 }
 
 function offersFor(ctx, slug) {
-  const { tint, vehicleTypes, lights, headlights, starlight } = ctx.pricing;
+  const { tint, vehicleTypes, lights, headlights, starlight, detailing, covering } = ctx.pricing;
   const ttc = { '@type': 'PriceSpecification', priceCurrency: 'EUR' };
+  // starting prices (30 December 2026): « à partir de », the quote sets the exact amount
+  if (slug === 'detailing-carrosserie')
+    return {
+      offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: String(Math.min(...detailing.packages.map((p) => p.from))), offerCount: String(detailing.packages.length), description: 'Prix de départ, du forfait Essentiel au forfait Signature céramique ; le montant exact est fixé par un devis gratuit' },
+      hasOfferCatalog: { '@type': 'OfferCatalog', name: 'Forfaits de detailing', itemListElement: detailing.packages.map((p) => ({ '@type': 'Offer', name: p.label, description: p.text, priceCurrency: 'EUR', priceSpecification: { ...ttc, minPrice: String(p.from) } })) },
+    };
+  if (slug === 'dechromage')
+    return { offers: { '@type': 'Offer', name: covering.dechromage.label, priceCurrency: 'EUR', priceSpecification: { ...ttc, minPrice: String(covering.dechromage.from) }, description: 'Prix de départ ; le montant exact dépend des pièces et est fixé par un devis gratuit' } };
   if (slug === 'feux-arriere-teintes')
     return {
       offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: String(lights.perPair.min), highPrice: String(lights.perPair.max), offerCount: '2', description: 'Covering fumé : prix indicatif par paire de feux, selon le véhicule' },
@@ -1386,7 +1402,9 @@ function heroProof(ctx, s) {
   const online = ctx?.booking?.bookingRules.api && ['vitres-teintees', 'feux-arriere-teintes'].includes(s.slug);
   const items = [
     s.slug === 'vitres-teintees' && 'Film nano-céramique garanti à vie',
-    quoted(ctx, s.slug) ? 'Devis détaillé' : 'Prix affichés',
+    // « devis gratuit » is already beside the price on the pages that start with a quote
+    quoted(ctx, s.slug) ? !/devis gratuit/i.test(brefOf(s.slug)?.key.time || '') && 'Devis gratuit' : 'Prix affichés',
+    quoted(ctx, s.slug) && 'Réponse sous 48 h ouvrées',
     online && 'Réservation en ligne',
     tours && `À ${kmFr(tours.roadKm)} km de Tours`,
   ].filter(Boolean);
@@ -1628,7 +1646,7 @@ function coveringServicePage(ctx, s) {
         <h3>${esc(o.title)}</h3>
         <p>${esc(o.text)}</p>
         ${foldText(`<ul class="checklist">${o.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`, o.title, 'Voir le détail')}
-        <p class="cov-offer__price"><span>Tarif</span> <strong>${esc(CP.offers.price)}</strong></p>
+        <p class="cov-offer__price"><span>Tarif</span> <strong>${esc(o.price || CP.offers.price)}</strong></p>
         ${o.more ? `<a class="btn btn--primary btn--sm" href="${esc(o.more.href)}">${esc(o.more.label)}</a> ` : ''}<a class="btn btn--ghost btn--sm" href="/contact/?prestation=${o.id === 'dechromage' ? 'dechromage' : s.slug}">Demander un devis</a>
       </li>`
     )
@@ -1659,7 +1677,10 @@ function coveringServicePage(ctx, s) {
     hasOfferCatalog: {
       '@type': 'OfferCatalog',
       name: 'Covering et déchromage',
-      itemListElement: CP.offers.items.map((o) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: o.title, description: o.text } })),
+      itemListElement: CP.offers.items.map((o) => {
+        const min = { complet: ctx.pricing.covering.full.from, dechromage: ctx.pricing.covering.dechromage.from }[o.id];
+        return { '@type': 'Offer', ...(min ? { priceCurrency: 'EUR', priceSpecification: { '@type': 'PriceSpecification', priceCurrency: 'EUR', minPrice: String(min) } } : {}), itemOffered: { '@type': 'Service', name: o.title, description: o.text } };
+      }),
     },
   };
   const body = `
@@ -1715,7 +1736,7 @@ function coveringServicePage(ctx, s) {
 
   <section class="cta-band">
     <div class="container cta-band__inner">
-      <div><h2>Un projet de covering ou de déchromage ?</h2><p>Décrivez votre véhicule et votre idée : nous étudions le projet et revenons vers vous avec un devis.</p></div>
+      <div><h2>Un projet de covering ou de déchromage ?</h2><p>Décrivez votre véhicule et votre idée : le devis est gratuit, avec une réponse sous 48\u00a0h ouvrées.</p></div>
       <a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a>
     </div>
   </section>
@@ -1879,7 +1900,7 @@ export function contactPage(ctx) {
         <p data-done-mail hidden>Un e-mail de confirmation vient de partir vers <b data-done-address></b>. S’il n’arrive pas, regardez dans les indésirables.</p>
         <ol class="quote-done__steps">
           <li><b>Nous étudions votre demande</b><span>Vos photos et vos précisions servent à calculer le prix juste.</span></li>
-          <li><b>Vous recevez votre devis détaillé</b><span>Par e-mail ou par téléphone : gardez votre téléphone à portée.</span></li>
+          <li><b>Vous recevez votre devis détaillé</b><span>Sous 48\u00a0h ouvrées, par e-mail ou par téléphone.</span></li>
           <li><b>Vous choisissez votre date</b><span>Rien n’est réservé tant que vous n’avez pas dit oui.</span></li>
         </ol>
         <div class="ctas">${b.whatsapp ? `<a class="btn btn--ghost" href="${esc(whatsappHref(b, 'Bonjour, je viens d’envoyer une demande de devis sur le site. Voici des photos : '))}" rel="noopener" target="_blank">Envoyer d’autres photos</a>` : ''}<a class="btn btn--ghost" href="/realisations/">Voir nos réalisations</a></div>
@@ -2484,6 +2505,8 @@ export function landingPage(ctx, l) {
     areaServed: [{ '@type': 'City', name: 'Tours' }, ...towns.filter((t) => t !== 'Tours').map((t) => ({ '@type': 'City', name: t })), { '@type': 'AdministrativeArea', name: `${b.department} (${b.departmentCode})` }],
     url: abs(b, `/${l.slug}/`),
     ...(heroP ? { image: abs(b, `${RP}${heroP.id}-1280.webp`) } : {}),
+    // `price`: the price of the job; `from`: its starting price (the quote sets the exact amount)
+    ...(l.price ? { offers: { '@type': 'Offer', price: String(l.price), priceCurrency: 'EUR' } } : l.from ? { offers: { '@type': 'Offer', priceCurrency: 'EUR', priceSpecification: { '@type': 'PriceSpecification', priceCurrency: 'EUR', minPrice: String(l.from) } } } : {}),
   };
   // a page for Tours says so in its name; the page of a job keeps its plain name
   const label = l.local === false ? l.name : `${l.name} près de Tours`;
@@ -2569,10 +2592,10 @@ export function jobPage(ctx, r) {
   const beside = all.length > 2 ? [all[(at - 1 + all.length) % all.length], all[(at + 1) % all.length]] : [];
   const facts = [
     ['Prestation', `<a href="/${esc(s.slug)}/">${esc(s.name)}</a>`],
-    ['Prix', price === 'sur devis' ? 'Sur devis, selon le véhicule' : `${esc(price.charAt(0).toUpperCase() + price.slice(1))}, selon le véhicule (<a href="/tarifs/">tous nos tarifs</a>)`],
+    ['Prix', price === 'sur devis' ? 'Sur devis, selon le véhicule' : `${esc(price.charAt(0).toUpperCase() + price.slice(1))}, ${s.slug === 'covering-dechromage' ? 'partiel sur devis' : 'selon le véhicule'} (<a href="/tarifs/">tous nos tarifs</a>)`],
     ['Immobilisation', esc(time)],
     s.slug === 'vitres-teintees' && ['Film', 'Nano-céramique, garanti à vie'],
-    ['Rendez-vous', bookWord ? `<a href="/reservation/?prestation=${bookWord}">En ligne</a>, ou par téléphone` : `<a href="/contact/?prestation=${esc(s.slug)}">Sur devis</a>, après avoir vu la voiture`],
+    ['Rendez-vous', bookWord ? `<a href="/reservation/?prestation=${bookWord}">En ligne</a>, ou par téléphone` : `<a href="/contact/?prestation=${esc(s.slug)}">Devis gratuit</a>, réponse sous 48\u00a0h ouvrées`],
     ['Où', `À l’atelier de ${esc(b.address?.city || '')}${tours ? `, à ${kmFr(tours.roadKm)} km de Tours` : ''}`],
   ].filter(Boolean);
   const title = fitTitle([
@@ -2694,6 +2717,10 @@ function priceHint(ctx, slug) {
   if (slug === 'feux-arriere-teintes') return P.lights.perPair.min === P.lights.perPair.max ? `${f(P.lights.perPair.max)} la paire` : `${P.lights.perPair.min} à ${f(P.lights.perPair.max)} la paire`;
   if (slug === 'renovation-phares') return `${f(P.headlights.renovation)} les deux phares`;
   if (slug === 'ciel-etoile' && P.starlight.range.validated) return `de ${P.starlight.range.min} à ${f(P.starlight.range.max)}`;
+  // starting prices: the exact amount is set by a quote
+  if (slug === 'detailing-carrosserie') return `dès ${f(Math.min(...P.detailing.packages.map((p) => p.from)))}`;
+  if (slug === 'covering-dechromage') return `complet dès ${f(P.covering.full.from)}`;
+  if (slug === 'dechromage') return `dès ${f(P.covering.dechromage.from)}`;
   return 'sur devis';
 }
 /** the price on the direct links of the home page's first screen (phones: the row slides sideways);
@@ -2705,8 +2732,9 @@ const quickPrice = (ctx, slug) => {
 };
 /** the same line, with its capital, on the cards of the home page */
 const cardPrice = (ctx, slug) => priceHint(ctx, slug).replace(/^./, (c) => c.toUpperCase());
-/** a range is published, but the exact price is still set by a quote (the starlight headliner) */
-const quoted = (ctx, slug) => priceHint(ctx, slug) === 'sur devis' || (slug === 'ciel-etoile' && !!ctx.pricing.starlight.quote);
+/** a range or a starting price is published, but the exact price is set by a quote */
+const ON_QUOTE = { 'ciel-etoile': 'starlight', 'detailing-carrosserie': 'detailing', 'covering-dechromage': 'covering', dechromage: 'covering' };
+const quoted = (ctx, slug) => priceHint(ctx, slug) === 'sur devis' || !!ctx.pricing[ON_QUOTE[slug]]?.quote;
 
 /** minutes → « 12 min », « 1 h 22 » */
 const timeFr = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
@@ -3018,6 +3046,11 @@ export function zonePage(ctx, z) {
     headlights: priceText.headlights,
     headlightsCeramic: priceText.headlightsCeramic,
     starlight: priceText.starlight || 'sur devis',
+    detailing: priceText.detailingFrom('essentiel'),
+    eclat: priceText.detailingFrom('eclat'),
+    signature: priceText.detailingFrom('signature'),
+    covering: priceText.coveringFrom,
+    dechromage: priceText.dechromageFrom,
     irise: priceText.windshield('irise'),
     athermique: priceText.windshield('athermique'),
   };

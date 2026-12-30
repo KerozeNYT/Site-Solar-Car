@@ -80,7 +80,7 @@ export const sections = [
     h2: 'Rénover ses phares avant de vendre sa voiture',
     p: [
       'Des phares jaunes vieillissent toute la face avant et pèsent sur l’impression d’un acheteur. Pour une fraction du prix d’un bloc optique neuf, une rénovation redonne à la voiture un regard net, à l’image du phare de Volvo XC90 photographié avant et après en tête de ce guide.',
-      'Elle se combine volontiers avec un [detailing de la carrosserie](/detailing-carrosserie/) : décontamination, polissage et protection rendent à la peinture ses reflets. Le detailing est chiffré sur devis, après examen de la peinture. Avant de mettre la voiture en vente, montrez-la-nous : nous vous disons ce qui vaut la peine d’être fait.',
+      `Elle se combine volontiers avec un [detailing de la carrosserie](/detailing-carrosserie/), à partir de ${P.detailingFrom()} : décontamination, polissage et protection rendent à la peinture ses reflets. Avant de mettre la voiture en vente, montrez-la-nous : nous vous disons ce qui vaut la peine d’être fait.`,
     ],
   },
   {

@@ -844,12 +844,12 @@ export async function sendQuoteMails(env, q) {
       subject: clientSubject(q),
       html: shell(
         'Nous avons bien reçu votre demande',
-        `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#111">Bonjour${esc(hello)},<br>merci pour votre demande de devis. Nous l’étudions et revenons vers vous rapidement avec un devis détaillé, par e-mail ou par téléphone.</p>
+        `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#111">Bonjour${esc(hello)},<br>merci pour votre demande de devis. Nous l’étudions et vous répondons sous 48\u00a0h ouvrées avec un devis détaillé, par e-mail ou par téléphone.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">${rows([...asked.map(([k, v]) => [k, v ? para(v) : '']), ['Pièces jointes', esc(received)]])}</table>
 <p style="margin:18px 0 0;font-size:14px;line-height:1.5;color:#111">Une précision, une photo à ajouter ? Répondez simplement à cet e-mail. Pour une question urgente : <a href="tel:${esc(B.phone.replace(/[^\d+]/g, ''))}" style="color:#9a7a2c">${esc(B.phone)}</a>.</p>
 <p style="margin:18px 0 0;font-size:15px;line-height:1.5;color:#111">À très bientôt,<br><strong>${esc(B.name)}</strong></p>`
       ),
-      text: `Bonjour${hello},\n\nmerci pour votre demande de devis. Nous l’étudions et revenons vers vous rapidement avec un devis détaillé, par e-mail ou par téléphone.\n\n${plain([...asked, ['Pièces jointes', received]])}\n\nUne précision, une photo à ajouter ? Répondez simplement à cet e-mail. Pour une question urgente : ${B.phone}.\n\nÀ très bientôt,\n${B.name}\n`,
+      text: `Bonjour${hello},\n\nmerci pour votre demande de devis. Nous l’étudions et vous répondons sous 48\u00a0h ouvrées avec un devis détaillé, par e-mail ou par téléphone.\n\n${plain([...asked, ['Pièces jointes', received]])}\n\nUne précision, une photo à ajouter ? Répondez simplement à cet e-mail. Pour une question urgente : ${B.phone}.\n\nÀ très bientôt,\n${B.name}\n`,
     });
     sent.client = true;
   } catch (err) {

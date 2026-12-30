@@ -6,7 +6,7 @@
  * rely on them. Run `npm run check` to list what is still missing.
  */
 
-import { priceText as P } from './pricing.js';
+import { priceText as P, quoteTerms } from './pricing.js';
 import { glazing as G } from './regulation.js';
 import { bookingRules } from './booking.js';
 // long-form sections and extra FAQ of the service pages (one file per page)
@@ -271,7 +271,7 @@ export const home = {
       final: {
         kicker: 'SOLAR CAR 37',
         title: 'Prenez rendez-vous *à l’atelier*',
-        text: 'Vitres ou feux teintés : choisissez votre créneau en ligne. Pour les autres prestations, décrivez votre véhicule : nous revenons vers vous avec un devis détaillé.',
+        text: 'Vitres ou feux teintés : choisissez votre créneau en ligne. Pour les autres prestations, décrivez votre véhicule : le devis est gratuit, avec une réponse sous 48\u00a0h ouvrées.',
         ctas: [
           { label: 'Prendre RDV', href: '/reservation/', primary: true },
           { label: 'Demander un devis', href: '/contact/' },
@@ -283,13 +283,13 @@ export const home = {
   },
   intro: {
     title: 'Un atelier, six savoir-faire',
-    text: 'SOLAR CAR 37 fait tout sous un même toit : films solaires, feux teintés, detailing, covering et déchromage, ciels étoilés et phares. Chaque voiture est traitée au cas par cas. Vous avez un devis clair avant tout travail.',
+    text: 'SOLAR CAR 37 fait tout sous un même toit : films solaires, feux teintés, detailing, covering et déchromage, ciels étoilés et phares. Chaque voiture est traitée au cas par cas. Vous avez un devis gratuit avant tout travail.',
   },
   process: {
     title: 'Comment se déroule *une prestation*',
     steps: [
       { title: 'Votre demande', text: 'Par le site, par téléphone ou par message : dites-nous quelle voiture, et ce que vous voulez faire.' },
-      { title: 'Devis détaillé', text: 'Nous vous aidons à choisir la teinte et la finition. Nous vous rappelons la loi, puis nous donnons un prix précis.' },
+      { title: 'Devis gratuit', text: `Vous l’avez ${quoteTerms.reply}, avec un prix précis. Nous vous aidons à choisir la teinte et la finition, et nous vous rappelons la loi.` },
       { title: 'Intervention à l’atelier', text: 'Votre voiture est prise en charge dans un local propre et bien éclairé, fait pour ces travaux.' },
       { title: 'Restitution', text: 'Nous vérifions tout avec vous. Puis nous vous donnons nos conseils pour que le résultat dure.' },
     ],
@@ -306,6 +306,10 @@ export const home = {
     note: 'Toutes les teintes sont possibles à l’arrière. Pour l’avant, même avec votre accord, la règle des 70 % s’applique. Nous vous aidons à choisir une teinte faite pour la route.',
   },
   faq: [
+    {
+      q: 'Le devis est-il gratuit ?',
+      a: `Oui. Décrivez votre voiture dans le formulaire, par téléphone ou sur WhatsApp au 06 12 04 57 00, et ajoutez quelques photos : nous répondons ${quoteTerms.reply}. Les prix de toutes les prestations sont sur la page Tarifs.`,
+    },
     {
       q: 'Peut-on teinter les vitres avant de sa voiture ?',
       a: `Depuis 2017, le pare-brise et les vitres avant doivent laisser passer au moins ${G.frontMin} % de la lumière, film compris. Or un film vendu à 70 % fait en général passer l’ensemble sous ce seuil. À l’arrière, vitres et lunette se teintent librement. Même avec votre accord, la règle reste la règle : nous vous aidons à choisir une teinte faite pour la route.`,
@@ -334,7 +338,7 @@ export const home = {
   servicesTitle: 'Six savoir-faire, *un seul atelier*',
   ctaBand: {
     title: 'Un projet pour *votre véhicule* ?',
-    text: 'Dites-nous ce que vous souhaitez : nous vous répondons avec un devis détaillé.',
+    text: `Dites-nous ce que vous souhaitez : le devis est gratuit, avec une réponse ${quoteTerms.reply}.`,
     cta: { label: 'Demander un devis', href: '/contact/' },
   },
 };
@@ -479,8 +483,7 @@ export const services = [
     seo: {
       // « detailing Tours »: this page alone since 14 December 2026 (/detailing-tours/ merged into it)
       title: 'Detailing Tours : polissage et céramique à Vouvray | SOLAR CAR 37',
-      description:
-        'Detailing à Vouvray, près de Tours : décontamination, lustrage et polissage anti micro-rayures et hologrammes, protection céramique. Forfaits sur devis.',
+      description: `Detailing à Vouvray, près de Tours, dès ${P.detailingFrom()} : décontamination, lustrage, polissage anti micro-rayures et hologrammes, protection céramique.`,
     },
     // the words people type (« polissage voiture », « lustrage », « céramique »), 30 December 2026
     h1: 'Detailing voiture\u00a0: *polissage, lustrage et céramique*',
@@ -528,8 +531,7 @@ export const services = [
       // « covering Tours »: this page alone since 14 December 2026 (/covering-tours/ merged into it)
       // (65 characters at most: Google cuts longer titles)
       title: 'Covering voiture Tours, toit noir, à Vouvray | SOLAR CAR 37',
-      description:
-        'Covering voiture près de Tours : couleur complète ou partielle, brillant, satiné, mat ou carbone. Films 3M™, Avery Dennison, TeckWrap, Oracal à l’atelier.',
+      description: `Covering voiture près de Tours : complet dès ${P.coveringFrom}, ou partiel. Brillant, satiné, mat ou carbone. Films 3M™, Avery Dennison, TeckWrap, Oracal.`,
     },
     h1: 'Covering automobile *près de Tours*',
     intro:
@@ -550,8 +552,12 @@ export const services = [
     law: null,
     faq: [
       {
+        q: 'Combien coûte un covering complet ?',
+        a: `À partir de ${P.coveringFrom} à l’atelier SOLAR CAR 37 de Vouvray, près de Tours. Le montant exact dépend du véhicule, des démontages et du film choisi. Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`,
+      },
+      {
         q: 'Quelle différence entre un covering complet et partiel ?',
-        a: 'Le covering complet, ou total covering, habille toutes les surfaces peintes visibles de la carrosserie. Le partiel ne concerne que quelques éléments (toit, capot, coques de rétroviseurs, becquet…), souvent pour créer un contraste. Les deux se chiffrent sur devis, après étude du véhicule.',
+        a: 'Le covering complet, ou total covering, habille toutes les surfaces peintes visibles de la carrosserie. Le partiel ne concerne que quelques éléments (toit, capot, coques de rétroviseurs, becquet…), souvent pour créer un contraste. Il se chiffre élément par élément, sur devis.',
       },
       {
         q: 'Comment choisir entre brillant, satiné et mat ?',
@@ -575,7 +581,7 @@ export const services = [
       },
       {
         q: 'Comment obtenir un devis ?',
-        a: 'Décrivez votre projet dans le formulaire de devis (véhicule, zones, référence du nuancier si vous l’avez choisie) ou appelez l’atelier. Le prix dépend du véhicule, des surfaces, des démontages et du film : la faisabilité et le tarif sont confirmés après étude du véhicule.',
+        a: 'Décrivez votre projet dans le formulaire de devis (véhicule, zones, référence du nuancier si vous l’avez choisie) ou appelez l’atelier. Le devis est gratuit, et nous répondons sous 48\u00a0h ouvrées. La faisabilité et le tarif sont confirmés après étude du véhicule.',
       },
     ],
   },
@@ -761,12 +767,12 @@ export const contactPage = {
       'Devis vitres teintées, feux, detailing, covering, ciel étoilé, phares : 06 12 04 57 00 ou contact@solarcar37.fr. Atelier : 395 rue des Entrepreneurs, Vouvray.',
   },
   h1: 'Demander un devis',
-  intro: 'Décrivez votre véhicule et la prestation souhaitée. Nous revenons vers vous avec un devis détaillé.',
+  intro: `Décrivez votre véhicule et la prestation souhaitée. Le devis est gratuit, et nous répondons ${quoteTerms.reply}.`,
   // shown after a request sent with attachments (the form service brings the visitor back here)
   thanks: {
     title: 'Demande envoyée | SOLAR CAR 37',
     h1: 'Merci, votre demande est envoyée',
-    text: 'Nous l’étudions et revenons vers vous rapidement avec un devis détaillé, par e-mail ou par téléphone.',
+    text: `Nous l’étudions et vous répondons ${quoteTerms.reply} avec un devis détaillé, par e-mail ou par téléphone.`,
     next: ['Gardez votre téléphone à portée : nous pouvons vous appeler pour préciser un détail.', 'Le créneau de rendez-vous éventuel est confirmé par l’atelier : ce n’est pas une réservation automatique.'],
   },
 };

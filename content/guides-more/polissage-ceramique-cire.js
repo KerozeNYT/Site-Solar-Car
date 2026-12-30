@@ -111,7 +111,7 @@ export const faq = [
   },
   {
     q: 'Combien coûte un polissage ou un traitement céramique ?',
-    a: 'Nos forfaits de detailing sont établis sur devis : le prix dépend de l’état de la peinture et du gabarit du véhicule. Il est confirmé après examen de la carrosserie à l’atelier, tout comme la durée d’immobilisation.',
+    a: `À l’atelier SOLAR CAR 37 de Vouvray, un polissage en une étape (forfait Éclat) commence à ${P.detailingFrom('eclat')}, une correction en plusieurs étapes à ${P.detailingFrom('correction')} et le forfait Signature céramique à ${P.detailingFrom('signature')}. Le montant exact dépend de l’état de la peinture et du gabarit du véhicule : il est confirmé après examen de la carrosserie, par un devis gratuit.`,
   },
   {
     q: 'Peut-on polir ou cirer un covering mat ou satiné ?',

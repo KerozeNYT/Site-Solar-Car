@@ -208,7 +208,7 @@ export const atelierExtras = [
   { id: 'phares-ceramique', label: 'Rénovation de phares + céramique', price: headlights.renovation + headlights.options[0].price, minutes: 105 },
   { id: 'feux-ppf', label: 'Feux teintés — PPF teinté (la paire)', price: lights.materials.find((m) => m.id === 'ppf')?.perPair.max ?? null, minutes: 60, kind: 'lights' },
   { id: 'ciel', label: 'Ciel étoilé', price: null, minutes: 480 },
-  ...detailing.packages.map((p) => ({ id: `detailing-${p.id}`, label: `Detailing — ${p.label}`, price: null, minutes: { essentiel: 180, eclat: 360, signature: 480 }[p.id] || 240 })),
+  ...detailing.packages.map((p) => ({ id: `detailing-${p.id}`, label: `Detailing — ${p.label}`, price: null, minutes: { essentiel: 180, eclat: 360, correction: 480, signature: 480 }[p.id] || 240 })),
   { id: 'covering', label: 'Covering', price: null, minutes: 480 },
   { id: 'dechromage', label: 'Déchromage', price: null, minutes: 240 },
   { id: 'autre', label: '', price: null, minutes: 60 },

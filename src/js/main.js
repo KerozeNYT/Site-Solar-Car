@@ -621,17 +621,36 @@ const api = document.body.dataset.api;
 
 /** a copy of a quote request sent, into the workshop's client file (prestations and wish as the
  *  e-mail reads them) */
+/** a photo the canvas can draw. Safari may refuse a HEIC here and still show it in an <img> */
+async function drawable(file) {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    const img = new Image();
+    img.src = URL.createObjectURL(file);
+    try {
+      await img.decode();
+      return img;
+    } finally {
+      URL.revokeObjectURL(img.src);
+    }
+  }
+}
+
 /**
  * An attachment ready to send to the site's server: a photo made lighter (2000 px on its longest
  * side, JPEG; its position and camera details dropped with it), a PDF as it is. A photo the
- * browser cannot draw (HEIC on some browsers) goes as it is. { name, type, data (base64), size }
+ * browser cannot draw (HEIC on Android) goes as it is. { name, type, data (base64), size }
  */
 async function prepareFile(file) {
   let blob = file;
   let { name, type } = file;
-  if (/^image\/(jpeg|png|webp|heic|heif|avif|bmp)$/i.test(type) && typeof createImageBitmap === 'function') {
+  // since iOS 26.4 an iPhone hands over its HEIC files untouched: many computers cannot open them,
+  // so any format but JPEG, PNG and WebP is sent as a JPEG, even when the JPEG weighs more
+  const open = /^image\/(jpeg|png|webp)$/i.test(type);
+  if (open || /^image\/(heic|heif|avif|bmp)$/i.test(type) || (!type && /\.(hei[cf]|avif)$/i.test(name))) {
     try {
-      const bmp = await createImageBitmap(file);
+      const bmp = await drawable(file);
       const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(bmp.width * scale));
@@ -642,7 +661,7 @@ async function prepareFile(file) {
       g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
       bmp.close?.();
       const out = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-      if (out && out.size < file.size) {
+      if (out && (!open || out.size < file.size)) {
         blob = out;
         type = 'image/jpeg';
         name = `${name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`;
@@ -1340,7 +1359,7 @@ if (form) {
         done.scrollIntoView({ block: 'start', behavior: 'auto' });
         done.focus({ preventScroll: true });
       } else {
-        status.textContent = 'Merci ! Votre demande a bien été envoyée, nous revenons vers vous rapidement.';
+        status.textContent = 'Merci ! Votre demande a bien été envoyée. Vous avez une réponse sous 48\u00a0h ouvrées.';
         status.classList.add('is-ok');
         status.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
       }

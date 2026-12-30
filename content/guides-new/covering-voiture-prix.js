@@ -1,19 +1,21 @@
 /**
- * Guide « Covering voiture : ce qui fait le prix ». No figure anywhere: the covering reads
- * « Sur devis » on the site (content/covering.js, priceNote). Facts from content/covering.js,
+ * Guide « Prix d’un covering de voiture ». The only figures are the workshop's starting prices
+ * (content/pricing.js, 30 December 2026): the full wrap and the chrome delete; a partial wrap has
+ * no public price. Facts from content/covering.js,
  * content/sections/covering-dechromage.js, content/sections/dechromage.js,
  * content/realisations.js and content/site.js only.
  */
+import { priceText as P, quoteTerms } from '../pricing.js';
+
 export const guide = {
   slug: 'covering-voiture-prix',
-  title: 'Covering voiture : ce qui fait le prix',
+  title: `Prix d’un covering de voiture : dès ${P.coveringFrom}, et ce qui le fait varier`,
   seo: {
-    title: 'Covering voiture : ce qui fait le prix | SOLAR CAR 37',
-    description:
-      'Surfaces, démontages, état de la peinture, film choisi : ce qui fait le prix d’un covering, total ou partiel, et comment obtenir un devis précis.',
+    title: `Covering voiture : quel prix ? Dès ${P.coveringFrom} | SOLAR CAR 37`,
+    description: `Un covering complet commence à ${P.coveringFrom} à l’atelier, près de Tours. Surfaces, démontages, peinture, film : ce qui fait varier le prix, et le devis.`,
   },
   kicker: 'Covering',
-  updated: '2026-12-01',
+  updated: '2026-12-30',
   published: '2026-12-01',
   service: 'covering-dechromage',
   still: 'covering',
@@ -23,12 +25,13 @@ export const guide = {
     alt: 'McLaren 720S pendant la pose à l’atelier : pare-chocs avant déposé, film noir posé sur la carrosserie orange d’origine',
   },
   intro:
-    'Pourquoi un covering n’a-t-il pas de prix affiché ? Parce que deux voitures de même taille peuvent demander un travail très différent. Voici ce qui pèse vraiment dans un devis de covering, et ce que vous pouvez préparer pour l’obtenir juste du premier coup.',
+    `À l’atelier SOLAR CAR 37, un covering complet commence à ${P.coveringFrom}. Le montant change ensuite d’une voiture à l’autre : deux modèles de même taille peuvent demander un travail très différent. Voici ce qui pèse dans un devis de covering, et ce que vous pouvez préparer pour l’avoir juste du premier coup.`,
   sections: [
     {
-      h2: 'Pourquoi le covering est « sur devis »',
+      h2: 'Combien coûte un covering de voiture ?',
       p: [
-        'Un covering ne se vend pas au mètre de film. Son prix dépend du véhicule, des surfaces habillées, des démontages et du film choisi : il est donc établi après étude du véhicule, et non sur une grille affichée en ligne.',
+        `Un *covering complet* commence à *${P.coveringFrom}* à l’atelier SOLAR CAR 37 de Vouvray, près de Tours. Un covering partiel se chiffre élément par élément. Un [déchromage](/dechromage/) seul commence à ${P.dechromageFrom}. Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`,
+        'Un covering ne se vend pas au mètre de film. Son prix dépend du véhicule, des surfaces habillées, des démontages et du film choisi : le montant exact est donc fixé après étude du véhicule.',
         'Une carrosserie aux grands panneaux lisses se pose plus simplement qu’une carrosserie très découpée, avec prises d’air, becquet intégré et arêtes vives. Sur ces formes complexes, quelques raccords peuvent être nécessaires, et leur emplacement se décide avant la pose. Le devis traduit ce temps de travail, zone par zone.',
       ],
     },
@@ -114,8 +117,8 @@ export const guide = {
   ],
   faq: [
     {
-      q: 'Pourquoi n’y a-t-il pas de prix affiché pour le covering ?',
-      a: 'Parce que le prix dépend du véhicule, des surfaces habillées, des démontages et du film choisi. Deux voitures de même taille peuvent demander un travail très différent : le tarif est donc établi après étude du véhicule, sur devis.',
+      q: 'Quel est le prix d’un covering complet ?',
+      a: `À partir de ${P.coveringFrom} à l’atelier SOLAR CAR 37 de Vouvray, près de Tours. Le montant exact dépend du véhicule, des démontages et du film choisi : deux voitures de même taille peuvent demander un travail très différent. Un devis gratuit le fixe après étude du véhicule.`,
     },
     {
       q: 'Le film choisi change-t-il le prix ?',

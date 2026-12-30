@@ -5,13 +5,14 @@
  *
  * Nothing is typed by hand: the prices come from content/pricing.js, the times, the deposit and
  * the totals of the examples from content/booking.js (`quote()`, the calculator of the online
- * booking). What is not validated is not shown (the detailing range, the tinted PPF): the page then
- * says « sur devis ».
+ * booking). What is not validated is not shown (the tinted PPF, a partial wrap): the page then says
+ * « sur devis ». The detailing, the full wrap and the chrome delete have a starting price (30
+ * December 2026): the blocks marked `from` say « à partir de ».
  *
  * The page is a list of prices, not a page about window tinting in Tours: its title and headings
  * leave « vitres teintées Tours » to /vitres-teintees/ and to its guide on prices.
  */
-import { tint, lights, headlights, starlight, tintVehicles } from './pricing.js';
+import { tint, lights, headlights, starlight, detailing, covering, quoteTerms, tintVehicles } from './pricing.js';
 import { bookingRules as R, lightsBooking, atelierExtras, quote } from './booking.js';
 import { glazing as G } from './regulation.js';
 import { premium, giftCard } from './offers.js';
@@ -39,6 +40,9 @@ const extra = (id) => atelierExtras.find((x) => x.id === id).minutes;
 const slot = hours(R.jobMinutes);
 const deposit = `${Math.round(R.depositRate * 100)}${NB}%`;
 const tours = zones.Tours;
+const pack = (id) => detailing.packages.find((p) => p.id === id);
+/** « Dès 190 € »: a starting price, on the board */
+const since = (n) => `Dès ${eur(n)}`;
 
 /** a line of the window tint table: the category's price, three well-known cars of the simulator */
 const carRow = (cat, name, models) => {
@@ -49,7 +53,7 @@ const carRow = (cat, name, models) => {
 };
 
 /** the whole page in one paragraph: it stands on its own (who, where, how much) */
-const answer = `À l’atelier SOLAR CAR 37 de Vouvray, à ${tours.minutes} minutes de Tours, les vitres arrière teintées coûtent de ${span(min, max)} selon la voiture, une paire de feux fumés ${eur(pair)}, la rénovation des deux phares ${eur(headlights.renovation)}, un film de pare-brise ${eur(film('athermique').price)} ou ${eur(film('irise').price)}, et un ciel étoilé de ${span(starlight.range.min, starlight.range.max)}. La pose est toujours comprise. Le detailing, la céramique, le covering et le déchromage se chiffrent sur devis.`;
+const answer = `À l’atelier SOLAR CAR 37 de Vouvray, à ${tours.minutes} minutes de Tours, les vitres arrière teintées coûtent de ${span(min, max)} selon la voiture, une paire de feux fumés ${eur(pair)}, la rénovation des deux phares ${eur(headlights.renovation)}, un film de pare-brise ${eur(film('athermique').price)} ou ${eur(film('irise').price)}, et un ciel étoilé de ${span(starlight.range.min, starlight.range.max)}. Le detailing commence à ${eur(pack('essentiel').from)}, le forfait avec céramique à ${eur(pack('signature').from)}, un covering complet à ${eur(covering.full.from)} et un déchromage à ${eur(covering.dechromage.from)}. La pose est toujours comprise. Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`;
 
 /** the examples: three real orders, computed by the calculator of the online booking */
 const order = (label, config, what) => {
@@ -66,11 +70,11 @@ const examples = [
 export const tarifs = {
   path: '/tarifs/',
   seo: {
-    title: 'Tarifs SOLAR CAR 37 : vitres, feux, phares, ciel étoilé',
-    description: `Les prix de l’atelier de Vouvray, pose comprise : vitres teintées dès ${eur(min)}, feux fumés ${eur(pair)} la paire, phares ${eur(headlights.renovation)}, pare-brise ${eur(film('athermique').price)}, ciel étoilé dès ${eur(starlight.range.min)}.`,
+    title: 'Tarifs SOLAR CAR 37 : vitres, detailing, covering, phares',
+    description: `Vitres teintées dès ${eur(min)}, feux ${eur(pair)} la paire, phares ${eur(headlights.renovation)}, detailing dès ${eur(pack('essentiel').from)}, covering complet dès ${eur(covering.full.from)}, ciel étoilé dès ${eur(starlight.range.min)}. Devis gratuit.`,
   },
   h1: 'Tous nos tarifs, *pose comprise*',
-  lead: `Le prix ne dépend ni de la teinte choisie, ni de la distance. Il est confirmé une fois la voiture vue, avant de commencer.`,
+  lead: `Le prix ne dépend ni de la teinte choisie, ni de la distance. Le devis est gratuit, et le montant est confirmé une fois la voiture vue, avant de commencer.`,
   // the board of the first screen: [name, price, time, anchor]
   board: [
     { name: 'Vitres arrière teintées', price: span(min, max), time: `selon la voiture · ${slot}`, to: 'vitres' },
@@ -81,7 +85,10 @@ export const tarifs = {
     { name: 'Feux teintés, la paire', price: eur(pair), time: `avant ou arrière · environ ${hours(lightsBooking.minutesPerPair)}`, to: 'feux' },
     { name: 'Rénovation des deux phares', price: eur(headlights.renovation), time: `environ ${hours(extra('phares'))}`, to: 'phares' },
     { name: 'Ciel étoilé', price: span(starlight.range.min, starlight.range.max), time: 'selon la voiture et les effets', to: 'ciel-etoile' },
-    { name: 'Detailing, céramique, covering, déchromage', price: 'Sur devis', time: 'selon la voiture et le travail', to: 'sur-devis' },
+    { name: 'Detailing', price: since(pack('essentiel').from), time: 'quatre forfaits, selon la peinture', to: 'detailing' },
+    { name: 'Detailing avec céramique', price: since(pack('signature').from), time: 'correction, puis céramique', to: 'detailing' },
+    { name: 'Covering complet', price: since(covering.full.from), time: 'selon la voiture et le film', to: 'covering' },
+    { name: 'Déchromage', price: since(covering.dechromage.from), time: 'selon les pièces', to: 'covering' },
   ],
   toc: [
     ['Vitres', 'vitres'],
@@ -89,7 +96,9 @@ export const tarifs = {
     ['Feux', 'feux'],
     ['Phares', 'phares'],
     ['Ciel étoilé', 'ciel-etoile'],
-    ['Sur devis', 'sur-devis'],
+    ['Detailing', 'detailing'],
+    ['Covering', 'covering'],
+    ['Devis gratuit', 'sur-devis'],
     ['Acompte', 'reserver'],
   ],
   blocks: [
@@ -177,15 +186,48 @@ export const tarifs = {
       main: { label: 'Composer mon ciel en 3D', href: '/ciel-etoile/#simulateur' },
       page: { label: 'Le ciel étoilé en détail', href: '/ciel-etoile/' },
     },
+    {
+      id: 'detailing',
+      service: 'detailing-carrosserie',
+      from: true,
+      title: 'Detailing et *céramique*',
+      text: 'Le prix dépend de la taille de la voiture et de l’état du vernis. Nous regardons la peinture avec vous avant de fixer le montant.',
+      caption: 'Les quatre forfaits de detailing, prix de départ',
+      head: ['Le forfait', 'À partir de'],
+      rows: [
+        { name: pack('essentiel').label, small: 'lavage, décontamination, protection légère', prices: [pack('essentiel').from] },
+        { name: pack('eclat').label, small: 'l’Essentiel et un polissage en une étape', prices: [pack('eclat').from] },
+        { name: pack('correction').label, small: 'polissage en plusieurs étapes', prices: [pack('correction').from] },
+        { name: `[${pack('signature').label}](/traitement-ceramique/)`, small: 'correction, puis revêtement céramique', prices: [pack('signature').from] },
+      ],
+      main: { label: 'Demander un devis', href: '/contact/?prestation=detailing-carrosserie' },
+      page: { label: 'Comparer les quatre forfaits', href: '/detailing-carrosserie/#comparatif-forfaits' },
+    },
+    {
+      id: 'covering',
+      service: 'covering-dechromage',
+      from: true,
+      title: 'Covering et *déchromage*',
+      text: 'Les surfaces, les démontages et le film choisi font le prix.',
+      caption: 'Covering et déchromage, prix de départ',
+      head: ['Le travail', 'À partir de'],
+      rows: [
+        { name: covering.full.label, small: 'toute la carrosserie', prices: [covering.full.from] },
+        { name: covering.partial.label, small: 'toit, capot, rétroviseurs, accents', prices: [covering.partial.from] },
+        { name: `[${covering.dechromage.label}](/dechromage/)`, small: 'calandre, entourages de vitres, baguettes, logos', prices: [covering.dechromage.from] },
+      ],
+      main: { label: 'Demander un devis', href: '/contact/?prestation=covering-dechromage' },
+      page: { label: 'Ce qui fait le prix d’un covering', href: '/guides/covering-voiture-prix/' },
+    },
   ],
   onQuote: {
     title: 'Ce qui se chiffre *sur devis*',
-    text: 'Ici, un prix unique serait trompeur : le travail change d’une voiture à l’autre. Envoyez le modèle, l’année et quelques photos : nous préparons votre devis à partir de là.',
+    text: `Le devis est gratuit. Envoyez le modèle, l’année et quelques photos : nous répondons ${quoteTerms.reply}.`,
     items: [
-      { name: 'Detailing carrosserie', href: '/detailing-carrosserie/', why: 'L’état de la peinture, la taille de la voiture et le forfait : Essentiel, Éclat, Correction ou Signature.', quote: 'detailing-carrosserie' },
-      { name: 'Traitement céramique', href: '/traitement-ceramique/', why: 'La correction à faire avant la pose, puis la taille de la voiture.', quote: 'detailing-carrosserie&forfait=signature' },
-      { name: 'Covering', href: '/covering-dechromage/', why: 'Les surfaces à couvrir, les démontages et le film choisi.', quote: 'covering-dechromage' },
-      { name: 'Déchromage', href: '/dechromage/', why: 'Le nombre de pièces chromées, leur forme et les démontages.', quote: 'dechromage' },
+      { name: 'Covering partiel', href: '/covering-dechromage/', why: 'Les éléments à couvrir, les démontages et le film choisi.', quote: 'covering-dechromage' },
+      { name: 'Feux en PPF teinté', href: '/feux-arriere-teintes/', why: 'La voiture et la forme de ses optiques. Ce film est plus épais que le vinyle fumé.', quote: 'feux-arriere-teintes' },
+      { name: 'Ciel étoilé d’un utilitaire', href: '/ciel-etoile/', why: 'La surface du toit, le nombre d’étoiles et les effets.', quote: 'ciel-etoile' },
+      { name: 'Vitre seule ou toit vitré', href: '/vitres-teintees/', why: 'La vitre concernée, sa forme, et la teinte à retrouver.', quote: 'vitres-teintees' },
     ],
   },
   examples: {
@@ -217,8 +259,12 @@ export const tarifs = {
       a: `Les deux prix s’additionnent. Pour une berline, les vitres arrière et avant sont à ${eur(tint.rearPackage.berline + both)} et les feux arrière fumés à ${eur(pair)}, soit ${eur(examples[1].total)} pour un seul rendez-vous de ${examples[1].time}.`,
     },
     {
-      q: 'Pourquoi n’y a-t-il pas de prix pour le detailing et le covering ?',
-      a: 'Parce que le travail change d’une voiture à l’autre. Un polissage dépend de l’état de la peinture, un covering des surfaces, des démontages et du film. Décrivez votre voiture dans le formulaire de devis et ajoutez quelques photos : nous revenons vers vous avec un chiffrage.',
+      q: 'Pourquoi un prix « à partir de » pour le detailing, le covering et le déchromage ?',
+      a: `Parce que le travail change d’une voiture à l’autre : l’état de la peinture pour un polissage ; les surfaces, les démontages et le film pour un covering. Le prix affiché est le prix de départ : detailing ${eur(pack('essentiel').from)}, covering complet ${eur(covering.full.from)}, déchromage ${eur(covering.dechromage.from)}. Le devis fixe le montant exact.`,
+    },
+    {
+      q: 'Le devis est-il gratuit ?',
+      a: `Oui. Décrivez votre voiture dans le formulaire, par téléphone ou sur WhatsApp au 06 12 04 57 00, et ajoutez quelques photos : nous répondons ${quoteTerms.reply}. Rien n’est réservé tant que vous n’avez pas dit oui.`,
     },
     {
       q: 'Le prix change-t-il si je viens de Tours, d’Amboise ou de Blois ?',
@@ -232,11 +278,11 @@ export const tarifLines = [
   ...tarifs.blocks.flatMap((b) => {
     const name = b.title.replace(/\*/g, '');
     const bare = (t) => t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
-    const figure = (p) => (p == null ? 'sur devis' : Array.isArray(p) ? span(...p) : eur(p));
+    const figure = (p) => (p == null ? 'sur devis' : Array.isArray(p) ? span(...p) : b.from ? `à partir de ${eur(p)}` : eur(p));
     return [
       ...b.rows.map((r) => `${name}, ${bare(r.name)}${r.small ? ` (${r.small})` : ''} : ${r.prices.map((p, i) => (r.prices.length > 1 ? `${b.head[i + 1].toLowerCase()} ${figure(p)}` : figure(p))).join(', ')}`),
       ...(b.more || []).map(([n, p]) => `${name}, ${n.replace(/^./, (c) => c.toLowerCase())} : ${p.replace(/^S/, 's')}`),
     ];
   }),
-  `${tarifs.onQuote.items.map((x) => x.name).join(', ')} : sur devis`,
+  `Devis gratuit, réponse ${quoteTerms.reply}`,
 ];
