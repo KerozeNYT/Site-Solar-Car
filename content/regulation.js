@@ -13,12 +13,18 @@
  * engine and from several lawyers' comments: Légifrance refuses robots, so its pages were not
  * opened. The links to the code and to the order of 18 October 2016 are those Service-Public gives.
  *
+ * Read again on 30 December 2026 (same Service-Public page, same rule; no text found that would
+ * change it in 2027): the guide about the law carries that year in its title. EVERY JANUARY: read
+ * the page again, then change `lawYear`, the guide's note and its last question (`npm run check`
+ * reminds of it once the year is over).
+ *
  * Key point: the 70 % threshold applies to the glazing WITH its film. A film's own percentage
  * never makes a window compliant: the total is roughly glass × film (85 % × 70 % ≈ 60 %).
  */
 export const glazing = {
   frontMin: 70, // % of visible light, windscreen and front side windows, film included
   since: '1er janvier 2017',
+  lawYear: 2027, // the year the rule was last checked for (title of the guide about the law)
   article: 'article R316-3 du Code de la route',
   decree: 'décret n° 2016-448 du 13 avril 2016',
   fine: 135, // € (amende forfaitaire, 4e classe)

@@ -1493,6 +1493,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
     <div class="container">
       <h2 id="related-title">Nos autres prestations</h2>
       <ul class="related__list">${others.map((o) => `<li><a href="/${o.slug}/"><strong>${esc(o.name)}</strong><span>${esc(o.tagline || o.short)}</span></a></li>`).join('')}</ul>
+      ${alsoLine(ctx)}
     </div>
   </section>
   ${ctaBand(ctx)}${chapters ? `\n<script>${chaptersJs}</script>` : ''}`;
@@ -1563,6 +1564,7 @@ export function modelPage(ctx, m) {
     ${faqBlock(m.faq)}
   </article>
   ${visitBlock(ctx, { title: `Vitres teintées ${m.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
+  ${servicesList(ctx, `/${m.slug}/`)}
   ${ctaBand(ctx)}`;
   return page(
     ctx,
@@ -1723,6 +1725,7 @@ function coveringServicePage(ctx, s) {
     <div class="container">
       <h2 id="related-title">Nos autres prestations</h2>
       <ul class="related__list">${others.map((o) => `<li><a href="/${o.slug}/"><strong>${esc(o.name)}</strong><span>${esc(o.tagline || o.short)}</span></a></li>`).join('')}</ul>
+      ${alsoLine(ctx)}
     </div>
   </section>`;
   return page(
@@ -2428,14 +2431,35 @@ export function realisationsPage(ctx) {
   return page(ctx, { title: p.seo.title, description: p.seo.description, path: '/realisations/', extra: ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Réalisations', path: '/realisations/' }])) }, body);
 }
 
+/** under a list of the services: the pages it leaves out (a job with its own page, a car model, the
+ *  prices), so that every page of the site leads to them in one line (30 December 2026) */
+function alsoLine(ctx, here = '') {
+  const pages = [
+    ['/traitement-ceramique/', 'traitement céramique voiture'],
+    ['/pare-brise-irise/', 'pare-brise irisé'],
+    ...(ctx.models || []).map((m) => [`/${m.slug}/`, `vitres teintées ${m.name}`]),
+    ['/tarifs/', 'tous les tarifs de l’atelier'],
+  ].filter(([u]) => u !== here);
+  return `<p class="related__more">À voir aussi : ${frList(pages.map(([u, t]) => `<a href="${u}">${esc(t)}</a>`))}.</p>`;
+}
+
+/** every service with its price, then the line above: the end of a page that is not a service itself */
+const servicesList = (ctx, here) => `<section class="section related" aria-labelledby="related-title">
+    <div class="container">
+      <h2 id="related-title">Toutes nos prestations</h2>
+      <ul class="related__list">${ctx.services.map((s) => `<li><a href="/${s.slug}/"><strong>${esc(s.name)}</strong><span><em class="zone-price">${esc(priceHint(ctx, s.slug))}</em></span></a></li>`).join('')}</ul>
+      ${alsoLine(ctx, here)}
+    </div>
+  </section>`;
+
 /** the home page's way to the service pages for the searches with « Tours » (14 December 2026: the
  *  pages written for Tours are merged into them), the words people type in the links themselves */
 function toursLine(ctx) {
   const tours = (ctx.zones || []).find((z) => z.town === 'Tours');
   const svc = (slug, words) => ctx.services.some((x) => x.slug === slug) && `<a href="/${slug}/">${words}</a>`;
-  const links = [svc('vitres-teintees', 'vitres teintées à Tours'), svc('detailing-carrosserie', 'detailing à Tours'), svc('covering-dechromage', 'covering à Tours'), svc('renovation-phares', 'rénovation de phares à Tours')].filter(Boolean);
+  const links = [svc('vitres-teintees', 'vitres teintées à Tours'), svc('detailing-carrosserie', 'detailing à Tours'), (ctx.landings || []).some((l) => l.slug === 'traitement-ceramique') && '<a href="/traitement-ceramique/">traitement céramique à Tours</a>', svc('covering-dechromage', 'covering à Tours'), svc('renovation-phares', 'rénovation de phares à Tours')].filter(Boolean);
   if (!links.length) return '';
-  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Nos pages ${frList(links)} donnent les prix et le trajet jusqu’à l’atelier de Vouvray${tours ? `, à ${esc(timeFr(tours.minutes))} du centre` : ''}.</p></div></section>`;
+  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Nos pages ${frList(links)} donnent le détail de la prestation et le trajet jusqu’à l’atelier de Vouvray${tours ? `, à ${esc(timeFr(tours.minutes))} du centre` : ''}. Les prix sont réunis sur la page <a href="/tarifs/">tarifs</a>.</p></div></section>`;
 }
 
 /**
@@ -2490,6 +2514,7 @@ export function landingPage(ctx, l) {
     ${faqBlock(l.faq, `${label} : vos questions`)}
   </article>
   ${visitBlock(ctx, { title: `${l.name} à ${b.address?.city || b.department}, à quelques minutes de Tours`, id: 'atelier', map: false })}
+  ${servicesList(ctx, `/${l.slug}/`)}
   ${ctaBand(ctx)}`;
   return page(
     ctx,
@@ -2537,9 +2562,14 @@ export function jobPage(ctx, r) {
         ? `Environ ${hours(ctx.booking.lightsBooking.minutesPerPair)} par paire de feux`
         : 'Confirmée au devis, selon le véhicule';
   const guide = (ctx.guides || []).find((g) => g.service === s.slug);
+  // the job before and the job after in the gallery: every job page is linked from two others at
+  // least (some had three links in the whole site, and Google had not read them; 30 December 2026)
+  const all = ctx.realisations || [];
+  const at = all.findIndex((x) => x.slug === r.slug);
+  const beside = all.length > 2 ? [all[(at - 1 + all.length) % all.length], all[(at + 1) % all.length]] : [];
   const facts = [
     ['Prestation', `<a href="/${esc(s.slug)}/">${esc(s.name)}</a>`],
-    ['Prix', price === 'sur devis' ? 'Sur devis, selon le véhicule' : `${esc(price.charAt(0).toUpperCase() + price.slice(1))}, selon le véhicule`],
+    ['Prix', price === 'sur devis' ? 'Sur devis, selon le véhicule' : `${esc(price.charAt(0).toUpperCase() + price.slice(1))}, selon le véhicule (<a href="/tarifs/">tous nos tarifs</a>)`],
     ['Immobilisation', esc(time)],
     s.slug === 'vitres-teintees' && ['Film', 'Nano-céramique, garanti à vie'],
     ['Rendez-vous', bookWord ? `<a href="/reservation/?prestation=${bookWord}">En ligne</a>, ou par téléphone` : `<a href="/contact/?prestation=${esc(s.slug)}">Sur devis</a>, après avoir vu la voiture`],
@@ -2595,6 +2625,13 @@ export function jobPage(ctx, r) {
       </div>
     </section>
     ${realisationsBlock(ctx, { service: s.slug, exclude: r.id, title: `Autres réalisations : ${lcFirst(short)}` })}
+    ${
+      beside.length
+        ? `<nav class="job__beside" aria-label="Autres véhicules passés par l’atelier"><div class="container">${beside
+            .map((x, i) => `<a href="/realisations/${esc(x.slug)}/"><span class="job__beside-way">${i ? 'Véhicule suivant' : 'Véhicule précédent'}</span><strong>${esc(x.vehicle)}</strong><span>${esc(x.finish || '')}</span></a>`)
+            .join('')}</div></nav>`
+        : ''
+    }
   </article>
   ${ctaBand(ctx)}`;
   return page(
@@ -3005,11 +3042,11 @@ export function zonePage(ctx, z) {
   ];
   // the towns nearest to this one (as the crow flies between the two centres)
   const gap = (o) => Math.hypot((o.lon - z.lon) * 75, (o.lat - z.lat) * 111);
-  // (and the next two pages of the list, so that a town far from the others, Angers or Loches,
+  // (and the next three pages of the list, so that a town far from the others, Angers or Loches,
   // is linked from more than its few neighbours)
   // (only the towns with a page of their own: content/zones.js, INDEXED)
   const pages = ctx.zones.filter((o) => o.index);
-  const ring = [1, 2].map((k) => pages[(pages.indexOf(z) + k) % pages.length]).filter((o) => o && o.slug !== z.slug);
+  const ring = [1, 2, 3].map((k) => pages[(pages.indexOf(z) + k) % pages.length]).filter((o) => o && o.slug !== z.slug);
   const others = [...new Set([...pages.filter((o) => o.slug !== z.slug).sort((a, c) => gap(a) - gap(c)).slice(0, 6), ...ring])];
   // two real jobs of the workshop, different on each town page (one window tinting job, one
   // other service); shown as the workshop's work, never as a job done for this town
@@ -3089,6 +3126,7 @@ export function zonePage(ctx, z) {
       </div>
       <h3 class="zone-more__all">Toutes les prestations de l’atelier</h3>
       <ul class="related__list">${services.map((s) => `<li><a href="/${s.slug}/"><strong>${esc(s.name)}</strong><span><em class="zone-price">${esc(priceHint(ctx, s.slug))}</em></span></a></li>`).join('')}</ul>
+      ${alsoLine(ctx)}
     </div>
   </section>
   ${

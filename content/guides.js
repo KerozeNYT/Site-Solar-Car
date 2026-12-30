@@ -35,14 +35,14 @@ const baseGuides = [
     title: 'Vitres teintées : ce que dit la loi en France',
     seo: {
       // the words people type (Search Console, December 2026): « loi vitres teintées », « pourcentage », « amende »
-      title: `Loi vitres teintées : ${G.frontMin} % à l’avant, amende ${G.fine} € | SOLAR CAR 37`,
+      title: `Loi vitres teintées ${G.lawYear} : ${G.frontMin} % à l’avant, amende ${G.fine} €`,
       description: `Loi sur les vitres teintées : ${G.frontMin} % de lumière minimum au pare-brise et aux vitres avant, sinon ${G.fine} € et ${G.points} points. Vitres arrière libres, dérogations, contrôle.`,
     },
     kicker: 'Réglementation',
     published: '2026-10-13',
-    updated: '2026-12-25',
+    updated: '2026-12-30',
     service: 'vitres-teintees',
-    sources: { list: glazingSources, note: 'Règle, amende et retrait de points relus sur Service-Public le 25 décembre 2026.' },
+    sources: { list: glazingSources, note: 'Règle, amende et retrait de points relus sur Service-Public le 30 décembre 2026.' },
     brief: [
       `À l’avant (pare-brise, vitres conducteur et passager) : au moins ${G.frontMin} % de lumière, vitre et film mesurés ensemble.`,
       'À l’arrière (vitres latérales et lunette) : aucun pourcentage imposé, avec deux rétroviseurs extérieurs.',
@@ -112,7 +112,7 @@ const baseGuides = [
     slug: 'feux-teintes-legal',
     title: 'Feux arrière teintés : est-ce légal ?',
     seo: {
-      title: 'Feux teintés ou fumés : est-ce légal ? | SOLAR CAR 37',
+      title: 'Feux arrière teintés ou fumés : est-ce légal ? | SOLAR CAR 37',
       description:
         'Film fumé sur les feux : homologation, visibilité, contrôle technique, réversibilité. Ce qu’il faut savoir avant de teinter vos feux.',
     },
@@ -429,7 +429,7 @@ const baseGuides = [
   },
   {
     slug: 'choisir-teinte-vitres',
-    title: 'Vitres teintées : 5 %, 15 %, 25 %, 35 % ou 50 %, quelle teinte choisir ?',
+    title: 'Vitres teintées : quel pourcentage de teinte choisir, 5, 15, 25, 35 ou 50 % ?',
     seo: {
       title: 'Pourcentage vitres teintées : 5, 15, 25 ou 35 % ? | SOLAR CAR 37',
       description: 'Pourcentage de teinte des vitres : ce que veut dire 5, 15, 25, 35 ou 50 %, le rendu de chaque teinte, la vision de nuit et la règle des 70 % à l’avant.',

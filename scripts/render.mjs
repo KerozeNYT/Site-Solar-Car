@@ -49,6 +49,7 @@ export async function renderSite(out, assets) {
   // the text of each job's page (« ce que nous avons fait »)
   const { jobTexts } = await load('content/realisations-texts.js');
   const { tarifs, tarifLines } = await load('content/tarifs.js');
+  const { mergedPages, mergedUntil } = await load('content/redirects.js');
   // a job photo is published only once scripts/photos.mjs has written its web versions; a job
   // without any published photo (or before / after) is left out
   const published = (p) => p.src || fs.existsSync(path.join(root, 'public', 'img', 'realisations', `${p.id}-1280.webp`));
@@ -192,7 +193,18 @@ export async function renderSite(out, assets) {
       )
       .join('\n')}\n</urlset>\n`
   );
-  fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /design/\n\nSitemap: ${base}/sitemap.xml\n`);
+  // for a while, the addresses merged in December 2026, so that search engines find their redirects
+  // (content/redirects.js, mergedPages)
+  const oldOnes = today < mergedUntil ? mergedPages : [];
+  if (oldOnes.length)
+    fs.writeFileSync(
+      path.join(out, 'sitemap-anciennes-adresses.xml'),
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${oldOnes.map((x) => `  <url><loc>${base}${x.from}</loc><lastmod>${x.on}</lastmod></url>`).join('\n')}\n</urlset>\n`
+    );
+  fs.writeFileSync(
+    path.join(out, 'robots.txt'),
+    `User-agent: *\nAllow: /\nDisallow: /design/\n\nSitemap: ${base}/sitemap.xml\n${oldOnes.length ? `Sitemap: ${base}/sitemap-anciennes-adresses.xml\n` : ''}`
+  );
   // llms.txt (llmstxt.org, 7 December 2026): the site in one plain page for the AI assistants
   // that read it — who the workshop is, where, when, and one line per page that matters. Only
   // what the pages themselves say (names, descriptions, prices of content/pricing.js); no

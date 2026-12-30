@@ -22,7 +22,7 @@ export const sections = [
     after: 'Nos tarifs indicatifs',
     p: [
       'Deux forfaits couvrent l’essentiel des demandes : le « 3/4 arrière » (vitres des portes arrière, custodes et lunette) et le forfait complet, qui ajoute les deux vitres avant. Le pare-brise n’est compris dans aucun des deux : il se chiffre à part.',
-      'La [Tesla Model 3](/vitres-teintees-tesla-model-3/) a ses propres lignes : sa grande lunette remonte jusqu’au toit vitré, et vous choisissez de la teinter jusqu’à la bande foncée d’usine, soit environ la moitié, ou en entier.',
+      'La [Tesla Model 3](/vitres-teintees-tesla-model-3/) a ses propres lignes : sa grande lunette remonte jusqu’au toit vitré, et vous choisissez de la teinter jusqu’à la bande foncée d’usine, soit environ la moitié, ou en entier. Feux, phares, pare-brise, ciel étoilé : [tous nos tarifs](/tarifs/) sont réunis sur une page.',
     ],
     table: {
       caption: 'Vitres teintées : prix nets, film nano-céramique et pose compris (TVA non applicable, art. 293 B du CGI)',

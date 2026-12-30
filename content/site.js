@@ -182,9 +182,11 @@ export const nav = [
 /** Home page. The tour chapters are matched to content/flight.js by id. */
 export const home = {
   seo: {
-    // « film solaire automobile » (the trade's own words, 16 December 2026, Kerozia audit) in the
-    // title and the H1; « esthétique automobile » stays in the H1 and the description. 65 characters.
-    title: 'Vitres teintées & film solaire automobile, Vouvray | SOLAR CAR 37',
+    // « Tours » in the title since 30 December 2026: Google shows this page, 4th or 5th, on
+    // « vitres teintées tours » (reading of 28 December, docs/SEO-SUIVI.md), and its title did not
+    // hold the word. « film solaire automobile » and « esthétique automobile » stay in the H1, the
+    // workshop's real place (Vouvray) in the description and on the page. 65 characters.
+    title: 'Vitres teintées et film solaire auto près de Tours | SOLAR CAR 37',
     description:
       `Esthétique automobile à Vouvray, près de Tours : vitres teintées dès ${P.tintFrom}, feux fumés, phares ${P.headlights} la paire, detailing, covering, ciel étoilé. RDV en ligne.`,
   },
@@ -480,7 +482,8 @@ export const services = [
       description:
         'Detailing à Vouvray, près de Tours : décontamination, lustrage et polissage anti micro-rayures et hologrammes, protection céramique. Forfaits sur devis.',
     },
-    h1: 'Detailing et *correction de peinture*',
+    // the words people type (« polissage voiture », « lustrage », « céramique »), 30 December 2026
+    h1: 'Detailing voiture\u00a0: *polissage, lustrage et céramique*',
     intro:
       'Avec le temps et les lavages, le vernis se couvre de micro-rayures et d’hologrammes qui ternissent la teinte. Le detailing consiste à nettoyer en profondeur, corriger ces défauts par polissage, puis protéger la peinture pour qu’elle garde sa profondeur.',
     benefits: [

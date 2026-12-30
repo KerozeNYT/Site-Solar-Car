@@ -105,7 +105,7 @@ export const sections = [
   {
     type: 'steps',
     id: 'etapes-detailing',
-    title: 'Le detailing *étape par étape*',
+    title: 'Polissage de carrosserie : *le detailing étape par étape*',
     lead: 'Voici comment se déroule un detailing complet. Pour l’Essentiel, les étapes de polissage sont simplement retirées.',
     items: [
       {
@@ -145,7 +145,7 @@ export const sections = [
   {
     type: 'prose',
     id: 'rayures-hologrammes',
-    title: 'Peut-on effacer *toutes les rayures* ?',
+    title: 'Le polissage efface-t-il *toutes les rayures* ?',
     text: [
       'Non, et mieux vaut le savoir avant de commencer. Le polissage agit dans le vernis, la couche transparente posée sur la teinte. Sur une voiture récente, cette couche ne mesure souvent que quelques dizaines de microns : chaque passe en consomme un peu, et la marge n’est pas illimitée.',
       'Les micro-rayures de lavage et les hologrammes laissés par une polisseuse mal maîtrisée restent en surface : une correction en retire la plus grande partie. Une rayure qui accroche l’ongle est généralement plus profonde ; elle peut être atténuée, rarement effacée. Si l’apprêt ou le métal apparaît, la rayure a traversé le vernis : c’est un travail de retouche ou de carrosserie, pas de polissage.',

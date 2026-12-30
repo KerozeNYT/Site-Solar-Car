@@ -7,6 +7,7 @@ import { business, legalPage } from '../content/site.js';
 import car from '../content/car.js';
 import vehicles from '../content/vehicles.js';
 import { realisations } from '../content/realisations.js';
+import { glazing } from '../content/regulation.js';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const todo = [];
@@ -18,6 +19,7 @@ if (!business.google?.profileUrl) add('content/site.js → business.google.profi
 if (!business.google?.reviewUrl) add('content/site.js → business.google.reviewUrl', 'Lien « Demander des avis » de la fiche Google', 'bouton « Laisser un avis » direct');
 if (!business.google?.placeId || !business.google?.mapsApiKey) add('content/site.js → business.google.placeId / mapsApiKey', 'Identifiant de la fiche et clé Google Maps', 'afficher les 5 derniers avis Google sur le site (facultatif)');
 if (!business.instagramFeed?.feedUrl) add('content/site.js → business.instagramFeed.feedUrl', 'Flux Instagram (service type Behold)', 'afficher les 5 dernières publications (facultatif)');
+if (new Date().getFullYear() > glazing.lawYear) add('content/regulation.js → glazing.lawYear', `Loi sur les vitres teintées : le guide annonce encore ${glazing.lawYear}`, 'relire la fiche de Service-Public (F19459), puis changer l’année, la note du guide et sa question sur l’année');
 if (!business.social?.facebook) add('content/site.js → business.social.facebook', 'Page Facebook', 'seulement si elle existe');
 
 const credits = [car, ...Object.values(vehicles).map((v) => v.config).filter(Boolean)].map((c) => c.credit).filter(Boolean);
