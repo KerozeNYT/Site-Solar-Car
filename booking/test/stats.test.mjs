@@ -76,6 +76,27 @@ test('a hit from a page is checked and bounded', () => {
   assert.deepEqual(odd, { site: 'apercu', kind: 'page', page: '/', device: '', entry: 0 });
   const a = hitFromPage(JSON.stringify({ t: 'simulateur_3d', p: '/vitres-teintees/', x: 'vitres <b>' }), 'site');
   assert.equal(a.detail, 'vitres b');
+  // a WhatsApp button, a quote form begun: known actions; anything else is refused
+  assert.equal(hitFromPage(JSON.stringify({ t: 'whatsapp', p: '/pare-brise-irise/' }), 'site').kind, 'whatsapp');
+  assert.equal(hitFromPage(JSON.stringify({ t: 'formulaire', p: '/contact/' }), 'site').kind, 'formulaire');
+  assert.equal(hitFromPage(JSON.stringify({ t: 'rdv', p: '/' }), 'site'), null);
+});
+
+test('WhatsApp counts as a contact, a form begun does not', async () => {
+  const env = fresh();
+  const now = Date.now();
+  await record(env, [{ site: 'site', kind: 'page', page: '/', entry: 1, source: 'direct' }, { site: 'site', kind: 'page', page: '/', entry: 1, source: 'direct' }], now);
+  await record(env, [{ site: 'site', kind: 'whatsapp', page: '/' }, { site: 'site', kind: 'formulaire', page: '/contact/' }, { site: 'site', kind: 'formulaire', page: '/contact/' }], now);
+  const html = await (await page(env, `cle=${KEY}&periode=7`)).text();
+  assert.match(html, /Contacts \(demandes, RDV, appels, WhatsApp, e-mails\)<\/span><span class="meters__val">50<small> \/ 100/);
+  assert.match(html, /<li><span>Messages WhatsApp<\/span><strong>1<\/strong>/);
+  assert.match(html, /<li><span>Formulaires commencés<\/span><strong>2<\/strong>/);
+  assert.match(html, /sur 2 formulaires commencés/);
+  // the same figures month by month (SQL) and in the monthly e-mail
+  const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).slice(0, 7);
+  const f = await monthFigures(env, month);
+  assert.deepEqual([f.cur.contacts, f.cur.requests, f.cur.whatsapp, f.cur.formulaire], [1, 0, 1, 2]);
+  assert.match(monthMail(f).html, /Messages WhatsApp/);
 });
 
 test('collect: kept from the site and the preview (apart), refused from elsewhere, always 204', async () => {
@@ -131,7 +152,7 @@ test('statistics page: key required, figures of the period, preview apart', asyn
   assert.doesNotMatch(html, /Publicité<\/span>/); // shown only once there is one
   assert.match(html, /google\.fr <b>2<\/b>/);
   assert.match(html, /<p class="device__pct">67 %<\/p><p class="device__name"><span class="swatch swatch--telephone"/);
-  assert.match(html, /Contacts \(demandes, RDV, appels, e-mails\)<\/span><span class="meters__val">66,7<small> \/ 100/);
+  assert.match(html, /Contacts \(demandes, RDV, appels, WhatsApp, e-mails\)<\/span><span class="meters__val">66,7<small> \/ 100/);
   assert.match(html, /aria-current="page">7 jours</);
   assert.match(html, /verdict--new/); // nothing to compare with yet
   assert.equal(pointsOf(html).length, 7); // one point a day

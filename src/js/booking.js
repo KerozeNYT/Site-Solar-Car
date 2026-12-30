@@ -354,6 +354,7 @@ export function startBooking(root) {
 
   function setSlot(s) {
     slot = s;
+    if (s) dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_creneau' })); // statistics (main.js)
     const q = quote(config());
     if (s && !q.error) {
       const span = jobSpan(s.date, s.time, q.minutes, R);
@@ -595,7 +596,10 @@ export function startBooking(root) {
         body: JSON.stringify({ config: config(), date: slot.date, time: slot.time, mode: value('mode'), customer, code: referral?.code || '', gift: gift?.code || '', consent: { terms: true, early: form.elements.early.checked }, back: location.origin + location.pathname }),
       });
       const j = await res.json().catch(() => ({}));
-      if (res.ok && j.url) return location.assign(j.url);
+      if (res.ok && j.url) {
+        dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_paiement' }));
+        return location.assign(j.url);
+      }
       if (res.status === 409) {
         setSlot(null);
         loadMonth(month, false, true);

@@ -7,7 +7,7 @@
  * there, and each chart has its table.
  */
 import { utcToZoned, addDays } from './schedule.js';
-import { report, totalsOf, ACTIONS, SOURCES, HEARD, TZ } from './stats.js';
+import { report, totalsOf, ACTIONS, CONTACTS, SOURCES, HEARD, TZ } from './stats.js';
 import { shiftMonth, ofMonth } from './stats-report.js';
 import { oldSite } from '../content/stats.js';
 
@@ -113,7 +113,7 @@ const total = (m, s, f) => {
   for (let d = s.from; d <= s.to; d = addDays(d, 1)) v += m.get(d)?.[f] || 0;
   return v;
 };
-const contactsOf = (m, s) => ['demande_envoyee', 'rdv', 'appel', 'email'].reduce((a, k) => a + total(m, s, k), 0);
+const contactsOf = (m, s) => CONTACTS.reduce((a, k) => a + total(m, s, k), 0);
 
 /** a round top for the axis */
 function niceMax(v) {
@@ -245,7 +245,7 @@ function per100(cur) {
   const rows = [
     ['Simulateurs 3D ouverts', cur.simulateur_3d],
     ['Clics vers un devis', cur.clic_devis + cur.devis_simulateur],
-    ['Contacts (demandes, RDV, appels, e-mails)', cur.contacts, true],
+    ['Contacts (demandes, RDV, appels, WhatsApp, e-mails)', cur.contacts, true],
     ['Demandes et RDV', cur.requests],
   ];
   if (!cur.visits) return '<p class="muted">Pas encore de visite sur cette période.</p>';
@@ -399,7 +399,7 @@ function render({ r, env, key, per, site, from, to, pfrom, pto, now, nonce }) {
   const rate = cur.visits ? (cur.contacts / cur.visits) * 100 : 0;
   const prevRate = prev.visits ? (prev.contacts / prev.visits) * 100 : 0;
   const avg = r.first ? cur.visits / daysBetween(r.first > from ? r.first : from, to) : 0;
-  const others = ['clic_devis', 'devis_simulateur', 'simulateur_3d', 'email', 'itineraire', 'demande_erreur']
+  const others = ['whatsapp', 'email', 'formulaire', 'resa_creneau', 'resa_paiement', 'clic_devis', 'devis_simulateur', 'simulateur_3d', 'itineraire', 'demande_erreur']
     .filter((k) => k !== 'demande_erreur' || cur[k])
     .map((k) => `<li><span>${esc(ACTIONS[k])}</span><strong>${nf(cur[k])}</strong>${delta(cur[k], prev[k], compare)}</li>`)
     .join('');
@@ -437,7 +437,7 @@ function render({ r, env, key, per, site, from, to, pfrom, pto, now, nonce }) {
   <section class="tiles" aria-label="Chiffres clés">
     ${tile({ label: 'Pages vues', ico: 'eye', value: nf(cur.views), count: cur.views, d: delta(cur.views, prev.views, compare), trend: spark(series('views')) })}
     ${tile({ label: 'Pages par visite', ico: 'layers', value: cur.visits ? n2(cur.views / cur.visits) : '—', trend: spark(sl.map((s, i) => (visitsBy[i] ? s.views / visitsBy[i] : 0))) })}
-    ${tile({ label: 'Demandes envoyées', ico: 'message', value: nf(cur.demande_envoyee), count: cur.demande_envoyee, d: delta(cur.demande_envoyee, prev.demande_envoyee, compare), sub: 'formulaire de contact', trend: spark(series('demande_envoyee')) })}
+    ${tile({ label: 'Demandes envoyées', ico: 'message', value: nf(cur.demande_envoyee), count: cur.demande_envoyee, d: delta(cur.demande_envoyee, prev.demande_envoyee, compare), sub: cur.formulaire ? `sur ${plural(cur.formulaire, 'formulaire commencé', 'formulaires commencés')}` : 'formulaire de contact', trend: spark(series('demande_envoyee')) })}
     ${tile({ label: 'RDV réservés en ligne', ico: 'calendar', value: nf(cur.rdv), count: cur.rdv, d: delta(cur.rdv, prev.rdv, compare), sub: cur.rdv ? `${eur(cur.paid)} payés en ligne` : 'vitres et feux teintés', trend: spark(series('rdv')) })}
     ${tile({ label: 'Appels', ico: 'phone', value: nf(cur.appel), count: cur.appel, d: delta(cur.appel, prev.appel, compare), sub: 'clics sur le numéro', trend: spark(series('appel')) })}
     ${tile({ label: 'Taux de contact', ico: 'target', value: cur.visits ? pct(rate) : '—', d: compare && prevRate ? delta(rate, prevRate, true) : '', sub: 'contacts pour 100 visites', trend: spark(sl.map((s, i) => (visitsBy[i] ? (contactsOf(m, s) / visitsBy[i]) * 100 : 0))) })}

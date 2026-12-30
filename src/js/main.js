@@ -593,6 +593,14 @@ document.addEventListener('click', (e) => {
   else if (/(^|\.)instagram\.com$/.test(a.hostname)) track('instagram');
 });
 addEventListener('sc37:sim', (e) => track('simulateur_3d', e.detail));
+// the online booking, step by step (booking.js): a slot chosen, the payment opened, once each per
+// page; the booking paid is counted by the server
+const steps = new Set();
+addEventListener('sc37:step', (e) => {
+  if (steps.has(e.detail)) return;
+  steps.add(e.detail);
+  track(e.detail);
+});
 // a paid booking or gift card (booking.js, gift.js): for the ads only, the server already counts it
 addEventListener('sc37:paid', (e) => {
   const ev = { page: location.pathname, ...e.detail, at: Date.now() };

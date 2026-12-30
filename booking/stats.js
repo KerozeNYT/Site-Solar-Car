@@ -22,13 +22,19 @@ export const ACTIONS = {
   demande_envoyee: 'Demandes envoyées',
   rdv: 'RDV réservés en ligne',
   appel: 'Appels',
+  whatsapp: 'Messages WhatsApp', // counted from January 2027 (the pages sent it since 16 December 2026)
   email: 'E-mails',
   clic_devis: 'Clics « devis »',
   devis_simulateur: 'Devis depuis un simulateur',
+  formulaire: 'Formulaires commencés', // the first answer given: to compare with the requests sent
+  resa_creneau: 'Créneaux choisis en ligne', // the two steps before a booking paid online (« rdv »)
+  resa_paiement: 'Paiements en ligne ouverts',
   simulateur_3d: 'Simulateurs 3D ouverts',
   itineraire: 'Itinéraires',
   demande_erreur: 'Envois du formulaire en échec',
 };
+/** the actions that are a contact with the workshop: the contact rate, the curves, the months */
+export const CONTACTS = ['demande_envoyee', 'rdv', 'appel', 'whatsapp', 'email'];
 const FROM_PAGES = new Set(['page', 'connu', ...Object.keys(ACTIONS).filter((k) => k !== 'rdv')]);
 
 /** « Comment nous avez-vous connus ? » (quote form and booking page), by short name */
@@ -125,7 +131,7 @@ export function hitFromPage(text, site) {
 }
 
 /** totals of a period from the report's rows by kind: views, visits, each action, amount paid
- *  online, contacts (requests + bookings + calls + e-mails), requests (requests + bookings) */
+ *  online, contacts (requests + bookings + calls + WhatsApp + e-mails), requests (requests + bookings) */
 export function totalsOf(rows) {
   const o = { views: 0, visits: 0, paid: 0 };
   for (const k of Object.keys(ACTIONS)) o[k] = 0;
@@ -138,7 +144,7 @@ export function totalsOf(rows) {
       if (x.kind === 'rdv') o.paid = x.value || 0;
     }
   }
-  o.contacts = o.demande_envoyee + o.rdv + o.appel + o.email;
+  o.contacts = CONTACTS.reduce((a, k) => a + o[k], 0);
   o.requests = o.demande_envoyee + o.rdv;
   return o;
 }
@@ -234,7 +240,7 @@ export class Stats {
       before: q(`SELECT day, SUM(entry) AS visits FROM hits WHERE ${W} AND kind = 'page' GROUP BY day`, site, pfrom, pto),
       months: mfrom
         ? q(
-            `SELECT substr(day, 1, 7) AS month, SUM(CASE WHEN kind = 'page' THEN entry ELSE 0 END) AS visits, SUM(kind = 'page') AS views, SUM(kind IN ('demande_envoyee', 'rdv', 'appel', 'email')) AS contacts, SUM(kind IN ('demande_envoyee', 'rdv')) AS requests FROM hits WHERE site = ? AND day BETWEEN ? AND ? GROUP BY month ORDER BY month`,
+            `SELECT substr(day, 1, 7) AS month, SUM(CASE WHEN kind = 'page' THEN entry ELSE 0 END) AS visits, SUM(kind = 'page') AS views, SUM(kind IN (${CONTACTS.map((k) => `'${k}'`).join(', ')})) AS contacts, SUM(kind IN ('demande_envoyee', 'rdv')) AS requests FROM hits WHERE site = ? AND day BETWEEN ? AND ? GROUP BY month ORDER BY month`,
             site,
             mfrom,
             to
