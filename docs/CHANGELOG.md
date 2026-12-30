@@ -35,6 +35,11 @@
 - **Laissés de côté** : désinscrits, rendez-vous déjà pris, adresse déjà écrite, et devis où le code est déjà écrit (leur remise reste après ce soir).
 - Technique : `booking/dernier-jour.js`, `booking/dernier-jour-page.js` (nouveaux), `mail.js` (`lastDayMail`), `store.js`, `worker.js` (`lastDayTick`), `atelier.js`, `atelier-look.js`. Tests : `booking/test/dernier-jour.test.mjs` (9).
 
+## 23 décembre 2026 — Maquette « Le site dans l'atelier en 3D » (mise de côté, jamais en ligne)
+
+- L'atelier a choisi de garder l'univers du site actuel. La maquette complète (atelier en 3D derrière les pages, film d'accueil V6 en 4K) n'est plus dans les fichiers, mais reste dans l'historique de la branche `claude/wizardly-edison-1ljyw7`, au commit `e4c0d78` : `docs/MONDE-3D.md`, `docs/FILM-V6.md`, `assets-src/atelier3d/`, `public/monde/`, `src/js/monde/`.
+- Pour la retrouver : `git checkout e4c0d78`.
+
 ## 22 décembre 2026 — Atelier : suivi d'un délai de paiement URSSAF
 
 - **« J'ai demandé un délai »** sur la carte des cotisations de l'année du changement : la somme n'est plus dite en retard, l'atelier rappelle chaque semaine de regarder la réponse. « Délai refusé » la remet à payer.
