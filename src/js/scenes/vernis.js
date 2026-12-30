@@ -4,6 +4,8 @@
  * is a mirror. Two ways to use it:
  *  - one panel that the hand polishes (`rub`): the black hood of the home page (capot.js);
  *  - the same panel in bands, each with its own finish: the four detailing packages (forfaits.js).
+ *    `axis` 0: from the top of the picture down; 1: from left to right; 2: across the panel itself,
+ *    with a strip of masking tape of half-width `uTape` between two bands.
  *
  * The scratches follow the rule of a real inspection lamp: only those that lie across the way to a
  * light shine. Without it, this would be a scratch card.
@@ -78,11 +80,13 @@ void main(){vec2 e=uL.zw-uL.xy;float d=length(p-uL.xy-e*clamp(dot(p-uL.xy,e)/max
 
 const PICTURE = `${HEAD}${CEILING}${PANEL}
 uniform sampler2D tFind,tScratch,tCell,tTrace,tNoise,tDrops;
-uniform vec3 uBlack,uTint;uniform vec2 uEnd;uniform vec4 uDull,uClear,uScr,uLamp,uFrom;uniform float uFade,uLampSize,uVeil;
+uniform vec3 uBlack,uTint;uniform vec2 uEnd;uniform vec4 uDull,uClear,uScr,uLamp,uFrom;uniform float uFade,uLampSize,uVeil,uTurn;
 #if BANDS
-uniform vec4 uBand[BANDS];uniform vec2 uLamps[BANDS];uniform float uAxis;
+uniform vec4 uBand[BANDS];uniform vec2 uLamps[BANDS];uniform float uAxis,uTape;
 #endif
 vec4 noise(vec2 p){return texture(tNoise,p/64.);}
+float leds(vec2 d,float R,float b){float l=length(d),a=mod(atan(d.y,d.x)+.5235988,1.0471976)-.5235988,e=min(l,length(l*vec2(cos(a),sin(a))-vec2(R*.7,0.)));
+  return mix(1.-smoothstep(R*.17,R*.27,e),.62*(1.-smoothstep(R*.45,R*1.55,l)),b);}
 void main(){
   vec2 fr=gl_FragCoord.xy;vec3 d=ray(fr);vec4 e=texelFetch(tFind,ivec2(fr),0);
   if(d.y>-.03){o=vec4(uBlack,1.);return;}
@@ -92,7 +96,7 @@ void main(){
   // how far the polishing went here, from 0 (as it comes) to 1 (a mirror), and water on it
   float level=0.,water=0.;vec2 at=uLamp.xy;
 #if BANDS
-  float along=mix(1.-v.y,v.x,uAxis);for(int i=0;i<BANDS;i++)if(along>=uBand[i].x){level=uBand[i].z;water=uBand[i].w;at=uLamps[i];}
+  float along=uAxis>1.5?p.x:mix(1.-v.y,v.x,uAxis);for(int i=0;i<BANDS;i++)if(along>=uBand[i].x){level=uBand[i].z;water=uBand[i].w;at=uLamps[i];}
 #else
   level=texture(tTrace,v).r;vec2 asp=uRes/max(uRes.x,uRes.y);float wave=1.-smoothstep(uFrom.z-.28,uFrom.z,distance(vec2(v.x,1.-v.y)*asp,uFrom.xy*asp));level=max(level,uFrom.z>0.?wave:0.);
   level=smoothstep(.16,.84,level+(noise(p*vec2(60.,340.)).b-.5)*.34*(1.-abs(2.*level-1.)));
@@ -102,9 +106,11 @@ void main(){
   vec3 n=normal(p);vec2 w=(n1.rg-.5)*.0040*mix(.10,1.3,dull)+(n2.rg-.5)*.0052*mix(.75,1.1,dull);n=normalize(n+vec3(w.x,0.,w.y));
   // drops: small lenses that round the reflection
   vec4 drop=vec4(0.);
-  if(water>0.){vec4 a=texture(tDrops,p*3.1),b=texture(tDrops,p.yx*6.1+.31);if(a.b>water)a.a=0.;if(b.b>water*.42)b.a=0.;drop=a.a>.5?a:b.a>.62?b:vec4(0.);
+  float wet=water*(1.-smoothstep(uEnd.x*.5,uEnd.x*.74,t));
+  if(wet>.08){vec4 a=texture(tDrops,p*3.1),b=texture(tDrops,p.yx*6.1+.31);if(a.b>wet)a.a=0.;if(b.b>wet*.34)b.a=0.;drop=a.a>.5?a:b.a>.62?b:vec4(0.);
     if(drop.a>.5){vec2 g=drop.xy*2.-1.;n=normalize(n+vec3(g.x,0.,g.y)*(1.35*dot(g,g)+.35));}}
-  vec3 h=reflect(d,n);vec2 q=p+h.xz*((uCeil.w-P.y)/max(h.y,.02))+uSlide-uCeil.xy;
+  float ct=cos(uTurn),st=sin(uTurn);mat2 turn=mat2(ct,-st,st,ct);
+  vec3 h=reflect(d,n);vec2 q=turn*(p+h.xz*((uCeil.w-P.y)/max(h.y,.02)))+uSlide-uCeil.xy;
   float px=drop.a>.5?.03:min(length(fwidth(q))*.62,.35),near=smoothstep(.02,.34,h.y),fres=.55+.45*pow(1.-max(dot(-d,n),0.),3.);
   vec3 soft=above(q,.115,px),wide=above(q,.42,px);
   // the inspection lamp, a disc on the panel at uLamp.xy
@@ -115,19 +121,24 @@ void main(){
     for(int k=0;k<LAYERS;k++){vec3 s=texture(tScratch,k==0?p*uScr.x:p.yx*uScr.x*.61+.37).rgb;vec2 D=s.rg*2.-1.;float L=length(D);if(L<.12)continue;D/=L;
       // each finish takes away the scratches it can: the deepest stay the longest
       float f=pow(s.b,uScr.y)*min(1.,L*1.6)*(k==0?1.:.75)*smoothstep(level-.09,level+.09,s.b)*mix(1.,.45,level);if(f<.004)continue;
-      vec2 cs=vec2(sqrt(max(0.,.5+.5*D.x)),sqrt(max(0.,.5-.5*D.x))*(D.y<0.?-1.:1.)),di=vec2(-cs.y,cs.x)/vec2(.8660254,1.5),Q=q/vec2(.8660254,1.5);float l=0.;
+      vec2 cs=vec2(sqrt(max(0.,.5+.5*D.x)),sqrt(max(0.,.5-.5*D.x))*(D.y<0.?-1.:1.)),di=turn*vec2(-cs.y,cs.x)/vec2(.8660254,1.5),Q=q/vec2(.8660254,1.5);float l=0.;
       if(in_>0.)for(int j=0;j<6;j++){float a=.03+.022*float(j*j+j);vec2 z=di*a;vec2 A=textureLod(tCell,Q+z,0.).rg,B=textureLod(tCell,Q-z,0.).rg;float y=clamp((a-.05)*1.8,0.,1.);l+=(mix(A.r,A.g,y)+mix(B.r,B.g,y))*exp(-a*uScr.z);}
       g+=l*f;
       if(uLamp.z>0.){float along_=dot(dl,cs),ac=abs(dot(dl,vec2(-cs.y,cs.x)));web+=lamp*f*exp(-along_*along_/(uLampSize*uLampSize*2.2))*(3.2*exp(-ac*13.)+.55*exp(-ac*4.));}}
     c+=WHITE*g*in_*uDull.z+web;
   }
   c*=near*fres;
-  if(uLamp.z>0.){float k=mix(1.,.35,dull);c+=lamp*(4.*k*(1.-smoothstep(uLampSize*(1.-.12-.5*dull),uLampSize*(1.+.12+.9*dull),rl))+dull*(.09*exp(-rl*16.)+.012*exp(-rl*4.))+.04*exp(-rl*34.));}
+  if(uLamp.z>0.){float k=mix(1.,.35,dull);c+=lamp*(4.4*k*leds(dl,uLampSize,smoothstep(0.,.55,dull))+.5*exp(-rl*rl/(uLampSize*uLampSize*.9))+dull*(.09*exp(-rl*16.)+.012*exp(-rl*4.))+.04*exp(-rl*34.));}
   if(drop.a>.5){vec2 g=drop.xy*2.-1.;float l=length(g);c+=wide*.10*smoothstep(.75,1.,l);c*=1.-.55*smoothstep(.55,.86,l)*(1.-smoothstep(.92,1.,l));float lx=smoothstep(0.,.05,wide.g+uLamp.z*exp(-rl*5.)*.2);
     c+=WHITE*lx*(1.2*smoothstep(.26,.06,length(g+vec2(.28,.34)))*near+.10*smoothstep(.42,0.,length(g-vec2(.32,.40))));}
   c+=uTint*(.35+.9*wide*near)*mix(1.,1.25,dull);
   c+=dull*WHITE*pow(noise(p*900.).b,16.)*.10*(.15+wide);
   if(uGap.w>0.)c*=smoothstep(.0018,.0034,abs(p.x-uGap.x-uGap.y*p.y));
+#if BANDS
+  if(uTape>0.){float e=9.;for(int i=1;i<BANDS;i++)e=min(e,abs(p.x-uBand[i].x));float a=fwidth(p.x)*.8;
+    float crepe=.84+.22*noise(vec2(p.x*220.,p.y*900.)).r+.10*noise(p*vec2(90.,260.)).g;c*=1.-.55*(1.-smoothstep(uTape,uTape+.011,e));
+    c=mix(c,vec3(.74,.50,.17)*((.10+.80*wide+.30*soft)*near+.012)*crepe,1.-smoothstep(uTape-a,uTape+a,e));}
+#endif
   c*=far*uFade;c=pow(1.-exp(-c*1.5),vec3(1./2.2));vec2 z=(v-.5)*vec2(.9,.75);c*=clamp(1.-dot(z,z)*1.05,0.,1.);
   c+=(noise(fr*.754877666+.5).a-.5)*.012;o=vec4(max(c,uBlack),1.);}`;
 
@@ -146,7 +157,7 @@ export const HOOD = {
   uCeil: [0.1, -0.9, 0, 1], uHalf: [1.55, 2.7], uTube: 0.032, uEnd: [2, 3.2],
   uBlack: [0.0275, 0.0314, 0.0392], uTint: [0.0022, 0.0025, 0.0034],
   uDull: [0.12, 0.05, 0.95, 0.005], uClear: [0.07, 0.018, 0.006, 0], uScr: [1.15, 1.3, 3, 0],
-  uLamp: [0, 0, 0, 0], uLampSize: 0.02, uVeil: 1,
+  uLamp: [0, 0, 0, 0], uLampSize: 0.02, uVeil: 1, uTurn: 0,
 };
 
 /** scratches (count of sheaves, spread, shape of the arcs) */
@@ -339,7 +350,7 @@ export async function lacquer({ software = false, layers = 2, scratch = 1536, we
           const find = shape(w, h);
           kit.show(ctx, w, h, () => {
             picture_.set({
-              ...set, uRes: [w, h], uSlide: [0, 0], uFade: 1, uFrom: [0.5, 0.5, 0, 0], ...o,
+              ...set, uRes: [w, h], uSlide: [0, 0], uFade: 1, uFrom: [0.5, 0.5, 0, 0], uTape: 0, ...o,
               tFind: { t: find, u: T.find }, tScratch: { t: made.tScratch, u: T.scratch }, tCell: { t: made.tCell, u: T.cell },
               tTrace: { t: trace, u: T.trace }, tNoise: { t: made.tNoise, u: T.noise }, tDrops: { t: made.tDrops || made.tNoise, u: T.drops },
               ...(list ? { uBand: { each: 4, all: list.flat() }, uLamps: { each: 2, all: (lamps || list.map(() => [9, 9])).flat() }, uAxis: axis } : {}),

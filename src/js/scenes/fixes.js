@@ -1,6 +1,7 @@
 /** The still picture of each drawn scene, for scripts/scenes-fixes.mjs only (never sent to a visitor). */
 import { lacquer, HOOD } from './vernis.js';
 import { WIDE, PASS } from './capot.js';
+import { TALL, TAPE, bandsOf, lampsOf, wideLook } from './forfaits.js';
 import { along } from './stage.js';
 
 export const fixes = {
@@ -13,6 +14,12 @@ export const fixes = {
         hood.rub((a[0] + dx) * w, (a[1] + dy) * h, (b[0] + dx) * w, (b[1] + dy) * h, (shape === 'wide' ? 0.1 * h : 0.13 * w), w, h);
       }
     hood.draw(w, h, { uSlide: [0, 0.16] });
+  },
+  // the four finishes, the lamp on each of them
+  async forfaits(shop, canvas, shape, w, h) {
+    const wide = shape === 'wide';
+    const panel = await shop.panel(canvas, wide ? wideLook(w, h) : TALL, { bands: 4 });
+    panel.draw(w, h, { bands: bandsOf(wide), axis: wide ? 2 : 0, uTape: wide ? TAPE : 0, uLamp: [0, 0, 1, 0], lamps: lampsOf(panel, wide, [0.62, 0.45], w, h) });
   },
 };
 

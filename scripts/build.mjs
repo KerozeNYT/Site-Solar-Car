@@ -29,6 +29,8 @@ export async function bundle({ outdir = out, minify = true, hash = true, watch =
     chunkNames: hash ? 'chunks/[name]-[hash]' : 'chunks/[name]',
     assetNames: hash ? 'files/[name]-[hash]' : 'files/[name]',
     loader: { '.woff2': 'file' },
+    // (pictures named in a style sheet stay where they are, in public/img/)
+    external: ['/img/*'],
     publicPath: '/assets',
     minify,
     metafile: true,

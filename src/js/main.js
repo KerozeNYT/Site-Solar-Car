@@ -449,32 +449,48 @@ if (document.body.dataset.galerie && 'showModal' in HTMLDialogElement.prototype)
 }
 
 // ---------------------------------------------------------------- the drawn scenes
-// (src/js/scenes/): the code of a scene comes when its section is about two screens away; whoever asked
-// for less motion or less data, and devices without a graphics card, keep its still picture
+// (src/js/scenes/): the code of a scene comes when its section is about two screens away. Devices
+// without a graphics card keep its still picture; so does whoever asked for less motion or less data,
+// except for the scenes that only the hand moves (`data-scene-hand`), which then stay calm
 const scenes = [...document.querySelectorAll('[data-scene]')];
-if (scenes.length && 'IntersectionObserver' in window) {
+if (scenes.length) {
+  const lively = html.classList.contains('tour-live');
   // (a section already reached keeps its length: the page must not jump under the reader)
-  const keep = (el) => el.classList.add(el.getBoundingClientRect().top < innerHeight && html.classList.contains('tour-live') ? 'is-tired' : 'is-still');
-  if (!html.classList.contains('tour-live')) scenes.forEach(keep);
-  else {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const { target: el, isIntersecting } of entries) {
-          if (!isIntersecting) continue;
-          io.unobserve(el);
-          import('./scenes/index.js')
-            .then((m) => m.SCENES[el.dataset.scene]())
-            .then((m) => m.start(el, { software: /[?&]logiciel\b/.test(location.search) }))
-            .catch((err) => {
-              console.warn('[scene] still picture kept:', el.dataset.scene, err?.message || err);
-              keep(el);
-            });
-        }
-      },
-      { rootMargin: '200% 0px' }
-    );
-    scenes.forEach((el) => io.observe(el));
-  }
+  const keep = (el) => el.classList.add(el.getBoundingClientRect().top < innerHeight && lively ? 'is-tired' : 'is-still');
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const { target: el, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        io.unobserve(el);
+        import('./scenes/index.js')
+          .then((m) => m.SCENES[el.dataset.scene]())
+          .then((m) => m.start(el, { software: /[?&]logiciel\b/.test(location.search), calm: !lively }))
+          .catch((err) => {
+            console.warn('[scene] still picture kept:', el.dataset.scene, err?.message || err);
+            keep(el);
+          });
+      }
+    },
+    { rootMargin: '200% 0px' }
+  );
+  for (const el of scenes) lively || 'sceneHand' in el.dataset ? io.observe(el) : keep(el);
+}
+
+// ---------------------------------------------------------------- the visitor's car
+// said once, known on every page (src/js/voiture.js): loaded only if a car is known, or on a touch
+// on the words that ask for it
+let auto;
+const carFile = () => (auto ??= import('./voiture.js'));
+document.addEventListener('click', (e) => {
+  const hit = e.target.closest?.('[data-voiture-open]');
+  if (!hit || !('showModal' in HTMLDialogElement.prototype)) return;
+  e.preventDefault();
+  carFile().then((m) => m.openCar());
+});
+try {
+  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], a[href*="wa.me"], #f-car, [data-booking]')) carFile().then((m) => m.applyCar());
+} catch {
+  // no storage: nothing is known
 }
 
 // ---------------------------------------------------------------- mobile quick actions

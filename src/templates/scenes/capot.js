@@ -1,10 +1,5 @@
 import { esc } from '../pages.js';
-
-/** the still picture of a scene: a tall one for phones, a wide one for the others (scripts/scenes-fixes.mjs) */
-export const stillOf = (id, alt) =>
-  `<picture class="scene__still"><source media="(max-aspect-ratio: 1/1)" srcset="/img/scenes/${id}-tall.webp" width="780" height="1688"><img src="/img/scenes/${id}-wide.webp" width="1600" height="1000" alt="${esc(alt)}" loading="lazy" decoding="async"></picture>`;
-
-const nb = (t) => esc(t).replace(/ (\d[\d  ]*) €/g, '&nbsp;$1&nbsp;€');
+import { nb, simu, stillOf } from './commun.js';
 
 /** Home page: the black hood that the thumb polishes while it scrolls (src/js/scenes/capot.js) */
 export function capotScene(ctx) {
@@ -22,7 +17,7 @@ export function capotScene(ctx) {
           <div class="capot__line"><p>${nb(c.after.replace('{prix}', `${eclat.from} €`))}</p><p class="capot__cta"><a class="btn btn--primary" href="${esc(c.cta.href)}">${esc(c.cta.label)}</a></p></div>
         </div>
       </div>
-      <p class="simu">Simulation</p>
+      ${simu()}
     </div>
   </section>`;
 }

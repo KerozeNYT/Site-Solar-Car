@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { simFor, tintPicturesQuery } from './sims.js';
-import { capotScene } from './scenes/capot.js';
+import { capotScene, heldByScene, sceneFor } from './scenes/index.js';
 import { priceText, vatNote } from '../../content/pricing.js';
 import { coveringPage as CP, FINISHES, EFFECTS } from '../../content/covering.js';
 import { filmTravel } from '../../content/film.js';
@@ -1201,6 +1201,7 @@ function richSections(ctx, s, between = () => '') {
   if (!s.sections) return '';
   return s.sections
     .map((x, i) => {
+      if (heldByScene(ctx, x.id)) return between(x.id); // told by the scene at the top of the page
       const paper = i % 2 === 0 ? ' section--paper' : '';
       const head = `${x.kicker ? `<p class="kicker">${esc(x.kicker)}</p>` : ''}<h2 id="${x.id}-title">${rich(x.title)}</h2>${x.lead ? `<p class="lead">${inline(x.lead)}</p>` : ''}`;
       const note = x.note ? `<p class="rich__note">${inline(x.note)}</p>` : '';
@@ -1480,7 +1481,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
         ${heroProof(ctx, s)}
       </div>
     </header>
-    ${chapters ? chapterNav(chapters) : pageToc(B)}
+    ${chapters ? chapterNav(chapters) : `${pageToc(B)}\n    ${sceneFor(ctx, s, inline)}`}
     ${simFirst ? '' : brefBlock(B, s.intro)}
     ${simFor(ctx, s.slug)}
     ${simFirst ? brefBlock(B, s.intro) : ''}
@@ -1708,6 +1709,7 @@ function coveringServicePage(ctx, s) {
       </div>
     </header>
     ${pageToc(B)}
+    ${sceneFor(ctx, s, inline)}
     ${brefBlock(B, s.intro)}
     ${feature}
 

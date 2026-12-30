@@ -1,4 +1,14 @@
 /* The site's style sheet: the base (main.css), then one file per drawn scene (src/js/scenes/). */
 @import './main.css';
 @import './scenes/commun.css';
+@import './scenes/voiture.css';
 @import './scenes/capot.css';
+@import './scenes/forfaits.css';
+@import './scenes/teinte.css';
+@import './scenes/photo.css';
+@import './scenes/phares.css';
+@import './scenes/ciel.css';
+@import './scenes/film.css';
+@import './scenes/bandes.css';
+@import './scenes/vrais.css';
+@import './scenes/fin.css';

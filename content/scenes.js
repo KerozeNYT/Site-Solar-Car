@@ -1,16 +1,17 @@
 /**
- * Texts and switches of the drawn scenes (src/js/scenes/, src/templates/scenes/).
- * `on: false`: the section is not in the page at all.
+ * Texts and switches of the drawn scenes, one file each (content/scenes/<name>.js; their HTML in
+ * src/templates/scenes/, their code in src/js/scenes/, their looks in src/styles/scenes/).
+ * `on: false`: the scene is not in the page at all, and what it replaced comes back.
  */
-export const scenes = {
-  // home page, after the film
-  capot: {
-    on: true,
-    title: 'Votre écran est un capot noir.',
-    // the finger of a phone, the hand on a computer
-    thumb: 'Votre pouce vient de le polir.',
-    hand: 'Votre main vient de le polir.',
-    after: 'Nous le faisons sur votre voiture. Polissage dès {prix}.',
-    cta: { label: 'Voir les quatre forfaits', href: '/detailing-carrosserie/' },
-  },
-};
+import capot from './scenes/capot.js';
+import forfaits from './scenes/forfaits.js';
+import teinte from './scenes/teinte.js';
+import photo from './scenes/photo.js';
+import phares from './scenes/phares.js';
+import ciel from './scenes/ciel.js';
+import film from './scenes/film.js';
+import bandes from './scenes/bandes.js';
+import vrais from './scenes/vrais.js';
+import fin from './scenes/fin.js';
+
+export const scenes = { capot, forfaits, teinte, photo, phares, ciel, film, bandes, vrais, fin };

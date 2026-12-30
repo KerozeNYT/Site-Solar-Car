@@ -65,3 +65,40 @@
     display: none;
   }
 }
+/* the golden masking tape (public/img/scenes/ruban.webp, drawn by scripts/ruban.py): a name, a word,
+   a price. Its torn ends do not stretch, its middle repeats. */
+.tape {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 42px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0 solid transparent;
+  border-width: 0 28px;
+  border-image: url('/img/scenes/ruban.webp') 0 56 fill / 0 28px / 0 repeat;
+  background: none;
+  color: #17120a;
+  font: 600 1.0625rem/1 var(--font);
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  text-decoration: none;
+  filter: drop-shadow(0 7px 7px rgba(0, 0, 0, 0.55));
+}
+.tape__note {
+  overflow: hidden;
+  font-weight: 500;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+}
+.tape__price {
+  margin-left: auto;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tape small {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}

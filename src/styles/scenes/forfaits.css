@@ -1,0 +1,246 @@
+/* Detailing page: one black panel, four finishes (src/js/scenes/forfaits.js). On a phone: the panel,
+   its golden tapes, then one package at a time; on a wide screen: the four side by side, under the hood. */
+.forfaits {
+  position: relative;
+  padding-bottom: clamp(56px, 9vw, 104px);
+  scroll-margin-top: var(--header-h);
+  background: var(--bg);
+}
+.forfaits__stage {
+  height: calc(100vh - var(--header-h));
+  height: calc(100svh - var(--header-h));
+  min-height: 560px;
+  max-height: 900px;
+  isolation: isolate;
+  touch-action: pan-y;
+}
+.forfaits__stage::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: 13%;
+  background: linear-gradient(rgba(7, 8, 10, 0), var(--bg) 92%);
+  pointer-events: none;
+}
+.forfaits__stage::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 25%;
+  background: linear-gradient(var(--bg) 84%, rgba(7, 8, 10, 0));
+  pointer-events: none;
+}
+.forfaits.is-live .scene__canvas {
+  display: block;
+}
+.forfaits.is-live .scene__still {
+  visibility: hidden;
+}
+.forfaits__head {
+  position: absolute;
+  z-index: 2;
+  top: 3.4%;
+  left: 0;
+  right: 0;
+}
+.forfaits__stage .tape {
+  position: absolute;
+  z-index: 3;
+  left: -10px;
+  right: 14px;
+  padding-left: calc(var(--gutter) - 18px);
+  cursor: pointer;
+  transform: translateY(-50%) rotate(var(--turn, -0.7deg));
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+.forfaits__stage [data-tape='essentiel'] {
+  top: 24%;
+}
+.forfaits__stage [data-tape='eclat'] {
+  top: 40%;
+  --turn: 0.5deg;
+}
+.forfaits__stage [data-tape='correction'] {
+  top: 56.5%;
+  --turn: -0.4deg;
+}
+.forfaits__stage [data-tape='signature'] {
+  top: 73%;
+  --turn: 0.8deg;
+}
+.forfaits .simu {
+  margin: 9px 0 0;
+}
+.forfaits__below {
+  position: relative;
+  z-index: 2;
+  scroll-margin-top: 44svh;
+}
+/* the tape of the package shown */
+.forfaits__stage .tape {
+  transition: filter 0.25s;
+}
+.forfaits[data-choix='essentiel'] .tape:not([data-tape='essentiel']),
+.forfaits[data-choix='eclat'] .tape:not([data-tape='eclat']),
+.forfaits[data-choix='correction'] .tape:not([data-tape='correction']),
+.forfaits[data-choix='signature'] .tape:not([data-tape='signature']) {
+  filter: brightness(0.7) drop-shadow(0 7px 7px rgba(0, 0, 0, 0.55));
+}
+.forfaits__pick {
+  display: flex;
+  margin: 0 0 22px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 14px;
+}
+.forfaits__pick label {
+  position: relative;
+  flex: 1 1 auto;
+}
+.forfaits__pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.forfaits__pick span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  color: var(--text-2);
+  font-weight: 500;
+  font-size: clamp(0.8125rem, 3.7vw, 0.9375rem);
+}
+.forfaits__pick input:checked + span {
+  background: #1d2028;
+  color: var(--text);
+}
+.forfaits__pick input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.forfait {
+  scroll-margin-top: calc(var(--header-h) + 24px);
+}
+.forfait__price {
+  margin: 0;
+  font-family: 'Archivo Geant', var(--font);
+  font-weight: 600;
+  font-stretch: 112%;
+  font-size: clamp(3rem, 15vw, 3.75rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.forfait__price small {
+  margin-right: 0.28em;
+  color: var(--text-2);
+  font: 500 1.125rem/1 var(--font);
+  letter-spacing: -0.01em;
+  vertical-align: 0.5em;
+}
+.forfait h3 {
+  margin: 12px 0 6px;
+  font-size: 1.375rem;
+}
+.forfait__tag {
+  margin: 0 0 18px;
+  color: var(--text-2);
+}
+.forfait .checklist {
+  margin: 24px 0 0;
+}
+.forfait__for {
+  margin: 18px 0 0;
+  color: var(--text-2);
+}
+.forfaits__note {
+  max-width: 62ch;
+  margin: clamp(28px, 5vw, 56px) 0 0;
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+.forfaits__lead {
+  max-width: 72ch;
+  margin: 16px 0 0;
+  color: var(--text-2);
+}
+.forfaits .rich__note {
+  max-width: 72ch;
+}
+/* one package at a time, where the browser knows :has(); elsewhere, the four one after the other */
+@supports selector(:has(*)) {
+  @media (max-width: 899px) {
+    .forfait {
+      display: none;
+    }
+    .forfaits__below:has(#choix-essentiel:checked) [data-forfait='essentiel'],
+    .forfaits__below:has(#choix-eclat:checked) [data-forfait='eclat'],
+    .forfaits__below:has(#choix-correction:checked) [data-forfait='correction'],
+    .forfaits__below:has(#choix-signature:checked) [data-forfait='signature'] {
+      display: block;
+    }
+  }
+}
+@supports not selector(:has(*)) {
+  .forfaits__pick {
+    display: none;
+  }
+  .forfait + .forfait {
+    margin-top: 40px;
+  }
+}
+@media (min-width: 900px) {
+  .forfaits__stage {
+    height: min(100svh - 140px, 56vw);
+    max-height: none;
+    touch-action: auto;
+  }
+  .forfaits__stage::after {
+    height: 44%;
+    background: linear-gradient(rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.86) 52%, var(--bg) 82%);
+  }
+  .forfaits__stage::before {
+    height: 34%;
+    background: linear-gradient(var(--bg) 58%, rgba(7, 8, 10, 0));
+  }
+  .forfaits__head {
+    top: 7%;
+  }
+  .forfaits__head .giant {
+    text-wrap: nowrap;
+  }
+  .forfaits__stage .tape,
+  .forfaits__pick {
+    display: none;
+  }
+  .forfaits .simu {
+    margin-top: 14px;
+  }
+  .forfaits__below {
+    margin-top: calc(min(100svh - 140px, 56vw) * -0.24);
+  }
+  .forfaits__list {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0 clamp(20px, 2.6vw, 40px);
+  }
+  .forfait {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 6;
+    align-content: start;
+  }
+  .forfait__price {
+    font-size: clamp(2.5rem, 3.6vw, 3.5rem);
+  }
+  .forfait__cta {
+    justify-self: start;
+    align-self: start;
+  }
+}
