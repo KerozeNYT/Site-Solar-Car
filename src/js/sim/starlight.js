@@ -79,7 +79,7 @@ export function setup({ section, form }) {
     setQuote(section, {
       prestation: 'ciel-etoile',
       vehicle: label,
-      config: `Ciel étoilé — ${count} étoiles, intensité ${s.intensity || 100} %, couleur ${colorName('c1')}${s.opt.has('bicolor') ? ` / ${colorName('c2')}` : ''}${optLabels.length ? ', ' + optLabels.join(', ') : ''} — ${label}`,
+      config: `Ciel étoilé : ${count} étoiles, intensité ${s.intensity || 100} %, couleur ${colorName('c1')}${s.opt.has('bicolor') ? ` / ${colorName('c2')}` : ''}${optLabels.length ? ', ' + optLabels.join(', ') : ''}. Catégorie de véhicule : ${label}`,
     });
     apply();
   }

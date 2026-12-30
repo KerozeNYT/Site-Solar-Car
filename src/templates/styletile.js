@@ -35,7 +35,7 @@ export function styleTilePage(ctx) {
 <body>
 <main class="container tile">
   <p class="kicker">Planche de style</p>
-  <h1>${esc(ctx.business.name)} — identité web</h1>
+  <h1>${esc(ctx.business.name)}, identité web</h1>
   <p class="lead">Charte V3 « garage de nuit » : logo officiel (logotype passé en ivoire sur fond sombre, blason inchangé), noir profond, or du blason. Polices Geist (texte et titres), Instrument Serif italique (mot mis en valeur), Geist Mono (surtitres et chiffres). Tous les éléments ci-dessous utilisent les vrais jetons CSS du site.</p>
   <div class="tile-grid">
     <section class="tile-card">
@@ -63,7 +63,7 @@ export function styleTilePage(ctx) {
     </section>
     <section class="tile-card dark">
       <h2>Sur fond immersif</h2>
-      <p class="kicker" style="color:var(--gold-300)">01 — Vitres teintées</p>
+      <p class="kicker" style="color:var(--gold-300)">01. Vitres teintées</p>
       <p style="font-size:1.8rem;font-weight:600;letter-spacing:-.035em;color:var(--text);line-height:1.05">Des films solaires <em class="title-em">posés dans les règles</em></p>
       <p class="readout"><span class="readout__label">Transmission lumineuse arrière</span> <span class="readout__value">35</span><span class="readout__unit"> %</span></p>
       <div class="ctas"><a class="btn btn--primary" href="#">Demander un devis</a><a class="btn btn--ghost" href="#">Voir les prestations</a></div>

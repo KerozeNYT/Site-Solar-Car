@@ -30,7 +30,7 @@ export const business = {
   // Legal status: SOLAR CAR 37 is the trade name of an individual entrepreneur (EI,
   // micro-entreprise). The law asks for the name followed by "EI" on documents.
   legalName: 'Nicolas MALAGA EI',
-  legalForm: 'Entrepreneur individuel (EI) — micro-entreprise',
+  legalForm: 'Entrepreneur individuel (EI), micro-entreprise',
   owner: 'Nicolas MALAGA',
   phone: '06 12 04 57 00',
   // WhatsApp (16 December 2026): the same mobile number, international form without « + » or spaces
@@ -203,7 +203,7 @@ export const home = {
     loading: 'Préparation du studio 3D',
     chapters: {
       hero: {
-        kicker: 'Atelier à Vouvray — Tours (37)',
+        kicker: 'Atelier à Vouvray, près de Tours (37)',
         // the H1 reads « SOLAR CAR 37 — Vitres teintées, film solaire & esthétique automobile près
         // de Tours »: the words people search for, under the name (the page title says the same);
         // detailing, covering and the rest are named in the text just below
@@ -222,15 +222,17 @@ export const home = {
         side: 'left',
       },
       tint: {
-        kicker: '01 — Vitres teintées',
+        kicker: '01. Vitres teintées',
         title: 'Des films solaires *posés dans les règles*',
         text: 'Plus d’intimité, moins de chaleur et d’UV : de 70 % à 5 % de lumière. À l’avant, la loi veut au moins 70 % de lumière, vitre et film compris. Nous faisons le point avec vous, zone par zone.',
         readout: 'vlt',
+        // `linkHint`: what the visitor finds behind the link, and only what is there
         link: { label: 'Découvrir les vitres teintées', href: '/vitres-teintees/' },
+        linkHint: 'Simulateur · tarifs · questions fréquentes',
         side: 'left',
       },
       tail: {
-        kicker: '02 — Feux arrière teintés',
+        kicker: '02. Feux arrière teintés',
         title: 'Un regard plus sombre, des feux *toujours lisibles*',
         text: 'Film fumé coupé sur mesure, du voile léger au noir profond. Avant la pose, nous vous disons quelle teinte choisir et ce que dit la loi.',
         link: { label: 'Découvrir les feux teintés', href: '/feux-arriere-teintes/' },
@@ -238,14 +240,15 @@ export const home = {
         side: 'right',
       },
       detailing: {
-        kicker: '03 — Detailing carrosserie',
+        kicker: '03. Detailing carrosserie',
         title: 'Le brillant d’origine, *panneau par panneau*',
         text: 'On lave, on décontamine, on polit les micro-rayures, puis on protège. La ligne qui avance sépare la peinture terne de la peinture corrigée.',
         link: { label: 'Découvrir le detailing', href: '/detailing-carrosserie/' },
+        linkHint: `Forfaits dès ${P.detailingFrom()} · comparatif · questions fréquentes`,
         side: 'left',
       },
       covering: {
-        kicker: '04 — Covering & déchromage',
+        kicker: '04. Covering & déchromage',
         title: 'Une nouvelle couleur, *sans toucher à la peinture*',
         text: 'Covering complet ou partiel : brillant, satiné, mat ou effet carbone, et chromes passés au noir. Changez de style sans repeindre. Et revenez à la teinte d’origine quand vous le voulez.',
         link: { label: 'Découvrir le covering', href: '/covering-dechromage/' },
@@ -253,14 +256,15 @@ export const home = {
         side: 'left',
       },
       stars: {
-        kicker: '05 — Ciel étoilé',
+        kicker: '05. Ciel étoilé',
         title: 'Une nuit étoilée *au-dessus de vos têtes*',
         text: 'Des centaines de points de fibre optique dans le pavillon. Une lumière douce, que vous réglez. L’habitacle devient une nuit d’été.',
         link: { label: 'Découvrir le ciel étoilé', href: '/ciel-etoile/' },
+        linkHint: 'Simulateur · tarifs · questions fréquentes',
         side: 'left',
       },
       headlights: {
-        kicker: '06 — Rénovation de phares',
+        kicker: '06. Rénovation de phares',
         title: 'Des optiques claires *comme au premier jour*',
         text: 'Ponçage, polissage, puis protection anti-UV. Les phares jaunis redeviennent clairs, et vous voyez mieux la nuit.',
         readout: 'beforeAfter',
@@ -762,7 +766,7 @@ export const reviews = {
 
 export const contactPage = {
   seo: {
-    title: 'Contact et devis — atelier de Vouvray (Tours) | SOLAR CAR 37',
+    title: 'Contact et devis : atelier de Vouvray (Tours) | SOLAR CAR 37',
     description:
       'Devis vitres teintées, feux, detailing, covering, ciel étoilé, phares : 06 12 04 57 00 ou contact@solarcar37.fr. Atelier : 395 rue des Entrepreneurs, Vouvray.',
   },

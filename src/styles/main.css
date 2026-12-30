@@ -91,7 +91,8 @@
   --on-dark-muted: #ada99f;
   --danger: #ff7b6e;
   --ok: #57c993;
-  --gold-metal: linear-gradient(100deg, #e5b445 0%, #a8691f 22%, #f1da93 47%, #b9792a 70%, #e9c56c 100%);
+  /* the darkest band keeps 4.5:1 with the dark text of the buttons (--on-accent) */
+  --gold-metal: linear-gradient(100deg, #e5b445 0%, #aa6a20 22%, #f1da93 47%, #b9792a 70%, #e9c56c 100%);
   --gold-soft: linear-gradient(135deg, #f3e2a8, #dcb15a);
   --radius: 18px;
   --radius-sm: 11px;
@@ -113,6 +114,32 @@
 }
 [hidden] {
   display: none !important;
+}
+/* a hyphenated word of a title is never cut on its hyphen (keepWhole, scripts/lib/espaces.mjs),
+   except where the line is too short for it: the long names of towns on the small phones, any word on
+   a page zoomed in below 320 px */
+.nb {
+  white-space: nowrap;
+}
+@media (max-width: 459px) {
+  .nb-460 {
+    white-space: normal;
+  }
+}
+@media (max-width: 399px) {
+  .nb-400 {
+    white-space: normal;
+  }
+}
+@media (max-width: 339px) {
+  .nb-340 {
+    white-space: normal;
+  }
+}
+@media (max-width: 319px) {
+  .nb {
+    white-space: normal;
+  }
 }
 html {
   -webkit-text-size-adjust: 100%;
@@ -447,8 +474,9 @@ p {
   padding: 8px 2px;
   border-bottom: 2px solid transparent;
 }
+/* (:where: the gold « Prendre RDV » keeps its own dark text on /reservation/, same weight of the rule) */
 .site-nav__list a:not(.btn):hover,
-.site-nav__list a[aria-current='page'] {
+.site-nav__list a[aria-current='page']:where(:not(.btn)) {
   border-color: var(--gold-500);
   color: var(--text);
 }
@@ -2870,7 +2898,6 @@ p {
 }
 .cov-offer .btn {
   align-self: flex-start;
-  color: var(--ink);
 }
 .cov-films__grid {
   display: grid;
@@ -3977,10 +4004,10 @@ p {
   }
   .action-bar a.action-bar__main {
     background: var(--gold-metal);
-    color: var(--navy-900);
+    color: var(--on-accent);
   }
   .action-bar a.action-bar__main svg {
-    color: var(--navy-900);
+    color: var(--on-accent);
   }
   .action-bar.is-hidden {
     transform: translateY(140%);
@@ -10112,7 +10139,7 @@ html[data-saison='nouvel-an'] .saison-fx {
 .page-toc a[aria-current] {
   border-color: transparent;
   background: var(--gold-metal);
-  color: #15110a;
+  color: var(--on-accent);
 }
 @media (min-width: 1000px) {
   .page-toc {
@@ -10243,18 +10270,26 @@ html[data-saison='nouvel-an'] .saison-fx {
   display: none;
 }
 
-/* a service told by a single before / after job: the photo wide, its text beside it */
-@media (min-width: 900px) {
-  .page-service .works:has(> li:only-child .ba) {
-    grid-template-columns: minmax(0, 980px);
+/* one or two jobs fill the row (worksList, src/templates/pages.js), where three columns would leave a
+   hole: a single job is a wide card, its photo (or its before / after) on the left and its text
+   beside it; two jobs share the width. On a phone, nothing changes. */
+@media (min-width: 761px) {
+  .works--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .page-service .works > li:only-child:has(.ba) {
+  .works--one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .works--one > .work {
     display: grid;
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     align-items: center;
   }
-  .page-service .works > li:only-child:has(.ba) .work__body {
-    padding: 28px 34px;
+  .works--one .work__body {
+    padding: clamp(22px, 3.2vw, 44px);
+  }
+  .works--one .work__body h3 {
+    font-size: clamp(1.4rem, 2.3vw, 1.95rem);
   }
 }
 

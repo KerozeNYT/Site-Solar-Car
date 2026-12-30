@@ -67,7 +67,7 @@ export function startGift(root) {
     $('[data-free]').hidden = !free;
     const a = amount();
     setAmount(card, a ?? (free ? 0 : 100));
-    $('[data-gift-total]').textContent = a ? `${cardAmount(a)} €` : '—';
+    $('[data-gift-total]').textContent = a ? ` · ${cardAmount(a)}\u00a0€` : '';
     card.look(radio('look') || 'or');
     card.set('to', val('to'));
     if (!senderTouched) field('sender').value = val('firstName');

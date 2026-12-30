@@ -4,7 +4,7 @@
 // its length, the booking terms, and the deposit paid on Stripe (the appointment confirmed once
 // paid); or accepted only (the workshop calls back). Booking server: GET /api/devis,
 // GET /api/devis/creneaux, POST /api/devis/reserver, POST /api/devis/accepter.
-import { bookingRules } from '../../content/booking.js';
+import { bookingRules, itemName } from '../../content/booking.js';
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -17,12 +17,12 @@ const dayLabel = (date) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 const hourLabel = (t) => t.replace(/^0/, '').replace(':', ' h ');
-/** « Dépôt du véhicule : lundi 14 décembre à 8 h 00 — restitution : mardi 15 décembre, à partir de 10 h 00 » */
+/** « Dépôt du véhicule : lundi 14 décembre à 8 h 00. Restitution : mardi 15 décembre, à partir de 10 h 00 » */
 const handOver = (date, time, ends) => {
   const e = ends?.[time];
   if (!e) return `${dayLabel(date)} à ${hourLabel(time)}`;
   const [ed, et] = e.split(' ');
-  return `Dépôt du véhicule : ${dayLabel(date)} à ${hourLabel(time)} — restitution : ${ed === date ? 'le même jour' : dayLabel(ed)}, à partir de ${hourLabel(et)}`;
+  return `Dépôt du véhicule : ${dayLabel(date)} à ${hourLabel(time)}. Restitution : ${ed === date ? 'le même jour' : dayLabel(ed)}, à partir de ${hourLabel(et)}`;
 };
 /** a start and its end: « 8 h 00 – 15 h 00 », or « 15 h 00 → mar. 9, 9 h 00 » (a long job) */
 const spanLabel = (date, time, ends) => {
@@ -109,7 +109,7 @@ export function startQuoteAccept(box) {
       if (info.lines?.length) {
         for (const l of info.lines) {
           const li = el('li');
-          const what = el('span', null, `${l.qty > 1 ? `${String(l.qty).replace('.', ',')} × ` : ''}${l.label}`);
+          const what = el('span', null, `${l.qty > 1 ? `${String(l.qty).replace('.', ',')} × ` : ''}${itemName(l.label)}`);
           // (a window tint's words: one line each, as on the quote)
           if (l.detail) {
             const sm = el('small', null, l.detail);

@@ -1,4 +1,5 @@
 import { tintVehicles } from '../../../content/pricing.js';
+import { itemName } from '../../../content/booking.js';
 import { premium, tierOf, nextTier } from '../../../content/offers.js';
 import { dust, confetti, holo, countUp, glassLight, tap, still } from './fx.js';
 import { bookScreen, bookReturn } from './book.js';
@@ -593,9 +594,9 @@ function home() {
         <div class="ax-next__main">
           <p class="ax-kicker">Prochain rendez-vous</p>
           <h2 class="ax-h2">${esc(dayLabel(next.date))}<br><em>${esc(hour(next.time))}</em></h2>
-          <ul class="ax-next__items">${next.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
+          <ul class="ax-next__items">${next.items.map((i) => `<li>${esc(itemName(i))}</li>`).join('')}</ul>
           <p class="ax-muted">${next.left > 0 ? `Reste à régler à l’atelier : <b>${euros(next.left)}</b>` : 'Tout est réglé.'}</p>
-          <div class="ax-next__go"><a class="ax-btn ax-btn--ghost ax-btn--sm" href="${mapsUrl()}" target="_blank" rel="noopener">${icon.pin}Itinéraire</a><button class="ax-btn ax-btn--ghost ax-btn--sm" type="button" data-act="ics" data-date="${esc(next.date)}" data-time="${esc(next.time)}" data-items="${esc(next.items.join(' + '))}">${icon.cal}Agenda</button></div>
+          <div class="ax-next__go"><a class="ax-btn ax-btn--ghost ax-btn--sm" href="${mapsUrl()}" target="_blank" rel="noopener">${icon.pin}Itinéraire</a><button class="ax-btn ax-btn--ghost ax-btn--sm" type="button" data-act="ics" data-date="${esc(next.date)}" data-time="${esc(next.time)}" data-items="${esc(next.items.map(itemName).join(' + '))}">${icon.cal}Agenda</button></div>
         </div>
       </section>`
     : `<section class="ax-card ax-next ax-next--none ax-in"><div class="ax-next__main"><p class="ax-kicker">Rendez-vous</p><h2 class="ax-h2">Rien de prévu <em>pour l’instant</em></h2><p class="ax-muted">Les créneaux de l’atelier, en direct : 8 h, 10 h, 13 h ou 15 h.</p><button class="ax-btn ax-btn--gold ax-btn--sm" type="button" data-go="#/reserver"><span>Trouver un créneau</span>${icon.arrow}</button></div></section>`;
@@ -603,7 +604,7 @@ function home() {
     ? `<section class="ax-card ax-in"><p class="ax-kicker">Mes cartes et bons</p><ul class="ax-list">${me.cards.map((c) => `<li><span class="ax-list__ic">${icon.gift}</span><span><b>${esc(c.label)}</b><small>${esc(c.code)} · jusqu’au ${esc(longDate(c.expires))}</small></span><b class="ax-list__v">${euros(c.balance)}</b></li>`).join('')}</ul></section>`
     : '';
   const past = (me.rdv?.past || []).length
-    ? `<section class="ax-card ax-in"><p class="ax-kicker">Historique</p><ul class="ax-list">${me.rdv.past.slice(0, 6).map((r) => `<li><span class="ax-list__ic">${icon.check}</span><span><b>${esc(r.items.join(' + ') || 'Prestation')}</b><small>${esc(dayLabel(r.date, { day: 'numeric', month: 'long', year: 'numeric' }))}${r.vehicle ? ` · ${esc(r.vehicle)}` : ''}</small></span><b class="ax-list__v">${euros(r.total)}</b></li>`).join('')}</ul><button class="ax-link" type="button" data-go="#/documents">${icon.doc}<span>Factures, certificats et photos dans <b>Mes documents</b></span>${icon.arrow}</button></section>`
+    ? `<section class="ax-card ax-in"><p class="ax-kicker">Historique</p><ul class="ax-list">${me.rdv.past.slice(0, 6).map((r) => `<li><span class="ax-list__ic">${icon.check}</span><span><b>${esc(r.items.map(itemName).join(' + ') || 'Prestation')}</b><small>${esc(dayLabel(r.date, { day: 'numeric', month: 'long', year: 'numeric' }))}${r.vehicle ? ` · ${esc(r.vehicle)}` : ''}</small></span><b class="ax-list__v">${euros(r.total)}</b></li>`).join('')}</ul><button class="ax-link" type="button" data-go="#/documents">${icon.doc}<span>Factures, certificats et photos dans <b>Mes documents</b></span>${icon.arrow}</button></section>`
     : '';
   render(
     `<section class="ax-screen ax-home">
@@ -668,7 +669,7 @@ function garage({ tryTint = false } = {}) {
     `<section class="ax-screen ax-garage">
       <div class="ax-in"><p class="ax-kicker">Mon garage</p><h1 class="ax-title ax-title--md">${draft.length > 1 ? 'Mes <em>voitures</em>' : 'Ma <em>voiture</em>'}</h1></div>
       <div class="ax-garage__strip ax-in">
-        ${draft.map((c) => `<button type="button" class="ax-carcard${c.id === car.id ? ' is-on' : ''}" data-edit="${esc(c.id)}"><i style="--c:${esc(c.color)}"></i><b>${esc(c.label || 'Nouvelle voiture')}</b><small>${esc(c.plate || typeLabel(c.type) || '—')}</small></button>`).join('')}
+        ${draft.map((c) => `<button type="button" class="ax-carcard${c.id === car.id ? ' is-on' : ''}" data-edit="${esc(c.id)}"><i style="--c:${esc(c.color)}"></i><b>${esc(c.label || 'Nouvelle voiture')}</b><small>${esc(c.plate || typeLabel(c.type) || 'à compléter')}</small></button>`).join('')}
         ${draft.length < 6 ? `<button type="button" class="ax-carcard ax-carcard--add" data-act="car-add">${icon.plus}<b>Ajouter</b></button>` : ''}
       </div>
       ${vcard(car)}
@@ -693,7 +694,7 @@ function garage({ tryTint = false } = {}) {
   wireCar($('[data-form="car"]'), car, () => {
     bar.classList.add('is-on');
     const card = $(`[data-edit="${CSS.escape(car.id)}"]`);
-    if (card) card.innerHTML = `<i style="--c:${esc(car.color)}"></i><b>${esc(car.label || 'Nouvelle voiture')}</b><small>${esc(car.plate || typeLabel(car.type) || '—')}</small>`;
+    if (card) card.innerHTML = `<i style="--c:${esc(car.color)}"></i><b>${esc(car.label || 'Nouvelle voiture')}</b><small>${esc(car.plate || typeLabel(car.type) || 'à compléter')}</small>`;
   });
   const range = $('[data-sim-range]');
   range.addEventListener('input', () => {
@@ -1066,7 +1067,7 @@ export function ics(date, time, items, minutes = 120) {
   const end = new Date(start.getTime() + minutes * 60000);
   const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const text = (s) => String(s).replace(/[\\,;]/g, (c) => '\\' + c);
-  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SOLAR CAR 37//Appli//FR', 'BEGIN:VEVENT', `UID:${date}-${time.replace(':', '')}@solarcar37.fr`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, `SUMMARY:${text(`SOLAR CAR 37 — ${items}`)}`, `LOCATION:${text(D.address)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SOLAR CAR 37//Appli//FR', 'BEGIN:VEVENT', `UID:${date}-${time.replace(':', '')}@solarcar37.fr`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, `SUMMARY:${text(`SOLAR CAR 37, ${items}`)}`, `LOCATION:${text(D.address)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
   a.download = 'rendez-vous-solar-car-37.ics';

@@ -53,7 +53,7 @@ export const landing = {
   },
   kicker: 'Film de pare-brise · Vouvray, près de Tours',
   h1: 'Pare-brise irisé : *le film à effet caméléon*',
-  lead: `Un film transparent posé à l’intérieur du pare-brise, qui renvoie des reflets colorés changeant avec l’angle et la lumière. À l’atelier SOLAR CAR 37, à Vouvray (13,1 km du centre de Tours), il se pose en ${colorList}, pour ${irise}, seul ou avec vos vitres teintées.`,
+  lead: `Un film transparent posé à l’intérieur du pare-brise, qui renvoie des reflets colorés changeant avec l’angle et la lumière. À l’atelier SOLAR CAR 37, à Vouvray (13 km du centre de Tours), il se pose en ${colorList}, pour ${irise}, seul ou avec vos vitres teintées.`,
   photo: {
     id: 'bmw-m2-grise-pare-brise-irise',
     alt: 'BMW M2 grise de trois quarts avant, pare-brise irisé aux reflets bleus et violets',
@@ -71,7 +71,6 @@ export const landing = {
         'Sur la BMW M2 en photo, le même film paraît violet de trois quarts avant et bleu vu de côté. Le reflet dépend aussi du ciel, du soleil et de la couleur de la carrosserie : c’est un effet vivant, jamais tout à fait le même d’une heure à l’autre.',
         'Le film irisé se choisit pour son allure. Si vous cherchez avant tout du confort sous le soleil, sans reflet coloré, le film athermique est l’autre film de pare-brise de l’atelier, à ' + athermique + '.',
       ],
-      note: 'Les couleurs se prévisualisent sur une voiture en 3D dans le [simulateur des vitres teintées](/vitres-teintees/#simulateur), pare-brise compris.',
     },
     {
       type: 'blocks',
@@ -141,7 +140,7 @@ export const landing = {
       kicker: 'Venir de Tours',
       title: 'Un atelier à Vouvray, *à 13 km de Tours*',
       text: [
-        'L’atelier SOLAR CAR 37 se trouve à Vouvray, 395 rue des Entrepreneurs, au nord-est de l’agglomération : 13,1 km du centre de Tours par la route, environ 11 minutes sans bouchons. Il est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h ; le plan d’accès est sur la page de [l’atelier](/atelier-vouvray/).',
+        'L’atelier SOLAR CAR 37 se trouve à Vouvray, 395 rue des Entrepreneurs, au nord-est de l’agglomération : 13 km du centre de Tours par la route, environ 11 minutes sans bouchons. Il est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h ; le plan d’accès est sur la page de [l’atelier](/atelier-vouvray/).',
         'Pour un pare-brise seul, [décrivez votre voiture](/contact/?prestation=vitres-teintees&forfait=pare-brise-irise) (modèle, année, couleur de film souhaitée) ou appelez le 06 12 04 57 00. Pour un pare-brise avec des vitres teintées, la [réservation en ligne](/reservation/) affiche le prix de votre voiture et les créneaux libres.',
       ],
     },

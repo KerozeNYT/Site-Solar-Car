@@ -82,7 +82,7 @@ export function startTintSimple(section) {
         : `${ZONES[zone].label} : ${ZONES[zone].detail}.`
       : `${car.label} : forfait spécifique. Le devis est gratuit, avec une réponse sous 48\u00a0h ouvrées.`;
     law.hidden = zone === 'rear';
-    const config = `Vitres teintées — ${ZONES[zone].label} (${ZONES[zone].detail}) — ${car.label} (${car.example})${p == null ? ' — sur devis' : ` — ${fmt(p)} indicatif`}`;
+    const config = `Vitres teintées : ${ZONES[zone].label.toLowerCase()} (${ZONES[zone].detail}), ${car.label} (${car.example}), ${p == null ? 'sur devis' : `${fmt(p)} indicatif`}`;
     const url = new URL(quote.getAttribute('href'), location.href);
     url.searchParams.set('prestation', 'vitres-teintees');
     url.searchParams.set('vehicule', `${car.label} (${car.example})`);

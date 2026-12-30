@@ -148,7 +148,7 @@ export async function startTour(section) {
     if (active) {
       const i = order.indexOf(active);
       indexEl.textContent = String(i + 1).padStart(2, '0');
-      nameEl.textContent = names[active].replace(/^\d+\s*—\s*/, '');
+      nameEl.textContent = names[active].replace(/^\d+\. /, '');
     }
     for (const r of readouts) {
       if (r.dataset.readout === 'vlt') r.textContent = Math.round(e.rearVLT * 100);

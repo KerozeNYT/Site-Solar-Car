@@ -61,7 +61,7 @@ const vehicleGroup = (pricing, legend = 'Votre véhicule', checked = 'berline') 
  *  the script runs, and without it) */
 const total = (note = '', { quote = false, value = '' } = {}) => `<div class="sim__total" aria-live="polite">
           <span class="sim__total-label">${quote ? 'Tarif' : 'Tarif indicatif'}</span>
-          <span class="sim__total-value" data-total>${quote ? 'Sur devis' : value || '—'}</span>
+          <span class="sim__total-value" data-total>${(!quote && value) || 'Sur devis'}</span>
           <p class="sim__detail" data-detail>${esc(note)}</p>
         </div>`;
 
@@ -140,7 +140,7 @@ export function simTintSimple(ctx, pictures) {
         </fieldset>
         <div class="tsim__price" aria-live="polite">
           <span>Prix net, pose comprise</span>
-          <strong data-price>—</strong>
+          <strong data-price>${first.quote ? 'Sur devis' : fmt(price(first).rear)}</strong>
           <small data-price-note></small>
         </div>
         <p class="tsim__law" data-law hidden>À l’avant, la loi impose au moins ${glazing.frontMin} % de lumière, vitre et film compris : seul un film très clair convient, contrôlé sur votre véhicule. Les vitres arrière et la lunette peuvent être aussi foncées que vous le souhaitez (${tint.shades.join(', ')} %, toutes au même prix).</p>
@@ -258,7 +258,7 @@ export function simStarlight(ctx) {
         <fieldset class="sim__group">
           <legend>Couleur des étoiles</legend>
           ${chips('c1', colors, '#ffffff')}
-          <label class="choice" style="margin-top:10px"><input type="checkbox" name="opt" value="bicolor"> Bicolore — seconde couleur :</label>
+          <label class="choice" style="margin-top:10px"><input type="checkbox" name="opt" value="bicolor"> Bicolore, seconde couleur :</label>
           <div data-c2>${chips('c2', colors, '#9fc6ff')}</div>
         </fieldset>
         <fieldset class="sim__group">

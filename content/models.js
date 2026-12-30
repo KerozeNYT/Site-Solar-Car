@@ -92,8 +92,8 @@ export const models = [
         rows: [
           [`${rear.label} (vitres arrière, custodes, lunette)`, eur(T3.rearMi), eur(T3.rearWhole)],
           [`${full.label} (avec les 2 vitres avant)`, eur(T3.fullMi), eur(T3.fullWhole)],
-          ['2 vitres avant seules', eur(tint.frontOnly), false],
-          ['2 vitres avant et 2 custodes', eur(tint.frontQuarters), false],
+          ['2 vitres avant seules', eur(tint.frontOnly), 'sans objet'],
+          ['2 vitres avant et 2 custodes', eur(tint.frontQuarters), 'sans objet'],
         ],
         note: `Le prix ne dépend pas de la teinte : de ${Math.min(...tint.shades)} % à ${Math.max(...tint.shades)} %, il reste le même. Les deux forfaits se réservent en ligne, avec un acompte de ${Math.round(bookingRules.depositRate * 100)} % ; le reste se règle à l’atelier. [Comparer avec les autres véhicules](/vitres-teintees/#grille-tarifs).`,
       },
