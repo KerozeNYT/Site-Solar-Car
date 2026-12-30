@@ -80,6 +80,16 @@ export async function renderSite(out, assets) {
   film.parts = partsMap(path.join(root, 'public'));
   const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage };
 
+  // the photos of the full-screen view (src/js/galerie.js), job after job; `large: false` keeps one out
+  const shots = JSON.stringify(
+    realisations.flatMap((r) =>
+      r.photos.filter((p) => p.id && p.large !== false).map((p) => ({ id: p.id, alt: p.alt || r.vehicle, focus: p.focus, car: r.vehicle, what: r.finish, service: r.service, page: `/realisations/${r.slug}/` }))
+    )
+  );
+  ctx.galerie = `/assets/galerie-${crypto.createHash('sha1').update(shots).digest('hex').slice(0, 8).toUpperCase()}.json`;
+  fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
+  fs.writeFileSync(path.join(out, ctx.galerie), shots);
+
   const pages = [
     ['index.html', T.homePage(ctx)],
     ['contact/index.html', T.contactPage(ctx)],

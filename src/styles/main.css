@@ -11032,3 +11032,260 @@ html[data-saison='nouvel-an'] .saison-fx {
     width: 100%;
   }
 }
+
+/* ---------------------------------------------------------------- photos in relief (30 December 2026)
+   src/js/relief.js lays this canvas exactly over a photo; what is above the photo (thumbnails, the
+   veil of a page header) stays above it */
+.relief {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+.relief[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- photos in full screen (galerie.js) */
+.has-vue {
+  position: relative;
+}
+.has-vue > img {
+  cursor: zoom-in;
+}
+.vue-open-btn {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(7, 8, 10, 0.55);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.vue-open-btn:hover,
+.vue-open-btn:focus-visible {
+  background: rgba(7, 8, 10, 0.85);
+  border-color: var(--gold-300);
+}
+html.vue-open {
+  overflow: hidden;
+}
+html.vue-open :is(.site-header, .service-hero__media, .service-hero__copy) {
+  view-transition-name: none;
+}
+/* the header photo of a page: what the photo of a card grows into (main.js, pageswap) */
+.service-hero__media {
+  view-transition-name: photo;
+}
+.service-hero__copy {
+  view-transition-name: hero-copy;
+}
+.vue {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #050506;
+  color: var(--text);
+}
+.vue::backdrop {
+  background: #050506;
+}
+.vue__strip {
+  position: relative;
+  display: flex;
+  height: 100%;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  outline: none;
+}
+.vue__strip::-webkit-scrollbar {
+  display: none;
+}
+.vue__shot {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.vue__shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vue__bar,
+.vue__text {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  transition: opacity 0.3s ease;
+}
+.vue__bar {
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 14px 40px 18px;
+  background: linear-gradient(rgba(5, 5, 6, 0.7), transparent);
+  pointer-events: none;
+}
+.vue__count {
+  margin: 0 auto 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+.vue__btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 50%;
+  background: rgba(7, 8, 10, 0.6);
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.2s ease, border-color 0.2s ease, opacity 0.3s ease;
+}
+.vue__btn[hidden] {
+  display: none;
+}
+.vue__btn:hover,
+.vue__btn:focus-visible {
+  background: rgba(7, 8, 10, 0.9);
+  border-color: var(--gold-300);
+}
+.vue__btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.vue__way {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  translate: 0 -50%;
+}
+.vue__way--prev {
+  left: 18px;
+}
+.vue__way--next {
+  right: 18px;
+}
+@media (hover: none) {
+  .vue__way {
+    display: none;
+  }
+}
+.vue__text {
+  bottom: 0;
+  padding: 90px 18px calc(20px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(5, 5, 6, 0.86) 62%);
+  pointer-events: none;
+}
+.vue__car {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.3rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.vue__what {
+  margin: 4px 0 14px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(1.15rem, 1rem + 0.7vw, 1.5rem);
+  color: var(--gold-300);
+}
+.vue__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  pointer-events: auto;
+}
+.vue.is-bare .vue__text,
+.vue.is-bare .vue__count,
+.vue.is-bare .vue__way {
+  opacity: 0;
+  pointer-events: none;
+}
+.vue.is-bare .vue__text :is(a, button) {
+  visibility: hidden;
+}
+/* a wide screen: whole photos side by side, the neighbours in the dark */
+@media (min-aspect-ratio: 4/5) {
+  .vue__strip {
+    gap: 12px;
+    padding-inline: calc(50vw - 37.5vh);
+  }
+  .vue__shot {
+    flex-basis: 75vh;
+    cursor: pointer;
+    opacity: 0.26;
+    transition: opacity 0.45s ease;
+  }
+  .vue__shot.is-on {
+    opacity: 1;
+    cursor: default;
+  }
+  .vue__text {
+    right: auto;
+    max-width: calc(50vw - 37.5vh - 12px);
+    min-width: 300px;
+    padding: 24px 24px 40px 40px;
+    background: none;
+  }
+  .vue__bar {
+    padding: 22px 26px 30px 40px;
+    background: none;
+  }
+  .vue__way--prev {
+    left: calc(50vw - 37.5vh - 66px);
+  }
+  .vue__way--next {
+    right: calc(50vw - 37.5vh - 66px);
+  }
+}
+::view-transition-group(photo),
+::view-transition-group(vue) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(photo),
+::view-transition-new(photo),
+::view-transition-old(vue),
+::view-transition-new(vue) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation-duration: 0.5s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vue__strip {
+    scroll-behavior: auto;
+  }
+}

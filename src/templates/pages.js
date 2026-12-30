@@ -728,7 +728,7 @@ function instagramBlock(ctx) {
 
 function page(ctx, opts, body) {
   return `${head(ctx, opts)}
-<body class="${opts.bodyClass || ''}${opts.bar === false ? ' no-bar' : ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}>
+<body class="${opts.bodyClass || ''}${opts.bar === false ? ' no-bar' : ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}${ctx.galerie && body.includes('work__media') + body.includes('job__shot') + body.includes('data-vue') ? ` data-galerie="${ctx.galerie}"` : ''}>
 <div class="ambient" data-ambient aria-hidden="true"><div class="ambient__haze" data-haze></div><div class="ambient__sweep"></div></div>
 ${header(ctx, opts.path)}
 <main id="contenu">
@@ -810,8 +810,11 @@ const still = (id, alt, { sizes = '100vw', eager = false, cls = '' } = {}) =>
 
 /** a real photo prepared by scripts/photos.mjs (public/img/realisations/<id>-320|960|1280.webp) */
 const RP = '/img/realisations/';
+/** photos that have their relief file (public/img/relief/<id>.webp, made by scripts/relief.py):
+ * src/js/relief.js gives them depth */
+const reliefIds = new Set(fs.existsSync(path.join(ROOT, 'public/img/relief')) ? fs.readdirSync(path.join(ROOT, 'public/img/relief')).map((f) => f.replace(/\.webp$/, '')) : []);
 const photo = (p, { sizes = '100vw', eager = false, cls = '' } = {}) =>
-  `<img class="${cls}" src="${RP}${p.id}-960.webp" srcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" sizes="${sizes}" width="1200" height="1600" alt="${esc(p.alt || '')}"${p.focus ? ` style="object-position:${esc(p.focus)}"` : ''} ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>`;
+  `<img class="${cls}"${reliefIds.has(p.id) ? ' data-relief' : ''} src="${RP}${p.id}-960.webp" srcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" sizes="${sizes}" width="1200" height="1600" alt="${esc(p.alt || '')}"${p.focus ? ` style="object-position:${esc(p.focus)}"` : ''} ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>`;
 
 /** the job (content/realisations.js) a published photo belongs to, with the photo itself */
 const jobOf = (ctx, photoId) => {

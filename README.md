@@ -66,6 +66,8 @@ Le build d’aperçu utilise `SITE_BASE=/Site-Solar-Car/` (préfixe de toutes le
 3. `node scripts/photos.mjs --debug` écrit les versions web sans métadonnées dans `public/img/realisations/` (320, 960 et 1280 px, en-têtes) et un contrôle des coins dans `.cache/photos/`.
 4. Déclarer la réalisation dans `content/realisations.js` : elle apparaît dans la galerie `/realisations/` (avec son petit texte), sur l'accueil (les trois premières) et sur la page de la prestation ; `heroPhoto` (dans `content/site.js`) choisit la photo d'en-tête d'une prestation, `cardPhoto` celle de sa carte sur l'accueil, `photo` (dans `content/guides.js`) celle d'un guide, `feature` (dans `content/covering.js`) la réalisation racontée en détail sur la page covering.
 
+5. `python3 scripts/relief.py` fabrique le petit fichier qui donne son relief à la photo (`docs/PHOTOS-EN-RELIEF.md`). Sans lui, la photo reste simplement normale.
+
 Ne publier que des photos de véhicules dont le propriétaire est d'accord.
 
 Les photos des réalisations partent aussi sur la **fiche Google**, une par semaine, automatiquement : une réalisation ajoutée en haut de la liste part dès le mardi suivant (`docs/FICHE-GOOGLE-AUTO.md`).

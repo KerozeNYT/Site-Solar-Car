@@ -382,6 +382,54 @@ if (sims.length) {
   }
 }
 
+// ---------------------------------------------------------------- photos in relief
+// once the page is there and at rest; the plain photo stays for whoever asked for less motion or
+// less data, and on devices without a graphics card (src/js/relief.js)
+const reliefs = document.querySelectorAll('img[data-relief]');
+let relief = null;
+if (reliefs.length && !reduceMotion && !navigator.connection?.saveData && !(navigator.deviceMemory < 2)) {
+  const go = () =>
+    import('./relief.js')
+      .then((m) => (relief = m.startRelief(reliefs)))
+      .catch((err) => console.warn('[relief] photos kept flat', err));
+  const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 900));
+  if (document.readyState === 'complete') idle();
+  else addEventListener('load', idle, { once: true });
+}
+// from a card to the page it leads to: its photo grows into the header of that page, where the browser
+// knows how to (the header is named « photo » in main.css; elsewhere the pages simply cross-fade)
+let pressed = null;
+document.addEventListener('click', (e) => (pressed = e.target.closest?.('a[href]')), true);
+addEventListener('pageswap', (e) => {
+  const img = e.viewTransition && pressed?.closest('.work, .service-card, .vue')?.querySelector('.work__img, .service-card__media img, .vue__shot.is-on img');
+  if (!img) return;
+  const canvas = img.nextElementSibling;
+  document.querySelector('.service-hero__media')?.style.setProperty('view-transition-name', 'none');
+  (canvas?.matches('canvas.relief:not([hidden])') ? canvas : img).style.viewTransitionName = 'photo';
+});
+addEventListener('pageshow', (e) => {
+  if (e.persisted) document.querySelectorAll('[style*="view-transition-name"]').forEach((el) => el.style.removeProperty('view-transition-name'));
+});
+
+// a touch on a photo of a job, or on its button: the photos one by one, as large as the screen
+if (document.body.dataset.galerie && 'showModal' in HTMLDialogElement.prototype) {
+  const full = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
+  document.querySelectorAll('.work__media, .job__shot').forEach((box) => {
+    const img = box.querySelector('img');
+    box.classList.add('has-vue');
+    img.insertAdjacentHTML('afterend', `<button class="vue-open-btn" type="button" data-vue aria-label="Voir en plein écran : ${img.alt.replace(/"/g, '')}">${full}</button>`);
+  });
+  document.addEventListener('click', (e) => {
+    const hit = e.target.closest('[data-vue], .has-vue > img');
+    if (!hit) return;
+    const img = hit.matches('img') ? hit : hit.closest('.has-vue')?.querySelector('img');
+    const id = img && (/\/realisations\/([a-z0-9-]+?)-(?:320|960|1280)\./.exec(img.currentSrc || img.src) || [])[1];
+    import('./galerie.js')
+      .then((m) => m.openGallery({ id, img, engine: relief }))
+      .catch((err) => console.warn('[galerie] photo kept in the page', err));
+  });
+}
+
 // ---------------------------------------------------------------- mobile quick actions
 // tucked away while the 3D tour (it has its own calls to action) or the footer is on screen
 const bar = document.querySelector('.action-bar:not(.book-bar)');
