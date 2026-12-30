@@ -2392,7 +2392,7 @@ function realisationCard(ctx, r, { story = true, eager = false } = {}) {
         <h3>${r.slug ? `<a href="/realisations/${esc(r.slug)}/">${esc(r.vehicle)}</a>` : esc(r.vehicle)}</h3>
         ${r.finish ? `<p class="work__finish">${esc(r.finish)}</p>` : ''}
         ${story && r.text ? `<p>${esc(r.text)}</p>` : ''}
-        <a class="work__cta" href="/contact/?prestation=${esc(r.service)}">Demander une prestation similaire <span aria-hidden="true">→</span></a>
+        <a class="work__cta" href="/contact/?prestation=${esc(r.service)}">Demander une prestation similaire&nbsp;<span aria-hidden="true">→</span></a>
       </div>
     </li>`;
 }

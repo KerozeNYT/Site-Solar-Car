@@ -717,3 +717,103 @@ Google n'est pas à relier : l'outil peut la modifier).
 Question ouverte pour l'atelier : le texte officiel interdit aussi de modifier les couleurs vues à
 travers le pare-brise et les vitres avant. C'est écrit dans le guide de la loi, pas encore sur
 `/pare-brise-irise/`.
+
+## Relevé du 28 au 30 décembre 2026 (Google, IA, robots, vitesse), et le lot « tarifs, liens, vitesse »
+
+Première lecture après la mise à jour de Google du 2 au 18 décembre. **Les chiffres de Search
+Console manquent toujours depuis le 14 décembre** : clics, impressions et positions moyennes
+restent à exporter. Les positions ci-dessous sont celles d'un téléphone placé à Tours (outil
+Apify, un passage par recherche) : elles bougent d'un jour à l'autre, d'une ou deux places.
+
+### Positions sur téléphone, depuis Tours
+
+| Recherche | Place | Page montrée |
+|---|---|---|
+| ciel étoilé voiture tours, vitre teintée joué les tours, vitre teintée indre et loire | 1 | |
+| covering voiture tours, déchromage voiture tours | 2 | |
+| film solaire voiture tours, vitre teintée amboise | 3 | |
+| vitres teintées tours, vitre teinté tours | 4 | **l'accueil**, pas `/vitres-teintees/` |
+| covering tours | 4 | `/covering-dechromage/` |
+| vitre teintée tours | 5 | l'accueil |
+| pose film solaire tours | 7 | |
+| ppf voiture tours | 11 | |
+| polissage voiture tours | 16 | `/detailing-carrosserie/` |
+| detailing tours, detailing voiture tours, traitement céramique voiture tours, rénovation phare tours, esthétique automobile tours, vitre teintée blois | absent des 20 premiers | |
+
+Les deux objectifs de février (« vitre teinté tours » et « covering tours » sous la 10e place) sont
+atteints. « nettoyage intérieur » n'est pas visé : l'atelier ne le propose plus.
+
+### Positions sur téléphone, sans lieu
+
+pare-brise irisé 4, pare-brise irisé prix 4, ciel étoilé (« ciel etoiles voiture ») 7, feux arrière
+teintés légal 8, ciel étoilé voiture prix 9, vitre teintée voiture prix 11, ciel étoilé voiture 18,
+pourcentage vitre teintée 19. Absents : loi vitres teintées, film nano céramique, covering voiture
+prix, phares jaunis (les premières places sont tenues par des sites nationaux et des boutiques).
+
+### Pourquoi « detailing tours » a disparu
+
+Le 14 décembre, `/detailing-tours/` a été fusionnée dans `/detailing-carrosserie/` (301), comme les
+deux autres pages « Tours ». Les journaux de Cloudflare disent ce que Google en a vu :
+
+| Ancienne adresse | Relue par Googlebot (301) |
+|---|---|
+| `/covering-tours/` | 16, 17, 18, 20 et 23 décembre |
+| `/vitres-teintees-tours/` | 18, 19, 22 et 26 décembre |
+| **`/detailing-tours/`** | **jamais depuis la fusion** |
+| 64 communes fusionnées le 16 décembre | 25 relues, 39 pas encore |
+
+Google ne sait donc pas encore que la page a déménagé. Deux remèdes : un plan du site temporaire des
+67 anciennes adresses (`sitemap-anciennes-adresses.xml`, retiré tout seul le 1er mars 2027 ;
+[Google l'admet](https://www.seroundtable.com/google-old-redirected-urls-sitemaps-files-temporarily-33172.html)
+pour un à trois mois), et une demande d'indexation à la main dans Search Console. Les redirections,
+elles, restent [au moins un an](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes).
+
+Onze pages du plan du site n'ont pas été lues par Googlebot pendant ces 30 jours : trois guides
+(covering ou peinture, étapes du detailing, protéger sa voiture l'hiver), six réalisations, Loches et
+la Tesla Model 3. Le lot leur donne quelques liens de plus (de 3 à 5 pour la Classe A, de 4 à 5 pour
+Loches), et beaucoup plus aux pages qui vendent : traitement céramique de 8 à 32 pages qui y mènent,
+pare-brise irisé de 11 à 27, Tesla Model 3 de 18 à 27. Pour les autres, la demande d'indexation à la
+main reste le plus rapide.
+
+### Les IA
+
+8 questions posées à 5 assistants : l'atelier est nommé dans 30 réponses sur 40, source sans être
+nommé dans 3 de plus (détail : docs/ANNUAIRES.md, section 4). Il l'est moins là où le site dit « sur
+devis » : detailing, céramique.
+
+### Contrôle technique du site en ligne
+
+Rien à signaler : 69 adresses, 218 liens et fichiers internes, 162 anciennes adresses redirigées,
+917 pages HTML lues par Googlebot en 30 jours sans une erreur. Lighthouse, téléphone : SEO 100,
+accessibilité 100, bonnes pratiques 96 ; vitesse 78 (accueil), 84 (vitres, detailing, covering), 92 à
+94 (guides), contre 91 et 92 le 6 décembre pour l'accueil et les vitres.
+
+### Ce que change le lot (mesuré en local, téléphone)
+
+| Mesure | En ligne le 29 décembre | Lot |
+|---|---|---|
+| Poids de l'accueil | 506 Ko | 340 Ko |
+| Poids de `/vitres-teintees/` | 788 Ko | 635 Ko |
+| Contenu principal affiché, accueil | 3,0 à 3,5 s | 2,3 à 2,6 s |
+| Contenu principal affiché, vitres | 3,1 à 3,5 s | 2,3 à 2,5 s |
+| Travail du processeur, page immobile, accueil | 240 à 490 ms par seconde | 2 à 5 ms |
+| Longueur de `/vitres-teintees/` | 39 écrans | 26 |
+| Longueur de `/detailing-carrosserie/` | 30 écrans | 20 |
+| Longueur de `/covering-dechromage/` | 38 écrans | 23 |
+| Réponses obligatoires du formulaire de devis | 10 | 6 |
+
+La note de vitesse de Lighthouse varie de 6 points d'un essai à l'autre sur la machine de mesure :
+juger sur le poids et les temps, puis sur les Web Vitals de Search Console, 28 jours après la mise en
+ligne.
+
+### À relever ensuite
+
+1. **Dès que possible** : export Search Console (Performances depuis le 16 novembre et sur 28 jours,
+   par requête, page et date ; rapport Pages ; Signaux Web essentiels).
+2. **7 jours après la mise en ligne du lot** : Googlebot a-t-il relu `/detailing-tours/` et `/tarifs/` ?
+3. **28 jours après** : mêmes recherches, même téléphone, même lieu. Cibles : « detailing tours » de
+   retour dans les 20 premiers, « vitres teintées tours » dans les 3 premiers, « polissage voiture
+   tours » sous la 10e place. Taux de contact comparé aux 28 jours d'avant (le compteur gagne les
+   clics WhatsApp : comparer aussi sans eux).
+4. **Chaque mois de janvier** : relire la fiche de Service-Public avant de changer l'année du guide de
+   la loi (`content/regulation.js`, `lawYear`).

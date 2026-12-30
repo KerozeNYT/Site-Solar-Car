@@ -1,5 +1,20 @@
 # Journal des changements
 
+## 30 décembre 2026 — Site : tarifs réunis, devis court, pages allégées, vitesse, liens (prêt, en attente de l'accord de l'atelier)
+
+- **Page « Tarifs »** : tous les prix de l'atelier au même endroit, dans le menu et le pied de page, avec trois exemples calculés comme la réservation. Les prix sont aussi sur les cartes de l'accueil.
+- **Devis** : 6 réponses obligatoires au lieu de 10. La prestation d'abord, puis le véhicule, puis les coordonnées. Le message, les photos et le code sont facultatifs. La case d'accord devient une phrase d'information.
+- **WhatsApp** : un bouton dans la barre du téléphone (à la place d'« Itinéraire ») et « Envoyer une photo » au milieu des pages de prestations. Un seul réglage remet « Itinéraire » (`whatsappBar`, `content/site.js`).
+- **Pages de prestations** : prix et durée dès le premier écran, « En bref » (une réponse complète et les faits un par ligne), boutons au milieu de la page, longs textes repliés sur téléphone. Deux blocs qui répétaient la page ont été retirés (« Ce que vous y gagnez », et « Bon à savoir » sur les vitres et les phares).
+- **Réservation sur téléphone** : les étapes d'abord, le récapitulatif avant le paiement, une barre avec le prix et l'étape suivante.
+- **Accueil sur téléphone** : le nom en haut, la voiture dégagée, les boutons en bas.
+- **Vitesse** : police du titre, photos d'ouverture et icônes allégées ; les animations s'arrêtent quand rien ne bouge à l'écran.
+- **Référencement** : titre de l'accueil avec « près de Tours », grands titres du detailing et de la céramique avec les mots tapés, chaque page mène aux prestations, au traitement céramique, au pare-brise irisé, à la Tesla Model 3 et aux tarifs. Un plan du site temporaire aide Google à relire les 67 adresses fusionnées en décembre.
+- **Guide de la loi** : relu sur Service-Public le 30 décembre, avec la réponse pour 2027.
+- **Statistiques** : clics WhatsApp, formulaires commencés, créneaux choisis et paiements ouverts (demande une mise à jour du serveur de réservation).
+- **Deux retouches** : la première lettre du bandeau d'offre n'est plus effacée sur un téléphone réglé sur « réduire les animations » ; la page du pare-brise irisé dit la règle sur les couleurs vues au travers.
+- Technique : `content/tarifs.js`, `content/bref.js` (nouveaux), `src/templates/pages.js`, `src/js/main.js`, `src/js/booking.js`, `src/styles/main.css`, `content/redirects.js` (`mergedPages`), `scripts/render.mjs`, `booking/stats.js` (`CONTACTS`). Mesures et suite : docs/SEO-SUIVI.md (28 au 30 décembre).
+
 ## 25 décembre 2026 — Site : la loi sur les vitres relue aux textes, « Assistant IA » dans les provenances
 
 - **Guide « Vitres teintées : ce que dit la loi »** : un agent peut verbaliser sans appareil de mesure (le guide disait le contraire) ; amende à 90 €, 135 €, 375 € ou 750 € selon le cas ; chiffres nationaux de 2025 ; liste « Sources officielles » en bas de page.
