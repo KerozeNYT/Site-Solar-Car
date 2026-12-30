@@ -1,5 +1,4 @@
-import { indexEnd, openFrames, parseMp4 } from './film-frames.js';
-import { asset } from './monde/asset.js';
+import { openFrames } from './film-frames.js';
 
 /**
  * Home film: the scroll moves the video forward and back (content/film.js, section [data-film]).
@@ -90,12 +89,12 @@ export function startFilm(section) {
     });
     let i = list.findIndex((t) => t.w >= need * 0.9);
     i = i < 0 ? top : Math.min(i, top);
-    return list.slice(0, i + 1).reverse();
+    return list.slice(0, i + 1).reverse().map((t) => t.src);
   };
   const frugal = !!c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''));
   const preview = tall ? section.dataset.srcPreviewTall : section.dataset.srcPreview;
   const sharps = frugal && preview ? [] : pickSharp();
-  const light = preview || sharps[sharps.length - 1]?.src;
+  const light = preview || sharps[sharps.length - 1];
 
   // ------------------------------------------------------------- scroll <-> time
   // The first pace.hold screens keep the opening still. Then either one steady rate
@@ -128,7 +127,6 @@ export function startFilm(section) {
   const measure = () => {
     top = section.getBoundingClientRect().top + scrollY;
     screen = stage.clientHeight || innerHeight;
-    stage.style.setProperty('--fit', Math.min(1, (stage.clientWidth * 16) / 9 / screen).toFixed(4));
   };
   measure();
   const hold = () => (pace.hold ?? 0.45) * screen;
@@ -138,21 +136,7 @@ export function startFilm(section) {
   // ------------------------------------------------------------- chapters at a given time
   const FADE = 0.35;
   let activeTab = null;
-  // phones: the picture is no wider than the screen and stands a little higher, over the words
-  // (--lift: 1, src/styles/monde.css). It takes back the whole stage at the end of the film: the
-  // living workshop goes on from that very picture.
-  const phone = matchMedia('(max-width: 760px) and (max-aspect-ratio: 2/3)');
-  let lifted = '';
-  const lift = (t) => {
-    const k = clamp((end - 0.2 - t) / 2.6);
-    const v = phone.matches ? (k * k * (3 - 2 * k)).toFixed(3) : '';
-    if (v === lifted) return;
-    lifted = v;
-    if (v) stage.style.setProperty('--lift', v);
-    else stage.style.removeProperty('--lift');
-  };
   function apply(t) {
-    lift(t);
     let active = null;
     let best = 0;
     for (const c of chapters) {
@@ -172,7 +156,8 @@ export function startFilm(section) {
       }
     }
     for (const c of chapters) c.el.classList.toggle('is-active', c.id === active);
-    if (active && section.dataset.at !== active) section.dataset.at = active;
+    // the first screen of a phone has its own layout (src/styles/main.css, .film.is-opening)
+    section.classList.toggle('is-opening', active === chapters[0].id);
     progressEl.style.transform = `scaleX(${clamp((t - start) / (end - start)).toFixed(4)})`;
     for (const r of readouts) {
       const v = String(readoutAt(r.keys, t));
@@ -200,20 +185,11 @@ export function startFilm(section) {
   let view = null;
   let loaded = false; // a version of the film is on the stage, under the opening image
   let ready = false; // the film is shown
-  let sharp = null; // the sharp version while it downloads: { el, frames, on, since }
-  let rate = Infinity; // bytes a second, measured on the light version
-  let gone = false; // the visitor went to another page without leaving the site (router.js)
-  let stopDownload = null;
   const show = () => {
     if (ready || !loaded) return;
     ready = true;
     section.classList.add('is-ready');
     loading.hidden = true;
-  };
-  // a jump (a tab) far beyond what has arrived: the still picture of the chapter meanwhile
-  const hide = () => {
-    ready = false;
-    section.classList.remove('is-ready');
   };
   // files cut into parts for the host (scripts/media-parts.mjs): { '/video/x.mp4': 2 }
   const cutParts = (() => {
@@ -231,7 +207,7 @@ export function startFilm(section) {
       const n = cutParts[key];
       try {
         const parts = [];
-        for (let i = 1; i <= n; i++) parts.push(await blobOfOne(asset(`${url}.p${i}`), (k) => onProgress?.((i - 1 + k) / n)));
+        for (let i = 1; i <= n; i++) parts.push(await blobOfOne(`${url}.p${i}`, (k) => onProgress?.((i - 1 + k) / n)));
         return new Blob(parts, { type: 'video/mp4' });
       } catch {
         /* the whole file below */
@@ -268,6 +244,7 @@ export function startFilm(section) {
     v.removeAttribute('data-video');
     v.className = cls;
     const url = source instanceof Blob ? URL.createObjectURL(source) : source;
+    let asked = NaN; // the last moment asked: some browsers stop on the picture beside it
     v.src = url;
     v.load();
     if (!(await playable(v))) {
@@ -275,12 +252,13 @@ export function startFilm(section) {
       return null;
     }
     const seekTo = (t, force) => {
-      if (v.readyState >= 1 && (force || (!v.seeking && Math.abs(v.currentTime - t) > 1 / 120))) v.currentTime = t;
+      if (v.readyState >= 1 && (force || (!v.seeking && Math.abs(v.currentTime - t) > 1 / 120))) v.currentTime = asked = t;
     };
     return {
       el: v,
       video: v,
       show: seekTo,
+      settled: (t) => !v.seeking && (asked === t || Math.abs(v.currentTime - t) <= 1 / 120),
       ready: (t) =>
         new Promise((resolve) => {
           v.addEventListener('seeked', resolve, { once: true });
@@ -289,48 +267,36 @@ export function startFilm(section) {
       close: () => url !== source && URL.revokeObjectURL(url),
     };
   }
-  /** a file in memory, as viewOf reads it */
-  const inMemory = async (blob) => ({ buffer: await blob.arrayBuffer(), whole: async () => blob });
-  /**
-   * The best view of a file: its pictures decoded on a canvas, else the <video> element.
-   * file: { buffer, have, whole }, whole() resolving to the complete file (`have`: how much of it
-   * is there, for a file still downloading).
-   */
-  async function viewOf(file, cls) {
+  /** the best view of a file: its pictures decoded on a canvas, else the <video> element */
+  async function viewOf(blob, cls) {
     const canvas = document.createElement('canvas');
     canvas.className = cls;
     canvas.setAttribute('aria-hidden', 'true');
     let frames = null;
-    let dead = false;
     const fallBack = async () => {
-      // the decoder failed on this device: the same file, in the video element (the chapters'
-      // still pictures until it is there)
-      dead = true;
-      const blob = await file.whole().catch(() => null);
-      const v = blob && (await videoView(blob, cls));
+      // the decoder failed on this device: the same file, in the video element
+      const v = await videoView(blob, cls);
       if (!v || view?.el !== canvas) return;
       canvas.replaceWith(v.el);
       v.el.classList.toggle('is-on', canvas.classList.contains('is-on'));
       view = v;
       frames?.close();
       v.show(current, true);
+      wake();
     };
     try {
-      frames = await openFrames(file.buffer, canvas, { have: file.have, onError: fallBack });
+      frames = await openFrames(await blob.arrayBuffer(), canvas, { onError: fallBack });
     } catch (err) {
       console.warn('[film] decoding', err);
     }
-    if (!frames) return videoView(await file.whole(), cls);
-    const reach = (t) => (dead ? -Infinity : frames.reach(t));
-    return { el: canvas, reach, show: (t) => frames.show(reach(t)), ready: (t) => frames.ready(reach(t)), close: () => frames.close() };
+    if (!frames) return videoView(blob, cls);
+    // (settled at once: the decoder draws the picture asked by itself, as soon as it has it)
+    return { el: canvas, show: (t) => frames.show(t), settled: () => true, ready: (t) => frames.ready(t), close: () => frames.close() };
   }
   /** put a view on the stage, its picture at the current time, before it shows */
   async function mount(v, before) {
     before.after(v.el);
-    // (a file still downloading: asked again as its first pictures arrive)
-    const more = v.reach && setInterval(() => v.show(current), 60);
     const ok = await Promise.race([v.ready(current).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 8000))]);
-    clearInterval(more);
     if (!ok) {
       v.el.remove();
       v.close();
@@ -338,31 +304,21 @@ export function startFilm(section) {
     return ok;
   }
   async function load() {
-    let file = null;
-    const t0 = performance.now();
-    const progress = (k) => pct && (pct.textContent = `${Math.round(k * 100)} %`);
+    let blob = null;
     try {
-      if (typeof VideoDecoder === 'undefined') file = await inMemory(await blobOf(light, progress));
-      else {
-        // shown while it downloads (23 December 2026): the picture follows the first scroll as soon
-        // as the first ones are there, instead of waiting for the last byte (5.9 MB on a phone)
-        file = await streamOf(light, progress);
-        stopDownload = file.stop;
-      }
+      blob = await blobOf(light, (k) => pct && (pct.textContent = `${Math.round(k * 100)} %`));
     } catch (err) {
       console.warn('[film] direct playback', err);
     }
-    if (gone) return file?.stop?.();
-    let first = file ? await viewOf(file, 'tour__video').catch(() => null) : null;
+    let first = blob ? await viewOf(blob, 'tour__video') : null;
     // (a <video> of the file in memory is what viewOf gives, or tried, where the decoder is missing)
-    const triedVideo = !!file && (!first || !!first.video);
+    const triedVideo = !!blob && (!first || !!first.video);
     if (first && !(await mount(first, template))) first = null;
     // the decoded pictures were too slow to come (a slow device): the same file, already in
     // memory, in the <video> element. Until 13 December 2026 this case downloaded the film a
     // second time from the network (3.6 MB more; Google's measure of the home page counted 7.7 MB)
-    if (!first && file && !triedVideo) {
-      const blob = await file.whole().catch(() => null);
-      first = blob && (await videoView(blob, 'tour__video'));
+    if (!first && blob && !triedVideo) {
+      first = await videoView(blob, 'tour__video');
       if (first && !(await mount(first, template))) first = null;
     }
     // played from the network only if the download failed or the file in memory is refused
@@ -372,153 +328,32 @@ export function startFilm(section) {
       if (!first || !(await mount(first, template))) return;
     }
     template.remove();
-    if (gone) return first.close();
     view = first;
     loaded = true;
-    if (file) {
-      const blob = await file.whole().catch(() => null);
-      if (gone) return;
-      if (blob) rate = blob.size / Math.max(0.05, (performance.now() - t0) / 1000);
-      else {
-        // the connection dropped on the way: what has arrived stays, the file is asked again
-        const again = await blobOf(light, progress).then(inMemory).then((f) => viewOf(f, 'tour__video')).catch(() => null);
-        if (gone) return again?.close();
-        if (!again || !(await mount(again, view.el))) return;
-        view.el.remove();
-        view.close();
-        view = again;
-      }
-    }
+    if (current > start + 0.01) show();
+    wake();
     // the sharp version, quietly in the background, once the visitor starts the film (the first
     // scroll), on computers as on phones since 5 December 2026: a visit that stays on the first
     // screen never downloads it (25 to 44 MB were fetched in the first seconds of every visit on
     // a computer, in the way of the page); if the device cannot play it (decoder, memory), the
     // next smaller one; if none, the light version stays and the film works
     await engaged;
-    // the version the connection can bring in time: the light one just measured it
-    const cap = rate < 1e6 ? 1920 : rate < 2.5e6 ? 2560 : Infinity;
-    const list = sharps.filter((x) => tall || x.w <= cap);
-    for (const { src } of list.length ? list : sharps.slice(-1)) {
+    for (const src of sharps) {
       if (src === light) return;
-      if (typeof VideoDecoder !== 'undefined') {
-        const r = await streamSharp(src);
-        if (r === 'done') return;
-        if (r === 'lost') return; // the connection dropped: the light version stays
-        continue; // this device cannot decode it: the next smaller one
-      }
       const b = await blobOf(src).catch(() => null);
       if (!b) return;
-      const hd = await viewOf(await inMemory(b), 'tour__video tour__video--hd');
+      const hd = await viewOf(b, 'tour__video tour__video--hd');
       if (!hd || !(await mount(hd, view.el))) continue;
+      const old = view;
+      view = hd;
       hd.el.classList.add('is-on');
-      replaceBy(hd);
+      wake();
+      setTimeout(() => {
+        old.el.remove();
+        old.close();
+      }, 900);
       return;
     }
-  }
-  function replaceBy(hd) {
-    const old = view;
-    view = hd;
-    setTimeout(() => {
-      old.el.remove();
-      old.close();
-    }, 900);
-  }
-  /**
-   * The sharp version shown while it downloads (23 December 2026): each picture replaces the
-   * light one as soon as it has arrived, instead of the whole film waiting for its last byte.
-   * Resolves to 'done' (downloaded, the light version is gone), 'lost' or 'unplayable'.
-   */
-  async function streamSharp(src) {
-    const canvas = document.createElement('canvas');
-    canvas.className = 'tour__video tour__video--hd';
-    canvas.setAttribute('aria-hidden', 'true');
-    let failed = false;
-    const drop = (why) => {
-      sharp = null;
-      canvas.remove();
-      frames?.close();
-      return why;
-    };
-    let frames = null;
-    let file;
-    try {
-      file = await streamOf(src);
-      stopDownload = file.stop;
-      if (gone) return file.stop(), drop('lost');
-      frames = await openFrames(file.buffer, canvas, { have: file.have, onError: () => ((failed = true), drop()) });
-    } catch (err) {
-      console.warn('[film] sharp version', err);
-      return drop('lost');
-    }
-    if (!frames) return file.stop(), drop('unplayable');
-    view.el.after(canvas);
-    sharp = { el: canvas, frames, on: false, since: 0 };
-    const complete = await file.done.then(() => true, () => false);
-    if (failed) return 'unplayable';
-    if (!complete) return drop('lost');
-    // everything is there: it takes over for good once its picture is up
-    await Promise.race([frames.ready(current).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
-    if (failed) return 'unplayable';
-    sharp = null;
-    canvas.classList.add('is-on');
-    replaceBy({ el: canvas, show: (t) => frames.show(t), ready: (t) => frames.ready(t), close: () => frames.close() });
-    return 'done';
-  }
-  /** a file read into memory as it downloads: resolved once its index is there */
-  async function streamOf(url, onProgress) {
-    const key = Object.keys(cutParts).find((k) => url.endsWith(k));
-    let urls = key ? Array.from({ length: cutParts[key] }, (_, i) => asset(`${url}.p${i + 1}`)) : [url];
-    const stop = new AbortController();
-    const open = async (u) => {
-      const res = await fetch(u, { signal: stop.signal });
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-      return res.body.getReader();
-    };
-    let reader = await open(urls[0]).catch((err) => {
-      if (!key) throw err;
-      urls = [url]; // the whole file if it is not cut (the local dev server)
-      return open(url);
-    });
-    let head = new Uint8Array(0);
-    let all = null;
-    let got = 0;
-    let part = 0;
-    /** one more piece of the file; false at its end */
-    const more = async () => {
-      const { done, value } = await reader.read();
-      if (done) {
-        if (++part >= urls.length) return false;
-        reader = await open(urls[part]);
-        return true;
-      }
-      if (all) {
-        const piece = value.subarray(0, all.length - got);
-        all.set(piece, got);
-        got += piece.length;
-        onProgress?.(got / all.length);
-      } else {
-        const joined = new Uint8Array(head.length + value.length);
-        joined.set(head);
-        joined.set(value, head.length);
-        head = joined;
-      }
-      return true;
-    };
-    while (!indexEnd(head)) if (!(await more())) throw new Error('mp4: no index');
-    if (indexEnd(head) < 0) throw new Error('mp4: index at the end');
-    const m = parseMp4(head.buffer);
-    let size = 0;
-    for (let i = 0; i < m.count; i++) size = Math.max(size, m.offset[i] + m.size[i]);
-    all = new Uint8Array(size);
-    got = Math.min(head.length, size);
-    all.set(head.subarray(0, got));
-    const done = (async () => {
-      while (await more());
-      if (got < size) throw new Error('mp4: cut short');
-    })();
-    done.catch(() => {});
-    const whole = () => done.then(() => new Blob([all], { type: 'video/mp4' }));
-    return { buffer: all.buffer, have: () => got, done, whole, stop: () => stop.abort() };
   }
   // the first scroll (a tab, a link to a chapter, the keyboard: all of them scroll)
   // (the visitor's own: not the few pixels the promotion band scrolls the page by to make its
@@ -556,9 +391,8 @@ export function startFilm(section) {
     load();
   };
   function onSign(e) {
-    // (the page itself: not a carousel placing its first picture, nor the few pixels the promotion
-    // band scrolls the page by, see `engaged` above)
-    if (e.type === 'scroll' && (e.target !== document || bandRoll())) return;
+    // (not the few pixels the promotion band scrolls the page by, see `engaged` below)
+    if (e.type === 'scroll' && bandRoll()) return;
     present = true;
     if (armed) begin();
   }
@@ -585,21 +419,8 @@ export function startFilm(section) {
   // with a mouse (and motion allowed): the picture glides after the wheel
   const glide = matchMedia('(pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches ? pace.glide || 0 : 0;
   let last = 0;
-  function seek(now = performance.now()) {
-    if (!ready || !view) return;
-    if (sharp) {
-      // the sharp picture where it has arrived, the light one elsewhere
-      const there = sharp.frames.covers(current);
-      if (there) sharp.frames.show(current);
-      const on = sharp.on ? there : there && sharp.frames.covers(Math.min(end, current + 0.5)) && sharp.frames.at(current);
-      if (on !== sharp.on) {
-        sharp.on = on;
-        sharp.since = now;
-        sharp.el.classList.toggle('is-on', on);
-      }
-      if (on && now - sharp.since > 900) return; // fully covered: the light one rests
-    }
-    view.show(current);
+  function seek() {
+    if (ready && view) view.show(current);
   }
   let running = false;
   let visible = false;
@@ -615,15 +436,16 @@ export function startFilm(section) {
       if (Math.abs(target - current) < 0.003) current = target;
     }
     if (current !== applied) apply((applied = current));
-    // the film takes over from the opening image as soon as the picture moves (while it
-    // downloads: where its pictures have arrived)
-    const behind = view?.reach ? current - view.reach(current) : 0;
-    if (!ready && loaded && current > start + 0.01 && behind < 0.3) show();
-    else if (ready && behind > 1.5) hide();
+    // the film takes over from the opening image as soon as the picture moves
+    if (!ready && loaded && current > start + 0.01) show();
     seek();
     // while the video is loading and the visitor has gone past the opening, say so
-    if (!ready) loading.hidden = current < start + 0.8;
-    if (visible) requestAnimationFrame(frame);
+    const early = current < start + 0.8;
+    if (!ready && loading.hidden !== early) loading.hidden = early;
+    // the loop rests once the picture has caught up with the scroll, and starts again with it
+    // (until 29 December 2026 it ran sixty times a second as long as the film was on screen, even
+    // with a visitor who does not move: 3 s of a phone's processor in Google's measure)
+    if (visible && !(current === target && (!view || view.settled(current)))) requestAnimationFrame(frame);
     else running = false;
   }
   const wake = () => {
@@ -636,6 +458,7 @@ export function startFilm(section) {
     visible = en.isIntersecting;
     wake();
   }).observe(section);
+  addEventListener('scroll', wake, { passive: true });
   addEventListener('resize', () => {
     measure();
     wake();
@@ -660,20 +483,4 @@ export function startFilm(section) {
     if (a) requestAnimationFrame(() => scrollTo({ top: scrollFor(Number(a.dataset.filmAt)) }));
   }
   section.classList.add('is-live');
-
-  // another page takes the place of this one: the film stops, its memory is given back
-  addEventListener(
-    'monde:depart',
-    () => {
-      gone = true;
-      visible = false;
-      stopDownload?.();
-      sharp?.frames?.close();
-      view?.close();
-      sharp = view = null;
-      for (const t of signs) removeEventListener(t, onSign, true);
-      clearTimeout(timer);
-    },
-    { once: true }
-  );
 }

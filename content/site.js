@@ -8,6 +8,7 @@
 
 import { priceText as P } from './pricing.js';
 import { glazing as G } from './regulation.js';
+import { bookingRules } from './booking.js';
 // long-form sections and extra FAQ of the service pages (one file per page)
 import * as detailingMore from './sections/detailing-carrosserie.js';
 import * as starsMore from './sections/ciel-etoile.js';
@@ -161,6 +162,7 @@ export const business = {
 // beside them (src/templates/pages.js, header).
 export const nav = [
   { label: 'Nos prestations', services: true },
+  { label: 'Tarifs', href: '/tarifs/' },
   {
     label: 'L’atelier',
     id: 'atelier',
@@ -180,9 +182,11 @@ export const nav = [
 /** Home page. The tour chapters are matched to content/flight.js by id. */
 export const home = {
   seo: {
-    // « film solaire automobile » (the trade's own words, 16 December 2026, Kerozia audit) in the
-    // title and the H1; « esthétique automobile » stays in the H1 and the description. 65 characters.
-    title: 'Vitres teintées & film solaire automobile, Vouvray | SOLAR CAR 37',
+    // « Tours » in the title since 30 December 2026: Google shows this page, 4th or 5th, on
+    // « vitres teintées tours » (reading of 28 December, docs/SEO-SUIVI.md), and its title did not
+    // hold the word. « film solaire automobile » and « esthétique automobile » stay in the H1, the
+    // workshop's real place (Vouvray) in the description and on the page. 65 characters.
+    title: 'Vitres teintées et film solaire auto près de Tours | SOLAR CAR 37',
     description:
       `Esthétique automobile à Vouvray, près de Tours : vitres teintées dès ${P.tintFrom}, feux fumés, phares ${P.headlights} la paire, detailing, covering, ciel étoilé. RDV en ligne.`,
   },
@@ -308,7 +312,7 @@ export const home = {
     },
     {
       q: 'Combien de temps dure la pose de vitres teintées ?',
-      a: 'Cela dépend du véhicule et du nombre de vitres. Nous vous indiquons la durée d’immobilisation au moment du devis.',
+      a: `Un créneau de ${bookingRules.jobMinutes / 60} heures à l’atelier : vous repartez avec la voiture le jour même. Seule la lunette d’une Tesla Model 3 teintée en entier demande la journée.`,
     },
     {
       q: 'Les feux arrière teintés sont-ils autorisés ?',
@@ -478,7 +482,8 @@ export const services = [
       description:
         'Detailing à Vouvray, près de Tours : décontamination, lustrage et polissage anti micro-rayures et hologrammes, protection céramique. Forfaits sur devis.',
     },
-    h1: 'Detailing et *correction de peinture*',
+    // the words people type (« polissage voiture », « lustrage », « céramique »), 30 December 2026
+    h1: 'Detailing voiture\u00a0: *polissage, lustrage et céramique*',
     intro:
       'Avec le temps et les lavages, le vernis se couvre de micro-rayures et d’hologrammes qui ternissent la teinte. Le detailing consiste à nettoyer en profondeur, corriger ces défauts par polissage, puis protéger la peinture pour qu’elle garde sa profondeur.',
     benefits: [

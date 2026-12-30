@@ -109,5 +109,17 @@ export function startTintSimple(section) {
     for (const v of Object.keys(VIEWS)) for (const z of Object.keys(ZONES)) new Image().src = file(car, v, z, 960);
   };
   form.addEventListener('change', () => ('requestIdleCallback' in window ? requestIdleCallback(warm) : setTimeout(warm, 300)));
-  'requestIdleCallback' in window ? requestIdleCallback(warm, { timeout: 3000 }) : setTimeout(warm, 1500);
+  // (once the simulator comes near: 230 KB that a visit which stays on the first screen does not need)
+  const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(warm, { timeout: 3000 }) : setTimeout(warm, 1500));
+  if ('IntersectionObserver' in window) {
+    const near = new IntersectionObserver(
+      ([en]) => {
+        if (!en.isIntersecting) return;
+        near.disconnect();
+        soon();
+      },
+      { rootMargin: '150px 0px' }
+    );
+    near.observe(section);
+  } else soon();
 }

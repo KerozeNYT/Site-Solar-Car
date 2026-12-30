@@ -48,6 +48,8 @@ export async function renderSite(out, assets) {
   const { realisations: allJobs, realisationsPage, jobSlug } = await load('content/realisations.js');
   // the text of each job's page (« ce que nous avons fait »)
   const { jobTexts } = await load('content/realisations-texts.js');
+  const { tarifs, tarifLines } = await load('content/tarifs.js');
+  const { mergedPages, mergedUntil } = await load('content/redirects.js');
   // a job photo is published only once scripts/photos.mjs has written its web versions; a job
   // without any published photo (or before / after) is left out
   const published = (p) => p.src || fs.existsSync(path.join(root, 'public', 'img', 'realisations', `${p.id}-1280.webp`));
@@ -76,7 +78,7 @@ export async function renderSite(out, assets) {
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)
   film.parts = partsMap(path.join(root, 'public'));
-  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage };
+  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage };
 
   const pages = [
     ['index.html', T.homePage(ctx)],
@@ -102,6 +104,7 @@ export async function renderSite(out, assets) {
     // a service page « en chapitres », to look at before it replaces anything (noindex)
     ...Object.entries(T.CHAPTER_PLANS).map(([slug, plan]) => [`${plan.path.slice(1)}index.html`, T.servicePage(ctx, site.services.find((x) => x.slug === slug), { chapters: plan })]),
     ...site.services.map((s) => [`${s.slug}/index.html`, T.servicePage(ctx, s)]),
+    ['tarifs/index.html', T.tarifsPage(ctx)],
     ['atelier-vouvray/index.html', T.atelierPage(ctx)],
     ['guides/index.html', T.guidesIndexPage(ctx)],
     ['actualites/index.html', T.newsPage(ctx)],
@@ -149,6 +152,7 @@ export async function renderSite(out, assets) {
     ...site.services.map((s) => [`/${s.slug}/`, '0.9', s.still]),
     ...models.map((m) => [`/${m.slug}/`, '0.8', null]),
     ...landings.map((l) => [`/${l.slug}/`, '0.8', null]),
+    ['/tarifs/', '0.9', null],
     ['/atelier-vouvray/', '0.8', 'final'],
     ['/contact/', '0.8', null],
     // online booking, once its server is deployed (content/booking.js `api`)
@@ -189,7 +193,18 @@ export async function renderSite(out, assets) {
       )
       .join('\n')}\n</urlset>\n`
   );
-  fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /design/\n\nSitemap: ${base}/sitemap.xml\n`);
+  // for a while, the addresses merged in December 2026, so that search engines find their redirects
+  // (content/redirects.js, mergedPages)
+  const oldOnes = today < mergedUntil ? mergedPages : [];
+  if (oldOnes.length)
+    fs.writeFileSync(
+      path.join(out, 'sitemap-anciennes-adresses.xml'),
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${oldOnes.map((x) => `  <url><loc>${base}${x.from}</loc><lastmod>${x.on}</lastmod></url>`).join('\n')}\n</urlset>\n`
+    );
+  fs.writeFileSync(
+    path.join(out, 'robots.txt'),
+    `User-agent: *\nAllow: /\nDisallow: /design/\n\nSitemap: ${base}/sitemap.xml\n${oldOnes.length ? `Sitemap: ${base}/sitemap-anciennes-adresses.xml\n` : ''}`
+  );
   // llms.txt (llmstxt.org, 7 December 2026): the site in one plain page for the AI assistants
   // that read it — who the workshop is, where, when, and one line per page that matters. Only
   // what the pages themselves say (names, descriptions, prices of content/pricing.js); no
@@ -213,7 +228,12 @@ export async function renderSite(out, assets) {
       ...models.map((m) => line(`Vitres teintées ${m.name}`, `/${m.slug}/`, m.seo?.description)),
       ...landings.map((l) => line(l.local === false ? l.name : `${l.name} près de Tours`, `/${l.slug}/`, l.seo.description)),
       '',
+      // every price in plain lines (content/tarifs.js): what an assistant asked « combien ? » needs
+      `## Tarifs (${pricing.vatNote}, pose comprise)`,
+      ...tarifLines.map((t) => `- ${plain(t)}`),
+      '',
       '## Informations pratiques',
+      line('Tous les tarifs', '/tarifs/', tarifs.seo.description),
       line('L’atelier : adresse, horaires, itinéraire', '/atelier-vouvray/', site.atelierPage?.seo?.description),
       ...(booking.bookingRules.api ? [line('Réservation en ligne', '/reservation/', 'vitres teintées et feux teintés, créneaux et prix affichés')] : []),
       line('Contact et demande de devis', '/contact/'),

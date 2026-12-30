@@ -41,6 +41,7 @@ export function startBooking(root) {
   const checked = (name) => $$(`input[name="${name}"]:checked`).map((i) => i.value);
   let slot = null; // { date, time }
   let lastKey = '';
+  let lastQuote = null; // the price shown
   let referral = null; // a code checked by the server: { code, kind, label, amount | percent, services }
   let gift = null; // a gift card checked by the server: { code, balance, expires }
   const priced = (c) => {
@@ -176,7 +177,50 @@ export function startBooking(root) {
     steps.contact.disabled = steps.pay.disabled = !slot;
     $('[data-pay]').disabled = !slot || !!q.error;
     store.set('booking', { c, svc, mode: value('mode') });
+    lastQuote = q;
+    syncBar();
     return q;
+  }
+
+  // ------------------------------------------------------------- the bar of the phones
+  // within thumb reach: the price so far, and the next thing to do; tucked away once the payment
+  // button (or the footer) is on screen
+  const bar = $('[data-book-bar]');
+  const contactFields = ['firstName', 'lastName', 'email', 'phone', 'carMake', 'carModel'];
+  const missing = () => contactFields.map((n) => form.elements[n]).find((i) => !i.value.trim() || !i.checkValidity());
+  function syncBar() {
+    if (!bar) return;
+    const q = lastQuote;
+    const at = !q || q.error ? 'service' : !slot ? 'slot' : missing() ? 'contact' : 'pay';
+    bar.dataset.at = at;
+    const next = $('[data-bar-next]');
+    next.hidden = at === 'service';
+    $('[data-bar-help]').hidden = at !== 'service';
+    $('[data-bar-main]').textContent = at === 'service' ? 'Étape 1 sur 4' : formatEuros(q.total);
+    $('[data-bar-info]').textContent =
+      at === 'service'
+        ? 'Votre prestation'
+        : slot
+          ? `${new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${slot.date}T12:00:00Z`))}, ${hour(slot.time)}`
+          : `${formatDuration(q.minutes)} à l’atelier`;
+    next.textContent = { slot: 'Choisir la date', contact: 'Mes coordonnées', pay: 'Paiement' }[at] || '';
+  }
+  if (bar) {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('[data-bar-next]').addEventListener('click', () => {
+      const at = bar.dataset.at;
+      steps[at]?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      if (at === 'contact') missing()?.focus({ preventScroll: true });
+    });
+    steps.contact.addEventListener('input', syncBar);
+    if ('IntersectionObserver' in window) {
+      const seen = new Set();
+      const io = new IntersectionObserver((entries) => {
+        for (const en of entries) en.isIntersecting ? seen.add(en.target) : seen.delete(en.target);
+        bar.classList.toggle('is-hidden', seen.size > 0);
+      });
+      for (const el of [$('[data-pay]'), document.querySelector('.site-footer')]) if (el) io.observe(el);
+    }
   }
 
   // ------------------------------------------------------------- the calendar
@@ -310,6 +354,7 @@ export function startBooking(root) {
 
   function setSlot(s) {
     slot = s;
+    if (s) dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_creneau' })); // statistics (main.js)
     const q = quote(config());
     if (s && !q.error) {
       const span = jobSpan(s.date, s.time, q.minutes, R);
@@ -331,6 +376,7 @@ export function startBooking(root) {
     steps.contact.disabled = steps.pay.disabled = !s;
     $('[data-pay]').disabled = !s;
     if (!s) $('[data-times]').hidden = true;
+    syncBar();
   }
 
   root.addEventListener('click', (e) => {
@@ -538,7 +584,7 @@ export function startBooking(root) {
     const year = /^(19|20)\d{2}$/.test(field('carYear')) ? ` (${field('carYear')})` : '';
     const customer = { firstName: field('firstName'), lastName: field('lastName'), email: field('email'), phone: field('phone'), vehicle: `${[field('carMake'), field('carModel')].filter(Boolean).join(' ')}${year}`, plate: field('plate').toUpperCase(), message: field('message') };
     // « Comment nous avez-vous connus ? » (optional)
-    customer.source = { channels: $$('input[name="connu"]:checked').map((i) => i.value), other: field('connu_autre') };
+    customer.source = { channels: [value('connu')].filter(Boolean), other: field('connu_autre') };
     store.set('booking-contact', customer);
     const btn = $('[data-pay]');
     btn.disabled = true;
@@ -550,7 +596,10 @@ export function startBooking(root) {
         body: JSON.stringify({ config: config(), date: slot.date, time: slot.time, mode: value('mode'), customer, code: referral?.code || '', gift: gift?.code || '', consent: { terms: true, early: form.elements.early.checked }, back: location.origin + location.pathname }),
       });
       const j = await res.json().catch(() => ({}));
-      if (res.ok && j.url) return location.assign(j.url);
+      if (res.ok && j.url) {
+        dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_paiement' }));
+        return location.assign(j.url);
+      }
       if (res.status === 409) {
         setSlot(null);
         loadMonth(month, false, true);
@@ -601,7 +650,7 @@ export function startBooking(root) {
   if (saved?.mode) setRadio('mode', saved.mode);
   const contact = saved ? store.get('booking-contact') : null;
   if (contact?.source) {
-    for (const c of contact.source.channels || []) setRadio('connu', c);
+    if (form.elements.connu) form.elements.connu.value = contact.source.channels?.[0] || '';
     if (form.elements.connu_autre) form.elements.connu_autre.value = contact.source.other || '';
     const t = root.querySelector('[data-how-text]');
     if (t) t.hidden = !(contact.source.channels || []).includes('Autre');

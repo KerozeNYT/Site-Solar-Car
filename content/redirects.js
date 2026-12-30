@@ -9,6 +9,20 @@
  */
 import { zonesFolded } from './zones.js';
 
+// The pages merged in December 2026 (the three pages for Tours on the 14th, 64 towns on the 16th).
+// Google had not read 40 of these old addresses again by 29 December (Cloudflare, Googlebot over 30
+// days), /detailing-tours/ among them: it did not know that page now lives in
+// /detailing-carrosserie/. Until `mergedUntil`, a second sitemap lists them (scripts/render.mjs,
+// sitemap-anciennes-adresses.xml): Google allows redirected addresses in a sitemap for a while, one
+// to three months, so that it finds the redirects sooner.
+export const mergedUntil = '2027-03-01';
+export const mergedPages = [
+  { from: '/vitres-teintees-tours/', on: '2026-12-14' },
+  { from: '/detailing-tours/', on: '2026-12-14' },
+  { from: '/covering-tours/', on: '2026-12-14' },
+  ...zonesFolded.map((z) => ({ from: `${z.from}/`, on: '2026-12-16' })),
+];
+
 export const redirects = [
   { from: '/renovation-des-optiques-de-phares', to: '/renovation-phares/' },
   { from: '/feux-teintes', to: '/feux-arriere-teintes/' },

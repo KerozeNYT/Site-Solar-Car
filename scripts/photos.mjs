@@ -23,7 +23,7 @@
 //       "grade": false,                               keep the colours as they are (edited photos)
 //       "denoise": false }                            keep the fine detail (starlight: tiny points)
 //   Writes <id>-320|960|1280.webp and, with "wide", the page header versions: <id>-wide-960|1600.webp
-//   (wide screens), <id>-phone.webp (phones, 10:16 around "phoneX" / "phoneY", default the centre)
+//   (wide screens), <id>-phone.webp and .avif (phones, 10:16 around "phoneX" / "phoneY", default the centre)
 //   and <id>-wide-1600.jpg (social cards).
 //   --debug  also writes .cache/photos/<id>-debug.jpg with the plate corners marked
 import fs from 'node:fs';
@@ -240,6 +240,8 @@ for (const job of jobs) {
     await clean(sharp(composed).extract({ left: Math.round(Math.min(W - pw, Math.max(0, fx * W - pw / 2))), top: Math.round(Math.min(H - ph, Math.max(0, fy * H - ph / 2))), width: pw, height: ph }).resize({ width: 750 }))
       .webp({ quality: 66, effort: 6, smartSubsample: true })
       .toFile(path.join(outDir, `${job.id}-phone.webp`));
+    // the same in AVIF, lighter: what a phone downloads first on a service page (src/templates/pages.js, heroPicture)
+    await sharp(path.join(outDir, `${job.id}-phone.webp`)).avif({ quality: 52, effort: 7 }).toFile(path.join(outDir, `${job.id}-phone.avif`));
     // JPEG for social cards and the structured data
     await sharp(wide).resize({ width: 1600, height: 900, fit: 'cover' }).jpeg({ quality: 82, mozjpeg: true }).toFile(path.join(outDir, `${job.id}-wide-1600.jpg`));
   }

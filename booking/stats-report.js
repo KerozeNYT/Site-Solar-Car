@@ -73,6 +73,7 @@ export function monthMail(f, { dashboard, test = false } = {}) {
     row('Demandes envoyées', nf(cur.demande_envoyee), nf(prev.demande_envoyee), nf(year.demande_envoyee), evo(cur.demande_envoyee, prev.demande_envoyee)),
     row('RDV réservés en ligne', `${nf(cur.rdv)}${cur.rdv ? `<br><small style="font-weight:400;color:#55524b">${eur(cur.paid)}</small>` : ''}`, nf(prev.rdv), nf(year.rdv), evo(cur.rdv, prev.rdv)),
     row('Appels', nf(cur.appel), nf(prev.appel), nf(year.appel), evo(cur.appel, prev.appel)),
+    row('Messages WhatsApp', nf(cur.whatsapp), nf(prev.whatsapp), nf(year.whatsapp), evo(cur.whatsapp, prev.whatsapp)),
     row('Taux de contact', `${n1(rate(cur))} %`, `${n1(rate(prev))} %`, `${n1(rate(year))} %`, evo(rate(cur), rate(prev))),
   ].join('');
   const total = f.sources.reduce((a, s) => a + s.n, 0);

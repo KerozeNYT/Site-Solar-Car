@@ -112,7 +112,6 @@ export function injectPolish(m, uniforms) {
         uniform float uPolishX;
         uniform float uPolishDir;
         uniform float uPolishSide;
-        uniform float uGlint; // light of the polishing line
         uniform float uDirt;
         uniform float uFoam;
         uniform float uIron;
@@ -127,7 +126,6 @@ export function injectPolish(m, uniforms) {
         // uDullCoat the roughness of the varnish there
         uniform float uSwirl;
         uniform float uDullCoat;
-        uniform float uDullK; // how much of all this shows
         // covering preview: a film laid from the rear to the front (vCarPos.x < uWrapX)
         uniform float uWrap;
         uniform float uWrapX;
@@ -183,7 +181,7 @@ export function injectPolish(m, uniforms) {
         float polished = smoothstep(-0.025, 0.025, (vCarPos.x - uPolishX) * uPolishDir);
         // before polishing the paint stays glossy but micro-scratched: swirl marks in the
         // clearcoat (see below) and the faint milky veil they cast on a dark colour
-        float dull = (1.0 - polished) * smoothstep(uPolishSide - 0.06, uPolishSide + 0.06, vCarPos.z) * uDullK;
+        float dull = (1.0 - polished) * smoothstep(uPolishSide - 0.06, uPolishSide + 0.06, vCarPos.z);
         diffuseColor.rgb += vec3(0.04, 0.042, 0.046) * dull;
         roughnessFactor = mix(roughnessFactor, 0.55, dull);
         // the polishing pass: a warm glint travelling with the boundary
@@ -213,7 +211,7 @@ export function injectPolish(m, uniforms) {
           float drip2 = vnoise(vec3(vCarPos.x * 31.0 + 7.0, vCarPos.y * 3.4 + uFlow * 1.3, vCarPos.z * 31.0));
           // clear-water rinse: the clean line comes down from the roof
           rinsed = smoothstep(uRinseY - 0.05, uRinseY + 0.05 + 0.18 * drip2, vCarPos.y);
-          float grime = uDirt * clamp(0.3 + 0.8 * low + (n1 - 0.5) * 0.9, 0.0, 1.0) * (1.0 - rinsed) * (1.0 - polished);
+          float grime = uDirt * clamp(0.3 + 0.8 * low + (n1 - 0.5) * 0.9, 0.0, 1.0) * (1.0 - rinsed);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.27, 0.21), grime * 0.8);
           roughnessFactor = mix(roughnessFactor, 0.92, grime);
           metalnessFactor = mix(metalnessFactor, 0.0, grime);
@@ -225,15 +223,10 @@ export function injectPolish(m, uniforms) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.97) * (0.8 + 0.2 * vnoise(q * 170.0)), foam);
           roughnessFactor = mix(roughnessFactor, 1.0, foam);
           metalnessFactor = mix(metalnessFactor, 0.0, foam);
-          // iron remover turning purple: thin streams on the flanks, beads on the flat panels, in
-          // groups, heavier low on the body
-          float flat_ = smoothstep(0.5, 0.85, vCarNormal.y);
-          float runs = vnoise(vec3(vCarPos.x * 82.0, vCarPos.y * 2.1 + uFlow * 0.6, vCarPos.z * 82.0));
-          float group = vnoise(q * 5.0 + 11.0);
-          float streams = smoothstep(0.62 - 0.14 * low, 0.84, runs * 0.74 + group * 0.34);
-          float drops = smoothstep(0.66, 0.78, vnoise(vCarPos * 95.0) * 0.72 + group * 0.34);
-          float iron = uIron * mix(streams, drops * 0.85, flat_) * (0.5 + 0.5 * low) * (1.0 - rinsed);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.05, 0.50), iron * 0.8);
+          // iron remover turning purple and running down the panels, heavier low on the body
+          float runs = vnoise(vec3(vCarPos.x * 34.0, vCarPos.y * 4.0 + uFlow * 1.1, vCarPos.z * 34.0));
+          float iron = uIron * smoothstep(0.5, 0.7, runs * 0.65 + n2 * 0.35) * (0.45 + 0.55 * low) * (1.0 - rinsed);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.06, 0.52), iron * 0.75);
           roughnessFactor = mix(roughnessFactor, 0.5, iron);
           // wet paint where the rinse has passed: darker, glassy, with water sheets running off
           wet = uWet * rinsed;
@@ -284,7 +277,6 @@ export function injectPolish(m, uniforms) {
       .replace(
         '#include <clearcoat_normal_fragment_maps>',
         `#include <clearcoat_normal_fragment_maps>
-        vec3 tiltW = vec3(0.0);
         #ifdef USE_CLEARCOAT
           if (dull * uSwirl > 0.001) {
             // swirl marks: the varnish normal tilted along the scratches (projected on the plane
@@ -294,8 +286,7 @@ export function injectPolish(m, uniforms) {
             vec3 V = an.y > max(an.x, an.z) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
             vec2 st = swirlTilt(vec2(dot(vCarPos, U), dot(vCarPos, V)));
             vec3 tCar = (U * st.x + V * st.y) * 0.18 * dull * uSwirl;
-            tiltW = transpose(mat3(uCarInv)) * tCar;
-            clearcoatNormal = normalize(clearcoatNormal + mat3(viewMatrix) * tiltW);
+            clearcoatNormal = normalize(clearcoatNormal + mat3(viewMatrix) * (transpose(mat3(uCarInv)) * tCar));
           }
         #endif`
       )
@@ -314,7 +305,7 @@ export function injectPolish(m, uniforms) {
           material.clearcoatRoughness = max(material.clearcoatRoughness, 0.0525);
         #endif
         material.roughness = mix(material.roughness, material.roughness * 0.55, uCeramic);
-        totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * glint * uGlint;
+        totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * glint * 0.9;
         // the squeegee line where the film is being laid
         totalEmissiveRadiance += vec3(1.0, 0.82, 0.5) * wrapEdge * 0.35;
         totalEmissiveRadiance += vec3(1.0, 0.86, 0.62) * carbonEdge * 0.5;

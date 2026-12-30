@@ -1,5 +1,20 @@
 # Journal des changements
 
+## 30 décembre 2026 — Site : tarifs réunis, devis court, pages allégées, vitesse, liens (prêt, en attente de l'accord de l'atelier)
+
+- **Page « Tarifs »** : tous les prix de l'atelier au même endroit, dans le menu et le pied de page, avec trois exemples calculés comme la réservation. Les prix sont aussi sur les cartes de l'accueil.
+- **Devis** : 6 réponses obligatoires au lieu de 10. La prestation d'abord, puis le véhicule, puis les coordonnées. Le message, les photos et le code sont facultatifs. La case d'accord devient une phrase d'information.
+- **WhatsApp** : un bouton dans la barre du téléphone (à la place d'« Itinéraire ») et « Envoyer une photo » au milieu des pages de prestations. Un seul réglage remet « Itinéraire » (`whatsappBar`, `content/site.js`).
+- **Pages de prestations** : prix et durée dès le premier écran, « En bref » (une réponse complète et les faits un par ligne), boutons au milieu de la page, longs textes repliés sur téléphone. Deux blocs qui répétaient la page ont été retirés (« Ce que vous y gagnez », et « Bon à savoir » sur les vitres et les phares).
+- **Réservation sur téléphone** : les étapes d'abord, le récapitulatif avant le paiement, une barre avec le prix et l'étape suivante.
+- **Accueil sur téléphone** : le nom en haut, la voiture dégagée, les boutons en bas.
+- **Vitesse** : police du titre, photos d'ouverture et icônes allégées ; les animations s'arrêtent quand rien ne bouge à l'écran.
+- **Référencement** : titre de l'accueil avec « près de Tours », grands titres du detailing et de la céramique avec les mots tapés, chaque page mène aux prestations, au traitement céramique, au pare-brise irisé, à la Tesla Model 3 et aux tarifs. Un plan du site temporaire aide Google à relire les 67 adresses fusionnées en décembre.
+- **Guide de la loi** : relu sur Service-Public le 30 décembre, avec la réponse pour 2027.
+- **Statistiques** : clics WhatsApp, formulaires commencés, créneaux choisis et paiements ouverts (demande une mise à jour du serveur de réservation).
+- **Deux retouches** : la première lettre du bandeau d'offre n'est plus effacée sur un téléphone réglé sur « réduire les animations » ; la page du pare-brise irisé dit la règle sur les couleurs vues au travers.
+- Technique : `content/tarifs.js`, `content/bref.js` (nouveaux), `src/templates/pages.js`, `src/js/main.js`, `src/js/booking.js`, `src/styles/main.css`, `content/redirects.js` (`mergedPages`), `scripts/render.mjs`, `booking/stats.js` (`CONTACTS`). Mesures et suite : docs/SEO-SUIVI.md (28 au 30 décembre).
+
 ## 25 décembre 2026 — Site : la loi sur les vitres relue aux textes, « Assistant IA » dans les provenances
 
 - **Guide « Vitres teintées : ce que dit la loi »** : un agent peut verbaliser sans appareil de mesure (le guide disait le contraire) ; amende à 90 €, 135 €, 375 € ou 750 € selon le cas ; chiffres nationaux de 2025 ; liste « Sources officielles » en bas de page.
@@ -20,23 +35,10 @@
 - **Laissés de côté** : désinscrits, rendez-vous déjà pris, adresse déjà écrite, et devis où le code est déjà écrit (leur remise reste après ce soir).
 - Technique : `booking/dernier-jour.js`, `booking/dernier-jour-page.js` (nouveaux), `mail.js` (`lastDayMail`), `store.js`, `worker.js` (`lastDayTick`), `atelier.js`, `atelier-look.js`. Tests : `booking/test/dernier-jour.test.mjs` (9).
 
-## 23 décembre 2026 — Le site dans l'atelier en 3D, film d'accueil V6 (maquette, PAS EN LIGNE)
+## 23 décembre 2026 — Maquette « Le site dans l'atelier en 3D » (mise de côté, jamais en ligne)
 
-Sur la branche de travail seulement, en attente de l'accord de l'atelier.
-
-- **Film d'accueil V6** : un seul plan dans l'atelier de Vouvray reconstruit en 3D, plafond d'hexagones, vraie 4K, image dédiée aux téléphones. Même durée, mêmes textes. L'atelier s'allume à la première ouverture.
-- **Film sur téléphone** : il suit le doigt dès la première seconde, pendant son téléchargement (neuf secondes d'images fixes sur une 4G moyenne avant). L'onglet « Ciel étoilé » arrive au milieu des étoiles.
-- **L'atelier en direct derrière toutes les pages** : la caméra voyage avec le défilement, les pages s'enchaînent sans coupure, la voiture réagit aux choix (teinte, covering, feux, phares, pare-brise irisé, detailing, ciel étoilé vu de l'intérieur).
-- **Ciel étoilé** : pointes nettes et halo comme sur les vraies poses, dans le film et en direct ; le nombre d'étoiles demandé au simulateur est le nombre affiché ; constellations posées dans la partie du plafond que l'on voit ; étoiles blanches, violettes et rouges sur la page de l'Audi S1.
-- **Lavage** : mousse épaisse sur toute la voiture, qui glisse et part au rinçage, sol mouillé qui reflète l'atelier, décontaminant violet en fines coulures. Quitter les étapes est un fondu court : la voiture ne resalit plus à l'envers.
-- **« Éclairage » et « Explorer l'atelier »** : les quatre circuits de lumière, la visite libre, la montée à bord.
-- **Réalisations** : les vraies photos en tirages posés sur le sol de l'atelier.
-- **Téléphone** : la voiture en haut, les mots en bas, dès le premier écran.
-- **Sans 3D** (moins d'animations, économie de données, vieil appareil, carte graphique coupée, appareil trop lent) : images fixes, même contenu.
-- **Marques partenaires** : sur téléphone, le bandeau de logos n'est plus délavé (le fondu des bords prenait tout l'écran).
-- **Accessibilité** : étapes du detailing nommées avec leur numéro, tableaux accessibles au clavier, cases à cocher plus grandes.
-- Typographie : espaces insécables avant « : ; ! ? € % », mots à trait d'union jamais coupés dans les titres.
-- Technique : docs/MONDE-3D.md, docs/FILM-V6.md, `assets-src/atelier3d/`. Films V5 retirés de `public/video/`.
+- L'atelier a choisi de garder l'univers du site actuel. La maquette complète (atelier en 3D derrière les pages, film d'accueil V6 en 4K) n'est plus dans les fichiers, mais reste dans l'historique de la branche `claude/wizardly-edison-1ljyw7`, au commit `e4c0d78` : `docs/MONDE-3D.md`, `docs/FILM-V6.md`, `assets-src/atelier3d/`, `public/monde/`, `src/js/monde/`.
+- Pour la retrouver : `git checkout e4c0d78`.
 
 ## 22 décembre 2026 — Atelier : suivi d'un délai de paiement URSSAF
 

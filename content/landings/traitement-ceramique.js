@@ -36,7 +36,7 @@ export const landing = {
       'Traitement céramique pour votre voiture à Vouvray, à 13 km de Tours : peinture corrigée, puis protégée par un revêtement céramique. Sur devis, après examen.',
   },
   kicker: 'Protection céramique · Vouvray, près de Tours',
-  h1: 'Traitement céramique\u00a0: *protéger la peinture de votre voiture*',
+  h1: 'Traitement céramique voiture *près de Tours*',
   lead: 'Un revêtement céramique scelle le vernis sous une couche dure et hydrophobe : la peinture garde sa brillance et se lave plus simplement. À l’atelier SOLAR CAR 37, à Vouvray (13,1 km du centre de Tours), il se pose après une correction adaptée à l’état de la peinture. Sur devis.',
   photo: {
     id: 'porsche-911-detailing',

@@ -13,22 +13,6 @@
 
 const AHEAD = 2; // pictures decoded beyond the one asked: some decoders hold one or two back
 
-/**
- * Where the index (moov box) of an MP4 file ends, from its first bytes: 0 while more bytes are
- * needed, -1 if the pictures come first (a file not made for streaming).
- */
-export function indexEnd(bytes) {
-  const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (let o = 0; o + 8 <= d.byteLength; ) {
-    const size = d.getUint32(o);
-    const type = String.fromCharCode(bytes[o + 4], bytes[o + 5], bytes[o + 6], bytes[o + 7]);
-    if (type === 'mdat' || size < 8) return -1;
-    if (type === 'moov') return o + size <= d.byteLength ? o + size : 0;
-    o += size;
-  }
-  return 0;
-}
-
 /** the video track of an MP4 file: decoder configuration and where each picture is */
 export function parseMp4(buffer) {
   const d = new DataView(buffer);
@@ -133,11 +117,8 @@ export function parseMp4(buffer) {
  * null where this browser cannot decode the file this way. show(t): the picture at t seconds,
  * as soon as it is decoded (meanwhile the nearest one decoded); ready(t): a promise, resolved
  * once that picture is on the canvas. onError: the decoder failed (the caller falls back).
- * `have`: for a file still being downloaded into `buffer`, how many of its bytes are there;
- * covers(t): the picture at t seconds (and those decoded with it) has arrived; at(t): it is the
- * one on the canvas, or next to it; reach(t): t, or the last moment that has arrived before it.
  */
-export async function openFrames(buffer, canvas, { onError, have = () => Infinity } = {}) {
+export async function openFrames(buffer, canvas, { onError } = {}) {
   if (typeof VideoDecoder === 'undefined' || typeof EncodedVideoChunk === 'undefined') return null;
   const m = parseMp4(buffer);
   const config = { codec: m.codec, description: m.description, codedWidth: m.width, codedHeight: m.height, optimizeForLatency: true };
@@ -146,7 +127,6 @@ export async function openFrames(buffer, canvas, { onError, have = () => Infinit
 
   const n = m.count;
   const bytes = new Uint8Array(buffer);
-  const arrived = (i) => m.offset[i] + m.size[i] <= have();
   const us = (i) => Math.round((m.time[i] * 1e6) / m.timescale);
   const byStamp = new Map();
   for (let i = 0; i < n; i++) byStamp.set(us(i), i);
@@ -241,7 +221,6 @@ export async function openFrames(buffer, canvas, { onError, have = () => Infinit
     try {
       while (fed < goal && decoder.decodeQueueSize < 8) {
         const i = fed + 1;
-        if (!arrived(i)) break;
         decoder.decode(
           new EncodedVideoChunk({
             type: m.key[i] ? 'key' : 'delta',
@@ -260,7 +239,6 @@ export async function openFrames(buffer, canvas, { onError, have = () => Infinit
   decoder.addEventListener?.('dequeue', pump);
 
   const indexAt = (t) => Math.min(n - 1, Math.max(0, Math.round((t * m.timescale) / step)));
-  let far = -1; // the last picture arrived (they are in order in the file)
   return {
     width: m.width,
     height: m.height,
@@ -275,13 +253,6 @@ export async function openFrames(buffer, canvas, { onError, have = () => Infinit
       this.show(t);
       if (drawn === want) return Promise.resolve();
       return new Promise((resolve, reject) => waiters.push({ resolve, reject }));
-    },
-    covers: (t) => !closed && !failed && arrived(Math.min(n - 1, indexAt(t) + AHEAD)),
-    at: (t) => drawn >= 0 && Math.abs(drawn - indexAt(t)) <= 2,
-    reach(t) {
-      while (far + 1 < n && arrived(far + 1)) far++;
-      const last = far === n - 1 ? far : Math.max(0, far - AHEAD);
-      return indexAt(t) <= last ? t : (last * step) / m.timescale;
     },
     close() {
       closed = true;

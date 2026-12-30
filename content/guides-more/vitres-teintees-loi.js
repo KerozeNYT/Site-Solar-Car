@@ -98,6 +98,10 @@ export const faq = [
     a: `Depuis le ${G.since}, en application du ${G.decree}. La règle figure à l’${G.article} et concerne le pare-brise et les vitres latérales avant, mesurés avec leur film.`,
   },
   {
+    q: `La loi sur les vitres teintées change-t-elle en ${G.lawYear} ?`,
+    a: `Au 30 décembre 2026, nous n’avons trouvé aucun texte qui annonce un changement pour ${G.lawYear}. La fiche de Service-Public, vérifiée le 2 novembre 2026, demande toujours au moins ${G.frontMin} % de lumière au pare-brise et aux vitres latérales avant, et ne fixe de seuil que pour celles-là. Si la règle évolue, nous mettrons cette page à jour.`,
+  },
+  {
     q: 'Peut-on quand même filmer les vitres avant ?',
     a: `Oui, mais uniquement avec un film très clair, et seulement si le vitrage complet reste au-dessus de ${G.frontMin} %. Un film annoncé à 70 % ne suffit pas : sur un verre qui transmet environ ${G.typicalGlass} % de la lumière, l’ensemble descend autour de 60 %. Nous vérifions sur votre voiture ce que le film choisi permet.`,
   },

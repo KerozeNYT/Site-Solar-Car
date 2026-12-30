@@ -138,6 +138,12 @@ acheter ni échanger d'avis.
   produits de detailing) : demander l'inscription sur leur carte « où nous trouver ». Ce sont les
   liens qui pèsent le plus pour Google. Seulement là où c'est vrai.
 - **Page Facebook** (facultatif) : si tu la crées, donne-moi son adresse pour l'ajouter au site.
+- **Les annuaires du métier que les IA citent** (relevé du 29 décembre 2026) : `covering.fr`
+  (page « covering Tours »), `wrapfinder.fr` (page « Tours »), `autour-de-moi` et `bocaross.fr`
+  (l'atelier y est déjà, sous l'ancien nom « Solar Car Tours 37 » : nom à corriger). Leurs conditions
+  n'ont pas pu être lues : s'inscrire seulement si c'est gratuit.
+- **À éviter : `detailing.fr`**. Sa page « Tours » est lue par les IA, mais une fiche demande un
+  abonnement (de 49 à 97 € par mois, lu le 30 décembre 2026).
 
 Inutile d'aller plus loin : les annuaires secondaires (listes de centaines de liens, « soumission
 automatique ») n'apportent rien et peuvent nuire.
@@ -192,10 +198,19 @@ fausse (adresse, prix, nom « Tours ») ?
 
 | Mois | Assistant | Questions où l'atelier est cité (sur 25) | Concurrents cités le plus | Infos fausses |
 |---|---|---|---|---|
-| | ChatGPT | | | |
-| | Gemini | | | |
+| Décembre 2026 (29, 8 questions : 2, 1, 11, 10, 18, 12, 14 et 3) | ChatGPT | 8 sur 8 | Shiftech, AM Custom Car | aucune ; sa carte affiche « Solar Car Tours (37) » |
+| | Gemini | 7 sur 8 (et source sans être nommé sur la céramique) | Shiftech | aucune |
+| | Perplexity | 7 sur 8 (et source sans être nommé sur le prix des vitres) | Shiftech, L'Atelier du Detailing 37 | aucune |
+| | Copilot | 4 sur 8 (et source sans être nommé sur le prix des vitres) | Sunglass Auto, Shiftech, SolarShield | aucune |
+| | Mode IA de Google | 4 sur 8 (et cité en premier dans l'aperçu IA sur le prix des vitres) | Alpha Detailing, L'Atelier du Detailing 37, SolarShield, Shiftech | aucune |
 | Décembre 2026 (25, 8 questions, recherche web de Claude) | Claude | 0 sur 8 | aucun atelier d'Indre-et-Loire ; idGarages, PagesJaunes, Custplace, AD, Vroomly, GoodMecano | sans objet (atelier non cité) |
 | | Copilot | | | |
+
+**Ce que montre le relevé du 29 décembre** (fait par l'outil Apify, 0,28 $) : l'atelier est nommé
+dans 30 réponses sur 40. Là où le site affiche ses prix (vitres, phares, ciel étoilé), les
+assistants reprennent ses chiffres ; là où il dit « sur devis » (detailing, céramique), l'IA de
+Google cite les ateliers qui affichent les leurs. Des prix « à partir de » sont donc le premier
+levier.
 
 Envoie-moi le relevé : une info fausse vient presque toujours d'un annuaire ou d'une fiche qui dit
 autre chose, et une question où un concurrent est cité montre la page du site à renforcer.
