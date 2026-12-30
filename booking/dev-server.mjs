@@ -232,6 +232,13 @@ async function fillDemo() {
   const sold = await db(env, 'gift/create', { now: now - 20 * D, amount: 250, paid: 250, look: 'carbone', toName: 'Karim', sender: 'Sofia', delivery: 'moi', buyer: { firstName: 'Sofia', lastName: 'Haddad', email: 'sofia@example.com' }, source: 'atelier', note: 'payée par carte au comptoir' });
   await db(env, 'gift/use', { now: now - 6 * D, code: sold.row.code, amount: 120, ref: 'demo-use', by: 'Karim', where: 'à l’atelier' });
   await db(env, 'promo/save', { now, code: 'VIP-HIVER', label: 'Offre membres hiver', percent: 20, starts: day, ends: addDays(day, 20), members: true });
+  // a company with its own code (PRO-…), its convention signed: its request for a quote
+  const firm = await db(env, 'pro/save', { name: 'Fleurs du Val', contact: 'Claire Dumont', email: 'claire@example.com', phone: '02 47 00 00 00', discount: '10' });
+  await db(env, 'pro/code', { id: firm.id });
+  await db(env, 'pro/sign', { id: firm.id, who: 'pro', name: 'Claire Dumont', image: `data:image/png;base64,${'A'.repeat(200)}` });
+  const asked = await db(env, 'request/add', { now: now - 3 * H, customer: { firstName: 'Claire', lastName: 'Dumont', email: 'claire@example.com', phone: '06 00 00 00 77', vehicle: 'Renault Trafic 2022', company: 'Fleurs du Val' }, services: 'Vitres teintées', message: 'Bonjour, je voudrais teinter les vitres arrière de notre utilitaire. Merci !' });
+  run('UPDATE requests SET token = ? WHERE id = ?', 'e'.repeat(32), asked.requestId);
+  console.log(`  demande d’une société : /atelier/devis/${asked.requestId}`);
   // « Réseaux »: the videos of today and tomorrow, at every step
   const item = (date, slot, format, status, title) => db(env, 'social/item/save', { now, item: { date, slot, format, status, title } });
   await item(day, '10:00', 'reel', 'publie', 'BMW E36 : les vitres teintées en 60 secondes');

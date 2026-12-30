@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 30 décembre 2026 — Atelier : le code promo sur un prix convenu, et tous les codes sur un devis
+
+- **« Juste un message », prix convenu et créneau en ligne** : un champ « Code promo, pro ou parrainage ». Le prix après remise et l'acompte s'affichent en direct, le client voit le code et la remise sur sa page. Même champ sur la carte « Réservation en ligne ».
+- **Éditeur de devis** : « Un autre code (le taper)… », pour les codes de professionnels, de partenaires, les parrainages et les cartes Premium. Seules les promotions en cours étaient proposées.
+- **Codes proposés d'un doigt** : celui de la demande, celui de la société du client, sa carte Premium, les promotions.
+- **Promotion terminée** : acceptée si la demande a été faite à temps.
+- **Corrigé** : un code mis par l'atelier est maintenant inscrit sur le rendez-vous. Il compte pour le mois du professionnel et pour le partenaire, et un parrainage est marqué utilisé.
+- Technique : `booking/codes.js` (nouveau), `store.js`, `atelier.js`, `atelier-look.js`, `worker.js`. Tests : `booking/test/codes.test.mjs` (6).
+
 ## 25 décembre 2026 — Site : la loi sur les vitres relue aux textes, « Assistant IA » dans les provenances
 
 - **Guide « Vitres teintées : ce que dit la loi »** : un agent peut verbaliser sans appareil de mesure (le guide disait le contraire) ; amende à 90 €, 135 €, 375 € ou 750 € selon le cas ; chiffres nationaux de 2025 ; liste « Sources officielles » en bas de page.

@@ -565,8 +565,16 @@ export async function atelierBooking(env, b, now) {
   let byCode = 0;
   // a member of SOLAR CAR Premium, no code typed: the card is applied by itself
   // (unless the workshop unticked it for this appointment: another discount instead, 28 November 2026)
-  const autoPremium = !b.code && !b.noPremium && c.email && env.ATELIER ? (await db(env, 'member/of', { email: c.email, now }).catch(() => ({}))).member : null;
-  if (b.code || autoPremium?.active) {
+  // (a code the workshop wrote on the quote, b.onQuote: what it takes off is settled; the
+  // appointment carries it, so that a professional's or a partner's month counts it)
+  const written = b.onQuote?.off > 0 ? b.onQuote : null;
+  if (written) {
+    byCode = Math.min(q.total, round2(written.off));
+    code = referralCode(written.code);
+    codeKind = written.kind || 'promo';
+  }
+  const autoPremium = !written && !b.code && !b.noPremium && c.email && env.ATELIER ? (await db(env, 'member/of', { email: c.email, now }).catch(() => ({}))).member : null;
+  if (!written && (b.code || autoPremium?.active)) {
     const r = await checkCode(env, b.code || autoPremium.number, now);
     if (!r.ok) return { error: r.error };
     if (r.kind === 'cadeau') return { error: 'C’est une carte cadeau : elle se déduit sur la page du rendez-vous, une fois créé (« Régler avec une carte cadeau »).' };
@@ -1846,6 +1854,7 @@ async function quoteBook(req, env, now) {
   const offer = await quoteOffer(env, info, { code: b.code, gift: b.gift, email: r.email }, now);
   if (!offer.ok) return json({ ok: false, error: offer.error, field: offer.field }, 400, h);
   const extra = quoteLines(info);
+  const own = round2((info.discount || 0) - (info.promo?.off || 0));
   const res = await atelierBooking(
     env,
     {
@@ -1857,7 +1866,8 @@ async function quoteBook(req, env, now) {
       mode: 'deposit',
       canal: 'devis',
       request: info.n,
-      remise: info.discount ? { type: 'amount', value: String(info.discount) } : undefined,
+      remise: own > 0 ? { type: 'amount', value: String(own) } : undefined,
+      onQuote: info.promo || null,
       deposit: offer.deposit,
       code: offer.code && !offer.code.onQuote ? offer.code.code : '',
       gift: offer.gift?.code || '',
