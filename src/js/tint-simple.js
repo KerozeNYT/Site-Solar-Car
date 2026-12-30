@@ -113,8 +113,8 @@ export function startTintSimple(section) {
   const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(warm, { timeout: 3000 }) : setTimeout(warm, 1500));
   if ('IntersectionObserver' in window) {
     const near = new IntersectionObserver(
-      ([en]) => {
-        if (!en.isIntersecting) return;
+      (all) => {
+        if (!all.some((e) => e.isIntersecting)) return;
         near.disconnect();
         soon();
       },

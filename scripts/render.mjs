@@ -22,6 +22,8 @@ export async function renderSite(out, assets) {
   const A = await load('src/templates/appli.js');
   const flight = await load('content/flight.js');
   const { film } = await load('content/film.js');
+  // the drawn scenes: their texts and switches (src/js/scenes/, src/templates/scenes/)
+  const { scenes } = await load('content/scenes.js');
   const pricing = await load('content/pricing.js');
   const B = await load('content/booking.js');
   // what the booking page offers (content/booking.js, prices from content/pricing.js)
@@ -78,7 +80,7 @@ export async function renderSite(out, assets) {
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)
   film.parts = partsMap(path.join(root, 'public'));
-  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage };
+  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage, scenes };
 
   // the photos of the full-screen view (src/js/galerie.js), job after job; `large: false` keeps one out
   const shots = JSON.stringify(

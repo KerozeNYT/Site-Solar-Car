@@ -133,8 +133,8 @@ export function mountCard(stage) {
   }
 
   if ('IntersectionObserver' in window)
-    new IntersectionObserver(([en]) => {
-      visible = en.isIntersecting;
+    new IntersectionObserver((all) => {
+      visible = all[all.length - 1].isIntersecting;
       wake();
     }).observe(stage);
   document.addEventListener('visibilitychange', wake);

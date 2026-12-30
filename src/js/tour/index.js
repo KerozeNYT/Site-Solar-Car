@@ -179,8 +179,8 @@ export async function startTour(section) {
   let recoverTimer = 0;
   let waitingForScreen = false;
   let last = performance.now();
-  const io = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  const io = new IntersectionObserver((all) => {
+    visible = all[all.length - 1].isIntersecting;
     if (visible && lost && waitingForScreen) recover();
     if (visible) start();
   });

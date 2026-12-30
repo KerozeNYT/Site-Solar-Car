@@ -18,7 +18,7 @@ const dev = process.argv.includes('--dev');
 export async function bundle({ outdir = out, minify = true, hash = true, watch = false } = {}) {
   const opts = {
     // the client app (www.solarcar37.fr/appli/) has its own script and style sheet
-    entryPoints: { main: 'src/js/main.js', styles: 'src/styles/main.css', appli: 'src/js/appli/main.js', 'appli-styles': 'src/styles/appli.css' },
+    entryPoints: { main: 'src/js/main.js', styles: 'src/styles/site.css', appli: 'src/js/appli/main.js', 'appli-styles': 'src/styles/appli.css' },
     absWorkingDir: root,
     bundle: true,
     splitting: true,
@@ -53,7 +53,7 @@ export function assetsFrom(meta, outdir = out) {
   for (const [file, info] of Object.entries(meta.outputs)) {
     if (file.includes('/archivo-titre-') && file.endsWith('.woff2')) titleFont = rel(file);
     if (info.entryPoint === 'src/js/main.js') js = rel(file);
-    if (file.endsWith('.css') && info.entryPoint === 'src/styles/main.css') css = rel(file);
+    if (file.endsWith('.css') && info.entryPoint === 'src/styles/site.css') css = rel(file);
     if (info.entryPoint === 'src/js/appli/main.js') appliJs = rel(file);
     if (file.endsWith('.css') && info.entryPoint === 'src/styles/appli.css') appliCss = rel(file);
     const i = FIRST.findIndex((f) => file.includes(`/${f}-`) && file.endsWith('.woff2'));

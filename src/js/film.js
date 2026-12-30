@@ -454,8 +454,9 @@ export function startFilm(section) {
     last = 0;
     requestAnimationFrame(frame);
   };
-  new IntersectionObserver(([en]) => {
-    visible = en.isIntersecting;
+  new IntersectionObserver((all) => {
+    // (the last report: a busy page gives several at once, the oldest first)
+    visible = all[all.length - 1].isIntersecting;
     wake();
   }).observe(section);
   addEventListener('scroll', wake, { passive: true });

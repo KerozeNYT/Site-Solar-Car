@@ -315,8 +315,8 @@ function makeController({ container, renderer, camera, controls, carBox, render,
   };
   const ro = new ResizeObserver(onResize);
   ro.observe(container);
-  const io = new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
+  const io = new IntersectionObserver((all) => {
+    visible = all[all.length - 1].isIntersecting;
     if (visible) invalidate();
   });
   io.observe(container);

@@ -1,0 +1,67 @@
+/* What the drawn scenes share: the wide letters of the big sentences, the word « Simulation », the
+   still picture kept until (or instead of) the drawing.
+   Archivo at one weight and one width, its French letters only (7 Ko). Licence:
+   src/fonts/archivo-titre.OFL.txt. */
+@font-face {
+  font-family: 'Archivo Geant';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  font-stretch: 112%;
+  src: url('../../fonts/archivo-geant.woff2') format('woff2');
+}
+.giant {
+  margin: 0;
+  font-family: 'Archivo Geant', var(--font);
+  font-weight: 600;
+  font-stretch: 112%;
+  font-size: clamp(2.35rem, 12vw, 3rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: var(--text);
+  text-wrap: balance;
+}
+@media (min-width: 761px) {
+  .giant {
+    font-size: clamp(3.2rem, 5.8vw, 5.6rem);
+  }
+}
+/* said wherever a picture is drawn and not photographed */
+.simu {
+  font: 500 0.75rem/1.2 var(--font-mono);
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+.scene__stage {
+  position: relative;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+.scene__canvas,
+.scene__still,
+.scene__still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene__still img {
+  object-fit: cover;
+}
+.scene__canvas {
+  display: none;
+}
+/* « votre pouce » under a finger, « votre main » with a mouse */
+.only-mouse {
+  display: none;
+}
+@media (pointer: fine) {
+  .only-mouse {
+    display: inline;
+  }
+  .only-touch {
+    display: none;
+  }
+}

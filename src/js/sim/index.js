@@ -132,8 +132,8 @@ export async function initSimulator(section, { webgl = true, reduceMotion = fals
   if (lite || phone || reduceMotion) startBtn.textContent = `${label} (quelques Mo)`;
   else if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
+      (all) => {
+        if (!all.some((e) => e.isIntersecting)) return;
         io.disconnect();
         start();
       },

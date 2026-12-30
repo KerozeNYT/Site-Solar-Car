@@ -32,8 +32,8 @@ export function lightLevels(root = document) {
     if (reduce() || !('IntersectionObserver' in window)) continue;
     track.setAttribute('data-anim', '');
     const io = new IntersectionObserver(
-      ([en]) => {
-        if (!en.isIntersecting) return;
+      (all) => {
+        if (!all.some((e) => e.isIntersecting)) return;
         track.classList.add('is-lit');
         io.disconnect();
       },

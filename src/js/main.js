@@ -25,7 +25,7 @@ startFireworks();
   const ambient = document.querySelector('[data-ambient]');
   const stage = document.querySelector('[data-stage]') || document.querySelector('[data-tour], [data-film]');
   if (ambient && stage && 'IntersectionObserver' in window)
-    new IntersectionObserver(([en]) => ambient.classList.toggle('is-paused', en.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(stage);
+    new IntersectionObserver((all) => ambient.classList.toggle('is-paused', all[all.length - 1].intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(stage);
 }
 
 // ---------------------------------------------------------------- the maps (town pages, access plan)
@@ -448,6 +448,35 @@ if (document.body.dataset.galerie && 'showModal' in HTMLDialogElement.prototype)
   });
 }
 
+// ---------------------------------------------------------------- the drawn scenes
+// (src/js/scenes/): the code of a scene comes when its section is about two screens away; whoever asked
+// for less motion or less data, and devices without a graphics card, keep its still picture
+const scenes = [...document.querySelectorAll('[data-scene]')];
+if (scenes.length && 'IntersectionObserver' in window) {
+  // (a section already reached keeps its length: the page must not jump under the reader)
+  const keep = (el) => el.classList.add(el.getBoundingClientRect().top < innerHeight && html.classList.contains('tour-live') ? 'is-tired' : 'is-still');
+  if (!html.classList.contains('tour-live')) scenes.forEach(keep);
+  else {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const { target: el, isIntersecting } of entries) {
+          if (!isIntersecting) continue;
+          io.unobserve(el);
+          import('./scenes/index.js')
+            .then((m) => m.SCENES[el.dataset.scene]())
+            .then((m) => m.start(el, { software: /[?&]logiciel\b/.test(location.search) }))
+            .catch((err) => {
+              console.warn('[scene] still picture kept:', el.dataset.scene, err?.message || err);
+              keep(el);
+            });
+        }
+      },
+      { rootMargin: '200% 0px' }
+    );
+    scenes.forEach((el) => io.observe(el));
+  }
+}
+
 // ---------------------------------------------------------------- mobile quick actions
 // tucked away while the 3D tour (it has its own calls to action) or the footer is on screen
 const bar = document.querySelector('.action-bar:not(.book-bar)');
@@ -503,8 +532,8 @@ if (ratingLinks.length) {
 const reviewsEl = document.querySelector('[data-reviews]');
 if (reviewsEl && 'IntersectionObserver' in window) {
   const io = new IntersectionObserver(
-    ([en]) => {
-      if (!en.isIntersecting) return;
+    (all) => {
+      if (!all.some((e) => e.isIntersecting)) return;
       io.disconnect();
       import('./reviews.js')
         .then((m) => m.showReviews(reviewsEl))
@@ -519,8 +548,8 @@ if (reviewsEl && 'IntersectionObserver' in window) {
 const instaEl = document.querySelector('[data-insta]');
 if (instaEl && 'IntersectionObserver' in window) {
   const io = new IntersectionObserver(
-    ([en]) => {
-      if (!en.isIntersecting) return;
+    (all) => {
+      if (!all.some((e) => e.isIntersecting)) return;
       io.disconnect();
       import('./instagram.js')
         .then((m) => m.showInstagram(instaEl))
