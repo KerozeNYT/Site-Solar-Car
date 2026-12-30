@@ -13,7 +13,7 @@ export function capotScene(ctx) {
       <div class="capot__words">
         <p class="giant">${esc(c.title)}</p>
         <div class="capot__lines">
-          <p class="capot__line"><span class="only-touch">${esc(c.thumb)}</span><span class="only-mouse">${esc(c.hand)}</span></p>
+          <p class="capot__line"><span class="capot__live"><span class="only-touch">${esc(c.thumb)}</span><span class="only-mouse">${esc(c.hand)}</span></span><span class="capot__rest">${esc(c.still)}</span></p>
           <div class="capot__line"><p>${nb(c.after.replace('{prix}', `${eclat.from} €`))}</p><p class="capot__cta"><a class="btn btn--primary" href="${esc(c.cta.href)}">${esc(c.cta.label)}</a></p></div>
         </div>
       </div>
