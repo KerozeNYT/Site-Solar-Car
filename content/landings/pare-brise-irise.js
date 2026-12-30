@@ -40,6 +40,8 @@ export const landing = {
   name: 'Pare-brise irisé',
   // a page of the job itself, listed with the services; not one of the pages written for Tours
   local: false,
+  // its price, in the structured data of the page
+  price: tint.windshield.films.find((f) => f.id === 'irise').price,
   // the quote request says which film (src/js/main.js reads `forfait`)
   forfait: 'pare-brise-irise',
   // the job of the photo first, then the other window tint jobs

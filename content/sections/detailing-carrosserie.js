@@ -2,7 +2,8 @@
  * Detailing carrosserie: the long-form sections of the service page (rendered by `richSections`
  * in src/templates/pages.js) and extra FAQ entries.
  *
- * Every forfait reads « Sur devis »: the workshop's detailing prices are not validated yet.
+ * Every forfait has its starting price (« à partir de », content/pricing.js, given by the workshop
+ * on 30 December 2026); the exact amount is set by a free quote, after looking at the paint.
  * The French market ranges below come from the public pages of about fifteen detailing
  * businesses (2025–2026), aggregated, never named: they are market references, not the
  * workshop's prices. Nothing here may promise a product, a warranty or a duration of the
@@ -11,6 +12,10 @@
  * FAQ answers are plain text (no *emphasis*, no links): faqBlock escapes them.
  */
 import { where, neighbours, whereAnswer } from '../from-tours.js';
+import { priceText, quoteTerms } from '../pricing.js';
+
+/** « À partir de 190 € », on the card of a forfait */
+const from = (id) => `À partir de ${priceText.detailingFrom(id)}`;
 
 export const sections = [
   {
@@ -22,6 +27,7 @@ export const sections = [
       {
         id: 'essentiel',
         label: 'Essentiel',
+        price: from('essentiel'),
         kicker: 'Sans polissage',
         tagline: 'Une carrosserie remise à neuf au toucher comme à l’œil, sans toucher au vernis.',
         includes: [
@@ -37,6 +43,7 @@ export const sections = [
       {
         id: 'eclat',
         label: 'Éclat',
+        price: from('eclat'),
         kicker: 'Polissage en une étape',
         tagline: 'L’Essentiel, complété par un polissage « one step » qui ravive les reflets.',
         includes: [
@@ -51,6 +58,7 @@ export const sections = [
       {
         id: 'correction',
         label: 'Correction',
+        price: from('correction'),
         kicker: 'Polissage en plusieurs étapes',
         tagline: 'Une vraie *correction de peinture*, pour les vernis marqués par les lavages.',
         includes: [
@@ -65,6 +73,7 @@ export const sections = [
       {
         id: 'signature',
         label: 'Signature céramique',
+        price: from('signature'),
         kicker: 'Correction + céramique',
         tagline: 'La peinture corrigée selon son état, puis scellée par un *revêtement céramique*.',
         includes: [
@@ -78,7 +87,7 @@ export const sections = [
         forWho: 'une voiture que vous gardez longtemps, une peinture neuve à protéger dès le départ, ou des lavages plus simples au quotidien.',
       },
     ],
-    note: 'Tous les forfaits sont établis *sur devis* : le prix dépend de l’état de la peinture et du gabarit du véhicule. Il est confirmé après examen de la carrosserie à l’atelier de Vouvray, tout comme la durée d’immobilisation, qui dépend elle aussi de l’état du vernis. Le revêtement céramique a sa propre page : [traitement céramique](/traitement-ceramique/).',
+    note: `Ce sont des prix de départ : le montant exact dépend de l’état de la peinture et du gabarit du véhicule. Le *devis est gratuit*, avec une réponse ${quoteTerms.reply}. Il est confirmé après examen de la carrosserie à l’atelier de Vouvray, tout comme la durée d’immobilisation. Le revêtement céramique a sa propre page : [traitement céramique](/traitement-ceramique/).`,
   },
   {
     type: 'compare',
@@ -88,6 +97,7 @@ export const sections = [
     caption: 'Contenu indicatif, ajusté au devis selon le véhicule et l’état de la peinture.',
     head: ['', 'Essentiel', 'Éclat', 'Correction', 'Signature céramique'],
     rows: [
+      ['Prix, à partir de', ...['essentiel', 'eclat', 'correction', 'signature'].map((id) => priceText.detailingFrom(id))],
       ['Prélavage à la mousse active', true, true, true, true],
       ['Lavage manuel', true, true, true, true],
       ['Décontamination ferreuse', true, true, true, true],
@@ -203,6 +213,10 @@ export const sections = [
 ];
 
 export const faq = [
+  {
+    q: 'Combien coûte un detailing ?',
+    a: `À l’atelier SOLAR CAR 37 de Vouvray, près de Tours, le forfait Essentiel commence à ${priceText.detailingFrom('essentiel')}, Éclat (polissage en une étape) à ${priceText.detailingFrom('eclat')}, Correction (plusieurs étapes) à ${priceText.detailingFrom('correction')} et Signature céramique à ${priceText.detailingFrom('signature')}. Le montant exact dépend de la taille de la voiture et de l’état de la peinture. Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`,
+  },
   // from the former page for Tours (merged on 14 December 2026)
   {
     q: 'Où faire un detailing près de Tours ?',
@@ -230,6 +244,6 @@ export const faq = [
   },
   {
     q: 'Comment obtenir un devis pour un detailing ?',
-    a: 'Indiquez le modèle, l’année, la couleur et l’usage de la voiture, les défauts que vous avez remarqués et le forfait qui vous intéresse. Nous convenons ensuite d’un rendez-vous pour examiner la peinture : le tarif et la durée sont confirmés à ce moment-là.',
+    a: 'Indiquez le modèle, l’année, la couleur et l’usage de la voiture, les défauts que vous avez remarqués et le forfait qui vous intéresse. Le devis est gratuit, et nous répondons sous 48 h ouvrées. Nous convenons ensuite d’un rendez-vous pour examiner la peinture : le tarif et la durée sont confirmés à ce moment-là.',
   },
 ];

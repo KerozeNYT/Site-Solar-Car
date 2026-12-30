@@ -221,7 +221,7 @@ export async function renderSite(out, assets) {
       '',
       `${biz.name} est un atelier indépendant situé ${biz.address.street}, ${biz.address.postalCode} ${biz.address.city} (${biz.department}, France), près de Tours. ${biz.hoursText}, sur rendez-vous. Téléphone : ${biz.phone}. E-mail : ${biz.email}.`,
       '',
-      'Les prix affichés sur le site sont ceux de l’atelier ; une prestation « sur devis » n’a pas de prix public. Les règles de droit citées (vitres teintées, feux) sont celles de la réglementation française.',
+      'Les prix affichés sur le site sont ceux de l’atelier. « À partir de » ou « dès » annonce un prix de départ, que le devis précise ; une prestation « sur devis » n’a pas de prix public. Le devis est gratuit, avec une réponse sous 48 h ouvrées. Les règles de droit citées (vitres teintées, feux) sont celles de la réglementation française.',
       '',
       '## Prestations',
       ...site.services.map((x) => line(x.name, `/${x.slug}/`, x.seo.description)),

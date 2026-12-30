@@ -2,9 +2,11 @@
  * Covering & déchromage: page copy. The films themselves live in content/films/ (official
  * references only), listed on the page as the workshop's colour chart.
  *
- * No price is shown for this service until the workshop validates one: everything reads
- * « Sur devis ». Nothing here may promise a certification, a warranty length or a lifespan.
+ * Prices: the full wrap and the chrome delete have a starting price (content/pricing.js, 30
+ * December 2026); a partial wrap is priced on quote. Nothing here may promise a certification, a
+ * warranty length or a lifespan.
  */
+import { priceText, quoteTerms } from './pricing.js';
 
 /** surface finishes: approximate render settings (the film's real look is checked on samples) */
 export const FINISHES = {
@@ -41,6 +43,7 @@ export const coveringPage = {
       {
         id: 'complet',
         title: 'Covering complet',
+        price: `À partir de ${priceText.coveringFrom}`,
         text: 'Toute la carrosserie change de couleur ou de finition : brillant, satiné, mat, métallisé, nacré ou à reflets changeants. La peinture d’origine reste dessous.',
         points: ['Toutes les surfaces peintes visibles', 'Démontage des pièces nécessaires à une pose propre', 'Étude de l’état de la peinture avant pose'],
       },
@@ -53,14 +56,16 @@ export const coveringPage = {
       {
         id: 'dechromage',
         title: 'Déchromage',
+        price: `À partir de ${priceText.dechromageFrom}`,
         text: 'Les pièces chromées (calandre, entourages, baguettes) passent en noir brillant, satiné ou mat, pour une ligne plus sobre et plus sportive.',
         points: ['Film noir brillant, satiné ou mat', 'Seules les pièces réellement chromées sont concernées', 'Combinable avec un covering complet ou partiel'],
         // its own page, with the details
         more: { label: 'Tout sur le déchromage', href: '/dechromage/' },
       },
     ],
+    // an offer without a price of its own
     price: 'Sur devis',
-    priceNote: 'Le prix dépend du véhicule, des surfaces, des démontages et du film choisi : il est établi après étude du véhicule.',
+    priceNote: `Le montant exact dépend du véhicule, des surfaces, des démontages et du film choisi. Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`,
   },
   films: {
     title: 'Films, finitions et préparation',

@@ -13,7 +13,7 @@
  * updated last (content/guides.js), and the sign-up form of the lettre d'information.
  */
 import { business } from './site.js';
-import { priceText } from './pricing.js';
+import { priceText, quoteTerms } from './pricing.js';
 import { giftCard, premium } from './offers.js';
 
 const num = (n) => String(n).replace('.', ',');
@@ -30,6 +30,13 @@ export const newsPage = {
 };
 
 export const news = [
+  {
+    date: '2026-12-30',
+    title: 'Detailing, covering, déchromage : les prix sont affichés',
+    text: `Detailing dès ${priceText.detailingFrom()}, covering complet dès ${priceText.coveringFrom}, déchromage dès ${priceText.dechromageFrom} : tous les tarifs de l’atelier tiennent maintenant sur une page. Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`,
+    href: '/tarifs/',
+    cta: 'Voir tous les tarifs',
+  },
   {
     date: '2026-12-14',
     title: 'Nouveau : le pare-brise irisé',

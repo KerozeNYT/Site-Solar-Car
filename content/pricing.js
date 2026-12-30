@@ -165,11 +165,11 @@ export const starlight = {
   starSteps: [150, 300, 450, 600, 800, 1000, 1200],
 };
 
-// Detailing: priced on quote, after looking at the paint (packages describe the work). The
-// polishing + protection range is the V2 brief's order of magnitude, shown only once validated.
+// Detailing: four packages, each with its starting price (`from`, « à partir de »), given by
+// SOLAR CAR 37 on 30 December 2026. The exact amount depends on the paint and on the size of the
+// car: the quote sets it, after looking at the car.
 export const detailing = {
   quote: true,
-  range: { min: 590, max: 1090, validated: false },
   steps: [
     { id: 'wash', label: 'Prélavage à la mousse active', text: 'La mousse active recouvre la carrosserie, puis coule le long des panneaux jusqu’au sol en emportant la saleté, sans frotter.' },
     { id: 'decon', label: 'Décontamination chimique', text: 'Le décontaminant ferreux vire au violet au contact des particules métalliques incrustées et ruisselle sur la carrosserie ; la barre d’argile retire le reste.' },
@@ -179,10 +179,27 @@ export const detailing = {
     { id: 'finish', label: 'Finitions : jantes & brillant pneus', text: 'Jantes lustrées, brillant pneus, joints, vitrages et optiques : la touche finale qui fait la différence à la livraison.' },
   ],
   packages: [
-    { id: 'essentiel', label: 'Essentiel', steps: ['wash', 'decon', 'rinse', 'finish'], text: 'Remise en beauté complète, sans polissage.' },
-    { id: 'eclat', label: 'Éclat', steps: ['wash', 'decon', 'rinse', 'polish', 'finish'], text: 'Polissage en une étape : brillance et micro-rayures atténuées.' },
-    { id: 'signature', label: 'Signature céramique', steps: ['wash', 'decon', 'rinse', 'polish', 'ceramic', 'finish'], text: 'Correction approfondie de la peinture et protection céramique.' },
+    { id: 'essentiel', label: 'Essentiel', from: 190, steps: ['wash', 'decon', 'rinse', 'finish'], text: 'Remise en beauté complète, sans polissage.' },
+    { id: 'eclat', label: 'Éclat', from: 390, steps: ['wash', 'decon', 'rinse', 'polish', 'finish'], text: 'Polissage en une étape : brillance et micro-rayures atténuées.' },
+    { id: 'correction', label: 'Correction', from: 590, steps: ['wash', 'decon', 'rinse', 'polish', 'finish'], text: 'Polissage en plusieurs étapes, pour un vernis marqué par les lavages.' },
+    { id: 'signature', label: 'Signature céramique', from: 790, steps: ['wash', 'decon', 'rinse', 'polish', 'ceramic', 'finish'], text: 'Correction approfondie de la peinture et protection céramique.' },
   ],
+};
+
+// Covering and chrome delete: starting prices given by SOLAR CAR 37 on 30 December 2026 (« à partir
+// de »). A partial wrap has no public price: it depends on the parts (quote).
+export const covering = {
+  quote: true,
+  full: { label: 'Covering complet', from: 2800 },
+  partial: { label: 'Covering partiel', from: null },
+  dechromage: { label: 'Déchromage', from: 120 },
+};
+
+// The quote (SOLAR CAR 37, 30 December 2026): free, answered within 48 working hours.
+export const quoteTerms = {
+  free: true,
+  /** « réponse sous 48 h ouvrées », « nous répondons sous 48 h ouvrées » */
+  reply: 'sous 48 h ouvrées',
 };
 
 /** no VAT is charged (franchise en base, micro-entreprise): the mention required on quotes, invoices
@@ -207,7 +224,10 @@ export const priceText = {
   headlightsCeramic: `+${num(headlights.options.find((o) => o.id === 'ceramic').price)} €`,
   // shown only once validated: otherwise null and the copy says « sur devis »
   starlight: starlight.range.validated ? range(starlight.range) : null,
-  detailing: detailing.range.validated ? range(detailing.range) : null,
+  // starting prices, said « à partir de … » or « dès … »: the exact price is set by a quote
+  detailingFrom: (id = 'essentiel') => `${num(detailing.packages.find((p) => p.id === id).from)} €`,
+  coveringFrom: `${num(covering.full.from)} €`,
+  dechromageFrom: `${num(covering.dechromage.from)} €`,
 };
 
 /**

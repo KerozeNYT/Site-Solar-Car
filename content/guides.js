@@ -324,7 +324,7 @@ const baseGuides = [
       'Le polissage corrige : il retire une très fine épaisseur de vernis pour effacer micro-rayures et hologrammes.',
       'Le « lustrage » désigne le plus souvent une passe légère qui ravive la brillance : à l’atelier, c’est le forfait Éclat, un polissage en une étape.',
       'Cire, scellant et céramique protègent : quelques semaines pour une cire, quelques mois pour un scellant, plus longtemps pour une céramique.',
-      'L’ordre : décontaminer, polir, puis protéger. Voir les [forfaits de detailing](/detailing-carrosserie/) et le [traitement céramique](/traitement-ceramique/), sur devis.',
+      `L’ordre : décontaminer, polir, puis protéger. À l’atelier, les [forfaits de detailing](/detailing-carrosserie/) commencent à ${P.detailingFrom()} et le [traitement céramique](/traitement-ceramique/) à ${P.detailingFrom('signature')}.`,
     ],
     service: 'detailing-carrosserie',
     photo: { id: 'bmw-m2-detailing-lustrage-avant', focus: '50% 68%', alt: 'BMW M2 noire après detailing : reflets nets sur le capot et les ailes' },
@@ -360,7 +360,7 @@ const baseGuides = [
         h2: 'Dans quel ordre ?',
         p: [
           'Toujours décontaminer (lavage, décontaminant ferreux, argile), puis polir, puis protéger : une céramique posée sur une peinture micro-rayée figerait les défauts sous la couche.',
-          'Nos forfaits Essentiel, Éclat, Correction et Signature céramique suivent cet ordre ; le prix est établi sur devis, après examen du véhicule.',
+          `Nos forfaits suivent cet ordre : Essentiel dès ${P.detailingFrom('essentiel')}, Éclat dès ${P.detailingFrom('eclat')}, Correction dès ${P.detailingFrom('correction')} et Signature céramique dès ${P.detailingFrom('signature')}. Le devis, gratuit, fixe le montant exact après examen du véhicule.`,
         ],
       },
     ],

@@ -1,20 +1,21 @@
 /**
  * Guide « Detailing automobile : c’est quoi, étape par étape » (1 December 2026).
  *
- * Facts from content/pricing.js (detailing.steps, detailing.packages: no price, the range is not
- * validated), content/sections/detailing-carrosserie.js (the four forfaits, the steps, the FAQ),
- * content/site.js (address, hours, phone) and content/realisations.js (photo). Every forfait is
- * « sur devis ». The comparison of protections, the inspection in detail, the new / used car
+ * Facts from content/pricing.js (detailing.steps, detailing.packages and their starting prices, 30
+ * December 2026), content/sections/detailing-carrosserie.js (the four forfaits, the steps, the
+ * FAQ), content/site.js (address, hours, phone) and content/realisations.js (photo). The comparison of protections, the inspection in detail, the new / used car
  * question and the care after a ceramic coating belong to /guides/polissage-ceramique-cire/:
  * linked, not repeated. FAQ answers are plain text.
  */
+import { priceText as P } from '../pricing.js';
+
 export const guide = {
   slug: 'detailing-voiture-etapes',
   title: 'Detailing automobile : c’est quoi, étape par étape',
   seo: {
     title: 'Detailing auto : c’est quoi, les étapes | SOLAR CAR 37',
     description:
-      'Detailing automobile : la différence avec un lavage, les étapes (décontamination, polissage, protection) et les quatre forfaits sur devis, près de Tours.',
+      `Detailing automobile : la différence avec un lavage, les étapes (décontamination, polissage, protection) et quatre forfaits dès ${P.detailingFrom()}, près de Tours.`,
   },
   kicker: 'Detailing',
   updated: '2026-12-01',
@@ -100,6 +101,7 @@ export const guide = {
         caption: 'Contenu indicatif, ajusté au devis selon le véhicule et l’état de la peinture',
         head: ['', 'Essentiel', 'Éclat', 'Correction', 'Signature céramique'],
         rows: [
+          ['Prix, à partir de', ...['essentiel', 'eclat', 'correction', 'signature'].map((id) => P.detailingFrom(id))],
           ['Polissage', 'Aucun', 'Une étape', 'Plusieurs étapes', 'Selon l’état'],
           ['Micro-rayures retirées', 'Aucune', 'Une partie', 'La majorité, selon le vernis', 'Selon l’état'],
           ['Protection', 'Légère', 'Scellant', 'Scellant', 'Revêtement céramique'],
@@ -108,9 +110,10 @@ export const guide = {
       },
     },
     {
-      h2: 'Prix et durée : tout se fait sur devis',
+      h2: 'Prix et durée d’un detailing',
       p: [
-        'Un même forfait ne demande pas le même travail sur une citadine peu marquée et sur un grand SUV au vernis voilé. Le prix dépend donc de l’état de la peinture et du gabarit du véhicule : il est établi *sur devis*, et confirmé après examen de la carrosserie.',
+        `À l’atelier, le forfait Essentiel commence à ${P.detailingFrom('essentiel')}, Éclat à ${P.detailingFrom('eclat')}, Correction à ${P.detailingFrom('correction')} et Signature céramique à ${P.detailingFrom('signature')}.`,
+        'Un même forfait ne demande pas le même travail sur une citadine peu marquée et sur un grand SUV au vernis voilé. Le montant exact dépend donc de l’état de la peinture et du gabarit du véhicule. Le *devis est gratuit*, et le prix est confirmé après examen de la carrosserie.',
         'Il en va de même pour la durée d’immobilisation. Un Essentiel est bien plus rapide qu’une correction en plusieurs étapes suivie d’une céramique, qui demande en plus un temps de séchage. Elle figure sur le devis, et nous convenons ensemble du jour où vous déposez la voiture.',
         'Un detailing ne fait pas de miracle sur tout : une rayure qui accroche l’ongle peut être atténuée, rarement effacée, et un éclat de gravillon qui a traversé le vernis relève de la retouche ou de la carrosserie.',
       ],
@@ -126,7 +129,7 @@ export const guide = {
   faq: [
     {
       q: 'Combien coûte un detailing ?',
-      a: 'Nos quatre forfaits sont établis sur devis : le prix dépend de l’état de la peinture et du gabarit du véhicule. Il est confirmé après examen de la carrosserie à l’atelier, tout comme la durée d’immobilisation.',
+      a: `De ${P.detailingFrom('essentiel')} pour un Essentiel à ${P.detailingFrom('signature')} pour un forfait Signature céramique, en prix de départ, à l’atelier SOLAR CAR 37 de Vouvray, près de Tours. Le montant exact dépend de l’état de la peinture et du gabarit du véhicule. Le devis est gratuit.`,
     },
     {
       q: 'Peut-on faire un detailing sans polissage ?',

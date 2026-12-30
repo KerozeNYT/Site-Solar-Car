@@ -3,12 +3,13 @@
  * content/site.js) and its long-form sections (`sections`, rendered by `richSections` in
  * src/templates/pages.js). The covering itself lives on /covering-dechromage/.
  *
- * Everything reads « Sur devis ». Nothing here may promise a warranty, a lifespan or a duration
- * of the workshop's own work (« selon le véhicule, confirmé au devis »). Exhaust tips are not
+ * Price: a starting price (content/pricing.js, 30 December 2026), the exact amount on a free quote.
+ * Nothing here may promise a warranty, a lifespan or a duration of the workshop's own work (« selon le véhicule, confirmé au devis »). Exhaust tips are not
  * wrapped with film (too hot for an adhesive film): the copy says so and stops there.
  *
  * FAQ answers are plain text (no *emphasis*, no links): faqBlock escapes them.
  */
+import { priceText, quoteTerms } from '../pricing.js';
 
 export const page = {
   slug: 'dechromage',
@@ -18,8 +19,7 @@ export const page = {
   short: 'Chromes de calandre, entourages de vitres, baguettes et logos habillés de film noir brillant, satiné, mat ou carbone.',
   seo: {
     title: 'Déchromage voiture près de Tours (Vouvray) | SOLAR CAR 37',
-    description:
-      'Déchromage à Vouvray, près de Tours : calandre, entourages de vitres, baguettes et logos chromés passés au noir brillant, satiné ou mat. Réversible, sur devis.',
+    description: `Déchromage à Vouvray, près de Tours, dès ${priceText.dechromageFrom} : calandre, entourages de vitres, baguettes et logos passés au noir brillant, satiné ou mat. Réversible.`,
   },
   h1: 'Déchromage voiture *près de Tours*',
   intro:
@@ -39,6 +39,10 @@ export const page = {
     'Remontage, contrôle de chaque bord et conseils d’entretien',
   ],
   faq: [
+    {
+      q: 'Combien coûte un déchromage ?',
+      a: `À partir de ${priceText.dechromageFrom} à l’atelier SOLAR CAR 37 de Vouvray, près de Tours. Le montant exact dépend du nombre de pièces, de leur forme et des démontages. Le devis est gratuit, avec une réponse ${quoteTerms.reply}.`,
+    },
     {
       q: 'Déchromage, chrome delete, black pack : est-ce la même chose ?',
       a: 'Oui, ces mots désignent le même principe. « Chrome delete » est l’expression anglaise ; « black pack » ou « pack noir » reprend le nom des finitions que certains constructeurs proposent d’usine, avec des pièces noires à la place des chromes. Ici, l’effet est obtenu avec un film posé sur les pièces existantes.',
@@ -77,7 +81,7 @@ export const page = {
     },
     {
       q: 'Comment obtenir un devis de déchromage ?',
-      a: 'Indiquez-nous le modèle de la voiture et son année, joignez quelques photos des pièces chromées et précisez la finition qui vous tente, par le formulaire de devis ou par téléphone. Le prix dépend du nombre de pièces, de leur forme et des démontages : il est fixé sur devis, une fois le véhicule vu.',
+      a: 'Indiquez-nous le modèle de la voiture et son année, joignez quelques photos des pièces chromées et précisez la finition qui vous tente, par le formulaire de devis ou par téléphone. Le devis est gratuit, et nous répondons sous 48 h ouvrées. Le prix est confirmé une fois le véhicule vu.',
     },
   ],
 };
@@ -207,7 +211,7 @@ export const sections = [
     text: [
       'Les pièces sont traitées dans notre atelier de la zone d’activité de l’Étang Vignon, à Vouvray (395 rue des Entrepreneurs), à l’est de Tours, sur la rive nord de la Loire. Nous recevons sur rendez-vous des automobilistes de l’agglomération tourangelle et de tout le département : les horaires et le plan d’accès sont détaillés dans la présentation de [l’atelier](/atelier-vouvray/), la liste des communes desservies sur notre page [zones d’intervention](/zones-intervention/).',
       'Un déchromage se combine volontiers avec d’autres prestations. Les chromes passés au noir prolongent un [covering](/covering-dechromage/) de la carrosserie ; ils répondent à des [vitres teintées](/vitres-teintees/) sur les places arrière, dans le respect de la règle qui encadre les vitres avant ; des [feux arrière teintés](/feux-arriere-teintes/) peuvent compléter l’ensemble, sous réserve des règles rappelées sur leur page.',
-      'Pour recevoir un devis, [présentez-nous votre véhicule](/contact/?prestation=dechromage) : modèle, année, pièces à traiter et finition souhaitée, avec quelques photos si possible. Le tarif tient compte de la quantité de pièces, de leurs formes et des démontages à prévoir. Pour voir des voitures passées par l’atelier, consultez nos [réalisations](/realisations/).',
+      'Pour recevoir un devis, [présentez-nous votre véhicule](/contact/?prestation=dechromage) : modèle, année, pièces à traiter et finition souhaitée, avec quelques photos si possible. Le devis est gratuit ; il tient compte de la quantité de pièces, de leurs formes et des démontages à prévoir. Pour voir des voitures passées par l’atelier, consultez nos [réalisations](/realisations/).',
     ],
   },
 ];
