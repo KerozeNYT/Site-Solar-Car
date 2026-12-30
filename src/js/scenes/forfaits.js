@@ -56,6 +56,17 @@ function choices(sec, calm) {
     bar.href = to.pathname + to.search;
   };
   sec.addEventListener('change', chosen);
+  // a link to one package (« #forfait-signature ») ticks it and shows it
+  const asked = () => {
+    const id = /^#forfait-(\w+)$/.exec(location.hash)?.[1];
+    const input = id && sec.querySelector(`#choix-${id}`);
+    if (!input) return;
+    input.checked = true;
+    chosen();
+    sec.querySelector(`#forfait-${id}`).scrollIntoView({ block: 'start', behavior: 'auto' });
+  };
+  addEventListener('hashchange', asked);
+  asked();
   sec.querySelectorAll('[data-tape]').forEach((el) => el.addEventListener('click', () => below.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })));
 }
 

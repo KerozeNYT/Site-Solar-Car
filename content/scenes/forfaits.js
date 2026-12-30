@@ -3,6 +3,8 @@
 export default {
   on: true,
   title: 'Quatre forfaits, quatre reflets.',
+  // the second line of the same title
+  sub: 'Du nettoyage en profondeur à la céramique.',
   said: 'Simulation. ',
   touch: 'La lampe suit votre doigt.',
   mouse: 'La lampe suit votre main.',
