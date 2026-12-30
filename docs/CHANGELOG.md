@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 30 décembre 2026 — Site : photos en relief, plein écran, passage d'une page à l'autre (en préparation, pas en ligne)
+
+- **Photos en relief** : sur toutes les vraies photos, la voiture se détache du décor quand la page défile, quand la souris bouge ou quand le téléphone s'incline. La photo n'est jamais modifiée : au repos, vue de face, c'est exactement elle. Sans carte graphique, avec « réduire les animations » ou l'économie de données, elle reste à plat.
+- **Plein écran** : une touche sur une photo l'ouvre aussi grande que l'écran, puis on glisse d'une voiture à l'autre (36 photos). « Un devis pour ma voiture » et « Voir ce travail » restent sous le pouce. Retour, Échap et la croix referment.
+- **D'une page à l'autre** : la photo de la carte touchée grandit et devient l'en-tête de la page suivante.
+- Une photo où un visage dépasse du toit (Classe A) n'est pas proposée en grand (`large: false`, `content/realisations.js`). L'avant/après du phare reste à plat.
+- **Corrigé** : la voiture 3D de secours (affichée quand un modèle ne se charge pas) n'avait plus de carrosserie.
+- Technique : `scripts/relief.py` prépare un petit fichier par photo (`public/img/relief/`, 10 Ko environ), `src/js/relief.js` (moteur), `src/js/galerie.js` (plein écran), `scripts/render.mjs` (liste des photos). Mode d'emploi : `docs/PHOTOS-EN-RELIEF.md`.
+
 ## 30 décembre 2026 — Site : tarifs réunis, devis court, pages allégées, vitesse, liens (prêt, en attente de l'accord de l'atelier)
 
 - **Page « Tarifs »** : tous les prix de l'atelier au même endroit, dans le menu et le pied de page, avec trois exemples calculés comme la réservation. Les prix sont aussi sur les cartes de l'accueil.

@@ -54,22 +54,6 @@ export function makePaint(color = 0x0c2746) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + vec3(0.035, 0.037, 0.04), dull);`
       )
       .replace(
-        '#include <clearcoat_normal_fragment_maps>',
-        `#include <clearcoat_normal_fragment_maps>
-        #ifdef USE_CLEARCOAT
-          if (dull > 0.001) {
-            // project on the plane facing the panel, tilt along the scratches, back to view space
-            vec3 an = abs(vCarNormal);
-            vec3 U = an.y > max(an.x, an.z) ? vec3(1.0, 0.0, 0.0) : an.z > an.x ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
-            vec3 V = an.y > max(an.x, an.z) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-            vec2 t = swirlTilt(vec2(dot(vCarPos, U), dot(vCarPos, V)));
-            vec3 tCar = (U * t.x + V * t.y) * 0.45 * dull;
-            vec3 tView = mat3(viewMatrix) * (transpose(mat3(uCarInv)) * tCar);
-            clearcoatNormal = normalize(clearcoatNormal + tView);
-          }
-        #endif`
-      )
-      .replace(
         '#include <lights_physical_fragment>',
         `#include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
