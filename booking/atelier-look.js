@@ -857,6 +857,9 @@ input.quick{font-size:20px;padding:16px 18px;border-radius:16px}.ticketread{disp
 /* the stock */
 .stks{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px;margin:0 0 18px;align-items:start}.stks>.card{margin:0}.stk__h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.stk__h h2{margin:0}.stk>.dim{margin:2px 0 10px}.stk__n>b{font-size:34px;letter-spacing:-.03em;color:var(--gold-2);line-height:1}.stk__n>span{color:var(--text-2)}.stk__b{position:relative;height:10px;margin:10px 0 14px;border-radius:5px;background:rgba(255,255,255,.07)}.stk__b i{display:block;height:100%;border-radius:5px;background:var(--ok)}.stk__b u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text-2)}.stk--low{border-color:rgba(255,176,103,.45)}.stk--low .stk__b i{background:var(--amber)}.stk--low .stk__n>b{color:var(--amber)}.stk__f button{width:100%}
 
+/* what a code takes off, as it is typed */
+.osum{margin:2px 0 16px;font-size:13.5px;color:var(--ok)}.osum.is-bad{color:var(--err)}.composer .cardchips,.offercard .cardchips{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 12px}
+
 /* « Dernier jour » of a promotion: one e-mail to read, to send or to pass */
 .lastday{position:relative}.lastday__enter{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);border:0;opacity:0;pointer-events:none}.lastday .recap li>span:last-child{text-align:right;overflow-wrap:anywhere}.lastday .recap li>span:first-child{color:var(--dim);white-space:nowrap}.lastday .fold>summary .ico{width:18px;height:18px;vertical-align:-4px}.lastday__go{margin:16px 0}.lastday__mail{display:block;width:100%;height:900px;border:1px solid var(--line-2);border-radius:14px;background:#050608}
 
@@ -891,6 +894,63 @@ export const JS = String.raw`(function () {
   // of the page, stopped when the page leaves
   var PAGE = [], clocks = [];
   function onPage(fn) { PAGE.push(fn); }
+  // a price agreed and its code (« Prix convenu, code promo, créneau en ligne »): what the client
+  // pays, worked out as it is typed; a code touched fills the field; the button « J'accepte »,
+  // which the code needs, ticked with it; a code refused holds the message back
+  onPage(function () {
+    Array.prototype.forEach.call(d.querySelectorAll('[data-ocodein]'), function (inp) {
+      var form = inp.form, out = form.querySelector('[data-osum]'), t, seq = 0, bad = false;
+      if (!out) return;
+      var val = function (n) { var x = form.querySelector('[name=' + n + ']'); return x ? x.value : ''; };
+      var say = function (text, wrong) {
+        out.textContent = text || '';
+        out.hidden = !text;
+        out.classList.toggle('is-bad', !!wrong);
+        bad = !!wrong;
+        inp.setAttribute('aria-invalid', bad ? 'true' : 'false');
+      };
+      var chips = function () {
+        var c = inp.value.trim().toUpperCase();
+        Array.prototype.forEach.call(form.querySelectorAll('[data-ocode]'), function (x) {
+          x.classList.toggle('is-on', x.getAttribute('data-ocode') === c);
+          x.setAttribute('aria-pressed', x.getAttribute('data-ocode') === c ? 'true' : 'false');
+        });
+      };
+      var check = function (wait) {
+        clearTimeout(t);
+        chips();
+        var n = ++seq;
+        if (!inp.value.trim()) return say('');
+        t = setTimeout(function () {
+          var q = 'c=' + encodeURIComponent(inp.value) + '&montant=' + encodeURIComponent(val('montant')) + '&label=' + encodeURIComponent(val('offre_label') || val('prestation')) + '&acompte=' + encodeURIComponent(val('offre_acompte') || val('acompte'));
+          fetch(inp.getAttribute('data-ocodein') + '?' + q, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+            if (n === seq) say(j.text, !j.ok);
+          }).catch(function () { if (n === seq) say(''); });
+        }, wait);
+      };
+      form.addEventListener('input', function (e) {
+        if (!/^(montant|offre_code|code|offre_label|prestation|offre_acompte|acompte)$/.test(e.target.name || '')) return;
+        if (e.target === inp && inp.value.trim()) {
+          var yes = form.querySelector('[name=accepter]');
+          if (yes && !yes.checked) yes.checked = true;
+        }
+        check(350);
+      });
+      form.addEventListener('click', function (e) {
+        var k = e.target.closest && e.target.closest('[data-ocode]');
+        if (!k) return;
+        inp.value = k.classList.contains('is-on') ? '' : k.getAttribute('data-ocode');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      form.addEventListener('submit', function (e) {
+        if (!bad || !inp.value.trim() || (e.submitter && e.submitter.hasAttribute('formaction'))) return;
+        e.preventDefault();
+        inp.focus();
+        inp.scrollIntoView({ block: 'center' });
+      });
+      if (inp.value.trim()) check(0);
+    });
+  });
   // an e-mail shown in its frame (« Dernier jour »): the frame as tall as the e-mail, no scroll in it
   onPage(function () {
     Array.prototype.forEach.call(d.querySelectorAll('iframe[data-fit]'), function (fr) {
@@ -1902,7 +1962,7 @@ export const JS = String.raw`(function () {
         var pct = num(o.getAttribute('data-pct')), amt = num(o.getAttribute('data-amt'));
         codeOff = o.hasAttribute('data-fixed') ? num(o.getAttribute('data-fixed')) : pct ? base * pct / 100 : Math.min(base, amt);
         codeOff = Math.round(Math.min(gross, codeOff) * 100) / 100;
-        codeName = code.value;
+        codeName = code.value === 'autre' ? o.getAttribute('data-name') || '' : code.value;
       }
       var allOff = Math.round(Math.min(gross, off + codeOff) * 100) / 100;
       var net = Math.round((gross - allOff) * 100) / 100;
@@ -1938,6 +1998,37 @@ export const JS = String.raw`(function () {
       sum();
     });
     form.addEventListener('input', sum);
+    // « Un autre code (le taper)… »: checked as it is typed, its discount in the total at once
+    var codeSel = form.querySelector('[data-dcode]'), codeIn = form.querySelector('[data-dcodeother]'), codeMsg = form.querySelector('[data-dcodemsg]'), codeT, codeN = 0;
+    if (codeSel && codeIn && codeMsg) {
+      var free = codeSel.querySelector('option[value=autre]');
+      var rule = function (j) {
+        ['pct', 'amt', 'svc'].forEach(function (k) { free.removeAttribute('data-' + k); });
+        free.setAttribute('data-name', (j && j.code) || '');
+        if (j && j.ok) {
+          free.setAttribute('data-pct', j.percent);
+          free.setAttribute('data-amt', j.amount);
+          free.setAttribute('data-svc', j.services.join(','));
+        }
+        codeMsg.textContent = (j && j.text) || '';
+        codeMsg.hidden = !codeMsg.textContent || codeSel.value !== 'autre';
+        codeMsg.classList.toggle('is-bad', !!j && !j.ok);
+        sum();
+      };
+      codeSel.addEventListener('change', function () {
+        codeIn.hidden = codeSel.value !== 'autre';
+        codeMsg.hidden = codeSel.value !== 'autre' || !codeMsg.textContent;
+        if (codeSel.value === 'autre') codeIn.focus();
+      });
+      codeIn.addEventListener('input', function () {
+        clearTimeout(codeT);
+        var n = ++codeN;
+        if (!codeIn.value.trim()) return rule(null);
+        codeT = setTimeout(function () {
+          fetch(codeIn.getAttribute('data-dcodeother') + '?c=' + encodeURIComponent(codeIn.value), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { if (n === codeN) rule(j); }).catch(function () {});
+        }, 350);
+      });
+    }
     sum();
     // the message, while untouched: written again from the lines, the time, the deposit — by Claude
     // for the client when the workshop has its key (data-dai: a few seconds, said under the
