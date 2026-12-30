@@ -16,7 +16,7 @@ import { tint, lights, headlights, starlight, detailing, covering, quoteTerms, t
 import { bookingRules as R, lightsBooking, atelierExtras, quote } from './booking.js';
 import { glazing as G } from './regulation.js';
 import { premium, giftCard } from './offers.js';
-import zones from './zones-data.js';
+import { tours } from './from-tours.js';
 
 const NB = '\u00a0';
 /** « 1 490 € », « 19,99 € », « 57,60 € », never cut at the end of a line */
@@ -39,7 +39,6 @@ const ceramic = headlights.options.find((o) => o.id === 'ceramic');
 const extra = (id) => atelierExtras.find((x) => x.id === id).minutes;
 const slot = hours(R.jobMinutes);
 const deposit = `${Math.round(R.depositRate * 100)}${NB}%`;
-const tours = zones.Tours;
 const pack = (id) => detailing.packages.find((p) => p.id === id);
 /** « Dès 190 € »: a starting price, on the board */
 const since = (n) => `Dès ${eur(n)}`;
@@ -111,7 +110,8 @@ export const tarifs = {
       head: ['Votre voiture', 'Vitres arrière', 'Arrière + avant'],
       rows: [
         carRow('coupe', 'Petit coupé, cabriolet', ['Audi TT', 'Mini Cabrio', 'BMW Série 2 Coupé']),
-        carRow('citadine', 'Citadine', ['Renault Clio', 'Peugeot 208', 'Audi A3']),
+        // (two names on the booking page, « Petite citadine » and « Citadine », at the same price)
+        carRow('citadine', 'Petite citadine, citadine', ['Renault Clio', 'Peugeot 208', 'Audi A3']),
         carRow('berline', 'Berline, grand coupé', ['BMW Série 3', 'Peugeot 508', 'Audi A5 Coupé']),
         carRow('break', 'Break', ['Peugeot 308 SW', 'Audi A6 Avant', 'BMW Série 3 Touring']),
         carRow('suv', 'SUV, monospace', ['Peugeot 3008', 'Volkswagen Tiguan', 'Renault Espace']),
@@ -268,7 +268,7 @@ export const tarifs = {
     },
     {
       q: 'Le prix change-t-il si je viens de Tours, d’Amboise ou de Blois ?',
-      a: `Non : le tarif est le même pour tous, sans supplément de distance. L’atelier est à Vouvray, à ${String(tours.roadKm).replace('.', ',')} km du centre de Tours.`,
+      a: `Non : le tarif est le même pour tous, sans supplément de distance. L’atelier est à Vouvray, à ${tours.km} km du centre de Tours.`,
     },
   ],
 };

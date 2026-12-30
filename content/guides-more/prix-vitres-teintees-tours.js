@@ -39,7 +39,7 @@ export const sections = [
     after: 'Nos tarifs indicatifs',
     p: ['La catégorie dépend du nombre, de la taille et de la forme des vitres, pas de la marque. Quelques repères :'],
     list: [
-      'citadine : Fiat 500, Peugeot 208, Renault Clio, Audi A3, BMW Série 1 ;',
+      'petite citadine et citadine : Fiat 500, Peugeot 208, Renault Clio, Audi A3, BMW Série 1 ;',
       'berline : BMW Série 3, Peugeot 508, et les coupés à grande lunette comme l’Audi A5 Coupé ;',
       'coupé / cabriolet : les petits modèles, comme la BMW Série 2 Coupé, l’Audi TT ou la Mini Cabrio ;',
       'break : Audi A6 Avant, Peugeot 308 SW, BMW Série 3 Touring ;',

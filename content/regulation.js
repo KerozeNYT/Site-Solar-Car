@@ -55,23 +55,29 @@ export const glazingSources = [
 /** Rough total transmission of a film on typical factory glass (explanation only). */
 export const onTypicalGlass = (filmVlt) => Math.round((filmVlt * glazing.typicalGlass) / 100);
 
+/** What the driver risks below the threshold, in the words of the site. */
+export const glazingPenalty = `amende de ${glazing.fine} €, retrait de ${glazing.points} points et immobilisation possible`;
+
 /**
- * Road status of a film on a zone ('rear' | 'front' | 'windshield'), as shown on the window tint page:
+ * Road status of a film on a zone ('rear' | 'front' | 'windshield'), as shown on the window tint page
+ * and under the windscreen films of the booking page (/reservation/):
  * - ok:    allowed (rear windows have no threshold when the car has two exterior mirrors)
  * - check: may stay above the threshold on clear glass: only a measurement on the car can tell
  * - risk:  below the threshold on most factory glass (e.g. a "70 %" film)
- * - no:    below the threshold whatever the glass: visual preview only, not for public roads
+ * - no:    below the threshold whatever the glass: not for public roads
+ * `typical`: the film's own figure is only a typical one (the iridescent film, content/pricing.js):
+ * the note never quotes it.
  */
-export function roadStatus(zone, filmVlt) {
+export function roadStatus(zone, filmVlt, { typical = false } = {}) {
   if (zone === 'rear') {
     return { id: 'ok', label: 'Autorisé sur route', note: 'Pas de seuil pour les vitres arrière et la lunette (véhicule équipé de deux rétroviseurs extérieurs).' };
   }
-  const where = zone === 'windshield' ? 'Le pare-brise' : 'Les vitres avant';
+  const must = zone === 'windshield' ? 'Le pare-brise doit' : 'Les vitres avant doivent';
   if (filmVlt < glazing.frontMin) {
     return {
       id: 'no',
-      label: 'Visualisation esthétique',
-      note: `${where} doivent laisser passer au moins ${glazing.frontMin} % de la lumière, film compris : un film à ${filmVlt} % n’est pas autorisé sur la voie publique (hors dérogations).`,
+      label: 'Non autorisé sur route',
+      note: `${must} laisser passer au moins ${glazing.frontMin} % de la lumière, film compris : un film à ${filmVlt} % n’est pas autorisé sur la voie publique (hors dérogations).`,
     };
   }
   const total = onTypicalGlass(filmVlt);
@@ -79,7 +85,9 @@ export function roadStatus(zone, filmVlt) {
     return {
       id: 'risk',
       label: 'Sous le seuil dans la plupart des cas',
-      note: `Le seuil de ${glazing.frontMin} % s’applique au vitrage complet : un film annoncé à ${filmVlt} % sur une vitre d’origine à ~${glazing.typicalGlass} % donne environ ${total} %. Seule une mesure sur le véhicule permet de conclure.`,
+      note: typical
+        ? `Le seuil de ${glazing.frontMin} % s’applique au vitrage complet : ce film est clair, mais il s’ajoute au verre d’origine, qui ne laisse déjà pas passer toute la lumière. Seule une mesure sur le véhicule, film posé, permet de conclure.`
+        : `Le seuil de ${glazing.frontMin} % s’applique au vitrage complet : un film annoncé à ${filmVlt} %, posé sur un verre d’origine à ${glazing.typicalGlass} %, donne environ ${total} %. Seule une mesure sur le véhicule permet de conclure.`,
     };
   }
   return {
@@ -90,7 +98,7 @@ export function roadStatus(zone, filmVlt) {
 }
 
 /** One-paragraph reminder used on the service page. */
-export const glazingReminder = `Depuis le ${glazing.since} (${glazing.decree}), le pare-brise et les vitres latérales avant doivent laisser passer au moins ${glazing.frontMin} % de la lumière, mesurés sur la vitre et son film ensemble. En dessous : amende de ${glazing.fine} €, retrait de ${glazing.points} points et immobilisation possible. Seules dérogations : ${glazing.exemptions}. L’accord du client ne remplace pas cette règle.`;
+export const glazingReminder = `Depuis le ${glazing.since} (${glazing.decree}), le pare-brise et les vitres latérales avant doivent laisser passer au moins ${glazing.frontMin} % de la lumière, mesurés sur la vitre et son film ensemble. En dessous : ${glazingPenalty}. Seules dérogations : ${glazing.exemptions}. L’accord du client ne remplace pas cette règle.`;
 
 export const lightsRule =
   'Les feux sont des dispositifs homologués : leur couleur et leur intensité sont encadrées. Un film modifie la lumière émise et peut rendre un feu non conforme pour circuler sur la voie publique, surtout à l’avant.';

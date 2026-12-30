@@ -1,5 +1,6 @@
 import { call, render, getMe, esc, euros, dayLabel, icon, toast, sheet, closeSheet, plateHtml } from './main.js';
 import { tap, countUp, still } from './fx.js';
+import { itemName } from '../../../content/booking.js';
 
 /**
  * « Mes documents » of the clients' app (#/documents, 16 December 2026): the safe of the client's
@@ -153,7 +154,7 @@ function visitCard(v) {
   return `<article class="ax-card ax-visit ax-in">
     <header class="ax-visit__head">
       <span class="ax-visit__day"><b>${Number(d)}</b><small>${esc(dayLabel(v.date, { month: 'short' }).replace('.', ''))}</small><small>${y}</small></span>
-      <span><p class="ax-kicker">${esc(fullDate(v.date))}</p><h3 class="ax-visit__title">${esc(v.items.join(' + ') || 'Passage à l’atelier')}</h3>${carText(v.car) ? `<small class="ax-muted">${icon.car}${esc(carText(v.car))}</small>` : ''}</span>
+      <span><p class="ax-kicker">${esc(fullDate(v.date))}</p><h3 class="ax-visit__title">${esc(v.items.map(itemName).join(' + ') || 'Passage à l’atelier')}</h3>${carText(v.car) ? `<small class="ax-muted">${icon.car}${esc(carText(v.car))}</small>` : ''}</span>
     </header>
     ${ds.length ? `<ul class="ax-docs__list">${ds.map(docRow).join('')}</ul>` : ''}
     ${photos ? `<div class="ax-visit__photos"><p class="ax-kicker">${ic.photo}Photos de l’atelier</p>${compare(v)}</div>` : ''}

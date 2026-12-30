@@ -9,6 +9,21 @@
 - **Corrigé** : la voiture 3D de secours (affichée quand un modèle ne se charge pas) n'avait plus de carrosserie.
 - Technique : `scripts/relief.py` prépare un petit fichier par photo (`public/img/relief/`, 10 Ko environ), `src/js/relief.js` (moteur), `src/js/galerie.js` (plein écran), `scripts/render.mjs` (liste des photos). Mode d'emploi : `docs/PHOTOS-EN-RELIEF.md`.
 
+## 30 décembre 2026 — Site : dix défauts corrigés avant la mise en ligne
+
+- **Film pare-brise « Teinté 50 % » à la réservation** : il se choisissait sans aucun avertissement. La loi s'affiche maintenant sous le choix (non autorisé sur la voie publique, amende de 135 €, retrait de 3 points), avec un lien vers la règle, et une ligne le rappelle dans le récapitulatif. Les films « Athermique 70 % » et « Irisé » ont aussi leur note. L'option reste proposée : à l'atelier de décider.
+- **Réservation sans prestation choisie** : plus de phrase à trous (« Le reste, , se règle à l'atelier ») ni de tirets à la place des montants.
+- **Film de l'accueil** : le chapitre du detailing annonçait un simulateur qui n'existe pas. Il annonce ses forfaits, dès 190 €.
+- **Boutons dorés** : « Tout sur le déchromage » (page Covering) et « Prendre RDV » (menu de la page Réservation) avaient un texte clair, difficile à lire. Tous les boutons dorés ont maintenant un contraste d'au moins 4,5, mesuré page par page, sauf l'habillage de Noël, qui s'arrête le 31 décembre.
+- **Clio, 208, Audi A3** : « Petite citadine, citadine » sur la page Tarifs, les mêmes mots qu'à la réservation. Aucun prix ne change.
+- **Distance de Tours** : 13 km partout, on lisait aussi 13,1 et 13,2 km. Les autres communes gardent la leur au dixième.
+- **Réalisations** : seule, une réalisation occupe toute la ligne, la photo à gauche et le texte à droite. À deux, elles se la partagent. La grille de trois colonnes laissait un trou. Rien ne change sur téléphone.
+- **Avis Google et Instagram** : quand l'un ou l'autre ne répond pas, il reste une phrase et le lien, plus de grand titre au-dessus d'un vide.
+- **Tirets longs** : remplacés dans les 72 textes où un visiteur en voyait encore (pied de page, film, simulateurs, page d'un devis, appli clients). Les libellés enregistrés par la réservation gardent le leur, le site le remplace à l'affichage.
+- **Titres** : un mot composé n'est plus coupé en bout de ligne (« efface- / t-il », « rendez- / vous »). Exception : les mots trop longs pour un petit téléphone, surtout des noms de communes.
+- **Page du pare-brise irisé** : une phrase annonçait un aperçu des couleurs en 3D, retiré du site le 9 décembre. Elle est enlevée.
+- Technique : `content/regulation.js` (`roadStatus`, `glazingPenalty`), `content/from-tours.js` (`tours`), `content/tarifs.js`, `content/site.js` (`linkHint`), `src/templates/pages.js` (`reservationPage`, `worksList`, `reviewsBand`, `instagramBlock`), `src/js/booking.js`, `scripts/lib/espaces.mjs` (`keepWhole`), `src/styles/main.css`.
+
 ## 30 décembre 2026 — Site : tarifs réunis, devis court, pages allégées, vitesse, liens (prêt, en attente de l'accord de l'atelier)
 
 - **Page « Tarifs »** : tous les prix de l'atelier au même endroit, dans le menu et le pied de page, avec trois exemples calculés comme la réservation. Les prix sont aussi sur les cartes de l'accueil.

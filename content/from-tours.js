@@ -9,11 +9,13 @@
 import data from './zones-data.js';
 import { bookingRules } from './booking.js';
 
-const km = (town) => String(data[town].roadKm).replace('.', ',');
 const min = (town) => data[town].minutes;
 
-/** the workshop from the centre of Tours: { km: '13,1', minutes: 11 } */
-export const tours = { km: km('Tours'), minutes: min('Tours') };
+/** the workshop from the centre of Tours: { km: '13', minutes: 11 }. ONE figure for this journey on
+ *  every page (30 December 2026), rounded to the kilometre: the road network says 13.1 km
+ *  (content/zones-data.js), the drawn access plan 13.2 (content/plan.json, it leaves from another
+ *  street of the centre). The other towns keep their tenths, on their own pages. */
+export const tours = { km: String(Math.round(data.Tours.roadKm)), minutes: min('Tours') };
 
 /** where the workshop is, then the drive from the centre of Tours */
 export const where = `L’atelier SOLAR CAR 37 n’est pas dans Tours même, mais à Vouvray, au nord-est de l’agglomération : zone d’activités de l’Étang Vignon, 395 rue des Entrepreneurs. Depuis le centre de Tours, comptez ${tours.km} km et environ ${tours.minutes} minutes sans bouchons, par l’A10, le quai de la Loire puis la route de Monnaie.`;

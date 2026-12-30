@@ -25,7 +25,7 @@
 import { tint, lights, headlights, starlight, detailing, covering, quoteTerms, formatPrice } from './pricing.js';
 import { bookingRules as R, lightsBooking, atelierExtras } from './booking.js';
 import { glazing as G } from './regulation.js';
-import zones from './zones-data.js';
+import { tours } from './from-tours.js';
 import { models } from './models.js';
 
 const e = (n) => formatPrice(n).replace(/\u202f/g, '\u00a0');
@@ -40,8 +40,7 @@ const ceramic = headlights.options.find((o) => o.id === 'ceramic');
 const irise = tint.windshield.films.find((f) => f.id === 'irise').price;
 const plain = tint.windshield.films.find((f) => f.id === 'athermique').price;
 const deposit = `${Math.round(R.depositRate * 100)} %`;
-const min = zones.Tours.minutes;
-const km = String(zones.Tours.roadKm).replace('.', ',');
+const { km, minutes: min } = tours;
 /** the last line of every « En bref »: the way to the workshop (content/zones-data.js) */
 export const brefWhere = ['L’atelier', `[395 rue des Entrepreneurs, Vouvray](/atelier-vouvray/), à ${min} min du centre de Tours.`];
 const colors = tint.windshield.colors.map((c) => c.label.toLowerCase());

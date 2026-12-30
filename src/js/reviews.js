@@ -135,5 +135,6 @@ export async function showReviews(section) {
   // a tap pauses the band (phones have no pointer to hover with), a second tap starts it again
   const band = list.querySelector('.reviews__band');
   band.addEventListener('pointerdown', (e) => e.pointerType !== 'mouse' && band.classList.toggle('is-paused'));
+  section.querySelector('[data-reviews-title]')?.removeAttribute('hidden');
   list.hidden = false;
 }

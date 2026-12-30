@@ -1,4 +1,4 @@
-import { bookingRules as R, quote, amountDue, formatDuration, formatEuros, withDiscount, referralCode, discountFor, bookableVehicles, holdsRearWindow } from '../../content/booking.js';
+import { bookingRules as R, quote, amountDue, formatDuration, formatEuros, withDiscount, referralCode, discountFor, bookableVehicles, holdsRearWindow, itemName } from '../../content/booking.js';
 import { jobSpan, utcToZoned } from '../../booking/schedule.js';
 import { deadlineText, runCountdown } from './countdown.js';
 import { isGiftCode } from '../../content/offers.js';
@@ -93,6 +93,12 @@ export function startBooking(root) {
     }
     const c = config();
     const q = priced(c);
+    // the windscreen film chosen: what the law says of it, and a line in the summary for a film
+    // that may not be used on the road (the texts are in the page: content/regulation.js)
+    for (const el of $$('[data-shield-note]')) el.hidden = el.dataset.shieldNote !== value('windshield');
+    for (const el of $$('[data-shield-line]')) el.hidden = el.dataset.shieldLine !== c.tint?.windshield;
+    // the words that need an amount, and the lines of the summary, wait for the price
+    for (const el of $$('[data-priced]')) el.hidden = !!q.error;
     // the summary
     const items = $('[data-items]');
     items.innerHTML = '';
@@ -105,12 +111,12 @@ export function startBooking(root) {
       for (const i of q.items) {
         const li = document.createElement('li');
         li.innerHTML = '<span><b></b><small></small></span><span class="booking__price"></span>';
-        li.querySelector('b').textContent = i.label;
+        li.querySelector('b').textContent = itemName(i.label);
         li.querySelector('small').textContent = i.detail;
         li.querySelector('.booking__price').textContent = formatEuros(i.price);
         items.append(li);
       }
-    $('[data-duration]').textContent = q.error ? '—' : formatDuration(q.minutes);
+    $('[data-duration]').textContent = q.error ? '' : formatDuration(q.minutes);
     $('[data-discount-row]').hidden = !q.discount;
     $('[data-discount-label]').textContent = referral?.kind === 'promo' || referral?.kind === 'apport' ? `Code ${referral.code}` : referral?.kind === 'premium' ? 'Carte Premium' : 'Parrainage';
     // a code that covers none of the chosen services
@@ -121,9 +127,9 @@ export function startBooking(root) {
       codeStatus.textContent = codeText(referral);
       codeStatus.classList.replace('is-error', 'is-ok');
     }
-    $('[data-discount]').textContent = q.discount ? `−${formatEuros(q.discount)}` : '—';
-    $('[data-total]').textContent = q.error ? '—' : formatEuros(q.total);
-    $('[data-deposit]').textContent = q.error ? '—' : formatEuros(q.deposit);
+    $('[data-discount]').textContent = q.discount ? `−${formatEuros(q.discount)}` : '';
+    $('[data-total]').textContent = q.error ? '' : formatEuros(q.total);
+    $('[data-deposit]').textContent = q.error ? '' : formatEuros(q.deposit);
     $('[data-pay-deposit]').textContent = q.error ? '' : formatEuros(q.deposit);
     $('[data-pay-rest]').textContent = q.error ? '' : formatEuros(q.total - q.deposit);
     $('[data-pay-total]').textContent = q.error ? '' : formatEuros(q.total);
@@ -131,7 +137,7 @@ export function startBooking(root) {
     // a gift card: what it pays, what is left to pay now (for each way of paying)
     const pay = withGift(q, value('mode'));
     $('[data-gift-row]').hidden = !pay.g;
-    $('[data-gift-amount]').textContent = pay.g ? `−${formatEuros(pay.g)}` : '—';
+    $('[data-gift-amount]').textContent = pay.g ? `−${formatEuros(pay.g)}` : '';
     $('[data-now-row]').hidden = !gift || !!q.error;
     $('[data-now]').textContent = pay.now ? formatEuros(pay.now) : 'rien';
     for (const mode of ['deposit', 'full']) {
@@ -365,7 +371,7 @@ export function startBooking(root) {
       $('[data-early]').hidden = !early;
       form.elements.early.required = early;
     } else {
-      $('[data-when]').textContent = '—';
+      $('[data-when]').textContent = 'à choisir';
       $('[data-early]').hidden = true;
     }
     for (const b of $$('.times__btn')) {
@@ -675,6 +681,12 @@ export function startBooking(root) {
     form.elements.gift.value = giftCode;
     applyGift();
   }
+  // back on the page with the browser's arrow (the law, the terms, Stripe): the choices found again
+  // by the browser get their notes and their price, and the payment button is ready again
+  addEventListener('pageshow', () => {
+    $('[data-pay]').classList.remove('is-busy');
+    refresh();
+  });
   root.classList.add('is-live');
 }
 
@@ -708,7 +720,7 @@ export async function startBookingDone(root) {
   dispatchEvent(new CustomEvent('sc37:paid', { detail: { name: 'rdv_confirme', id, value: Number(b.total) || 0, service: b.items.map((i) => i.label).join(' + ') } }));
   lead.textContent = b.amount ? 'Merci ! Votre créneau est réservé à l’atelier. Un reçu de paiement vous a été envoyé par e-mail.' : 'Merci ! Votre créneau est réservé à l’atelier, réglé avec votre carte cadeau. La confirmation vous a été envoyée par e-mail.';
   $('[data-done-when]').textContent = `${dateLabel(b.date)} · ${hour(b.time)} – ${hour(end)}`;
-  $('[data-done-items]').innerHTML = b.items.map((i) => `<li><span><b>${i.label.replace(/</g, '&lt;')}</b><small>${(i.detail || '').replace(/</g, '&lt;')}</small></span><span class="booking__price">${formatEuros(i.price)}</span></li>`).join('');
+  $('[data-done-items]').innerHTML = b.items.map((i) => `<li><span><b>${itemName(i.label).replace(/</g, '&lt;')}</b><small>${(i.detail || '').replace(/</g, '&lt;')}</small></span><span class="booking__price">${formatEuros(i.price)}</span></li>`).join('');
   const codeLabel = b.codeKind === 'promo' ? `Code ${String(b.code).replace(/</g, '&lt;')}` : b.codeKind === 'premium' ? 'Carte Premium' : 'Parrainage';
   const giftPaid = Number(b.gift?.amount) || 0;
   $('[data-done-totals]').innerHTML = `${b.discount ? `<div><dt>${b.code ? `${codeLabel}${b.remise ? ' et remise' : ''}` : 'Remise'}</dt><dd>−${formatEuros(b.discount)}</dd></div>` : ''}<div><dt>Total</dt><dd>${formatEuros(b.total)}</dd></div>${giftPaid ? `<div><dt>Carte cadeau</dt><dd>${formatEuros(giftPaid)}</dd></div>` : ''}${b.amount || !giftPaid ? `<div><dt>Payé en ligne</dt><dd>${formatEuros(b.amount)}</dd></div>` : ''}<div><dt>À régler à l’atelier</dt><dd>${b.remaining ? formatEuros(b.remaining) : 'rien'}</dd></div>`;
@@ -725,7 +737,7 @@ export async function startBookingDone(root) {
       `DTSTAMP:${stamp(Date.now())}`,
       `DTSTART:${stamp(span.start)}`,
       `DTEND:${stamp(span.end)}`,
-      `SUMMARY:${text(`${root.dataset.name} — ${b.items.map((i) => i.label).join(' + ')}`)}`,
+      `SUMMARY:${text(`${root.dataset.name}, ${b.items.map((i) => itemName(i.label)).join(' + ')}`)}`,
       `LOCATION:${text(root.dataset.address)}`,
       `DESCRIPTION:${text(`${b.gift?.amount ? `Carte cadeau : ${formatEuros(b.gift.amount)}. ` : ''}Réglé en ligne : ${formatEuros(b.amount)}. Reste à régler : ${formatEuros(b.remaining)}.`)}`,
       'END:VEVENT',

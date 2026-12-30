@@ -378,6 +378,11 @@ export function quoteDeposit(d, total) {
 /** « acompte 30 % », or « acompte » when its amount was chosen on a quote */
 export const depositName = (q, amount) => (Math.abs((Number(amount) || 0) - Math.round(q.total * bookingRules.depositRate * 100) / 100) < 0.02 ? `acompte ${Math.round(bookingRules.depositRate * 100)} %` : 'acompte');
 
+/** a booked line's name as the site and the client's app show it: « Vitres teintées : Complet ». The
+ *  label itself, « Vitres teintées — Complet », is kept in the bookings, the e-mails and the
+ *  workshop's space, which read it: it never changes */
+export const itemName = (label) => String(label ?? '').replace(/ — /g, '\u00a0: ');
+
 /** "2 h 30", "45 min" */
 export const formatDuration = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
 

@@ -41,7 +41,7 @@ export const landing = {
   },
   kicker: 'Protection céramique · Vouvray, près de Tours',
   h1: 'Traitement céramique voiture *près de Tours*',
-  lead: 'Un revêtement céramique scelle le vernis sous une couche dure et hydrophobe : la peinture garde sa brillance et se lave plus simplement. À l’atelier SOLAR CAR 37, à Vouvray (13,1 km du centre de Tours), il se pose après une correction adaptée à l’état de la peinture.',
+  lead: 'Un revêtement céramique scelle le vernis sous une couche dure et hydrophobe : la peinture garde sa brillance et se lave plus simplement. À l’atelier SOLAR CAR 37, à Vouvray (13 km du centre de Tours), il se pose après une correction adaptée à l’état de la peinture.',
   photo: {
     id: 'porsche-911-detailing',
     alt: 'Porsche 911 orange après detailing devant l’atelier SOLAR CAR 37 de Vouvray',
@@ -197,7 +197,7 @@ export const landing = {
       kicker: 'Venir de Tours',
       title: 'Un atelier à Vouvray, *à 13 km de Tours*',
       text: [
-        'L’atelier SOLAR CAR 37 se trouve à Vouvray, 395 rue des Entrepreneurs, au nord-est de l’agglomération : 13,1 km du centre de Tours par la route, environ 11 minutes sans bouchons. Il est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h ; le plan d’accès est sur la page de [l’atelier](/atelier-vouvray/).',
+        'L’atelier SOLAR CAR 37 se trouve à Vouvray, 395 rue des Entrepreneurs, au nord-est de l’agglomération : 13 km du centre de Tours par la route, environ 11 minutes sans bouchons. Il est ouvert du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h ; le plan d’accès est sur la page de [l’atelier](/atelier-vouvray/).',
         'Un traitement céramique ne se réserve pas en ligne. [Décrivez votre voiture](/contact/?prestation=detailing-carrosserie&forfait=signature) (modèle, année, couleur, défauts remarqués) ou appelez le 06 12 04 57 00 : nous convenons d’un rendez-vous pour examiner la peinture, et le prix, la durée et le jour du dépôt sont fixés à ce moment-là.',
         'Vous hésitez entre un polissage seul et une céramique ? La page [detailing](/detailing-carrosserie/#comparatif-forfaits) présente les quatre forfaits côte à côte.',
       ],

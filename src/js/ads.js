@@ -120,7 +120,7 @@ function banner(cfg, onChoice) {
   bar.className = 'cookie-bar';
   bar.setAttribute('role', 'dialog');
   bar.setAttribute('aria-label', 'Cookies');
-  bar.innerHTML = `<p class="cookie-bar__text"><b>Cookies</b> — Avec votre accord, nous utilisons ${[cfg.meta && 'le pixel Meta', cfg.gads && 'Google Ads'].filter(Boolean).join(' et ')} pour mesurer nos publicités et les montrer aux personnes intéressées. <a href="/mentions-legales/#confidentialite">En savoir plus</a></p>
+  bar.innerHTML = `<p class="cookie-bar__text"><b>Cookies.</b> Avec votre accord, nous utilisons ${[cfg.meta && 'le pixel Meta', cfg.gads && 'Google Ads'].filter(Boolean).join(' et ')} pour mesurer nos publicités et les montrer aux personnes intéressées. <a href="/mentions-legales/#confidentialite">En savoir plus</a></p>
 <div class="cookie-bar__actions"><button type="button" class="btn btn--ghost" data-choice="non">Refuser</button><button type="button" class="btn btn--primary" data-choice="oui">Accepter</button></div>`;
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('[data-choice]');

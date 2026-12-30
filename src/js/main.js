@@ -551,11 +551,15 @@ if (instaEl && 'IntersectionObserver' in window) {
     (all) => {
       if (!all.some((e) => e.isIntersecting)) return;
       io.disconnect();
+      // the title and the places of the pictures while they load; without an answer, the sentence and
+      // the link to the profile stay alone
+      const live = instaEl.querySelectorAll('[data-insta-live]');
+      for (const el of live) el.hidden = false;
       import('./instagram.js')
         .then((m) => m.showInstagram(instaEl))
         .catch((err) => {
           console.warn('[instagram] profile link kept', err);
-          instaEl.querySelector('[data-insta-list]')?.remove();
+          for (const el of live) el.remove();
         });
     },
     { rootMargin: '400px 0px' }

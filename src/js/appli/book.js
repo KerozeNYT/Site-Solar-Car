@@ -1,4 +1,4 @@
-import { bookingRules as R, quote, amountDue, bookableVehicles, tintFormulas, rearWindows, holdsRearWindow, lightsBooking } from '../../../content/booking.js';
+import { bookingRules as R, quote, amountDue, bookableVehicles, tintFormulas, rearWindows, holdsRearWindow, lightsBooking, itemName } from '../../../content/booking.js';
 import { jobSpan, utcToZoned } from '../../../booking/schedule.js';
 import { getMe, getToken, call, refreshMe, render, filmHtml, paintFilm, toast, go, esc, euros, dayLabel, hour, icon, plateHtml, selectedCar, typeLabel, standalone } from './main.js';
 import { confetti, tap, countUp } from './fx.js';
@@ -81,7 +81,8 @@ function head() {
 }
 function totalBar(label, disabled) {
   const r = q();
-  return `<div class="ax-totalbar is-on"><div><small>${r.error ? 'Total' : `${Math.round(r.minutes / 60 * 10) / 10} h à l’atelier`}</small><b data-total>${r.error ? '—' : euros(r.total)}</b></div><button class="ax-btn ax-btn--gold" type="button" data-bk="next"${disabled ? ' disabled' : ''}><span>${label}</span>${icon.arrow}</button></div>`;
+  // no price yet: where the client is, in the words of the site's own bar (src/js/booking.js)
+  return `<div class="ax-totalbar is-on"><div><small>${r.error ? `Étape ${B.step} sur ${STEPS.length}` : `${Math.round(r.minutes / 60 * 10) / 10} h à l’atelier`}</small><b data-total>${r.error ? STEPS[B.step - 1] : euros(r.total)}</b></div><button class="ax-btn ax-btn--gold" type="button" data-bk="next"${disabled ? ' disabled' : ''}><span>${label}</span>${icon.arrow}</button></div>`;
 }
 
 function draw() {
@@ -148,7 +149,7 @@ function draw() {
     render(
       `<section class="ax-screen ax-book">
         ${head()}
-        <div class="ax-in"><p class="ax-kicker">${esc(q().items.map((i) => i.label).join(' + '))}</p><h1 class="ax-title ax-title--md">Votre <em>créneau</em></h1><p class="ax-muted">Les places libres de l’atelier, en direct. Déposez la voiture à l’heure choisie.</p></div>
+        <div class="ax-in"><p class="ax-kicker">${esc(q().items.map((i) => itemName(i.label)).join(' + '))}</p><h1 class="ax-title ax-title--md">Votre <em>créneau</em></h1><p class="ax-muted">Les places libres de l’atelier, en direct. Déposez la voiture à l’heure choisie.</p></div>
         <div class="ax-days ax-in" data-days><div class="ax-skel"></div><div class="ax-skel"></div><div class="ax-skel"></div><div class="ax-skel"></div><div class="ax-skel"></div></div>
         <section class="ax-card ax-times ax-in" data-times hidden></section>
         ${totalBar('Continuer', !B.slot)}
@@ -171,7 +172,7 @@ function draw() {
       <div class="ax-in"><p class="ax-kicker">Récapitulatif</p><h1 class="ax-title ax-title--md">${esc(dayLabel(B.slot.date))}<br><em>${esc(hour(B.slot.time))} – ${esc(hour(end))}</em></h1></div>
       <section class="ax-card ax-recap ax-in">
         <div class="ax-recap__car"><span class="ax-choice__paint" style="--c:${esc(B.car.color)}"></span><b>${esc(B.car.label)}</b>${B.car.plate ? plateHtml(B.car.plate, 'ax-plate--mini') : ''}</div>
-        <ul class="ax-lines">${r.items.map((i) => `<li><span><b>${esc(i.label)}</b><small>${esc(i.detail)}</small></span><b>${euros(i.price)}</b></li>`).join('')}</ul>
+        <ul class="ax-lines">${r.items.map((i) => `<li><span><b>${esc(itemName(i.label))}</b><small>${esc(i.detail)}</small></span><b>${euros(i.price)}</b></li>`).join('')}</ul>
         <div class="ax-lines__total"><span>Total</span><b>${euros(r.total)}</b></div>
       </section>
       <section class="ax-card ax-in">
@@ -193,7 +194,7 @@ function draw() {
         ${early ? `<label class="ax-check"><input type="checkbox" data-early><span class="ax-check__ui">${icon.check}</span><span>Je demande que la prestation soit réalisée à cette date, avant la fin du délai de rétractation de 14 jours.</span></label>` : ''}
         <p class="ax-error" data-error role="alert"></p>
       </section>
-      <div class="ax-totalbar is-on ax-totalbar--pay"><div><small data-pay-label>À payer maintenant</small><b data-pay-now>—</b></div><button class="ax-btn ax-btn--gold" type="button" data-bk="pay"><span data-pay-btn>Payer</span>${icon.lock}</button></div>
+      <div class="ax-totalbar is-on ax-totalbar--pay"><div><small data-pay-label>À payer maintenant</small><b data-pay-now></b></div><button class="ax-btn ax-btn--gold" type="button" data-bk="pay"><span data-pay-btn>Payer</span>${icon.lock}</button></div>
     </section>`,
     { stage: 'off', tab: 'reserver' }
   );
@@ -519,12 +520,12 @@ function done(b) {
       <p class="ax-kicker ax-in">C’est réservé</p>
       <h1 class="ax-title ax-in">${esc(dayLabel(b.date))}<br><em>${esc(hour(b.time))}${end ? ` – ${esc(hour(end))}` : ''}</em></h1>
       <section class="ax-card ax-in">
-        <ul class="ax-lines">${(b.items || []).map((i) => `<li><span><b>${esc(i.label)}</b>${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span>${i.price != null ? `<b>${euros(i.price)}</b>` : ''}</li>`).join('')}</ul>
+        <ul class="ax-lines">${(b.items || []).map((i) => `<li><span><b>${esc(itemName(i.label))}</b>${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span>${i.price != null ? `<b>${euros(i.price)}</b>` : ''}</li>`).join('')}</ul>
         <dl class="ax-lines ax-lines--sum">${b.gift?.amount ? `<div class="is-gift"><dt>Bon ou carte cadeau</dt><dd>−${euros(b.gift.amount)}</dd></div>` : ''}${b.amount != null ? `<div><dt>Payé en ligne</dt><dd>${euros(b.amount)}</dd></div>` : ''}<div class="is-now"><dt>À régler à l’atelier</dt><dd>${b.remaining ? euros(b.remaining) : 'rien'}</dd></div></dl>
       </section>
       <p class="ax-muted ax-in">La confirmation vous a été envoyée par e-mail. À très vite à l’atelier !</p>
       <div class="ax-ctas ax-in">
-        <button class="ax-btn ax-btn--ghost" type="button" data-act="ics" data-date="${esc(b.date)}" data-time="${esc(b.time)}" data-items="${esc((b.items || []).map((i) => i.label).join(' + '))}">${icon.cal}Ajouter à mon agenda</button>
+        <button class="ax-btn ax-btn--ghost" type="button" data-act="ics" data-date="${esc(b.date)}" data-time="${esc(b.time)}" data-items="${esc((b.items || []).map((i) => itemName(i.label)).join(' + '))}">${icon.cal}Ajouter à mon agenda</button>
         ${getMe() ? `<button class="ax-btn ax-btn--gold" type="button" data-go="#/accueil"><span>Retour à l’accueil</span>${icon.arrow}</button>` : `<p class="ax-fine">${inApp ? '' : 'Vous pouvez fermer cette fenêtre (« OK » ou « Terminé » en haut) pour revenir à l’appli.'}</p>`}
       </div>
     </section>`,
