@@ -3373,6 +3373,10 @@ function howHeardField(ctx, id) {
 
 const BOOKING_INTRO = 'Vitres teintées et feux teintés : choisissez votre prestation et votre créneau, puis réglez un acompte de 30 % ou la totalité. Paiement sécurisé par Stripe, rendez-vous confirmé aussitôt.';
 
+/** the service named in the address is open before the first image, so that the steps under it do not
+ *  jump (src/js/booking.js ticks it a moment later) */
+const openNamed = `<script>for(const[a,b]of[['vitres','tint'],['feux','lights']])if(new RegExp('[?&]prestation=[^&]*'+a).test(location.search))document.querySelector('[data-block='+b+']').hidden=!1</script>`;
+
 /** The booking page: a form that works step by step (the script fills prices and free slots). */
 export function reservationPage(ctx) {
   const b = ctx.business;
@@ -3429,6 +3433,7 @@ export function reservationPage(ctx) {
             <div class="picks">${lightsBooking.pairs.map((p, i) => radio('pairs', p.id, `<b>${esc(p.label)}</b>`, `<span class="pick__meta">${lightsBooking.material.perPair.max * p.count} €</span>`, i === 0)).join('')}</div>
             <p class="form__hint">La teinte (fumé léger ou foncé) se choisit avec vous le jour du rendez-vous. PPF teinté (plus épais, protège des petits impacts) : <a href="/feux-arriere-teintes/">sur devis</a>.</p>
           </div>
+          ${openNamed}
         </fieldset>
 
         <fieldset class="booking__step" data-step="slot" disabled>
