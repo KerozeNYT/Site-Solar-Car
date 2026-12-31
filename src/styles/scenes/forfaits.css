@@ -12,7 +12,7 @@
   min-height: 620px;
   max-height: 900px;
   isolation: isolate;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .forfaits__stage::after {
   content: '';
@@ -28,7 +28,7 @@
   position: absolute;
   z-index: 1;
   inset: 0 0 auto;
-  height: max(25%, 187px);
+  height: 25%;
   background: linear-gradient(var(--bg) 84%, rgba(7, 8, 10, 0));
   pointer-events: none;
 }
@@ -61,7 +61,7 @@
   will-change: transform;
 }
 .forfaits__stage [data-tape='essentiel'] {
-  top: max(24%, 180px); /* under the two lines of the title, on a short phone too */
+  top: 24%;
 }
 .forfaits__stage [data-tape='eclat'] {
   top: 40%;
@@ -101,6 +101,18 @@
   color: var(--text-2);
   text-align: right;
   text-wrap: balance;
+}
+/* a short phone: the two lines stay clear of the first tape (its place follows the drawing) */
+@media (max-width: 699px) and (max-height: 760px) {
+  .forfaits__head {
+    top: 0;
+  }
+  .forfaits__head .giant {
+    font-size: clamp(1.75rem, 8.4vw, 2.2rem);
+  }
+  .forfaits__sub {
+    margin-top: 5px;
+  }
 }
 @media (max-width: 349px) {
   .forfaits .tape__note {

@@ -86,7 +86,7 @@ export async function start(sec, { software = false } = {}) {
       wheel();
       const seen = touched > 0.35 || drawn > 0.55;
       if (seen) sec.dataset.by = touched > 0.35 ? (phone() ? 'thumb' : 'hand') : 'itself';
-      const step = t > 1.22 ? 2 : seen && t > 0.5 ? 1 : t > 0.2 ? 0 : -1;
+      const step = t > 1.22 ? 2 : touched > 0.35 || (seen && t > 0.5) ? 1 : t > 0.2 ? 0 : -1;
       lines.forEach((el, i) => el.classList.toggle('is-on', i === step));
       // the rest of the car finishes by itself, from where the hand is
       if (t > 1.12 && !done) {

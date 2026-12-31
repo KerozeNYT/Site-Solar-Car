@@ -76,7 +76,8 @@ export async function start(sec, { calm = false } = {}) {
     let from = null;
     let on = false;
     el.addEventListener('pointerdown', (e) => {
-      from = e.button ? null : [e.clientX, e.clientY];
+      // (a second finger: a zoom)
+      from = e.button || !e.isPrimary ? null : [e.clientX, e.clientY];
       on = false;
     });
     el.addEventListener('pointermove', (e) => {

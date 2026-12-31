@@ -78,7 +78,7 @@
   height: var(--vue);
   overflow: hidden;
   cursor: ew-resize;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -323,7 +323,7 @@
   margin-block: 4px 0;
   padding: 11px 0;
   border: 0;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .teinte__verres::before {
   content: '';
@@ -464,7 +464,7 @@
   opacity: 0;
   cursor: pointer;
 }
-.choix span {
+.choix label > span {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-content: center;
@@ -547,7 +547,7 @@
     background: rgba(var(--accent-rgb), 0.12);
   }
 }
-.teinte__actes span {
+.teinte__actes label > span {
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 9px;
   padding-inline: 9px;
@@ -561,7 +561,7 @@
   grid-column: 2;
 }
 @media (max-width: 374px), (orientation: landscape) and (max-height: 520px) {
-  .teinte__actes span {
+  .teinte__actes label > span {
     grid-template-columns: minmax(0, 1fr);
   }
   .teinte__actes svg {
@@ -574,23 +574,37 @@
 .tsim__zones {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.tsim__zones span {
+.tsim__zones label > span {
   grid-template-columns: minmax(0, 1fr);
+  padding-inline: 6px;
   text-align: center;
 }
 .tsim__cars {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+@media (max-width: 379px) {
+  .tsim__zones small {
+    white-space: normal;
+  }
+}
 @media (max-width: 359px) {
-  .tsim__choix span {
+  .tsim__choix label > span {
     column-gap: 4px;
     padding-inline: 8px;
   }
   .tsim__choix :is(b, i) {
     font-size: 0.875rem;
   }
-  .tsim__zones small {
+}
+@media (max-width: 339px) {
+  .tsim__cars small {
     white-space: normal;
+  }
+}
+/* a phone: one car named in each box */
+@media (max-width: 599px) {
+  .tsim__autre {
+    display: none;
   }
 }
 
@@ -973,7 +987,7 @@
   height: clamp(180px, 50vw, 300px);
   margin-inline: calc(var(--gutter) * -1);
   overflow: hidden;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   -webkit-user-select: none;
   user-select: none;
 }

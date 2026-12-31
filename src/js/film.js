@@ -124,10 +124,12 @@ export function startFilm(section) {
   };
   let top = 0;
   let screen = innerHeight;
+  const upright = matchMedia('(max-width: 760px) and (orientation: portrait)');
   const measure = () => {
     top = section.getBoundingClientRect().top + scrollY;
-    // (2,000 px at most, as the height of the film in main.css: Google opens a window 12,000 px high)
-    screen = Math.min(stage.clientHeight || innerHeight, 2000);
+    // (2,000 px at most, as the height of the film in main.css: Google opens a window 12,000 px high; an
+    // upright phone goes through the film faster, the same way)
+    screen = Math.min(stage.clientHeight || innerHeight, 2000) * (upright.matches ? pace.phone || 1 : 1);
   };
   measure();
   const hold = () => (pace.hold ?? 0.45) * screen;

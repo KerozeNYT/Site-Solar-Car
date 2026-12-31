@@ -1333,6 +1333,12 @@ p {
   height: calc(var(--travel, 1200) * min(1vh, 20px) + 100vh);
   height: calc(var(--travel, 1200) * min(1lvh, 20px) + 100lvh);
 }
+@media (max-width: 760px) and (orientation: portrait) {
+  .tour-live .film {
+    height: calc(var(--travel-tel) * min(1vh, 20px) + 100vh);
+    height: calc(var(--travel-tel) * min(1lvh, 20px) + 100lvh);
+  }
+}
 .tour-live .tour .tour__stage {
   position: sticky;
   top: 0;
@@ -1560,10 +1566,19 @@ p {
   }
 }
 @media (max-width: 760px) {
+  /* beside « Voir les prix »: the ring and the figure (the words are for a screen reader) */
   .tour-live .tour .tour__loading:not([hidden]) {
-    top: calc(var(--header-h) + 62px);
+    top: calc(var(--header-h) + 17px);
     padding: 6px 12px;
     font-size: 0.78rem;
+  }
+  .tour-live .tour .tour__loading span:nth-child(2) {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 .tour__spinner {

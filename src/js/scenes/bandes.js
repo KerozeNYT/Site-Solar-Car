@@ -136,7 +136,7 @@ export async function start(sec, { calm = false } = {}) {
   let wait = 0;
   deck.addEventListener('pointerdown', (e) => {
     if (e.button) return;
-    from = LYING.matches ? null : [e.clientX, e.clientY];
+    from = LYING.matches || !e.isPrimary ? null : [e.clientX, e.clientY];
     slides = false;
     const li = e.target.closest('li');
     if (li) bring(li);

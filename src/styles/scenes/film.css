@@ -25,7 +25,7 @@
   /* never higher than what the still picture covers (99 % of the width, above the words) */
   min-height: min(var(--seen), 860px, 99vw + 398px);
   isolation: isolate;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -80,7 +80,7 @@
   border-radius: 18px;
   background: none;
   cursor: inherit;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   -webkit-tap-highlight-color: transparent;
 }
 .vinyle__head {

@@ -28,8 +28,9 @@ export const film = {
   // 7.5 screens for the whole film). `glide` (s): with a mouse, the picture follows the wheel
   // with that lag, so it keeps moving gently a moment after the last notch and settles; under
   // the finger (phones, tablets) it follows the scroll exactly, the touch scroll having its own
-  // momentum
-  pace: { hold: 0.15, rate: 0.16, glide: 0.3 },
+  // momentum. `phone`: the whole film shorter on an upright phone (three quarters of that length:
+  // about one move of the thumb per service)
+  pace: { hold: 0.15, rate: 0.16, glide: 0.3, phone: 0.75 },
   // the light version (540p) downloads once the visitor shows a sign (touch, mouse, key, scroll, or
   // three seconds on the page) and answers the scroll within a second or two, then the sharpest version
   // the screen can show takes over once downloaded (src/js/film.js picks it from the width drawn ×

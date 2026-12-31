@@ -12,7 +12,7 @@
   min-height: 460px;
   max-height: 1040px;
   isolation: isolate;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .tour-live .ciel:not(.is-still)::after {
   content: '';
@@ -443,7 +443,7 @@ html:not(.js) .ciel__on[data-for='multicolore'],
     height: max(100vh - var(--header-h), 350px);
     height: max(100svh - var(--header-h), 350px);
     min-height: 0;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
   .ciel__roof {
     left: 44%;

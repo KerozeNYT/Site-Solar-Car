@@ -61,7 +61,7 @@
   color: #fff;
   text-decoration: none;
   transition: transform var(--glisse);
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;

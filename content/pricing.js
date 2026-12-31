@@ -17,8 +17,9 @@ export const vehicleTypes = [
   { id: 'berline', label: 'Berline 5 portes', examples: 'Peugeot 508, Skoda Superb, Audi A4…', model: 'berline' },
   { id: 'break', label: 'Break', examples: '', model: 'break' },
   { id: 'suv', label: 'Monospace, SUV & 4×4', examples: '', model: 'suv' },
-  // examples as supplied by SOLAR CAR 37 — to confirm (they look like SUVs)
-  { id: 'utilitaire', label: 'Utilitaire & mini-van', examples: 'Ford Edge, Mercedes ML…', model: 'utilitaire' },
+  // (until 31 December 2026: « Ford Edge, Mercedes ML… », the workshop's first list; two SUVs, one line
+  // under the SUV price: to confirm with the owner, docs/SCENES.md)
+  { id: 'utilitaire', label: 'Utilitaire & mini-van', examples: 'Volkswagen Transporter, Renault Trafic…', model: 'utilitaire' },
 ];
 
 /**

@@ -52,7 +52,7 @@ export const business = {
     { days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '08:00', closes: '12:00' },
     { days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '13:00', closes: '17:00' },
   ],
-  hoursText: 'Du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h',
+  hoursText: 'Du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h',
   // Exceptional closures (leave, public holidays that fall on an opening day): the same dates as
   // on the Google profile (docs/SEO-LOCAL.md: the profile and the site say the same thing). Only
   // dates the workshop has confirmed (the four below: confirmed on 8 December 2026).

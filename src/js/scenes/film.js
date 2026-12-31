@@ -401,6 +401,8 @@ export async function start(sec, { software = false, calm = false } = {}) {
   const listen = {
     pointerdown(e) {
       pulled = false;
+      // a second finger: a zoom, the film goes back
+      if (!e.isPrimary) return hand && listen.pointerup({ pointerId: hand.id });
       if (!ready || step !== 'rest' || e.button || e.target.closest('label, a')) return;
       const [x, y] = place(e);
       hand = { id: e.pointerId, x, gap: now.l - upTo(x, y).l };
