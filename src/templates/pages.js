@@ -312,7 +312,7 @@ const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z-]+)
 // twelve hours with its height: its room is made here, before the first paint, so that nothing
 // jumps when it is shown again (not once closed, nor past its end, nor on another screen width).
 const bandScript = `<script>(function(d){try{if(/\\/(reservation\\/confirmee|devis)\\//.test(location.pathname)||/[?&]apercu-bandeau=/.test(location.search))return;var k=JSON.parse(localStorage.getItem('sc37-band-kept')),n=Date.now();if(!k||!k.b||!k.h||n-k.t>432e5||k.b.ends<n||k.w!==innerWidth||sessionStorage.getItem('sc37-band')===k.b.id)return;var e=d.documentElement;e.style.setProperty('--band-h',k.h+'px');e.classList.add('has-band')}catch(e){}})(document)</script>`;
-function head(ctx, { title, description, path, image = '/stills/og.jpg', preload = '', noindex = false, extra = '', manifest = '/site.webmanifest', touchIcon = '/apple-touch-icon.png?v=2' }) {
+function head(ctx, { title, description, path, image = '/stills/og.jpg', preload = '', noindex = false, extra = '', manifest = '/site.webmanifest', touchIcon = '/apple-touch-icon.png?v=2', tete = false }) {
   const b = ctx.business;
   return `<!doctype html>
 <html lang="fr">
@@ -343,7 +343,8 @@ ${noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robo
 ${preload}
 ${(ctx.assets.fonts || [ctx.assets.font]).map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="${ctx.assets.css}">
-<script>(function(d){var c=d.documentElement.classList,n=navigator.connection;c.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(n&&(n.saveData||/2g|3g/.test(n.effectiveType||'')))&&!/[?&]static\\b/.test(location.search))c.add('tour-live');addEventListener('pagereveal',function(e){try{var k='sc37-photo',p=JSON.parse(sessionStorage.getItem(k)),s=d.documentElement.style;sessionStorage.removeItem(k);if(e.viewTransition&&p){s.setProperty('--photo','url("'+p[0]+'")');s.setProperty('--photo-at',p[1])}}catch(x){}})})(document)</script>
+${tete ? '<link rel="expect" href="#tete" blocking="render">\n' : ''}<script>(function(d){var c=d.documentElement.classList,n=navigator.connection;c.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(n&&(n.saveData||/2g|3g/.test(n.effectiveType||'')))&&!/[?&]static\\b/.test(location.search))c.add('tour-live')})(document)</script>
+${ctx.assets.passage ? `<script>${ctx.assets.passage}</script>` : ''}
 ${themeScript}
 ${bandScript}
 <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/design/*"}}]},"eagerness":"moderate"}]}</script>
@@ -753,7 +754,7 @@ function page(ctx, opts, body) {
   const bar = opts.bar ?? (opts.path === '/' ? { book: true } : undefined);
   // a page made for its own form or its own purchase: the gold is for its button, not for the bar
   const form = /^\/(contact|reservation|devis|carte-cadeau|premium)\//.test(opts.path);
-  return `${head(ctx, opts)}
+  return `${head(ctx, { ...opts, tete: body.includes('id="tete"') })}
 <body class="${[opts.bodyClass, bar === false && 'no-bar', form && 'has-form'].filter(Boolean).join(' ')}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}${ctx.galerie && body.includes('work__media') + body.includes('job__shot') + body.includes('data-vue') ? ` data-galerie="${ctx.galerie}"` : ''}>
 <div class="ambient" aria-hidden="true"></div>
 ${header(ctx, opts.path, bar)}
@@ -856,6 +857,9 @@ const heroPicture = (p) =>
   p.wide
     ? `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900"><source type="image/avif" media="(max-width: 760px)" srcset="${RP}${p.id}-phone.avif" width="750" height="1200"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">${photo(p, { eager: true })}</picture>`
     : photo(p, { eager: true });
+/** the cuts of a header photo in the whole photo (« left top width ratio », phones | wide screens), for the
+ *  passage from a card (src/js/passage.js); worked out by scripts/render.mjs from the settings of the cuts */
+const cadre = (ctx, p) => (p?.wide && ctx.photoCuts?.[p.id] ? ` data-cadre="${ctx.photoCuts[p.id].map((c) => c.join(' ')).join('|')}"` : '');
 const heroPreload = (p) =>
   p.wide
     ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`
@@ -1494,8 +1498,8 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
   const body = `
   <article class="service">
-    <header class="service-hero">
-      <div class="service-hero__media">${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>
+    <header class="service-hero" id="tete">
+      <div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
@@ -1594,7 +1598,7 @@ export function modelPage(ctx, m) {
   const B = brefOf(m.slug);
   const body = `
   <article class="service">
-    <header class="service-hero">
+    <header class="service-hero" id="tete">
       <div class="service-hero__media"><img src="${img(1600)}" srcset="${img(960)} 960w, ${img(1600)} 1600w" sizes="100vw" width="${m.image.w}" height="${m.image.h}" alt="${esc(m.image.alt)}" fetchpriority="high" decoding="async"><p class="service-hero__credit">Rendu 3D indicatif</p></div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/vitres-teintees/">Vitres teintées</a></li><li aria-current="page">${esc(m.name)}</li></ol></nav>
@@ -1717,8 +1721,8 @@ function coveringServicePage(ctx, s) {
   };
   const body = `
   <article class="service service--covering">
-    <header class="service-hero service-hero--light">
-      <div class="service-hero__media">${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>
+    <header class="service-hero service-hero--light" id="tete">
+      <div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
@@ -2557,8 +2561,8 @@ export function landingPage(ctx, l) {
   const B = brefOf(l.slug);
   const body = `
   <article class="service">
-    <header class="service-hero">
-      <div class="service-hero__media">${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
+    <header class="service-hero" id="tete">
+      <div class="service-hero__media"${cadre(ctx, heroP)}>${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(label)}</li></ol></nav>
         <p class="kicker">${esc(l.kicker)}</p>
@@ -2663,8 +2667,8 @@ export function jobPage(ctx, r) {
   };
   const body = `
   <article class="service job">
-    <header class="service-hero">
-      <div class="service-hero__media">${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
+    <header class="service-hero" id="tete">
+      <div class="service-hero__media"${cadre(ctx, first)}>${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/realisations/">Réalisations</a></li><li aria-current="page">${esc(r.vehicle)}</li></ol></nav>
         <p class="kicker">${esc(short)} · ${esc(placeLabel(b))}</p>

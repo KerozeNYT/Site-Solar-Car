@@ -5464,13 +5464,99 @@ html[data-saison] .ambient {
   }
 }
 
-/* ------------------------------------------------------------------ page transitions */
+/* ------------------------------------------------------------------ from one page to the next */
+/* The page one leaves goes out first, the other comes in after it: never two texts one over the other.
+   The photo of a card grows until it is the header of its page, and goes back to its card (the places
+   are worked out by src/js/passage.js). Nothing but `transform` and `opacity` moves. */
 @view-transition {
   navigation: auto;
 }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.32s;
+::view-transition-group(site-header),
+::view-transition-group(action-bar) {
+  z-index: 9;
+}
+/* (the group of the photo keeps the browser's own movement until passage.js has read it) */
+.arrives::view-transition-group(root),
+.arrives::view-transition-group(site-header),
+.arrives::view-transition-group(action-bar),
+.arrives::view-transition-group(hero-copy),
+.photo-moves::view-transition-group(photo) {
+  animation: none;
+}
+.arrives::view-transition-old(root) {
+  animation: pass-out 0.13s linear both;
+}
+.arrives::view-transition-new(root) {
+  animation: pass-in 0.22s 0.1s linear both;
+}
+.arrives::view-transition-old(hero-copy) {
+  animation: pass-out 0.1s linear both;
+}
+.arrives::view-transition-new(hero-copy) {
+  animation: pass-in 0.22s 0.16s linear both, pass-rise 0.4s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.arrives::view-transition-old(photo) {
+  animation: pass-out 0.2s linear both;
+}
+.arrives::view-transition-new(photo) {
+  animation: pass-in 0.24s linear both;
+}
+.photo-moves::view-transition-image-pair(photo) {
+  isolation: auto;
+}
+.photo-moves::view-transition-old(photo) {
+  width: var(--photo-w);
+  height: var(--photo-h);
+  object-fit: fill;
+  transform-origin: 0 0;
+  animation: photo-from 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-out 0.12s 0.24s linear forwards;
+}
+.photo-moves::view-transition-new(photo) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  transform-origin: 0 0;
+  animation: photo-to 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.17s 0.09s linear both;
+}
+/* on the way back, the header is larger than the card it returns to: what sticks out goes first */
+.photo-returns::view-transition-old(photo) {
+  animation-duration: 0.44s, 0.15s;
+  animation-delay: 0s, 0.09s;
+}
+.photo-returns::view-transition-new(photo) {
+  animation-duration: 0.44s, 0.13s;
+  animation-delay: 0s, 0.02s;
+}
+@keyframes pass-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pass-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pass-rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+@keyframes photo-from {
+  from {
+    transform: var(--photo-a);
+  }
+  to {
+    transform: var(--photo-b);
+  }
+}
+@keyframes photo-to {
+  from {
+    transform: var(--photo-c);
+  }
+  to {
+    transform: translate(0, 0) scale(1);
+  }
 }
 
 /* ------------------------------------------------------------------ motion */
@@ -10865,12 +10951,10 @@ html.vue-open {
 html.vue-open :is(.site-header, .service-hero__media, .service-hero__copy) {
   view-transition-name: none;
 }
-/* the header photo of a page: what the photo of a card grows into (main.js, pageswap) */
+/* the header photo of a page: what the photo of a card grows into (src/js/passage.js) */
 .service-hero__media {
   view-transition-name: photo;
   overflow: clip;
-  /* the photo of the card one comes from, until this page's own has arrived (head script) */
-  background: var(--photo, none) var(--photo-at, 50% 50%) / cover no-repeat;
 }
 .service-hero__copy {
   view-transition-name: hero-copy;

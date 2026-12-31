@@ -1,0 +1,144 @@
+/**
+ * From one page to the next (30 December 2026). The photo of the card one touches grows until it is
+ * the header of the page it leads to; on the way back it returns to its card. The two photos move as
+ * one: the same picture at the same place and the same size at every moment, the new one appearing
+ * over the old one. Only `transform` and `opacity` move (src/styles/main.css, « from one page to the
+ * next »): a phone does that without its main processor, busy with the new page just then.
+ *
+ * Written whole in the <head> of every page by the build (scripts/build.mjs): the next page must know
+ * where its photo comes from before its first image. Browsers without transitions between pages (before
+ * iOS 18.2, Chrome 126, Firefox 162) just change page, and so does whoever asked for less motion.
+ *
+ * A new kind of card: name it in CARDS, or write `data-passage` on the photo it carries.
+ */
+(() => {
+  const KEY = 'sc37-photo';
+  const CARDS = '.work, .service-card, .vue, .lame';
+  const SHOT = '.work__img, .service-card__media img, .vue__shot.is-on img, .lame img';
+  const root = document.documentElement;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const header = () => document.querySelector('.service-hero__media');
+  let pressed = null;
+  // the photo that left this page: still known when the visitor comes back to it
+  let gone = null;
+
+  /** what a photo shows: its name, its file, the proportions of that file, how it sits in its frame, and
+   *  which part of the whole photo the file holds [left, top, width], in widths of the photo
+   *  (`data-cadre`, src/templates/pages.js: the header has its own cuts, for phones and for wide screens) */
+  const read = (img) => {
+    const cut = img.closest('[data-cadre]')?.dataset.cadre.split('|')[matchMedia('(max-width: 760px)').matches ? 0 : 1].split(' ').map(Number);
+    const css = getComputedStyle(img);
+    const src = img.currentSrc || img.src;
+    return {
+      id: (/([\w-]+?)-(?:\d+|phone|wide-\d+)\.\w+$/.exec(src) || [])[1] || src,
+      src,
+      ratio: cut ? cut[3] : img.naturalWidth ? img.naturalWidth / img.naturalHeight : img.getAttribute('width') / img.getAttribute('height') || 0.75,
+      at: css.objectPosition.split(' ').map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5)),
+      fit: css.objectFit === 'contain' ? 'min' : 'max',
+      part: cut || [0, 0, 1],
+    };
+  };
+  /** the whole photo behind its frame [left, top, width, height]: how wide it is, its left, its top */
+  const place = ([x, y, w, h], { ratio, at, fit, part }) => {
+    const W = Math[fit](w, h * ratio);
+    const s = W / part[2];
+    return [s, x + (w - W) * at[0] - part[0] * s, y + (h - W / ratio) * at[1] - part[1] * s];
+  };
+  const tidy = () => {
+    for (const el of document.querySelectorAll('[style*="view-transition-name"]')) el.style.viewTransitionName = '';
+    root.classList.remove('arrives', 'photo-moves', 'photo-returns');
+  };
+
+  addEventListener('click', (e) => (pressed = e.target.closest?.('a[href]')), true);
+
+  // this page leaves
+  addEventListener('pageswap', (e) => {
+    if (!e.viewTransition || calm.matches) return;
+    const card = e.activation?.navigationType !== 'traverse' && pressed?.closest(CARDS);
+    if (card) gone = card.querySelector('[data-passage]') || card.querySelector(SHOT);
+    const top = header();
+    let shot = card || e.activation?.navigationType === 'traverse' ? gone : null;
+    if (shot) {
+      if (top) top.style.viewTransitionName = 'none';
+      // (a photo in relief is a canvas laid over the image)
+      const over = shot.nextElementSibling;
+      (over?.matches('canvas.relief:not([hidden])') ? over : shot).style.viewTransitionName = 'photo';
+    } else if (top) {
+      // its own header, if one still sees it: otherwise it would come back from above the screen
+      if (top.getBoundingClientRect().bottom > 120) shot = top.querySelector('img');
+      else top.style.viewTransitionName = 'none';
+    }
+    try {
+      if (shot) sessionStorage.setItem(KEY, JSON.stringify(read(shot)));
+    } catch {
+      // no storage: the photo fades in
+    }
+  });
+
+  // this page arrives (or is found again as it was left)
+  addEventListener('pagereveal', (e) => {
+    let was = null;
+    try {
+      was = JSON.parse(sessionStorage.getItem(KEY));
+      sessionStorage.removeItem(KEY);
+    } catch {
+      // no storage
+    }
+    const move = e.viewTransition;
+    if (!move || calm.matches) return tidy();
+    root.classList.add('arrives');
+    move.finished.finally(tidy);
+    const top = gone ? null : header();
+    const img = gone || top?.querySelector('img');
+    if (!was || !img) return;
+    const now = read(img);
+    if (now.id !== was.id) Object.assign(now, was, { fit: 'max' });
+    if (top && !img.complete) {
+      // the photo of the card, exactly where the header's own will be: it shows until that one arrives
+      const [s, x, y] = place([0, 0, top.offsetWidth, top.offsetHeight], now);
+      top.style.background = `url("${was.src}") ${x + was.part[0] * s}px ${y + was.part[1] * s}px / ${was.part[2] * s}px auto no-repeat`;
+    }
+    move.ready
+      .then(() => {
+        // where the browser itself saw the two photos (an address bar that comes back is then counted)
+        const name = '::view-transition-group(photo)';
+        const own = document.getAnimations().find((a) => a.effect?.pseudoElement === name);
+        if (!own) return;
+        const box = (k) => {
+          const m = new DOMMatrix(k.transform);
+          return [m.e, m.f, parseFloat(k.width) * m.a, parseFloat(k.height) * m.d];
+        };
+        const a = box(own.effect.getKeyframes()[0]);
+        own.cancel();
+        const b = box(getComputedStyle(root, name));
+        const A = place(a, was);
+        const B = place(b, now);
+        const k = A[0] / B[0];
+        const at = (i) => `${(a[i - 1] - b[i - 1]).toFixed(1)}px`;
+        const end = (i) => `${(B[i] + ((a[i - 1] - A[i]) / A[0]) * B[0] - b[i - 1]).toFixed(1)}px`;
+        const start = (i) => `${(A[i] - b[i - 1] - k * (B[i] - b[i - 1])).toFixed(1)}px`;
+        const vars = { w: `${a[2]}px`, h: `${a[3]}px`, a: `translate(${at(1)}, ${at(2)}) scale(1)`, b: `translate(${end(1)}, ${end(2)}) scale(${(1 / k).toFixed(4)})`, c: `translate(${start(1)}, ${start(2)}) scale(${k.toFixed(4)})` };
+        if (!Number.isFinite(k)) return;
+        for (const n in vars) root.style.setProperty(`--photo-${n}`, vars[n]);
+        root.classList.add('photo-moves', ...(gone ? ['photo-returns'] : []));
+      })
+      .catch(() => {});
+  });
+
+  // the next page is asked for as soon as the finger touches a link: Chrome does it from the
+  // « speculationrules » of the <head>, the others from here (the host lets a page be kept a minute:
+  // scripts/security.mjs). Never when the visitor saves data
+  if (!HTMLScriptElement.supports?.('speculationrules') && !navigator.connection?.saveData) {
+    const asked = new Set([location.pathname]);
+    addEventListener(
+      'pointerdown',
+      (e) => {
+        const a = e.target.closest?.('a[href]');
+        if (!a || a.origin !== location.origin || a.target || /\.\w+$/.test(a.pathname) || asked.has(a.pathname)) return;
+        asked.add(a.pathname);
+        fetch(a.href.split('#')[0]).catch(() => asked.delete(a.pathname));
+      },
+      { capture: true, passive: true }
+    );
+  }
+})();
