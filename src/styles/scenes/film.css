@@ -22,7 +22,8 @@
   display: grid;
   grid-template: minmax(var(--film), 1fr) auto auto auto / 100%;
   height: auto;
-  min-height: min(var(--seen), 860px);
+  /* never higher than what the still picture covers (99 % of the width, above the words) */
+  min-height: min(var(--seen), 860px, 99vw + 398px);
   isolation: isolate;
   touch-action: pan-y;
   -webkit-user-select: none;
@@ -132,6 +133,9 @@
 }
 /* a tablet held upright: the wide picture, cropped */
 @media (min-width: 600px) {
+  .vinyle__stage {
+    min-height: min(var(--seen), 860px, 76vw + 352px);
+  }
   .vinyle .scene__still {
     left: auto;
     right: -14%;
@@ -290,21 +294,21 @@ input:focus-visible + .lame::after {
   .vinyle {
     --strip: 128px;
     --film: 0px;
-    --seen: calc(100vh - 142px);
+    --seen: calc(100vh - var(--header-h));
     --row: min(600px, 47vw);
     --open: calc(var(--row) * 0.55);
     --left: max(var(--gutter), calc((100% - var(--wide)) / 2));
-    /* from the bottom of the stage to the corner of the film */
+    /* from the bottom of the stage to the corner of the film; the still picture goes up to 47.2vw above it */
     --lift: 110px;
   }
   @supports (height: 100svh) {
     .vinyle {
-      --seen: calc(100svh - 142px);
+      --seen: calc(100svh - var(--header-h));
     }
   }
   .vinyle__stage {
     grid-template: 1fr auto / var(--left) var(--row) 1fr;
-    min-height: clamp(560px, var(--seen), 56vw);
+    min-height: clamp(530px, var(--seen), 47vw + var(--lift));
     padding-bottom: 34px;
   }
   .vinyle__stage::before {
@@ -389,7 +393,7 @@ input:focus-visible + .lame::after {
     --lift: 104px;
   }
   .vinyle__stage {
-    min-height: 420px;
+    min-height: min(420px, 47vw + var(--lift));
     padding-bottom: 20px;
   }
   .vinyle__head {

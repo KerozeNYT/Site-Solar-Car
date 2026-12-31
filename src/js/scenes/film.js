@@ -262,7 +262,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
   // the film: what is lifted, which way, how much it leans aside, how its free end falls (or is held
   // up by the hand); and the speed of each
   const flat = { l: calm ? REST : 0.012, way: Math.PI / 4, slant: 0, lip: 0.5 };
-  // it starts as in the still picture, with a small breath
+  // it starts as in the still picture, then takes a small breath
   const now = { ...flat, l: REST };
   const speed = { l: 0.6, way: 0, slant: 0, lip: 0 };
   let on = SKINS[pick[chosen()].value];
@@ -275,7 +275,10 @@ export async function start(sec, { software = false, calm = false } = {}) {
   let hand = null;
   let pulled = false;
   let mouse = null;
-  let roll = 0;
+  // how far the ceiling is shifted: nothing in the still picture
+  const light = [0, 0];
+  // 1: the still picture fades into the drawing; 2: it moves
+  let ready = 0;
   let look, at;
 
   /** the film lifted up to that point of the stage: its bent edge passes there */
@@ -323,7 +326,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
   /** one picture's worth of movement; true while it moves by itself */
   const move = (dt) => {
     if (step === 'rest') {
-      const goal = hand?.at ? upTo(...hand.at) : { ...flat, lip: up ? 0.1 : 0.5, l: up ? HIGH : REST + (calm ? 0 : roll * 0.1 + (mouse && grip.matches(':hover') ? 0.05 : 0)) };
+      const goal = hand?.at ? upTo(...hand.at) : { ...flat, lip: up ? 0.1 : 0.5, l: up ? HIGH : REST + (calm ? 0 : light[1] / 3 + (mouse && grip.matches(':hover') ? 0.05 : 0)) };
       // the hand landed before the bent edge: the film goes with it from there; beyond: it catches it up
       if (hand?.at) goal.l = clamp(goal.l + hand.gap * (hand.gap < 0 ? Math.exp(-Math.abs(hand.at[0] - hand.x) / 90) : 1), 0.012, 1.6);
       if (calm) return Object.assign(now, goal), false;
@@ -365,13 +368,26 @@ export async function start(sec, { software = false, calm = false } = {}) {
     canvas,
     ({ w, h, moving, now: clock }) => {
       measure();
-      // the light slides on the film as the page goes by, and with the mouse; the corner lifts a little more
-      if (!calm) roll = clamp(1 - (stage.getBoundingClientRect().top + view.h) / (2 * view.h)) - 0.5;
       const dt = moving && last ? Math.min(0.034, (clock - last) / 1000) : 0.016;
       last = moving ? clock : 0;
-      const busy = moving && move(dt);
-      film.draw(w, h, look, pose(), on, [mouse && !calm ? (mouse[0] / view.w - 0.5) * 0.12 : 0, roll * 0.3]);
-      sec.classList.add('is-live');
+      let busy = false;
+      if (hand) ready = 2;
+      if (moving && ready > 1) {
+        busy = move(dt);
+        // the light slides on the film with the mouse, and as the page goes by: the corner lifts a little more
+        if (!calm)
+          [mouse ? (mouse[0] / view.w - 0.5) * 0.12 : 0, clamp(0.5 - stage.getBoundingClientRect().top / view.h / 2) * 0.3 - 0.15].forEach((to, i) => {
+            to -= light[i];
+            light[i] += to * dt * 6;
+            if (Math.abs(to) > 0.001) busy = true;
+          });
+      }
+      film.draw(w, h, look, pose(), on, light);
+      if (!ready) {
+        ready = 1;
+        sec.classList.add('is-live');
+        setTimeout(() => ((ready = 2), view.wake()), 500);
+      }
       if (!busy) last = 0;
       return busy;
     },
@@ -427,11 +443,12 @@ export async function start(sec, { software = false, calm = false } = {}) {
     view.wake();
   });
 
+  // a slow device: the still picture comes back, the hand does nothing any more (no step it knows)
   const still = () => {
-    for (const n in listen) stage.removeEventListener(n, listen[n]);
-    removeEventListener('scroll', view.wake);
-    grip.hidden = true;
+    step = '';
+    hand = null;
     cover = () => {};
+    grip.hidden = true;
     sec.classList.remove('is-live');
   };
   kit.on('restored', () => film.make().then(view.wake));
