@@ -78,11 +78,23 @@ export async function renderSite(out, assets) {
   const photoDir = path.join(root, 'public', 'img', 'realisations');
   const photoIds = new Set(fs.existsSync(photoDir) ? fs.readdirSync(photoDir).filter((f) => f.endsWith('-1280.webp')).map((f) => f.slice(0, -'-1280.webp'.length)) : []);
   const ogIds = new Set(fs.existsSync(photoDir) ? fs.readdirSync(photoDir).filter((f) => f.endsWith('-og.jpg')).map((f) => f.slice(0, -'-og.jpg'.length)) : []);
+  // how the cuts of the header photos sit in the whole photo: same sums as scripts/photos.mjs, from the
+  // same settings; [left, top, width, ratio of the cut], in widths of the photo (all are 3 by 4)
+  const photoCuts = {};
+  for (const j of JSON.parse(fs.readFileSync(path.join(root, 'assets-src', 'photos', 'photos.json'), 'utf8'))) {
+    if (!j.wide) continue;
+    const H = 4 / 3;
+    const ph = Math.min(H, 1.6);
+    const pw = ph * 0.625;
+    const held = (v, max) => Math.min(max, Math.max(0, v));
+    const band = 1600 / ((900 * 0.75) / j.wide.h);
+    photoCuts[j.id] = [[held((j.phoneX ?? 0.5) - pw / 2, 1 - pw), held((j.phoneY ?? 0.5) * H - ph / 2, H - ph), pw, 0.625], Array.isArray(j.wide) ? [j.wide[0], j.wide[1] * H, j.wide[2], 16 / 9] : [1 - band, j.wide.y * H, band, 16 / 9]].map((c) => c.map((n) => +n.toFixed(4)));
+  }
   // BOOKING_API: the statistics go to the local booking server too
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)
   film.parts = partsMap(path.join(root, 'public'));
-  const ctx = { ...site, business, nav, photoIds, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage, scenes };
+  const ctx = { ...site, business, nav, photoIds, photoCuts, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage, scenes };
 
   // the photos of the full-screen view (src/js/galerie.js), job after job; `large: false` keeps one out
   const shots = JSON.stringify(

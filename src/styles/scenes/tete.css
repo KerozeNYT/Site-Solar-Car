@@ -1,0 +1,106 @@
+/* Pages whose scene stands right under their title (serviceTop, src/templates/pages.js). On a phone the
+   header is short: where one is, the title, the price, the time and the Google rating, on lines that
+   never wrap; the scene is its picture. The sentence and what reassures come after the scene. */
+@media (max-width: 760px) {
+  .service--scene .service-hero {
+    display: block;
+    min-height: 0;
+    background: var(--bg);
+  }
+  .service--scene .service-hero :is(.service-hero__media, .breadcrumb, .ctas) {
+    display: none;
+  }
+  .service--scene .service-hero__copy {
+    padding-top: calc(var(--header-h) + 8px);
+    padding-bottom: 16px;
+  }
+  .service--scene .service-hero h1 {
+    max-width: none;
+    margin: 0;
+    font-size: clamp(1.75rem, 8.9vw, 2.3rem);
+    line-height: 1.06;
+  }
+  /* « polissage, lustrage et céramique » on one line */
+  .service--scene .h1--long em {
+    font-size: 0.84em;
+    white-space: nowrap;
+  }
+  /* « près de Tours », above the title: a title that stays in one block */
+  .service--scene h1:has(.h1-place) {
+    position: relative;
+    padding-top: 23px;
+  }
+  .service--scene h1:has(.h1-place) .h1-place {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .service--scene .hero-key {
+    gap: 5px 0;
+    margin-top: 12px;
+  }
+  .service--scene .hero-key > li {
+    white-space: nowrap;
+  }
+  .service--scene .hero-key__price {
+    flex: 0 0 100%;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .service--scene .hero-key strong {
+    font-size: 1.9rem;
+  }
+  .service--scene .hero-key__time {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.92rem;
+  }
+  .service--scene .hero-key .rating-line::before {
+    content: '·';
+    margin: 0 8px;
+    color: var(--text-3);
+  }
+  .service--scene .hero-key .rating-line {
+    display: flex;
+    align-items: center;
+  }
+}
+/* a computer: the top of the scene is on the first screen */
+@media (min-width: 761px) {
+  .service--scene .service-hero {
+    min-height: min(66svh, 640px);
+  }
+  .service--scene .service-hero__copy {
+    padding-top: calc(var(--header-h) + 36px);
+    padding-bottom: 44px;
+  }
+}
+.service-suite {
+  display: grid;
+  gap: 18px clamp(28px, 5vw, 72px);
+  align-items: center;
+  padding-block: clamp(32px, 5vw, 64px);
+}
+.service-suite .lead {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(1.19rem, 1.05rem + 0.6vw, 1.5rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.service-suite .hero-proof {
+  margin: 0;
+}
+@media (min-width: 900px) {
+  .service-suite {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .service-suite .hero-proof {
+    flex-direction: column;
+    gap: 10px;
+  }
+}

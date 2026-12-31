@@ -10,6 +10,7 @@ import { addBeacon, applyCsp, htaccessBlock, writeHeadersFile, writeSecurityTxt 
 import { writeFicheGoogle } from './fiche-google.mjs';
 import { splitLarge } from './media-parts.mjs';
 import { spaceAll } from './lib/espaces.mjs';
+import { ownStyles } from './styles.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const out = path.join(root, 'dist');
@@ -61,8 +62,11 @@ export function assetsFrom(meta, outdir = out) {
     const i = FIRST.findIndex((f) => file.includes(`/${f}-`) && file.endsWith('.woff2'));
     if (i >= 0) fonts[i] = rel(file);
   }
-  return { js, css, fonts: fonts.filter(Boolean), font: fonts[0], titleFont, appliJs, appliCss };
+  return { js, css, fonts: fonts.filter(Boolean), font: fonts[0], titleFont, appliJs, appliCss, passage: passage() };
 }
+
+/** the small script that carries a photo from one page to the next, written in the <head> of the pages */
+const passage = () => esbuild.transformSync(fs.readFileSync(path.join(root, 'src/js/passage.js'), 'utf8'), { minify: true, target: ['es2020', 'safari15'] }).code.trim();
 
 export function copyDir(src, dst) {
   if (!fs.existsSync(src)) return;
@@ -128,6 +132,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const assets = assetsFrom(res.metafile);
   const pages = await renderSite(out, assets);
   console.log('espaces', spaceAll(out), 'pages');
+  // each page carries the part of the style sheet it can use (STYLES=fichier: it keeps the link)
+  if (!dev && process.env.STYLES !== 'fichier') {
+    const s = ownStyles(out, assets.css);
+    console.log('styles', s.pages, 'pages,', Math.round(s.least / 1024), 'to', Math.round(s.most / 1024), 'KB each instead of', Math.round(s.whole / 1024));
+  }
   // sub-folder hosting (GitHub Pages preview): SITE_BASE=/Site-Solar-Car/ ; PREVIEW=1 = noindex
   const base = process.env.SITE_BASE || '/';
   if (base !== '/') console.log('base', base, rebase(out, base).files, 'files');
@@ -143,6 +152,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const size = (f) => (fs.statSync(path.join(out, f)).size / 1024).toFixed(1) + ' KB';
   const list = (v) => [].concat(v).map((f) => `${f} (${size(f)})`).join(', ');
-  console.log('assets', Object.fromEntries(Object.entries(assets).map(([k, v]) => [k, list(v)])));
+  console.log('assets', Object.fromEntries(Object.entries(assets).map(([k, v]) => [k, k === 'passage' ? `${(v.length / 1024).toFixed(1)} KB in each page` : list(v)])));
   console.log('pages', pages.length, pages.join(', '));
 }

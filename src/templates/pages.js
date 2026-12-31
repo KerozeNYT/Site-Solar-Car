@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { simFor, tintPicturesQuery } from './sims.js';
-import { capotScene, heldByScene, sceneFor } from './scenes/index.js';
+import { capotScene, firstOfScene, heldByScene, sceneFor } from './scenes/index.js';
 import { carMarks, carPrice } from './scenes/commun.js';
 import { carField, modelsTable } from './scenes/voiture.js';
 import { priceText, vatNote } from '../../content/pricing.js';
@@ -79,6 +79,15 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M8 2a1 1 0 0 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1.5A2.5 2.5 0 0 1 21 6.5v12a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-12A2.5 2.5 0 0 1 5.5 4H7V3a1 1 0 0 1 1-1Zm11 8H5v8.5c0 .3.2.5.5.5h13c.3 0 .5-.2.5-.5V10Zm-4 2.7a1 1 0 0 1 0 1.4l-3 3a1 1 0 0 1-1.4 0l-1.5-1.5a1 1 0 1 1 1.4-1.4l.8.8 2.3-2.3a1 1 0 0 1 1.4 0Z"/></svg>',
   photo:
     '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M9.2 4a2 2 0 0 0-1.7.9L6.6 6H4.5A2.5 2.5 0 0 0 2 8.5v9A2.5 2.5 0 0 0 4.5 20h15a2.5 2.5 0 0 0 2.5-2.5v-9A2.5 2.5 0 0 0 19.5 6h-2.1l-.9-1.1A2 2 0 0 0 14.8 4H9.2ZM12 8.5a4.25 4.25 0 1 1 0 8.5 4.25 4.25 0 0 1 0-8.5Zm0 2a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5Z"/></svg>',
+};
+// the actions of the header and of the bar of the phones: one stroke, all of the same weight
+const drawn = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const LINE = {
+  phone: drawn('<path d="M5.6 3.6h2.9l1.9 4.6-2.3 1.7a12.8 12.8 0 0 0 6 6l1.7-2.3 4.6 1.9v2.9a2.1 2.1 0 0 1-2.3 2.1A16.7 16.7 0 0 1 3.5 5.9a2.1 2.1 0 0 1 2.1-2.3Z"/>'),
+  chat: drawn('<path d="m3.7 20.3 1.2-4.2a8.5 8.5 0 1 1 3.1 3.1l-4.3 1.1Z"/><path fill="currentColor" stroke="none" d="M9.6 7.9c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.8 4.4 3.8 2.1.9 2.6.7 3 .6.5 0 1.5-.6 1.7-1.2.2-.6.2-1 .2-1.1-.1-.2-.3-.2-.5-.4l-1.7-.8c-.2-.1-.4-.1-.6.1l-.7.9c-.1.2-.3.2-.5.1-.3-.2-1.1-.4-2-1.3-.7-.6-1.2-1.4-1.4-1.7-.1-.2 0-.4.1-.5l.4-.4.2-.4v-.5L9.6 7.9Z"/>'),
+  quote: drawn('<path d="M6.6 3.5h7.3l4.6 4.6v10.3a2.1 2.1 0 0 1-2.1 2.1H6.6a2.1 2.1 0 0 1-2.1-2.1V5.6a2.1 2.1 0 0 1 2.1-2.1Z"/><path d="M13.7 3.7v4.6h4.6M8.2 12.5h7M8.2 16.2h4.6"/>'),
+  calendar: drawn('<rect x="3.8" y="5" width="16.4" height="15.3" rx="2.6"/><path d="M3.8 9.8h16.4M8.2 2.9v4M15.8 2.9v4m-6.7 7.9 2.1 2.1 3.9-4.1"/>'),
+  route: drawn('<path d="M12 21.2s6.7-6.3 6.7-11.3a6.7 6.7 0 1 0-13.4 0c0 5 6.7 11.3 6.7 11.3Z"/><circle cx="12" cy="9.7" r="2.4"/>'),
 };
 /** the WhatsApp conversation with the workshop (content/site.js `whatsapp`), its first words written */
 export const whatsappHref = (b, text = b.whatsappText) => (b.whatsapp ? `https://wa.me/${b.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}` : '');
@@ -305,7 +314,7 @@ const themeScript = `<script>(function(d,T){var id,q=/[?&]apercu-theme=([a-z-]+)
 // twelve hours with its height: its room is made here, before the first paint, so that nothing
 // jumps when it is shown again (not once closed, nor past its end, nor on another screen width).
 const bandScript = `<script>(function(d){try{if(/\\/(reservation\\/confirmee|devis)\\//.test(location.pathname)||/[?&]apercu-bandeau=/.test(location.search))return;var k=JSON.parse(localStorage.getItem('sc37-band-kept')),n=Date.now();if(!k||!k.b||!k.h||n-k.t>432e5||k.b.ends<n||k.w!==innerWidth||sessionStorage.getItem('sc37-band')===k.b.id)return;var e=d.documentElement;e.style.setProperty('--band-h',k.h+'px');e.classList.add('has-band')}catch(e){}})(document)</script>`;
-function head(ctx, { title, description, path, image = '/stills/og.jpg', preload = '', noindex = false, extra = '', manifest = '/site.webmanifest', touchIcon = '/apple-touch-icon.png?v=2' }) {
+function head(ctx, { title, description, path, image = '/stills/og.jpg', preload = '', noindex = false, extra = '', manifest = '/site.webmanifest', touchIcon = '/apple-touch-icon.png?v=2', tete = false }) {
   const b = ctx.business;
   return `<!doctype html>
 <html lang="fr">
@@ -333,10 +342,11 @@ ${noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robo
 <link rel="icon" href="/favicon-192.png?v=2" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="${touchIcon}">
 <link rel="manifest" href="${manifest}">
-${(ctx.assets.fonts || [ctx.assets.font]).map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 ${preload}
+${(ctx.assets.fonts || [ctx.assets.font]).map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="${ctx.assets.css}">
-<script>(function(d){var c=d.documentElement.classList,n=navigator.connection;c.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(n&&(n.saveData||/2g|3g/.test(n.effectiveType||'')))&&!/[?&]static\\b/.test(location.search))c.add('tour-live');addEventListener('pagereveal',function(e){try{var k='sc37-photo',p=JSON.parse(sessionStorage.getItem(k)),s=d.documentElement.style;sessionStorage.removeItem(k);if(e.viewTransition&&p){s.setProperty('--photo','url("'+p[0]+'")');s.setProperty('--photo-at',p[1])}}catch(x){}})})(document)</script>
+${tete ? '<link rel="expect" href="#tete" blocking="render">\n' : ''}<script>(function(d){var c=d.documentElement.classList,n=navigator.connection;c.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(n&&(n.saveData||/2g|3g/.test(n.effectiveType||'')))&&!/[?&]static\\b/.test(location.search))c.add('tour-live')})(document)</script>
+${ctx.assets.passage ? `<script>${ctx.assets.passage}</script>` : ''}
 ${themeScript}
 ${bandScript}
 <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/design/*"}}]},"eagerness":"moderate"}]}</script>
@@ -367,21 +377,14 @@ export function premiumMath(ctx) {
   const tintFrom = Math.min(...Object.values(ctx.pricing?.tint?.rearPackage || { x: Infinity }));
   return { breakEven, tintFrom, tintSaves: Math.round(tintFrom * premium.percent) / 100, firstCar: (tintFrom * premium.percent) / 100 >= premium.price };
 }
-/** the services where the card pays for itself on one visit (24 November 2026: not the lights
- *  nor the headlights, too small for that) */
-const PREMIUM_PAGES = { 'vitres-teintees': 'votre pose de vitres teintées', 'detailing-carrosserie': 'votre detailing', 'covering-dechromage': 'votre covering', dechromage: 'votre déchromage', 'ciel-etoile': 'votre ciel étoilé' };
-/** « Premium+ » on those pages: the card, the sums done honestly (what it costs, from what it
- *  pays for itself, examples), the gifts; and a small card sliding in once a visit
- *  (src/js/main.js, data-premium-toast) */
-function premiumPitch(ctx, s) {
-  const what = PREMIUM_PAGES[s.slug];
-  if (!what) return '';
+/** the sums of the Premium card, done honestly: what it takes off, when it has paid for itself;
+ *  the workshop's own prices on the page of the tinted windows */
+function premiumSums(ctx, slug) {
   const m = premiumMath(ctx);
-  const e = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} €`;
-  const price = offerEuros(premium.price);
   const T = ctx.pricing.tint;
+  const e = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} €`;
   const rows =
-    s.slug === 'vitres-teintees'
+    slug === 'vitres-teintees'
       ? [
           ['3/4 arrière, la plus petite pose', m.tintFrom],
           ['3/4 arrière d’une berline', T.rearPackage.berline],
@@ -399,57 +402,78 @@ function premiumPitch(ctx, s) {
       return `<li><span>${esc(label)}</span><b>${e(v)}</b><i>−${e(save)}</i><em${paid ? ' class="is-paid"' : ''}>${paid ? `carte remboursée, +${e(save - premium.price)}` : `il reste ${e(premium.price - save)} à rattraper`}</em></li>`;
     })
     .join('');
-  const firstCar = s.slug === 'vitres-teintees' && m.firstCar;
-  return `<section class="section premium-pitch" aria-labelledby="premium-${s.slug}">
-      <div class="container pp">
-        <div class="pp__card">${premiumCardHtml(ctx, { flip: false, cls: 'card3d-stage--mini' })}</div>
-        <div class="pp__text">
-          <p class="kicker pp__kicker"><span aria-hidden="true">✦</span> ${esc(premium.name)}<span class="btn-premium__plus">+</span></p>
-          <h2 id="premium-${s.slug}">${firstCar ? 'Rentable dès la première voiture' : `Rentabilisée dès ${e(m.breakEven)} de prestation`}</h2>
-          <p class="lead">${price} par an, −${premium.percent} % sur toutes les prestations toute l’année : la carte est remboursée dès <b>${e(m.breakEven)}</b> de prestation${firstCar ? `, et la plus petite pose de vitres teintées (${e(m.tintFrom)}) les dépasse déjà` : ''}. Au-delà, tout ce que vous économisez est pour vous.</p>
-          ${foldText(`<ul class="pp__calc" aria-label="Exemples avec la carte">${table}</ul>
-          <p class="pp__gifts">En plus, un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : microfibre et parfum, carte cadeau de 50 €, vitres avant offertes, feux teintés offerts…</p>`, premium.name, 'Voir des exemples et les cadeaux')}
-          <p class="ctas"><a class="btn-premium btn-premium--big" href="/premium/"><span class="btn-premium__spark" aria-hidden="true">✦</span><span>Je prends la carte<b class="btn-premium__plus">+</b></span><span class="btn-premium__tag">${price}</span></a></p>
-        </div>
-      </div>
-    </section>
-    <aside class="premium-toast" data-premium-toast hidden aria-label="${esc(premium.name)}"><button type="button" class="premium-toast__x" data-premium-close aria-label="Fermer">×</button><p><b><span aria-hidden="true">✦</span> Premium<span class="btn-premium__plus">+</span> : −${premium.percent} % sur ${esc(what)}</b><span>${price} / an, rentabilisée dès ${e(m.breakEven)}${firstCar ? ', donc dès la première voiture' : ''}.</span></p><a class="btn-premium" href="/premium/">Voir la carte</a></aside>`;
+  return `<ul class="pp__calc" aria-label="Exemples avec la carte">${table}</ul><p>En plus, un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : microfibre et parfum, carte cadeau de 50 €, vitres avant offertes, feux teintés offerts…</p>`;
 }
 
-/** the header's SOLAR CAR Premium button: shining, and a small card on hover that says why */
-function premiumButton(ctx, current) {
+/**
+ * The end of a page (30 December 2026): the brands the workshop works with, the gift card and the
+ * Premium card, on one line (three rows on a phone), each leading to its page. They were three tall
+ * blocks, and a window that slid over the page. `gift`: the question that leads to the gift card;
+ * `slug`: the service, for the examples of the Premium card.
+ */
+export function extrasBlock(ctx, { gift = 'Un cadeau pour un passionné d’automobile ?', slug = '' } = {}) {
+  const m = premiumMath(ctx);
+  const euros = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} €`;
+  const names = (ctx.partners?.brands || []).map((x) => x.name);
+  const paid = slug === 'vitres-teintees' && m.firstCar ? `Remboursée dès la première voiture : la plus petite pose (${euros(m.tintFrom)}) suffit.` : `Remboursée dès ${euros(m.breakEven)} de prestation.`;
+  const cell = (href, title, text, more = '', id = '') => `<li${id ? ` id="${id}"` : ''}><a href="${href}"><span>${title}</span><i aria-hidden="true">→</i></a><p>${text}</p>${more}</li>`;
+  return `<section class="extras" aria-label="Nos marques, la carte cadeau et la carte Premium">
+  <div class="container"><ul class="extras__row">
+    ${names.length ? cell('/atelier-vouvray/#marques', esc(ctx.partners.title), `Films, outillage et produits professionnels : ${esc(names.slice(0, -1).join(', '))} et ${esc(names[names.length - 1])}.`) : ''}
+    ${cell('/carte-cadeau/', 'Carte cadeau SOLAR CAR 37', `${gift} De ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, sur toutes les prestations de l’atelier, en une ou plusieurs fois, pendant ${giftCard.months} mois.`)}
+    ${cell('/premium/', `${esc(premium.name)}<b class="premium-plus">+</b>`, `${offerEuros(premium.price)} par an, −${premium.percent} % sur toutes les prestations, toute l’année. ${paid}`, `<details class="extras__more"><summary>Des exemples et les cadeaux</summary>${premiumSums(ctx, slug)}</details>`, slug ? `premium-${slug}` : '')}
+  </ul></div>
+</section>`;
+}
+
+/** « Premium+ » in the menu: a link like the others, and a small card on hover that says why */
+function premiumLink(ctx, current) {
   const m = premiumMath(ctx);
   const euros = (n) => `${String(n).replace('.', ',')} €`;
-  return `<li class="site-nav__cta site-nav__cta--premium" style="--i:${ctx.nav.length}"><a class="btn-premium" href="/premium/"${current === '/premium/' ? ' aria-current="page"' : ''} aria-describedby="premium-pop"><span class="btn-premium__spark" aria-hidden="true">✦</span><span>Premium<b class="btn-premium__plus" aria-label="plus">+</b></span><span class="btn-premium__tag">−${premium.percent} %</span></a>
+  return `<li class="site-nav__premium" style="--i:${ctx.nav.length}"><a href="/premium/"${current === '/premium/' ? ' aria-current="page"' : ''} aria-describedby="premium-pop"><span>Premium<b class="premium-plus">+</b></span><small>−${premium.percent} % toute l’année</small></a>
 <div class="premium-pop" id="premium-pop" role="tooltip"><p class="premium-pop__k">${esc(premium.name)}</p><p class="premium-pop__big">${esc(offerEuros(premium.price))}<small> / an</small></p><ul><li><b>−${premium.percent} %</b> sur toutes les prestations, toute l’année</li><li>Rentabilisée dès <b>${euros(m.breakEven)}</b> de prestation${m.firstCar ? ` : une pose de vitres teintées (dès ${euros(m.tintFrom)}) la rembourse <b>dès la première voiture</b>` : ''}</li><li>Un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : carte cadeau de 50 €, vitres avant offertes…</li></ul><span class="premium-pop__go">Découvrir la carte →</span></div></li>`;
 }
 
-function header(ctx, current = '') {
+/** where « Devis » and « Prendre RDV » lead, for the service of the page (`bar`, see actionBar) */
+const quoteHref = (bar) => `/contact/${bar?.quote ? `?prestation=${bar.quote}` : ''}`;
+const bookHref = (bar) => `/reservation/${bar?.book && bar.book !== true ? `?prestation=${bar.book}` : ''}`;
+
+/**
+ * The header. On a phone, the logo and the menu: the actions are under the thumb (actionBar). From
+ * 761 px wide, the phone, WhatsApp, « Devis » by its outline and « Prendre RDV » in gold beside them.
+ * Without JavaScript the menu opens by its address (#menu-principal, :target).
+ */
+function header(ctx, current = '', bar = {}) {
+  const b = ctx.business;
+  const here = (href) => (current === href ? ' aria-current="page"' : '');
   const items = ctx.nav
     .map((n, idx) => {
-      if (!n.services && !n.menu) return `<li style="--i:${idx}"${n.wide ? ' class="site-nav__wide"' : ''}><a href="${n.href}"${current === n.href ? ' aria-current="page"' : ''}>${esc(n.label)}</a></li>`;
-      // a drop-down: the service pages, or the other pages of the site; each with its line
-      const pages = n.services ? ctx.services.map((s) => ({ href: `/${s.slug}/`, label: s.name, short: s.short })) : n.menu;
+      if (!n.services && !n.menu) return `<li style="--i:${idx}"${n.wide ? ' class="site-nav__wide"' : ''}><a href="${n.href}"${here(n.href)}>${esc(n.label)}</a></li>`;
+      // a drop-down: the service pages with their price, or the other pages of the site; each with its line
+      const pages = n.services ? ctx.services.map((s) => ({ href: `/${s.slug}/`, label: s.name, short: s.short, price: quickPrice(ctx, s.slug) })) : n.menu;
       const id = `menu-${n.id || 'prestations'}`;
       const inside = pages.some((p) => current === p.href || (p.href === '/guides/' && current.startsWith('/guides/')));
-      const links = pages.map((p, i) => `<li style="--i:${i}"><a href="${p.href}"${current === p.href ? ' aria-current="page"' : ''}><strong>${esc(p.label)}</strong><span>${esc(p.short)}</span></a></li>`).join('');
+      const links = pages.map((p, i) => `<li style="--i:${i}"><a href="${p.href}"${here(p.href)}><strong>${esc(p.label)}</strong>${p.price || ''}<span>${esc(p.short)}</span></a></li>`).join('');
       return `<li class="site-nav__group${inside ? ' is-current' : ''}" style="--i:${idx}" data-submenu><button class="site-nav__trigger" type="button" aria-expanded="false" aria-controls="${id}">${esc(n.label)} ${CHEVRON}</button><ul class="site-nav__sub" id="${id}">${links}</ul></li>`;
     })
     .join('');
-  // online booking (content/booking.js): a « Prendre RDV » button beside « Devis »
+  // online booking (content/booking.js): « Prendre RDV » beside « Devis »
   const book = !!ctx.booking?.bookingRules.api;
+  const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${esc(addressLine(b))}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
   return `<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="site-header" data-header>
-  <a class="site-header__logo" href="/" aria-label="${esc(ctx.business.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(ctx.business.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
+  <a class="site-header__logo" href="/" aria-label="${esc(b.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(b.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
   <nav class="site-nav" aria-label="Navigation principale">
-    <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="menu-principal" data-nav-toggle>
-      <span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span>
-    </button>
-    <ul class="site-nav__list" id="menu-principal">${items}${premiumButton(ctx, current)}<li class="site-nav__cta" style="--i:${ctx.nav.length}"><a class="btn btn--primary btn--sm" href="/contact/">Devis</a></li>${book ? `<li class="site-nav__cta site-nav__cta--book" style="--i:${ctx.nav.length + 1}"><a class="btn btn--primary btn--sm" href="/reservation/"${current === '/reservation/' ? ' aria-current="page"' : ''}>Prendre RDV</a></li>` : ''}</ul>
+    <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="menu-principal" data-nav-toggle><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></button>
+    <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a></noscript>
+    <ul class="site-nav__list" id="menu-principal">${items}${premiumLink(ctx, current)}${where}<noscript><li class="site-nav__close"><a href="#contenu">Fermer le menu</a></li></noscript></ul>
   </nav>
-  <a class="btn btn--primary btn--sm site-header__quote" href="/contact/"${current === '/contact/' ? ' aria-current="page"' : ''}>Devis</a>
-  ${book ? `<a class="btn btn--primary btn--sm site-header__book" href="/reservation/"${current === '/reservation/' ? ' aria-current="page"' : ''}><span class="site-header__book-long">Prendre</span>RDV</a>` : ''}
-  ${ctx.business.phone ? `<a class="site-header__phone" href="${telHref(ctx.business.phone)}" aria-label="Appeler l’atelier : ${esc(ctx.business.phone)}">${ICONS.phone}<span>${esc(ctx.business.phone)}</span></a>` : ''}
+  <div class="site-header__acts">
+    ${b.phone ? `<a class="site-header__act site-header__phone" href="${telHref(b.phone)}" aria-label="Appeler l’atelier : ${esc(b.phone)}">${LINE.phone}<span>${esc(b.phone)}</span></a>` : ''}
+    ${b.whatsapp ? `<a class="site-header__act site-header__chat" href="${esc(whatsappHref(b, chatWords(bar)))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}<span>WhatsApp</span></a>` : ''}
+    <a class="btn btn--ghost btn--sm site-header__quote" href="${esc(quoteHref(bar))}"${here('/contact/')}>Devis</a>
+    ${book ? `<a class="btn btn--gold btn--sm site-header__book" href="${esc(bookHref(bar))}"${here('/reservation/')}>Prendre RDV</a>` : ''}
+  </div>
 </header>`;
 }
 
@@ -513,8 +537,10 @@ function footer(ctx) {
 }
 
 /**
- * Phone-size quick actions, always within thumb reach. `bar`, from the page (29 December 2026):
- *   book   « Prendre RDV » as the main button, for this service of the online booking ('vitres',
+ * The bar of the phones: the four ways to the workshop, under the thumb on every page, from the
+ * first screen, during the home film too. The main action of the page is the last one, alone in
+ * gold. `bar`, from the page:
+ *   book   « Prendre RDV » as the main action, for this service of the online booking ('vitres',
  *          'feux', or true for the booking page as it opens); otherwise the quote
  *   quote  the service the quote form opens on
  *   what   the service named in the first words of the WhatsApp message
@@ -522,21 +548,21 @@ function footer(ctx) {
  *   false  no bar (the page has its own: quote form, online booking)
  * content/site.js `whatsappBar: false` puts the way to the workshop back everywhere.
  */
+const chatWords = (bar) => (bar?.what ? `Bonjour, je souhaite un renseignement (${bar.what}). Ma voiture : ` : undefined);
 function actionBar(ctx, bar = {}) {
   if (bar === false) return '';
   const b = ctx.business;
-  const links = placeLinks(b);
   const online = !!ctx.booking?.bookingRules?.api;
   const chat = b.whatsapp && b.whatsappBar !== false && !bar.route;
-  const text = bar.what ? `Bonjour, je souhaite un renseignement (${bar.what}). Ma voiture : ` : undefined;
-  const main =
-    bar.book && online
-      ? `<a class="action-bar__main" href="/reservation/${bar.book === true ? '' : `?prestation=${bar.book}`}">${ICONS.calendar}<span>Prendre RDV</span></a>`
-      : `<a class="action-bar__main" href="/contact/${bar.quote ? `?prestation=${esc(bar.quote)}` : ''}">${ICONS.mail}<span>Devis</span></a>`;
+  const act = (href, icon, label, attrs = '') => `<a href="${esc(href)}"${attrs}>${icon}<span>${label}</span></a>`;
+  const out = ' rel="noopener" target="_blank"';
+  const gold = ' class="action-bar__main"';
+  const book = bar.book && online;
   return `<nav class="action-bar" aria-label="Actions rapides">
-  ${b.phone ? `<a href="${telHref(b.phone)}">${ICONS.phone}<span>Appeler</span></a>` : ''}
-  ${chat ? `<a href="${esc(whatsappHref(b, text))}" rel="noopener" target="_blank">${ICONS.whatsapp}<span>WhatsApp</span></a>` : `<a href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route}<span>Itinéraire</span></a>`}
-  ${main}
+  ${b.phone ? act(telHref(b.phone), LINE.phone, 'Appeler') : ''}
+  ${chat ? act(whatsappHref(b, chatWords(bar)), LINE.chat, 'WhatsApp', out) : act(placeLinks(b).google, LINE.route, 'Itinéraire', out)}
+  ${book ? act(quoteHref(bar), LINE.quote, 'Devis') : online ? act(bookHref(bar), LINE.calendar, 'RDV', ' aria-label="Prendre RDV"') : ''}
+  ${book ? act(bookHref(bar), LINE.calendar, 'Prendre RDV', gold) : act(quoteHref(bar), LINE.quote, 'Devis gratuit', gold)}
 </nav>`;
 }
 
@@ -582,7 +608,7 @@ function accessPlan(ctx) {
   return `<div class="visit__map plan">
       <figure class="plan__view plan__view--overview" data-route-map>
         <img src="/map/plan.svg" width="1600" height="1100" loading="lazy" decoding="async" alt="Plan d’accès : de Tours centre à l’atelier ${esc(b.name)}, ${esc(street)} à ${esc(b.address?.city || '')}, ${km} km en passant la Loire puis par la rive nord jusqu’à Vouvray">
-        ${PLAN_ROUTE ? `<svg class="plan__anim" viewBox="0 0 1600 1100" aria-hidden="true" focusable="false"><path class="map-streak" d="${PLAN_ROUTE}" pathLength="1"/><g class="map-car"><circle class="map-car__glow" r="18"/><circle class="map-car__dot" r="7"/><animateMotion dur="7s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1" path="${PLAN_ROUTE}"/></g></svg>` : ''}
+        ${PLAN_ROUTE ? `<svg class="plan__anim" viewBox="0 0 1600 1100" aria-hidden="true" focusable="false"><path class="map-streak" d="${PLAN_ROUTE}" pathLength="1"/><g class="map-car"><circle class="map-car__glow" r="18"/><circle class="map-car__dot" r="7"/><animateMotion dur="6s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1" path="${PLAN_ROUTE}"/></g></svg>` : ''}
         <div class="plan__labels" aria-hidden="true">
           ${places}
           <span class="plan__start" style="${at(PLAN.start)}"><span>Départ · Tours centre</span></span>
@@ -649,26 +675,18 @@ function logoRatio(logo) {
 function partnersBlock(ctx) {
   const p = ctx.partners;
   if (!p?.brands?.length) return '';
-  // logos are painted in gold through a CSS mask (any single-colour SVG / transparent PNG), all
-  // with about the same area so that a long thin wordmark and a compact one weigh the same
+  // logos are drawn in ivory through a CSS mask (any single-colour SVG / transparent PNG), all with
+  // about the same area so that a long thin wordmark and a compact one weigh the same
   const size = (logo) => {
     const r = logoRatio(logo);
     if (!r) return '';
-    const w = Math.min(170, Math.sqrt(3300 * r), 58 * r);
+    const w = Math.min(132, Math.sqrt(2300 * r), 46 * r);
     return `;--w:${Math.round(w)}px;--h:${Math.round(w / r)}px`;
   };
-  const item = (x) =>
-    `<li class="brands__item">${x.logo ? `<i class="brands__logo" style="--logo:url(${esc(x.logo)})${size(x.logo)}" role="img" aria-label="${esc(x.name)}"></i>` : `<span>${esc(x.name)}</span>`}</li>`;
-  const list = p.brands.map(item).join('');
-  return `<section class="section brands" aria-labelledby="marques-title">
-  <div class="container brands__head reveal-up">
-    <p class="kicker">Partenaires</p>
-    <h2 id="marques-title">${esc(p.title)}</h2>
-    <p>${esc(p.text)}</p>
-  </div>
-  <div class="brands__band">
-    <ul class="brands__track">${list}</ul>
-    <ul class="brands__track" aria-hidden="true">${list}</ul>
+  return `<section class="section brands" id="marques" aria-labelledby="marques-title">
+  <div class="container">
+    <div class="brands__head reveal-up"><h2 id="marques-title">${esc(p.title)}</h2><p>${esc(p.text)}</p></div>
+    <ul class="brands__list">${p.brands.map((x) => `<li>${x.logo ? `<i class="brands__logo" style="--logo:url(${esc(x.logo)})${size(x.logo)}" role="img" aria-label="${esc(x.name)}"></i>` : `<span>${esc(x.name)}</span>`}</li>`).join('')}</ul>
   </div>
 </section>`;
 }
@@ -734,15 +752,19 @@ function instagramBlock(ctx) {
 }
 
 function page(ctx, opts, body) {
-  return `${head(ctx, opts)}
-<body class="${opts.bodyClass || ''}${opts.bar === false ? ' no-bar' : ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}${ctx.galerie && body.includes('work__media') + body.includes('job__shot') + body.includes('data-vue') ? ` data-galerie="${ctx.galerie}"` : ''}>
-<div class="ambient" data-ambient aria-hidden="true"><div class="ambient__haze" data-haze></div><div class="ambient__sweep"></div></div>
-${header(ctx, opts.path)}
+  // the home page's main action is the appointment, as in the film's first screen
+  const bar = opts.bar ?? (opts.path === '/' ? { book: true } : undefined);
+  // a page made for its own form or its own purchase: the gold is for its button, not for the bar
+  const form = /^\/(contact|reservation|devis|carte-cadeau|premium)\//.test(opts.path);
+  return `${head(ctx, { ...opts, tete: body.includes('id="tete"') })}
+<body class="${[opts.bodyClass, bar === false && 'no-bar', form && 'has-form'].filter(Boolean).join(' ')}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}${ctx.galerie && body.includes('work__media') + body.includes('job__shot') + body.includes('data-vue') ? ` data-galerie="${ctx.galerie}"` : ''}>
+<div class="ambient" aria-hidden="true"></div>
+${header(ctx, opts.path, bar)}
 <main id="contenu">
 ${body}
 </main>
 ${footer(ctx)}
-${actionBar(ctx, opts.bar)}
+${actionBar(ctx, bar)}
 <div class="saison-fx" aria-hidden="true"></div>
 <script type="module" src="${ctx.assets.js}"></script>
 </body>
@@ -797,6 +819,7 @@ const GIFT_WORDS = {
   'ciel-etoile': 'un ciel étoilé',
   'renovation-phares': 'une rénovation de phares',
 };
+const giftFor = (s) => `Envie d’offrir ${GIFT_WORDS[s.slug] || 'une prestation'} à un proche ?`;
 const giftLine = (what) =>
   `<section class="section section--gift" aria-label="Carte cadeau"><div class="container container--narrow"><p class="gift-line">${what} La <a href="/carte-cadeau/">carte cadeau SOLAR CAR 37</a>, de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, se dépense sur toutes les prestations de l’atelier, en une ou plusieurs fois, pendant ${giftCard.months} mois.</p></div></section>`;
 
@@ -831,15 +854,21 @@ const jobOf = (ctx, photoId) => {
   }
   return null;
 };
-/** page header photo: its 16:9 crop on wide screens, the full photo on phones */
-const heroPicture = (p) =>
+/** page header photo: its 16:9 crop on wide screens, the full photo on phones; `scene`: the page has a
+ *  scene, which is its picture on a phone (nothing is then fetched for the header there) */
+const heroPicture = (p, { scene = false } = {}) => {
+  const none = scene ? '<source media="(max-width: 760px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">' : '';
+  if (!p.wide) return none ? `<picture>${none}${photo(p, { eager: true })}</picture>` : photo(p, { eager: true });
+  const phone = none || `<source type="image/avif" media="(max-width: 760px)" srcset="${RP}${p.id}-phone.avif" width="750" height="1200"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">`;
+  return `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900">${phone}${photo(p, { eager: true })}</picture>`;
+};
+/** the cuts of a header photo in the whole photo (« left top width ratio », phones | wide screens), for the
+ *  passage from a card (src/js/passage.js); worked out by scripts/render.mjs from the settings of the cuts */
+const cadre = (ctx, p) => (p?.wide && ctx.photoCuts?.[p.id] ? ` data-cadre="${ctx.photoCuts[p.id].map((c) => c.join(' ')).join('|')}"` : '');
+const heroPreload = (p, { scene = false } = {}) =>
   p.wide
-    ? `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900"><source type="image/avif" media="(max-width: 760px)" srcset="${RP}${p.id}-phone.avif" width="750" height="1200"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">${photo(p, { eager: true })}</picture>`
-    : photo(p, { eager: true });
-const heroPreload = (p) =>
-  p.wide
-    ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`
-    : `<link rel="preload" as="image" href="${RP}${p.id}-1280.webp" imagesrcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" imagesizes="100vw" fetchpriority="high">`;
+    ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">${scene ? '' : `\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`}`
+    : `<link rel="preload" as="image"${scene ? ' media="(min-width: 761px)"' : ''} href="${RP}${p.id}-1280.webp" imagesrcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" imagesizes="100vw" fetchpriority="high">`;
 /** a real photo for a card or a page when its web version exists ({ id, focus, alt }), else the
  * 3D still (`fallback`) */
 const realOr = (ctx, p, fallback, opts = {}) =>
@@ -879,9 +908,10 @@ const filmStill = (id, alt, { eager = false } = {}) =>
 /**
  * The chapters laid over the home film (or the 3D tour demo): kicker (numbered in the order
  * shown), title (h1 for the first), text, links. `image(id, i)` gives the chapter's picture,
- * `jump(id)` the attribute of the in-page links to a chapter, `attrs(id)` extra attributes.
+ * `jump(id)` the attribute of the in-page links to a chapter, `attrs(id)` extra attributes,
+ * `prices` the way to the prices on the first screen of a phone.
  */
-function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = null, tour = false, extra = () => '' }) {
+function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = null, tour = false, extra = () => '', prices = '' }) {
   const { home, services, business: b } = ctx;
   const ch = home.tour.chapters;
   let n = 0;
@@ -916,7 +946,7 @@ function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = nul
           <p class="kicker">${esc(kicker)}</p>
           <${H} class="chapter__title${c.brand ? ' chapter__title--brand' : ''}">${heading}</${H}>
           <p class="chapter__text">${esc(c.text)}</p>
-          ${readout}${extra(id)}${contact}${ctaLinks(c.ctas, jump)}${i === 0 && c.brand ? ratingLine(ctx) : ''}${quick}${link}${hintHtml}${i === 0 && tour ? '<p class="tour__opt-in" data-tour-start hidden><button type="button" class="btn btn--ghost btn--sm">Lancer la visite 3D</button> <span>(données mobiles : quelques Mo)</span></p>' : ''}
+          ${readout}${extra(id)}${contact}${i === 0 && c.brand ? `<div class="hero-acts">${ctaLinks(c.ctas, jump)}${prices}${ratingLine(ctx)}</div>` : ctaLinks(c.ctas, jump)}${quick}${link}${hintHtml}${i === 0 && tour ? '<p class="tour__opt-in" data-tour-start hidden><button type="button" class="btn btn--ghost btn--sm">Lancer la visite 3D</button> <span>(données mobiles : quelques Mo)</span></p>' : ''}
         </div>
       </article>`;
     })
@@ -982,6 +1012,9 @@ function filmSection(ctx) {
     jump,
     attrs: (id) => ` data-from="${byId[id].from}" data-to="${byId[id].to}"${byId[id].scroll ? ` data-scroll="${byId[id].scroll}"` : ''}`,
     hint: home.film.hint,
+    // on a phone, « Voir les prix » is on the first screen, under the thumb; it goes up under the
+    // header when the film starts (.tour__skip), where a computer has it from the start
+    prices: `<a class="btn btn--primary hero-prices" href="#prestations" data-scroll>${esc(home.film.skip)} <span class="btn__arrow" aria-hidden="true">↓</span></a>`,
     // a figure that follows the picture (content/film.js `readout`: keys [second, value])
     extra: (id) => {
       const r = byId[id].readout;
@@ -1004,7 +1037,8 @@ function filmSection(ctx) {
         <div class="tour__progress" aria-hidden="true"><span data-progress></span></div>
       </div>
       <p class="tour__loading" data-loading hidden><span class="tour__spinner" aria-hidden="true"></span><span>${esc(home.film.loading)}</span> <span data-loading-pct></span></p>
-      <a class="tour__skip btn btn--ghost btn--sm" href="#prestations" data-scroll>${esc(home.tour.skip)} <span aria-hidden="true">↓</span></a>
+      <p class="film__said">${esc(home.film.said)}</p>
+      <a class="tour__skip btn btn--ghost btn--sm" href="#prestations" data-scroll>${esc(home.film.skip)} <span class="btn__arrow" aria-hidden="true">↓</span></a>
     </div>
   </section>`;
 }
@@ -1121,9 +1155,10 @@ const cell = (v) => (v === true ? '<span class="yes" aria-label="oui">✓</span>
 /** what a visitor in a hurry, and an AI engine, must find at once on a service page (content/bref.js) */
 const brefOf = (slug) => brefs[slug] || null;
 
-/** the line under the title: the price first, what it covers, then the time */
-const heroKey = (B) =>
-  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li></ul>` : '';
+/** the line under the title: the price first, what it covers, the time, then the Google rating, as
+ *  Google gives it at the visit: all of it above the bar of a phone, even a short one */
+const heroKey = (ctx, B) =>
+  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
 
 /** the bar at the bottom of a phone, for that service */
 const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
@@ -1422,9 +1457,7 @@ function heroProof(ctx, s) {
     online && 'Réservation en ligne',
     tours && `À ${fromTours.km} km de Tours`,
   ].filter(Boolean);
-  // the Google rating under the facts, as Google gives it at the visit (14 December 2026; before,
-  // a plain « Nos avis Google » link: the rating showed on the Tours and town pages only)
-  return `<ul class="hero-proof">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${ratingLine(ctx)}`;
+  return `<ul class="hero-proof">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
 }
 
 function heroCtas(s, ctx) {
@@ -1438,6 +1471,32 @@ function heroCtas(s, ctx) {
   if (s.heroCta) return `${quote}<a class="btn btn--ghost" href="${esc(s.heroCta.href)}" data-scroll>${esc(s.heroCta.label)}</a>`;
   if (s.slug === 'renovation-phares') return `${quote}<a class="btn btn--ghost" href="#tarifs" data-scroll>Voir les tarifs</a>`;
   return `<a class="btn btn--primary" href="#simulateur" data-scroll>Simuler et voir le prix</a><a class="btn btn--ghost" href="/contact/?prestation=${s.slug}">Demander un devis</a>`;
+}
+
+/**
+ * The top of a service page: its title, its price, its photo, then its menu (`toc`). When the page has
+ * a scene (src/templates/scenes/), the scene comes right under the title: on a phone the header is then
+ * short and without its photo (src/styles/scenes/tete.css), the scene is the picture of the first
+ * screen; the sentence and what reassures come after it, at every size.
+ */
+function serviceTop(ctx, s, { media, acts, toc, scene = '', cls = '' }) {
+  const b = ctx.business;
+  const B = brefOf(s.slug);
+  const lead = `<p class="lead">${esc(B?.lead || s.intro)}</p>`;
+  const proof = heroProof(ctx, s);
+  return `<header class="service-hero${cls}" id="tete">
+      ${media}
+      <div class="container service-hero__copy">
+        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
+        <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
+        <h1${/\*[^*]{27,}\*/.test(s.h1) ? ' class="h1--long"' : ''}>${rich(s.h1)}${h1Place(s)}</h1>
+        ${heroKey(ctx, B)}
+        ${scene ? '' : lead}
+        <div class="ctas">${acts}</div>
+        ${scene ? '' : proof}
+      </div>
+    </header>
+    ${scene ? `${scene}\n    <div class="container service-suite">${lead}${proof}</div>\n    ${toc}` : toc}`;
 }
 
 export function servicePage(ctx, s, { chapters = null } = {}) {
@@ -1470,21 +1529,15 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   // the simulators come first (window tint, starlight): « En bref » follows them; elsewhere it opens the page
   const simFirst = ['vitres-teintees', 'ciel-etoile'].includes(s.slug);
   const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
+  const scene = chapters ? '' : sceneFor(ctx, s, inline);
   const body = `
-  <article class="service">
-    <header class="service-hero">
-      <div class="service-hero__media">${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>
-      <div class="container service-hero__copy">
-        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
-        <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1>${rich(s.h1)}${h1Place(s)}</h1>
-        ${heroKey(B)}
-        <p class="lead">${esc(B?.lead || s.intro)}</p>
-        <div class="ctas">${heroCtas(s, ctx)}</div>
-        ${heroProof(ctx, s)}
-      </div>
-    </header>
-    ${chapters ? chapterNav(chapters) : `${pageToc(B)}\n    ${sceneFor(ctx, s, inline)}`}
+  <article class="service${scene ? ' service--scene' : ''}">
+    ${serviceTop(ctx, s, {
+      scene,
+      media: `<div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>`,
+      acts: heroCtas(s, ctx),
+      toc: chapters ? chapterNav(chapters) : pageToc(B),
+    })}
     ${simFirst ? '' : brefBlock(B, s.intro)}
     ${simFor(ctx, s.slug)}
     ${simFirst ? brefBlock(B, s.intro) : ''}
@@ -1500,8 +1553,6 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       </div>
     </section>`
     }
-    ${premiumPitch(ctx, s)}
-
     ${
       (s.sections || []).some((x) => x.type === 'steps')
         ? '' // the page already tells the work step by step
@@ -1514,12 +1565,10 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
     }
     ${law}
     ${B?.proof && !chapters ? '' : works}
-    ${giftLine(`Envie d’offrir ${GIFT_WORDS[s.slug] || 'une prestation'} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
 
   ${guideFor(ctx, s.slug)}
-  ${partnersBlock(ctx)}
   ${visitBlock(ctx, { title: `${s.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
   <section class="section related" aria-labelledby="related-title">
     <div class="container">
@@ -1528,6 +1577,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       ${alsoLine(ctx)}
     </div>
   </section>
+  ${extrasBlock(ctx, { gift: giftFor(s), slug: s.slug })}
   ${ctaBand(ctx)}${chapters ? `\n<script>${chaptersJs}</script>` : ''}`;
   const title = s.seo.title;
   return page(
@@ -1542,9 +1592,11 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       bodyClass: chapters ? 'page-service page-chapters' : 'page-service',
       bar: barOf(B),
       extra: chapters ? `<style>${chaptersCss}</style>` : [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
-      preload: hero
-        ? heroPreload(hero)
-        : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`,
+      preload: `${
+        hero
+          ? heroPreload(hero, { scene })
+          : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
+      }${scene ? firstOfScene(s.slug) : ''}`,
     },
     body
   );
@@ -1575,28 +1627,27 @@ export function modelPage(ctx, m) {
   const B = brefOf(m.slug);
   const body = `
   <article class="service">
-    <header class="service-hero">
+    <header class="service-hero" id="tete">
       <div class="service-hero__media"><img src="${img(1600)}" srcset="${img(960)} 960w, ${img(1600)} 1600w" sizes="100vw" width="${m.image.w}" height="${m.image.h}" alt="${esc(m.image.alt)}" fetchpriority="high" decoding="async"><p class="service-hero__credit">Rendu 3D indicatif</p></div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/vitres-teintees/">Vitres teintées</a></li><li aria-current="page">${esc(m.name)}</li></ol></nav>
         <p class="kicker">${esc(m.kicker)} · ${esc(placeLabel(b))}</p>
         <h1>${rich(m.h1)}${h1Place(m)}</h1>
-        ${heroKey(B)}
+        ${heroKey(ctx, B)}
         <p class="lead">${esc(m.lead)}</p>
         <div class="ctas">${online ? `<a class="btn btn--primary" href="${esc(book)}">Prendre RDV</a>` : `<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>`}<a class="btn btn--ghost" href="#${m.sections[0].id}" data-scroll>Voir les deux forfaits</a></div>
         <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        ${ratingLine(ctx)}
       </div>
     </header>
     ${pageToc(B)}
     ${richSections(ctx, m, betweenSections(ctx, B))}
     ${realisationsBlock(ctx, { service: 'vitres-teintees', title: 'Vitres teintées : nos réalisations' })}
     ${reviewsBand(ctx)}
-    ${giftLine(`Un proche roule en ${esc(m.name)} ?`)}
     ${faqBlock(m.faq)}
   </article>
   ${visitBlock(ctx, { title: `Vitres teintées ${m.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
   ${servicesList(ctx, `/${m.slug}/`)}
+  ${extrasBlock(ctx, { gift: `Un proche roule en ${esc(m.name)} ?` })}
   ${ctaBand(ctx)}`;
   return page(
     ctx,
@@ -1697,22 +1748,16 @@ function coveringServicePage(ctx, s) {
       }),
     },
   };
+  const scene = sceneFor(ctx, s, inline);
   const body = `
-  <article class="service service--covering">
-    <header class="service-hero service-hero--light">
-      <div class="service-hero__media">${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>
-      <div class="container service-hero__copy">
-        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
-        <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1>${rich(s.h1)}${h1Place(s)}</h1>
-        ${heroKey(B)}
-        <p class="lead">${esc(B?.lead || s.intro)}</p>
-        <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a><a class="btn btn--ghost" href="#offres-title" data-scroll>Voir les offres</a></div>
-        ${heroProof(ctx, s)}
-      </div>
-    </header>
-    ${pageToc(B)}
-    ${sceneFor(ctx, s, inline)}
+  <article class="service service--covering${scene ? ' service--scene' : ''}">
+    ${serviceTop(ctx, s, {
+      scene,
+      cls: ' service-hero--light',
+      media: `<div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>`,
+      acts: `<a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a><a class="btn btn--ghost" href="#offres-title" data-scroll>Voir les offres</a>`,
+      toc: pageToc(B),
+    })}
     ${brefBlock(B, s.intro)}
     ${feature}
 
@@ -1744,24 +1789,22 @@ function coveringServicePage(ctx, s) {
         <ol class="numbered">${s.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
       </div>
     </section>
-    ${premiumPitch(ctx, s)}
-    ${giftLine(`Envie d’offrir ${GIFT_WORDS[s.slug] || 'une prestation'} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
 
-  <section class="cta-band">
-    <div class="container cta-band__inner">
-      <div><h2>Un projet de covering ou de déchromage ?</h2><p>Décrivez votre véhicule et votre idée : le devis est gratuit, avec une réponse sous 48\u00a0h ouvrées.</p></div>
-      <a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a>
-    </div>
-  </section>
-  ${partnersBlock(ctx)}
   ${visitBlock(ctx, { title: `${s.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
   <section class="section related" aria-labelledby="related-title">
     <div class="container">
       <h2 id="related-title">Nos autres prestations</h2>
       <ul class="related__list">${others.map((o) => `<li><a href="/${o.slug}/"><strong>${esc(o.name)}</strong><span>${esc(o.tagline || o.short)}</span></a></li>`).join('')}</ul>
       ${alsoLine(ctx)}
+    </div>
+  </section>
+  ${extrasBlock(ctx, { gift: giftFor(s), slug: s.slug })}
+  <section class="cta-band">
+    <div class="container cta-band__inner">
+      <div><h2>Un projet de covering ou de déchromage ?</h2><p>Décrivez votre véhicule et votre idée : le devis est gratuit, avec une réponse sous 48\u00a0h ouvrées.</p></div>
+      <a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a>
     </div>
   </section>`;
   return page(
@@ -1774,9 +1817,11 @@ function coveringServicePage(ctx, s) {
       bodyClass: 'page-service page-covering',
       bar: barOf(B),
       extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
-      preload: hero
-        ? heroPreload(hero)
-        : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`,
+      preload: `${
+        hero
+          ? heroPreload(hero, { scene })
+          : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
+      }${scene ? firstOfScene(s.slug) : ''}`,
     },
     body
   );
@@ -2542,17 +2587,16 @@ export function landingPage(ctx, l) {
   const B = brefOf(l.slug);
   const body = `
   <article class="service">
-    <header class="service-hero">
-      <div class="service-hero__media">${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
+    <header class="service-hero" id="tete">
+      <div class="service-hero__media"${cadre(ctx, heroP)}>${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(label)}</li></ol></nav>
         <p class="kicker">${esc(l.kicker)}</p>
         <h1>${rich(l.h1)}</h1>
-        ${heroKey(B)}
+        ${heroKey(ctx, B)}
         <p class="lead">${esc(B?.lead || l.lead)}</p>
         <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}${l.forfait ? `&amp;forfait=${esc(l.forfait)}` : ''}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
         <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        ${ratingLine(ctx)}
       </div>
     </header>
     ${pageToc(B)}
@@ -2560,11 +2604,11 @@ export function landingPage(ctx, l) {
     ${richSections(ctx, { ...l, slug: s.slug }, betweenSections(ctx, B))}
     ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations`, first: l.jobFirst })}
     ${reviewsBlock(ctx)}
-    ${giftLine(`Un passionné d’automobile à Tours ?`)}
     ${faqBlock(l.faq, `${label} : vos questions`)}
   </article>
   ${visitBlock(ctx, { title: `${l.name} à ${b.address?.city || b.department}, à quelques minutes de Tours`, id: 'atelier', map: false })}
   ${servicesList(ctx, `/${l.slug}/`)}
+  ${extrasBlock(ctx, { gift: 'Un passionné d’automobile à Tours ?' })}
   ${ctaBand(ctx)}`;
   return page(
     ctx,
@@ -2649,8 +2693,8 @@ export function jobPage(ctx, r) {
   };
   const body = `
   <article class="service job">
-    <header class="service-hero">
-      <div class="service-hero__media">${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
+    <header class="service-hero" id="tete">
+      <div class="service-hero__media"${cadre(ctx, first)}>${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/realisations/">Réalisations</a></li><li aria-current="page">${esc(r.vehicle)}</li></ol></nav>
         <p class="kicker">${esc(short)} · ${esc(placeLabel(b))}</p>
@@ -3021,7 +3065,7 @@ function routeMap(ctx, z) {
             <path class="rm-route-glow" d="${route}" pathLength="1"/>
             <path class="rm-route" id="${rid}" d="${route}" pathLength="1"/>
             <path class="map-streak" d="${route}" pathLength="1"/>
-            <g class="map-car"><circle class="map-car__glow" r="16"/><circle class="map-car__dot" r="6.5"/><animateMotion dur="${Math.min(9, Math.max(4, 2.5 + z.minutes / 12)).toFixed(1)}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1"><mpath href="#${rid}"/></animateMotion></g>
+            <g class="map-car"><circle class="map-car__glow" r="16"/><circle class="map-car__dot" r="6.5"/><animateMotion dur="${Math.min(9, Math.max(4, 2.5 + z.minutes / 12)).toFixed(1)}s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1"><mpath href="#${rid}"/></animateMotion></g>
             <circle class="rm-pulse" cx="${ex}" cy="${ey}" r="13"/>
             <g class="rm-start"><circle cx="${sx}" cy="${sy}" r="9"/><text x="${startLabel.x.toFixed(1)}" y="${startLabel.y.toFixed(1)}" dy="9" text-anchor="${startLabel.anchor}">${esc(z.town)}</text></g>
             <g class="rm-end"><circle cx="${ex}" cy="${ey}" r="13"/><circle class="rm-end__dot" cx="${ex}" cy="${ey}" r="5"/><text x="${endLabel.x.toFixed(1)}" y="${endLabel.y.toFixed(1)}" dy="9" text-anchor="${endLabel.anchor}">Atelier SOLAR CAR 37</text></g>

@@ -68,6 +68,8 @@
   /* the accent as « r, g, b » (rgba(var(--accent-rgb), 0.3)): the seasonal looks change it */
   --accent-rgb: 227, 194, 122;
   --on-accent: #0a0a0b;
+  /* the text of the ivory buttons, whatever the season */
+  --on-ivory: #0a0a0b;
   /* anciens noms (gardés pour les composants) */
   --navy-950: #050607;
   --navy-900: #0b0c0f;
@@ -98,10 +100,12 @@
   --radius-sm: 11px;
   --shadow: 0 30px 70px -32px rgba(0, 0, 0, 0.95);
   --header-h: 68px;
+  /* what the bar of the phones covers at the bottom of the screen (0 where there is none) */
+  --bar-zone: 0px;
   --gutter: clamp(16px, 4vw, 48px);
   --wide: 1280px;
-  --font: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-serif: 'Instrument Serif', 'Times New Roman', Georgia, serif;
+  --font: 'Geist', 'Geist attente', 'Geist attente Android', 'Geist attente Android 12', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-serif: 'Instrument Serif', 'Instrument attente', 'Instrument attente Android', 'Times New Roman', Georgia, serif;
   --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: dark;
@@ -311,6 +315,13 @@ p {
 }
 
 /* ------------------------------------------------------------------ buttons */
+/* One golden button a screen (30 December 2026), always at the same place: the last action of the
+   bar on a phone, « Prendre RDV » in the header on a computer. In the page, the main action is
+   ivory on a computer, and drawn by its outline on a phone, where the gold is on the same screen;
+   the others are drawn by a thinner outline. A page made for its own form (body.has-form: contact,
+   booking, gift card, Premium) keeps the gold for that form, and the bar and the header give it
+   up. `.btn--gold` is golden anywhere. Nothing flows or shines by itself: the light crosses the
+   gold under the cursor. */
 .btn {
   --b: transparent;
   display: inline-flex;
@@ -329,91 +340,58 @@ p {
   text-wrap: balance;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
 }
 .btn:active {
   transform: translateY(1px);
 }
 .btn--primary {
+  background: var(--ivory);
+  color: var(--on-ivory);
+  text-shadow: none;
+}
+.btn--primary:hover {
+  background: #fff;
+  color: var(--on-ivory);
+}
+@media (max-width: 760px) {
+  body:not(.has-form) .btn--primary {
+    --b: rgba(247, 244, 236, 0.5);
+    background: rgba(5, 6, 8, 0.42);
+    color: var(--text);
+  }
+}
+.btn--gold,
+.has-form :is(main, .book-bar) .btn--primary {
   position: relative;
   overflow: hidden;
   isolation: isolate;
   background: var(--gold-metal);
-  background-size: 220% 100%;
   color: var(--on-accent);
-  box-shadow: 0 14px 34px -18px rgba(227, 178, 80, 0.75), inset 0 1px 0 rgba(255, 248, 225, 0.55), inset 0 -1px 0 rgba(90, 55, 10, 0.35);
-  transition: transform 0.3s var(--ease), box-shadow 0.3s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 225, 0.55), inset 0 -1px 0 rgba(90, 55, 10, 0.35);
 }
-/* brushed gold: the metal flows slowly (a band 2.2 times as wide sliding by transform: the
-   compositor moves it, nothing is repainted), a light sweep passes now and then */
-.btn--primary::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 220%;
-  z-index: -2;
-  pointer-events: none;
+.btn--gold:hover,
+.has-form :is(main, .book-bar) .btn--primary:hover {
   background: var(--gold-metal);
-  animation: gold-flow 7s ease-in-out infinite alternate;
-}
-@keyframes gold-flow {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-54.5455%, 0, 0);
-  }
-}
-@keyframes gold-glow {
-  0%,
-  100% {
-    box-shadow: 0 10px 30px -14px rgba(162, 106, 29, 0.9), 0 0 0 0 rgba(233, 205, 130, 0), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  }
-  50% {
-    box-shadow: 0 14px 34px -12px rgba(214, 160, 58, 0.95), 0 0 0 4px rgba(233, 205, 130, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  }
-}
-/* a light sweep crosses each button every few seconds (staggered by main.js through
-   --sheen-delay) and the button lifts under the cursor */
-.btn--primary::after {
-  content: '';
-  position: absolute;
-  inset: -2px auto -2px 0;
-  width: 55%;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(100deg, transparent 0%, rgba(255, 252, 238, 0) 20%, rgba(255, 252, 238, 0.75) 50%, rgba(255, 252, 238, 0) 80%, transparent 100%);
-  transform: translateX(-130%) skewX(-18deg);
-  animation: btn-sheen 7s cubic-bezier(0.4, 0, 0.2, 1) var(--sheen-delay, 1.2s) infinite;
-}
-.btn--primary:hover {
   color: var(--on-accent);
-  transform: translateY(-2px);
-  box-shadow: 0 18px 40px -16px rgba(227, 178, 80, 0.9), inset 0 1px 0 rgba(255, 248, 225, 0.6), inset 0 -1px 0 rgba(90, 55, 10, 0.35);
+  box-shadow: 0 12px 30px -16px rgba(227, 178, 80, 0.8), inset 0 1px 0 rgba(255, 248, 225, 0.6), inset 0 -1px 0 rgba(90, 55, 10, 0.35);
 }
-.btn--primary:hover::after {
-  animation: btn-sheen-hover 0.9s cubic-bezier(0.4, 0, 0.2, 1) 1;
-}
-.btn--primary:active {
-  transform: translateY(0);
-}
-@keyframes btn-sheen {
-  0% {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn--gold::after,
+  .has-form :is(main, .book-bar) .btn--primary::after {
+    content: '';
+    position: absolute;
+    inset: -2px auto -2px 0;
+    width: 55%;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 0%, rgba(255, 252, 238, 0) 20%, rgba(255, 252, 238, 0.7) 50%, rgba(255, 252, 238, 0) 80%, transparent 100%);
     transform: translateX(-130%) skewX(-18deg);
   }
-  16%,
-  100% {
+  .btn--gold:hover::after,
+  .has-form :is(main, .book-bar) .btn--primary:hover::after {
     transform: translateX(260%) skewX(-18deg);
-  }
-}
-@keyframes btn-sheen-hover {
-  from {
-    transform: translateX(-130%) skewX(-18deg);
-  }
-  to {
-    transform: translateX(260%) skewX(-18deg);
+    transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 .btn--ghost {
@@ -437,8 +415,10 @@ p {
   gap: 12px;
   margin-top: 1.4em;
 }
-
 /* ------------------------------------------------------------------ header */
+/* A veil at the top of the screen, the logo on it. On a phone: the logo and the menu, nothing else
+   (the actions are in the bar under the thumb). From 761 px, the actions beside the menu. No blur:
+   it made the graphics chip redraw what is under the header at every pixel scrolled. */
 .site-header {
   position: fixed;
   inset: 0 0 auto 0;
@@ -446,119 +426,56 @@ p {
   height: var(--header-h);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-inline: var(--gutter);
-  background: rgba(7, 8, 10, 0.72);
-  -webkit-backdrop-filter: saturate(1.3) blur(14px);
-  backdrop-filter: saturate(1.3) blur(14px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: clamp(14px, 2.6vw, 44px);
+  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+  background: linear-gradient(180deg, rgba(7, 8, 10, 0.94) 0, rgba(7, 8, 10, 0.86) 45%, rgba(7, 8, 10, 0.62) 70%, rgba(7, 8, 10, 0.24) 90%, rgba(7, 8, 10, 0) 100%) transparent;
+  view-transition-name: site-header;
+}
+.site-header__logo {
+  flex: none;
 }
 .site-header__logo img {
-  height: 44px;
+  height: 40px;
   width: auto;
+}
+.site-nav {
+  margin-right: auto;
 }
 .site-nav__list {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.6vw, 26px);
+  gap: clamp(16px, 2vw, 30px);
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.site-nav__list a:not(.btn) {
-  text-decoration: none;
-  font-weight: 500;
-  font-size: 0.94rem;
+.site-nav__list a,
+.site-nav__trigger {
   color: var(--text-2);
-  padding: 8px 2px;
-  border-bottom: 2px solid transparent;
+  text-decoration: none;
 }
-/* (:where: the gold « Prendre RDV » keeps its own dark text on /reservation/, same weight of the rule) */
-.site-nav__list a:not(.btn):hover,
-.site-nav__list a[aria-current='page']:where(:not(.btn)) {
-  border-color: var(--gold-500);
+.site-nav__list a:hover,
+.site-nav__list a[aria-current='page'],
+.site-nav__trigger:hover,
+.site-nav__group.is-current .site-nav__trigger {
   color: var(--text);
-}
-@media (min-width: 981px) {
-  /* underline drawn from the centre, in gold */
-  .site-nav__list > li > a:not(.btn, .btn-premium),
-  .site-nav__trigger {
-    position: relative;
-    border-bottom-color: transparent !important;
-  }
-  .site-nav__list > li > a:not(.btn, .btn-premium)::after,
-  .site-nav__trigger::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -2px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--gold-metal);
-    transform: scaleX(0);
-    transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-  .site-nav__list > li > a:not(.btn, .btn-premium):hover::after,
-  .site-nav__list > li > a[aria-current='page']:not(.btn-premium)::after,
-  .site-nav__trigger:hover::after,
-  .site-nav__group.is-current .site-nav__trigger::after,
-  .site-nav__group.is-open .site-nav__trigger::after {
-    transform: scaleX(1);
-  }
-}
-/* drop-down items arrive one after the other */
-.site-nav__sub li {
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: calc(var(--i, 0) * 45ms);
-}
-.site-nav__group.is-open .site-nav__sub li,
-.site-nav__group:focus-within .site-nav__sub li {
-  opacity: 1;
-  transform: none;
-}
-@media (min-width: 981px) and (hover: hover) {
-  .site-nav__group:hover .site-nav__sub li {
-    opacity: 1;
-    transform: none;
-  }
-}
-.site-nav__sub a strong {
-  transition: color 0.2s ease, letter-spacing 0.3s ease;
-}
-.site-nav__sub a:hover strong {
-  color: var(--gold-700);
-}
-.site-nav__toggle {
-  display: none;
-}
-/* "Nos prestations" drop-down */
-.site-nav__group {
-  position: relative;
 }
 .site-nav__trigger {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 8px 2px;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-bottom: 2px solid transparent;
   background: none;
-  color: var(--text-2);
-  font: 500 0.94rem var(--font);
-  letter-spacing: -0.008em;
+  font: inherit;
+  letter-spacing: inherit;
   cursor: pointer;
 }
 .site-nav__trigger svg {
+  flex: none;
   transition: transform 0.25s ease;
-}
-.site-nav__group.is-current .site-nav__trigger,
-.site-nav__trigger:hover {
-  border-color: var(--gold-500);
-  color: var(--text);
 }
 .site-nav__group.is-open .site-nav__trigger svg {
   transform: rotate(180deg);
@@ -568,163 +485,419 @@ p {
   margin: 0;
   padding: 0;
 }
-.site-nav__list .site-nav__sub a {
+.site-nav__sub a {
   display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 10px;
-  transition: background-color 0.18s ease;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 14px;
 }
 .site-nav__sub strong {
-  font-size: 0.95rem;
+  color: var(--text);
+  font-weight: 600;
+}
+.site-nav__sub small {
+  color: var(--gold-200);
+  font: 500 0.78rem var(--font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .site-nav__sub span {
-  font-weight: 400;
-  font-size: 0.82rem;
-  color: var(--muted);
+  grid-column: 1 / -1;
+  color: var(--text-3);
 }
-.site-nav__list .site-nav__sub a:hover,
-.site-nav__list .site-nav__sub a[aria-current='page'] {
-  background: rgba(220, 177, 90, 0.14);
+.premium-plus {
+  color: var(--gold-300);
+  font-weight: 700;
 }
+.site-nav__toggle,
+.site-nav__where,
+.site-nav__close {
+  display: none;
+}
+.site-header__acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.site-header__act {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--text);
+  font-size: 0.94rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-header__act svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--gold-300);
+}
+.site-header__act:hover {
+  color: var(--gold-200);
+}
+.site-header__quote {
+  margin-left: 4px;
+}
+/* a page made for its own form keeps the gold for it */
+.has-form .site-header__book {
+  background: none;
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: none;
+}
+.has-form .site-header__book::after {
+  content: none;
+}
+.has-form .site-header__book:hover,
+.site-header__quote:hover {
+  border-color: var(--gold-300);
+  background: none;
+  color: var(--text);
+}
+/* the mark src/js/main.js puts at the top of the page: once out of sight, the header closes */
+.page-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 12px;
+  pointer-events: none;
+}
+/* and the one src/js/saison.js puts there: past it, the snow and the confetti fade */
+.page-top--saison {
+  height: 70vh;
+}
+/* ---- a computer: the menu on one line, its two lists dropping under it */
 @media (min-width: 981px) {
+  /* past the first screen the header is closed: the table of contents and the text pass under it */
+  .site-header {
+    transition: background-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .site-header.is-down {
+    background-color: rgba(7, 8, 10, 0.97);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+  .site-nav__list {
+    font-size: 0.94rem;
+    font-weight: 500;
+  }
+  .site-nav__list > li > a,
+  .site-nav__trigger {
+    position: relative;
+    min-height: 44px;
+  }
+  .site-nav__list > li > a {
+    display: inline-flex;
+    align-items: center;
+  }
+  /* underline drawn from the centre, in gold */
+  .site-nav__list > li > a::after,
+  .site-nav__trigger::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 5px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--gold-300);
+    transform: scaleX(0);
+    transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .site-nav__list > li > a:hover::after,
+  .site-nav__list > li > a[aria-current='page']::after,
+  .site-nav__trigger:hover::after,
+  .site-nav__group.is-current .site-nav__trigger::after,
+  .site-nav__group.is-open .site-nav__trigger::after {
+    transform: scaleX(1);
+  }
+  .site-nav__group,
+  .site-nav__premium {
+    position: relative;
+  }
+  .site-nav__premium > a small {
+    display: none;
+  }
   .site-nav__sub {
     position: absolute;
-    top: calc(100% + 10px);
-    left: 50%;
-    width: 360px;
-    padding: 8px;
+    top: calc(100% + 6px);
+    left: -20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    width: min(680px, 100vw - 390px);
+    padding: 10px;
     border: 1px solid var(--border);
     border-radius: 18px;
-    background: rgba(16, 17, 21, 0.97);
-    box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.9);
+    background: #0d0e11;
+    box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.95);
     opacity: 0;
     visibility: hidden;
-    transform: translate(-50%, 8px);
+    transform: translateY(8px);
     transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
   }
   /* hover bridge between the trigger and the panel */
   .site-nav__sub::before {
     content: '';
     position: absolute;
-    inset: -12px 0 auto;
-    height: 12px;
+    inset: -8px 0 auto;
+    height: 8px;
+  }
+  .site-nav__sub a {
+    align-content: start;
+    height: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    transition: background-color 0.18s ease;
+  }
+  .site-nav__sub a:hover,
+  .site-nav__sub a[aria-current='page'] {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .site-nav__sub strong {
+    font-size: 0.96rem;
+  }
+  .site-nav__sub span {
+    font-size: 0.82rem;
+    font-weight: 400;
+    line-height: 1.4;
   }
   .site-nav__group.is-open .site-nav__sub,
   .site-nav__group:focus-within .site-nav__sub {
     opacity: 1;
     visibility: visible;
-    transform: translate(-50%, 0);
+    transform: none;
   }
 }
 @media (min-width: 981px) and (hover: hover) {
   .site-nav__group:hover .site-nav__sub {
     opacity: 1;
     visibility: visible;
-    transform: translate(-50%, 0);
+    transform: none;
   }
   .site-nav__group:hover .site-nav__trigger svg {
     transform: rotate(180deg);
   }
 }
+/* the words leave first: WhatsApp, then the number, whose names stay for a screen reader */
+@media (max-width: 1239px) {
+  .site-header__chat span {
+    display: none;
+  }
+}
+@media (max-width: 1119px) {
+  .site-header__phone span {
+    display: none;
+  }
+  .site-header__act {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  .site-header__act svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+/* ---- a phone, a tablet: the menu covers the page, in large letters, the services open with
+   their prices; the bar of actions stays under the thumb */
 @media (max-width: 980px) {
+  /* past the picture a page opens with, the text dissolves under the header */
+  .site-header.is-down {
+    background-image: linear-gradient(180deg, rgba(7, 8, 10, 0.98) 0, rgba(7, 8, 10, 0.96) 62%, rgba(7, 8, 10, 0.7) 84%, rgba(7, 8, 10, 0) 100%);
+  }
+  .site-nav {
+    order: 3;
+    margin: 0 -13px 0 0;
+  }
+  .site-header__acts {
+    margin-left: auto;
+  }
   .site-nav__toggle {
     display: inline-flex;
-    width: 46px;
-    height: 46px;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.04);
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--text);
     cursor: pointer;
   }
-  .site-nav__bars,
-  .site-nav__bars::before,
-  .site-nav__bars::after {
-    display: block;
-    width: 20px;
-    height: 2px;
-    background: var(--text);
+  html:not(.js) button.site-nav__toggle {
+    display: none;
+  }
+  .site-nav__bars {
     position: relative;
-    transition: transform 0.2s ease;
+    width: 22px;
+    height: 12px;
   }
   .site-nav__bars::before,
   .site-nav__bars::after {
     content: '';
     position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform 0.25s var(--ease);
   }
   .site-nav__bars::before {
-    top: -6px;
+    top: 0;
   }
   .site-nav__bars::after {
-    top: 6px;
+    bottom: 0;
   }
-  [aria-expanded='true'] .site-nav__bars {
-    background: transparent;
+  [aria-expanded='true'] > .site-nav__bars::before {
+    transform: translateY(5px) rotate(45deg);
   }
-  [aria-expanded='true'] .site-nav__bars::before {
-    transform: translateY(6px) rotate(45deg);
-  }
-  [aria-expanded='true'] .site-nav__bars::after {
-    transform: translateY(-6px) rotate(-45deg);
+  [aria-expanded='true'] > .site-nav__bars::after {
+    transform: translateY(-5px) rotate(-45deg);
   }
   .site-nav__list {
     position: absolute;
-    top: var(--header-h);
+    top: 100%;
     left: 0;
     right: 0;
+    display: none;
     flex-direction: column;
     align-items: stretch;
     gap: 0;
-    padding: 8px var(--gutter) 20px;
-    background: rgba(9, 10, 12, 0.98);
-    border-bottom: 1px solid var(--line);
-    box-shadow: var(--shadow);
-    display: none;
+    height: calc(100vh - var(--header-h));
+    height: calc(100dvh - var(--header-h));
+    padding: 6px max(var(--gutter), env(safe-area-inset-right, 0px)) calc(var(--bar-zone) + 26px) max(var(--gutter), env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg);
   }
-  .site-nav__list.is-open {
+  .site-nav__list.is-open,
+  .site-nav__list:target {
     display: flex;
   }
+  html.menu-open {
+    overflow: hidden;
+  }
+  html.menu-open .site-header,
+  .site-header:has(.site-nav__list:target) {
+    background: var(--bg);
+  }
+  .site-nav__list > li {
+    border-bottom: 1px solid var(--line);
+  }
   .site-nav__list.is-open > li {
-    animation: menu-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-    animation-delay: calc(var(--i, 0) * 50ms);
+    animation: menu-in 0.36s var(--ease) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
   }
-  .site-nav__list a:not(.btn) {
-    display: block;
-    padding: 14px 4px;
-    border-bottom: 1px solid var(--line);
-  }
+  .site-nav__list > li:not(.site-nav__where) > a,
   .site-nav__trigger {
-    width: 100%;
+    display: flex;
+    align-items: center;
     justify-content: space-between;
-    padding: 14px 4px;
-    border-bottom: 1px solid var(--line);
-    font-size: 1rem;
+    width: 100%;
+    min-height: 64px;
+    color: var(--text);
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    text-align: left;
+  }
+  .site-nav__trigger svg {
+    width: 22px;
+    height: 22px;
+    color: var(--gold-300);
+  }
+  .site-nav__premium > a small {
+    color: var(--gold-200);
+    font: 500 0.78rem var(--font-mono);
+    letter-spacing: 0;
   }
   .site-nav__sub {
     display: none;
-    padding: 6px 0 10px 8px;
-    border-bottom: 1px solid var(--line);
+    padding: 0 0 14px;
+    scroll-margin: 64px 0 var(--bar-zone);
   }
-  .site-nav__group.is-open .site-nav__sub {
+  .site-nav__group.is-open .site-nav__sub,
+  html:not(.js) .site-nav__sub {
     display: block;
   }
-  .site-nav__list .site-nav__sub a:not(.btn) {
-    display: block;
-    padding: 11px 8px;
-    border-bottom: 0;
+  .site-nav__sub a {
+    align-items: center;
+    min-height: 46px;
+  }
+  .site-nav__sub strong {
+    color: var(--text-2);
+    font-size: 1.06rem;
+    font-weight: 500;
+  }
+  .site-nav__sub a[aria-current='page'] strong {
+    color: var(--gold-200);
   }
   .site-nav__sub span {
     display: none;
   }
-  .site-nav__cta {
-    padding-top: 14px;
+  .site-nav__list > .site-nav__where {
+    display: block;
+    border: 0;
+    padding-top: 20px;
+    color: var(--text-3);
+    font-size: 0.92rem;
+    line-height: 1.55;
   }
-  .site-nav__cta .btn {
-    width: 100%;
+  .site-nav__where p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 22px;
+    margin: 0;
+  }
+  .site-nav__where p:first-child {
+    display: block;
+  }
+  .site-nav__where a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: rgba(var(--accent-rgb), 0.6);
+    text-underline-offset: 0.3em;
+  }
+  .site-nav__list > .site-nav__close {
+    display: block;
+    border: 0;
+  }
+}
+/* two columns on a tablet, and on a phone on its side */
+@media (min-width: 600px) and (max-width: 980px) {
+  .site-nav__sub {
+    column-gap: 40px;
+  }
+  .site-nav__group.is-open .site-nav__sub,
+  html:not(.js) .site-nav__sub {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 980px) and (max-height: 460px) {
+  .site-nav__list > li:not(.site-nav__where) > a,
+  .site-nav__trigger {
+    min-height: 52px;
+    font-size: 1.35rem;
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 }
 
@@ -857,18 +1030,16 @@ p {
   color: var(--gold-200);
   text-shadow: 0 1px 12px rgba(5, 6, 8, 0.75);
 }
-.btn__arrow {
+.btn__arrow,
+.chapter__arrow {
   display: inline-block;
-  animation: arrow-down 1.8s ease-in-out infinite;
+  transition: transform 0.3s var(--ease);
 }
-@keyframes arrow-down {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(3px);
-  }
+.btn:hover .btn__arrow {
+  transform: translateY(3px);
+}
+.btn:hover .chapter__arrow {
+  transform: translateX(5px);
 }
 /* direct links to the five services, under the two main actions */
 .hero-quick {
@@ -1017,7 +1188,8 @@ p {
   margin-left: -1px;
   border-radius: 2px;
   background: var(--gold-300);
-  animation: mouse-wheel 1.8s ease-in-out infinite;
+  /* three turns of the wheel when the page opens, then still */
+  animation: mouse-wheel 1.8s ease-in-out 1s 3;
 }
 @keyframes mouse-wheel {
   0% {
@@ -1049,7 +1221,11 @@ p {
   }
 }
 
-/* the way into each service page: a large gold button that cannot be missed */
+.hero-prices {
+  display: none;
+}
+
+/* the way into each service page: a large button that cannot be missed */
 .chapter__link {
   display: flex;
   flex-wrap: wrap;
@@ -1063,21 +1239,7 @@ p {
   font-size: clamp(1rem, 0.4vw + 0.92rem, 1.1rem);
 }
 .chapter__arrow {
-  display: inline-block;
   font-size: 1.15em;
-  animation: arrow-nudge 1.6s ease-in-out infinite;
-}
-.chapter__cta:hover .chapter__arrow {
-  animation-duration: 0.7s;
-}
-@keyframes arrow-nudge {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(5px);
-  }
 }
 .chapter__hint {
   font-size: 0.82rem;
@@ -1118,10 +1280,7 @@ p {
   font-size: clamp(2.4rem, 2rem + 2vw, 3.6rem);
   font-weight: 800;
   line-height: 1;
-  background: var(--gold-metal);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--gold-300);
 }
 .readout__unit {
   font-size: 1.4rem;
@@ -1218,12 +1377,23 @@ p {
 .tour-live .tour .chapter--right::before {
   background: linear-gradient(270deg, rgba(5, 6, 8, 0.9) 0%, rgba(5, 6, 8, 0.72) 30%, rgba(5, 6, 8, 0.3) 48%, rgba(5, 6, 8, 0) 64%);
 }
+/* `--under`: what covers the bottom of the stage, one large screen high: the bar of the phones, and
+   the browser's own bar while it shows (the stage does not change size with it, or the picture
+   would jump) */
+.tour {
+  --under: var(--bar-zone);
+}
+@supports (height: 100dvh) {
+  .tour {
+    --under: calc(var(--bar-zone) + 100lvh - 100dvh);
+  }
+}
 .tour-live .tour .tour__hud {
   display: flex;
   position: absolute;
   left: var(--gutter);
   right: var(--gutter);
-  bottom: 18px;
+  bottom: calc(18px + var(--under));
   align-items: center;
   gap: 16px;
   pointer-events: none;
@@ -1305,7 +1475,7 @@ p {
   right: var(--gutter);
   top: calc(var(--header-h) + 14px);
   color: var(--text);
-  background: rgba(5, 6, 8, 0.35);
+  background: rgba(5, 6, 8, 0.62);
 }
 .tour-live .tour .tour__loading:not([hidden]) {
   display: inline-flex;
@@ -1325,6 +1495,32 @@ p {
 .tour-live .tour .tour__loading:not([hidden]) {
   top: calc(var(--header-h) + 18px);
   bottom: auto;
+}
+/* what the pictures are, said all along the film like the credit of a photo: upright in the right
+   margin, where no text of the film ever goes */
+.film__said {
+  position: absolute;
+  z-index: 3;
+  right: calc(var(--gutter) / 2 - 0.55em);
+  top: calc(var(--header-h) + 34px);
+  margin: 0;
+  writing-mode: vertical-rl;
+  color: rgba(247, 244, 236, 0.72);
+  font: 500 0.66rem/1.1 var(--font-mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 0 5px rgba(5, 6, 8, 0.9), 0 0 2px rgba(5, 6, 8, 0.8);
+  pointer-events: none;
+}
+/* under the « Voir les prix » button, beside the picture; at mid-height on a computer */
+.tour-live .film__said {
+  top: calc(var(--header-h) + 74px);
+}
+@media (min-width: 1000px) {
+  .tour-live .film__said {
+    top: 50vh;
+    transform: translateY(-50%);
+  }
 }
 @media (max-width: 760px) {
   .tour-live .tour .tour__loading:not([hidden]) {
@@ -1355,7 +1551,7 @@ p {
     max-width: none;
     width: 100%;
     margin: 0;
-    padding: 0 var(--gutter) 64px;
+    padding: 0 var(--gutter) calc(64px + var(--under));
   }
   .tour-live .tour .chapter::before,
   .tour-live .tour .chapter--right::before {
@@ -1467,9 +1663,8 @@ p {
   transform: translateY(-1px);
 }
 .film__tabs a[aria-current] {
-  color: var(--on-accent);
-  background: var(--gold-metal);
-  border-color: transparent;
+  color: var(--text);
+  border-color: var(--gold-300);
 }
 .film .tour__progress {
   flex: none;
@@ -1489,18 +1684,19 @@ p {
     min-height: 36px;
     padding: 0 12px;
   }
+  .tour-live .film .film__hud {
+    bottom: calc(12px + var(--under));
+    gap: 10px;
+  }
   .tour-live .film .chapter__copy,
   .tour-live .film .chapter--right .chapter__copy {
-    padding-bottom: 112px;
+    padding-bottom: calc(80px + var(--under));
   }
 
   /* the chapters of the film on a phone: the veil follows the words, whatever their height (it
      stopped at 62 % of the screen: the titles of the longer chapters were read on the white car) */
   .tour-live .film .chapter:not([data-chapter='hero'])::before {
     background: none;
-  }
-  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__copy {
-    padding-bottom: 96px;
   }
   .tour-live .film .chapter:not([data-chapter='hero']) .chapter__copy::before {
     content: '';
@@ -1530,12 +1726,16 @@ p {
     flex-direction: column;
     height: 100vh;
     height: 100svh;
-    padding: calc(var(--header-h) + 18px) var(--gutter) 14px;
+    padding: calc(var(--header-h) + 18px) var(--gutter) calc(14px + var(--bar-zone));
   }
   .tour-live .film .chapter[data-chapter='hero']::before {
     background:
       linear-gradient(180deg, rgba(5, 6, 8, 0.82) 0, rgba(5, 6, 8, 0.56) 160px, rgba(5, 6, 8, 0) 262px),
-      linear-gradient(180deg, rgba(5, 6, 8, 0) calc(100svh - 350px), rgba(5, 6, 8, 0.6) calc(100svh - 284px), rgba(5, 6, 8, 0.8) calc(100svh - 200px), rgba(5, 6, 8, 0.94) 100svh);
+      linear-gradient(180deg, rgba(5, 6, 8, 0) calc(100svh - 350px), rgba(5, 6, 8, 0.6) calc(100svh - 270px), rgba(5, 6, 8, 0.84) calc(100svh - 190px), rgba(5, 6, 8, 0.96) 100svh);
+  }
+  .chapter[data-chapter='hero'] .kicker {
+    gap: 0.7em;
+    letter-spacing: 0.055em;
   }
   .chapter[data-chapter='hero'] .chapter__title--brand {
     margin-bottom: auto;
@@ -1545,23 +1745,26 @@ p {
     font-size: 0.96rem;
     line-height: 1.5;
   }
+  /* the appointment and the quote are in the bar, the thumb does the rest: one button is left, the
+     way to the prices, the rating beside it */
   .chapter[data-chapter='hero'] .ctas {
-    margin-top: 14px;
-    gap: 10px;
-  }
-  .chapter[data-chapter='hero'] .ctas .btn {
-    flex: 1 1 auto;
-    padding-inline: 1em;
-  }
-  /* « Découvrir l’expérience »: on a phone, the thumb does it */
-  .tour-live .film .chapter[data-chapter='hero'] .ctas [data-film-at] {
     display: none;
   }
-  .chapter[data-chapter='hero'] .rating-line {
-    margin-top: 10px;
+  .hero-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: 14px;
+  }
+  .hero-acts .hero-prices {
+    display: inline-flex;
+  }
+  .hero-acts .rating-line {
+    margin: 0;
   }
   .chapter[data-chapter='hero'] .hero-quick {
-    margin-top: 12px;
+    margin-top: 14px;
   }
   .hero-quick ul::-webkit-scrollbar {
     display: none;
@@ -1593,11 +1796,163 @@ p {
     transition: opacity 0.3s ease, visibility 0.3s;
   }
 }
-/* a very short phone: the sentence gives way to the car */
+/* an iPhone with its bars, a short phone: the sentence gives way to the car, the line under the
+   name and the row of prices say the same */
+@media (max-width: 760px) and (max-height: 700px) {
+  .tour-live .film .chapter[data-chapter='hero'] .chapter__text {
+    display: none;
+  }
+}
 @media (max-width: 760px) and (max-height: 520px) {
-  .tour-live .film .chapter[data-chapter='hero'] .chapter__text,
   .tour-live .film .chapter[data-chapter='hero'] .hero-hint {
     display: none;
+  }
+}
+/* a small phone, or one with its bars (320 × 568, 375 × 553, 360 × 640): the words of a chapter hold
+   between « Voir les prix » and the tabs */
+@media (max-width: 760px) and (max-height: 660px) and (orientation: portrait) {
+  .tour-live .film .chapter:not([data-chapter='hero']) .kicker {
+    margin-bottom: 0.5em;
+    font-size: 0.7rem;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__title {
+    font-size: 1.42rem;
+    margin-bottom: 0.35em;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__text {
+    margin-bottom: 0.5em;
+    font-size: 0.88rem;
+    line-height: 1.42;
+  }
+  .tour-live .film .readout {
+    margin: 0.4em 0 0.7em;
+  }
+  .tour-live .film .readout__label {
+    width: auto;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+  }
+  .tour-live .film .readout__value {
+    font-size: 1.35rem;
+  }
+  .tour-live .film .readout__unit {
+    font-size: 1rem;
+  }
+  .tour-live .film .chapter__link {
+    margin-top: 0.6em;
+  }
+  .tour-live .film .chapter__cta {
+    min-height: 46px;
+    padding-inline: 12px;
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+  /* the end of the film: the telephone and WhatsApp are in the bar just below */
+  .tour-live .film .contact-lines > :nth-child(n + 2) {
+    display: none;
+  }
+}
+/* a phone on its side: the words between the header and one row, the tabs and « Voir les prix »;
+   the ringed tab names the chapter */
+@media (max-width: 980px) and (max-height: 460px) and (orientation: landscape) {
+  .tour-live .film .tour__skip {
+    top: auto;
+    bottom: calc(16px + var(--under));
+  }
+  .tour-live .film .film__said {
+    top: calc(var(--header-h) + 14px);
+  }
+  .tour-live .film .film__hud {
+    right: calc(var(--gutter) + 146px);
+    bottom: calc(14px + var(--under));
+    gap: 8px;
+  }
+  .tour-live .film .film__tabs ul {
+    justify-content: flex-start;
+    margin-inline: calc(-1 * var(--gutter)) 0;
+    padding-inline: var(--gutter) 22px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+  }
+  .film__tabs ul::-webkit-scrollbar {
+    display: none;
+  }
+  .tour-live .film .film__tabs a {
+    min-height: 34px;
+    padding: 0 12px;
+  }
+  /* the first screen: the name on the left, the car on the right, in clear */
+  .tour-live .film .chapter[data-chapter='hero']::before {
+    background: linear-gradient(90deg, rgba(5, 6, 8, 0.86) 0, rgba(5, 6, 8, 0.6) 42%, rgba(5, 6, 8, 0) 72%);
+  }
+  .tour-live .film .chapter[data-chapter='hero'] :is(.hero-quick, .hero-hint) {
+    display: none;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) {
+    align-items: flex-end;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero'])::before {
+    background: linear-gradient(90deg, rgba(5, 6, 8, 0.92) 0, rgba(5, 6, 8, 0.72) 46%, rgba(5, 6, 8, 0) 78%);
+  }
+  .tour-live .film .chapter--right:not([data-chapter='hero'])::before {
+    background: linear-gradient(270deg, rgba(5, 6, 8, 0.92) 0, rgba(5, 6, 8, 0.72) 46%, rgba(5, 6, 8, 0) 78%);
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px 18px;
+    width: auto;
+    max-width: min(500px, 58vw);
+    margin: 0 auto 0 var(--gutter);
+    padding: 0 0 calc(70px + var(--under));
+  }
+  .tour-live .film .chapter--right:not([data-chapter='hero']) .chapter__copy {
+    margin: 0 var(--gutter) 0 auto;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__copy::before,
+  .tour-live .film .chapter:not([data-chapter='hero']) .kicker,
+  .tour-live .film .chapter .contact-lines,
+  .tour-live .film .chapter__hint {
+    display: none;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__title {
+    width: 100%;
+    margin: 0;
+    font-size: 1.42rem;
+    line-height: 1.08;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) .chapter__text {
+    width: 100%;
+    margin: 0 0 2px;
+    font-size: 0.88rem;
+    line-height: 1.42;
+  }
+  .tour-live .film .chapter:not([data-chapter='hero']) :is(.chapter__link, .ctas) {
+    margin: 0;
+  }
+  .tour-live .film .chapter__cta {
+    width: auto;
+    min-height: 42px;
+    padding-inline: 18px;
+    font-size: 0.88rem;
+  }
+  .tour-live .film .readout {
+    margin: 0;
+  }
+  .tour-live .film .readout__label {
+    width: auto;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+  }
+  .tour-live .film .readout__value {
+    font-size: 1.35rem;
+  }
+  .tour-live .film .readout__unit {
+    font-size: 1rem;
   }
 }
 .hero-quick small {
@@ -2026,6 +2381,15 @@ p {
   color: var(--muted);
   font-size: 0.95rem;
 }
+/* six services: 3 × 2; seven: 4 + 3 (never one alone on its line) */
+@media (min-width: 900px) {
+  .related__list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .related__list:has(> :nth-child(7)) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
 /* under the list: the pages it leaves out (src/templates/pages.js, alsoLine) */
 .related__more {
   margin: 20px 0 0;
@@ -2149,15 +2513,18 @@ p {
   stroke: #4a4638;
   stroke-width: 4;
 }
-/* the workshop breathes; a light runs along the route, a dot drives it (src/js/main.js draws the
-   route when the map comes into view) */
+/* when the map comes into view (src/js/main.js), the route draws itself, a dot drives it once to the
+   workshop and stays there, the workshop breathes three times: then nothing moves any more */
 .rm-pulse {
   fill: none;
   stroke: var(--accent);
   stroke-width: 3;
   transform-box: fill-box;
   transform-origin: center;
-  animation: rm-pulse 2.6s ease-out infinite;
+  opacity: 0;
+}
+[data-route-map].is-in .rm-pulse {
+  animation: rm-pulse 2.2s ease-out 2.4s 3;
 }
 @keyframes rm-pulse {
   from {
@@ -2176,17 +2543,19 @@ p {
   stroke-linecap: round;
   stroke-dasharray: 0.06 1;
   stroke-dashoffset: 0.06;
-  opacity: 0.85;
-  animation: map-streak 4.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  opacity: 0;
+}
+[data-route-map].is-in .map-streak {
+  animation: map-streak 3.4s cubic-bezier(0.45, 0, 0.25, 1) 2.2s;
 }
 @keyframes map-streak {
+  from {
+    opacity: 0.85;
+  }
   to {
     stroke-dashoffset: -1;
+    opacity: 0.85;
   }
-}
-/* the map is out of sight (src/js/main.js) */
-.is-away .map-streak {
-  animation-play-state: paused;
 }
 .map-car__glow {
   fill: rgba(var(--accent-rgb), 0.28);
@@ -2211,8 +2580,8 @@ p {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
 }
-[data-route-map].is-armed .map-car,
-[data-route-map].is-armed .map-streak {
+/* without script, the dot is not drawn: it would sit in the corner of the map */
+.map-car {
   opacity: 0;
 }
 [data-route-map].is-in .rm-route,
@@ -2221,10 +2590,6 @@ p {
 }
 [data-route-map].is-in .map-car {
   opacity: 1;
-  transition: opacity 0.6s 2.2s;
-}
-[data-route-map].is-in .map-streak {
-  opacity: 0.85;
   transition: opacity 0.6s 2.2s;
 }
 @keyframes rm-draw {
@@ -3500,7 +3865,7 @@ p {
   gap: 8px 24px;
   border-top: 1px solid var(--line);
   margin-top: 32px;
-  padding-block: 18px 28px;
+  padding-block: 18px calc(28px + env(safe-area-inset-bottom, 0px));
   color: var(--muted);
   font-size: 0.85rem;
 }
@@ -3508,162 +3873,68 @@ p {
   margin: 0;
 }
 
-/* ------------------------------------------------------------------ SOLAR CAR Premium button
-   (src/templates/pages.js, premiumButton): the levels' neon colours turning around a black pill,
-   a small card on hover or focus that says why the card pays for itself.
-   The colours are a disc that turns behind the pill (::before), the black is laid over it with
-   the ring left free (::after): a rotation, done by the graphics chip. Until 29 December 2026 the
-   angle of the gradient itself was animated: repainted sixty times a second by the page's own
-   thread, on every page, even with the button out of sight (nearly all the work of a page at rest) */
-.site-nav__cta--premium {
-  position: relative;
-}
-.btn-premium {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.42em;
-  min-height: 40px;
-  padding: calc(0.42em + 2px) calc(0.95em + 2px);
-  border-radius: 999px;
-  border: 0;
-  background: #0b0b10;
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.9rem;
-  text-decoration: none;
-  white-space: nowrap;
-  box-shadow: 0 0 22px -4px rgba(138, 107, 255, 0.55), 0 0 30px -10px rgba(255, 61, 139, 0.6);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-.btn-premium::before {
-  content: '';
-  position: absolute;
-  z-index: -2;
-  top: 50%;
-  left: 50%;
-  width: 116%;
-  aspect-ratio: 1;
-  background: conic-gradient(#ff3d8b, #8a6bff, #3dd6ff, #c6ff3d, #e9cd82, #ff8a3d, #ff3d8b);
-  transform: translate(-50%, -50%);
-  animation: premium-turn 5s linear infinite;
-}
-.btn-premium::after,
-.site-nav__list a.btn-premium::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 2px;
-  width: auto;
-  height: auto;
-  border-radius: inherit;
-  background: #0b0b10;
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-.btn-premium:hover,
-.btn-premium:focus-visible {
-  transform: translateY(-1px);
-  box-shadow: 0 0 30px -2px rgba(138, 107, 255, 0.75), 0 0 40px -8px rgba(255, 61, 139, 0.8);
-}
-.btn-premium__spark {
-  color: #e9cd82;
-  font-size: 0.95em;
-  animation: premium-spark 2.4s ease-in-out infinite;
-}
-.btn-premium__plus {
-  margin-left: 1px;
-  font-weight: 900;
-  background: linear-gradient(135deg, #e9cd82, #ff3d8b 55%, #8a6bff);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.btn-premium__tag {
-  font-size: 0.74em;
-  font-weight: 800;
-  padding: 0.16em 0.5em;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #e9cd82, #fff3c4, #e9cd82);
-  color: #0b0c0f;
-}
-@keyframes premium-turn {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-@keyframes premium-spark {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.85) rotate(0deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.15) rotate(45deg);
-  }
-}
+/* ------------------------------------------------------------------ « Premium+ » in the menu */
+/* on a computer, a small card under the link says why the card pays for itself
+   (src/templates/pages.js, premiumLink) */
 .premium-pop {
   position: absolute;
-  top: calc(100% + 12px);
-  right: -40px;
+  top: calc(100% + 8px);
+  left: -20px;
   z-index: 60;
-  width: 300px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  border: 1px solid rgba(138, 107, 255, 0.45);
-  background: radial-gradient(120% 90% at 100% 0%, rgba(138, 107, 255, 0.18), transparent 60%), rgba(10, 10, 14, 0.97);
-  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.9), 0 0 40px -18px rgba(255, 61, 139, 0.6);
+  width: 320px;
+  padding: 18px 20px;
+  border: 1px solid rgba(var(--accent-rgb), 0.34);
+  border-radius: 18px;
+  background: #0d0e11;
+  box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.95);
   color: var(--text-2);
-  font-size: 0.86rem;
-  line-height: 1.45;
+  font-size: 0.88rem;
+  font-weight: 400;
+  line-height: 1.5;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(6px);
+  transform: translateY(8px);
   transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
   pointer-events: none;
 }
 .premium-pop__k {
   margin: 0;
-  font: 700 0.72rem/1.2 var(--font-mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #c9b8ff;
+  color: var(--gold-200);
+  font: 500 0.75rem/1.2 var(--font-mono);
 }
 .premium-pop__big {
-  margin: 4px 0 8px;
+  margin: 8px 0 10px;
+  color: var(--text);
   font-size: 1.7rem;
-  font-weight: 800;
-  color: #fff;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 .premium-pop__big small {
+  color: var(--text-2);
   font-size: 0.55em;
   font-weight: 500;
-  color: var(--text-2);
+  letter-spacing: 0;
 }
 .premium-pop ul {
-  margin: 0 0 10px;
-  padding-left: 18px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
 }
 .premium-pop li {
-  margin: 4px 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
 }
 .premium-pop b {
-  color: #fff;
+  color: var(--text);
 }
 .premium-pop__go {
-  font-weight: 700;
-  color: #e9cd82;
+  color: var(--gold-200);
+  font-weight: 600;
 }
 @media (min-width: 981px) {
-  .site-nav__cta--premium:hover .premium-pop,
-  .site-nav__cta--premium:focus-within .premium-pop {
+  .site-nav__premium > a:hover + .premium-pop,
+  .site-nav__premium > a:focus-visible + .premium-pop {
     opacity: 1;
     visibility: visible;
     transform: none;
@@ -3673,352 +3944,139 @@ p {
   .premium-pop {
     display: none;
   }
-  .site-nav__cta--premium .btn-premium {
-    width: 100%;
-    justify-content: center;
-    margin-top: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .btn-premium::before,
-  .btn-premium__spark {
-    animation: none;
-  }
-}
-/* (the menu's links rules never touch the button: its own padding, colour, no gold underline) */
-.site-nav__list a.btn-premium {
-  display: inline-flex;
-  padding: calc(0.42em + 2px) calc(0.95em + 2px);
-  border-bottom: 0;
-  color: #fff;
-}
-@media (max-width: 980px) {
-  .site-nav__list a.btn-premium {
-    display: flex;
-    justify-content: center;
-    padding: calc(0.7em + 2px) calc(1em + 2px);
-    border-bottom: 0;
-  }
-}
-/* « Premium+ » on the costlier services' pages (src/templates/pages.js, premiumPitch) */
-.premium-pitch {
-  position: relative;
-}
-.pp {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: clamp(24px, 5vw, 64px);
-  align-items: center;
-  padding: clamp(22px, 4vw, 44px);
-  border-radius: 28px;
-  border: 1px solid rgba(138, 107, 255, 0.35);
-  background:
-    radial-gradient(80% 120% at 0% 0%, rgba(138, 107, 255, 0.16), transparent 60%),
-    radial-gradient(70% 100% at 100% 100%, rgba(255, 61, 139, 0.12), transparent 60%),
-    rgba(10, 10, 14, 0.8);
-  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
-}
-.pp__kicker {
-  color: #c9b8ff;
-}
-.pp h2 {
-  margin: 0.2em 0 0.4em;
-}
-.pp .lead b {
-  color: #fff;
-}
-.pp__calc {
-  list-style: none;
-  margin: 18px 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.pp__calc li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 4px 14px;
-  align-items: baseline;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-}
-.pp__calc span {
-  color: var(--text-2);
-}
-.pp__calc b {
-  font-variant-numeric: tabular-nums;
-}
-.pp__calc i {
-  font-style: normal;
-  font-weight: 800;
-  color: #c6ff3d;
-  font-variant-numeric: tabular-nums;
-}
-.pp__calc em {
-  grid-column: 1 / -1;
-  font-style: normal;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.pp__calc em.is-paid {
-  color: #2ef2a0;
-  font-weight: 700;
-}
-.pp__gifts {
-  color: var(--text-2);
-  font-size: 0.95rem;
-}
-.btn-premium--big {
-  min-height: 52px;
-  padding: calc(0.6em + 2px) calc(1.4em + 2px);
-  font-size: 1.02rem;
-}
-/* the narrowest phones (320px): the button was 2px wider than the page */
-@media (max-width: 340px) {
-  .btn-premium--big {
-    padding-inline: calc(0.8em + 2px);
-  }
-}
-@media (max-width: 860px) {
-  .pp {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pp__card {
-    max-width: 340px;
-    margin: 0 auto;
-  }
-}
-/* the small card that slides in once a visit (src/js/main.js) */
-.premium-toast {
-  position: fixed;
-  z-index: 55;
-  left: 16px;
-  bottom: 16px;
-  width: min(360px, calc(100vw - 32px));
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  border: 2px solid transparent;
-  background:
-    linear-gradient(rgba(11, 11, 16, 0.97), rgba(11, 11, 16, 0.97)) padding-box,
-    linear-gradient(120deg, #ff3d8b, #8a6bff, #3dd6ff, #e9cd82) border-box;
-  box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.9), 0 0 40px -16px rgba(138, 107, 255, 0.7);
-  transform: translateY(140%);
-  opacity: 0;
-  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s ease, bottom 0.3s ease;
-}
-.premium-toast.is-on {
-  transform: none;
-  opacity: 1;
-}
-.premium-toast p {
-  margin: 0;
-  display: grid;
-  gap: 2px;
-  padding-right: 22px;
-  font-size: 0.9rem;
-  color: var(--text-2);
-}
-.premium-toast b {
-  color: #fff;
-}
-.premium-toast .btn-premium {
-  justify-self: start;
-}
-.premium-toast__x {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  background: none;
-  color: var(--text-2);
-  font-size: 22px;
-  cursor: pointer;
-}
-/* on a phone, one slim line above the quick actions: the offer, the link, the cross (the detail
-   sentence is on the page itself and on /premium/) */
-@media (max-width: 760px) {
-  .premium-toast {
-    bottom: calc(86px + env(safe-area-inset-bottom));
-    left: 10px;
-    width: calc(100vw - 20px);
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 42px 8px 14px;
-    border-radius: 14px;
-  }
-  .premium-toast p {
-    padding-right: 0;
-    font-size: 0.82rem;
-    line-height: 1.3;
-  }
-  .premium-toast p > span {
-    display: none;
-  }
-  .premium-toast .btn-premium {
-    justify-self: end;
-    min-height: 34px;
-    padding: calc(0.3em + 2px) calc(0.8em + 2px);
-    font-size: 0.8rem;
-  }
-  .premium-toast__x {
-    top: 50%;
-    right: 3px;
-    width: 38px;
-    height: 38px;
-    transform: translateY(-50%);
-  }
-  /* the quick actions tuck away over the footer: the line comes down with them */
-  body:has(.action-bar.is-hidden) .premium-toast {
-    bottom: calc(10px + env(safe-area-inset-bottom));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .premium-toast {
-    transition: none;
-  }
 }
 
-
-/* ------------------------------------------------------------------ header phone */
-.site-header__phone {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-size: 0.9rem;
-  text-decoration: none;
-  color: var(--text);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.site-header__phone svg {
-  color: var(--gold-600);
-}
-@media (max-width: 1360px) {
-  .site-header__phone span {
-    display: none;
-  }
-}
-/* small screens: the quote, the booking and the phone stay one tap away, outside the menu (the
-   film hides the bottom action bar) */
-.site-header__quote,
-.site-header__book {
-  display: none;
-}
-.site-header__book {
-  gap: 0.28em; /* « Prendre » and « RDV »: a word space, not the buttons' icon gap */
-}
-@media (max-width: 980px) {
-  .site-header__logo {
-    order: 0;
-    margin-right: auto;
-  }
-  .site-header__quote,
-  .site-header__book {
-    display: inline-flex;
-    order: 1;
-    min-height: 40px;
-    padding: 0.45em 1.05em;
-  }
-  .site-header__phone {
-    order: 2;
-    width: 42px;
-    height: 42px;
-    justify-content: center;
-    border-radius: 12px;
-    border: 1px solid var(--border-strong);
-    background: rgba(255, 255, 255, 0.04);
-  }
-  .site-nav {
-    order: 3;
-  }
-  .site-header {
-    gap: 10px;
-  }
-}
-/* phones: « RDV » alone, tighter buttons so that the logo, Devis, RDV, the phone and the menu fit */
-@media (max-width: 520px) {
-  .site-header__book-long {
-    display: none;
-  }
-  .site-header__quote,
-  .site-header__book {
-    padding: 0.45em 0.8em;
-    font-size: 0.85rem;
-  }
-  .site-header {
-    gap: 8px;
-  }
-}
-@media (max-width: 359px) {
-  .site-header__phone {
-    display: none;
-  }
-}
-
-/* ------------------------------------------------------------------ mobile quick actions */
+/* ------------------------------------------------------------------ the bar of the phones */
+/* The four ways to the workshop, under the thumb on every page (src/templates/pages.js, actionBar).
+   It covers 82 px at the bottom of the screen, never more than 90 with an iPhone's home line
+   (--bar-zone): what must be seen there stays above it. Tucked away over the footer, which holds the
+   same links. On a phone on its side there is no room for it: the header takes the actions back. */
 .action-bar {
   display: none;
 }
 @media (max-width: 760px) {
+  .site-header__acts {
+    display: none;
+  }
+  .site-nav {
+    margin-left: auto;
+  }
+  :root {
+    --bar-zone: 82px;
+  }
+  html:not(.bar-tucks) body {
+    padding-bottom: calc(var(--bar-zone) + 4px);
+  }
   .action-bar {
     position: fixed;
     z-index: 60;
     left: 10px;
     right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 8px));
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    grid-template-columns: 1fr 1.08fr 0.9fr 1.5fr;
+    gap: 3px;
+    height: 62px;
     padding: 6px;
-    border-radius: 18px;
-    background: rgba(0, 0, 0, 0.92);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(233, 205, 130, 0.25);
-    box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.6);
-    transition: transform 0.35s ease, opacity 0.35s ease;
+    transition: transform 0.32s var(--ease), opacity 0.32s ease, visibility 0.32s;
+    view-transition-name: action-bar;
   }
-  .action-bar a {
+  /* the text of the page dissolves under the bar, instead of coming out below it cut in half */
+  .action-bar::before {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    inset: -26px -10px calc(-1 * max(10px, env(safe-area-inset-bottom, 0px) - 8px));
+    background: linear-gradient(180deg, rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.92) 46%);
+    pointer-events: none;
+  }
+  .action-bar::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border: 1px solid rgba(var(--accent-rgb), 0.28);
+    border-radius: 19px;
+    background: #050607;
+    pointer-events: none;
+  }
+  .action-bar > a {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
-    padding: 8px 4px;
-    border-radius: 12px;
-    color: var(--on-dark);
-    text-decoration: none;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    border-radius: 14px;
+    color: var(--text);
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.18s ease;
   }
-  .action-bar a svg {
+  .action-bar > a svg {
     color: var(--gold-300);
   }
-  .action-bar a.action-bar__main {
+  .action-bar > a:active {
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .action-bar > a.action-bar__main {
     background: var(--gold-metal);
     color: var(--on-accent);
+    box-shadow: inset 0 1px 0 rgba(255, 248, 225, 0.5);
   }
-  .action-bar a.action-bar__main svg {
-    color: var(--on-accent);
+  .action-bar > a.action-bar__main svg {
+    color: inherit;
+  }
+  .has-form .action-bar > a.action-bar__main {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+    color: var(--text);
+  }
+  .has-form .action-bar > a.action-bar__main svg {
+    color: var(--gold-300);
   }
   .action-bar.is-hidden {
-    transform: translateY(140%);
     opacity: 0;
-    pointer-events: none;
-  }
-  body {
-    padding-bottom: 86px;
+    visibility: hidden;
+    transform: translateY(130%);
   }
 }
-
+@media (max-width: 359px) {
+  .action-bar > a {
+    font-size: 0.7rem;
+  }
+}
+/* the appointment and the quote are in the bar, on the same screen: the header of a page keeps the
+   button that leads into the page, as its one button */
+@media (max-width: 760px) {
+  body:not(.no-bar) :is(.service-hero, .chapter) .ctas > :is([href^='/reservation/'], [href^='/contact/']) {
+    display: none;
+  }
+  body:not(.no-bar) .service-hero .ctas > .btn--ghost {
+    --b: rgba(247, 244, 236, 0.5);
+    background: rgba(5, 6, 8, 0.42);
+  }
+}
+/* a small phone on its side */
+@media (max-width: 760px) and (max-height: 430px) and (orientation: landscape) {
+  :root {
+    --bar-zone: 0px;
+  }
+  .action-bar:not(.book-bar) {
+    display: none;
+  }
+  .site-nav {
+    margin-left: 0;
+  }
+  .site-header__acts {
+    display: flex;
+  }
+}
 /* ------------------------------------------------------------------ marquee band */
 .marquee {
   overflow: hidden;
@@ -4031,7 +4089,6 @@ p {
   align-items: center;
   width: max-content;
   gap: 28px;
-  animation: marquee 42s linear infinite;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -4050,24 +4107,16 @@ p {
   -webkit-text-stroke: 0;
   font-size: 0.55em;
 }
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* ------------------------------------------------------------------ partner brands */
+/* every logo, still, on the workshop's page (the band that slid on every page is gone) */
 .brands {
-  overflow: hidden;
   color: var(--on-dark);
-  /* far down the page: not laid out, and its logos (CSS masks) not downloaded, until it nears
-     the screen */
+  /* not laid out, and its logos (CSS masks) not downloaded, until it nears the screen */
   content-visibility: auto;
-  contain-intrinsic-size: auto 340px;
+  contain-intrinsic-size: auto 480px;
 }
 .brands__head {
   max-width: 720px;
-  margin-bottom: 28px;
 }
 .brands__head h2 {
   color: var(--text);
@@ -4075,83 +4124,184 @@ p {
 .brands__head p:last-child {
   color: var(--on-dark-muted);
 }
-.brands__band {
-  display: flex;
-  width: max-content;
-  /* fade at both ends */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-}
-.brands__band:hover .brands__track {
-  animation-play-state: paused;
-}
-.brands__track {
-  display: flex;
-  gap: 14px;
-  margin: 0;
-  padding: 0 14px 0 0;
+.brands__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  margin: clamp(20px, 3vw, 36px) 0 0;
+  padding: 0;
   list-style: none;
-  animation: brands 38s linear infinite;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
 }
-.brands__item {
+.brands__list li {
   display: grid;
   place-items: center;
-  min-width: 170px;
-  height: 78px;
-  padding: 0 26px;
-  border: 1px solid rgba(233, 205, 130, 0.22);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
-  transition: border-color 0.3s ease, transform 0.3s ease;
+  height: 104px;
+  padding: 0 14px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
-.brands__item:hover {
-  border-color: rgba(233, 205, 130, 0.6);
-  transform: translateY(-3px);
-}
-.brands__item span {
+.brands__list span {
+  color: var(--text-2);
   font-weight: 800;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
-  background: var(--gold-metal);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 .brands__logo {
   display: block;
   /* set per logo from its proportions (src/templates/pages.js partnersBlock) */
-  width: var(--w, 120px);
-  height: var(--h, 58px);
-  background: var(--gold-metal);
-  background-size: 200% 100%;
+  width: var(--w, 110px);
+  height: var(--h, 46px);
+  background: var(--text-2);
   -webkit-mask: var(--logo) center / contain no-repeat;
   mask: var(--logo) center / contain no-repeat;
 }
-@keyframes brands {
-  to {
-    transform: translateX(-100%);
+@media (max-width: 480px) {
+  .brands__list {
+    grid-template-columns: 1fr 1fr;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .brands__band {
-    width: auto;
-    flex-wrap: wrap;
-    -webkit-mask-image: none;
-    mask-image: none;
-    padding-inline: var(--gutter);
-  }
-  .brands__track {
-    animation: none;
-    flex-wrap: wrap;
-  }
-  .brands__track[aria-hidden='true'] {
-    display: none;
+@media (min-width: 1000px) {
+  .brands__list {
+    grid-template-columns: repeat(7, 1fr);
   }
 }
 
+/* ------------------------------------------------------------------ the end of a page */
+/* the brands, the gift card, the Premium card: one line on a computer, three rows on a phone, each
+   one a link to its page (src/templates/pages.js, extrasBlock) */
+.extras {
+  padding-block: 8px clamp(44px, 6vw, 80px);
+}
+.extras__row {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.extras__row > li {
+  position: relative;
+  padding: 18px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.extras__row > li > a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  color: var(--text);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+}
+/* the whole cell leads to the page */
+.extras__row > li > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.extras__row i {
+  flex: none;
+  color: var(--gold-300);
+  font-style: normal;
+  transition: transform 0.25s var(--ease);
+}
+.extras__row > li > a:hover i {
+  transform: translateX(4px);
+}
+.extras__row p {
+  margin: 5px 0 0;
+  color: var(--text-3);
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+.extras__more {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 100%;
+}
+.extras__more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.extras__more > summary::-webkit-details-marker {
+  display: none;
+}
+.extras__more > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid var(--gold-300);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+.extras__more[open] > summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+.pp__calc {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.pp__calc li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1px 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pp__calc b {
+  color: var(--text);
+  font-weight: 600;
+}
+.pp__calc i {
+  color: var(--gold-200);
+}
+.pp__calc em {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 0.84rem;
+  font-style: normal;
+}
+.pp__calc em.is-paid {
+  color: var(--gold-200);
+}
+@media (min-width: 900px) {
+  .extras__row {
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+  .extras__row > li {
+    padding: 26px clamp(18px, 2.4vw, 34px) 28px;
+    border-bottom: 0;
+  }
+  .extras__row > li + li {
+    border-left: 1px solid var(--line);
+  }
+  .extras__row > li:first-child {
+    padding-left: 0;
+  }
+  .extras__row > li:last-child {
+    padding-right: 0;
+  }
+}
 /* ------------------------------------------------------------------ the workshop (address + map) */
 .visit {
   color: var(--on-dark);
@@ -4321,7 +4471,7 @@ p {
   font-size: clamp(9px, 1.7cqw, 12px);
   font-weight: 700;
 }
-/* the workshop: a gold point that breathes */
+/* the workshop: a gold point that breathes three times when its map comes into view */
 .plan__pin {
   width: 0;
   height: 0;
@@ -4343,7 +4493,10 @@ p {
   inset: -12px;
   border-radius: 50%;
   border: 2px solid rgba(var(--accent-rgb), 0.7);
-  animation: plan-pulse 2.4s ease-out infinite;
+  opacity: 0;
+}
+[data-route-map].is-in .plan__pin i::after {
+  animation: plan-pulse 2.4s ease-out 2.2s 3;
 }
 .plan__pin--zoom i {
   left: -12px;
@@ -4907,54 +5060,52 @@ p {
 .stars i.half {
   background: linear-gradient(90deg, #e7a91a 50%, rgba(255, 255, 255, 0.2) 50%);
 }
-/* the reviews in a slow band that scrolls by itself, like the partner brands: the list twice in
-   a row, each copy sliding by its own width (about 55 px a second), stopped as soon as the pointer
-   is over the reviews (score line or cards) or the keyboard focus is in them, so a review can be
-   read; still and scrollable sideways when less motion is asked for */
-.reviews__band {
-  display: flex;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
-}
-.reviews__live:hover .reviews__track,
-.reviews__band:focus-within .reviews__track,
-.reviews__band.is-paused .reviews__track {
-  animation-play-state: paused;
-}
+/* the reviews in a row, slid by hand (the finger, the wheel, the two arrows of a computer): they moved
+   by themselves until 30 December 2026, which is no way to read */
 .reviews__track {
   display: flex;
-  flex: none;
   gap: 14px;
-  margin: 0;
-  padding: 6px 14px 10px 0;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 6px var(--gutter) 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
   list-style: none;
-  animation: reviews 28s linear infinite;
+}
+.reviews__track::-webkit-scrollbar {
+  display: none;
 }
 .reviews__track > li {
-  flex: 0 0 min(300px, 78vw);
+  flex: 0 0 min(320px, 82vw);
+  scroll-snap-align: start;
 }
-@keyframes reviews {
-  to {
-    transform: translateX(-100%);
+.reviews__arrows {
+  display: none;
+  gap: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .reviews__arrows {
+    display: inline-flex;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .reviews__band {
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .reviews__track {
-    animation: none;
-  }
-  .reviews__track[aria-hidden='true'] {
-    display: none;
-  }
-  .reviews__track > li {
-    scroll-snap-align: start;
-  }
+.reviews__arrows button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.reviews__arrows button:hover {
+  border-color: var(--gold-300);
 }
 .review-card {
   display: grid;
@@ -5258,197 +5409,31 @@ p {
   border-color: rgba(255, 255, 255, 0.35);
 }
 
-/* ------------------------------------------------------------------ garage ambience (backdrop) */
-/* Fixed under every page (src/js/ambient.js draws the smoke): linear tubes on the ceiling seen in
-   perspective, a wet floor that reflects them, slow smoke, and a light that sweeps the room now
-   and then. Transforms and opacity only: the compositor animates it without the main thread. */
+/* ------------------------------------------------------------------ backdrop */
+/* The page is black. A very soft light falls on its first screen, as from a ceiling, and scrolls
+   away with it. Nothing is drawn and nothing moves (until 30 December 2026: ceiling tubes in
+   perspective, smoke, dust and a sweep of light behind every text, src/js/ambient.js). The seasonal
+   looks, further down, put their own colours there and keep them on the whole screen. */
 .ambient {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+  background: radial-gradient(95% 58% at 50% 0, rgba(176, 184, 204, 0.085), transparent 100%);
+}
+html[data-saison] .ambient {
   position: fixed;
   inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  contain: strict;
-  background: radial-gradient(120% 60% at 50% -8%, rgba(150, 160, 180, 0.11), transparent 62%), radial-gradient(80% 50% at 50% 112%, rgba(var(--accent-rgb), 0.08), transparent 70%), var(--bg);
-}
-/* ceiling tubes and wet floor: drawn once in perspective by src/js/ambient.js */
-.ambient__room {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  transition: opacity 1.6s ease;
-}
-.ambient.is-on .ambient__room {
-  opacity: var(--tubes-on, 0.42);
-}
-/* smoke: two canvases drifting in opposite directions, stretched and smoothed */
-.ambient__haze {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 3s ease;
-}
-.ambient.is-on .ambient__haze {
-  opacity: 1;
-}
-.ambient__smoke {
-  position: absolute;
-  left: -30%;
-  top: 0;
-  width: 160%;
-  height: 100%;
-  opacity: 0.36;
-  transform: translate3d(-7%, 3%, 0) scale(1.05);
-}
-.ambient__smoke--b {
-  opacity: 0.26;
-  transform: scaleX(-1) translate3d(-6%, -2%, 0) scale(1.12);
-}
-/* motion once the page has loaded: the smoke drifts and swells, the tubes breathe */
-.ambient.is-live .ambient__smoke {
-  animation: smoke-a 26s ease-in-out infinite alternate, smoke-breathe 9s ease-in-out infinite alternate;
-}
-.ambient.is-live .ambient__smoke--b {
-  animation: smoke-b 34s ease-in-out infinite alternate, smoke-breathe 12s ease-in-out -4s infinite alternate;
-}
-/* (the tubes: once they have finished appearing; begun during that fade, the breathing stayed on
-   the page's own thread for the whole visit) */
-.ambient.is-breathing .ambient__room {
-  animation: tubes-breathe 7s ease-in-out infinite alternate;
-}
-@keyframes smoke-breathe {
-  from {
-    opacity: 0.22;
-  }
-  to {
-    opacity: 0.44;
-  }
-}
-@keyframes tubes-breathe {
-  from {
-    opacity: var(--tubes-on, 0.42);
-  }
-  to {
-    opacity: calc(var(--tubes-on, 0.42) * 0.82);
-  }
-}
-/* dust in the light, rising slowly (a canvas twice the screen's height, looped) */
-.ambient__dust {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 200%;
-  opacity: 0;
-  transition: opacity 2s ease;
-}
-.ambient.is-live .ambient__dust {
-  opacity: 0.8;
-  animation: dust-rise 46s linear infinite;
-}
-@keyframes dust-rise {
-  to {
-    transform: translate3d(0, -50%, 0);
-  }
-}
-@keyframes smoke-a {
-  from {
-    transform: translate3d(-11%, 4%, 0) scale(1.05);
-  }
-  to {
-    transform: translate3d(11%, -4%, 0) scale(1.22);
-  }
-}
-@keyframes smoke-b {
-  from {
-    transform: scaleX(-1) translate3d(-10%, -3%, 0) scale(1.16);
-  }
-  to {
-    transform: scaleX(-1) translate3d(12%, 5%, 0) scale(1.02);
-  }
-}
-/* a soft band of light crosses the room every so often */
-.ambient__sweep {
-  position: absolute;
-  top: -20%;
-  bottom: -20%;
-  left: 0;
-  width: 34vw;
-  background: linear-gradient(90deg, transparent, rgba(255, 246, 225, 0.05) 42%, rgba(255, 246, 225, 0.085) 50%, rgba(255, 246, 225, 0.05) 58%, transparent);
-  transform: translate3d(-45vw, 0, 0) skewX(-14deg);
-}
-.ambient.is-live .ambient__sweep {
-  animation: sweep 9s cubic-bezier(0.45, 0, 0.25, 1) 1s infinite;
-}
-@keyframes sweep {
-  0% {
-    transform: translate3d(-45vw, 0, 0) skewX(-14deg);
-  }
-  60%,
-  100% {
-    transform: translate3d(125vw, 0, 0) skewX(-14deg);
-  }
-}
-/* film grain and vignette over the whole backdrop */
-.ambient::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(140% 100% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.55)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: 0.5;
-  mix-blend-mode: soft-light;
-}
-/* while the 3D tour fills the screen, the backdrop rests */
-.ambient.is-paused *,
-.ambient.is-paused {
-  animation-play-state: paused !important;
-}
-/* scroll: the smoke rises a little, the ceiling recedes (where the browser supports it) */
-@supports (animation-timeline: scroll()) {
-  .ambient.is-live .ambient__haze {
-    animation: haze-scroll linear both;
-    animation-timeline: scroll(root);
-  }
-  @keyframes haze-scroll {
-    to {
-      translate: 0 -12vh;
-    }
-  }
-}
-@media (max-width: 760px) {
-  .ambient {
-    --tubes-on: 0.32;
-  }
-  .ambient__sweep {
-    width: 60vw;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ambient * {
-    animation: none !important;
-  }
-  .ambient__sweep {
-    display: none;
-  }
+  height: auto;
 }
 @media print {
   .ambient {
     display: none;
   }
 }
-
 /* ------------------------------------------------------------------ V3 finish: modern details */
-/* header: the gold underline of the current page, a thinner and calmer one */
-.site-header__logo img {
-  height: 40px;
-}
-.site-header__quote,
-.site-header__book,
-.site-nav__cta .btn {
-  min-height: 40px;
-}
 /* section heads: a large title, the lead beside it on wide screens */
 .section-head {
   max-width: 980px;
@@ -5606,17 +5591,6 @@ p {
 .service-hero__media::after {
   background: linear-gradient(90deg, rgba(5, 6, 8, 0.9) 0%, rgba(5, 6, 8, 0.55) 45%, rgba(5, 6, 8, 0.12) 75%), linear-gradient(0deg, var(--bg) 0%, rgba(7, 8, 10, 0.6) 22%, transparent 48%);
 }
-.service-hero__media img {
-  animation: hero-drift 24s ease-out both;
-}
-@keyframes hero-drift {
-  from {
-    transform: scale(1.08);
-  }
-  to {
-    transform: scale(1);
-  }
-}
 .service-hero h1 {
   max-width: 16ch;
 }
@@ -5663,16 +5637,99 @@ p {
   }
 }
 
-/* ------------------------------------------------------------------ page transitions */
+/* ------------------------------------------------------------------ from one page to the next */
+/* The page one leaves goes out first, the other comes in after it: never two texts one over the other.
+   The photo of a card grows until it is the header of its page, and goes back to its card (the places
+   are worked out by src/js/passage.js). Nothing but `transform` and `opacity` moves. */
 @view-transition {
   navigation: auto;
 }
-.site-header {
-  view-transition-name: site-header;
+::view-transition-group(site-header),
+::view-transition-group(action-bar) {
+  z-index: 9;
 }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.32s;
+/* (the group of the photo keeps the browser's own movement until passage.js has read it) */
+.arrives::view-transition-group(root),
+.arrives::view-transition-group(site-header),
+.arrives::view-transition-group(action-bar),
+.arrives::view-transition-group(hero-copy),
+.photo-moves::view-transition-group(photo) {
+  animation: none;
+}
+.arrives::view-transition-old(root) {
+  animation: pass-out 0.13s linear both;
+}
+.arrives::view-transition-new(root) {
+  animation: pass-in 0.22s 0.1s linear both;
+}
+.arrives::view-transition-old(hero-copy) {
+  animation: pass-out 0.1s linear both;
+}
+.arrives::view-transition-new(hero-copy) {
+  animation: pass-in 0.22s 0.16s linear both, pass-rise 0.4s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.arrives::view-transition-old(photo) {
+  animation: pass-out 0.2s linear both;
+}
+.arrives::view-transition-new(photo) {
+  animation: pass-in 0.24s linear both;
+}
+.photo-moves::view-transition-image-pair(photo) {
+  isolation: auto;
+}
+.photo-moves::view-transition-old(photo) {
+  width: var(--photo-w);
+  height: var(--photo-h);
+  object-fit: fill;
+  transform-origin: 0 0;
+  animation: photo-from 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-out 0.12s 0.24s linear forwards;
+}
+.photo-moves::view-transition-new(photo) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  transform-origin: 0 0;
+  animation: photo-to 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.17s 0.09s linear both;
+}
+/* on the way back, the header is larger than the card it returns to: what sticks out goes first */
+.photo-returns::view-transition-old(photo) {
+  animation-duration: 0.44s, 0.15s;
+  animation-delay: 0s, 0.09s;
+}
+.photo-returns::view-transition-new(photo) {
+  animation-duration: 0.44s, 0.13s;
+  animation-delay: 0s, 0.02s;
+}
+@keyframes pass-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pass-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pass-rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+@keyframes photo-from {
+  from {
+    transform: var(--photo-a);
+  }
+  to {
+    transform: var(--photo-b);
+  }
+}
+@keyframes photo-to {
+  from {
+    transform: var(--photo-c);
+  }
+  to {
+    transform: translate(0, 0) scale(1);
+  }
 }
 
 /* ------------------------------------------------------------------ motion */
@@ -5710,35 +5767,14 @@ p {
 
 @media (prefers-reduced-motion: reduce) {
   .marquee__track,
-  .btn--primary,
-  .btn--primary::before,
-  .btn--primary::after,
-  .site-nav__sub li,
+  .btn,
   .site-nav__list.is-open > li {
     animation: none !important;
     transition: none !important;
   }
-  .site-nav__sub li {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-  .btn--primary:hover {
-    transform: none;
-  }
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
-  }
-}
-
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateX(-14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 
@@ -6317,18 +6353,8 @@ button.cal__day.is-on {
   left: 0;
   width: 260%;
   background: linear-gradient(112deg, transparent 42%, rgba(255, 244, 214, 0.09) 50%, transparent 58%);
-  transform: translateX(-80%);
+  transform: translateX(-40%);
   pointer-events: none;
-  animation: paysafe-sheen 7s ease-in-out infinite;
-}
-@keyframes paysafe-sheen {
-  0%,
-  55% {
-    transform: translateX(-80%);
-  }
-  100% {
-    transform: translateX(24.6%);
-  }
 }
 .paysafe > * {
   position: relative;
@@ -7055,7 +7081,7 @@ button.cal__day.is-on {
   .action-bar.book-bar {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    padding: 8px 8px 8px 16px;
+    padding: 7px 7px 7px 16px;
   }
   .book-bar p {
     margin: 0;
@@ -7167,15 +7193,12 @@ html[data-saison='neon'] {
   --gold-metal: linear-gradient(100deg, #ffd166 0%, #ff8a4c 22%, #ff4f9a 47%, #ff7a45 72%, #ffc85a 100%);
   --gold-soft: linear-gradient(135deg, #ffc85a, #ff4f9a);
   --neon-cyan: #52f0ff;
-  --tube-rgb: 255, 92, 190;
-  --tube-rgb-2: 82, 240, 255;
 }
 html[data-saison='neon'] .ambient {
   background: radial-gradient(120% 60% at 50% -8%, rgba(170, 70, 255, 0.18), transparent 62%), radial-gradient(90% 55% at 50% 112%, rgba(255, 79, 163, 0.18), transparent 70%), var(--bg);
 }
 html[data-saison='neon'] .site-header {
-  background: rgba(14, 6, 24, 0.76);
-  border-bottom-color: transparent;
+  background: rgba(14, 6, 24, 0.94);
 }
 html[data-saison='neon'] .site-header::after {
   content: '';
@@ -7191,10 +7214,12 @@ html[data-saison='neon'] .site-header::after {
 html[data-saison='neon'] .logo-saison--neon {
   filter: drop-shadow(0 0 6px rgba(255, 79, 163, 0.6));
 }
-html[data-saison='neon'] .btn--primary {
+html[data-saison='neon'] .btn--gold,
+html[data-saison='neon'] .has-form :is(main, .book-bar) .btn--primary {
   box-shadow: 0 0 0 1px rgba(255, 170, 215, 0.55), 0 12px 30px -12px rgba(255, 61, 139, 0.9), 0 0 22px -4px rgba(255, 79, 163, 0.7);
 }
-html[data-saison='neon'] .btn--primary:hover {
+html[data-saison='neon'] .btn--gold:hover,
+html[data-saison='neon'] .has-form :is(main, .book-bar) .btn--primary:hover {
   box-shadow: 0 0 0 1px rgba(255, 200, 230, 0.8), 0 16px 36px -12px rgba(255, 61, 139, 0.95), 0 0 34px -2px rgba(255, 79, 163, 0.9);
 }
 html[data-saison='neon'] .btn--ghost {
@@ -7266,14 +7291,20 @@ html[data-saison='neon'] .saison-horizon {
   background-image: linear-gradient(90deg, rgba(255, 70, 190, 0.9) 0 2px, transparent 2px 100%), linear-gradient(0deg, rgba(255, 70, 190, 0.9) 0 2px, transparent 2px 100%);
   background-size: 64px 64px;
   filter: drop-shadow(0 0 4px rgba(255, 60, 200, 0.9));
-  animation: saison-grid 2.4s linear infinite;
+}
+/* the floor comes forward with the scroll of the page, and stops with it */
+@supports (animation-timeline: view()) {
+  .saison-horizon__grid {
+    animation: saison-grid linear both;
+    animation-timeline: view();
+  }
 }
 @keyframes saison-grid {
   from {
     transform: perspective(260px) rotateX(72deg) translate3d(0, 0, 0);
   }
   to {
-    transform: perspective(260px) rotateX(72deg) translate3d(0, 64px, 0);
+    transform: perspective(260px) rotateX(72deg) translate3d(0, 192px, 0);
   }
 }
 .saison-horizon__palms {
@@ -7316,13 +7347,12 @@ html[data-saison='noel'] {
   --gold-metal: linear-gradient(100deg, #e3263f 0%, #9c0e24 22%, #ff5468 47%, #a5112a 72%, #e3263f 100%);
   --on-accent: #fff7ea;
   --noel-red: #e3263f;
-  --tube-rgb: 255, 228, 190;
-  --tube-rgb-2: 255, 120, 120;
 }
 html[data-saison='noel'] .ambient {
   background: radial-gradient(120% 60% at 50% -8%, rgba(255, 210, 160, 0.1), transparent 62%), radial-gradient(90% 55% at 50% 112%, rgba(227, 38, 63, 0.14), transparent 70%), var(--bg);
 }
-html[data-saison='noel'] .btn--primary {
+html[data-saison='noel'] .btn--gold,
+html[data-saison='noel'] .has-form :is(main, .book-bar) .btn--primary {
   text-shadow: 0 1px 0 rgba(90, 0, 12, 0.45);
   box-shadow: 0 14px 34px -16px rgba(227, 38, 63, 0.85), inset 0 0 0 1px rgba(255, 214, 150, 0.6), inset 0 1px 0 rgba(255, 220, 220, 0.5);
 }
@@ -7338,16 +7368,18 @@ html[data-saison='noel'] .kicker::before {
   color: #fff;
   text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
 }
-html[data-saison='noel'] .btn--primary:hover {
+html[data-saison='noel'] .btn--gold:hover,
+html[data-saison='noel'] .has-form :is(main, .book-bar) .btn--primary:hover {
   color: #fff;
   box-shadow: 0 18px 40px -14px rgba(227, 38, 63, 0.95), inset 0 0 0 1px rgba(255, 224, 170, 0.9), inset 0 1px 0 rgba(255, 230, 230, 0.6);
 }
 html[data-saison='noel'] .logo-saison--noel {
   filter: drop-shadow(0 0 8px rgba(255, 200, 120, 0.35));
 }
-/* garland lights under the header: red, gold, green and white bulbs on a wire, twinkling */
+/* garland lights under the header: red, gold, green and white bulbs on a wire; they twinkle for a
+   few seconds when the page opens, then stay lit (nothing moves on a page at rest) */
 html[data-saison='noel'] .site-header {
-  border-bottom-color: rgba(255, 214, 150, 0.25);
+  box-shadow: 0 1px 0 rgba(255, 214, 150, 0.25);
 }
 html[data-saison='noel'] .site-header::before,
 html[data-saison='noel'] .site-header::after {
@@ -7361,12 +7393,16 @@ html[data-saison='noel'] .site-header::after {
   background-repeat: repeat-x;
   background-size: 168px 14px;
 }
+/* the wire is an edge: past the picture a page opens with, the header closes down to it */
+html:is([data-saison='noel'], [data-saison='nouvel-an']) .site-header.is-down {
+  background: rgba(7, 8, 10, 0.97);
+}
 html[data-saison='noel'] .site-header::before {
   background-image: radial-gradient(circle at 21px 9px, #ff4b5c 0 3.5px, rgba(255, 75, 92, 0.35) 4.5px, transparent 8px), radial-gradient(circle at 105px 9px, #6fe39a 0 3.5px, rgba(111, 227, 154, 0.35) 4.5px, transparent 8px);
 }
 html[data-saison='noel'] .site-header::after {
   background-image: radial-gradient(circle at 63px 9px, #ffd36b 0 3.5px, rgba(255, 211, 107, 0.4) 4.5px, transparent 8px), radial-gradient(circle at 147px 9px, #fff6e6 0 3.5px, rgba(255, 246, 230, 0.4) 4.5px, transparent 8px);
-  animation: saison-twinkle 1.6s ease-in-out infinite alternate;
+  animation: saison-twinkle 1.6s ease-in-out 6 alternate;
 }
 @keyframes saison-twinkle {
   from {
@@ -7376,7 +7412,7 @@ html[data-saison='noel'] .site-header::after {
     opacity: 0.25;
   }
 }
-/* snow over the page (under the header), two layers at different speeds */
+/* snow over the top of the page (under the header) */
 html[data-saison='noel'] .saison-fx {
   display: block;
   position: fixed;
@@ -7386,49 +7422,15 @@ html[data-saison='noel'] .saison-fx {
   pointer-events: none;
   contain: strict;
 }
-html[data-saison='noel'] .saison-fx::before,
-html[data-saison='noel'] .saison-fx::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -320px;
-  height: calc(100% + 320px);
-  background-image: radial-gradient(circle at 40px 60px, rgba(255, 255, 255, 0.9) 0 2px, transparent 2.6px), radial-gradient(circle at 170px 20px, rgba(255, 255, 255, 0.7) 0 1.5px, transparent 2.2px), radial-gradient(circle at 250px 190px, rgba(255, 255, 255, 0.85) 0 2.4px, transparent 3px), radial-gradient(circle at 110px 250px, rgba(255, 255, 255, 0.6) 0 1.4px, transparent 2px), radial-gradient(circle at 300px 110px, rgba(255, 255, 255, 0.75) 0 1.8px, transparent 2.4px);
-  background-size: 320px 320px;
-  opacity: 0.55;
-  animation: saison-snow 16s linear infinite;
-}
-html[data-saison='noel'] .saison-fx::after {
-  background-size: 220px 220px;
-  background-position: 60px 40px;
-  opacity: 0.35;
-  animation-duration: 24s;
-  filter: blur(0.6px);
-}
-/* the snowfall drawn by src/js/snow.js (crystals and round flakes): the dots above give way to it */
+/* the snowfall drawn by src/js/snow.js (crystals and round flakes): it fades when the visitor goes
+   down the page (src/js/saison.js) */
 .saison-fx__snow {
   position: absolute;
   inset: 0;
+  transition: opacity 0.7s ease;
+}
+.saison-fx__snow.is-out {
   opacity: 0;
-  animation: saison-snow-in 2.4s ease forwards;
-}
-html[data-saison='noel'] .saison-fx.is-snowing::before,
-html[data-saison='noel'] .saison-fx.is-snowing::after {
-  display: none;
-}
-@keyframes saison-snow-in {
-  to {
-    opacity: 1;
-  }
-}
-@keyframes saison-snow {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-40px, 320px, 0);
-  }
 }
 /* snow on the edge of the footer */
 html[data-saison='noel'] .saison-horizon {
@@ -7482,16 +7484,9 @@ html[data-saison='nouvel-an'] .kicker::before {
   letter-spacing: 0;
   color: #f0c050;
   text-shadow: 0 0 8px currentColor;
-  animation: ny-star 6s linear infinite;
 }
-/* gold, rose, violet, blue, and back (hues turned: the colour itself, animated, was worked out by
-   the page's own thread for every title of the page) */
-@keyframes ny-star {
-  to {
-    filter: hue-rotate(-360deg);
-  }
-}
-html[data-saison='nouvel-an'] .btn--primary {
+html[data-saison='nouvel-an'] .btn--gold,
+html[data-saison='nouvel-an'] .has-form :is(main, .book-bar) .btn--primary {
   box-shadow: 0 14px 34px -16px rgba(233, 205, 130, 0.9), 0 0 26px -8px rgba(255, 95, 143, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 /* a star that sparkles at the corner of the logo */
@@ -7508,22 +7503,19 @@ html[data-saison='nouvel-an'] .site-header__logo::after {
   color: #fff6e2;
   text-shadow: 0 0 6px #f6e3a6, 0 0 14px rgba(255, 95, 143, 0.8);
   pointer-events: none;
-  animation: ny-glint 2.6s ease-in-out infinite;
+  /* it sparkles three times, then stays */
+  animation: ny-glint 1.3s ease-in-out 5 alternate;
 }
 @keyframes ny-glint {
-  0%,
-  100% {
+  from {
     opacity: 0.2;
-    transform: scale(0.6) rotate(0deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.15) rotate(45deg);
+    transform: scale(0.6) rotate(-45deg);
   }
 }
-/* garland lights under the header: gold, rose, violet, cyan, emerald, twinkling */
+/* garland lights under the header: gold, rose, violet, cyan, emerald; they twinkle for a few seconds
+   when the page opens, then stay lit */
 html[data-saison='nouvel-an'] .site-header {
-  border-bottom-color: rgba(var(--accent-rgb), 0.3);
+  box-shadow: 0 1px 0 rgba(var(--accent-rgb), 0.3);
 }
 html[data-saison='nouvel-an'] .site-header::before,
 html[data-saison='nouvel-an'] .site-header::after {
@@ -7542,7 +7534,7 @@ html[data-saison='nouvel-an'] .site-header::before {
 }
 html[data-saison='nouvel-an'] .site-header::after {
   background-image: radial-gradient(circle at 48px 6px, #b26bff 0 2.6px, rgba(178, 107, 255, 0.4) 3.6px, transparent 6px), radial-gradient(circle at 108px 6px, #3ee6a0 0 2.6px, rgba(62, 230, 160, 0.4) 3.6px, transparent 6px), radial-gradient(circle at 168px 6px, #fff6e2 0 2.2px, rgba(255, 246, 226, 0.4) 3.2px, transparent 6px);
-  animation: saison-twinkle 1.5s ease-in-out infinite alternate;
+  animation: saison-twinkle 1.5s ease-in-out 6 alternate;
 }
 /* the same garland on the edge of the footer */
 html[data-saison='nouvel-an'] .saison-horizon {
@@ -7584,7 +7576,6 @@ html[data-saison='nouvel-an'] .saison-fx {
   html[data-saison='nouvel-an'] .saison-fx {
     display: none;
   }
-  html[data-saison='nouvel-an'] .kicker::before,
   html[data-saison='nouvel-an'] .site-header__logo::after {
     animation: none;
   }
@@ -8948,7 +8939,7 @@ html[data-saison='nouvel-an'] .saison-fx {
   text-shadow: none;
 }
 .levels--compact .level.is-current .level__node {
-  animation: level-pulse 2.6s ease-in-out infinite;
+  animation: level-pulse 2.6s ease-in-out 3;
 }
 @keyframes level-pulse {
   50% {
@@ -9398,9 +9389,7 @@ html[data-saison='nouvel-an'] .saison-fx {
   .page-app .site-footer,
   .page-app .action-bar,
   .page-app .site-nav,
-  .page-app .site-header__quote,
-  .page-app .site-header__book,
-  .page-app .site-header__phone {
+  .page-app .site-header__acts {
     display: none !important;
   }
 }
@@ -10077,6 +10066,28 @@ html[data-saison='nouvel-an'] .saison-fx {
   font-size: 0.88rem;
   font-weight: 600;
 }
+/* the rating, in the same line (or beside the button of the film's first screen): words and stars,
+   without the frame it has elsewhere */
+.hero-key .rating-line {
+  margin: 0;
+}
+:is(.hero-key, .hero-acts) .rating-line a {
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.92rem;
+}
+:is(.hero-key, .hero-acts) .rating-line a:is(:hover, :not(.is-live)) {
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--accent-rgb), 0.6);
+  text-underline-offset: 0.35em;
+}
+.hero-key .rating-line strong {
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+}
 .hero-key + .lead {
   max-width: 46ch;
   margin-top: 0.75em;
@@ -10137,17 +10148,15 @@ html[data-saison='nouvel-an'] .saison-fx {
   color: var(--text);
 }
 .page-toc a[aria-current] {
-  border-color: transparent;
-  background: var(--gold-metal);
-  color: var(--on-accent);
+  border-color: var(--gold-300);
+  color: var(--text);
 }
 @media (min-width: 1000px) {
   .page-toc {
     position: sticky;
     top: var(--header-h);
     z-index: 45;
-    -webkit-backdrop-filter: saturate(1.3) blur(14px);
-    backdrop-filter: saturate(1.3) blur(14px);
+    background: rgba(7, 8, 10, 0.97);
   }
   .page-toc a {
     min-height: 36px;
@@ -11115,12 +11124,10 @@ html.vue-open {
 html.vue-open :is(.site-header, .service-hero__media, .service-hero__copy) {
   view-transition-name: none;
 }
-/* the header photo of a page: what the photo of a card grows into (main.js, pageswap) */
+/* the header photo of a page: what the photo of a card grows into (src/js/passage.js) */
 .service-hero__media {
   view-transition-name: photo;
   overflow: clip;
-  /* the photo of the card one comes from, until this page's own has arrived (head script) */
-  background: var(--photo, none) var(--photo-at, 50% 50%) / cover no-repeat;
 }
 .service-hero__copy {
   view-transition-name: hero-copy;

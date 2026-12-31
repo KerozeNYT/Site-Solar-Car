@@ -16,8 +16,10 @@ export const phone = () => matchMedia('(pointer: coarse)').matches;
  * sharp when all is at rest. `paint({ w, h, moving, now })` draws and returns true while it still
  * has something to move by itself. Nothing is drawn out of sight.
  *
- * On a device that stays slow, the light drawing gets lighter, then `give up()` is called: the
- * scene puts its still picture back. `patient`: never (tests without a graphics card).
+ * Below some 40 pictures a second the light drawing gets lighter, twice at most; if the device stays
+ * below 22 (or at once below 7), `giveUp()` is called: the scene puts its still picture back. A phone
+ * that holds every page at 30 keeps its sharp drawing. `patient`: never (tests without a graphics
+ * card). On a screen at 120 Hz, one picture out of two: the page needs the rest.
  */
 export function onDemand(stage, canvas, paint, { light = 0.6e6, sharp = 2.6e6, giveUp, patient = false } = {}) {
   let W = 0;
@@ -27,6 +29,8 @@ export function onDemand(stage, canvas, paint, { light = 0.6e6, sharp = 2.6e6, g
   let last = 0;
   let seen = false;
   let over = false;
+  let chained = false;
+  let crawl = 0;
   let budget = light;
   const measure = () => {
     const w = stage.clientWidth;
@@ -48,7 +52,14 @@ export function onDemand(stage, canvas, paint, { light = 0.6e6, sharp = 2.6e6, g
     const k = Math.min(1, Math.sqrt(budget / (canvas.width * canvas.height)));
     return [Math.round(canvas.width * k), Math.round(canvas.height * k)];
   };
-  const governor = createGovernor([() => (budget = light * 0.62), () => (budget = light * 0.4), () => stop(giveUp)], { samples: 24 });
+  const governor = createGovernor(
+    [
+      { apply: () => (budget = light * 0.62), budget: 24 },
+      { apply: () => (budget = light * 0.4), budget: 24 },
+      { apply: () => stop(giveUp), budget: 45, confirm: 3 },
+    ],
+    { samples: 20, confirm: 1, capped: () => (budget = light) }
+  );
   const draw = (now, moving) => {
     const [w, h] = size(moving);
     return paint({ w, h, moving, now });
@@ -56,10 +67,18 @@ export function onDemand(stage, canvas, paint, { light = 0.6e6, sharp = 2.6e6, g
   function frame(now) {
     asked = 0;
     if (over || !seen) return void (last = 0);
-    if (last && now - last < 250 && !patient) governor.sample(now - last);
+    const gap = last ? now - last : 0;
+    if (gap && gap < 10) return void (asked = requestAnimationFrame(frame));
+    // only a picture that called the next one tells how fast the device is (the others wait for a hand)
+    if (chained && gap && !patient) {
+      crawl = gap > 150 ? crawl + 1 : 0;
+      if (crawl > 5) return stop(giveUp);
+      governor.sample(Math.min(gap, 240));
+    }
     last = now;
     if (over) return;
-    if (draw(now, true)) return wake();
+    chained = draw(now, true);
+    if (chained) return wake();
     clearTimeout(rest);
     rest = setTimeout(() => !over && seen && !asked && requestAnimationFrame((t) => !asked && !over && draw(t, false)), 140);
   }

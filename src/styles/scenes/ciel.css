@@ -1,1 +1,482 @@
-/* Starlight page: the fibres of the real photo of the Audi S1, lit one by one */
+/* Starlight page: a real roof under a veil that the hand opens (src/js/scenes/ciel.js). On a phone the photo opens the
+   screen, whole, and the words stand on its seats, under the thumb; on a wide screen they are on the left.
+   `.tour-live` = motion is welcome: the stage stays while the page goes by a little. */
+.ciel {
+  position: relative;
+  scroll-margin-top: -12px; /* right under the header (html: scroll-padding-top) */
+  background: var(--bg);
+}
+.ciel__stage {
+  height: calc(100vh - var(--header-h));
+  height: calc(100lvh - var(--header-h));
+  min-height: 460px;
+  max-height: 1040px;
+  isolation: isolate;
+  touch-action: pan-y;
+}
+.tour-live .ciel:not(.is-still)::after {
+  content: '';
+  display: block;
+  height: 28vh;
+}
+.tour-live .ciel:not(.is-still) .ciel__stage {
+  position: sticky;
+  top: var(--header-h);
+}
+/* the photos are two wide and three high */
+.ciel__roof {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(100%, 150vw);
+  overflow: hidden;
+  isolation: isolate;
+  /* while the photo comes: a piece of it, out of focus */
+  background: url(/img/scenes/ciel-multicolore-vignette.webp) center / cover;
+}
+.ciel__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--tall);
+}
+/* until the drawing is there: the photo, one half under the veil (never a black hole, nor a lit sky that goes
+   out). Without JavaScript: no veil. If the drawing never comes, the veil goes away. */
+html.js .ciel:not(.is-still, .is-tired) .ciel__roof::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(97deg, rgba(4, 5, 8, 0) 36%, rgba(4, 5, 8, 0.95) 48%);
+  animation: ciel-veil 0.6s 6s forwards;
+}
+@keyframes ciel-veil {
+  to {
+    opacity: 0;
+  }
+}
+.ciel .scene__canvas {
+  display: block;
+  z-index: 2;
+  opacity: 0;
+}
+.ciel.is-live .scene__canvas {
+  opacity: 1;
+  transition: opacity 0.4s;
+}
+/* the photo ends in the black of the page, under the words */
+.ciel__roof::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: linear-gradient(rgba(7, 8, 10, 0) 74%, var(--bg) 99%);
+  pointer-events: none;
+}
+.ciel__panel {
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: 100px;
+  bottom: calc(100px + 100lvh - 100svh + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+}
+.ciel .giant {
+  font-size: clamp(1.9rem, min(12vw, 5.4vh), 3rem);
+  text-shadow: 0 0 20px rgba(7, 8, 10, 0.9), 0 0 3px rgba(7, 8, 10, 0.5);
+}
+
+/* under the title: what the picture is; at the end of the line, the switch. From there down, the words stand
+   on the black of the page. */
+.ciel__line {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.ciel__line::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -16px -100vw auto;
+  height: 420px;
+  background: linear-gradient(rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.7) 26px, rgba(7, 8, 10, 0.86) 110px, var(--bg) 200px);
+  pointer-events: none;
+}
+.ciel__line,
+.ciel__name {
+  text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg);
+}
+.ciel__line .simu {
+  margin: 0;
+  color: var(--text-2);
+}
+.ciel__line .simu span {
+  white-space: nowrap;
+}
+.ciel__line .simu a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+.ciel__switch {
+  flex: none;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: 500 0.75rem/1.2 var(--font-mono);
+  letter-spacing: 0.02em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ciel__switch:hover {
+  color: var(--text);
+}
+a.ciel__switch {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* one sky at a time: data-sky says which one is drawn */
+.ciel [data-for],
+.ciel__off,
+.ciel__mine,
+.ciel__said,
+.ciel__own,
+.ciel .ciel__to3d {
+  display: none;
+}
+.ciel[data-sky='multicolore'] picture[data-for='multicolore'],
+.ciel[data-sky='own'] picture[data-for='multicolore'],
+.ciel[data-sky='violet'] picture[data-for='violet'],
+.ciel[data-sky='bleu'] picture[data-for='bleu'],
+.ciel.is-lit[data-sky='multicolore'] .ciel__on[data-for='multicolore'],
+.ciel.is-lit[data-sky='violet'] .ciel__on[data-for='violet'],
+.ciel.is-lit[data-sky='bleu'] .ciel__on[data-for='bleu'],
+html.js .ciel:not(.is-lit, .is-still, .is-tired, [data-sky='own']) .ciel__off,
+.ciel[data-sky='own'] .ciel__mine {
+  display: block;
+}
+.ciel[data-sky='own'] .ciel__to3d {
+  display: inline-flex;
+}
+.ciel[data-sky='own'] button.ciel__switch,
+.ciel:not(.is-live) .ciel__switch,
+html:not(.js) .ciel__pick:last-child,
+.ciel:is(.is-still, .is-tired) .ciel__pick:last-child {
+  display: none;
+}
+/* no drawing (no JavaScript, or it failed): three photos, chosen by the radios themselves where :has() is known */
+html:not(.js) .ciel__on[data-for='multicolore'],
+.ciel:is(.is-still, .is-tired):not(.is-lit) .ciel__on[data-for='multicolore'] {
+  display: block;
+}
+:is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='violet']:checked) [data-for='multicolore'],
+:is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='bleu']:checked) [data-for='multicolore'] {
+  display: none;
+}
+:is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='violet']:checked) [data-for='violet'],
+:is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='bleu']:checked) [data-for='bleu'] {
+  display: block;
+}
+/* the sentence gives its place to the visitor's own sky */
+.ciel[data-sky='own'] .ciel__title {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.ciel[data-sky='own'] .ciel__said {
+  display: block;
+}
+
+.ciel__skies {
+  order: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.ciel__pick {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  cursor: pointer;
+  text-align: center;
+}
+.ciel__pick input,
+.ciel__tints input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ciel__thumb {
+  height: clamp(48px, 8.2vh, 70px);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b0c11;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+  transition: box-shadow 0.2s;
+}
+.ciel__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ciel__name {
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.ciel__pick input:checked + .ciel__thumb {
+  box-shadow: 0 0 0 2px var(--text);
+}
+.ciel__pick input:checked ~ .ciel__name {
+  color: var(--text);
+}
+.ciel__pick input:focus-visible + .ciel__thumb,
+.ciel__tints input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+/* « le vôtre »: a plus sign */
+.ciel__thumb i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(var(--text-2), var(--text-2)) center / 19px 1.5px no-repeat, linear-gradient(var(--text-2), var(--text-2)) center / 1.5px 19px no-repeat;
+}
+
+.ciel[data-sky='own'] .ciel__own {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+.ciel__count {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.ciel__tints {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ciel__tints label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 44px;
+}
+.ciel__tints span {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--c);
+  transition: box-shadow 0.2s;
+}
+.ciel__tints input:checked + span {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 4.5px var(--text);
+}
+.ciel .tape {
+  order: 2;
+  margin: 0 -10px 0 calc(-10px - var(--gutter));
+  padding-left: calc(var(--gutter) - 18px);
+  transform: rotate(-0.6deg);
+}
+@media (max-width: 350px) {
+  .ciel .tape__note {
+    font-size: 0.75rem;
+  }
+}
+.ciel__ask {
+  display: none;
+}
+
+/* the 3D configurator, folded (src/templates/sims.js) */
+.ciel3d {
+  border-block: 1px solid var(--line);
+}
+.ciel3d > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.ciel3d > summary::-webkit-details-marker {
+  display: none;
+}
+.ciel3d > summary .container {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding-block: 26px;
+  padding-right: 56px;
+}
+.ciel3d > summary b {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.ciel3d > summary .container > span {
+  max-width: 84ch;
+  color: var(--text-2);
+}
+.ciel3d > summary .container::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 11px;
+  height: 11px;
+  margin-top: -9px;
+  border: solid var(--text-2);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.25s;
+}
+.ciel3d[open] > summary .container > span {
+  display: none;
+}
+.ciel3d[open] > summary .container::after {
+  margin-top: -3px;
+  transform: rotate(225deg);
+}
+.ciel3d > .sim {
+  border: 0;
+  padding-top: 12px;
+}
+
+/* from there up, no bar at the bottom of the screen: the golden button is in the scene */
+@media (min-width: 761px) {
+  .ciel__panel {
+    bottom: 40px;
+  }
+  .ciel__ask {
+    order: 3;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    margin: 26px 0 0;
+  }
+  .ciel__ask small {
+    color: var(--text-2);
+    font-size: 0.875rem;
+  }
+}
+/* a wide screen, or a phone lying down: the words on the left, the photo on the right */
+@media (min-width: 900px), (min-width: 640px) and (max-height: 500px) {
+  .ciel__stage {
+    height: min(100vh - var(--header-h), 60vw);
+    height: min(100svh - var(--header-h), 60vw);
+    min-height: 600px;
+    max-height: none;
+    touch-action: auto;
+  }
+  .tour-live .ciel:not(.is-still)::after {
+    height: 28vh;
+  }
+  .ciel__roof {
+    inset: 0 0 0 36%;
+    height: auto;
+  }
+  .ciel__photo {
+    object-position: var(--wide);
+  }
+  /* the sky comes out of the black of the page */
+  .ciel__roof::after {
+    background: linear-gradient(90deg, var(--bg), rgba(7, 8, 10, 0.88) 3%, rgba(7, 8, 10, 0.56) 7%, rgba(7, 8, 10, 0.2) 12%, rgba(7, 8, 10, 0.05) 16%, rgba(7, 8, 10, 0) 20%);
+  }
+  .ciel__panel {
+    top: 0;
+    bottom: 0;
+    left: max(var(--gutter), (100vw - var(--wide)) / 2);
+    right: auto;
+    width: max(340px, calc(36% - max(var(--gutter), (100vw - var(--wide)) / 2) - 24px));
+    max-width: none;
+    justify-content: center;
+  }
+  .ciel .giant {
+    font-size: clamp(2.6rem, 5vw, 5.6rem);
+    white-space: nowrap;
+  }
+  .ciel__line {
+    margin: 10px 0 14px;
+  }
+  .ciel__line::before {
+    content: none;
+  }
+  .ciel__own {
+    order: 1;
+  }
+  .ciel .tape {
+    margin: 8px 0 0 -10px;
+    padding-left: 0;
+  }
+}
+@media (min-width: 1000px) {
+  .ciel {
+    scroll-margin-top: -16px;
+  }
+  .ciel__stage {
+    height: min(100vh - var(--header-h) - 58px, 60vw);
+    height: min(100svh - var(--header-h) - 58px, 60vw);
+  }
+  .tour-live .ciel:not(.is-still) .ciel__stage {
+    top: calc(var(--header-h) + 58px);
+  }
+}
+@media (max-height: 500px) and (min-width: 640px) {
+  .ciel__stage {
+    height: max(100vh - var(--header-h), 350px);
+    height: max(100svh - var(--header-h), 350px);
+    min-height: 0;
+    touch-action: pan-y;
+  }
+  .ciel__roof {
+    left: 44%;
+  }
+  .tour-live .ciel:not(.is-still)::after {
+    content: none;
+  }
+  .ciel .giant {
+    font-size: 2.1rem;
+  }
+  .ciel__line {
+    margin: 0;
+  }
+  .ciel__ask {
+    margin-top: 12px;
+  }
+  .ciel__ask small {
+    display: none;
+  }
+}
+/* (a small phone lying down keeps the bar of the site: the words stand above it) */
+@media (max-height: 500px) and (min-width: 640px) and (max-width: 760px) {
+  .ciel__roof {
+    left: 52%;
+  }
+  .ciel__panel {
+    justify-content: flex-start;
+    padding-top: 12px;
+  }
+}
