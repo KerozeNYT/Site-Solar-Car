@@ -142,6 +142,11 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   history.replaceState(null, '', a.getAttribute('href'));
+  // from the keyboard (a click without a pointer), the next Tab goes on from there
+  if (!e.detail) {
+    if (target.tabIndex < 0) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  }
 });
 
 // ---------------------------------------------------------------- what is folded on phones

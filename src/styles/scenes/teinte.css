@@ -128,6 +128,15 @@
   text-wrap: pretty;
   color: var(--text-3);
 }
+/* (whatever the shade, the same number of lines: nothing moves under the thumb) */
+@media (max-width: 369px) {
+  .teinte__note {
+    font-size: 0.875rem;
+  }
+  .usine__dit {
+    min-height: 4.2em;
+  }
+}
 .teinte__cta {
   grid-area: cta;
   margin-block: 18px 0;
