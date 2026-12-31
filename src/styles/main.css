@@ -188,6 +188,11 @@ a:hover {
   outline-offset: 3px;
   border-radius: 4px;
 }
+/* a title that a script reads out (« Heures libres le mardi 5 janvier ») has nothing to press: Safari
+   draws the ring on it after a tap */
+[tabindex='-1']:focus {
+  outline: none;
+}
 h1,
 h2,
 h3 {
