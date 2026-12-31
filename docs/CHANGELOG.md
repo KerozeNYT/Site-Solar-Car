@@ -17,6 +17,7 @@
 - **Lecture et accès** : zones à toucher plus grandes, listes qui glissent accessibles au clavier, thèmes contrastés de Windows, pages lisibles une fois imprimées, éclat doré au toucher d'un lien.
 - **Guide du film nano-céramique** : le tableau ne porte plus les références du fabricant.
 - **Après Noël** : le code NOEL, terminé le 25 décembre, ne sert plus d'exemple dans les champs « code promo ». La page de la carte cadeau ne parle plus du sapin.
+- **Mentions légales** : la ligne « Médiateur de la consommation à compléter » ne s'affiche plus. Elle reviendra avec le nom, une fois le médiateur choisi (`legalPage.mediator`, `content/site.js`).
 - **Nuancier du covering** : sur téléphone, la phrase au-dessus du tableau des 29 références reste dans l'écran.
 - Technique : `src/js/or.js` et `src/js/champs.js` (nouveaux), `src/js/{main,booking,film,gift,premium,quote-accept,card3d}.js`, `src/templates/pages.js` (`lostNote`, `heroClass`, `reservationPage`), `src/styles/main.css`, `scripts/lib/espaces.mjs` (`keepWhole`, `spacing`), `booking/{rdv-docs,mail,cheque,pro-sheet,atelier,worker}.js`. Tests du serveur : 303, tous bons. Contrôles : 78 pages à sept tailles d'écran, 81 sous le moteur de Safari.
 
