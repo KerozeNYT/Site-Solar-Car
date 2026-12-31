@@ -223,6 +223,10 @@ input:focus-visible + .lame,
   aspect-ratio: 4 / 5;
   object-fit: cover;
 }
+/* the only photo taken lying: the whole car stays in the frame */
+[data-vraie='violet'] .vraie__photo img {
+  aspect-ratio: 5 / 4;
+}
 .vraie h3 {
   margin: 8px 0 8px;
   font-size: 1.5rem;
@@ -360,8 +364,8 @@ input:focus-visible + .lame,
   .vraie__photo {
     margin: 0;
   }
-  .vraie__photo img {
-    aspect-ratio: 3 / 2;
+  .vraie .vraie__photo img {
+    aspect-ratio: 5 / 4;
     border-radius: 12px;
   }
   .vraie__go {

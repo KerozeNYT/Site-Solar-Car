@@ -11,10 +11,10 @@ export default {
   pick: 'Films déjà posés à l’atelier',
   // name, job, its photo, the words of the golden button; `at`: the part of the swatch seen when it is
   // closed (0 left, 1 right). The swatches (public/img/scenes/film-<id>.webp) are cut in real photos
-  // of the same jobs, not retouched.
+  // of the same jobs, not retouched. `focus`: the part of the photo framed, when it is not the job's own.
   films: [
     { id: 'violet', name: 'Violet brillant', job: 'bmw-m2-violet', photo: 'bmw-m2-covering-violet', quote: 'Devis covering violet brillant', at: 0.28 },
-    { id: 'or', name: 'Or chromé', job: 'bmw-or-chrome', photo: 'bmw-covering-or-chrome', quote: 'Devis covering or chromé', at: 0.42 },
+    { id: 'or', name: 'Or chromé', job: 'bmw-or-chrome', photo: 'bmw-covering-or-chrome', focus: '50% 60%', quote: 'Devis covering or chromé', at: 0.42 },
     { id: 'kaki', name: 'Vert kaki mat', job: 'audi-a6-allroad', photo: 'audi-a6-allroad-covering-kaki', quote: 'Devis covering vert kaki mat', at: 0.82 },
     { id: 'noir', name: 'Noir satiné', job: 'mclaren-720s', photo: 'mclaren-720s-covering-noir-satine-34', quote: 'Devis covering noir satiné', at: 0.66 },
     { id: 'orange', name: 'Filets orange', job: 'mercedes-classe-a', photo: 'mercedes-classe-a-covering', quote: 'Devis filets orange', at: 0.62 },
