@@ -477,7 +477,9 @@
 @media (hover: hover) {
   .auto__shapes button:hover .sil__rear,
   .auto__list button:hover .sil__rear {
-    --vitre: var(--accent);
+    fill: #050608;
+    stroke: var(--accent);
+    stroke-width: 11;
   }
   .auto__shapes button:hover .sil {
     border-color: var(--accent);
