@@ -7390,11 +7390,11 @@ html[data-saison='noel'] .site-header::after {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -9px;
-  height: 14px;
+  bottom: -13px;
+  height: 18px;
   pointer-events: none;
   background-repeat: repeat-x;
-  background-size: 168px 14px;
+  background-size: 168px 18px;
 }
 /* the wire is an edge: past the picture a page opens with, the header closes down to it */
 html:is([data-saison='noel'], [data-saison='nouvel-an']) .site-header.is-down {
@@ -7475,8 +7475,9 @@ html[data-saison='nouvel-an'] .title-em {
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  padding-right: 0.12em;
-  margin-right: -0.06em;
+  /* (room for the slope of the last letter, the foot of a « p » and the tail of a « y ») */
+  padding: 0 0.12em 0.18em 0.08em;
+  margin: 0 -0.06em -0.18em -0.08em;
 }
 html[data-saison='nouvel-an'] .kicker::before {
   content: '✦';
@@ -7519,6 +7520,9 @@ html[data-saison='nouvel-an'] .site-header__logo::after {
 @media (max-width: 760px) {
   html:is([data-saison='noel'], [data-saison='nouvel-an']) .service--scene .service-hero__copy {
     padding-top: calc(var(--header-h) + 25px);
+  }
+  html:is([data-saison='noel'], [data-saison='nouvel-an']) .teinte__tete {
+    padding-top: 17px;
   }
 }
 /* garland lights under the header: gold, rose, violet, cyan, emerald; they twinkle for a few seconds
