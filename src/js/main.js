@@ -443,6 +443,14 @@ try {
   // no storage: nothing is known
 }
 
+// ---------------------------------------------------------------- the visitor's assistant
+// a browser that lets a page offer tools to its assistant (WebMCP, end of 2026) gets the real prices,
+// the free slots and the quote form (src/js/agent-tools.js). The name changes with the draft
+{
+  const host = [window.toolManager, document.modelContext].find((h) => h?.registerTool);
+  if (host) import('./agent-tools.js').then((m) => m.offerTools(host)).catch(() => {});
+}
+
 // ---------------------------------------------------------------- the bar of the phones
 // there from the first screen; tucked away over the footer only, which holds the same links
 {
