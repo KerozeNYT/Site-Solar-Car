@@ -85,8 +85,8 @@ void main(){
   else{
     float up=.5+.5*n.y,x=hexEdge(q);z=abs(fract(z)-.5);px=min(px,.5);
     c=vec3(.93,.92,.89)*(.06+.62*up*up*up+.09*(1.-n.y*n.y)+7.*dome(P,n)*up)
-      +WHITE*(.55*tube(x,uTube*2.,.09+px)+.05*tube(x,uTube*2.,.5+px))*smoothstep(.02,.4,abs(h.y))*(1.-.55*low)*(1.+2.*g*g*g)+WHITE*uRoom.w*.5*pow(max(dot(h,uRoom.xyz),0.),4.);
-    c*=1.-.09*(1.-smoothstep(.03,.12,min(z.x,z.y)))*(1.-smoothstep(.08,.35,fine));}
+      +WHITE*(.55*tube(x,uTube*2.,.09+px)+.05*tube(x,uTube*2.,.5+px))*smoothstep(.02,.4,abs(h.y))*(1.-low*min(1.,.55+uLoose*30.))*(1.+2.*g*g*g)+WHITE*uRoom.w*.5*pow(max(dot(h,uRoom.xyz),0.),4.);
+    c*=(1.-.09*(1.-smoothstep(.03,.12,min(z.x,z.y)))*(1.-smoothstep(.08,.35,fine)))*mix(1.,.16+1.5*exp(e*6.),min(1.,uLoose*30.));}
   c+=(1.-smoothstep(0.,1.4,abs(e+w)/w))*(uMirror>.5?.1:1.)*(.04+1.1*dome(P,vec3(0.,1.,0.)));
   if(uMirror>.5)c=sqrt(c/(1.+c));else c=done(c,gl_FragCoord.xy/uRes);
   o=vec4(c*a,a);}`;
@@ -132,7 +132,7 @@ export const stand = (l, more) => {
 export const laid = (t, ratio) => {
   const s = smooth(0.24, 1, t);
   const l = (1.25 + 0.55 * ratio) * (1 - s) + 0.012;
-  return stand(l, { way: 0.2 + 0.585 * s * s, angle: 0.3 + 1.1 * (1 - smooth(0, 0.34, t)), soft: Math.min(0.31, 0.12 / l), twist: 0, sag: 0, cone: 0, lip: 0, bow: 0.02 + 0.1 * s, loose: 0.035 * (1 - s * s), span: [-1.9, 1.9] });
+  return stand(l, { way: 0.2 + 0.585 * s * s, angle: 0.13 + 1.2 * (1 - smooth(0, 0.36, t)), soft: Math.min(0.31, 0.12 / l), twist: 0, sag: 0, cone: 0, lip: 0, bow: 0.02 + 0.1 * s, loose: 0.035 * (1 - s * s), span: [-1.9, 1.9] });
 };
 
 /** the camera of a stage W × H, with the corner of the film (flat) at x, y, in points of the stage */
@@ -211,9 +211,14 @@ export async function sheet(kit, canvas) {
   };
 }
 
-/** lifted by itself at the corner; held up by the button */
+/**
+ * The length lifted: by itself, held up by the button; let go past FREE (two thirds of the way, the
+ * speed of the hand counts) the film comes off, before, it lies down again; at ALL, it comes off in the hand
+ */
 const REST = 0.24;
 const HIGH = 0.46;
+const FREE = 0.4;
+const ALL = 0.5;
 
 export async function start(sec, { software = false, calm = false } = {}) {
   const pick = [...sec.querySelectorAll('.vinyle__films input')];
@@ -263,7 +268,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
   let pulled = false;
   let mouse = null;
   let roll = 0;
-  let look, at, limit;
+  let look, at;
 
   /** the film lifted up to that point of the stage: its bent edge passes there */
   const upTo = (x, y) => {
@@ -276,8 +281,6 @@ export async function start(sec, { software = false, calm = false } = {}) {
     if (is.join() === look?.is) return;
     look = Object.assign(lookOf(...is), { is: is.join() });
     at = is.slice(2);
-    // let go before two thirds of the way across, it lies down again; after, it comes off
-    limit = upTo(at[0] - Math.min(at[0] * 0.66, 420), at[1] * 0.7).l;
   };
   const go = (what) => ([step, t] = [what, 0]);
   /** the film chosen comes down on the panel */
@@ -324,13 +327,13 @@ export async function start(sec, { software = false, calm = false } = {}) {
         if (Math.abs(goal[k] - now[k]) + Math.abs(speed[k]) * 0.1 > 0.0012) busy = true;
       }
       now.l = Math.max(0.012, now.l);
-      // almost across: it comes off in the hand
-      if (hand?.at && now.l > limit * 1.35) leave(following);
+      if (hand?.at && now.l > ALL) leave(following);
       return busy;
     }
     t += dt / { off: after === lay ? 0.42 : 0.6, bare: 0.7, laid: 1.45 }[step];
     if (step === 'off') {
-      now.l = from + (2.6 - from) * Math.min(1, t) ** 1.7;
+      // out of the picture, whatever its shape
+      now.l = from + (1.1 + 0.9 * (view.w / view.h) - from) * Math.min(1, t) ** 1.7;
       now.lip += (-0.3 - now.lip) * dt * 9;
     }
     if (t < 1) return true;
@@ -400,7 +403,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
       const held = hand.at;
       hand = null;
       if (held) up = false;
-      if (held && now.l > limit) leave(following);
+      if (held && now.l + speed.l * 0.1 > FREE) leave(following);
       view.wake();
     },
     pointerleave() {

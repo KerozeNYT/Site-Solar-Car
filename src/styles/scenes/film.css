@@ -77,6 +77,7 @@
 }
 .vinyle .simu {
   margin: 10px 0 0;
+  color: var(--text-2);
 }
 .vinyle__tapes {
   z-index: 2;
@@ -329,6 +330,25 @@ input:focus-visible + .lame,
   }
   .vraie h3 {
     font-size: clamp(2rem, 2.9vw, 2.75rem);
+  }
+}
+/* a phone on its side */
+@media (min-width: 600px) and (max-height: 480px) {
+  .vinyle {
+    --strip: 88px;
+  }
+  .vinyle__stage {
+    min-height: 420px;
+    padding-bottom: 20px;
+  }
+  .vinyle__stage .vinyle__grip {
+    margin-bottom: 104px;
+  }
+  .vinyle__head {
+    padding: 26px 0 20px;
+  }
+  .vinyle__head .giant {
+    font-size: 2.6rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
