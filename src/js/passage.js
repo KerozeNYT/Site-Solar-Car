@@ -105,7 +105,8 @@
     root.style.setProperty('--photo-o', `inset(${hole?.map ? hole.map((v) => `${v * 100}%`).join(' ') : 0})`);
     if (!was || !img) return;
     // (two different cars: the one takes the place of the other, each in its own frame)
-    if (now.id !== was.id) Object.assign(now, was, { fit: 'max', hole: now.hole });
+    const two = now.id !== was.id;
+    if (two) Object.assign(now, was, { fit: 'max', hole: now.hole });
     if (top && !img.complete) {
       // the photo of the card, exactly where the header's own will be: it shows until that one arrives
       const [s, x, y] = place([0, 0, top.offsetWidth, top.offsetHeight], now);
@@ -133,8 +134,25 @@
         const end = (i) => B[i] + ((a[i - 1] - A[i]) / A[0]) * B[0];
         const start = (i) => A[i] - k * (B[i] - b[i - 1]);
         // the window: what the one lets one see of its photo, then what the other does
-        const window = ([x, y, w, h], { hole: [t, r, u, l] = [0, 0, 0, 0] }) => `inset(${[y + t * h - b[1], b[0] + b[2] - x - (1 - r) * w, b[1] + b[3] - y - (1 - u) * h, x + l * w - b[0]].map(px).join(' ')})`;
-        const vars = { w: px(a[2]), h: px(a[3]), a: move(a[0], a[1], 1), b: move(end(1), end(2), 1 / k), c: move(start(1), start(2), k), o: window(a, was), p: window(b, now) };
+        const frame = ([x, y, w, h], { hole: [t, r, u, l] = [0, 0, 0, 0] }) => [x + l * w, y + t * h, w * (1 - l - r), h * (1 - t - u)];
+        const window = ([x, y, w, h]) => `inset(${[y - b[1], b[0] + b[2] - x - w, b[1] + b[3] - y - h, x - b[0]].map(px).join(' ')})`;
+        const from = frame(a, was);
+        const to = frame(b, now);
+        // (another car does not follow the first one: each fills the window, from its first moment to its last)
+        const fill = ([, , bw, bh], [x, y, w, h]) => {
+          const s = Math.max(w / bw, h / bh);
+          return [x + (w - s * bw) / 2, y + (h - s * bh) / 2, s];
+        };
+        const vars = {
+          w: px(a[2]),
+          h: px(a[3]),
+          a: move(a[0], a[1], 1),
+          b: move(...(two ? fill(a, to) : [end(1), end(2), 1 / k])),
+          c: move(...(two ? fill(b, from) : [start(1), start(2), k])),
+          t: two ? '0.32s' : '0.44s',
+          o: window(from),
+          p: window(to),
+        };
         for (const n in vars) root.style.setProperty(`--photo-${n}`, vars[n]);
         root.classList.add('photo-moves');
       })
