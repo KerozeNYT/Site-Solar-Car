@@ -32,17 +32,17 @@ export function teinteScene(ctx, { acts = null, cta = '' } = {}) {
         ${layer('rue', '', { avif: true, size: [1920, 1200] })}
         <div class="teinte__lunette">${layer('lunette', '', { size: [1080, 836] })}</div>
       </div><p class="teinte__cote"><span>${esc(c.night.without)}</span><span>${esc(c.night.with)}, ${each((v) => `${v}&nbsp;%`)}</span></p></div>`;
-  return `<section class="teinte ${acts ? 'teinte--outil' : 'teinte--recit'}" id="${acts ? 'simulateur' : 'six-teintes'}" data-scene="teinte" data-scene-hand data-voiture-forme="${c.car}" data-formes="${esc(JSON.stringify(c.shapes))}" aria-labelledby="teinte-titre">
+  return `<section class="teinte ${acts ? 'teinte--outil' : 'teinte--recit'}" id="${acts ? 'simulateur' : 'six-teintes'}" data-scene="teinte" data-scene-hand data-formes="${esc(JSON.stringify(c.shapes))}" aria-labelledby="teinte-titre">
   <div class="teinte__stage">
     <div class="teinte__jour">
       <div class="teinte__vue teinte__vue--jour" aria-hidden="true"><div class="teinte__cadre">
         ${layer('salle', '', { avif: true, size: [1920, 1200] })}
         <p class="teinte__chiffre">${shades.map((v) => `<span data-t="${v}">${v}<small>%</small></span>`).join('')}</p>
-        <div class="teinte__auto">${tintCar(c.car)}</div>
+        <div class="teinte__auto" data-auto="${c.car}">${tintCar(c.car)}</div>
         <div class="teinte__voile"></div>
-        <div class="teinte__auto teinte__feux"><img src="${IMG}${c.car}-feux.webp" alt="" width="896" height="478" loading="lazy" decoding="async"></div>
+        <div class="teinte__auto teinte__feux" data-auto="${c.car}"><img src="${IMG}${c.car}-feux.webp" alt="" width="896" height="478" loading="lazy" decoding="async"></div>
       </div></div>
-      <p class="teinte__legende">${esc(c.day.said)} <span data-forme>${esc(c.shapes[c.car])}</span>. ${esc(c.day.law)} <span class="teinte__plus">${esc(c.day.clear)}</span></p>
+      <p class="simu teinte__legende">${esc(c.day.said)} <span data-forme>${esc(c.shapes[c.car])}</span>. ${esc(c.day.law)} <span class="teinte__plus">${esc(c.day.clear)}</span></p>
       <h2 class="giant teinte__titre" id="teinte-titre">${rich(c.day.title)}</h2>
       <fieldset class="teinte__verres"><legend class="visually-hidden">Teinte des vitres arrière</legend>${shades
         .map((v) => `<label class="verre"><input type="radio" name="teinte" value="${v}"${v === c.first ? ' checked' : ''} aria-describedby="teinte-dit-${v}"><span class="verre__pane"><b>${v}</b><small class="visually-hidden">&nbsp;%</small></span></label>`)
@@ -53,7 +53,7 @@ export function teinteScene(ctx, { acts = null, cta = '' } = {}) {
     </div>
     <div class="teinte__nuit">
       ${night}
-      <p class="teinte__legende teinte__legende--nuit">${esc(c.night.said)}</p>
+      <p class="simu teinte__legende teinte__legende--nuit">${esc(c.night.said)}</p>
       <h3 class="giant teinte__titre teinte__titre--nuit">${rich(c.night.title)}</h3>
       <p class="teinte__note teinte__note--nuit">En ${each((v) => `<b>${v}&nbsp;%</b> : ${esc(c.night.notes[v].replace(/^./, (x) => x.toLowerCase()))}`)} <span class="teinte__conseil">${esc(c.night.advice)}</span></p>
     </div>

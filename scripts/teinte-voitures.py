@@ -8,7 +8,8 @@ For each shape, pictures that lie exactly on top of one another:
   teinte-<shape>          the car: clear windows one can see through, no maker's badge, a SOLAR CAR 37
                           plate, its shadow and its reflection on the lacquered floor;
   teinte-<shape>-film     the rear windows alone, black: the film. Its opacity on the page is the shade;
-  teinte-<shape>-avant    the two front side windows, the same way;
+  teinte-<shape>-avant    the two front side windows under the only film the law accepts there, almost clear:
+                          a golden edge and two glints say where it lies (« Votre prix »);
   teinte-<shape>-reflet   the hexagon ceiling mirrored in every window, above the film;
   teinte-<shape>-feux     the rear and reversing lights, once the workshop is dark.
 Each exists twice: -p (phones, 1132 px wide) and -g (1536 px); the lights once, small.
@@ -315,26 +316,43 @@ def make(car):
     return dict(base=np.dstack([rgb, out_a]), film=film, avant=front, reflet=mirrored(rear, load(car)[2]), feux=lights(n, a, l, p['lamps'], c))
 
 
+def clear_film(front):
+    """a film one hardly sees: a very light veil, two slanting glints, a thin golden edge"""
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    big = cv2.resize(blur(front, 2.6), None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)  # a smooth line, drawn three times larger
+    d = cv2.distanceTransform((big > 0.5).astype(np.uint8), cv2.DIST_L2, 5) / 3
+    inside, body = [cv2.resize(smooth(p, p + 1.2, d), (W, H), interpolation=cv2.INTER_AREA) for p in (4.2, 0.4)]
+    edge = np.clip(body - inside, 0, 1)
+    k = np.mod(xx + yy * 0.62, 300)
+    glint = (smooth(60, 62, k) * (1 - smooth(118, 120, k)) * 0.17 + smooth(140, 142, k) * (1 - smooth(162, 164, k)) * 0.09) * inside
+    a = 1 - (1 - 0.10 * inside) * (1 - glint) * (1 - edge)
+    rgb = ((glint * (1 - edge))[..., None] + edge[..., None] * np.array([0.95, 0.80, 0.49])) / np.maximum(a, 1e-3)[..., None]
+    return np.dstack([rgb, a])
+
+
 def glowing(light):
     """light alone, as a picture with transparency"""
     k = light.max(-1)
     return np.dstack([light / np.maximum(k, 1e-3)[..., None], k])
 
 
-def save(car, m, out):
+def save(car, m, out, only=None):
     top, bottom = 190, 1010
     black = np.zeros((H, W, 3))
     layers = {
         '': (m['base'], 62, 52),
         '-film': (np.dstack([black, m['film']]), 40, 0),
-        '-avant': (np.dstack([black, m['avant']]), 40, 0),
+        '-avant': (clear_film(m['avant']), 55, 0),
         '-reflet': (glowing(m['reflet']), 50, 0),
     }
     # soft light on black: one small picture, without transparency, for every screen
     f = srgb(m['feux']) + np.random.default_rng(9).normal(0, 0.004, (H, W))[..., None]
     f = Image.fromarray((np.clip(f, 0, 1) * 255 + 0.5).astype(np.uint8)).crop((0, top, W, bottom))
-    f.resize((896, 478), Image.LANCZOS).save(out / f'teinte-{car}-feux.webp', quality=58, method=6)
+    if only in (None, '-feux'):
+        f.resize((896, 478), Image.LANCZOS).save(out / f'teinte-{car}-feux.webp', quality=58, method=6)
     for name, (im, webp, avif) in layers.items():
+        if only not in (None, name):
+            continue
         i = Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').crop((0, top, W, bottom))
         for tag, size in (('p', 1132), ('g', W)):
             c = i if size == W else i.resize((size, round(size * i.height / i.width)), Image.LANCZOS)
@@ -344,14 +362,17 @@ def save(car, m, out):
 
 
 FONT = ROOT / 'src/fonts/archivo-titre.woff2'
+ONLY = None  # « --only=-avant »: one layer, when the others have not changed
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     for a in sys.argv[1:]:
         if a.startswith('--out='):
             OUT = pathlib.Path(a[6:])
+        if a.startswith('--only='):
+            ONLY = a[7:]
         if a.startswith('--font='):
             FONT = pathlib.Path(a[7:])
     PLATE = plate_picture()
     for car in args or CARS:
-        save(car, make(car), OUT)
+        save(car, make(car), OUT, ONLY)
         print(car, {f.name[7 + len(car) :]: f.stat().st_size for f in sorted(OUT.glob(f'teinte-{car}*'))}, flush=True)

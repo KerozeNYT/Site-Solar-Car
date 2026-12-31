@@ -90,8 +90,7 @@
   align-self: end;
   margin-block: 0;
   padding-bottom: 4px;
-  font-size: 0.75rem;
-  line-height: 1.38;
+  font: 400 0.75rem/1.38 var(--font);
   color: var(--text-3);
   text-shadow: 0 0 5px #000;
 }
@@ -117,7 +116,7 @@
   color: var(--text-3);
 }
 .has-car .teinte__sur {
-  display: inline;
+  display: inline-block;
 }
 .teinte__note {
   grid-area: note;
@@ -154,6 +153,7 @@
   transform-origin: 50% 47%;
 }
 .teinte__cadre img,
+.teinte__auto img,
 .teinte__voile {
   position: absolute;
   inset: 0;
@@ -189,7 +189,8 @@
   font: italic 400 calc(var(--u) * 273) / 0.7 var(--font-serif);
   letter-spacing: -0.02em;
 }
-.teinte .teinte__chiffre span {
+.teinte .teinte__chiffre span,
+.tsim__figure {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -602,5 +603,170 @@
 @media (min-width: 1000px) and (min-height: 521px) {
   .tour-live .teinte--recit:not(.is-still) {
     --haut: calc(var(--header-h) + 57px);
+  }
+}
+
+/* ------------------------------------------------ « Votre prix »: it stands behind the car, as the shade did */
+.tsim {
+  --v: 0.467;
+  --l: min(100vw, 600px);
+  padding-top: clamp(22px, 5vw, 72px);
+}
+.tsim__titre {
+  font-size: clamp(1.75rem, 8vw, 2.6rem);
+}
+.tsim__titre em {
+  display: block;
+}
+.tsim__layout {
+  display: grid;
+  grid-template: 'scene' 'legende' 'choix' / minmax(0, 1fr);
+}
+.tsim__stage {
+  position: relative;
+  grid-area: scene;
+  height: calc(var(--l) * 0.66);
+  margin-inline: calc(50% - 50vw);
+  overflow: hidden;
+  background: radial-gradient(closest-side, rgba(196, 134, 62, 0.34), rgba(120, 78, 60, 0.12) 55%, transparent) 50% 0 / var(--l) 96% no-repeat;
+}
+.tsim__stage .teinte__auto {
+  left: calc(50% - var(--l) / 2);
+  right: auto;
+  bottom: 0;
+  width: var(--l);
+}
+.tsim .tsim__figure {
+  position: absolute;
+  bottom: calc(var(--l) * 0.35);
+  left: calc(50% + var(--l) * 0.13);
+  margin: 0;
+  font: italic 400 calc(var(--l) * 0.36) / 0.7 var(--font-serif);
+  letter-spacing: -0.03em;
+  opacity: 1;
+  transform: translateX(-50%);
+}
+.tsim[data-zone='rear'] .teinte__film--avant,
+.tsim[data-zone='front'] .teinte__film:not(.teinte__film--avant) {
+  opacity: 0;
+}
+.tsim .teinte__film--avant {
+  opacity: 1;
+}
+.tsim__legende {
+  grid-area: legende;
+  margin: 0;
+}
+.tsim__choix {
+  grid-area: choix;
+  min-width: 0;
+}
+.tsim fieldset {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.tsim__zones {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tsim__cars {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tsim label {
+  position: relative;
+}
+.tsim input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tsim label span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 2px 6px;
+  height: 100%;
+  min-height: 47px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.tsim .tsim__zone span {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+.tsim b,
+.tsim i {
+  font: 600 0.9375rem/1.2 var(--font);
+  letter-spacing: -0.01em;
+}
+.tsim i {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.tsim label small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.tsim input:checked + span {
+  background: rgba(var(--accent-rgb), 0.15);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.tsim input:focus-visible + span {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.tsim__said {
+  margin: 16px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.tsim__said strong {
+  color: var(--text);
+  white-space: nowrap;
+}
+.tsim__law {
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  color: var(--text-2);
+}
+.tsim .ctas {
+  margin-top: 16px;
+}
+.tsim__nuit {
+  margin: 14px 0 0;
+}
+.tsim .price-note {
+  margin: 14px 0 0;
+}
+@media (min-width: 960px) {
+  .tsim {
+    --l: min(54vw, 740px);
+  }
+  .tsim__layout {
+    grid-template: 'scene choix' 1fr 'legende choix' auto / minmax(0, 1.35fr) minmax(0, 1fr);
+    column-gap: 48px;
+    align-items: end;
+  }
+  .tsim__stage {
+    margin-inline: 0;
+  }
+  .tsim__cars {
+    margin-top: 10px;
   }
 }

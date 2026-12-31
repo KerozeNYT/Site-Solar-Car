@@ -12,11 +12,34 @@ const KEY = 'sc37-teinte';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const stored = (box, key) => {
   try {
-    return box.getItem(key);
+    return globalThis[box].getItem(key);
   } catch {
     return null; // no storage: this page only
   }
 };
+/** the shade chosen in this visit (« 25 »), or null */
+export const chosenShade = () => stored('sessionStorage', KEY);
+/** the visitor's car, said on any page of the site (src/js/voiture.js): { name, short, type }, or null */
+export function knownCar() {
+  const c = JSON.parse(stored('localStorage', 'sc37-voiture') || 'null');
+  return c && Date.now() - c.at < 90 * 864e5 ? c : null;
+}
+/** another car in the drawing: the pictures of its shape, shown once they are there */
+export async function dress(boxes, type, calm) {
+  if (boxes[0].dataset.auto === type) return;
+  for (const b of boxes) {
+    b.dataset.auto = type;
+    b.classList.add('is-swap');
+  }
+  await new Promise((r) => setTimeout(r, calm ? 0 : 240));
+  if (boxes[0].dataset.auto !== type) return; // another one was asked for meanwhile
+  for (const el of boxes.flatMap((b) => [...b.querySelectorAll('source, img')])) {
+    const at = el.matches('img') ? 'src' : 'srcset';
+    el.setAttribute(at, el.getAttribute(at).replace(/teinte-.+?(?=(-(film|avant|reflet))?-[pg]\.|-feux\.)/, `teinte-${type}`));
+  }
+  await Promise.all(boxes.map((b) => b.querySelector('img').decode?.().catch(() => {})));
+  if (boxes[0].dataset.auto === type) boxes.forEach((b) => b.classList.remove('is-swap'));
+}
 
 export async function start(sec, { calm = false } = {}) {
   const stage = sec.querySelector('.teinte__stage');
@@ -49,7 +72,7 @@ export async function start(sec, { calm = false } = {}) {
   };
   sec.addEventListener('change', (e) => e.target.name === 'teinte' && choose(e.target.value));
   addEventListener('sc37:teinte', (e) => e.detail?.from !== 'teinte' && show(e.detail?.vlt));
-  show(stored(sessionStorage, KEY));
+  show(chosenShade());
 
   // ---- the hand: one pass sideways, over the glasses or anywhere on the picture
   const slide = (el, go) => {
@@ -154,8 +177,7 @@ export async function start(sec, { calm = false } = {}) {
 
   // ---- the visitor's car: its shape in the drawing, its category in the links to the booking
   const shapes = JSON.parse(sec.dataset.formes);
-  let shape = sec.dataset.voitureForme;
-  const car = async (type) => {
+  const car = (type) => {
     for (const a of document.querySelectorAll('[data-teinte-rdv], .action-bar a[href*="prestation=vitres"]')) {
       const to = new URL(a.href);
       to.searchParams.set('formule', 'rear');
@@ -163,24 +185,11 @@ export async function start(sec, { calm = false } = {}) {
       else to.searchParams.delete('vehicule');
       a.href = to.pathname + to.search;
     }
-    if (!shapes[type] || type === shape) return;
-    const boxes = [...sec.querySelectorAll('.teinte__auto')];
-    boxes.forEach((b) => b.classList.add('is-swap'));
-    await new Promise((r) => setTimeout(r, calm ? 0 : 240));
-    for (const el of sec.querySelectorAll('.teinte__auto source, .teinte__auto img')) {
-      const at = el.matches('img') ? 'src' : 'srcset';
-      el.setAttribute(at, el.getAttribute(at).replace(`teinte-${shape}`, `teinte-${type}`));
-    }
-    shape = type;
+    if (!shapes[type]) return;
     sec.querySelector('[data-forme]').textContent = shapes[type];
-    await Promise.all(boxes.map((b) => b.querySelector('img').decode?.().catch(() => {})));
-    boxes.forEach((b) => b.classList.remove('is-swap'));
+    dress([...sec.querySelectorAll('[data-auto]')], type, calm);
   };
   addEventListener('sc37:voiture', (e) => car(e.detail?.type));
-  try {
-    const known = JSON.parse(stored(localStorage, 'sc37-voiture') || 'null');
-    if (known && Date.now() - known.at < 90 * 864e5) car(known.type);
-  } catch {
-    // unreadable: the general car
-  }
+  const mine = knownCar();
+  if (mine) car(mine.type);
 }
