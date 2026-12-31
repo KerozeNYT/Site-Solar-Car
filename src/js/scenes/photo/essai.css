@@ -29,7 +29,7 @@
 .essai__stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: crosshair; outline: none }
 .essai__stage:focus-visible::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--accent); pointer-events: none }
 .essai__stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
-.essai__stage > .essai__haze { inset: -15%; width: 130%; height: 130%; filter: blur(26px) brightness(0.36) }
+.essai__stage > .essai__haze { inset: -15%; width: 130%; max-width: none; height: 130%; filter: blur(26px) brightness(0.36) }
 .essai__world { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform }
 .essai__world canvas { position: absolute; top: 0; left: 0; max-width: none }
 .essai__world canvas + canvas { transition: opacity 0.16s }
@@ -80,6 +80,7 @@
 .essai[data-step='law'] [data-for='law'],
 .essai[data-step='shade'] [data-for='shade'] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   animation: essai-step 0.34s var(--ease) both;
 }
@@ -107,7 +108,7 @@
 
 /* in front, or at the back */
 .essai__sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
-.essai__sides button { display: grid; justify-items: center; gap: 2px; padding: 14px 8px 13px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 16px; background: rgba(255, 255, 255, 0.04); transition: border-color 0.2s, background-color 0.2s, transform 0.2s }
+.essai__sides button { display: grid; align-content: start; justify-items: center; gap: 2px; padding: 14px 8px 13px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 16px; background: rgba(255, 255, 255, 0.04); transition: border-color 0.2s, background-color 0.2s, transform 0.2s }
 .essai__sides button:active { transform: scale(0.98) }
 .essai__sides b { margin-top: 6px; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em }
 .essai__sides small { color: var(--text-3); font-size: 0.8125rem }
@@ -172,10 +173,14 @@
   .essai__title--s { font-size: 1.1875rem }
   .essai [data-for='loop'] { grid-template-columns: 1fr }
   .essai__acts { order: 1; margin: 0 }
+  .essai__acts button { flex-direction: column; gap: 5px }
   .essai .essai__big { right: clamp(300px, 34vw, 430px) }
   .essai__line { font-size: clamp(1.0313rem, 1.35vw, 1.1875rem) }
   .essai__close { right: calc(clamp(300px, 34vw, 430px) + 12px) }
   .essai[data-step='shade']:not(.is-drawing, .is-sliding) .essai__more { left: calc((100% - clamp(300px, 34vw, 430px)) / 2); bottom: 18px }
+}
+@media (min-width: 1181px) {
+  .essai__acts button { flex-direction: row; gap: 7px }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 5/4) {
   .essai__panel { align-content: start; padding-top: 14px; padding-bottom: 14px }
@@ -197,6 +202,10 @@
   .verres > b { height: 64px }
   .essai [data-for='shade'] { gap: 9px }
   .essai [data-for='shade'] .essai__note { display: none }
+}
+@media (max-width: 345px) {
+  .essai__acts button { gap: 5px; padding: 0 1px }
+  .essai__acts svg { width: 17px; height: 17px }
 }
 @media (prefers-reduced-motion: reduce) {
   .essai *, .essai *::before, .essai *::after { animation: none !important; transition: none !important }

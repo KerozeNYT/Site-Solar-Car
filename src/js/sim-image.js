@@ -2,8 +2,8 @@
  * The picture made on the visitor's own photo (src/js/scenes/photo/outil.js), carried to the quote
  * form: it waits in this browser (IndexedDB) while the page changes, is attached there like any
  * photo the visitor would have chosen, in front of them, and leaves only when they send the form.
- * Forgotten when the form is sent or the picture taken off, and after an hour in any case (until
- * then a page that reloads finds it again).
+ * Forgotten once the form is sent (it is then emptied: `reset`) or the picture taken off, and after
+ * an hour in any case. Until then a page that reloads, or a sending that failed, finds it again.
  */
 const KEEP = 36e5;
 const store = (mode, act) =>
@@ -47,7 +47,6 @@ export async function attach(input) {
     give([...input.files].filter((f) => f.name !== image.name));
     gone();
   });
-  input.form?.addEventListener('submit', forget);
   input.form?.addEventListener('reset', gone, { once: true });
   (input.closest('.upload') || input).after(box);
 }

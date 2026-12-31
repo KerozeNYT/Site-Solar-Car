@@ -57,7 +57,7 @@ export function photoScene(ctx) {
   const line = `<p class="essai__line">${nb(c.line)
     .replace('{shade}', '<strong data-shade></strong>')
     .replace('{car}', carWord())
-    .replace('{price}', `<strong>${carPrice('rear', `dès ${euros(Math.min(...Object.values(T.rearPackage)))}`)}</strong>`)}</p>`;
+    .replace('{price}', `<strong>${carPrice('rear', `dès\u00a0${euros(Math.min(...Object.values(T.rearPackage)))}`)}</strong>`)}</p>`;
   const file = (name, i, cls, extra = '') =>
     `<label class="btn ${cls} photo__btn">${i}<span>${esc(name)}</span><input class="visually-hidden" type="file" accept="image/*"${extra} data-photo-file></label>`;
   const act = (id, name, i) => `<button type="button" data-act="${id}">${i}<span>${esc(name)}</span></button>`;
