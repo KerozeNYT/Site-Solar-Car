@@ -2780,6 +2780,10 @@ test('a request opens on its quote, written from it: the car’s category, the w
   assert.deepEqual(g.lines.map((l) => [l.preset, l.label, l.unit]), [['vt-rear-citadine', g.lines[0].label, g.lines[0].unit], ['feux-rear', g.lines[1].label, g.lines[1].unit], ['', 'Covering', '']]);
   assert.ok(g.lines[0].unit > 0 && g.lines[1].unit > 0);
   assert.deepEqual(devisGuess({ vehicle: 'Peugeot 3008', services: 'Vitres teintées' }, 'Toutes les vitres svp').lines.map((l) => [l.preset, l.unit]), [['vt-full-suv', 350]]);
+  // the windscreen named to be left out is no windscreen film; asked for, it is one
+  for (const said of ['Toutes les vitres, hors pare-brise', 'Toutes les vitres sans le pare-brise', 'Toutes les vitres sauf le pare brise'])
+    assert.deepEqual(devisGuess({ vehicle: 'Peugeot 3008', services: 'Vitres teintées' }, said).lines.map((l) => l.preset), ['vt-full-suv'], said);
+  assert.deepEqual(devisGuess({ vehicle: 'Peugeot 3008', services: 'Vitres teintées' }, 'Toutes les vitres et le pare-brise').lines.map((l) => l.preset), ['vt-full-suv', 'pb-athermique']);
   assert.match(stayText(600), /déposez la voiture le matin à 8 h, elle reste à l’atelier pour la nuit, et vous la récupérez le lendemain à partir de 10 h/);
   assert.match(stayText(480), /à 8 h, et vous la récupérez le soir même à partir de 17 h/);
 
