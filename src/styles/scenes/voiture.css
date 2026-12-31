@@ -1,6 +1,7 @@
-/* The visitor's car, said once (src/js/voiture.js): the word that opens the choice, the ten shapes
-   (src/js/silhouettes.js), the field and the table of the models (src/templates/scenes/voiture.js).
-   The window of the choice has its own styles, which come with it: voiture-choix.css. */
+/* The visitor's car, said once (src/js/voiture.js): the word that opens the choice, the field and the
+   table of the models (src/templates/scenes/voiture.js). The window of the choice has its own styles,
+   which come with it: voiture-choix.css. */
+@import './silhouettes.css';
 .mot {
   display: inline;
   margin: 0;
@@ -27,44 +28,6 @@ html:not(.has-quote-car) .avec-devis,
 .has-car .sans-voiture,
 .has-quote-car .sans-devis {
   display: none;
-}
-
-/* ------------------------------------------------------------------ the shapes, seen from the side */
-.sil {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-.sil__body {
-  fill: #1a1e26;
-}
-.sil__front,
-.sil__rear {
-  fill: var(--vitre, #3d434e);
-  stroke: var(--vitre, #3d434e);
-  stroke-width: 5;
-  stroke-linejoin: round;
-  transition: fill 0.25s, stroke 0.25s, opacity 0.2s;
-}
-.sil__light {
-  fill: none;
-  stroke: var(--text);
-  stroke-width: var(--trait, 8);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.sil__tyre {
-  fill: #050608;
-}
-.sil__rim,
-.sil__spokes {
-  fill: none;
-  stroke: #353b45;
-}
-.sil__rim {
-  stroke: #5c636f;
-  stroke-width: 6;
 }
 
 /* ------------------------------------------------------------------ the table of the models: a field

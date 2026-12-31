@@ -22,11 +22,10 @@ const carried = {
   name: 'css-texte',
   setup(b) {
     b.onResolve({ filter: /\.css\?texte$/ }, (a) => ({ path: path.join(a.resolveDir, a.path.slice(0, -6)), namespace: 'css-texte' }));
-    b.onLoad({ filter: /.*/, namespace: 'css-texte' }, (a) => ({
-      contents: esbuild.transformSync(fs.readFileSync(a.path, 'utf8'), { loader: 'css', minify: true, target: ['es2020', 'safari15'] }).code.trim(),
-      loader: 'text',
-      watchFiles: [a.path],
-    }));
+    b.onLoad({ filter: /.*/, namespace: 'css-texte' }, async (a) => {
+      const res = await esbuild.build({ entryPoints: [a.path], bundle: true, write: false, metafile: true, minify: true, target: ['es2020', 'safari15'], external: ['/img/*'] });
+      return { contents: res.outputFiles[0].text.trim(), loader: 'text', watchFiles: Object.keys(res.metafile.inputs).map((f) => path.resolve(f)) };
+    });
   },
 };
 

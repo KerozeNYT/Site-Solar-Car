@@ -1,7 +1,7 @@
 /* The choice of the visitor's car (src/js/voiture-choix.js): the whole screen of a phone, a window in
    the middle of a computer. Carried by that script, which few visitors ask for (« ?texte »,
-   scripts/build.mjs): it weighs nothing on the pages. The drawings (.sil) are in voiture.css, the
-   golden tape in commun.css. */
+   scripts/build.mjs): it weighs nothing on the pages. The golden tape is in commun.css. */
+@import './silhouettes.css';
 .auto {
   width: 100%;
   max-width: none;
