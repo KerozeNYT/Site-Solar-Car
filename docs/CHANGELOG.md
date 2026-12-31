@@ -48,6 +48,7 @@
 - **Nuancier du covering** : sur téléphone, la phrase au-dessus du tableau des 29 références reste dans l'écran.
 - **Feux teintés, la même règle partout** : la page des feux, la page Tarifs, les deux guides et les deux réalisations disent comme la réservation : un feu teinté n'est pas conforme sur la voie publique, à l'avant comme à l'arrière, et une décharge se signe avant la pose.
 - **Ce que Google lit** : la description de la page Feux teintés annonçait le PPF à 120 €. Ce prix est celui du film fumé, le PPF est sur devis. Les prix des vitres transmis à Google vont de 100 à 420 €, la lunette entière de la Tesla Model 3 comprise.
+- **Défilement rapide** : un bloc ne se cache plus que juste avant d'arriver à l'écran. Quand on lançait la page d'un coup de pouce, l'écran restait vide un tiers à la moitié du temps, il ne l'est plus. Les robots qui lisent sans faire défiler voient tous les textes.
 - **Prix fixes** : les pages des réalisations n'écrivent plus « selon le véhicule » à côté d'un prix qui ne change pas (phares, feux).
 - **Assistants IA** : `llms.txt`, le résumé du site pour ChatGPT et les autres, porte une partie « Ce que dit la loi en France » (vitres, feux, amende).
 - **Assistants des navigateurs** : l'outil des prix et celui des créneaux donnent la règle avec le prix (70 % à l'avant, feux teintés non conformes).
