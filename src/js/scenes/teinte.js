@@ -129,15 +129,16 @@ export async function start(sec, { calm = false } = {}) {
     sec.style.setProperty('--bord', edge.toFixed(2));
     sec.dataset.acte = q > 0.9 ? 'nuit' : 'jour';
   };
-  /** where the scroll of the page has brought the scene; at two thirds, the rest goes by itself */
+  /** where the scroll of the page has brought the scene; what has begun ends by itself, soon: whoever stops
+   *  scrolling is left with the car in the light or with the street, not with the dark between the two */
   const read = () => {
     const box = sec.getBoundingClientRect();
     const p = clamp((parseFloat(getComputedStyle(stage).top) - box.top) / (box.height - stage.offsetHeight));
-    const s = clamp((p - 0.08) / 0.42);
-    night = night ? s > 0.2 : s >= 0.66;
+    const s = clamp((p - 0.12) / 0.38);
+    night = night ? s > 0.1 : s >= 0.26;
     goal = night ? 1 : s;
-    const f = clamp((p - 0.6) / 0.26);
-    laid = laid === 1 ? +(f > 0.15) : f >= 0.66 ? 1 : f;
+    const f = clamp((p - 0.5) / 0.3);
+    laid = laid === 1 ? +(f > 0.15) : f >= 0.4 ? 1 : f;
   };
   const step = (now) => {
     asked = 0;

@@ -698,8 +698,8 @@
     --panneau: calc(254px + var(--verre));
     --area: calc(100 * var(--vh, 1vh) - var(--haut) - var(--panneau));
     --vue: auto;
-    height: 290vh;
-    height: calc(100svh + 190lvh);
+    height: 250vh;
+    height: calc(100svh + 150lvh);
   }
   .tour-live .teinte--recit:not(.is-still) .teinte__stage {
     position: sticky;
