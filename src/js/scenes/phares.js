@@ -12,12 +12,17 @@ import { clamp, followHand, smooth } from './stage.js';
 /** cells of the mask, across the photo */
 const GRID = 200;
 /** the milky plastic takes this long to go behind the hand, in seconds */
-const FADE = 0.3;
+const FADE = 0.15;
 
 export async function start(sec, { calm = false } = {}) {
   const [avant, apres] = sec.querySelectorAll('.phares__vu input');
-  const show = () => (sec.dataset.vu = (avant.checked && 'avant') || (apres.checked && 'apres') || '');
-  if (calm) return void sec.addEventListener('change', show);
+  /** the first real gesture, said once (statistics) */
+  let used = () => {
+    used = () => {};
+    dispatchEvent(new CustomEvent('sc37:scene', { detail: 'phares' }));
+  };
+  sec.addEventListener('change', () => used());
+  if (calm) return void sec.addEventListener('change', () => (sec.dataset.vu = avant.checked ? 'avant' : 'apres'));
 
   const old = sec.querySelector('.phares__avant img');
   const canvas = sec.querySelector('canvas');
@@ -50,13 +55,13 @@ export async function start(sec, { calm = false } = {}) {
 
   let clear = false; // the whole headlight is
   let lit = false; // so is the road
-  let used = false;
-  let near = false;
+  let ending = false;
   let own = false; // « Avant » was asked: the page no longer clears it by itself
+  let front = 0; // the clearing goes from the right (1) to the left (0): how far it has come
+  let way = 0; // what the hand has gone through, in widths of the photo
+  let near = false;
   let asked = 0;
   let last = 0;
-  let edge = 0; // how far the page, then the end, have gone: from the right, 0 to 1
-  let ending = false;
 
   /** everything on the right of `x` (parts of the width) is clear, with a soft slanted edge */
   function from(x) {
@@ -123,7 +128,7 @@ export async function start(sec, { calm = false } = {}) {
   function again() {
     ending = clear = lit = false;
     own = true;
-    edge = 0;
+    front = 1.1;
     sec.classList.remove('is-lit');
     want.fill(0);
     wake();
@@ -135,8 +140,8 @@ export async function start(sec, { calm = false } = {}) {
       const r = canvas.getBoundingClientRect();
       const f = (x, y) => [(x - r.left) / r.width, (y - r.top) / r.height];
       if (!wipe(...f(x0, y0), ...f(x1, y1))) return;
-      if (!used) dispatchEvent(new CustomEvent('sc37:scene', { detail: 'phares' }));
-      used = true;
+      way += Math.abs(x1 - x0) / r.width;
+      if (way > 0.15) used();
       if (cleared() > 0.66) end();
     },
     () => wake()
@@ -153,21 +158,21 @@ export async function start(sec, { calm = false } = {}) {
     if (!own && !clear && !ending) {
       // the page: from half done when the title is still far below, to two thirds when it is all in sight
       const p = clamp(1 + room / (innerHeight * 0.34));
-      if (p > edge) from(half - (edge = p) * half * 0.36);
+      const x = half * (1 - 0.36 * p);
+      if (x < front) from((front = x));
       if (p >= 1) end();
     }
     if (ending) {
-      edge = Math.max(edge, 1) + dt * 1.5;
-      from(half * 0.64 - (edge - 1) * (half + 0.1));
+      from((front -= dt * 1.1));
       moving = true;
-      if (edge > 2) {
+      if (front < -0.12) {
         ending = false;
         clear = true;
         want.fill(1);
       }
     }
     // the road lights up in front of the visitor, as the last of the milky plastic goes
-    if (!lit && (clear || (ending && edge > 1.55)) && room > -0.6 * title.offsetHeight) {
+    if (!lit && (clear || (ending && front < 0.02)) && room > -0.6 * title.offsetHeight) {
       lit = true;
       sec.classList.add('is-lit');
     }
@@ -181,10 +186,10 @@ export async function start(sec, { calm = false } = {}) {
 
   function first() {
     measure();
+    if (!own && !ending && !clear) front = half;
     if (clear) want.fill(1);
-    else from(own ? 2 : half);
+    else from(front);
     seen.set(want);
-    edge = 0;
     draw(0);
   }
   first();

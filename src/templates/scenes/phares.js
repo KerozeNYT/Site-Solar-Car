@@ -18,7 +18,7 @@ export function pharesScene(ctx) {
   if (!c?.on) return '';
   const { renovation, options } = ctx.pricing.headlights;
   const about = (id) => `environ ${formatDuration(atelierExtras.find((x) => x.id === id).minutes)}`;
-  const see = (id, v) => `<label><input type="radio" name="phare-vu" id="phare-${id}" value="${id}"><span>${esc(v.label)}</span></label>`;
+  const see = (id, v) => `<label><input type="radio" name="phare-vu" id="phare-${id}" value="${id}" autocomplete="off"><span>${esc(v.label)}</span></label>`;
   return `<section class="phares" id="rallumez" data-scene="phares" data-scene-hand aria-labelledby="phares-title">
     <div class="phares__photo">
       ${pic('phares__apres', 'phares-apres', [620, 800], [1280, 840], c.after.alt)}

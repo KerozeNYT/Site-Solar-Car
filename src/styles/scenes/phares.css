@@ -14,7 +14,11 @@
   scroll-margin-top: var(--header-h);
   background: var(--bg);
 }
-.tour-live .phares:not(.is-lit, .is-still, .is-tired) {
+.tour-live .phares:not(.is-lit, .is-still, .is-tired),
+.phares[data-vu='avant'] {
+  --lit: 0;
+}
+html:not(.js) .phares:has(#phare-avant:checked) {
   --lit: 0;
 }
 .phares__photo {
@@ -81,6 +85,7 @@ html:not(.js) .phares:has(#phare-apres:checked) .phares__avant {
   position: relative;
   padding: 4px 0;
   pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
 }
 .phares__vu input {
   position: absolute;
