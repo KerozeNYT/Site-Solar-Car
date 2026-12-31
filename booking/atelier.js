@@ -34,7 +34,7 @@ import { glazing } from '../content/regulation.js';
 import { giftCard as G, premium as P, offerEuros, giftTimeText } from '../content/offers.js';
 import { WRITE_MODELS, signOff, writeButton, WRITE_MAX, GMAIL_BLOCKED, sizeText } from './write.js';
 import { business as B } from '../content/site.js';
-import { CHEQUE, chequeDeadline, chequeTimes, dayWords, whenWords } from './cheque.js';
+import { CHEQUE, chequeDeadline, chequeTimes, dayWords, whenWords, premier } from './cheque.js';
 import { report, totalsOf } from './stats.js';
 import { db, referralFor, redeemReferral, checkCode, dayStart, atelierFetch, QUOTE_STATUS, hasPlan } from './store.js';
 import { FIELDS as IMPORT_FIELDS } from './client-import.js';
@@ -65,8 +65,8 @@ const DAY = 86400000;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const eur = (n) => formatEuros(Math.round((Number(n) || 0) * 100) / 100);
 const paris = (ms) => utcToZoned(ms, R.timeZone);
-const dayLabel = (date, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat('fr-FR', { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
-const dateOf = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms)) : '—');
+const dayLabel = (date, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => premier(new Intl.DateTimeFormat('fr-FR', { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)));
+const dateOf = (ms) => (ms ? premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms))) : '—');
 const hour = (t) => String(t || '').replace(/^0/, '').replace(':', ' h ');
 const name = (c) => [c.first, c.last].filter(Boolean).join(' ') || c.email || 'Client';
 const tel = (p) => String(p || '').replace(/[^\d+]/g, '');
@@ -141,7 +141,7 @@ function visitor(req) {
     ua: String(req.headers.get('user-agent') || '').slice(0, 300),
   };
 }
-const whenLong = (ms) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: R.timeZone }).format(new Date(ms)).replace(':', ' h ');
+const whenLong = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: R.timeZone }).format(new Date(ms))).replace(':', ' h ');
 /** the facts of an attempt, for an alert: device, place, operator, IP, time */
 const visitorRows = (who, now) => [
   ['Appareil', who.label],
@@ -1748,7 +1748,7 @@ export function relanceMessage(r, d, now = Date.now()) {
     `Bien cordialement,\n\n${[B.owner, B.name, B.phone].filter(Boolean).join('\n')}`,
   ].join('\n\n');
 }
-const dateLong = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms));
+const dateLong = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms)));
 /** the follow-up of quote r, sent (its quote PDF again when written here): { ok } or { ok: false, error } */
 async function sendRelance(env, r, now) {
   if (!r.email) return { ok: false, error: 'Ce client n’a pas d’adresse e-mail.' };
@@ -3420,7 +3420,7 @@ const transferWaiting = (b) => {
   const t = jsonOf(b.transfer, null);
   return t && !t.received && !b.cancelled ? t : null;
 };
-const longStamp = (ms) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms));
+const longStamp = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms)));
 /** « Virement attendu » on the appointment's page: what is awaited, by when; « Virement reçu » (the
  *  deposit noted, the appointment confirmed, the client told), its e-mail seen first */
 function transferCard(b, now) {

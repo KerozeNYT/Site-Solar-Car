@@ -4013,12 +4013,13 @@ p {
   flex: 0 0 auto;
 }
 /* the two answers weigh the same: refusing is as easy as accepting */
-body .cookie-bar .btn {
+html body .cookie-bar .btn {
   --b: var(--border-strong);
   background: rgba(255, 255, 255, 0.045);
   color: var(--text);
+  box-shadow: none;
 }
-body .cookie-bar .btn:hover {
+html body .cookie-bar .btn:hover {
   background: rgba(255, 255, 255, 0.12);
 }
 @media (max-width: 760px) {

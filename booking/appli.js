@@ -24,6 +24,7 @@ import { vapidKeys } from './push.js';
 import { pushQueue, pushTick, openedId } from './appli-push.js';
 import { utcToZoned } from './schedule.js';
 import { bookingRules as R } from '../content/booking.js';
+import { premier } from './cheque.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -220,7 +221,7 @@ export function certShown(kind, c) {
 /** an invoice the client may see: numbered (validated) in Abby, not cancelled */
 const invoiceShown = (a) => !!(a && a.id && a.number && !a.cancelled);
 const carOfDoc = (vehicle, plate) => ({ label: String(vehicle || '').trim(), plate: String(plate || '').trim() });
-const longFr = (d) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+const longFr = (d) => premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`)));
 
 /** the documents of the client, shaped for the app: visits (each with its files and photos), the
  *  guarantees still running, and how many are new since the client last looked */

@@ -10,6 +10,7 @@ import { tint, lights, headlights, tintVehicles, vatNote } from '../content/pric
 import { tintFormulas, lightsBooking, bookingRules as R } from '../content/booking.js';
 import { glazing } from '../content/regulation.js';
 import { plain, money } from './devis.js';
+import { premier } from './cheque.js';
 
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const INK = hex('#15130f');
@@ -37,7 +38,7 @@ const SHADES = [
 ];
 const pct = (n) => `${String(n).replace('.', ',')} %`;
 const off = (price, p) => Math.round(price * (1 - p / 100) * 100) / 100;
-const dateFr = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms));
+const dateFr = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms)));
 
 /**
  * pro: { name, address, contact, siret, logo (bytes), logoType }; opts: { sheets: ['vitres', …],

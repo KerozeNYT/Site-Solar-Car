@@ -8,6 +8,8 @@
  * with the same first and last name (never a second file for the same person, asked by the
  * workshop on 16 December 2026); a new file only for a new client.
  */
+
+import { premier } from './cheque.js';
 const DAY = 86400000;
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const digits = (p) => String(p || '').replace(/\D/g, '').replace(/^(33|0033)/, '').replace(/^0/, '');
@@ -89,7 +91,7 @@ const ENDPOINT = /^https:\/\/(?:fcm\.googleapis\.com|android\.googleapis\.com|(?
 const P256 = /^[A-Za-z0-9_-]{80,100}$/;
 const AUTH = /^[A-Za-z0-9_-]{16,32}$/;
 const hourFr = (t) => String(t || '').replace(/^0/, '').replace(':00', ' h').replace(':', ' h ');
-const dayFr = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date(ms));
+const dayFr = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date(ms)));
 const euroFr = (n) => `${String(round2(n)).replace('.', ',')} €`;
 
 /** the documents of a client file, as stored (« Mes documents », and the notifications of new ones) */

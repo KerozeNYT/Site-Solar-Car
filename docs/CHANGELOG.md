@@ -39,6 +39,7 @@
 - **Formulaires** : ce qui manque est écrit sous le champ (réservation, carte cadeau, Premium, contact). Quand un créneau vient d'être pris, le calendrier rouvre ce jour-là avec les heures qui restent.
 - **Connexion coupée** : si un fichier de la page n'arrive pas, elle le dit et donne le téléphone. Le film de l'accueil reprend tout seul. Rien de ce que le visiteur a tapé ne passe dans l'adresse de la page.
 - **Réservation sur téléphone** : les heures du jour choisi s'affichent au-dessus de la barre, elles passaient dessous.
+- **Devis sans scripts** (serveur de réservation) : quand les scripts du site n'arrivent pas, le navigateur envoie le formulaire tout seul. Le serveur le refusait depuis sa version courte, faute de marque et de modèle séparés. Il lit maintenant la voiture sur une ligne et la demande part.
 - **Photos d'en-tête sur ordinateur** : une photo prise en hauteur reste sur la moitié droite, nette, au lieu d'être étirée sur tout l'écran.
 - **Titres, dates, heures** : un nom de voiture ou de commune, « 13 h à 17 h » et « à 17 min » ne se coupent plus en bout de ligne. « 1er janvier » au lieu de « 1 janvier », aussi dans les e-mails.
 - **Lecture et accès** : zones à toucher plus grandes, listes qui glissent accessibles au clavier, thèmes contrastés de Windows, pages lisibles une fois imprimées, éclat doré au toucher d'un lien.
@@ -49,7 +50,7 @@
 - **Feux teintés, la même règle partout** : la page des feux, la page Tarifs, les deux guides et les deux réalisations disent comme la réservation : un feu teinté n'est pas conforme sur la voie publique, à l'avant comme à l'arrière, et une décharge se signe avant la pose.
 - **Ce que Google lit** : la description de la page Feux teintés annonçait le PPF à 120 €. Ce prix est celui du film fumé, le PPF est sur devis. Les prix des vitres transmis à Google vont de 100 à 420 €, la lunette entière de la Tesla Model 3 comprise.
 - **Défilement rapide** : un bloc ne se cache plus que juste avant d'arriver à l'écran. Quand on lançait la page d'un coup de pouce, l'écran restait vide un tiers à la moitié du temps, il ne l'est plus. Les robots qui lisent sans faire défiler voient tous les textes.
-- **Film de l'accueil sur téléphone** : la vitre du conducteur paraissait noire pendant que le texte rappelle les 70 % de la loi. Elle est claire, on voit le volant au travers, et la petite vitre arrière reste foncée.
+- **Film de l'accueil sur téléphone** : la vitre avant paraissait noire pendant que le texte rappelle les 70 % de la loi. Elle est claire, on voit le volant au travers, et la petite vitre arrière reste foncée.
 - **Prix fixes** : les pages des réalisations n'écrivent plus « selon le véhicule » à côté d'un prix qui ne change pas (phares, feux).
 - **Assistants IA** : `llms.txt`, le résumé du site pour ChatGPT et les autres, porte une partie « Ce que dit la loi en France » (vitres, feux, amende).
 - **Assistants des navigateurs** : l'outil des prix et celui des créneaux donnent la règle avec le prix (70 % à l'avant, feux teintés non conformes).
