@@ -443,6 +443,14 @@ try {
   // no storage: nothing is known
 }
 
+// ---------------------------------------------------------------- the visitor's assistant
+// a browser that lets a page offer tools to its assistant (WebMCP, end of 2026) gets the real prices,
+// the free slots and the quote form (src/js/agent-tools.js). The name changes with the draft
+{
+  const host = [window.toolManager, document.modelContext].find((h) => h?.registerTool);
+  if (host) import('./agent-tools.js').then((m) => m.offerTools(host)).catch(() => {});
+}
+
 // ---------------------------------------------------------------- the bar of the phones
 // there from the first screen; tucked away over the footer only, which holds the same links
 {
@@ -453,6 +461,16 @@ try {
     html.classList.add('bar-tucks');
     new IntersectionObserver((all) => bar.classList.toggle('is-hidden', all[all.length - 1].isIntersecting), { rootMargin: '0px 0px -120px' }).observe(foot);
   }
+  // the scenes write the visitor's choice (package, shade, ceiling…) in the links of this bar, which every
+  // page holds: on a computer, where the header stands for it, its two buttons take the same way
+  const acts = bar && document.querySelector('.site-header__acts');
+  const same = () => {
+    for (const a of acts.querySelectorAll('.btn')) {
+      const from = bar.querySelector(`a[href^="${a.pathname}"]`);
+      if (from) a.href = from.getAttribute('href');
+    }
+  };
+  for (const e of ['pointerover', 'focusin']) acts?.addEventListener(e, same);
 }
 
 // ---------------------------------------------------------------- reveal on scroll
@@ -1089,6 +1107,8 @@ if (form) {
     photos.addEventListener('change', sync);
     form.addEventListener('reset', () => setTimeout(sync));
   }
+  // the picture made on the visitor's own photo (src/js/scenes/photo.js) comes with them
+  if (photos && q.get('image') === 'simulation') import('./sim-image.js').then((m) => m.attach(photos)).catch(() => {});
   // the first answer given: a form begun, counted once (the statistics compare it with the
   // requests sent)
   form.addEventListener('input', () => track('formulaire'), { once: true });

@@ -29,6 +29,21 @@ html:not(.has-quote-car) .avec-devis,
 .has-quote-car .sans-devis {
   display: none;
 }
+/* the big price of a header keeps a line of its own on a phone: when it becomes the one of the car,
+   shorter, with « à confirmer », nothing under it moves */
+@media (max-width: 760px) {
+  .hero-key__price:has([data-voiture-prix]) {
+    flex: 0 0 100%;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .hero-key__price [data-voiture-prix] {
+    font-size: min(2rem, 7.8vw);
+  }
+  .hero-key__price [data-voiture-prix] + span {
+    font-size: min(1.06rem, 4.3vw);
+  }
+}
 
 /* ------------------------------------------------------------------ the table of the models: a field
    in the wide letters, then ten cars, each standing on its line */
@@ -93,6 +108,9 @@ html:not(.js) .champ {
   color: var(--text-2);
   line-height: 1.5;
   text-wrap: pretty;
+}
+.champ__answer a {
+  white-space: nowrap;
 }
 /* the same field on the booking page, above the categories */
 .champ--petit {
@@ -246,7 +264,8 @@ summary.gabarits__line {
   color: var(--text);
   font-weight: 600;
 }
-/* the visitor's own line */
+/* the visitor's own line; the film is on the rear windows of the drawing, as in the window of the
+   choice (a wider edge: the drawing is ten times smaller) */
 .gabarits .is-mine th {
   color: var(--accent-strong);
 }
@@ -254,7 +273,9 @@ summary.gabarits__line {
   content: var(--mine, '');
 }
 .gabarits .is-mine .sil__rear {
-  --vitre: var(--accent);
+  fill: #050608;
+  stroke: var(--accent);
+  stroke-width: 11;
 }
 .gabarits .is-mine .gabarits__line::after {
   height: 2px;
@@ -326,6 +347,8 @@ summary.gabarits__line {
 }
 @media (hover: hover) {
   .gabarits tbody tr:hover .sil__rear {
-    --vitre: var(--accent);
+    fill: #050608;
+    stroke: var(--accent);
+    stroke-width: 11;
   }
 }

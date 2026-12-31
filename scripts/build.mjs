@@ -148,7 +148,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('espaces', spaceAll(out), 'pages');
   // each page carries the part of the style sheet it can use (STYLES=fichier: it keeps the link)
   if (!dev && process.env.STYLES !== 'fichier') {
-    const s = ownStyles(out, assets.css);
+    const s = ownStyles(out, assets.css, res.metafile.outputs);
     console.log('styles', s.pages, 'pages,', Math.round(s.least / 1024), 'to', Math.round(s.most / 1024), 'KB each instead of', Math.round(s.whole / 1024));
   }
   // sub-folder hosting (GitHub Pages preview): SITE_BASE=/Site-Solar-Car/ ; PREVIEW=1 = noindex

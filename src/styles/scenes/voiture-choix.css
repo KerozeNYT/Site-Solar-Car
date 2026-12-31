@@ -32,12 +32,12 @@
   cursor: pointer;
 }
 .auto__form {
-  --bord: 18px;
+  --auto-bord: 18px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   min-height: 100%;
-  padding: calc(8px + env(safe-area-inset-top, 0px)) var(--bord) 0;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) var(--auto-bord) 0;
 }
 .auto__head {
   display: flex;
@@ -154,8 +154,8 @@
    price), and the price on the tape */
 .auto__best {
   display: block;
-  width: calc(100% + 2 * var(--bord));
-  margin: 0 calc(-1 * var(--bord));
+  width: calc(100% + 2 * var(--auto-bord));
+  margin: 0 calc(-1 * var(--auto-bord));
   padding: 0;
 }
 .auto__stage {
@@ -342,8 +342,8 @@
   gap: 0 8px;
   position: sticky;
   bottom: 0;
-  margin: auto calc(-1 * var(--bord)) 0;
-  padding: 16px var(--bord) calc(10px + env(safe-area-inset-bottom, 0px));
+  margin: auto calc(-1 * var(--auto-bord)) 0;
+  padding: 16px var(--auto-bord) calc(10px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(rgba(11, 13, 17, 0), #0b0d11 14px);
   color: var(--text-3);
   font-size: 0.8125rem;
@@ -383,7 +383,7 @@
     border-radius: 26px;
   }
   .auto__form {
-    --bord: 28px;
+    --auto-bord: 28px;
     padding-top: 20px;
   }
   .auto__field {
@@ -414,7 +414,7 @@
     gap: 36px;
   }
   .auto__best {
-    width: calc(100% + var(--bord));
+    width: calc(100% + var(--auto-bord));
     margin-right: 0;
   }
   .auto__list li:first-child button {
@@ -432,7 +432,7 @@
 }
 @media (min-width: 960px) {
   .auto__form {
-    --bord: 36px;
+    --auto-bord: 36px;
   }
   .auto__shapes {
     column-gap: 26px;
@@ -477,7 +477,9 @@
 @media (hover: hover) {
   .auto__shapes button:hover .sil__rear,
   .auto__list button:hover .sil__rear {
-    --vitre: var(--accent);
+    fill: #050608;
+    stroke: var(--accent);
+    stroke-width: 11;
   }
   .auto__shapes button:hover .sil {
     border-color: var(--accent);

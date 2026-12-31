@@ -13,6 +13,7 @@ import { chaptersCss, chaptersJs } from './chapters-assets.js';
 import { brefs, brefWhere } from '../../content/bref.js';
 import { tarifs, eur } from '../../content/tarifs.js';
 import { glazing, glazingPenalty, roadStatus } from '../../content/regulation.js';
+import { simulateur } from '../../content/simulateur.js';
 import { tours as fromTours } from '../../content/from-tours.js';
 import { carMarks, carPrice } from './scenes/commun.js';
 import { carField, modelsTable } from './scenes/voiture.js';
@@ -447,6 +448,8 @@ const bookHref = (bar) => `/reservation/${bar?.book && bar.book !== true ? `?pre
 /**
  * The header. On a phone, the logo and the menu: the actions are under the thumb (actionBar). From
  * 761 px wide, the phone, WhatsApp, « Devis » by its outline and « Prendre RDV » in gold beside them.
+ * On the page of a service that is not booked online (detailing, covering, starlight ceiling,
+ * headlights), the golden button, still the last one, is « Devis gratuit », as in the bar of a phone.
  * Without JavaScript the menu opens by its address (#menu-principal, :target).
  */
 function header(ctx, current = '', bar = {}) {
@@ -465,20 +468,23 @@ function header(ctx, current = '', bar = {}) {
     .join('');
   // online booking (content/booking.js): « Prendre RDV » beside « Devis »
   const book = !!ctx.booking?.bookingRules.api;
+  const onQuote = !book || !!(bar?.quote && !bar.book);
+  const quoteLink = `<a class="btn btn--${onQuote ? 'gold' : 'ghost'} btn--sm site-header__quote" href="${esc(quoteHref(bar))}"${here('/contact/')}>Devis${onQuote ? ' gratuit' : ''}</a>`;
+  const bookLink = book ? `<a class="btn btn--${onQuote ? 'ghost' : 'gold'} btn--sm site-header__book" href="${esc(bookHref(bar))}"${here('/reservation/')}>Prendre RDV</a>` : '';
   const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${addressShown(b)}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
   return `<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="site-header" data-header>
   <a class="site-header__logo" href="/" aria-label="${esc(b.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(b.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
   <nav class="site-nav" aria-label="Navigation principale">
     <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="menu-principal" data-nav-toggle><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></button>
-    <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a></noscript>
+    <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a><a class="site-nav__toggle site-nav__toggle--shut" href="#contenu"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Fermer le menu</span></a></noscript>
     <ul class="site-nav__list" id="menu-principal">${items}${premiumLink(ctx, current)}${where}<noscript><li class="site-nav__close"><a href="#contenu">Fermer le menu</a></li></noscript></ul>
   </nav>
   <div class="site-header__acts">
     ${b.phone ? `<a class="site-header__act site-header__phone" href="${telHref(b.phone)}" aria-label="Appeler l’atelier : ${esc(b.phone)}">${LINE.phone}<span>${esc(b.phone)}</span></a>` : ''}
     ${b.whatsapp ? `<a class="site-header__act site-header__chat" href="${esc(whatsappHref(b, chatWords(bar)))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}<span>WhatsApp</span></a>` : ''}
-    <a class="btn btn--ghost btn--sm site-header__quote" href="${esc(quoteHref(bar))}"${here('/contact/')}>Devis</a>
-    ${book ? `<a class="btn btn--gold btn--sm site-header__book" href="${esc(bookHref(bar))}"${here('/reservation/')}>Prendre RDV</a>` : ''}
+    ${onQuote ? bookLink : quoteLink}
+    ${onQuote ? quoteLink : bookLink}
   </div>
 </header>`;
 }
@@ -1149,10 +1155,15 @@ const brefOf = (slug) => brefs[slug] || null;
 
 /** the line under the title: the price first, what it covers, the time, then the Google rating, as
  *  Google gives it at the visit: all of it above the bar of a phone, even a short one */
-// (`zone`: « Dès 210 € », then the price of the visitor's car once it is said, src/js/voiture.js)
-const keyPrice = (price, zone) => `<strong${zone ? ` data-voiture-prix="${zone}"` : ''}>${esc(price)}</strong>`;
+// (`zone`: « Dès 210 € les vitres arrière » becomes « 220 € les vitres arrière, à confirmer » once the
+// visitor's car is said, src/js/voiture.js: those last words take the place of what follows the comma)
+const keyLine = (price, note, zone) => {
+  if (!zone) return `<strong>${esc(price)}</strong> <span>${esc(note)}</span>`;
+  const [what, more] = note.split(', ');
+  return `<strong data-voiture-prix="${zone}">${esc(price)}</strong> <span>${esc(what)}${more ? `<span class="sans-voiture">, ${esc(more)}</span>` : ''}<span class="avec-voiture sans-devis">, à confirmer</span></span>`;
+};
 const heroKey = (ctx, B) =>
-  B ? `<ul class="hero-key"><li class="hero-key__price">${keyPrice(B.key.price, B.key.zone)} <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
+  B ? `<ul class="hero-key"><li class="hero-key__price">${keyLine(B.key.price, B.key.note, B.key.zone)}</li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
 
 /** the bar at the bottom of a phone, for that service */
 const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
@@ -1998,6 +2009,7 @@ export function legalPage(ctx) {
       <h2 id="confidentialite">Données personnelles</h2>
       <p><strong>Responsable du traitement :</strong> ${esc(b.owner || b.name)}, ${esc(b.name)}${b.email ? `, ${esc(b.email)}` : ''}.</p>
       <p><strong>Données et finalité :</strong> les informations saisies dans le formulaire (identité, coordonnées, véhicule, prestation, message et éventuelles photos) servent uniquement à répondre à votre demande de devis ou de rendez-vous et à son suivi. Elles ne sont ni vendues ni cédées. N’envoyez que les photos utiles à la demande (inutile, par exemple, de joindre une carte grise complète).</p>
+      ${ctx.scenes?.photo?.on ? `<p><strong>Essai d’une teinte sur votre photo${ctx.scenes.photo.camera.on ? ' ou avec la caméra' : ''} :</strong> tout se passe sur votre appareil. La photo choisie${ctx.scenes.photo.camera.on ? ' et l’image de la caméra ne nous sont pas envoyées ; la caméra ne s’allume qu’à votre demande et son image n’est pas enregistrée' : ' ne nous est pas envoyée'}. Si vous touchez « ${esc(ctx.scenes.photo.photo.send)} », l’image obtenue est gardée par votre navigateur pour être jointe au formulaire de devis, où vous pouvez la retirer. Elle ne nous parvient que si vous envoyez ce formulaire, puis elle est effacée du navigateur. Sans envoi, elle n’est plus reprise après une heure.</p>` : ''}
       <p><strong>Base légale :</strong> les mesures précontractuelles prises à votre demande (article 6.1.b du RGPD).</p>
       <p><strong>Fichier clients :</strong> vos demandes de devis et vos réservations en ligne sont aussi enregistrées dans le fichier clients de l’atelier (hébergé par Cloudflare), réservé à l’atelier, pour le suivi de vos demandes et de vos rendez-vous. Une fiche sans nouveau contact pendant 3 ans est effacée automatiquement.</p>
       <p><strong>Destinataires :</strong> l’atelier uniquement.${ctx.booking?.bookingRules?.api ? ' Le formulaire de devis est transmis au serveur du site (hébergé par Cloudflare), qui envoie votre demande par e-mail à l’atelier et vous en adresse un accusé de réception. Les e-mails du site (accusé de réception d’une demande, confirmation et rappel d’un rendez-vous) passent par le service d’envoi Resend (Resend, Inc.), prestataire établi hors de l’Union européenne, qui ne les utilise pas à d’autres fins.' : b.formEndpoint && /formsubmit\.co/.test(b.formEndpoint) ? ' Le formulaire est acheminé par le service FormSubmit (formsubmit.co), prestataire établi hors de l’Union européenne, qui transmet votre demande par e-mail à l’atelier sans la publier.' : ''}</p>
@@ -2356,7 +2368,7 @@ export function guidePage(ctx, x) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/guides/">Guides</a></li><li aria-current="page">${esc(x.title)}</li></ol></nav>
         <p class="kicker"><span>${esc(x.kicker)}</span></p>
         <h1>${txt(x.title).replace(' ce que ', ' ce\u00a0que ')}</h1>
-        ${cle ? `<p class="guide__key">${keyPrice(cle.key, cle.zone)} <span>${esc(cle.note)}</span></p>` : ''}
+        ${cle ? `<p class="guide__key">${keyLine(cle.key, cle.note, cle.zone)}</p>` : ''}
         ${cle?.go ? `<p class="guide__go"><a class="btn btn--primary" href="${cle.go[1]}">${esc(cle.go[0])}</a></p>` : ''}
       </div>
       <div class="guide__media">${realOr(ctx, cle?.head ? { ...x.photo, ...cle.head } : x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1000px) 46vw, 100vw' })}</div>
@@ -2371,7 +2383,7 @@ export function guidePage(ctx, x) {
         ${toc}
         ${x.sections.map(section).join('\n        ')}
         ${sources}
-        ${service ? `<div class="guide__cta"><p><strong><a href="/${esc(service.slug)}/">${esc(service.name)} près de Tours</a>, à l’atelier de ${esc(b.address?.city || '')}.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="/${service.slug}/#simulateur">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
+        ${service ? `<div class="guide__cta"><p><strong><a href="/${esc(service.slug)}/">${esc(service.name)} près de Tours</a>, à l’atelier de ${esc(b.address?.city || '')}.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="${service.slug === 'vitres-teintees' ? simulateur.path : `/${service.slug}/#simulateur`}">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
       </div>
     </div>
     ${x.faq?.length ? faqBlock(x.faq) : ''}
@@ -3169,9 +3181,9 @@ export function zonePage(ctx, z) {
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
       <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
-      <ul class="hero-key"><li class="hero-key__price">${keyPrice(`Dès ${vars.priceFrom}`, 'rear')} <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
+      <ul class="hero-key"><li class="hero-key__price">${keyLine(`Dès ${vars.priceFrom}`, 'les vitres arrière', 'rear')}</li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
-      <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
+      <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#${ctx.scenes.teinte?.on ? 'six-teintes' : 'simulateur'}">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}
     </div>
   </section>
@@ -4170,3 +4182,6 @@ function offersTeaser(ctx) {
     </div>
   </section>`;
 }
+
+// shared with the pages that have their own file (simulateur.js)
+export { breadcrumbLd, ctaBand, faqBlock, faqLd, inline, ld, localBusiness, page, realisationsBlock };

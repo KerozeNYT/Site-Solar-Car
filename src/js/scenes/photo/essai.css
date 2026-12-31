@@ -1,0 +1,223 @@
+/* The two full-screen boxes of « Essayez sur votre voiture » (boite.js): the visitor's photo, the
+   camera. Loaded with them, as text. On a phone the words are under the picture, within reach of the
+   thumb; on a wide or a low screen, beside it. */
+.essai-open { overflow: hidden }
+.essai {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #07080a;
+  color: var(--text);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.essai [hidden] { display: none !important }
+.essai::backdrop { background: #07080a }
+.essai:focus { outline: none }
+.essai p { margin: 0 }
+.essai button { color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation }
+.essai__stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: crosshair; outline: none }
+.essai__stage:focus-visible::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--accent); pointer-events: none }
+.essai__stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.essai__stage > .essai__haze { inset: -15%; width: 130%; max-width: none; height: 130%; filter: blur(26px) brightness(0.36) }
+.essai__world { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform }
+.essai__world canvas { position: absolute; top: 0; left: 0; max-width: none }
+.essai__world canvas + canvas { transition: opacity 0.16s }
+.essai__world.is-bare canvas + canvas { opacity: 0 }
+.essai__close {
+  position: absolute;
+  z-index: 2;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(7, 8, 10, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+}
+.essai .essai__said {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  padding: 9px 12px;
+  border-radius: 999px;
+  background: rgba(7, 8, 10, 0.72);
+  color: var(--text);
+  pointer-events: none;
+}
+
+/* the words and the buttons */
+.essai__panel {
+  position: absolute;
+  inset: auto 0 0;
+  max-height: 72%;
+  padding: 20px var(--gutter) calc(18px + env(safe-area-inset-bottom, 0px));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: 20px 20px 0 0;
+  background: #0b0c10;
+  box-shadow: 0 -1px rgba(255, 255, 255, 0.11), 0 -18px 40px rgba(0, 0, 0, 0.5);
+}
+.essai__panel > div { display: none; grid-template-columns: minmax(0, 1fr) }
+.essai[data-step='wait'] [data-for='wait'],
+.essai[data-step='bad'] [data-for='bad'],
+.essai[data-step='loop'] [data-for='loop'],
+.essai[data-step='side'] [data-for='side'],
+.essai[data-step='law'] [data-for='law'],
+.essai[data-step='shade'] [data-for='shade'] {
+  display: grid;
+  gap: 14px;
+  animation: essai-step 0.34s var(--ease) both;
+}
+@keyframes essai-step {
+  from { opacity: 0; transform: translateY(10px) }
+}
+.essai__title { font: 600 1.625rem/1.12 var(--font); letter-spacing: -0.03em; text-wrap: balance }
+.essai__title--s { font-size: 1.1875rem; line-height: 1.35; letter-spacing: -0.015em }
+.essai__note { color: var(--text-3); font-size: 0.9063rem; line-height: 1.42 }
+.essai__title + .essai__note { margin-top: 7px }
+[data-for='law'] .essai__note, [data-for='law'] .essai__title + .essai__note { margin: -4px 0 0; color: var(--text-2); font-size: 1rem }
+.essai [data-for='loop'] { grid-template-columns: 84px 1fr; align-items: center }
+
+/* the keys, for whoever uses them */
+.essai__keys, .essai__stage:focus-visible ~ .essai__panel .essai__note:not(.essai__keys) { display: none }
+.essai__stage:focus-visible ~ .essai__panel .essai__keys { display: block; margin-top: 7px }
+
+/* a window, and a finger's loop around it: twice, then it rests */
+.essai__hint { width: 84px; fill: none; stroke-linecap: round; stroke-linejoin: round }
+.essai__hint path { fill: rgba(243, 240, 234, 0.1); stroke: rgba(243, 240, 234, 0.75); stroke-width: 1.8 }
+.essai__hint path + path { fill: none; stroke: #e8b955; stroke-width: 3.4; stroke-dasharray: 1 1.1; animation: essai-loop 1.9s 0.5s cubic-bezier(0.45, 0.1, 0.3, 1) 2 backwards }
+.essai.is-hint .essai__hint path + path { animation-name: essai-loop-again; animation-delay: 0s; animation-iteration-count: 1 }
+@keyframes essai-loop { from { stroke-dashoffset: 1.05 } 70%, to { stroke-dashoffset: 0 } }
+@keyframes essai-loop-again { from { stroke-dashoffset: 1.05 } 70%, to { stroke-dashoffset: 0 } }
+
+/* in front, or at the back */
+.essai__sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.essai__sides button { display: grid; align-content: start; justify-items: center; gap: 2px; padding: 14px 8px 13px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 16px; background: rgba(255, 255, 255, 0.04); transition: border-color 0.2s, background-color 0.2s, transform 0.2s }
+.essai__sides button:active { transform: scale(0.98) }
+.essai__sides b { margin-top: 6px; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em }
+.essai__sides small { color: var(--text-3); font-size: 0.8125rem }
+.essai__car { width: min(100%, 132px); fill: none; stroke: rgba(243, 240, 234, 0.72); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round }
+.essai__car .is-on { fill: #e8b955; stroke: #e8b955 }
+.essai__car .is-edge { stroke: none }
+.essai__car .is-edge.is-on { stroke: #e8b955; stroke-width: 3.4 }
+
+/* undo, compare, keep */
+.essai__acts { display: flex; justify-content: space-between; gap: 6px; margin: -6px 0 -4px }
+.essai__acts button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-2); font-size: clamp(0.8125rem, 3.72vw, 0.9063rem); font-weight: 500; white-space: nowrap }
+.essai__acts svg { flex: none; width: 20px; height: 20px; color: var(--accent) }
+.essai__acts [aria-pressed='true'] { color: var(--accent) }
+.essai__line { color: var(--text-2); font-size: 1.0313rem; line-height: 1.42 }
+.essai__line strong { color: var(--text); font-weight: 600 }
+.essai__line + .essai__note { margin-top: -9px; font-size: 0.8438rem }
+.essai .btn { width: 100% }
+.essai__brief { display: none }
+
+/* the six glasses, before the lit hexagons */
+.verres { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); min-width: 0; height: 104px; margin: 0; padding: 0; border: 0; touch-action: pan-y; cursor: ew-resize }
+.verres > svg { position: absolute; top: 0; left: 0; width: 100%; height: 80px; border-radius: 10px; background: #0d0f14 }
+.verres path { fill: none; stroke: #fdfdff; stroke-width: 3; vector-effect: non-scaling-stroke }
+/* (the glow of the tubes) */
+.verres > svg + svg { background: none; filter: blur(5px); opacity: 0.85 }
+.verres > svg + svg path { stroke: #cfdcff; stroke-width: 8 }
+.verres label { position: relative; display: flex; align-items: flex-end; justify-content: center; color: var(--text-3); font: 500 0.8438rem/1.2 var(--font); font-variant-numeric: tabular-nums; cursor: inherit }
+.verres input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit }
+.verres i { position: absolute; inset: 0 2.5px 24px; border-radius: 8px; background: linear-gradient(112deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0) 39%), rgba(8, 9, 12, var(--o)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2) }
+.verres input:checked ~ span { color: var(--accent); font-weight: 600 }
+.verres > b { position: absolute; top: -3px; left: 0; width: 16.667%; height: 86px; border: 2.5px solid #e8b955; border-radius: 11px; box-shadow: 0 0 20px rgba(232, 185, 85, 0.38); pointer-events: none }
+.verres:focus-within:has(:focus-visible) > b { box-shadow: 0 0 0 3px #07080a, 0 0 0 5px var(--accent) }
+/* the shade in large while the finger hides the glasses */
+.essai .essai__big { position: absolute; z-index: 1; top: 9%; left: 0; right: 0; color: #f0cd80; font: italic 400 clamp(6.5rem, 34vw, 11rem) / 1 var(--font-serif); letter-spacing: -0.05em; text-align: center; text-shadow: 0 2px 30px rgba(0, 0, 0, 0.55); opacity: 0; pointer-events: none; transition: opacity 0.45s 0.25s }
+.essai.is-sliding .essai__big { opacity: 1; transition: opacity 0.12s }
+
+/* « une autre vitre ? », on the photo, just above the words */
+.essai .essai__more { display: none }
+.essai[data-step='shade']:not(.is-drawing, .is-sliding) .essai__more { position: absolute; left: 50%; bottom: calc(var(--panel, 40%) + 12px); display: block; width: max-content; max-width: 92%; padding: 9px 15px; border-radius: 999px; background: rgba(7, 8, 10, 0.72); font-size: 0.9063rem; transform: translateX(-50%); pointer-events: none; animation: essai-more 0.5s 1.6s both }
+@keyframes essai-more { from { opacity: 0 } }
+.essai__kept { position: absolute; z-index: 3; inset: 0; display: grid; align-content: center; gap: 16px; padding: 20px; background: #07080a; text-align: center }
+.essai__kept img { max-width: 100%; max-height: 68vh; margin: auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto }
+
+/* the camera: a door, its glass a little down */
+.essai--camera .essai__stage { background: #0a0b0e; cursor: ns-resize }
+.essai__pane { position: absolute; overflow: hidden; background: #12141a }
+.essai__pane video { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s }
+.essai[data-step='shade'] video { opacity: 1 }
+.essai__glass { position: absolute; inset: 0; transform: translateY(100%); will-change: transform; border-radius: 20px 20px 0 0; background: linear-gradient(118deg, rgba(255, 255, 255, 0.04) 22%, rgba(255, 255, 255, 0) 22.2% 40%, rgba(255, 255, 255, 0.028) 40.2% 49%, rgba(255, 255, 255, 0) 49.2%), rgba(8, 9, 12, var(--o)); box-shadow: inset 0 2px rgba(214, 240, 228, 0.8), inset 0 7px 6px -5px rgba(160, 215, 192, 0.5), 0 -2px 7px rgba(0, 0, 0, 0.3) }
+.essai:not([data-step='shade']) .essai__glass { visibility: hidden }
+.essai__glass::before { content: ''; position: absolute; top: 13px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 9px; background: rgba(255, 255, 255, 0.62) }
+.essai__glass span { position: absolute; top: 29px; left: 50%; padding: 5px 11px; border-radius: 99px; background: rgba(7, 8, 10, 0.62); font-size: 0.875rem; font-weight: 500; white-space: nowrap; transform: translateX(-50%) }
+.essai__glass span:first-child { top: auto; bottom: calc(100% + 10px) }
+.essai__glass b { color: #f0cd80; font-weight: 600 }
+.essai--camera .essai__more { margin-bottom: 38px }
+.essai--camera.is-known .essai__more { display: none !important }
+.essai--camera .essai__said { top: calc(17px + env(safe-area-inset-top, 0px)) }
+
+/* beside the photo: a computer, a tablet on its side, a phone on its side */
+@media (min-width: 900px), (min-aspect-ratio: 5/4) and (min-width: 560px) {
+  .essai__panel { inset: 0 0 0 auto; display: grid; align-content: center; width: clamp(300px, 34vw, 430px); max-height: none; padding: 24px clamp(20px, 2.6vw, 40px); padding-right: calc(clamp(20px, 2.6vw, 40px) + env(safe-area-inset-right, 0px)); border-radius: 0; box-shadow: -1px 0 rgba(255, 255, 255, 0.11) }
+  .essai__title { font-size: clamp(1.5rem, 2.3vw, 2.125rem) }
+  .essai__title--s { font-size: 1.1875rem }
+  .essai [data-for='loop'] { grid-template-columns: 1fr }
+  .essai__acts { order: 1; margin: 0 }
+  .essai__acts button { flex-direction: column; gap: 5px }
+  .essai .essai__big { right: clamp(300px, 34vw, 430px) }
+  .essai__line { font-size: clamp(1.0313rem, 1.35vw, 1.1875rem) }
+  .essai__close { right: calc(clamp(300px, 34vw, 430px) + 12px) }
+  .essai[data-step='shade']:not(.is-drawing, .is-sliding) .essai__more { left: calc((100% - clamp(300px, 34vw, 430px)) / 2); bottom: 18px }
+}
+@media (min-width: 1181px) {
+  .essai__acts button { flex-direction: row; gap: 7px }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 5/4) {
+  .essai__panel { align-content: start; padding-top: 14px; padding-bottom: 14px }
+  .essai [data-for='shade'] { gap: 9px }
+  .verres { height: 84px }
+  .verres > svg { height: 60px }
+  .verres > b { height: 66px }
+  .essai__acts { order: 0 }
+  .essai__acts svg { display: none }
+  .essai .btn { min-height: 46px; padding: 10px 12px; font-size: 0.9375rem }
+}
+@media (max-height: 620px) and (max-aspect-ratio: 5/4) {
+  .essai__panel { padding-top: 14px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) }
+  .essai__title { font-size: 1.375rem }
+  .essai__title--s { font-size: 1.0625rem }
+  .verres { height: 82px }
+  .verres > svg { height: 58px }
+  .verres > b { height: 64px }
+  .essai [data-for='shade'] { gap: 9px }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 5/4), (max-height: 620px) and (max-aspect-ratio: 5/4) {
+  .essai__line + .essai__note { margin-top: -6px; font-size: 0.8125rem; line-height: 1.35 }
+  .essai__full { display: none }
+  .essai__brief { display: inline }
+}
+/* (the smallest phones, with the bars of their browser: the picture first) */
+@media (max-height: 500px) and (max-aspect-ratio: 5/4) {
+  .essai .essai__more { display: none !important }
+  .essai .btn { min-height: 46px; padding: 9px 12px }
+  .essai__glass::before { top: 8px }
+  .essai__glass span { top: 18px; padding: 2px 9px; font-size: 0.75rem }
+  .essai__glass span:first-child { bottom: calc(100% + 4px) }
+}
+@media (max-width: 345px) {
+  .essai__acts button { gap: 5px; padding: 0 1px }
+  .essai__acts svg { width: 17px; height: 17px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .essai *, .essai *::before, .essai *::after { animation: none !important; transition: none !important }
+}

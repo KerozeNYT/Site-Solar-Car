@@ -42,6 +42,9 @@ const FIRST = {
     ['/img/scenes/phares-apres-tel.avif', '(max-width: 599px)'],
     ['/img/scenes/phares-apres-pc.avif', '(min-width: 600px)'],
   ],
+  'covering-dechromage': [['/img/scenes/film-tall.webp', '(max-width: 599px)']],
+  // (the condition of src/templates/scenes/teinte.js)
+  'vitres-teintees': [['/img/scenes/teinte-salle-p.avif', '(max-width: 699px) and (orientation: portrait)']],
 };
 export const firstOfScene = (slug) =>
   (FIRST[slug] || []).map(([file, media]) => `\n<link rel="preload" as="image" media="${media}" type="image/${file.split('.').pop()}" href="${file}" fetchpriority="high">`).join('');

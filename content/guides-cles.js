@@ -13,7 +13,7 @@ const e = (n) => formatPrice(n).replace(/\u202f/g, '\u00a0');
 const rear = Object.values(tint.rearPackage);
 const packages = `Dès ${e(detailing.packages.find((p) => p.id === 'essentiel').from)}`;
 const wrap = `Dès ${e(covering.full.from)}`;
-const shades = ['Essayer les teintes', '/vitres-teintees/#simulateur'];
+const shades = ['Essayer les teintes', '/simulateur-vitres-teintees/'];
 
 export const guideKeys = {
   'vitres-teintees-loi': { key: `${G.frontMin} % à l’avant`, note: 'au moins ; libre à l’arrière', go: shades },

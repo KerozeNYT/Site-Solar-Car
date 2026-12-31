@@ -7,8 +7,8 @@
  * to wait for.
  *
  * A rule stays when every class, id and attribute it names is written in the page, or is a word of
- * the scripts (what they create or switch on later: « is-open », `dataset.choix`, `slot--${kind}`…).
- * In doubt, it stays. The whole file is still written in /assets/.
+ * the scripts that page can load (what they create or switch on later: « is-open », `dataset.choix`,
+ * `slot--${kind}`…). In doubt, it stays. The whole file is still written in /assets/.
  *
  * STYLES=fichier npm run build : the pages keep their link to the whole file (private previews).
  */
@@ -16,6 +16,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const NESTED = /^@(media|supports|container|layer|scope|starting-style)\b/;
+
+/** the pieces of script that a page loads only when it holds something (src/js/main.js); a drawn scene
+ *  (src/js/scenes/<name>.js) goes with `data-scene="<name>"`. Any other piece counts for every page */
+const ONLY = {
+  'src/js/film.js': 'data-film',
+  'src/js/tour/index.js': 'data-tour',
+  'src/js/booking.js': 'data-booking',
+  'src/js/gift.js': 'data-gift',
+  'src/js/premium.js': 'data-premium',
+  'src/js/card3d.js': 'data-card3d',
+  'src/js/quote-accept.js': 'data-quote-accept',
+  'src/js/tint-simple.js': 'data-tint-simple',
+  'src/js/sim/index.js': 'data-sim',
+  'src/js/galerie.js': 'data-galerie',
+  'src/js/instagram.js': 'data-insta',
+  'src/js/scenes/index.js': 'data-scene',
+};
+const needs = (source) => ONLY[source] || (/^src\/js\/scenes\/(\w+)\.js$/.exec(source) || []).slice(1).map((name) => `data-scene="${name}"`)[0];
 
 /** a style sheet as a tree: { head, inner } (@media…), { head, body } (rules, @font-face…), { head, line } */
 export function parse(css) {
@@ -144,22 +162,52 @@ function pagesIn(dir) {
   });
 }
 
-/** @returns {{ pages: number, whole: number, least: number, most: number }} sizes in bytes */
-export function ownStyles(out, cssHref) {
+/** `outputs`: what esbuild wrote (metafile), to know which script loads which.
+ *  @returns {{ pages: number, whole: number, least: number, most: number }} sizes in bytes */
+export function ownStyles(out, cssHref, outputs) {
   const link = `<link rel="stylesheet" href="${cssHref}">`;
   const css = fs.readFileSync(path.join(out, cssHref), 'utf8');
   const tree = parse(css);
   if (print(tree).length < css.replace(/\/\*[\s\S]*?\*\//g, '').trim().length * 0.995) throw new Error('styles.mjs: the style sheet was not read whole');
-  // every script of the site, those loaded on demand included (the client app has its own styles)
-  const found = wordsOf('');
-  const assets = path.join(out, 'assets');
-  for (const f of fs.readdirSync(assets, { recursive: true })) if (f.endsWith('.js') && !/^appli/.test(f)) wordsOf(fs.readFileSync(path.join(assets, f), 'utf8'), found);
-  const starts = [...found.starts].filter((s) => s.length > 2);
-  const ends = [...found.ends].filter((s) => s.length > 2);
-  const scripts = new Map();
-  const inScripts = (name) => {
-    if (!scripts.has(name)) scripts.set(name, found.words.has(name) || starts.some((s) => name.startsWith(s)) || ends.some((s) => name.endsWith(s)));
-    return scripts.get(name);
+
+  /** the scripts a page can load, from src/js/main.js on, those loaded on demand included (the client
+   *  app has its own styles) */
+  const start = Object.keys(outputs).find((f) => outputs[f].entryPoint === 'src/js/main.js');
+  // (a condition of ONLY that main.js no longer reads would take away styles that serve)
+  const said = wordsOf(fs.readFileSync(start, 'utf8')).words;
+  for (const [file, mark] of Object.entries(ONLY)) if (!said.has(mark)) throw new Error(`styles.mjs: src/js/main.js no longer loads ${file} on « ${mark} »`);
+  const reach = (html) => {
+    const seen = new Set();
+    const go = (file) => {
+      if (seen.has(file) || !outputs[file] || !file.endsWith('.js')) return;
+      seen.add(file);
+      for (const i of outputs[file].imports) {
+        const mark = i.kind === 'dynamic-import' && needs(outputs[i.path]?.entryPoint);
+        if (!mark || html.includes(mark)) go(i.path);
+      }
+    };
+    go(start);
+    return [...seen].sort();
+  };
+  const known = new Map();
+  /** may this name come from one of these scripts? */
+  const fromScripts = (files) => {
+    const key = files.join();
+    if (!known.has(key)) {
+      const found = wordsOf('');
+      for (const f of files) wordsOf(fs.readFileSync(f, 'utf8'), found);
+      const starts = [...found.starts].filter((s) => s.length > 2);
+      const ends = [...found.ends].filter((s) => s.length > 2);
+      const names = new Map();
+      known.set(key, {
+        words: found.words,
+        has(name) {
+          if (!names.has(name)) names.set(name, found.words.has(name) || starts.some((s) => name.startsWith(s)) || ends.some((s) => name.endsWith(s)));
+          return names.get(name);
+        },
+      });
+    }
+    return known.get(key);
   };
 
   const sizes = [];
@@ -167,7 +215,8 @@ export function ownStyles(out, cssHref) {
     const html = fs.readFileSync(file, 'utf8');
     if (!html.includes(link)) continue;
     const names = namesOf(html);
-    const has = (name) => names.has(name) || inScripts(name);
+    const scripts = fromScripts(reach(html));
+    const has = (name) => names.has(name) || scripts.has(name);
     const kept = (nodes) =>
       nodes.flatMap((n) => {
         if (n.inner) {
@@ -181,7 +230,7 @@ export function ownStyles(out, cssHref) {
     const own = kept(tree);
     // the movements that a rule kept, or a script, starts by its name
     const used = new Set(print(own.filter((n) => !/^@(-webkit-)?keyframes/.test(n.head))).match(/[A-Za-z_][\w-]*/g));
-    const text = print(own.filter((n) => !/^@(-webkit-)?keyframes/.test(n.head) || used.has(n.head.split(/\s+/)[1]) || found.words.has(n.head.split(/\s+/)[1])));
+    const text = print(own.filter((n) => !/^@(-webkit-)?keyframes/.test(n.head) || used.has(n.head.split(/\s+/)[1]) || scripts.words.has(n.head.split(/\s+/)[1])));
     if (/<\/style/i.test(text)) throw new Error('styles.mjs: « </style » in the styles');
     fs.writeFileSync(file, html.replace(link, () => `<style data-styles="${cssHref}">${text}</style>`));
     sizes.push(text.length);

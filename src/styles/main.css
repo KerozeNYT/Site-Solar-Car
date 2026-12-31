@@ -148,6 +148,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-h) + 12px);
+  /* what the keyboard reaches stops above the bar of the phones */
+  scroll-padding-bottom: calc(var(--bar-zone) + 10px);
 }
 body {
   margin: 0;
@@ -542,7 +544,7 @@ p {
 .site-header__act:hover {
   color: var(--gold-200);
 }
-.site-header__quote {
+.site-header__act + .btn {
   margin-left: 4px;
 }
 /* a page made for its own form keeps the gold for it */
@@ -556,7 +558,7 @@ p {
   content: none;
 }
 .has-form .site-header__book:hover,
-.site-header__quote:hover {
+.site-header__acts .btn--ghost:hover {
   border-color: var(--gold-300);
   background: none;
   color: var(--text);
@@ -733,8 +735,19 @@ p {
     color: var(--text);
     cursor: pointer;
   }
-  html:not(.js) button.site-nav__toggle {
+  /* (at the very edge of the screen) */
+  .site-nav__toggle:focus-visible {
+    outline-offset: -5px;
+    border-radius: 13px;
+  }
+  html:not(.js) button.site-nav__toggle,
+  .site-nav__toggle--shut,
+  .site-header:has(.site-nav__list:target) .site-nav__toggle {
     display: none;
+  }
+  /* without JavaScript, the open menu has its cross too */
+  .site-header:has(.site-nav__list:target) .site-nav__toggle--shut {
+    display: flex;
   }
   .site-nav__bars {
     position: relative;
@@ -758,10 +771,12 @@ p {
   .site-nav__bars::after {
     bottom: 0;
   }
-  [aria-expanded='true'] > .site-nav__bars::before {
+  [aria-expanded='true'] > .site-nav__bars::before,
+  .site-nav__toggle--shut > .site-nav__bars::before {
     transform: translateY(5px) rotate(45deg);
   }
-  [aria-expanded='true'] > .site-nav__bars::after {
+  [aria-expanded='true'] > .site-nav__bars::after,
+  .site-nav__toggle--shut > .site-nav__bars::after {
     transform: translateY(-5px) rotate(-45deg);
   }
   .site-nav__list {
@@ -871,9 +886,19 @@ p {
     text-decoration-color: rgba(var(--accent-rgb), 0.6);
     text-underline-offset: 0.3em;
   }
-  .site-nav__list > .site-nav__close {
+  /* (inside a <noscript>, itself in the list) */
+  .site-nav__list .site-nav__close {
     display: block;
-    border: 0;
+    padding-top: 6px;
+  }
+  .site-nav__close a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: rgba(var(--accent-rgb), 0.6);
+    text-underline-offset: 0.3em;
   }
 }
 /* two columns on a tablet, and on a phone on its side */
@@ -4113,7 +4138,7 @@ body .cookie-bar .btn:hover {
 /* the appointment and the quote are in the bar, on the same screen: the header of a page keeps the
    button that leads into the page, as its one button */
 @media (max-width: 760px) {
-  body:not(.no-bar) :is(.service-hero, .chapter) .ctas > :is([href^='/reservation/'], [href^='/contact/']) {
+  body:not(.no-bar) :is(.service-hero, .chapter, .page-zone .page-intro) .ctas > :is([href^='/reservation/'], [href^='/contact/']) {
     display: none;
   }
   body:not(.no-bar) .service-hero .ctas > .btn--ghost {
@@ -5660,10 +5685,12 @@ html[data-saison] .ambient {
   background: rgba(255, 255, 255, 0.025);
 }
 /* footer: logo in ivory, links quieter */
-.site-footer nav a {
+.site-footer nav a,
+.site-footer .site-footer__cookies {
   color: var(--text-2);
 }
-.site-footer nav a:hover {
+.site-footer nav a:hover,
+.site-footer .site-footer__cookies:hover {
   color: var(--text);
 }
 .site-footer__title {
@@ -5993,112 +6020,6 @@ html[data-saison] .ambient {
 /* four packages side by side on a computer (2 × 2 on a tablet) */
 .packages-list {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-}
-
-/* ------------------------------------------------------------------ window tint simulator, simple mode */
-.tsim__layout {
-  display: grid;
-  gap: clamp(18px, 3vw, 36px);
-  align-items: start;
-}
-@media (min-width: 960px) {
-  .tsim__layout {
-    grid-template-columns: 1.35fr 1fr;
-  }
-  .tsim__stage {
-    position: sticky;
-    top: calc(var(--header-h, 70px) + 16px);
-  }
-}
-/* the car alone, cut out with its shadow, standing on the page itself: no frame, no backdrop */
-.tsim__photo {
-  position: relative;
-  aspect-ratio: var(--ar, 3 / 2);
-  margin: 0;
-}
-
-.tsim__photo .tsim__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  opacity: 0;
-  transition: opacity 0.45s ease;
-}
-.tsim__photo .tsim__img.is-shown {
-  opacity: 1;
-}
-/* another car or another view: the one leaving fades faster than the new one comes */
-.tsim__photo .tsim__img.is-leaving {
-  transition-duration: 0.22s;
-}
-/* the same car, other windows: the picture underneath goes once covered, at once */
-.tsim__photo .tsim__img.is-instant {
-  transition: none;
-}
-.tsim__views {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-.tsim__views button {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 7px 14px;
-  background: var(--surface);
-  color: var(--text-2);
-  font: inherit;
-  font-size: 0.88rem;
-  cursor: pointer;
-}
-.tsim__views button[aria-pressed='true'] {
-  border-color: var(--gold-400);
-  color: var(--accent-strong);
-}
-.tsim__credit {
-  margin: 8px 0 0;
-  font-size: 0.74rem;
-  color: var(--muted);
-}
-.tsim__cars .chip small,
-.tsim .chip small {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 400;
-  color: var(--muted);
-}
-.tsim__price {
-  display: grid;
-  gap: 2px;
-  margin: 6px 0 14px;
-  padding: 16px 18px;
-  border: 1px solid rgba(var(--accent-rgb), 0.35);
-  border-radius: var(--radius);
-  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.1), rgba(var(--accent-rgb), 0.02));
-}
-.tsim__price span {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.tsim__price strong {
-  font-size: clamp(2rem, 4vw, 2.6rem);
-  line-height: 1.1;
-  color: var(--text);
-}
-.tsim__price small {
-  color: var(--text-2);
-}
-.tsim__law {
-  margin: 0 0 14px;
-  padding: 10px 14px;
-  border-left: 3px solid var(--gold-400);
-  background: rgba(var(--accent-rgb), 0.06);
-  font-size: 0.88rem;
-  color: var(--text-2);
 }
 
 /* online booking (business.bookingUrl): the booking page embedded on the contact page */
@@ -7587,6 +7508,12 @@ html[data-saison='nouvel-an'] .site-header__logo::after {
   from {
     opacity: 0.2;
     transform: scale(0.6) rotate(-45deg);
+  }
+}
+/* the short header of the pages with a scene (scenes/tete.css): its first line clears the garland */
+@media (max-width: 760px) {
+  html:is([data-saison='noel'], [data-saison='nouvel-an']) .service--scene .service-hero__copy {
+    padding-top: calc(var(--header-h) + 25px);
   }
 }
 /* garland lights under the header: gold, rose, violet, cyan, emerald; they twinkle for a few seconds

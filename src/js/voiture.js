@@ -77,7 +77,8 @@ export function applyCar(root = document, lit = false) {
   each('[data-voiture]', (el, usual) => (el.textContent = c ? `${/^V/.test(usual) ? 'Votre' : 'votre'}\u00a0${c.short}` : usual));
   each('[data-voiture-prix]', (el, usual) => {
     const n = c?.price?.[el.dataset.voiturePrix];
-    el.textContent = !c ? usual : n ? euros(n) : /^[a-zà]/.test(usual) ? 'sur devis' : 'Sur devis';
+    // « Sur devis » alone in its cell, « sur devis » in a sentence
+    el.textContent = !c ? usual : n ? euros(n) : /^[a-zà]/.test(usual) || el.previousSibling?.textContent.trim() ? 'sur devis' : 'Sur devis';
   });
   each('[data-voiture-nom]', (el, usual) => {
     el.textContent = c ? c.short : usual;

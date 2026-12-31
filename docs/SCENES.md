@@ -44,7 +44,7 @@ Dans son fichier, `on: true` devient `on: false`. La page garde ses textes et se
 
 ## Votre voiture : plus de 450 modèles avec leur prix
 
-Le visiteur écrit « Golf » une fois. Ses prix de vitres teintées s'affichent sur toutes les pages, sa voiture est déjà remplie dans la réservation et dans le devis, et son nom est écrit dans le message WhatsApp. Elle reste dans son navigateur 90 jours. « L'oublier » l'efface.
+Le visiteur écrit « Golf » une fois. Ses prix de vitres teintées s'affichent dans les textes et les tableaux du site, sa voiture est déjà remplie dans la réservation et dans le devis, et son nom est écrit dans le message WhatsApp. Elle reste dans son navigateur 90 jours. « L'oublier » l'efface.
 
 La liste est dans `content/voitures.js`, par catégorie puis par marque :
 

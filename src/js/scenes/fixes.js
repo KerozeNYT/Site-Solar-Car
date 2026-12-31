@@ -3,6 +3,7 @@ import { lacquer } from './vernis.js';
 import { bodywork } from './carrosserie.js';
 import { shotFor } from './capot.js';
 import { TALL, TAPE, bandsOf, lampsOf, wideLook } from './forfaits.js';
+import { SKINS, lookOf, sheet, stand } from './film.js';
 import { along } from './stage.js';
 
 export const fixes = {
@@ -18,6 +19,13 @@ export const fixes = {
     const wide = shape === 'wide';
     const panel = await shop.panel(canvas, wide ? wideLook(w, h) : TALL, { bands: 4 });
     panel.draw(w, h, { bands: bandsOf(wide), axis: wide ? 2 : 0, uTape: wide ? TAPE : 0, uLamp: [0, 0, 1, 0], lamps: lampsOf(panel, wide, [0.62, 0.45], w, h) });
+  },
+  // the violet film as it stands at rest: film.css lays this place (at) on the corner of the drawing,
+  // and the size is that of the button of the scene. Drawn larger, then made smaller: clean edges
+  async film(shop, canvas, shape, w, h) {
+    const film = await sheet(shop.kit, canvas);
+    const [x, y, size] = shape === 'wide' ? [0.79, 0.755, 0.267] : [0.8, 0.46, 0.6];
+    film.draw(w * 1.5, h * 1.5, lookOf(w, h, x * w, y * h, size * w), stand(0.24), SKINS.violet);
   },
 };
 
