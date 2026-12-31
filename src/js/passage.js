@@ -21,6 +21,9 @@
   let pressed = null;
   // the photo that left this page: still known when the visitor comes back to it
   let gone = null;
+  // what draws (the relief of the photos, the scenes) starts once the photo has landed: src/js/main.js
+  let landed = () => {};
+  if ('onpagereveal' in window) window.sc37Landed = new Promise((ok) => (landed = ok));
 
   /** what a frame lets one see of a box, both [left, top, width, height]: [top, right, bottom, left hidden, in %] */
   const crop = ([x, y, w, h], [X, Y, W, H]) => `inset(${[(y - Y) / H, (X + W - x - w) / W, (Y + H - y - h) / H, (x - X) / W].map((v) => `${(Math.max(0, v) * 100).toFixed(1)}%`).join(' ')})`;
@@ -52,6 +55,7 @@
   const tidy = () => {
     for (const el of document.querySelectorAll('[style*="view-transition-name"]')) el.style.viewTransitionName = '';
     root.classList.remove('arrives', 'photo-moves', 'photo-returns');
+    landed();
   };
 
   addEventListener('click', (e) => (pressed = e.target.closest?.('a[href]')), true);
