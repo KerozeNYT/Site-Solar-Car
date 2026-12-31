@@ -156,6 +156,11 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     run('photo', { data, w: photo.width, h: photo.height }, [data.buffer]);
   }
   world.append(photo);
+  // around a photo that does not fill the screen: its own light, not a black band
+  const haze = sheetOf(16, 16);
+  haze.className = 'essai__haze';
+  haze.getContext('2d').drawImage(photo, 0, 0, 16, 16);
+  stage.prepend(haze);
 
   // ---------------------------------------------------------------- pictures, when asked
   const view = { x: 0, y: 0, s: 1 }; // from the dots of the photo to the points of the screen

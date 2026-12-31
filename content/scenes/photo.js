@@ -48,6 +48,7 @@ export default {
     hold: 'Gardez le doigt sur l’image pour l’enregistrer.',
     unreadable: 'Cette photo ne s’ouvre pas ici. Choisissez-la en JPEG, ou envoyez-la-nous sur WhatsApp.',
     other: 'Choisir une autre photo',
+    chat: ['Envoyer la photo sur WhatsApp', 'Bonjour, voici une photo de ma voiture (vitres teintées) : '],
   },
   // by day only: in the dark a phone brightens the picture by itself, so a dark film would look
   // clearer than it is
