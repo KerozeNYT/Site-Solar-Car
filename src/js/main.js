@@ -1123,6 +1123,8 @@ if (form) {
     photos.addEventListener('change', sync);
     form.addEventListener('reset', () => setTimeout(sync));
   }
+  // the picture made on the visitor's own photo (src/js/scenes/photo.js) comes with them
+  if (photos && q.get('image') === 'simulation') import('./sim-image.js').then((m) => m.attach(photos)).catch(() => {});
   // the first answer given: a form begun, counted once (the statistics compare it with the
   // requests sent)
   form.addEventListener('input', () => track('formulaire'), { once: true });
