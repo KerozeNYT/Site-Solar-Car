@@ -14,8 +14,9 @@
 .photo__frame {
   position: relative;
   height: 100vw;
-  max-height: 56vh;
-  max-height: 56svh;
+  /* the golden button stays above the bar at the bottom of the phone */
+  max-height: calc(100vh - 372px);
+  max-height: calc(100svh - 372px);
   min-height: 280px;
   overflow: hidden;
 }

@@ -25,13 +25,20 @@ export function openBox(template, leave) {
   const close = () => {
     if (!open) return;
     open = false;
-    removeEventListener('popstate', close);
+    removeEventListener('popstate', back);
     root.classList.remove('essai-open');
     leave();
     dialog.close();
     dialog.remove();
     before?.focus?.({ preventScroll: true });
   };
+  // the « back » of the phone: a box opened over this one (the choice of the car) goes first
+  function back() {
+    const over = [...document.querySelectorAll('dialog[open]')].find((d) => d !== dialog);
+    if (!over) return close();
+    over.close();
+    history.pushState({ essai: true }, '');
+  }
   const out = () => (history.state?.essai ? history.back() : close());
   dialog.querySelector('.essai__close').addEventListener('click', out);
   dialog.addEventListener('cancel', (e) => {
@@ -40,7 +47,7 @@ export function openBox(template, leave) {
   });
   // (from the camera to a photo: the same place in the history)
   if (!history.state?.essai) history.pushState({ essai: true }, '');
-  addEventListener('popstate', close);
+  addEventListener('popstate', back);
 
   // the visitor's car, when it is known: its name and its price in the sentence
   try {
