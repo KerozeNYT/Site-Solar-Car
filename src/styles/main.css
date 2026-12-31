@@ -7592,6 +7592,12 @@ html[data-saison='nouvel-an'] .site-header__logo::after {
     transform: scale(0.6) rotate(-45deg);
   }
 }
+/* the short header of the pages with a scene (scenes/tete.css): its first line clears the garland */
+@media (max-width: 760px) {
+  html:is([data-saison='noel'], [data-saison='nouvel-an']) .service--scene .service-hero__copy {
+    padding-top: calc(var(--header-h) + 25px);
+  }
+}
 /* garland lights under the header: gold, rose, violet, cyan, emerald; they twinkle for a few seconds
    when the page opens, then stay lit */
 html[data-saison='nouvel-an'] .site-header {
