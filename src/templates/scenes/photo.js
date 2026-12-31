@@ -103,7 +103,7 @@ export function photoScene(ctx) {
           <div class="essai__acts">${act('undo', p.undo, ICON.undo)}${act('bare', p.bare, ICON.bare)}${act('keep', p.keep, ICON.keep)}</div>
           ${glasses(T.shades, c.glasses)}
           ${line}
-          <p class="essai__note">${nb(c.same)} ${nb(p.adds)}</p>
+          <p class="essai__note"><span class="essai__full">${nb(c.same)} ${nb(p.adds)}</span><span class="essai__brief">${nb(c.brief)}</span></p>
           ${quote(p.send)}
         </div>
       </div>
@@ -121,7 +121,7 @@ export function photoScene(ctx) {
         <div data-for="shade">
           ${glasses(T.shades, c.glasses)}
           ${line}
-          <p class="essai__note">${nb(v.night)}</p>
+          <p class="essai__note">${nb(c.brief)} ${nb(v.night)}</p>
           ${quote(v.quote)}
         </div>
       </div>

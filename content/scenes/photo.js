@@ -25,6 +25,7 @@ export default {
   // {shade} follows the glasses; {car} and {price} the visitor's car
   line: 'Vitres arrière en {shade} pour {car} : {price}, pose comprise.',
   same: 'Même prix pour toutes les teintes, confirmé à l’atelier.',
+  brief: 'Prix confirmé à l’atelier.', // (where the screen is too low for two sentences)
   photo: {
     name: 'Essayer une teinte sur votre photo',
     wait: 'Votre photo arrive.',

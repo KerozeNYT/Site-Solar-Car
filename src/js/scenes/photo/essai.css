@@ -125,6 +125,7 @@
 .essai__line strong { color: var(--text); font-weight: 600 }
 .essai__line + .essai__note { margin-top: -9px; font-size: 0.8438rem }
 .essai .btn { width: 100% }
+.essai__brief { display: none }
 
 /* the six glasses, before the lit hexagons */
 .verres { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); min-width: 0; height: 104px; margin: 0; padding: 0; border: 0; touch-action: pan-y; cursor: ew-resize }
@@ -187,7 +188,6 @@
   .verres { height: 84px }
   .verres > svg { height: 60px }
   .verres > b { height: 66px }
-  .essai [data-for='shade'] .essai__note { display: none }
   .essai__acts { order: 0 }
   .essai__acts svg { display: none }
   .essai .btn { min-height: 46px; padding: 10px 12px; font-size: 0.9375rem }
@@ -200,7 +200,19 @@
   .verres > svg { height: 58px }
   .verres > b { height: 64px }
   .essai [data-for='shade'] { gap: 9px }
-  .essai [data-for='shade'] .essai__note { display: none }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 5/4), (max-height: 620px) and (max-aspect-ratio: 5/4) {
+  .essai__line + .essai__note { margin-top: -6px; font-size: 0.8125rem; line-height: 1.35 }
+  .essai__full { display: none }
+  .essai__brief { display: inline }
+}
+/* (the smallest phones, with the bars of their browser: the picture first) */
+@media (max-height: 500px) and (max-aspect-ratio: 5/4) {
+  .essai .essai__more { display: none !important }
+  .essai .btn { min-height: 46px; padding: 9px 12px }
+  .essai__glass::before { top: 8px }
+  .essai__glass span { top: 18px; padding: 2px 9px; font-size: 0.75rem }
+  .essai__glass span:first-child { bottom: calc(100% + 4px) }
 }
 @media (max-width: 345px) {
   .essai__acts button { gap: 5px; padding: 0 1px }
