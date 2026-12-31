@@ -36,7 +36,7 @@ Dans son fichier, `on: true` devient `on: false`. La page garde ses textes et se
 
 ## Ce que dit chaque image
 
-Une image dessinée ou calculée porte le mot « Simulation ». « Vraie photo » n'accompagne que des photos de l'atelier, non retouchées. Si vous changez une image, changez aussi ce mot.
+Une image dessinée ou calculée porte le mot « Simulation ». « Vraie photo » n'accompagne que de vraies photos de l'atelier. Si vous changez une image, changez aussi ce mot.
 
 ## Votre voiture : plus de 450 modèles avec leur prix
 
