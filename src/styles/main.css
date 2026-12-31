@@ -5792,6 +5792,23 @@ p {
   .site-nav__bars::after {
     background: CanvasText;
   }
+  .site-nav__toggle {
+    background: Canvas;
+  }
+  /* the browser puts a plate behind each line of text: the one of the large « 37 » goes under its
+     neighbours */
+  .chapter__title--brand {
+    position: relative;
+    z-index: 0;
+  }
+  .chapter__brand .titre-37 {
+    position: relative;
+    z-index: -1;
+  }
+  .chapter .kicker {
+    position: relative;
+    z-index: 1;
+  }
   /* the logo is drawn in light letters: it keeps its dark plate on the white themes */
   .site-header__logo,
   .site-footer__logo {
