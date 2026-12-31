@@ -6,6 +6,9 @@ import { startClosures } from './closures.js';
 
 const html = document.documentElement;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// a page often opens with the photo of the one before growing into its header (src/js/passage.js, in the
+// <head>): what draws is loaded meanwhile, and starts once the photo has landed
+const landed = Promise.race([window.sc37Landed, new Promise((ok) => setTimeout(ok, 2500))]);
 
 // ---------------------------------------------------------------- exceptional closures
 // the next one, written under the opening hours (first: the line it adds is there before the
@@ -372,8 +375,8 @@ const reliefs = document.querySelectorAll('img[data-relief]');
 let relief = null;
 if (reliefs.length && !reduceMotion && !navigator.connection?.saveData && !(navigator.deviceMemory < 2)) {
   const go = () =>
-    import('./relief.js')
-      .then((m) => (relief = m.startRelief(reliefs)))
+    Promise.all([import('./relief.js'), landed])
+      .then(([m]) => (relief = m.startRelief(reliefs)))
       .catch((err) => console.warn('[relief] photos kept flat', err));
   const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 900));
   if (document.readyState === 'complete') idle();
@@ -417,7 +420,7 @@ if (scenes.length) {
         io.unobserve(el);
         import('./scenes/index.js')
           .then((m) => m.SCENES[el.dataset.scene]())
-          .then((m) => m.start(el, { software: /[?&]logiciel\b/.test(location.search), calm: !lively }))
+          .then((m) => landed.then(() => m.start(el, { software: /[?&]logiciel\b/.test(location.search), calm: !lively })))
           .catch((err) => {
             console.warn('[scene] still picture kept:', el.dataset.scene, err?.message || err);
             keep(el);
