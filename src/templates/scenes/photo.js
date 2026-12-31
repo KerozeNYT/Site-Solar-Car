@@ -65,6 +65,7 @@ export function photoScene(ctx) {
   const quote = (name) => `<a class="btn btn--primary essai__go" href="/contact/?prestation=vitres-teintees" data-act="quote">${esc(name)}</a>`;
   const title = (t, small, role = 'status') => `<p class="essai__title${small ? ' essai__title--s' : ''}" role="${role}">${t}</p>`;
 
+  // <noscript>: there the photo goes with the quote form, so the lead and « rien ne nous est envoyé » would not be true
   return `<section id="ma-photo" class="photo" data-scene="photo" data-scene-hand aria-labelledby="ma-photo-title">
     <figure class="photo__shot">
       <div class="photo__frame">
@@ -85,16 +86,17 @@ export function photoScene(ctx) {
       </div>
       <p class="photo__without">${nb(c.without[0])} <a href="/contact/?prestation=vitres-teintees">${esc(c.without[1])}</a>.</p>
       <p class="photo__private">${nb(c.private)}</p>
+      <noscript><style>.photo__lead,.photo__private{display:none}.photo__without{margin-top:18px}</style></noscript>
     </div>
     <template data-box="photo"><dialog class="essai" aria-label="${esc(p.name)}" data-step="wait">
-      <div class="essai__stage" tabindex="0" role="group" aria-label="${esc(p.keys)}"><div class="essai__world"></div><canvas aria-hidden="true"></canvas></div>
+      <div class="essai__stage" tabindex="0" role="group" aria-label="${esc(p.stage)}" aria-describedby="essai-keys"><div class="essai__world"></div><canvas aria-hidden="true"></canvas></div>
       <p class="essai__big" aria-hidden="true"></p>
       <p class="essai__said simu" data-simu="${esc(c.simu)}" data-bare="${esc(p.bare)}" hidden></p>
       ${shut}
       <div class="essai__panel">
         <div data-for="wait">${title(nb(p.wait))}</div>
         <div data-for="bad">${title(nb(p.unreadable), true, 'alert')}${file(p.other, ICON.choose, 'btn--ghost')}${chat ? `<a class="btn btn--ghost" href="${esc(chat)}" rel="noopener" target="_blank">${esc(p.chat[0])}</a>` : ''}</div>
-        <div data-for="loop"><svg class="essai__hint" viewBox="0 0 88 60" aria-hidden="true"><path d="M17 43l12-22c1.5-2.6 3.5-4 7-4h21c4 0 6.5 1.2 9 4l8 12v10z"/><path pathLength="1" d="M24 12C10 20 4 40 12 48s54 8 68 0 2-30-12-37S40 6 22 14"/></svg><div>${title(both(p.loop))}<p class="essai__note">${both(p.loopNote)}</p></div></div>
+        <div data-for="loop"><svg class="essai__hint" viewBox="0 0 88 60" aria-hidden="true"><path d="M17 43l12-22c1.5-2.6 3.5-4 7-4h21c4 0 6.5 1.2 9 4l8 12v10z"/><path pathLength="1" d="M24 12C10 20 4 40 12 48s54 8 68 0 2-30-12-37S40 6 22 14"/></svg><div>${title(both(p.loop))}<p class="essai__note">${both(p.loopNote)}</p><p class="essai__note essai__keys" id="essai-keys">${nb(p.keys)}</p></div></div>
         <div data-for="side">${title(nb(p.side))}<div class="essai__sides">${['front', 'rear'].map((s) => `<button type="button" data-side="${s}">${car(s)}<b>${esc(p[s][0])}</b><small>${esc(p[s][1])}</small></button>`).join('')}</div><p class="essai__note">${nb(p.again)}</p></div>
         <div data-for="law">${title(nb(p.law))}<p class="essai__note">${nb(p.lawNote.replaceAll('{min}', glazing.frontMin))}</p><button class="btn btn--ghost" type="button" data-act="next">${esc(p.lawNext)}</button></div>
         <div data-for="shade">

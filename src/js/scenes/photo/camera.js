@@ -72,8 +72,9 @@ export function open({ box, calm, onFile }) {
     const late = setTimeout(() => dialog.dataset.step === 'wait' && bad('missing'), 20000);
     try {
       const s = await camera();
-      if (gone || document.hidden) return s.getTracks().forEach((t) => t.stop());
       stream = s;
+      if (gone) return off();
+      if (document.hidden) return bad('slept');
       s.getVideoTracks()[0].addEventListener('ended', () => stream === s && bad('slept'));
       video.srcObject = s;
       await video.play();

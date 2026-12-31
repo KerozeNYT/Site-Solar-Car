@@ -26,7 +26,8 @@
 .essai:focus { outline: none }
 .essai p { margin: 0 }
 .essai button { color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation }
-.essai__stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: crosshair; outline-offset: -3px }
+.essai__stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: crosshair; outline: none }
+.essai__stage:focus-visible::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--accent); pointer-events: none }
 .essai__stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .essai__stage > .essai__haze { inset: -15%; width: 130%; height: 130%; filter: blur(26px) brightness(0.36) }
 .essai__world { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform }
@@ -91,6 +92,10 @@
 .essai__title + .essai__note { margin-top: 7px }
 [data-for='law'] .essai__note, [data-for='law'] .essai__title + .essai__note { margin: -4px 0 0; color: var(--text-2); font-size: 1rem }
 .essai [data-for='loop'] { grid-template-columns: 84px 1fr; align-items: center }
+
+/* the keys, for whoever uses them */
+.essai__keys, .essai__stage:focus-visible ~ .essai__panel .essai__note:not(.essai__keys) { display: none }
+.essai__stage:focus-visible ~ .essai__panel .essai__keys { display: block; margin-top: 7px }
 
 /* a window, and a finger's loop around it: twice, then it rests */
 .essai__hint { width: 84px; fill: none; stroke-linecap: round; stroke-linejoin: round }

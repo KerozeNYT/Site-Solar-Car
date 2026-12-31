@@ -20,24 +20,28 @@ export function glasses(dialog, change, calm) {
   const frame = strip.querySelector('b');
   const big = dialog.querySelector('.essai__big');
   const radios = [...strip.querySelectorAll('input')];
+  const words = [big, ...dialog.querySelectorAll('[data-shade]')];
   const T = radios.map((r) => r.value / 100);
   let at = radios.findIndex((r) => r.value === known());
   if (at < 0) at = radios.findIndex((r) => r.checked);
   let asked = 0;
+  let said = '';
 
   const show = (u) => {
     at = u;
     const a = Math.min(T.length - 2, Math.floor(u));
     const glass = radios[Math.round(u)];
     const near = glass.value;
-    glass.checked = true;
+    if (near !== said) {
+      said = near;
+      glass.checked = true;
+      for (const el of words) el.textContent = `${near}\u00a0%`;
+    }
     frame.style.transform = `translateX(${u * 100}%)`;
-    big.textContent = `${near}\u00a0%`;
-    for (const el of dialog.querySelectorAll('[data-shade]')) el.textContent = `${near}\u00a0%`;
     change(T[a] ** (1 - u + a) * T[a + 1] ** (u - a), near);
   };
   /** the frame glides to a glass */
-  const go = (to, said = true) => {
+  const go = (to) => {
     cancelAnimationFrame(asked);
     const [from, t0] = [at, performance.now()];
     const step = (now) => {
@@ -47,7 +51,7 @@ export function glasses(dialog, change, calm) {
     };
     step(t0);
     const vlt = radios[to].value;
-    if (!said || vlt === known()) return;
+    if (vlt === known()) return;
     try {
       sessionStorage.setItem(KEY, vlt);
     } catch {
@@ -59,11 +63,10 @@ export function glasses(dialog, change, calm) {
   strip.addEventListener('change', (e) => go(radios.indexOf(e.target)));
   let x0 = null;
   let slid = false;
-  const place = (e) => {
-    const r = strip.getBoundingClientRect();
-    return clamp(((e.clientX - r.left) / r.width) * T.length - 0.5, 0, T.length - 1);
-  };
+  let r;
+  const place = (e) => clamp(((e.clientX - r.left) / r.width) * T.length - 0.5, 0, T.length - 1);
   strip.addEventListener('pointerdown', (e) => {
+    r = strip.getBoundingClientRect();
     x0 = e.clientX;
     slid = false;
   });

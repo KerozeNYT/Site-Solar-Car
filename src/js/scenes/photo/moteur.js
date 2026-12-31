@@ -16,6 +16,9 @@ export const jobs = {
   },
   find: ({ stroke, again, small }) => find(photo, stroke, again, small),
   tint: ({ p }) => tint(photo, p, sky),
+  forget() {
+    photo = null;
+  },
 };
 
 if (typeof document === 'undefined') {

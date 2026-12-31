@@ -42,6 +42,7 @@ async function startEngine() {
       new Promise((ok) => {
         waiting.push(ok);
         worker.postMessage([name, v], give);
+        setTimeout(ok, 15000, null); // (a phone short of memory stops a Worker without a word)
       });
   } catch {
     // no Worker here: the same work in the page, after the picture that shows the tape
@@ -118,6 +119,7 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
   let gone = false;
   const { dialog, close, $, step } = openBox(template, () => {
     gone = true;
+    starting.then((run) => run('forget'));
     removeEventListener('resize', sized);
   });
   const stage = $('.essai__stage');
@@ -170,6 +172,7 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
   let T = 0.25;
   let vlt = '25';
   let asked = 0;
+  let anew = false;
   const moves = new Map();
   const wake = () => (asked ||= requestAnimationFrame(picture));
   /** something that moves by itself for `ms`; the same name again takes the place of the first */
@@ -191,6 +194,8 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
       m.done();
     }
     if (gone) return;
+    if (anew) for (const w of panes) if (w.canvas) paint(w);
+    anew = false;
     world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, ink.width, ink.height);
@@ -267,10 +272,15 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
       for (const k in view) view[k] = from[k] + (to[k] - from[k]) * t;
     });
   };
+  let byKey = false;
   const go = (name) => {
     if (dialog.dataset.step === name) return;
+    const hand = document.activeElement;
     step(name);
     dialog.style.setProperty('--panel', `${panel.offsetHeight}px`);
+    // the button that was pressed is gone, or the circle of the keyboard is laid: on to what comes next
+    if (byKey || (panel.contains(hand) && !hand.offsetParent)) ($(`[data-for=${name}] input:checked`) || $(`[data-for=${name}] button`))?.focus({ preventScroll: true });
+    byKey = false;
   };
 
   // ---------------------------------------------------------------- a window
@@ -327,7 +337,8 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
   async function cover(w) {
     w.side = 'rear';
     const f = await w.film;
-    if (!f || gone || !panes.includes(w)) return;
+    if (gone || !panes.includes(w)) return;
+    if (!f) return step('bad');
     w.canvas = sheetOf(f.w, f.h);
     w.canvas.style.cssText = `left:${f.x}px;top:${f.y}px`;
     Object.assign(w, { x: f.x, y: f.y });
@@ -477,6 +488,11 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     { passive: false }
   );
   // a circle for the keyboard: the arrows move it, + and - size it, Enter lays it on the window
+  const begin = () => {
+    const [w, h] = room();
+    ring ||= { x: (w / 2 - view.x) / view.s, y: (h / 2 - view.y) / view.s, r: (min(w, h) * 0.08) / view.s };
+    wake();
+  };
   const circle = () => Array.from({ length: 48 }, (_, i) => [ring.x + ring.r * 1.5 * Math.cos(i * 0.1309), ring.y + ring.r * Math.sin(i * 0.1309)]);
   stage.addEventListener('keydown', (e) => {
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -484,10 +500,10 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     if (e.key === 'Enter' && ring) {
       const line = circle();
       ring = null;
+      byKey = true;
       around([...line, line[0]]);
     } else if (way || size || e.key === 'Enter') {
-      const [w, h] = room();
-      ring ||= { x: (w / 2 - view.x) / view.s, y: (h / 2 - view.y) / view.s, r: (min(w, h) * 0.13) / view.s };
+      begin();
       const far = (e.shiftKey ? 40 : 12) / view.s;
       if (way) Object.assign(ring, { x: clamp(ring.x + way[0] * far, 0, photo.width), y: clamp(ring.y + way[1] * far, 0, photo.height) });
       if (size) ring.r = clamp(ring.r * size, 14 / view.s, photo.height / 2);
@@ -495,6 +511,7 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     } else return;
     e.preventDefault();
   });
+  stage.addEventListener('focus', () => stage.matches(':focus-visible') && begin());
   stage.addEventListener('blur', () => ring && ((ring = null), wake()));
 
   // ---------------------------------------------------------------- the buttons
@@ -612,7 +629,8 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     dialog,
     (t, near) => {
       [T, vlt] = [t, near];
-      for (const w of panes) if (w.canvas) paint(w);
+      anew = true; // painted once per picture, however fast the finger
+      wake();
       touched();
     },
     calm
