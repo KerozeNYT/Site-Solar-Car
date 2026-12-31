@@ -26,7 +26,8 @@ const job = {
 function read(input) {
   const i = input && typeof input === 'object' ? input : {};
   const car = typeof i.voiture === 'string' ? find(i.voiture.slice(0, 60), 1)[0] : null;
-  const type = oneOf(i.categorie, bookableVehicles) || car?.type;
+  // a car that is known keeps its own category, and « sur devis » when it is
+  const type = car?.sure ? car.type : oneOf(i.categorie, bookableVehicles) || car?.type;
   const config = {};
   if (i.vitres) {
     if (!type) return { erreur: 'Voiture inconnue ici. Donnez sa catégorie, ou appelez l’atelier au 06 12 04 57 00.' };
@@ -80,7 +81,12 @@ const tools = (form) => [
       const res = await fetch(`${bookingRules.api}/api/slots?config=${encodeURIComponent(JSON.stringify(config))}&from=${input.a_partir_du}&days=14`, { signal }).catch(() => null);
       const days = res?.ok ? (await res.json()).slots : null;
       if (!days) return { erreur: 'Agenda indisponible pour le moment. L’atelier répond au 06 12 04 57 00.' };
-      return { creneaux: days.slice(0, 8).map((d) => ({ date: d.date, heures: d.times })), duree: formatDuration(q.minutes), pour_reserver: `${location.origin}/reservation/` };
+      return {
+        creneaux: days.slice(0, 8).map((d) => ({ date: d.date, heures: d.times })),
+        ...(!days.length && { note: 'Aucun créneau libre dans les 14 jours qui suivent cette date. Essayez une date plus tardive, ou appelez l’atelier au 06 12 04 57 00.' }),
+        duree: formatDuration(q.minutes),
+        pour_reserver: `${location.origin}/reservation/`,
+      };
     },
   },
   form && {
@@ -98,8 +104,10 @@ const tools = (form) => [
       additionalProperties: false,
     },
     execute(input) {
+      const boxes = [...form.querySelectorAll('[name="prestations"]')];
       const wanted = new Set(Array.isArray(input?.prestations) ? input.prestations : []);
-      for (const box of form.querySelectorAll('[name="prestations"]')) if (box.checked !== wanted.has(box.value)) box.click();
+      if (!boxes.some((box) => wanted.has(box.value))) return { erreur: `Prestation inconnue. À choisir parmi : ${boxes.map((box) => box.value).join(', ')}.` };
+      for (const box of boxes) if (box.checked !== wanted.has(box.value)) box.click();
       for (const [name, text, max] of [['vehicule', input?.voiture, 80], ['message', input?.message, 600]]) {
         const field = form.elements[name];
         if (!field || typeof text !== 'string') continue;

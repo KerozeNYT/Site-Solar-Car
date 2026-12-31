@@ -42,7 +42,7 @@ export function bandesScene(ctx, { title, price, alt }) {
         <a class="lame" href="/${slug}/" aria-describedby="lame-${i}"${photo ? '' : ' data-hero'} draggable="false">
           <picture class="lame__photo">${cut ? two(`${id}-460`, 'srcset') : ''}${cut?.own ? `<source type="image/avif" srcset="${D}${id}-960.avif">` : ''}<img src="${cut?.own ? D : RP}${id}-960.webp" width="960" height="${Math.round(960 / ratio)}" alt="${esc(alt(id))}" loading="lazy" decoding="async" draggable="false"></picture>
           ${cut ? `<picture class="lame__bande" aria-hidden="true"><source type="image/avif" srcset="${D}${id}-bande.avif"><img src="${D}${id}-bande.webp" width="800" height="150" alt="" loading="lazy" decoding="async" draggable="false"></picture>` : ''}
-          <span class="lame__dos" aria-hidden="true"><b>${esc(s.name)}</b><i${car ? ' data-voiture-prix="rear"' : ''}>${p}</i></span>
+          <span class="lame__dos" aria-hidden="true"><b>${esc(s.name)}</b> <i${car ? ' data-voiture-prix="rear"' : ''}>${p}</i></span>
           <span class="lame__pied"><h3 class="lame__nom">${esc(s.name)}</h3><span class="lame__prix">${car ? `<span data-voiture-prix="rear">${P}</span> <small class="avec-voiture">pour <span data-voiture>votre voiture</span></small>` : P}</span></span>
           <span class="lame__go" aria-hidden="true">${ARROW}</span>
         </a>

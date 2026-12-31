@@ -12,7 +12,7 @@
  * phone; nothing at all for the visitors who asked their device to reduce motion (the CSS hides the
  * layer for them too).
  */
-import { overTheTop } from './saison.js';
+import { overTheTop, sky } from './saison.js';
 
 const KEY = 'sc37-feux';
 const GOLD = ['#f6e3a6', '#e9cd82', '#d4a943', '#fff3d1'];
@@ -45,7 +45,7 @@ export function startFireworks() {
     const piece = (y) => ({ x: rnd(0, W), y: y ?? rnd(-H, 0), w: rnd(5, 9), h: rnd(3, 5), c: any(CONFETTI), vy: rnd(28, 55), sway: rnd(10, 30), ph: rnd(0, 6.3), fq: rnd(0.4, 1.1), rot: rnd(0, 6.3), spin: rnd(-2.5, 2.5), flip: rnd(0, 6.3), fs: rnd(3, 7), a: rnd(0.55, 0.9) });
     const resize = () => {
       W = innerWidth;
-      H = innerHeight;
+      H = sky(host, canvas);
       phone = W < 760;
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
@@ -57,6 +57,7 @@ export function startFireworks() {
       while (confetti.length < n) confetti.push(piece(rnd(0, H)));
     };
     resize();
+    if (!H) return canvas.remove();
 
     // ---- fireworks
     /** a soft round glow of one colour, drawn once into a small sprite (cheaper than a shadow) */

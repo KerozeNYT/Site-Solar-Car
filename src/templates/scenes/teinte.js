@@ -48,7 +48,7 @@ export function teinteScene(ctx, { tool = null } = {}) {
   const shades = [...tint.shades].sort((a, b) => b - a);
   const low = Math.min(...Object.values(tint.rearPackage));
   const hours = ctx.booking.bookingRules.jobMinutes / 60;
-  const each = (fn) => shades.map((v) => `<span data-t="${v}">${fn(v)}</span>`).join('');
+  const each = (fn) => shades.map((v) => `<span data-t="${v}">${fn(v)}</span>`).join(' ');
   const night = `<div class="teinte__vue teinte__vue--nuit" aria-hidden="true"><div class="teinte__cadre">
         ${layer('rue', '', { avif: true, size: [1920, 1200], first: !!tool })}
         <div class="teinte__lunette">${layer('lunette', '', { size: [1080, 836] })}</div>
@@ -58,7 +58,7 @@ export function teinteScene(ctx, { tool = null } = {}) {
     <div class="teinte__jour">
       ${tool ? `<div class="teinte__tete">${tool.head}</div>` : ''}<div class="teinte__vue teinte__vue--jour" aria-hidden="true"><div class="teinte__cadre">
         ${layer('salle', '', { avif: true, size: [1920, 1200] })}
-        <p class="teinte__chiffre">${shades.map((v) => `<span data-t="${v}">${v}<small>%</small></span>`).join('')}</p>
+        <p class="teinte__chiffre">${shades.map((v) => `<span data-t="${v}">${v}<small>%</small></span>`).join(' ')}</p>
         <div class="teinte__auto" data-auto="${c.car}">${tintCar(c.car)}</div>
         <div class="teinte__voile"></div>
         <div class="teinte__auto teinte__feux" data-auto="${c.car}"><img src="${IMG}${c.car}-feux.webp" alt="" width="896" height="478" loading="lazy" decoding="async"></div>
@@ -67,7 +67,7 @@ export function teinteScene(ctx, { tool = null } = {}) {
       ${tool ? actButtons(tool.acts, tool.door) : `<h2 class="giant teinte__titre" id="teinte-titre">${rich(c.day.title)}</h2>`}
       ${glasses(shades, { name: 'teinte', checked: c.first, legend: 'Teinte des vitres arrière', more: (v) => ` aria-describedby="teinte-dit-${v}"` })}
       <p class="teinte__prix">Vitres arrière en <b>${each((v) => `${v}&nbsp;%`)}</b> pour ${carWord()} : <b>${carPrice('rear', `dès ${euros(low)}`)}</b><span class="sans-devis">, pose comprise, ${nb(`${hours} h`)} à l’atelier</span>. <span class="sans-devis"><small class="teinte__sur">${esc(c.sure)}</small></span></p>
-      <p class="teinte__note teinte__note--jour">${shades.map((v) => `<span data-t="${v}" id="teinte-dit-${v}">${esc(c.day.notes[v])}</span>`).join('')}</p>
+      <p class="teinte__note teinte__note--jour">${shades.map((v) => `<span data-t="${v}" id="teinte-dit-${v}">${esc(c.day.notes[v])}</span>`).join(' ')}</p>
       <div class="ctas teinte__cta">${tool ? tool.cta : `<a class="btn btn--primary" href="/reservation/?prestation=vitres&amp;formule=rear" data-teinte-rdv>Prendre RDV</a><a class="btn btn--ghost" href="/simulateur-vitres-teintees/">Ouvrir le simulateur</a>`}</div>
     </div>
     <div class="teinte__nuit">

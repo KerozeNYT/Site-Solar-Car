@@ -123,6 +123,13 @@ export function find(text, max = 12) {
     .replace(/\bt[456](?:\.1)?\b/gi, 'transporter')
     .replace(/\be[- ]tech\b/gi, 'etech')
     .replace(/\b[2-5] ?portes?\b/gi, '')
+    // « Tesla 3 », « BMW 3 », « Mercedes C »
+    .replace(/\btesla ([3sxy])\b/gi, 'tesla model $1')
+    .replace(/\bbmw ([1-8])\b/gi, 'bmw serie $1')
+    .replace(/\bmercedes ([abces])\b/gi, 'mercedes classe $1')
+    // the electric ones have the shape of the others: « e-2008 », « 500e »
+    .replace(/(^|\s)[eë][- ]?([2-5]00?8)\b/gi, '$1$2')
+    .replace(/\b([56]00)e\b/gi, '$1')
     // « a 180 » is said in one word, unless it follows « classe »
     .replace(/(classe )?\b([abces]) (\d{2,3}[a-z]{0,2})\b/gi, (m, c, l, n) => (c ? m : l + n));
   const typed = split(tidy).filter((w, i, all) => all.length < 2 || !/^(ma|mon|la|le|une?|voiture|benz)$/.test(w));
@@ -139,14 +146,19 @@ export function find(text, max = 12) {
     for (let n = all.length; n; n--)
       for (let i = 0; i + n <= all.length; i++) {
         const run = all.slice(i, i + n);
-        let hits = look(run.map((x) => x.k).join(''), true);
+        const said1 = run.map((x) => x.k).join('');
+        // one sign after words nobody knows says no car (« Xpeng G6 » is not a Mazda 6)
+        if (i && said1.length < 2) continue;
+        let hits = look(said1, true);
         if (!hits.length) continue;
         if (hits.every((h) => !h[2])) {
           // only the make is said: the rest may be a car spelt otherwise (« Citroën DS3 »), or one that
           // is not in the list
           const rest = words.filter((w, x) => (x < i || x >= i + n) && !/^(19|20)\d\d$/.test(w));
           const make = hits[0][1].make;
-          return rest.length ? find(rest.join(' '), max).filter((c) => !c.shape && (c.make === make || !c.engine)) : plain(hits);
+          // a car of another make only if it is named in full (« BMW Mini Cooper », « Land Rover Evoque »)
+          const own = (c) => c.make === make || rest.join('').startsWith(key(c.make)) || (/^[a-z]{4}/.test(rest[0]) && key(c.model.split(' ')[0]) === rest[0]);
+          return rest.length ? find(rest.join(' '), max).filter((c) => !c.shape && own(c)) : plain(hits);
         }
         const after = words.slice(i + n);
         // « clio 4 estate », « golf variant »: the estate, not the hatchback

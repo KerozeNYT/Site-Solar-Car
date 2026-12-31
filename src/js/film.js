@@ -126,7 +126,8 @@ export function startFilm(section) {
   let screen = innerHeight;
   const measure = () => {
     top = section.getBoundingClientRect().top + scrollY;
-    screen = stage.clientHeight || innerHeight;
+    // (2,000 px at most, as the height of the film in main.css: Google opens a window 12,000 px high)
+    screen = Math.min(stage.clientHeight || innerHeight, 2000);
   };
   measure();
   const hold = () => (pace.hold ?? 0.45) * screen;

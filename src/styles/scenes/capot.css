@@ -72,8 +72,8 @@
   text-decoration-color: rgba(var(--accent-rgb), 0.35);
 }
 .tour-live .capot:not(.is-still) {
-  height: 250vh;
-  height: 250lvh;
+  height: min(250vh, 5000px);
+  height: min(250lvh, 5000px);
 }
 .tour-live .capot:not(.is-still) .capot__stage {
   position: sticky;

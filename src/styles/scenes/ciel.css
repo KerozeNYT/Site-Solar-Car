@@ -17,7 +17,7 @@
 .tour-live .ciel:not(.is-still)::after {
   content: '';
   display: block;
-  height: 28vh;
+  height: min(28vh, 560px);
 }
 .tour-live .ciel:not(.is-still) .ciel__stage {
   position: sticky;
@@ -392,7 +392,7 @@ html:not(.js) .ciel__on[data-for='multicolore'],
     touch-action: auto;
   }
   .tour-live .ciel:not(.is-still)::after {
-    height: 28vh;
+    height: min(28vh, 560px);
   }
   .ciel__roof {
     inset: 0 0 0 36%;

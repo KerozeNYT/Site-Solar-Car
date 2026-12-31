@@ -28,7 +28,7 @@
   position: absolute;
   z-index: 1;
   inset: 0 0 auto;
-  height: 25%;
+  height: max(25%, 187px);
   background: linear-gradient(var(--bg) 84%, rgba(7, 8, 10, 0));
   pointer-events: none;
 }
@@ -61,7 +61,7 @@
   will-change: transform;
 }
 .forfaits__stage [data-tape='essentiel'] {
-  top: 24%;
+  top: max(24%, 180px); /* under the two lines of the title, on a short phone too */
 }
 .forfaits__stage [data-tape='eclat'] {
   top: 40%;

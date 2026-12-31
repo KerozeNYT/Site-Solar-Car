@@ -85,7 +85,7 @@ export async function start(sec, { calm = false } = {}) {
       if (!on && (dx < 7 || dx < Math.abs(e.clientY - from[1]))) return;
       if (!on) el.setPointerCapture?.(e.pointerId);
       on = true;
-      go(e.clientX);
+      go(e.clientX, from);
     });
     for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => (from = null));
     el.addEventListener('dragstart', (e) => e.preventDefault());
@@ -97,7 +97,15 @@ export async function start(sec, { calm = false } = {}) {
   const strip = sec.querySelector('.teinte__verres');
   const over = (box) => (x) => choose(glasses[Math.min(glasses.length - 1, Math.floor(across(box, x) * glasses.length))].value);
   slide(strip, over(strip));
-  slide(sec.querySelector('.teinte__vue--jour'), over(strip));
+  // on the car: the glass under the finger where they run below it from edge to edge (a phone); where they
+  // stand beside it (a computer), from the shade in place, one glass for each sixth of the car
+  const day = sec.querySelector('.teinte__vue--jour');
+  slide(day, (x, from) => {
+    const car = day.querySelector('.teinte__auto').getBoundingClientRect();
+    if (strip.getBoundingClientRect().right > car.left + car.width / 2) return over(strip)(x);
+    from.at ??= glasses.findIndex((g) => g.checked);
+    choose(glasses[clamp(from.at + Math.round(((x - from[0]) / car.width) * glasses.length), 0, glasses.length - 1)].value);
+  });
   slide(sec.querySelector('.teinte__vue--nuit'), (x) => {
     held = true;
     edge = clamp(across(sec.querySelector('.teinte__lunette'), x), 0.06, 0.94) * 100;

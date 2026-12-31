@@ -21,9 +21,14 @@
   position: relative;
   background: #050506;
 }
+/* never more than 2,000 px high: Google reads a page in a window 12,000 px high, where a scene without a
+   limit pushes everything else 30,000 px down */
+.teinte {
+  --vh: min(1vh, 20px);
+}
 @supports (height: 100svh) {
   .teinte {
-    --vh: 1svh;
+    --vh: min(1svh, 20px);
   }
 }
 /* the two acts share one frame (their own boxes vanish) and --q says which one is seen; without motion, or
@@ -630,7 +635,7 @@
     height: 69.67%;
   }
   .teinte__cote {
-    left: calc(100% - var(--w) * 0.59);
+    left: max(var(--gutter), calc(100% - var(--w) * 0.59));
     right: calc(var(--w) * 0.086);
     bottom: max(34px, calc(var(--area) * 0.32 - var(--h) * 0.15));
     font-size: clamp(1.25rem, 1.9vw, 1.9rem);
@@ -753,8 +758,8 @@
     --panneau: calc(254px + var(--verre));
     --area: calc(100 * var(--vh, 1vh) - var(--haut) - var(--panneau));
     --vue: auto;
-    height: 250vh;
-    height: calc(100svh + 150lvh);
+    height: min(250vh, 5000px);
+    height: calc(min(100svh, 2000px) + min(150lvh, 3000px));
   }
   .tour-live .teinte--recit:not(.is-still) .teinte__stage {
     position: sticky;

@@ -480,7 +480,7 @@ function header(ctx, current = '', bar = {}) {
     <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a><a class="site-nav__toggle site-nav__toggle--shut" href="#contenu"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Fermer le menu</span></a></noscript>
     <ul class="site-nav__list" id="menu-principal">${items}${premiumLink(ctx, current)}${where}<noscript><li class="site-nav__close"><a href="#contenu">Fermer le menu</a></li></noscript></ul>
   </nav>
-  <div class="site-header__acts">
+  <div class="site-header__acts"${onQuote ? '' : ' data-or="btn--gold btn--ghost"'}>
     ${b.phone ? `<a class="site-header__act site-header__phone" href="${telHref(b.phone)}" aria-label="Appeler l’atelier : ${esc(b.phone)}">${LINE.phone}<span>${esc(b.phone)}</span></a>` : ''}
     ${b.whatsapp ? `<a class="site-header__act site-header__chat" href="${esc(whatsappHref(b, chatWords(bar)))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}<span>WhatsApp</span></a>` : ''}
     ${onQuote ? bookLink : quoteLink}
@@ -570,7 +570,7 @@ function actionBar(ctx, bar = {}) {
   const out = ' rel="noopener" target="_blank"';
   const gold = ' class="action-bar__main"';
   const book = bar.book && online;
-  return `<nav class="action-bar" aria-label="Actions rapides">
+  return `<nav class="action-bar" aria-label="Actions rapides"${book ? ' data-or="action-bar__main"' : ''}>
   ${b.phone ? act(telHref(b.phone), LINE.phone, 'Appeler') : ''}
   ${chat ? act(whatsappHref(b, chatWords(bar)), LINE.chat, 'WhatsApp', out) : act(placeLinks(b).google, LINE.route, 'Itinéraire', out)}
   ${book ? act(quoteHref(bar), LINE.quote, 'Devis') : online ? act(bookHref(bar), LINE.calendar, 'RDV', ' aria-label="Prendre RDV"') : ''}
@@ -878,6 +878,10 @@ const heroPicture = (p, { scene = false } = {}) => {
 /** the cuts of a header photo in the whole photo (« left top width ratio », phones | wide screens), for the
  *  passage from a card (src/js/passage.js); worked out by scripts/render.mjs from the settings of the cuts */
 const cadre = (ctx, p) => (p?.wide && ctx.photoCuts?.[p.id] ? ` data-cadre="${ctx.photoCuts[p.id].map((c) => c.join(' ')).join('|')}"` : '');
+/** the box of a header photo: on a computer a photo taken upright keeps to the right, whole enough to see the
+ *  car; `focusWide` (content/realisations.js): what the wide cut shows when it is itself cut in height */
+const heroBox = (ctx, p) =>
+  `class="service-hero__media${p && !p.wide ? ' service-hero__media--haut' : ''}"${p?.wide && p.focusWide ? ` style="--large:${esc(p.focusWide)}"` : ''}${cadre(ctx, p)}`;
 const heroPreload = (p, { scene = false } = {}) =>
   p.wide
     ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">${scene ? '' : `\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`}`
@@ -1540,7 +1544,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   <article class="service${scene ? ` service--scene${s.heroBare ? ' service--nu' : ''}` : ''}">
     ${serviceTop(ctx, s, {
       scene,
-      media: `<div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>`,
+      media: `<div ${heroBox(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>`,
       acts: heroCtas(s, ctx),
       toc: chapters ? chapterNav(chapters) : pageToc(B),
     })}
@@ -1762,7 +1766,7 @@ function coveringServicePage(ctx, s) {
     ${serviceTop(ctx, s, {
       scene,
       cls: ' service-hero--light',
-      media: `<div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>`,
+      media: `<div ${heroBox(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>`,
       acts: `<a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a><a class="btn btn--ghost" href="#offres-title" data-scroll>Voir les offres</a>`,
       toc: pageToc(B),
     })}
@@ -2402,6 +2406,7 @@ export function guidePage(ctx, x) {
       title: x.seo.title,
       description: x.seo.description,
       path: `/guides/${x.slug}/`,
+      bar: barOf(brefOf(x.service)),
       image: guideImage(ctx, x),
       bodyClass: 'page-guide',
       extra: [
@@ -2602,7 +2607,7 @@ export function landingPage(ctx, l) {
   const body = `
   <article class="service">
     <header class="service-hero" id="tete">
-      <div class="service-hero__media"${cadre(ctx, heroP)}>${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
+      <div ${heroBox(ctx, heroP)}>${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(label)}</li></ol></nav>
         <p class="kicker">${esc(l.kicker)}</p>
@@ -2708,7 +2713,7 @@ export function jobPage(ctx, r) {
   const body = `
   <article class="service job">
     <header class="service-hero" id="tete">
-      <div class="service-hero__media"${cadre(ctx, first)}>${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
+      <div ${heroBox(ctx, first)}>${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/realisations/">Réalisations</a></li><li aria-current="page">${esc(r.vehicle)}</li></ol></nav>
         <p class="kicker">${esc(short)} · ${esc(placeLabel(b))}</p>
@@ -2748,6 +2753,7 @@ export function jobPage(ctx, r) {
       title,
       description,
       path: `/realisations/${r.slug}/`,
+      bar: barOf(brefOf(s.slug)),
       // the share picture (16:9 JPEG) of a photo with a wide crop, else the site's default
       ...(first?.wide ? { image: `${RP}${first.id}-wide-1600.jpg` } : {}),
       bodyClass: 'page-service page-job',

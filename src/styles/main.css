@@ -572,7 +572,8 @@ p {
   height: 12px;
   pointer-events: none;
 }
-/* and the one src/js/saison.js puts there: past it, the snow and the confetti fade */
+/* and the one src/js/saison.js puts there: past it, the snow and the confetti fade (shorter on a page whose
+   scene begins higher) */
 .page-top--saison {
   height: 70vh;
 }
@@ -1328,8 +1329,9 @@ p {
 
 /* Live mode: pinned stage, copy fades in and out on its beats */
 .tour-live .tour {
-  height: calc(var(--travel, 1200) * 1vh + 100vh);
-  height: calc(var(--travel, 1200) * 1lvh + 100lvh);
+  /* (20 px: see the height of the scene in src/js/film.js) */
+  height: calc(var(--travel, 1200) * min(1vh, 20px) + 100vh);
+  height: calc(var(--travel, 1200) * min(1lvh, 20px) + 100lvh);
 }
 .tour-live .tour .tour__stage {
   position: sticky;
@@ -5667,6 +5669,30 @@ html[data-saison] .ambient {
 }
 .service-hero__media::after {
   background: linear-gradient(90deg, rgba(5, 6, 8, 0.9) 0%, rgba(5, 6, 8, 0.55) 45%, rgba(5, 6, 8, 0.12) 75%), linear-gradient(0deg, var(--bg) 0%, rgba(7, 8, 10, 0.6) 22%, transparent 48%);
+}
+/* a computer: the photo stays on the right, at a width that lets one see the car, and melts into the page
+   on its left. Spread over the whole window, a photo taken upright showed a wheel and a bumper, and on a
+   large screen the page of the tinted windows showed no window at all */
+@media (min-width: 761px) {
+  .service-hero__media {
+    left: auto;
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 2.6;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 26%);
+    mask: linear-gradient(90deg, transparent, #000 26%);
+  }
+  .service-hero__media--haut {
+    aspect-ratio: 1.24;
+  }
+  .service-hero__media[style*='--large'] img {
+    object-position: var(--large) !important;
+  }
+}
+@media (min-width: 1200px) {
+  .service-hero__media--haut::after {
+    background: linear-gradient(90deg, rgba(5, 6, 8, 0.72) 0%, rgba(5, 6, 8, 0.34) 38%, transparent 66%), linear-gradient(0deg, var(--bg) 0%, rgba(7, 8, 10, 0.5) 14%, transparent 34%);
+  }
 }
 .service-hero h1 {
   max-width: 16ch;
@@ -11032,7 +11058,7 @@ html[data-saison='nouvel-an'] .saison-fx {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   }
   .tarifs-top__text {
-    align-self: center;
+    align-self: start;
   }
   .tarif__grid {
     grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
@@ -11041,6 +11067,11 @@ html[data-saison='nouvel-an'] .saison-fx {
   .tarif__photo {
     margin-bottom: 20px;
     aspect-ratio: 16 / 10;
+  }
+  /* (its table can be three screens long) */
+  .tarif__head {
+    position: sticky;
+    top: calc(var(--header-h) + 68px);
   }
 }
 @media (min-width: 1100px) {

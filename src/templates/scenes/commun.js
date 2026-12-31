@@ -15,7 +15,7 @@ export const simu = (text = 'Simulation') => `<p class="simu">${esc(text)}</p>`;
 
 /** the golden masking tape: a name, a word about it, a price. `tag`: the element (a, button, p…) */
 export const tape = ({ name, note = '', price = '', from = false, tag = 'p', attrs = '', cls = '' }) =>
-  `<${tag} class="tape${cls ? ` ${cls}` : ''}"${attrs ? ` ${attrs}` : ''}><b class="tape__name">${esc(name)}</b>${note ? `<span class="tape__note">${esc(note)}</span>` : ''}${price ? `<span class="tape__price">${from ? '<small>dès</small> ' : ''}${esc(price)}</span>` : ''}</${tag}>`;
+  `<${tag} class="tape${cls ? ` ${cls}` : ''}"${attrs ? ` ${attrs}` : ''}><b class="tape__name">${esc(name)}</b>${note ? ` <span class="tape__note">${esc(note)}</span>` : ''}${price ? ` <span class="tape__price">${from ? '<small>dès</small> ' : ''}${esc(price)}</span>` : ''}</${tag}>`;
 
 const CARS = '/guides/prix-vitres-teintees-tours/#modeles';
 /** the words « votre voiture », which open the choice of the car (src/js/voiture.js); without

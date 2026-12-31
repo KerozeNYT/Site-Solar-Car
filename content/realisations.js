@@ -24,7 +24,8 @@ export const realisations = [
   // photos prepared by scripts/photos.mjs (plate cover, other plates pixelated, other businesses'
   // signs blanked, no metadata); a photo only shows once its web version exists in
   // public/img/realisations/. The first three jobs appear on the home page. `focus`: the part of
-  // the photo kept when it is cropped (cards in 4:3, page headers on phones).
+  // the photo kept when it is cropped (cards in 4:3, page headers on phones); `focusWide`: the same for
+  // the wide cut of a page header on a computer, when it is not the same place.
   {
     id: 'mclaren-720s',
     service: 'covering-dechromage',
@@ -45,7 +46,7 @@ export const realisations = [
     finish: 'Vitres arrière et lunette teintées',
     text: 'Une berline noire aux vitres arrière fumées : la ligne paraît plus basse, l’habitacle reste à l’abri des regards.',
     photos: [
-      { id: 'porsche-panamera-vitres-teintees', alt: 'Porsche Panamera 4 noire, vitres arrière et lunette teintées, vue de trois quarts arrière devant un champ', focus: '50% 66%' },
+      { id: 'porsche-panamera-vitres-teintees', alt: 'Porsche Panamera 4 noire, vitres arrière et lunette teintées, vue de trois quarts arrière devant un champ', focus: '50% 66%', focusWide: '50% 32%' },
       { id: 'porsche-panamera-vitres-teintees-arriere', alt: 'Arrière de la Porsche Panamera 4 noire, lunette teintée et bandeau de feux', focus: '50% 73%' },
     ],
   },
@@ -79,7 +80,7 @@ export const realisations = [
     finish: 'Detailing extérieur',
     text: 'Un noir profond et sans voile : le capot reflète les nuages comme un miroir.',
     photos: [
-      { id: 'bmw-m2-detailing-lustrage', alt: 'BMW M2 noire après detailing, carrosserie brillante sous un ciel nuageux', focus: '50% 66%' },
+      { id: 'bmw-m2-detailing-lustrage', alt: 'BMW M2 noire après detailing, carrosserie brillante sous un ciel nuageux', focus: '50% 66%', focusWide: '50% 56%' },
       { id: 'bmw-m2-detailing-lustrage-avant', alt: 'BMW M2 noire devant l’atelier, reflets nets sur le capot et les ailes', focus: '50% 77%' },
       { id: 'bmw-m2-detailing-lustrage-arriere', alt: 'Arrière de la BMW M2 noire, peinture lustrée et feux arrière', focus: '50% 80%' },
     ],
@@ -219,7 +220,7 @@ export const realisations = [
     vehicle: 'Porsche Cayenne',
     finish: 'Feux arrière fumés',
     text: 'Sur une carrosserie noire, les feux fumés se fondent dans la ligne de l’arrière : le bandeau rouge ne ressort plus qu’allumé.',
-    photos: [{ id: 'porsche-cayenne-feux-arriere-fonces', alt: 'Porsche Cayenne noir aux feux arrière fumés, vue de trois quarts arrière devant l’atelier', focus: '50% 62%' }],
+    photos: [{ id: 'porsche-cayenne-feux-arriere-fonces', alt: 'Porsche Cayenne noir aux feux arrière fumés, vue de trois quarts arrière devant l’atelier', focus: '50% 62%', focusWide: '50% 30%' }],
   },
   {
     id: 'peugeot-206-feux',

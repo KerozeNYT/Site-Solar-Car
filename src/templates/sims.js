@@ -123,10 +123,10 @@ export function simTintSimple(ctx, { id = 'simulateur', night = true } = {}) {
       <p class="simu tsim__legende">Simulation sur <span data-forme>${esc(one.word)}</span>.</p>
       <form class="tsim__choix" data-tsim-form>
         <fieldset class="choix tsim__zones"><legend class="visually-hidden">Vitres à teinter</legend>${zones
-          .map((z, i) => `<label><input type="radio" name="zone" value="${z.value}"${i ? '' : ' checked'}><span><b>${esc(z.label)}</b><small>${esc(z.hint)}</small></span></label>`)
+          .map((z, i) => `<label><input type="radio" name="zone" value="${z.value}"${i ? '' : ' checked'}><span><b>${esc(z.label)}</b> <small>${esc(z.hint)}</small></span></label>`)
           .join('')}</fieldset>
         <fieldset class="choix tsim__cars"><legend class="visually-hidden">Type de voiture</legend>${tintVehicles
-          .map((v, i) => `<label><input type="radio" name="car" value="${v.id}"${v.id === shown ? ' checked' : ''}><span><b>${esc(v.label)}</b><i data-p>${said(cars[i])}</i><small>${esc(v.wholeRear ? v.example : v.models.slice(0, 2).join(', '))}</small></span></label>`)
+          .map((v, i) => `<label><input type="radio" name="car" value="${v.id}"${v.id === shown ? ' checked' : ''}><span><b>${esc(v.label)}</b> <i data-p>${said(cars[i])}</i> <small>${esc(v.wholeRear ? v.example : v.models.slice(0, 2).join(', '))}</small></span></label>`)
           .join('')}</fieldset>
         <p class="tsim__said" aria-live="polite"><span data-what>Vitres arrière d’${esc(one.word)}, en ${shade}&nbsp;%</span> : <strong data-price>${said(one)}</strong><span data-pose>, pose comprise</span>.<small data-price-note></small></p>
         <p class="tsim__law" data-law hidden>À l’avant, la loi demande au moins ${glazing.frontMin} % de lumière, vitre et film compris : seul un film très clair convient, mesuré sur votre voiture.</p>

@@ -286,7 +286,7 @@
     --H: clamp(calc(5 * var(--f) + 172px), max(min(var(--vue), 540px), calc(var(--vue) - 88px)), 600px);
     --o: calc(var(--H) - 5 * var(--f)); /* the open one */
     --pied: 80px; /* its name and its price */
-    --pas: 10.5vh; /* what the page scrolls to open the next one */
+    --pas: min(10.5vh, 210px); /* what the page scrolls to open the next one */
     padding-bottom: 36px;
     /* a link to #prestations: the deck at its place, the six prices in view */
     scroll-margin-top: calc(var(--monte) - 12px - var(--tete));
@@ -295,7 +295,7 @@
     .bandes {
       --f: clamp(40px, 6.7svh, 56px);
       --vue: calc(100svh - var(--header-h) - var(--monte) - var(--bas));
-      --pas: 10.5svh;
+      --pas: min(10.5svh, 210px);
     }
   }
   .bandes__tete {
@@ -438,6 +438,8 @@
     --nom: clamp(1.25rem, min(4vw - 0.4rem, 0.12 * var(--H) - 0.9rem), 3.6rem);
     --prix: clamp(1.375rem, min(2.5vw, 0.07 * var(--H)), 2.4rem);
     padding: 88px 0 56px;
+    /* a link to #prestations: the six blades whole on the screen, with their prices */
+    scroll-margin-top: -60px;
   }
   @supports (height: 1lvh) {
     .bandes {

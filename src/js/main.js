@@ -118,7 +118,7 @@ if (html.dataset.saison === 'noel')
       document.body.prepend(first);
     }
     const under = first.className === 'page-top' ? 0 : header.offsetHeight;
-    new IntersectionObserver((all) => header.classList.toggle('is-down', !all[all.length - 1].isIntersecting), { rootMargin: `-${under}px 0px 0px` }).observe(first);
+    new IntersectionObserver((all) => header.classList.toggle('is-down', !all[all.length - 1].isIntersecting), { rootMargin: `-${under + 2}px 0px 0px` }).observe(first);
   }
 }
 

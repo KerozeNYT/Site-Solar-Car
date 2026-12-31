@@ -8,7 +8,7 @@
  * page (src/js/saison.js); nothing at all for the visitors who asked their device to reduce motion
  * (the CSS hides the layer for them too, src/styles/main.css « seasonal looks »).
  */
-import { overTheTop } from './saison.js';
+import { overTheTop, sky } from './saison.js';
 
 /** a six-branch crystal, white, into a square sprite of `size` px */
 function crystal(size, dpr) {
@@ -97,7 +97,7 @@ export function startSnow() {
     };
     const resize = () => {
       W = innerWidth;
-      H = innerHeight;
+      H = sky(host, canvas);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       canvas.style.width = `${W}px`;
@@ -108,6 +108,7 @@ export function startSnow() {
       while (flakes.length < n) flakes.push(make(rnd(0, H)));
     };
     resize();
+    if (!H) return canvas.remove();
     let t0 = performance.now();
     let raf = 0;
     const frame = (t) => {

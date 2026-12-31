@@ -93,6 +93,21 @@ export function applyCar(root = document, lit = false) {
     a.href = !c ? usual : c.price ? `/reservation/?prestation=vitres&vehicule=${c.type}` : '/contact/?prestation=vitres-teintees';
     a.textContent = c && !c.price ? 'Demander un devis' : 'Prendre RDV';
   }
+  // the golden button of the windows pages is the appointment; a car on quote has no price to book, so
+  // the quote takes its place, in the bar of a phone and in the header of a computer (`data-or`: the
+  // classes of the two buttons, src/templates/pages.js)
+  const quote = !!c && !c.price;
+  for (const bar of root.querySelectorAll('[data-or]')) {
+    const [ask, book] = ['/contact/?prestation=vitres-teintees', '/reservation/?prestation=vitres'].map((to) => bar.querySelector(`a[href^="${to}"]`));
+    if (!ask || !book || quote === ('devis' in bar.dataset)) continue;
+    if (quote) bar.dataset.devis = '';
+    else delete bar.dataset.devis;
+    for (const k of bar.dataset.or.split(' ')) {
+      const was = ask.classList.contains(k);
+      ask.classList.toggle(k, book.classList.contains(k));
+      book.classList.toggle(k, was);
+    }
+  }
   for (const el of root.querySelectorAll('[data-voiture-type]')) {
     el.classList.toggle('is-mine', c?.type === el.dataset.voitureType);
     // (« Tesla Model 3 · votre voiture »: the only shape that is a model)
