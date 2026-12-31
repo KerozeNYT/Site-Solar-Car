@@ -204,7 +204,14 @@ input:checked + .lame span {
   opacity: 1;
   transition: opacity 0.35s 0.15s;
 }
-input:focus-visible + .lame,
+/* (an outline would be under the picture) */
+input:focus-visible + .lame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--accent);
+  border-radius: inherit;
+}
 .vinyle__grip:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
