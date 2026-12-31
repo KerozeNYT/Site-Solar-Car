@@ -133,9 +133,11 @@ html:not(.js) .phares:has(#phare-apres:checked) .phares__avant {
   right: 0;
   overflow: hidden;
 }
+/* (the title is painted in the middle of the reflection: a little less light, easier to read) */
 .phares__sol {
   display: flex;
   justify-content: flex-end;
+  opacity: 0.9;
 }
 .phares__sol img {
   flex: none;
@@ -231,10 +233,14 @@ html:not(.js) .phares:has(#phare-apres:checked) .phares__avant {
     --y: -9vw;
     --half: 57%;
   }
-  /* (as wide as it takes for its reflection to fall under the headlight) */
+  /* (as wide as it takes for its reflection to fall under the headlight; the title stops before the glare) */
   .phares__sol img {
     width: 230vw;
     max-width: none;
+    margin-right: -6vw;
+  }
+  .phares__titre {
+    font-size: 12.4vw;
   }
 }
 /* side by side: the offer, and the photo that goes to the right edge; the title on the road under both.
@@ -261,8 +267,12 @@ html:not(.js) .phares:has(#phare-apres:checked) .phares__avant {
   .phares__route {
     bottom: 0;
   }
+  .phares__sol {
+    opacity: 1;
+  }
   .phares__sol img {
     width: 100%;
+    margin-right: 0;
   }
   .phares__route::after {
     content: '';

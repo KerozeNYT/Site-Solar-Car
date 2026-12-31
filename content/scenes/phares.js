@@ -14,7 +14,7 @@ export default {
   before: { label: 'Avant', alt: 'Phare d’une Volvo XC90 avant rénovation : le plastique est voilé et jauni, le plafond de l’atelier s’y reflète comme un nuage' },
   after: { label: 'Après', alt: 'Le même phare après rénovation : on voit le réflecteur au fond, et le plafond de l’atelier s’y reflète en lignes nettes' },
   tapes: { pair: 'Les deux phares', ceramic: 'Avec céramique' },
-  text: 'Phares jaunis, ternes ou opaques : ponçage, polissage et protection anti-UV, sans démonter les optiques.',
+  text: 'Ponçage, polissage et protection anti-UV, optiques en place. Pour les phares jaunis, ternes ou opaques.',
   cta: 'Devis rénovation de phares',
   caption: 'Volvo XC90, phares rénovés à l’atelier. Deux vraies photos, recalées l’une sur l’autre. La route et le faisceau sont dessinés.',
 };
