@@ -711,7 +711,7 @@ p {
 @media (max-width: 980px) {
   /* past the picture a page opens with, the text dissolves under the header */
   .site-header.is-down {
-    background-image: linear-gradient(180deg, rgba(7, 8, 10, 0.98) 0, rgba(7, 8, 10, 0.96) 62%, rgba(7, 8, 10, 0.7) 84%, rgba(7, 8, 10, 0) 100%);
+    background-image: linear-gradient(180deg, rgba(7, 8, 10, 0.985) 0, rgba(7, 8, 10, 0.98) 78%, rgba(7, 8, 10, 0.72) 90%, rgba(7, 8, 10, 0) 100%);
   }
   .site-nav {
     order: 3;
@@ -1151,6 +1151,16 @@ p {
   }
   .tour-live .film .hero-quick__label {
     display: none;
+  }
+  /* the end of the film: the address and the telephone, clear of the tabs */
+  .tour-live .film .contact-lines > :nth-child(n + 3) {
+    display: none;
+  }
+}
+/* a tablet upright: the name and its line, the buttons, take the room they need */
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 861px) {
+  .tour-live .film .chapter[data-chapter='hero'] .chapter__copy {
+    max-width: 58vw;
   }
 }
 /* lower still: the line under the name already says the trade */
@@ -1615,8 +1625,8 @@ p {
 .tour-live .film .chapter[data-chapter='hero'] .chapter__copy {
   z-index: 2;
 }
-/* on a large screen, the tabs wait for the film: the direct links beside them say the same */
-@media (min-width: 1200px) {
+/* where the direct links show, the tabs wait for the film: they say the same */
+@media (min-width: 1200px), (min-width: 761px) and (min-height: 861px) {
   .tour-live .film .film__tabs {
     transition: opacity 0.3s ease, visibility 0.3s;
   }
@@ -1627,9 +1637,13 @@ p {
 }
 /* the bar of tabs: one per service shown in the film, the current one in gold */
 .tour-live .film .film__hud {
+  z-index: 3; /* over the veil of the opening */
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
+}
+.tour-live .film .tour__skip {
+  z-index: 3;
 }
 .film__tabs ul {
   display: flex;
@@ -2316,6 +2330,22 @@ p {
   content: '/';
   margin-right: 6px;
   opacity: 0.6;
+}
+/* on a phone, one line: the name of the page itself is cut if it must be, its title says it below */
+@media (max-width: 760px) {
+  .breadcrumb ol {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .breadcrumb li {
+    flex: none;
+  }
+  .breadcrumb li:last-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 .benefits {
   list-style: none;
@@ -3380,7 +3410,7 @@ p {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 12px;
+  margin: 12px 0 14px;
 }
 .sim__actions .btn {
   flex: 1 1 auto;
@@ -3846,16 +3876,39 @@ p {
   gap: 10px;
   flex: 0 0 auto;
 }
+/* the two answers weigh the same: refusing is as easy as accepting */
+body .cookie-bar .btn {
+  --b: var(--border-strong);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text);
+}
+body .cookie-bar .btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
 @media (max-width: 760px) {
-  /* above the phone's quick actions bar */
+  /* above the phone's quick actions bar, and small: the page behind it comes first */
   .cookie-bar {
+    left: 10px;
+    right: 10px;
     bottom: calc(84px + env(safe-area-inset-bottom));
+    gap: 11px;
+    padding: 13px 14px 14px;
+  }
+  .cookie-bar__text {
+    flex-basis: 100%;
+    font-size: 0.82rem;
+    line-height: 1.42;
+    text-wrap: pretty;
   }
   .cookie-bar__actions {
     flex: 1 1 100%;
+    gap: 8px;
   }
   .cookie-bar__actions .btn {
     flex: 1;
+    min-height: 44px;
+    padding-block: 0.5em;
+    font-size: 0.92rem;
   }
 }
 .site-footer__bottom {
@@ -3987,7 +4040,7 @@ p {
     position: absolute;
     z-index: -2;
     inset: -26px -10px calc(-1 * max(10px, env(safe-area-inset-bottom, 0px) - 8px));
-    background: linear-gradient(180deg, rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.92) 46%);
+    background: linear-gradient(180deg, rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.9) 42%, #07080a 66%);
     pointer-events: none;
   }
   .action-bar::after {
@@ -4049,6 +4102,12 @@ p {
 @media (max-width: 359px) {
   .action-bar > a {
     font-size: 0.7rem;
+  }
+  /* « Atelier à Vouvray, près de Tours (37) » on one line */
+  .chapter[data-chapter='hero'] .kicker {
+    gap: 0.5em;
+    font-size: 0.64rem;
+    letter-spacing: 0.04em;
   }
 }
 /* the appointment and the quote are in the bar, on the same screen: the header of a page keeps the
@@ -5292,6 +5351,7 @@ p {
   color: var(--muted);
 }
 .guide__by a {
+  white-space: nowrap;
   color: var(--text);
   text-decoration-color: rgba(var(--accent-rgb), 0.5);
   text-underline-offset: 3px;
@@ -5633,8 +5693,10 @@ html[data-saison] .ambient {
 /* The page one leaves goes out first, the other comes in after it: never two texts one over the other.
    The photo of a card grows until it is the header of its page, and goes back to its card (the places
    are worked out by src/js/passage.js). Nothing but `transform` and `opacity` moves. */
-@view-transition {
-  navigation: auto;
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
 }
 ::view-transition-group(site-header),
 ::view-transition-group(action-bar) {
@@ -5653,9 +5715,6 @@ html[data-saison] .ambient {
 }
 .arrives::view-transition-new(root) {
   animation: pass-in 0.22s 0.1s linear both;
-}
-.arrives::view-transition-old(hero-copy) {
-  animation: pass-out 0.1s linear both;
 }
 .arrives::view-transition-new(hero-copy) {
   animation: pass-in 0.22s 0.16s linear both, pass-rise 0.4s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
@@ -7103,10 +7162,14 @@ button.cal__day.is-on {
   .action-bar .book-bar__help a {
     display: grid;
     place-items: center;
-    width: 48px;
+    width: 50px;
     height: 48px;
-    padding: 0;
-    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    color: var(--gold-300);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .action-bar .book-bar__help a:active {
+    background: rgba(255, 255, 255, 0.09);
   }
   .book-bar .btn {
     min-height: 48px;
@@ -11113,7 +11176,7 @@ html[data-saison='nouvel-an'] .saison-fx {
 html.vue-open {
   overflow: hidden;
 }
-html.vue-open :is(.site-header, .service-hero__media, .service-hero__copy) {
+html.vue-open :is(.site-header, .action-bar, .service-hero__media, .service-hero__copy) {
   view-transition-name: none;
 }
 /* the header photo of a page: what the photo of a card grows into (src/js/passage.js) */
@@ -11307,13 +11370,10 @@ html.vue-open :is(.site-header, .service-hero__media, .service-hero__copy) {
     right: calc(50vw - 37.5vh - 66px);
   }
 }
-::view-transition-group(photo),
 ::view-transition-group(vue) {
   animation-duration: 0.5s;
   animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-::view-transition-old(photo),
-::view-transition-new(photo),
 ::view-transition-old(vue),
 ::view-transition-new(vue) {
   width: 100%;

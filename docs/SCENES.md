@@ -2,24 +2,26 @@
 
 Une **scène** est une partie dessinée d'une page, qui répond au doigt ou à la souris : le capot de l'accueil, les quatre forfaits du detailing, les six teintes… Ce guide dit où changer un texte, un prix, une voiture de la liste, et comment éteindre une scène. Rien n'est à coder. Vous pouvez aussi le demander à Claude en une phrase (« sur la page phares, remplace… ») : il ouvrira les mêmes fichiers.
 
-## Où sont les textes
+## Ce que fait la main
 
-Un fichier par scène, dans `content/scenes/` :
+L'idée tient en une phrase : le visiteur fait les gestes du métier. Rien ne l'oblige à toucher l'écran, tout se fait aussi en faisant défiler la page. Ce qui est fait reste fait.
 
-| Page | Scène | Fichier |
-|---|---|---|
-| Accueil, après le film | le capot noir que le pouce polit | `capot.js` |
-| Accueil | les six prestations, avec leurs prix | `bandes.js` |
-| Accueil | un vrai phare, avant puis après, et trois vraies voitures | `vrais.js` |
-| Accueil, tout en bas | le plafond de l'atelier qui s'éteint, avec le téléphone | `fin.js` |
-| Vitres teintées et simulateur | les six teintes, de jour puis de nuit | `teinte.js` |
-| Simulateur de vitres teintées | la teinte sur la photo du visiteur | `photo.js` |
-| Detailing | les quatre forfaits, quatre reflets | `forfaits.js` |
-| Phares | la vraie paire du Volvo XC90 | `phares.js` |
-| Ciel étoilé | le vrai toit de l'Audi S1 | `ciel.js` |
-| Covering | le film que la main soulève | `film.js` |
+| Page | Scène | Ce que fait la main | Ce qui est vrai, ce qui est dessiné | Fichier |
+|---|---|---|---|---|
+| Accueil, après le film | les six prestations | elle ouvre une prestation, avec son prix | vraies photos de l'atelier | `bandes.js` |
+| Accueil | le capot noir | elle le polit | voiture 3D, « Simulation » | `capot.js` |
+| Accueil | « Celui-ci est vrai. » | le phare s'éclaircit en défilant | deux vraies photos | `vrais.js` |
+| Accueil, tout en bas | la dernière image, avec le téléphone | elle éteint l'atelier | décor dessiné | `fin.js` |
+| Vitres teintées et simulateur | les six teintes | elle choisit, de jour puis de nuit | dessins du simulateur, « Simulation » | `teinte.js` |
+| Simulateur de vitres teintées | la photo du visiteur | elle essaie la teinte sur sa voiture | sa photo, qui reste sur son téléphone | `photo.js` |
+| Detailing | quatre forfaits, quatre reflets | elle passe la lampe | laque dessinée, « Simulation » | `forfaits.js` |
+| Covering | le film | elle le décolle et retrouve la peinture | film dessiné, puis la vraie BMW M2 | `film.js` |
+| Ciel étoilé | le toit de l'Audi S1 | elle allume les étoiles | vraies photos, étoiles à leur place exacte | `ciel.js` |
+| Phares | le Volvo XC90 | elle éclaircit le phare, la route s'allume | deux vraies photos, route dessinée | `phares.js` |
 
-Dans un fichier, chaque phrase est entre apostrophes : `title: 'Quatre forfaits, quatre reflets.'`. On change ce qui est entre les deux apostrophes, rien d'autre. Dans une phrase, l'apostrophe s'écrit `’`. Un mot entre accolades, comme `{prix}`, est remplacé par le vrai prix : on le laisse.
+## Changer un texte
+
+Chaque scène a son fichier, dans `content/scenes/`. Dans un fichier, chaque phrase est entre apostrophes : `title: 'Quatre forfaits, quatre reflets.'`. On change ce qui est entre les deux apostrophes, rien d'autre. Dans une phrase, l'apostrophe s'écrit `’`. Un mot entre accolades, comme `{prix}`, est remplacé par le vrai prix : on le laisse.
 
 ## Changer un prix ou une durée
 
@@ -34,9 +36,11 @@ Un prix changé là change partout d'un coup, y compris dans la réservation. Le
 
 Dans son fichier, `on: true` devient `on: false`. La page garde ses textes et ses prix : la scène disparaît et ce qu'elle remplaçait revient (sur la page detailing, la liste des quatre forfaits). Pour la rallumer, `on: true`.
 
-## Ce que dit chaque image
+## Ce qu'il faut garder
 
-Une image dessinée ou calculée porte le mot « Simulation ». « Vraie photo » n'accompagne que de vraies photos de l'atelier. Si vous changez une image, changez aussi ce mot.
+1. **Une vraie photo n'est jamais retouchée.** Un voile peut passer dessus, puis se lever. Ce qui est dessiné ou calculé porte le mot « Simulation », et « Vraie photo » n'accompagne que de vraies photos de l'atelier. Si vous changez une image, changez aussi ce mot.
+2. **La loi d'abord.** Aucune scène ne montre un film foncé sur une vitre avant ou un pare-brise.
+3. **Tout le texte est dans la page.** Google, les assistants comme ChatGPT et un navigateur sans JavaScript lisent les mêmes mots et les mêmes prix que le visiteur.
 
 ## Votre voiture : plus de 450 modèles avec leur prix
 
@@ -91,6 +95,39 @@ Dans les textes de `content/` où les liens sont permis :
 
 La page des statistiques dit combien de fois chaque scène est touchée, combien de visiteurs indiquent leur voiture (sans dire laquelle) et combien ouvrent une photo en grand. Une scène que personne ne touche peut être éteinte sans regret. Détail : `docs/STATISTIQUES.md`.
 
+## Qui voit quoi
+
+| Cas | Ce qui s'affiche |
+|---|---|
+| Carte graphique présente | la scène, qui suit la main |
+| Sans carte graphique, ou appareil trop lent | l'image fixe de la scène, à moitié faite, avec tous les textes et les prix |
+| « Réduire les animations » ou économiseur de données | l'image fixe ; les scènes que la main conduit restent utilisables, rien ne bouge tout seul |
+| Sans JavaScript | l'image fixe, les textes, les prix et les boutons |
+
+Pour essayer sans carte graphique : `?logiciel` à la fin de l'adresse.
+
+## Refaire une image
+
+| Images | Script | Particularité |
+|---|---|---|
+| `teinte-<forme>-*` | `scripts/teinte-voitures.py` | les dix voitures, à partir de `assets-src/vitres-detoure/` |
+| `teinte-salle-*`, `teinte-rue-*` | `scripts/teinte-salle.py`, `scripts/teinte-rue.py` | les deux décors |
+| `phares-*` | `scripts/phares/` (mode d'emploi dans le dossier) | les deux photos recalées et la route |
+| `ciel-*.json` | `scripts/etoiles.py` | la place de chaque étoile, lue sur la photo |
+| `capot.bin` | `scripts/capot-voiture.mjs` | Audi A5 de Unn Tech, licence CC BY 4.0, à créditer |
+| `ruban.webp` | `scripts/ruban.py` | le ruban doré des prix |
+| `capot-*.webp`, `forfaits-*.webp` | `scripts/scenes-fixes.mjs` | les images fixes ; demande `sharp`, qui n'est pas dans le projet |
+
 ## Après un changement
 
 `npm run build`, puis `npm run check`, puis regarder la page sur un téléphone avant de mettre en ligne.
+
+## Pour le développeur
+
+- `src/templates/scenes/<nom>.js` écrit la scène dans la page ; `src/templates/scenes/index.js` dit où elle va et quelle image part en premier (`firstOfScene`).
+- `src/js/scenes/index.js` charge le module d'une scène quand elle est à deux écrans. `gl.js` : une seule carte graphique partagée par toutes les scènes (WebGL2). `stage.js` : la main et le défilement (`followHand`, `along`). `vernis.js` : la laque. `src/js/perf.js` (`createGovernor`) : allège l'image au-dessus de 24 ms, l'arrête au-dessus de 45 ms.
+- Budget : 1 500 opérations par pixel à 0,6 million de pixels, 90 Ko d'images fixes au plus par téléphone.
+- `src/styles/scenes/` : un fichier par scène, plus `commun.css` (titres, ruban, légendes) et `tete.css` (en-tête court au téléphone, la scène dès le premier écran).
+- La voiture du visiteur est dite une fois (`src/js/voiture.js`, liste dans `content/voitures.js`) : toutes les scènes et tous les prix la reprennent.
+- Chaque page ne porte que les styles qu'elle peut utiliser (`scripts/styles.mjs`). `STYLES=fichier npm run build` garde le fichier commun, utile pour une copie du site ailleurs.
+- `scripts/polices-attente.py` calcule les polices d'attente (`src/styles/polices.css`) : à relancer si une police change.

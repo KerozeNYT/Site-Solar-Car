@@ -91,6 +91,8 @@ export async function renderSite(out, assets) {
     const band = 1600 / ((900 * 0.75) / j.wide.h);
     photoCuts[j.id] = [[held((j.phoneX ?? 0.5) - pw / 2, 1 - pw), held((j.phoneY ?? 0.5) * H - ph / 2, H - ph), pw, 0.625], Array.isArray(j.wide) ? [j.wide[0], j.wide[1] * H, j.wide[2], 16 / 9] : [1 - band, j.wide.y * H, band, 16 / 9]].map((c) => c.map((n) => +n.toFixed(4)));
   }
+  // composed by hand from two photos: its cuts were measured
+  photoCuts['volvo-xc90-phares-avant-apres'] = [[0.0833, 0, 0.8333, 0.625], [-0.4875, 0.2687, 1.45, 1.7778]];
   // BOOKING_API: the statistics go to the local booking server too
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)

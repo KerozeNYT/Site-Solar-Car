@@ -150,7 +150,8 @@
 .auto__form:not([data-state='known']) .auto__forget {
   display: none;
 }
-/* the car under the ceiling of the workshop: its rear windows in gold, its price on the tape */
+/* the car under the ceiling of the workshop: the film on its rear windows, edged in gold (those of the
+   price), and the price on the tape */
 .auto__best {
   display: block;
   width: calc(100% + 2 * var(--bord));
@@ -159,7 +160,7 @@
 }
 .auto__stage {
   --trait: 6;
-  --vitre: #454c58;
+  --vitre: #5d6675;
   display: block;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
@@ -168,7 +169,8 @@
   height: clamp(136px, calc(var(--vue, 100vh) * 0.27), 226px);
 }
 .auto__stage .sil__rear {
-  --vitre: var(--accent);
+  fill: #050608;
+  stroke: var(--accent);
 }
 .auto__ceiling {
   fill: none;

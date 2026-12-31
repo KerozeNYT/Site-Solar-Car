@@ -60,7 +60,7 @@ export const brefs = {
     book: 'vitres',
     quote: 'vitres-teintees',
     what: 'vitres teintées',
-    key: { price: `Dès ${e(from)}`, note: 'les vitres arrière', time: `${hours(R.jobMinutes)} à l’atelier` },
+    key: { price: `Dès ${e(from)}`, zone: 'rear', note: 'les vitres arrière', time: `${hours(R.jobMinutes)} à l’atelier` },
     lead: 'Moins de chaleur, moins d’éblouissement, plus d’intimité : un film nano-céramique découpé et posé sur mesure, vitre par vitre.',
     title: 'Vitres teintées près de Tours, *en bref*',
     answer: `À l’atelier SOLAR CAR 37 de Vouvray, à ${min} minutes de Tours, faire teinter les vitres arrière d’une voiture coûte de ${e(from)} (coupé) à ${e(to)} (utilitaire), film et pose compris. Avec les deux vitres avant, comptez ${e(both)} de plus. La pose prend un créneau de ${hours(R.jobMinutes)} et le film, un nano-céramique, est garanti à vie.`,

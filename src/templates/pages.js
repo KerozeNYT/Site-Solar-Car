@@ -39,6 +39,12 @@ function addressLine(b) {
   return [a.street, [a.postalCode, a.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 }
 
+/** the same, to be read: the postcode never leaves the town at the end of a line */
+function addressShown(b) {
+  const a = b.address || {};
+  return [esc(a.street || ''), [a.postalCode, a.city].filter(Boolean).map(esc).join('&nbsp;')].filter(Boolean).join(', ');
+}
+
 /** +33 6 12 04 57 00 */
 export const intlPhone = (phone) => String(phone).replace(/[^\d]/g, '').replace(/^0/, '+33 ').replace(/^(\+33 )(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1$2 $3 $4 $5 $6');
 
@@ -459,7 +465,7 @@ function header(ctx, current = '', bar = {}) {
     .join('');
   // online booking (content/booking.js): « Prendre RDV » beside « Devis »
   const book = !!ctx.booking?.bookingRules.api;
-  const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${esc(addressLine(b))}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
+  const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${addressShown(b)}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
   return `<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="site-header" data-header>
   <a class="site-header__logo" href="/" aria-label="${esc(b.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(b.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
@@ -479,8 +485,8 @@ function header(ctx, current = '', bar = {}) {
 
 function contactLines(b, { compact = false } = {}) {
   const rows = [];
-  const addr = addressLine(b);
-  if (addr) rows.push(`<li><span class="label">Adresse</span> ${esc(addr)}</li>`);
+  const addr = addressShown(b);
+  if (addr) rows.push(`<li><span class="label">Adresse</span> ${addr}</li>`);
   if (b.phone) rows.push(`<li><span class="label">Téléphone</span> <a href="${telHref(b.phone)}">${esc(b.phone)}</a></li>`);
   if (b.whatsapp) rows.push(`<li><span class="label">WhatsApp</span> <a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank">Écrire sur WhatsApp</a></li>`);
   if (b.email) rows.push(`<li><span class="label">E-mail</span> <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.emailAlt && !compact ? `<br><a href="mailto:${esc(b.emailAlt)}">${esc(b.emailAlt)}</a>` : ''}</li>`);
@@ -632,7 +638,8 @@ function accessPlan(ctx) {
     </div>`;
 }
 
-export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true } = {}) {
+/** `quiet`: on the page of a form, whose own button is the one golden action */
+export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true, quiet = false } = {}) {
   const b = ctx.business;
   const links = placeLinks(b);
   const H = `h${headingLevel}`;
@@ -646,7 +653,7 @@ export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', heading
       ${b.hoursText ? `<p class="visit__hours" data-hours><span class="label">Horaires</span> ${esc(b.hoursText)}</p>` : ''}
       ${near.length ? `<p class="visit__near">À ${fromTours.km} km de Tours, facile d’accès depuis ${esc(near.slice(1).join(', '))}…</p>` : ''}
       <div class="visit__actions">
-        <a class="btn btn--primary" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
+        <a class="btn btn--${quiet ? 'ghost' : 'primary'}" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
         ${b.phone ? `<a class="btn btn--ghost" href="${telHref(b.phone)}">${ICONS.phone} ${esc(b.phone)}</a>` : ''}
       </div>
       <p class="visit__apps">Ouvrir dans <a href="${esc(links.maps)}" rel="noopener" target="_blank">Google Maps</a> · <a href="${esc(links.waze)}" rel="noopener" target="_blank">Waze</a> · <a href="${esc(links.apple)}" rel="noopener" target="_blank">Plans</a></p>
@@ -1157,8 +1164,10 @@ const brefOf = (slug) => brefs[slug] || null;
 
 /** the line under the title: the price first, what it covers, the time, then the Google rating, as
  *  Google gives it at the visit: all of it above the bar of a phone, even a short one */
+// (`zone`: « Dès 210 € », then the price of the visitor's car once it is said, src/js/voiture.js)
+const keyPrice = (price, zone) => `<strong${zone ? ` data-voiture-prix="${zone}"` : ''}>${esc(price)}</strong>`;
 const heroKey = (ctx, B) =>
-  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
+  B ? `<ul class="hero-key"><li class="hero-key__price">${keyPrice(B.key.price, B.key.zone)} <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
 
 /** the bar at the bottom of a phone, for that service */
 const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
@@ -1976,7 +1985,7 @@ export function contactPage(ctx) {
       </div>
     </div>
   </section>
-  ${visitBlock(ctx, { title: 'Venir à l’atelier' })}`;
+  ${visitBlock(ctx, { title: 'Venir à l’atelier', quiet: true })}`;
   return page(ctx, { title: c.seo.title, description: c.seo.description, path: '/contact/', bodyClass: 'page-contact', bar: false, extra: ld(localBusiness(ctx)) }, body);
 }
 
@@ -2362,7 +2371,7 @@ export function guidePage(ctx, x) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/guides/">Guides</a></li><li aria-current="page">${esc(x.title)}</li></ol></nav>
         <p class="kicker"><span>${esc(x.kicker)}</span></p>
         <h1>${txt(x.title).replace(' ce que ', ' ce\u00a0que ')}</h1>
-        ${cle ? `<p class="guide__key"><strong>${esc(cle.key)}</strong> <span>${esc(cle.note)}</span></p>` : ''}
+        ${cle ? `<p class="guide__key">${keyPrice(cle.key, cle.zone)} <span>${esc(cle.note)}</span></p>` : ''}
         ${cle?.go ? `<p class="guide__go"><a class="btn btn--primary" href="${cle.go[1]}">${esc(cle.go[0])}</a></p>` : ''}
       </div>
       <div class="guide__media">${realOr(ctx, cle?.head ? { ...x.photo, ...cle.head } : x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1000px) 46vw, 100vw' })}</div>
@@ -3175,7 +3184,7 @@ export function zonePage(ctx, z) {
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
       <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
-      <ul class="hero-key"><li class="hero-key__price"><strong>Dès ${esc(vars.priceFrom)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
+      <ul class="hero-key"><li class="hero-key__price">${keyPrice(`Dès ${vars.priceFrom}`, 'rear')} <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
       <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}
@@ -3527,7 +3536,7 @@ export function reservationPage(ctx) {
       </aside>
       <div class="action-bar book-bar" data-book-bar>
         <p class="book-bar__sum"><b data-bar-main>Étape 1 sur 4</b><small data-bar-info>Votre prestation</small></p>
-        <p class="book-bar__help" data-bar-help>${b.phone ? `<a href="${telHref(b.phone)}" aria-label="Appeler l’atelier">${ICONS.phone}</a>` : ''}${b.whatsapp ? `<a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${ICONS.whatsapp}</a>` : ''}</p>
+        <p class="book-bar__help" data-bar-help>${b.phone ? `<a href="${telHref(b.phone)}" aria-label="Appeler l’atelier">${LINE.phone}</a>` : ''}${b.whatsapp ? `<a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}</a>` : ''}</p>
         <button class="btn btn--primary" type="button" data-bar-next hidden></button>
       </div>
     </div>
@@ -3997,7 +4006,7 @@ export function premiumPage(ctx) {
         <p class="price-card__price"><span>${esc(offerEuros(premium.price))}</span> par an</p>
         <ul class="price-card__terms"><li>Sans engagement</li><li>Aucun renouvellement automatique</li><li>Carte numérique envoyée aussitôt</li></ul>
         <p class="price-card__note">Avec −${premium.percent} %, la carte est remboursée dès ${premiumPayback()} € de prestations.</p>
-        <a class="btn btn--primary" href="#adhesion">Devenir membre</a>
+        <a class="btn btn--ghost" href="#adhesion">Devenir membre</a>
       </div>
     </div>
   </section>
