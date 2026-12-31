@@ -19,6 +19,8 @@ export const spacing = (html) =>
           .replace(/n° (?=\d)/g, 'n°\u00a0')
           // « l’atelier est / à 15 min », and the names cut in two: « La / Riche », « AMG C / 63 »
           .replace(/ à (?=\d+\u00a0min)/g, ' à\u00a0')
+          // « de 13 h / à 17 h »
+          .replace(/(\d\u00a0h) à[ \u00a0](?=\d+\u00a0h)/g, '$1\u00a0à\u00a0')
           .replace(/(^|[\s(«’])La Riche(?![\wà-ÿ])/g, '$1La\u00a0Riche')
           .replace(/(AMG [A-Z]) (?=\d)/g, '$1\u00a0')
           // « 25 décembre » : the day stays with its month

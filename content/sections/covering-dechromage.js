@@ -168,6 +168,7 @@ export const sections = [
   {
     type: 'prose',
     id: 'covering-depuis-tours',
+    local: true, // read with the address, lower on the page (src/templates/pages.js, visitBlock)
     kicker: 'Venir de Tours',
     title: `Covering près de Tours : *la teinte se choisit à ${tours.minutes} minutes*`,
     text: [

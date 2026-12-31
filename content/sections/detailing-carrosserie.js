@@ -199,6 +199,7 @@ export const sections = [
   {
     type: 'prose',
     id: 'detailing-pres-de-tours',
+    local: true, // read with the address, lower on the page (src/templates/pages.js, visitBlock)
     // since 14 December 2026, the page for Tours: /detailing-tours/ is merged into this page
     kicker: 'Venir de Tours',
     title: 'Detailing près de Tours : *l’atelier à Vouvray*',

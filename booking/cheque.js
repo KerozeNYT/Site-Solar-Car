@@ -65,7 +65,9 @@ export function chequeTimes(by, appt, now, tz = R.timeZone) {
   return { until, alertAt, cancelAt };
 }
 
+/** « 1er février », where Intl writes « 1 février » */
+export const premier = (s) => String(s).replace(/(^|\s)1(?=\s(?:janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc))/, '$11er');
 /** « lundi 4 janvier » */
-export const dayWords = (ms, tz = R.timeZone) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }).format(new Date(ms));
+export const dayWords = (ms, tz = R.timeZone) => premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz }).format(new Date(ms)));
 /** « mardi 5 janvier à 10 h » */
 export const whenWords = (ms, tz = R.timeZone) => `${dayWords(ms, tz)} à ${new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(new Date(ms)).replace(/:00$/, ' h').replace(':', ' h ')}`;

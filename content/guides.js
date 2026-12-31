@@ -121,7 +121,7 @@ const baseGuides = [
     updated: '2026-12-09',
     service: 'feux-arriere-teintes',
     brief: [
-      'Les feux sont homologués : un film change la lumière qu’ils émettent et peut les rendre non conformes sur la voie publique.',
+      'Les feux sont homologués : un film change la lumière qu’ils émettent, et des feux teintés ne sont pas conformes sur la voie publique.',
       'Plus le film est foncé, plus le risque est élevé : feux stop et clignotants doivent rester bien visibles, de jour comme de nuit.',
       'Un feu altéré peut être relevé au contrôle technique ou lors d’un contrôle routier ; en principe, un film de qualité se retire sans abîmer l’optique.',
       `À l’atelier : fumé 50 % ou 80 %, ${P.lightsPair} la paire en covering, pose comprise. Voir les [tarifs des feux teintés](/feux-arriere-teintes/#tarifs).`,
@@ -134,7 +134,7 @@ const baseGuides = [
       {
         h2: 'Des feux homologués, qui doivent rester visibles',
         p: [
-          'Les dispositifs d’éclairage et de signalisation d’un véhicule sont homologués : leur couleur et leur intensité lumineuse sont encadrées. Un film posé sur un feu modifie la lumière qu’il émet et peut le rendre non conforme pour circuler sur la voie publique.',
+          'Les dispositifs d’éclairage et de signalisation d’un véhicule sont homologués : leur couleur et leur intensité lumineuse sont encadrées. Un film posé sur un feu modifie la lumière qu’il émet : le feu n’est plus conforme pour circuler sur la voie publique.',
           'Plus le film est foncé, plus le risque est élevé : un feu stop ou un clignotant doit rester parfaitement perceptible de jour comme de nuit.',
         ],
       },

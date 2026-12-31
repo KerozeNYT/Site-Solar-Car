@@ -92,6 +92,7 @@ export const sections = [
   {
     type: 'prose',
     id: 'feux-teintes-tours',
+    local: true, // read with the address, lower on the page (src/templates/pages.js, visitBlock)
     kicker: 'Vouvray, Tours, Indre-et-Loire',
     title: 'Feux teintés à Vouvray, *pour Tours et l’Indre-et-Loire*',
     text: [

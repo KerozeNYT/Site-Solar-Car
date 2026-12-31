@@ -6,10 +6,14 @@
 //       e-mail rounds them)
 //   public/img/cartes/og-cadeau.jpg, og-premium.jpg
 //       1200 × 630, the share images of /carte-cadeau/ and /premium/
+//   public/img/cartes/og-simulateur.jpg
+//       1200 × 630, the share image of /simulateur-vitres-teintees/: its own scene, by day, with its
+//       title and the six shades
 //   public/img/cartes/premium-icon-512.png, -192.png, -180.png
 //       the icons of « Mon espace Premium » on a phone's home screen (/premium/manifest.webmanifest)
 //
 // Run after a build (it reads dist/): npm run build && node scripts/cartes.mjs && npm run build
+// One picture only: node scripts/cartes.mjs og-simulateur
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -92,9 +96,12 @@ const tmp = path.join(dist, '__cartes');
 fs.mkdirSync(tmp, { recursive: true });
 const server = await serve(dist, PORT);
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const asked = process.argv.slice(2);
+const wanted = (name) => !asked.length || asked.includes(name);
 try {
   const shot = async (name, doc, { width, height, selector, type = 'jpeg', quality = 82 }) => {
+    if (!wanted(name)) return;
     fs.writeFileSync(path.join(tmp, `${name}.html`), doc);
     const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     await p.goto(`http://localhost:${PORT}/__cartes/${name}.html`, { waitUntil: 'networkidle' });
@@ -109,6 +116,26 @@ try {
   await shot('og-cadeau', ogGift, { width: 1200, height: 630 });
   await shot('og-premium', ogPremium, { width: 1200, height: 630 });
   for (const size of [512, 192, 180]) await shot(`premium-icon-${size}`, icon(size), { width: size, height: size, type: 'png' });
+  // the simulator: the scene of its page, without what a picture cannot do (menu, buttons, sentences)
+  if (wanted('og-simulateur') && fs.existsSync(path.join(dist, 'simulateur-vitres-teintees', 'index.html'))) {
+    const p = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+    await p.goto(`http://localhost:${PORT}/simulateur-vitres-teintees/?logiciel&apercu-theme=aucun-look`, { waitUntil: 'load' });
+    await p.addStyleTag({
+      content: `.site-header :is(nav,.site-header__acts,button),.season-bar,.breadcrumb,.teinte__modes,.teinte__verres,.teinte__prix,.teinte__note,.teinte__legende,.teinte__cta,.cookie-bar{display:none!important}
+.site-header{background:none!important}.site-header__logo{transform:scale(1.45);transform-origin:0 0;margin-top:14px}
+.teinte__tete{top:176px!important}.teinte__tete h1{font-size:60px!important;line-height:1!important}.teinte__tete h1 em{margin-top:16px;font-size:42px!important}`,
+    });
+    // (15 %: the shade that a small picture shows best; the front windows stay clear, as the law asks)
+    await p.evaluate(() => {
+      document.querySelector('.teinte input[name="acte"][value="jour"]').click();
+      document.querySelector('.teinte input[name="teinte"][value="15"]').click();
+    });
+    await p.waitForTimeout(3000);
+    const file = path.join(out, 'og-simulateur.jpg');
+    await p.screenshot({ path: file, type: 'jpeg', quality: 84 });
+    await p.close();
+    console.log(path.relative(root, file), `${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
+  }
 } finally {
   await browser.close();
   server.close();

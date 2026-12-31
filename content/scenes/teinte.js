@@ -50,7 +50,7 @@ export default {
       70: 'Aucune gêne visuelle.',
       50: 'Presque aucune différence.',
       35: 'Luminosité proche de l’origine.',
-      25: 'Un peu plus clair qu’en 15 %.',
+      25: 'Vision confortable, un peu plus claire qu’en 15 %.',
       15: 'Plus sombre dès le crépuscule.',
       5: 'On distingue surtout les éclairages.',
     },

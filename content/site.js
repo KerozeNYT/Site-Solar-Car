@@ -328,7 +328,7 @@ export const home = {
     },
     {
       q: 'Les feux arrière teintés sont-ils autorisés ?',
-      a: 'Les feux sont homologués. Un film change la lumière qu’ils émettent : ils peuvent ne plus être conformes sur la route, surtout à l’avant. Avant la pose, nous vous disons ce que dit la loi et quelle teinte choisir.',
+      a: 'Les feux sont homologués. Un film change la lumière qu’ils émettent : des feux teintés ne sont pas conformes sur la voie publique, à l’avant comme à l’arrière. Avant la pose, nous vous disons ce que dit la loi et quelle teinte choisir.',
     },
     {
       q: 'Qu’est-ce qu’une correction de peinture ?',
@@ -462,7 +462,7 @@ export const services = [
       'Pose, finition des bords et contrôle de l’allumage',
     ],
     law: [
-      'Les feux sont des dispositifs homologués : un film modifie la lumière émise et peut les rendre non conformes pour circuler sur la voie publique, surtout à l’avant.',
+      'Les feux sont des dispositifs homologués : un film modifie la lumière émise, et des feux teintés ne sont pas conformes pour circuler sur la voie publique, à l’avant comme à l’arrière.',
       'Un feu filmé peut être relevé au contrôle technique ou lors d’un contrôle routier. Nous vous expliquons ce cadre avant la pose.',
     ],
     faq: [

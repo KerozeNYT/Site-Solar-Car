@@ -23,7 +23,7 @@ export const esc = (s = '') => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&'
 export const euros = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(Math.round(Number(n) * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 export const dayLabel = (date, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('fr-FR', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ');
 export const hour = (t) => String(t || '').replace(/^0/, '').replace(':00', ' h').replace(':', ' h ');
-const longDate = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms));
+const longDate = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)).replace(/\b1 (?=[a-zéû])/, '1er ');
 const todayParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const daysTo = (date) => Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${todayParis()}T12:00:00Z`)) / 86400000);
 

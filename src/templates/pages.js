@@ -646,21 +646,40 @@ function accessPlan(ctx) {
     </div>`;
 }
 
+/** how to come from Tours, for the service of the page (content/sections, `local: true`): it is read with
+ *  the address, in one place, instead of a section of its own a little higher */
+const localOf = (s) => (s.sections || []).find((x) => x.local) || null;
+const withoutLocal = (s) => ({ ...s, sections: (s.sections || []).filter((x) => !x.local) });
+
 /** `quiet`: on the page of a form, whose own button is the one golden action; `front`: the photo of the
- *  building beside the address (with the maps, on a phone only: it takes the place of the second one) */
-export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true, quiet = false, front = true } = {}) {
+ *  building beside the address (with the maps, on a phone only: it takes the place of the second one);
+ *  `local`: how to come (localOf), whose title is then the title of the block */
+export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true, quiet = false, front = true, local = null } = {}) {
   const b = ctx.business;
   const links = placeLinks(b);
   const H = `h${headingLevel}`;
-  const near = (b.nearby || []).slice(0, 6);
+  // the towns around: with `local`, only when its text names none of them
+  const near = (b.nearby || []).slice(1, 6);
+  const nearWords = local
+    ? near.some((n) => local.text.join(' ').includes(n)) ? '' : `Facile d’accès aussi depuis ${near.slice(0, -1).join(', ')} et ${near.at(-1)}.`
+    : `À ${fromTours.km} km de Tours, facile d’accès depuis ${near.join(', ')}…`;
+  const [first, ...rest] = (local?.text || []).map((t) => `<p>${inline(t)}</p>`);
+  const says = local
+    ? `<div class="visit__local reveal-up" id="${esc(local.id)}">
+      <p class="kicker">${esc(local.kicker || '')}</p>
+      <${H} id="${id}-title">${rich(local.title)}</${H}>
+      ${first}${chars(local.text.slice(1)) > FOLD_TEXT ? foldText(rest.join(''), plain(local.title)) : rest.join('')}
+    </div>`
+    : '';
   return `<section class="section visit" id="${id}" aria-labelledby="${id}-title">
-  <div class="container visit__grid">
+  <div class="container visit__grid${local ? ` visit__grid--local${chars(local.text) > 900 ? ' visit__grid--long' : ''}` : ''}">
+    ${says}
     <div class="visit__info reveal-up">
-      <p class="kicker">${esc(b.address?.city || '')} · ${esc(b.department)} (${esc(b.departmentCode)})</p>
-      <${H} id="${id}-title">${esc(title)}</${H}>
+      ${local ? '' : `<p class="kicker">${esc(b.address?.city || '')} · ${esc(b.department)} (${esc(b.departmentCode)})</p>
+      <${H} id="${id}-title">${esc(title)}</${H}>`}
       <address class="visit__address">${esc(b.name)}<br>${esc(b.address?.street || '')}<br>${esc(b.address?.postalCode || '')} ${esc(b.address?.city || '')}</address>
       ${b.hoursText ? `<p class="visit__hours" data-hours><span class="label">Horaires</span> ${esc(b.hoursText)}</p>` : ''}
-      ${near.length ? `<p class="visit__near">À ${fromTours.km} km de Tours, facile d’accès depuis ${esc(near.slice(1).join(', '))}…</p>` : ''}
+      ${near.length && nearWords ? `<p class="visit__near">${esc(nearWords)}</p>` : ''}
       <div class="visit__actions">
         <a class="btn btn--${quiet ? 'ghost' : 'primary'}" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
         ${b.phone ? `<a class="btn btn--ghost" href="${telHref(b.phone)}">${ICONS.phone} ${esc(b.phone)}</a>` : ''}
@@ -1601,7 +1620,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
     ${simFirst ? '' : brefBlock(B, s.intro)}
     ${simFor(ctx, s.slug)}
     ${simFirst ? brefBlock(B, s.intro) : ''}
-    ${chapters ? chapterSections(ctx, s, chapters) : richSections(ctx, s, betweenSections(ctx, B, works))}
+    ${chapters ? chapterSections(ctx, s, chapters) : richSections(ctx, withoutLocal(s), betweenSections(ctx, B, works))}
 
     ${
       B && !chapters
@@ -1629,7 +1648,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   </article>
 
   ${guideFor(ctx, s.slug)}
-  ${visitBlock(ctx, { title: `${s.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
+  ${visitBlock(ctx, { title: `${s.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false, local: chapters ? null : localOf(s) })}
   <section class="section related" aria-labelledby="related-title">
     <div class="container">
       <h2 id="related-title">Nos autres prestations</h2>
@@ -1702,12 +1721,12 @@ export function modelPage(ctx, m) {
       </div>
     </header>
     ${pageToc(B)}
-    ${richSections(ctx, m, betweenSections(ctx, B))}
+    ${richSections(ctx, withoutLocal(m), betweenSections(ctx, B))}
     ${realisationsBlock(ctx, { service: 'vitres-teintees', title: 'Vitres teintées : nos réalisations' })}
     ${reviewsBand(ctx)}
     ${faqBlock(m.faq)}
   </article>
-  ${visitBlock(ctx, { title: `Vitres teintées ${m.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
+  ${visitBlock(ctx, { title: `Vitres teintées ${m.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false, local: localOf(m) })}
   ${servicesList(ctx, `/${m.slug}/`)}
   ${extrasBlock(ctx, { gift: `Un proche roule en ${esc(m.name)} ?` })}
   ${ctaBand(ctx)}`;
@@ -1843,7 +1862,7 @@ function coveringServicePage(ctx, s) {
         : `<section class="section section--tight" aria-labelledby="works-cov"><div class="container container--narrow"><h2 id="works-cov">${esc(CP.works.title)}</h2><p>${esc(CP.works.empty)}</p>${insta ? `<p><a class="btn btn--ghost" href="${esc(insta)}" rel="noopener" target="_blank">Voir l’atelier sur Instagram</a></p>` : ''}</div></section>`
     }
     ${reviewsBand(ctx)}
-    ${richSections(ctx, s, betweenSections(ctx, B))}
+    ${richSections(ctx, withoutLocal(s), betweenSections(ctx, B))}
 
     <section class="section section--paper" aria-labelledby="steps-${s.slug}">
       <div class="container container--narrow">
@@ -1854,7 +1873,7 @@ function coveringServicePage(ctx, s) {
     ${faqBlock(s.faq)}
   </article>
 
-  ${visitBlock(ctx, { title: `${s.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
+  ${visitBlock(ctx, { title: `${s.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false, local: localOf(s) })}
   <section class="section related" aria-labelledby="related-title">
     <div class="container">
       <h2 id="related-title">Nos autres prestations</h2>
@@ -2683,12 +2702,12 @@ export function landingPage(ctx, l) {
     </header>
     ${pageToc(B)}
     ${brefBlock(B, l.lead)}
-    ${richSections(ctx, { ...l, slug: s.slug }, betweenSections(ctx, B))}
+    ${richSections(ctx, { ...withoutLocal(l), slug: s.slug }, betweenSections(ctx, B))}
     ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations`, first: l.jobFirst })}
     ${reviewsBlock(ctx)}
     ${faqBlock(l.faq, `${label} : vos questions`)}
   </article>
-  ${visitBlock(ctx, { title: `${l.name} à ${b.address?.city || b.department}, à quelques minutes de Tours`, id: 'atelier', map: false })}
+  ${visitBlock(ctx, { title: `${l.name} à ${b.address?.city || b.department}, à quelques minutes de Tours`, id: 'atelier', map: false, local: localOf(l) })}
   ${servicesList(ctx, `/${l.slug}/`)}
   ${extrasBlock(ctx, { gift: 'Un passionné d’automobile à Tours ?' })}
   ${ctaBand(ctx)}`;

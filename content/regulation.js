@@ -101,4 +101,4 @@ export function roadStatus(zone, filmVlt, { typical = false } = {}) {
 export const glazingReminder = `Depuis le ${glazing.since} (${glazing.decree}), le pare-brise et les vitres latérales avant doivent laisser passer au moins ${glazing.frontMin} % de la lumière, mesurés sur la vitre et son film ensemble. En dessous : ${glazingPenalty}. Seules dérogations : ${glazing.exemptions}. L’accord du client ne remplace pas cette règle.`;
 
 export const lightsRule =
-  'Les feux sont des dispositifs homologués : leur couleur et leur intensité sont encadrées. Un film modifie la lumière émise : un feu teinté n’est pas conforme pour circuler sur la voie publique, surtout à l’avant.';
+  'Les feux sont des dispositifs homologués : leur couleur et leur intensité sont encadrées. Un film modifie la lumière émise : un feu teinté n’est pas conforme pour circuler sur la voie publique, à l’avant comme à l’arrière.';

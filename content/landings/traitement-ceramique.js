@@ -194,6 +194,7 @@ export const landing = {
     {
       type: 'prose',
       id: 'ceramique-depuis-tours',
+      local: true, // read with the address, lower on the page (src/templates/pages.js, visitBlock)
       kicker: 'Venir de Tours',
       title: 'Un atelier à Vouvray, *à 13 km de Tours*',
       text: [

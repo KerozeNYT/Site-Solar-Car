@@ -4371,7 +4371,7 @@ ${field('company', 'Société (client professionnel)', v.company, 'placeholder="
   const requests = c.requests.length ? `<ul class="list">${c.requests.map((r) => `<li><a href="/atelier/devis/${r.id}"><b>n°${r.id} · ${esc(dateOf(r.at))}</b> · ${esc(r.services || 'devis')}${r.vehicle ? ` · ${esc(r.vehicle)}` : ''}${r.message ? `<br><span class="dim">${esc(snippet(r.message, 160))}</span>` : ''}</a>${statusTag(r.status || 'nouveau')}</li>`).join('')}</ul>` : '<p class="empty">Aucune demande de devis.</p>';
   // the certificates of fitting: those of its appointments, those made without one (10 December 2026)
   const cars = String(c.vehicles || '').split(' · ').map((t) => t.trim()).filter(Boolean);
-  const certTags = (x) => [x.cert ? `<span class="tag tag--ok">vitres · ${esc(certState(jsonOf(x.cert, null)))}</span>` : '', x.cert_feux ? '<span class="tag tag--gold">feux teintés</span>' : '', x.cert_phares ? `<span class="tag tag--ok">phares · garantie ${HEADLIGHT_YEARS} ans</span>` : ''].filter(Boolean).join(' ');
+  const certTags = (x) => [x.cert ? `<span class="tag tag--${certState(jsonOf(x.cert, null)) === 'conforme' ? 'ok' : 'warn'}">vitres · ${esc(certState(jsonOf(x.cert, null)))}</span>` : '', x.cert_feux ? '<span class="tag tag--gold">feux teintés</span>' : '', x.cert_phares ? `<span class="tag tag--ok">phares · garantie ${HEADLIGHT_YEARS} ans</span>` : ''].filter(Boolean).join(' ');
   const certList = [
     ...c.papers.map((p) => {
       const done = jsonOf(p.cert, null) || jsonOf(p.cert_feux, null) || jsonOf(p.cert_phares, null);
@@ -5412,7 +5412,10 @@ const ymd = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 /** a certificate in « Papiers et photos »: to fill, else its state, « Modifier », « Aperçu et envoi » */
 const certRow = (href, doc, title, c, sub) => `<div class="docs"><div><b>${esc(title)}</b><small>${c ? `pose du ${esc(dayLabel(poseDay(c), { day: 'numeric', month: 'short', year: 'numeric' }))} · ${esc(sub)}` : esc(sub)}</small></div><div class="btns"><a class="btn ${c ? 'ghost ' : ''}small" href="${href}/${doc}">${c ? 'Modifier' : 'Faire le certificat'}</a>${c ? `<a class="btn small" href="${href}/${doc}/apercu">${ico('eye')} Aperçu et envoi</a>` : ''}</div></div>`;
 /** the two certificates of a fitting made without an appointment, on their own page */
-const certState = (c) => (c ? (conformity(c).ok ? 'conforme' : 'non conforme, décharge') : '');
+const certState = (c) => {
+  const conf = c && conformity(c);
+  return !conf ? '' : conf.open ? 'avant non mesuré' : conf.ok ? 'conforme' : 'non conforme, décharge';
+};
 function paperPage(url, b, now) {
   const href = bookingHref(b.session);
   const cert = jsonOf(b.cert, null);
@@ -5472,7 +5475,7 @@ async function rdvTools(env, b, now) {
   }${pays.length ? `<p class="dim" style="margin:12px 0 4px">Encaissé :</p><ul class="paylist">${pays.map((p) => `<li><span>${eur(p.amount)} ${esc((HOW[p.how] || (String(p.ref).startsWith('cs_') ? HOW.stripe : '')).toLowerCase())} le ${esc(dateOf(p.at))}</span>${['tpe', 'especes', 'virement', 'cheque'].includes(p.how) ? `<form method="post" action="${href}/encaissement-retirer" class="inline"><input type="hidden" name="ref" value="${esc(p.ref)}"><button class="ghost small paylist__x" data-confirm="Retirer cet encaissement de ${esc(eur(p.amount))} (${esc(HOW[p.how].toLowerCase())}) ? Seulement s’il a été noté par erreur ou compté deux fois." aria-label="Retirer cet encaissement">${ico('trash')}</button></form>` : ''}</li>`).join('')}</ul>` : ''}</section>
 <section class="card" id="photos"><h2>${ico('camera')} Papiers et photos</h2>
 <div class="docs"><div><b>État des lieux</b><small>${ci ? `fait le ${esc(dateOf(ci.at))}${ci.checks?.length ? ` · ${ci.checks.length} point${ci.checks.length > 1 ? 's' : ''} noté${ci.checks.length > 1 ? 's' : ''}` : ' · rien à signaler'}` : 'à faire à l’arrivée du véhicule'}</small></div><div class="btns"><a class="btn ${ci ? 'ghost ' : ''}small" href="${href}/etat">${ci ? 'Refaire' : 'Faire l’état des lieux'}</a>${ci ? `<a class="btn ghost small" href="${href}/etat.pdf" target="_blank">PDF</a>${b.email ? `<form method="post" action="${href}/envoyer" class="inline"><input type="hidden" name="doc" value="etat"><button class="ghost small">${ico('send')} Au client</button></form>` : ''}` : ''}</div></div>
-${tinted(b) || cert ? certRow(href, 'certificat', 'Certificat de pose — vitres teintées', cert, cert ? (conformity(cert).ok ? 'conforme' : 'non conforme, décharge') : 'à remplir en fin de prestation : teinte de chaque vitre, conformité') : ''}
+${tinted(b) || cert ? certRow(href, 'certificat', 'Certificat de pose — vitres teintées', cert, cert ? certState(cert) : 'à remplir en fin de prestation : teinte de chaque vitre, conformité') : ''}
 ${lit(b) || certF ? certRow(href, 'feux', 'Certificat de pose — feux teintés', certF, certF ? `non conforme, décharge${certF.ackAt ? ' acceptée' : ' à faire accepter'}` : 'à remplir : feux teintés, décharge signée par le client') : ''}
 ${renovated(b) || certP ? certRow(href, 'phares', 'Certificat de garantie — phares + PPF', certP, certP ? pharesState(certP) : `à remplir : film PPF garanti ${HEADLIGHT_YEARS} ans, rénovation, entretien`) : ''}
 ${others.length ? `<p class="dim" style="margin:6px 0 10px">Autre certificat : ${others.map(([d, l]) => `<a href="${href}/${d}">${esc(l)}</a>`).join(' · ')}</p>` : ''}
@@ -6074,7 +6077,7 @@ async function docPreview(env, url, b, doc, now) {
 <h1>Aperçu du <em>certificat</em></h1><p class="lead">${
     doc === 'phares'
       ? `Phares + film PPF · posé le ${esc(long(poseDay(cert)))} · <b class="okc">film garanti ${HEADLIGHT_YEARS} ans</b>, jusqu’au ${esc(long(warrantyEnd(cert)))}`
-      : `${doc === 'feux' ? 'Feux teintés · posés' : 'Vitres teintées · posées'} le ${esc(long(poseDay(cert)))} · ${conf.ok ? '<b class="okc">conforme</b>' : '<b class="badc">non conforme</b>, décharge incluse'}${cert.ackAt ? ' (acceptée par le client)' : ''}`
+      : `${doc === 'feux' ? 'Feux teintés · posés' : 'Vitres teintées · posées'} le ${esc(long(poseDay(cert)))} · ${conf.open ? '<b>avant non mesuré</b>' : conf.ok ? '<b class="okc">conforme</b>' : '<b class="badc">non conforme</b>, décharge incluse'}${cert.ackAt ? ' (acceptée par le client)' : ''}`
   }. Vérifiez le PDF : c’est exactement ce que recevra le client. Il le retrouve aussi dans l’onglet Documents de son appli SOLAR CAR, s’il l’a installée.</p>
 <a class="btn pdfopen" href="${pdf}" target="_blank" rel="noopener">${ico('doc')} Voir le certificat (PDF)</a><p class="hint pdfopen__h">Il s’ouvre dans un nouvel onglet : revenez ici pour l’envoyer.</p>
 <div class="pdfview"><iframe src="${pdf}#view=FitH" title="Certificat de pose (PDF)" loading="lazy"></iframe></div>
@@ -6172,7 +6175,7 @@ async function certPage(env, url, b, now) {
   const conf = conformity({ shades, measure: cert.measure });
   const sel = (grp, keys, front) => {
     const cur = shades[keys[0]] || '';
-    const mark = (v) => (!front ? '' : vltOf(grp === 'pare_brise' ? 'pare_brise' : 'avant_g', v) >= R_FRONT ? ' · conforme' : ' · non conforme');
+    const mark = (v) => (!front ? '' : vltOf(grp === 'pare_brise' ? 'pare_brise' : 'avant_g', v) >= R_FRONT ? ' · à mesurer' : ' · non conforme');
     const list =
       grp === 'pare_brise'
         ? [['', 'Non teinté'], ...WINDSHIELD_ORDER.map((v) => [v, `${WINDSHIELD[v].replace(/^Film (\S)/, (m, c) => c.toUpperCase())}${mark(v)}`])]
@@ -6189,7 +6192,8 @@ async function certPage(env, url, b, now) {
         : ''
     }</div>`;
   }).join('');
-  const confBox = `<div class="confbox ${conf.ok ? 'is-ok' : 'is-bad'}" data-conf aria-live="polite"><b data-conf-t>${conf.none ? 'Avant non teinté : conforme' : conf.ok ? 'Conforme à l’avant' : 'Non conforme à l’avant'}</b><span data-conf-s>${conf.ok ? `Pare-brise et vitres avant : ${R_FRONT} % de lumière au minimum, vitre et film ensemble (R316-3). À l’arrière, la teinte est libre.` : `Sous le seuil légal de ${R_FRONT} % : la décharge ci-dessous est à lire et à faire accepter au client avant la pose.`}</span></div>`;
+  const openText = `Sans mesure, le certificat dit « conformité non mesurée » : le verre d’origine retient déjà une part de la lumière, et un film à ${R_FRONT} % peut descendre l’ensemble sous ${R_FRONT} %.`;
+  const confBox = `<div class="confbox ${conf.open ? 'is-open' : conf.ok ? 'is-ok' : 'is-bad'}" data-conf data-open-s="${esc(openText)}" aria-live="polite"><b data-conf-t>${conf.none ? 'Avant non teinté : conforme' : conf.open ? 'Avant à mesurer' : conf.ok ? 'Mesuré, conforme à l’avant' : 'Non conforme à l’avant'}</b><span data-conf-s>${conf.open ? esc(openText) : conf.ok ? `Pare-brise et vitres avant : ${R_FRONT} % de lumière au minimum, vitre et film ensemble (R316-3). À l’arrière, la teinte est libre.` : `Sous le seuil légal de ${R_FRONT} % : la décharge ci-dessous est à lire et à faire accepter au client avant la pose.`}</span></div>`;
   const body = `<a class="crumb" href="${href}">${ico('back')} ${esc(name(b))}</a>
 <h1>Certificat de <em>pose</em></h1><p class="lead">Vitres teintées · ${esc(tintFilm.brand)} ${esc(tintFilm.product)} (${esc(tintFilm.family)}) : la teinte de chaque vitre, la fiche technique du film, la conformité, les garanties à vie. Tout est rempli d’après le rendez-vous : vérifiez, puis voyez le certificat avant de l’envoyer.</p>
 <form method="post" action="${href}/certificat" class="cert" data-cert data-min="${R_FRONT}">
@@ -6198,7 +6202,7 @@ ${whoCard(b, cert, now)}
 <label for="t-rear">3/4 arrière d’un coup (vitres arrière, custodes, lunette)</label><select id="t-rear" data-rear><option value="">— choisir —</option>${SHADES.map((n) => `<option value="${n}">${n} %</option>`).join('')}</select>
 <div class="certgrid">${groups}</div>
 ${confBox}
-<label for="t-mesure">Mesure à l’avant, vitre et film ensemble (facultatif, en %)</label><input id="t-mesure" name="mesure" inputmode="decimal" value="${esc(cert.measure ?? '')}" placeholder="ex. 71" data-measure style="max-width:160px">
+<label for="t-mesure">Mesure à l’avant, vitre et film ensemble, en % (sans elle, le certificat ne dit pas « conforme »)</label><input id="t-mesure" name="mesure" inputmode="decimal" value="${esc(cert.measure ?? '')}" placeholder="ex. 71" data-measure style="max-width:160px">
 <p class="hint">Au transmissiomètre, film posé : la mesure figure sur le certificat et fait foi (un film à 70 % sur un verre d’origine déjà teinté peut descendre sous 70 %).</p>
 <label for="t-notes">Remarques (facultatif)</label><textarea id="t-notes" name="notes" data-noemoji style="min-height:60px">${esc(cert.notes || '')}</textarea></section>
 ${waiverCard(GLAZING_WAIVER, cert, conf.ok, 'À lire avec le client avant la pose. Elle figure sur le certificat (page 2), avec sa signature.')}

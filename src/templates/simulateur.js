@@ -105,6 +105,7 @@ export function simulateurPage(ctx) {
       title: seo.title,
       description: seo.description,
       path: S.path,
+      image: '/img/cartes/og-simulateur.jpg', // drawn by scripts/cartes.mjs
       bodyClass: 'page-simulateur',
       bar: { book: 'vitres', quote: 'vitres-teintees', what: 'vitres teintées' },
       preload: tintPreload(),

@@ -285,6 +285,7 @@ export const sections = [
   {
     type: 'prose',
     id: 'atelier-touraine',
+    local: true, // read with the address, lower on the page (src/templates/pages.js, visitBlock)
     // since 14 December 2026, the page for Tours: /vitres-teintees-tours/ is merged into this page
     kicker: 'Venir de Tours',
     title: `Vitres teintées près de Tours : *${tours.minutes} minutes de route*`,

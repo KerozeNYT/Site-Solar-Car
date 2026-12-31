@@ -54,7 +54,7 @@
 import { business as B } from '../content/site.js';
 import { referralCode, bookingRules as R, quote, amountDue, depositName, formatDuration, howHeardText, howHeardParse, withDiscount, discountFor, withExtra, manualDiscount, discountLines, CANALS, takenText, tpeAmount } from '../content/booking.js';
 import { freeStarts, jobSpan, zonedToUtc, utcToZoned, addDays } from './schedule.js';
-import { CHEQUE, chequeDeadline, chequeTimes, chequeLater, dayWords, whenWords } from './cheque.js';
+import { CHEQUE, chequeDeadline, chequeTimes, chequeLater, dayWords, whenWords, premier } from './cheque.js';
 import { busyIntervals, insertEvent, patchEvent, deleteEvent, getEvent, heldEvents, bookedEvents, listEvents, blocksOf, addSuites, dropSuites, patchSuites, suitesOf } from './google.js';
 import { createSession, getSession, expireSession, verifyWebhook, refund } from './stripe.js';
 import { send, sendTransferAsk, sendChequeAsk, sendDepositLater, sendBookingMoved, sendBookingCancelled, sendVehicleReady, sendReviewRequest, sendBookingMails, sendReminderMail, sendPaymentLink, sendBookingUpdate, sendDepositRequest, sendGiftBuyer, sendGiftRecipient, sendGiftDelivered, sendPremiumWelcome, sendPremiumLink, sendLevelUp, sendPremiumReminder, campaignMail, sendCampaignBatch, sendLettreConfirm } from './mail.js';
@@ -91,7 +91,7 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const hexId = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const longDate = (date, time) =>
-  new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)) + ` à ${time.replace(/^0/, '').replace(':', ' h ')}`;
+  premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))) + ` à ${time.replace(/^0/, '').replace(':', ' h ')}`;
 
 function cors(req, env) {
   const origin = req.headers.get('origin') || '';

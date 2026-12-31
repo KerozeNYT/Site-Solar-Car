@@ -122,6 +122,7 @@ export const models = [
       {
         type: 'prose',
         id: 'tesla-tours',
+        local: true, // read with the address, lower on the page (src/templates/pages.js, visitBlock)
         kicker: 'Vouvray, Tours, Indre-et-Loire',
         title: 'Votre Model 3 teintée à Vouvray, *près de Tours*',
         text: [

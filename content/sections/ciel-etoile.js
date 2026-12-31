@@ -216,6 +216,7 @@ export const sections = [
   {
     type: 'prose',
     id: 'atelier-pres-de-tours',
+    local: true, // read with the address, lower on the page (src/templates/pages.js, visitBlock)
     kicker: 'Près de Tours',
     title: 'Votre ciel étoilé posé *à Vouvray*',
     text: [

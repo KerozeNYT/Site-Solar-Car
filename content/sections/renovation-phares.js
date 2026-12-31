@@ -64,6 +64,7 @@ export const sections = [
   {
     type: 'prose',
     id: 'phares-tours',
+    local: true, // read with the address, lower on the page (src/templates/pages.js, visitBlock)
     kicker: 'Vouvray, Tours, Indre-et-Loire',
     title: 'Rénovation de phares à Vouvray, *pour Tours et l’Indre-et-Loire*',
     text: [

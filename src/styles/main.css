@@ -3862,7 +3862,7 @@ p {
   gap: clamp(20px, 4vw, 56px);
 }
 /* wide screens: the two columns of towns get the room their names need, on one line each */
-@media (min-width: 1100px) {
+@media (min-width: 1200px) {
   .site-footer__grid {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 0.8fr);
   }
@@ -3914,6 +3914,53 @@ p {
 }
 .site-footer__cookies:hover {
   text-decoration: underline;
+}
+
+/* under a finger, the small links have a zone larger than their letters. (The padding of a link inside a
+   line does not move the lines around it.) */
+@media (pointer: coarse) {
+  .site-footer nav li {
+    padding: 0;
+  }
+  .site-footer nav a,
+  .site-footer .site-footer__cookies {
+    display: block;
+    width: 100%;
+    padding-block: 7px;
+    text-align: left;
+  }
+  .site-footer .contact-lines li {
+    padding-block: 4px;
+  }
+  .contact-lines a {
+    padding-block: 9px;
+  }
+  .breadcrumb a,
+  .bref__facts dd > a,
+  .savoir__dit a,
+  .tsim__nuit a,
+  .job__facts dd > a,
+  [data-stats-optout] a,
+  .news-item__more {
+    padding-block: 11px;
+  }
+  .guide__toc a,
+  .work__body h3 a,
+  .price-table th a,
+  .zone-more__item h3 a {
+    padding-block: 8px;
+  }
+  .rating-line a,
+  .hero-prices a,
+  .vraie__go a:not(.btn),
+  .zone-trip-card__route a {
+    position: relative;
+  }
+  :is(.rating-line, .hero-prices, .vraie__go, .zone-trip-card__route) a:not(.btn)::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
 }
 
 /* cookie banner (src/js/ads.js), only when the advertising tags are configured */
@@ -4461,8 +4508,10 @@ body .cookie-bar .btn:hover {
   display: block;
   width: 100%;
   height: 100%;
-  aspect-ratio: 5 / 4;
+  /* (the sign with its arrow and the whole car) */
+  aspect-ratio: 1;
   object-fit: cover;
+  object-position: 50% 60% !important;
 }
 .visit__photo figcaption,
 .guide__note {
@@ -4493,6 +4542,35 @@ body .cookie-bar .btn:hover {
 @media (max-width: 900px) {
   .visit__grid {
     grid-template-columns: 1fr;
+  }
+}
+/* a service page: how to come (src/templates/pages.js, localOf), the front of the building, the address */
+.visit__local > p,
+.visit__local .fold__in > p {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+@media (min-width: 901px) {
+  .visit__grid--local {
+    grid-template: 'dit photo' auto 'lieu photo' 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 8px;
+    align-items: start;
+  }
+  .visit__grid--long {
+    grid-template: 'dit photo' auto 'dit lieu' 1fr / minmax(0, 1.15fr) minmax(0, 1fr);
+    row-gap: 22px;
+  }
+  .visit__local {
+    grid-area: dit;
+  }
+  .visit__grid--local > .visit__info {
+    grid-area: lieu;
+  }
+  .visit__grid--local > .visit__photo {
+    grid-area: photo;
+  }
+  .visit__grid--local:not(.visit__grid--long) > .visit__photo {
+    align-self: stretch;
   }
 }
 .visit h2 {
