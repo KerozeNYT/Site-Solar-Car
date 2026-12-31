@@ -10059,6 +10059,7 @@ html[data-saison='nouvel-an'] .saison-fx {
 }
 .hero-key strong {
   font-family: var(--font-serif);
+  font-style: italic; /* its only face: Safari does not take it for upright letters */
   font-weight: 400;
   font-size: clamp(2rem, 1.6rem + 1.5vw, 2.9rem);
   line-height: 1.05;
