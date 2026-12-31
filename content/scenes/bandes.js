@@ -17,9 +17,9 @@ export default {
     { slug: 'detailing-carrosserie', photo: 'porsche-911-detailing' },
     // (black lights on a white car: seen at once; on the black Cayenne of that page, they are not)
     { slug: 'feux-arriere-teintes', photo: 'peugeot-206-feux-arriere-fonces' },
-    // (standing, it leaves the names of the two blades before it in view: `part`, its width on the
-    // screen; `sol`, the height of its foot)
-    { slug: 'renovation-phares', part: 0.495, sol: 0.65 },
+    // (standing, it leaves the names of the two blades before it in view: `part`, its width, in widths
+    // of the open blade; `sol`, the height of its foot)
+    { slug: 'renovation-phares', part: 1.03, sol: 0.65 },
   ],
   // beside the title, then under the deck
   where: 'Atelier à Vouvray, près de Tours. Devis gratuit.',
