@@ -1,1 +1,234 @@
-/* Home page: three real cars, one per screen */
+/* Home page: a real headlight, milky then clear while the page scrolls (src/js/scenes/vrais.js), then
+   three real jobs. Nothing is drawn on a photo, nothing darkens it: two real photos of the same frame,
+   and a soft slanted edge that goes from one to the other. */
+.vrais {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  background: var(--bg);
+}
+.vrais__photo {
+  /* where the edge is, in widths of the photo: half done, without JavaScript or without movement */
+  --e: 52%;
+  position: relative;
+  overflow: hidden;
+  height: min(129vw, 64vh);
+  background: #14151a;
+}
+@supports (height: 1svh) {
+  .vrais__photo {
+    height: min(129vw, 64svh);
+  }
+}
+.vrais__photo :is(picture, img) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vrais__photo img {
+  object-fit: cover;
+  object-position: 50% 32%;
+}
+.vrais__avant {
+  --voile: linear-gradient(98deg, #000 calc(var(--e) - 15%), rgba(0, 0, 0, 0.72) calc(var(--e) - 5%), rgba(0, 0, 0, 0.2) calc(var(--e) + 7%), transparent calc(var(--e) + 15%));
+  -webkit-mask-image: var(--voile);
+  mask-image: var(--voile);
+}
+.tour-live .vrais:not(.is-still, .is-done) .vrais__photo {
+  --e: 82%;
+}
+.vrais.is-done .vrais__avant {
+  visibility: hidden;
+}
+.vrais__texte {
+  padding: 26px var(--gutter) 0;
+}
+.vrais__quoi {
+  margin: 18px 0 0;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+  letter-spacing: -0.012em;
+  color: var(--text);
+}
+.vrais__quoi b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.vrais__dit {
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  color: var(--text-3);
+}
+.vrais__lien,
+.vrais__meme {
+  display: inline-block;
+  padding: 11px 0;
+  color: var(--accent-strong);
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.vrais__lien {
+  margin-top: 6px;
+}
+/* (still text, not a box of its own: the arrow never goes to the next line without the last word) */
+.vrais__lien span,
+.vrais__meme span {
+  position: relative;
+  left: 0;
+  transition: left 0.25s var(--ease);
+}
+.vrais__lien:hover span,
+.vrais__meme:hover span {
+  left: 4px;
+}
+/* three jobs, whole, with what was around them */
+.vrais__autres {
+  --cote: max(var(--gutter), calc((100vw - var(--wide)) / 2));
+  padding-top: 56px;
+}
+.vrais__tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 0 var(--cote);
+}
+.vrais__tete h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.vrais__tete .simu {
+  margin: 0;
+}
+.vrais__jobs {
+  display: flex;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0 var(--cote);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--gutter);
+  list-style: none;
+  scrollbar-width: none;
+}
+.vrais__jobs::-webkit-scrollbar {
+  display: none;
+}
+.vrais__jobs > li {
+  flex: 0 0 min(80%, 340px);
+  scroll-snap-align: start;
+}
+.vrais__job {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+}
+.vrais__cadre {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  border-radius: 4px;
+  background: #14151a;
+}
+.vrais__cadre picture {
+  display: contents;
+}
+.vrais__cadre img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vrais__nom {
+  margin: 14px 0 0;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.vrais__fait {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-2);
+}
+.vrais__meme {
+  font-size: 0.9375rem;
+}
+.vrais__tout {
+  margin: 22px 0 0;
+  padding: 0 var(--cote);
+}
+.vrais a:focus-visible {
+  outline: 2px solid var(--gold-300);
+  outline-offset: 4px;
+}
+@media (min-width: 761px) {
+  /* the words where those of the hood just before were, the real headlight where the drawn car was */
+  .vrais__phare {
+    --left: max(var(--gutter), calc((100vw - var(--wide)) / 2));
+    display: grid;
+    grid-template-columns: calc(var(--left) + clamp(250px, 26vw, 400px)) minmax(0, 1fr);
+    align-items: center;
+  }
+  .vrais__photo {
+    order: 2;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1280 / 745;
+    max-height: calc(100vh - var(--header-h));
+  }
+  .vrais__photo img {
+    object-position: 50% 0;
+  }
+  .vrais__texte {
+    padding: 0 clamp(20px, 2.6vw, 48px) 0 var(--left);
+  }
+  .vrais__texte .giant {
+    font-size: clamp(2.5rem, 4.9vw, 5.4rem);
+  }
+  .vrais__quoi {
+    margin-top: clamp(18px, 2.2vw, 34px);
+    font-size: clamp(1.125rem, 1.45vw, 1.5rem);
+  }
+  .vrais__dit {
+    font-size: 1rem;
+  }
+  .vrais__autres {
+    padding-top: clamp(56px, 8vw, 120px);
+  }
+  .vrais__tete h2 {
+    font-size: clamp(1.75rem, 2.6vw, 2.75rem);
+  }
+  .vrais__jobs {
+    gap: clamp(14px, 1.5vw, 28px);
+    margin-top: clamp(22px, 2.4vw, 36px);
+    overflow: visible;
+  }
+  .vrais__jobs > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .vrais__nom {
+    font-size: 1.375rem;
+  }
+  .vrais__tout {
+    margin-top: 30px;
+  }
+}
+/* a tablet held upright: the photo as wide as the screen, the words under it */
+@media (min-width: 761px) and (max-aspect-ratio: 1/1) {
+  .vrais__phare {
+    display: block;
+  }
+  .vrais__texte {
+    padding: 34px var(--gutter) 0;
+  }
+}

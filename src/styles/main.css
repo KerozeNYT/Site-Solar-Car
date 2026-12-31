@@ -5746,8 +5746,9 @@ html[data-saison] .ambient {
 .arrives::view-transition-new(hero-copy) {
   animation: pass-in 0.22s 0.16s linear both, pass-rise 0.4s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+/* a page that does not show its photo on this screen: one enters the photo, the page is behind */
 .arrives::view-transition-old(photo) {
-  animation: pass-out 0.2s linear both;
+  animation: photo-enters 0.34s cubic-bezier(0.4, 0, 0.6, 1) both, photo-opens 0.22s ease-out;
 }
 .arrives::view-transition-new(photo) {
   animation: pass-in 0.24s linear both;
@@ -5760,7 +5761,7 @@ html[data-saison] .ambient {
   height: var(--photo-h);
   object-fit: fill;
   transform-origin: 0 0;
-  animation: photo-from 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-out 0.12s 0.24s linear forwards;
+  animation: photo-from 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-out 0.12s 0.24s linear forwards, photo-opens 0.2s ease-out;
 }
 .photo-moves::view-transition-new(photo) {
   width: 100%;
@@ -5771,12 +5772,33 @@ html[data-saison] .ambient {
 }
 /* on the way back, the header is larger than the card it returns to: what sticks out goes first */
 .photo-returns::view-transition-old(photo) {
+  animation-name: photo-from, pass-out;
   animation-duration: 0.44s, 0.15s;
   animation-delay: 0s, 0.09s;
 }
 .photo-returns::view-transition-new(photo) {
-  animation-duration: 0.44s, 0.13s;
-  animation-delay: 0s, 0.02s;
+  animation: photo-enters 0.34s cubic-bezier(0.4, 0, 0.6, 1) reverse both, photo-opens 0.22s 0.12s ease-in reverse both;
+}
+.photo-moves.photo-returns::view-transition-new(photo) {
+  animation: photo-to 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.13s 0.02s linear both, photo-opens 0.26s 0.18s ease-in reverse both;
+}
+@keyframes photo-enters {
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+/* a card that showed only a part of its photo (the bands of the home page): this window opens */
+@keyframes photo-opens {
+  from {
+    clip-path: var(--photo-o, inset(0));
+  }
+  to {
+    clip-path: inset(0);
+  }
 }
 @keyframes pass-out {
   to {

@@ -13,8 +13,8 @@
  */
 (() => {
   const KEY = 'sc37-photo';
-  const CARDS = '.work, .service-card, .vue, .lame';
-  const SHOT = '.work__img, .service-card__media img, .vue__shot.is-on img, .lame img';
+  const CARDS = '.work, .service-card, .vue, .lame, .vrais__job';
+  const SHOT = '.work__img, .service-card__media img, .vue__shot.is-on img, .lame img, .vrais__job img';
   const root = document.documentElement;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const header = () => document.querySelector('.service-hero__media');
@@ -24,11 +24,13 @@
 
   /** what a photo shows: its name, its file, the proportions of that file, how it sits in its frame, and
    *  which part of the whole photo the file holds [left, top, width], in widths of the photo
-   *  (`data-cadre`, src/templates/pages.js: the header has its own cuts, for phones and for wide screens) */
+   *  (`data-cadre`, src/templates/pages.js: the header has its own cuts, for phones and for wide screens),
+   *  and what its card lets one see of it [top, right, bottom, left hidden, in %] */
   const read = (img) => {
     const cut = img.closest('[data-cadre]')?.dataset.cadre.split('|')[matchMedia('(max-width: 760px)').matches ? 0 : 1].split(' ').map(Number);
     const css = getComputedStyle(img);
     const src = img.currentSrc || img.src;
+    const [b, f] = [img, img.closest(CARDS) || img].map((el) => el.getBoundingClientRect());
     return {
       id: (/([\w-]+?)-(?:\d+|phone|wide-\d+)\.\w+$/.exec(src) || [])[1] || src,
       src,
@@ -36,6 +38,7 @@
       at: css.objectPosition.split(' ').map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5)),
       fit: css.objectFit === 'contain' ? 'min' : 'max',
       part: cut || [0, 0, 1],
+      hole: [f.top - b.top, b.right - f.right, b.bottom - f.bottom, f.left - b.left].map((v, i) => `${(Math.max(0, v / (i % 2 ? b.width : b.height)) * 100).toFixed(1)}%`).join(' '),
     };
   };
   /** the whole photo behind its frame [left, top, width, height]: how wide it is, its left, its top */
@@ -87,12 +90,14 @@
     }
     const move = e.viewTransition;
     if (!move || calm.matches) return tidy();
-    root.classList.add('arrives');
+    root.classList.add('arrives', ...(gone ? ['photo-returns'] : []));
     move.finished.finally(tidy);
     const top = gone ? null : header();
     const img = gone || top?.querySelector('img');
+    const now = (was || gone) && img && read(img);
+    // the window its card has on the photo: it opens on the way out, closes on the way back
+    root.style.setProperty('--photo-o', `inset(${(gone ? now : was)?.hole || 0})`);
     if (!was || !img) return;
-    const now = read(img);
     if (now.id !== was.id) Object.assign(now, was, { fit: 'max' });
     if (top && !img.complete) {
       // the photo of the card, exactly where the header's own will be: it shows until that one arrives
@@ -121,7 +126,7 @@
         const vars = { w: `${a[2]}px`, h: `${a[3]}px`, a: `translate(${at(1)}, ${at(2)}) scale(1)`, b: `translate(${end(1)}, ${end(2)}) scale(${(1 / k).toFixed(4)})`, c: `translate(${start(1)}, ${start(2)}) scale(${k.toFixed(4)})` };
         if (!Number.isFinite(k)) return;
         for (const n in vars) root.style.setProperty(`--photo-${n}`, vars[n]);
-        root.classList.add('photo-moves', ...(gone ? ['photo-returns'] : []));
+        root.classList.add('photo-moves');
       })
       .catch(() => {});
   });

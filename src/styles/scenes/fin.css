@@ -1,1 +1,251 @@
-/* Home page, last screen: the ceiling goes out, the phone number stays lit */
+/* Home page, from the real photos to the last screen (src/templates/pages.js, homePage). */
+.maison {
+  padding-block: clamp(72px, 9vw, 140px) 0;
+}
+.maison__dit {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(1.4375rem, 2.75vw, 2.625rem);
+  line-height: 1.28;
+  letter-spacing: -0.028em;
+  text-wrap: pretty;
+}
+@media (min-width: 761px) {
+  .maison__dit {
+    max-width: 31em;
+  }
+}
+/* the law and the way from Tours stay in view, the rest folds beside them */
+.savoir__grid {
+  display: grid;
+  gap: 60px;
+}
+.savoir h2 {
+  margin: 0 0 14px;
+  font-size: clamp(1.5rem, 2.3vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.032em;
+}
+.savoir__dit p {
+  max-width: 44ch;
+  margin: 14px 0 0;
+  color: var(--text-2);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.savoir__dit p:first-of-type,
+.savoir__dit b {
+  color: var(--text);
+}
+.savoir__dit b {
+  font-weight: 500;
+}
+.savoir__dit p:last-child {
+  margin-top: 30px;
+  padding-top: 30px;
+  border-top: 1px solid var(--border);
+}
+.savoir__dit a {
+  color: var(--accent-strong);
+  text-underline-offset: 0.2em;
+}
+.savoir__plis h3 {
+  display: inline;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.savoir__etapes,
+.savoir__points {
+  max-width: 70ch;
+  margin: 0;
+  padding: 0 0 20px 1.25em;
+  color: var(--text-2);
+  line-height: 1.55;
+}
+:is(.savoir__etapes, .savoir__points) li + li {
+  margin-top: 10px;
+}
+.savoir__etapes b {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+@media (min-width: 900px) {
+  .savoir__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+    gap: clamp(48px, 7vw, 120px);
+  }
+}
+/* the last screen: the ceiling of the workshop goes out, one hexagon stays lit around the number
+   (src/js/scenes/fin.js). --u: the width of that hexagon; everything in it is sized on it. */
+.fin {
+  --u: min(88vw, 47vh);
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--bg);
+}
+@supports (height: 1svh) {
+  .fin {
+    --u: min(88vw, 47svh);
+  }
+}
+.fin__in {
+  position: relative;
+  padding: 46px var(--gutter) 40px;
+}
+/* (the words above the dead tubes of the still picture) */
+:is(.fin__titre, .fin__suite) {
+  position: relative;
+  z-index: 1;
+}
+.fin__hex {
+  position: relative;
+  width: calc(var(--u) * 1.0526);
+  height: calc(var(--u) * 1.149);
+  margin: calc(var(--u) * 0.09) 0 calc(var(--u) * 0.1) calc(50% - var(--u) * 0.5263);
+}
+.fin__hex svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fin__hex path {
+  fill: none;
+  stroke-width: 35;
+  stroke-linejoin: round;
+}
+.fin__allume {
+  stroke: #fff;
+  filter: drop-shadow(0 0 8px rgba(255, 250, 240, 0.75)) drop-shadow(0 0 34px rgba(255, 250, 240, 0.4));
+}
+.fin:not(.is-live) .fin__hex,
+.fin.is-tired .fin__hex {
+  background: radial-gradient(closest-side, rgba(255, 250, 240, 0.045), rgba(255, 250, 240, 0.085) 72%, transparent);
+}
+.fin.is-live:not(.is-tired) svg {
+  display: none;
+}
+.fin.is-live:not(.is-tired) .scene__canvas {
+  display: block;
+}
+.fin__tel {
+  position: absolute;
+  top: 55%;
+  left: 0;
+  right: 0;
+  padding: calc(var(--u) * 0.12) 0;
+  transform: translateY(-50%);
+  color: var(--text);
+  font-family: var(--font-giant);
+  font-weight: 600;
+  font-stretch: 112%;
+  font-size: calc(var(--u) * 0.1135);
+  line-height: 1;
+  letter-spacing: -0.032em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.fin__tel:focus-visible {
+  outline: 2px solid var(--gold-300);
+  outline-offset: -8px;
+}
+.fin__devis {
+  position: absolute;
+  top: calc(55% + var(--u) * 0.1);
+  left: 21%;
+  right: 21%;
+  margin: 0;
+  color: var(--text-2);
+  font-size: clamp(0.875rem, calc(var(--u) * 0.045), 1.125rem);
+  line-height: 1.36;
+  text-align: center;
+  text-wrap: balance;
+}
+.fin__ouvre {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.014em;
+  color: var(--text);
+}
+.fin__lieu {
+  margin: 3px 0 0;
+  color: var(--text-2);
+}
+.fin__actes {
+  display: grid;
+  max-width: 480px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 22px;
+}
+.fin__actes :first-child {
+  grid-column: 1 / -1;
+}
+.fin .simu {
+  margin: 26px 0 0;
+}
+/* the words come once the tubes behind them are out, the number once its hexagon is in place */
+.fin.is-live:not(.is-tired, .is-nuit) :is(.fin__titre, .fin__tel, .fin__devis, .fin__suite) {
+  opacity: 0;
+}
+:is(.fin__titre, .fin__tel, .fin__devis, .fin__suite) {
+  transition: opacity 0.6s;
+}
+.fin.is-nuit :is(.fin__tel, .fin__devis) {
+  transition-delay: 0.35s;
+}
+@media (min-width: 761px) and (min-aspect-ratio: 1/1) {
+  .fin {
+    --u: min(37vw, 58vh, 620px);
+  }
+  .fin__in {
+    box-sizing: border-box;
+    width: min(100% - 2 * var(--gutter), var(--wide));
+    min-height: max(520px, calc(100vh - var(--header-h)));
+    margin-inline: auto;
+    padding: clamp(40px, 8vh, 96px) 0 clamp(30px, 5vh, 60px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr auto;
+    gap: 0 24px;
+  }
+  .fin__titre {
+    font-size: clamp(3rem, 6.6vw, 6.4rem);
+  }
+  .fin__hex {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    margin: 0;
+  }
+  .fin__suite {
+    align-self: end;
+  }
+  .fin__actes {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: none;
+  }
+  .fin__ouvre {
+    font-size: clamp(1.25rem, 1.7vw, 1.625rem);
+  }
+  .fin__lieu {
+    font-size: 1.0625rem;
+  }
+  .fin .simu {
+    grid-area: 3 / 2;
+    justify-self: end;
+    margin: 0;
+  }
+}
