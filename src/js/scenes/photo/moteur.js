@@ -14,7 +14,7 @@ export const jobs = {
     photo = p;
     sky = skyOf(p);
   },
-  find: ({ stroke, again }) => find(photo, stroke, again),
+  find: ({ stroke, again, small }) => find(photo, stroke, again, small),
   tint: ({ p }) => tint(photo, p, sky),
 };
 
@@ -27,6 +27,8 @@ if (typeof document === 'undefined') {
       console.warn('[photo]', e);
     }
     postMessage(r, r?.layers?.map((l) => l.buffer) || []);
+    // once for nothing, while the visitor looks at the photo: the real loop is answered ten times faster
+    if (name === 'photo') jobs.tint({ p: jobs.find({ stroke: Array.from({ length: 40 }, (_, i) => [v.w * (0.5 + 0.12 * Math.cos(i * 0.157)), v.h * (0.5 + 0.06 * Math.sin(i * 0.157))]) }) || [[0, 0], [9, 0], [9, 9]] });
   };
   postMessage('ready');
 }

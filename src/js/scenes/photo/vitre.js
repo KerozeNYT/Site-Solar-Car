@@ -376,11 +376,12 @@ export function paths(img, stroke, again = false, { deeps = again ? [-0.03, 0.04
  * @param {{ data: Uint8ClampedArray, w: number, h: number }} img
  * @param {number[][]} stroke  the finger's path
  * @param {boolean} again  the same window drawn a second time: the finger is followed more closely
+ * @param {boolean} small  a small window on the screen: the finger passes further from its edges
  */
-export function find(img, stroke, again) {
+export function find(img, stroke, again, small) {
   let best = null;
   let most = -1e9;
-  for (const { p, clues } of paths(img, stroke, again)) {
+  for (const { p, clues } of paths(img, stroke, again, small && !again ? { deeps: [0, 0.1, 0.2, 0.3] } : {})) {
     const note = clues.reduce((s, c, i) => s + c * CLUES[i], 0);
     if (note > most) [best, most] = [p, note];
   }

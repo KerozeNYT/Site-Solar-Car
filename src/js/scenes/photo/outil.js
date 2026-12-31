@@ -244,11 +244,17 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     return hold({ s, x: w / 2 - ((a + c) / 2) * s, y: h / 2 - ((b + d) / 2) * s });
   };
   const whole = () => fit([0, 0, photo.width, photo.height]);
+  const at = ([x, y], s) => hold({ s, x: room()[0] / 2 - x * s, y: room()[1] / 2 - y * s });
+  /** the first view, a little closer than the whole photo on a phone: its windows are small under a finger */
+  const first = () => {
+    const { s } = whole();
+    return at([photo.width / 2, photo.height / 2], s * clamp(560 / (photo.width * s), 1, 1.35));
+  };
   const wider = ([a, b, c, d], kx, ky = kx) => [a - (c - a) * kx, b - (d - b) * ky, c + (c - a) * kx, d + (d - b) * ky];
   /** the car around the windows already done */
   const aroundPanes = () => {
     const all = panes.map((w) => box(w.line));
-    return all.length ? fit(wider([min(...all.map((b) => b[0])), min(...all.map((b) => b[1])), max(...all.map((b) => b[2])), max(...all.map((b) => b[3]))], 0.55, 0.9)) : whole();
+    return all.length ? fit(wider([min(...all.map((b) => b[0])), min(...all.map((b) => b[1])), max(...all.map((b) => b[2])), max(...all.map((b) => b[3]))], 0.75, 1)) : first();
   };
   const fly = (to, ms = 620) => {
     const from = { ...view };
@@ -259,13 +265,13 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
   const go = (name) => {
     if (dialog.dataset.step === name) return;
     step(name);
-    dialog.classList.toggle('has-film', panes.some((w) => w.canvas));
+    dialog.style.setProperty('--panel', `${panel.offsetHeight}px`);
   };
 
   // ---------------------------------------------------------------- a window
   let turn = 0;
   const forget = (w) => {
-    w.canvas?.remove();
+    w?.canvas?.remove();
     const i = panes.indexOf(w);
     if (i >= 0) panes.splice(i, 1);
   };
@@ -273,46 +279,50 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     const loop = loopOf(line, view.s);
     stroke = null;
     if (!loop) {
-      // a tap, a line: the little drawing shows the gesture once more
+      // a tap: the photo comes closer there, or goes back. The little drawing shows the gesture again
+      const [s, [a, b, c, d]] = [first().s, box(line)];
+      if (max(c - a, d - b) * view.s < 14) fly(view.s > s * 1.4 ? first() : at(line[0], s * 1.9), 460);
       dialog.classList.remove('is-hint');
       void dialog.offsetWidth;
       dialog.classList.add('is-hint');
       return wake();
     }
     const mine = ++turn;
+    const old = () => mine !== turn || gone;
     // the same window again: the finger is followed more closely, and its side is known
     const same = panes.find((w) => inside(w.line, ...middle(box(loop))) || inside(loop, ...middle(box(w.line))));
     for (const w of [...panes]) if (w === same || !w.canvas) forget(w);
     const w = { line: even(loop), tape: 1, light: 0, fall: 0, side: same?.side };
     panes.push(w);
-    const b = box(loop);
-    // a small loop: the window comes closer while its edges are looked for
-    if ((b[2] - b[0]) * view.s < room()[0] * 0.45) fly(fit(wider(b, 0.45)), 700);
+    const small = Math.sqrt(Math.abs(area(loop))) * view.s < 85;
+    // the question comes at once, and the window closer: its edges are looked for meanwhile
+    if (!w.side) go('side');
+    fly(fit(wider(box(loop), 0.35)), 640);
     wake();
-    const [edge] = await Promise.all([run('find', { stroke: loop, again: !!same }), pause(calm ? 0 : 160)]);
-    if (mine !== turn || gone) return;
-    if (edge) {
-      const from = w.line;
-      const to = follow(from, edge);
-      // it snaps on the edge, a hair too far, then back
-      await play('snap', 460, (u) => (w.line = from.map(([x, y], i) => [x + (to[i][0] - x) * u, y + (to[i][1] - y) * u])), (u) => 1 - (1 - u) ** 3 * Math.cos(u * 5.2));
-      navigator.vibrate?.(12);
-      play('light', 700, (t) => (w.light = t), (t) => t);
-    }
-    // (no edge found: the tape stays where the finger put it)
-    w.film = run('tint', { p: w.line });
-    if (mine !== turn || gone) return;
-    if (w.side) return cover(w);
-    go('side');
-    // the words take more room: the window stays in what is left
-    fly(fit(wider(box(w.line), 0.4)), 420);
+    w.film = (async () => {
+      const [edge] = await Promise.all([run('find', { stroke: loop, again: !!same, small }), pause(calm ? 0 : 260)]);
+      if (old()) return null;
+      // (no edge found: the tape stays where the finger put it)
+      if (edge) {
+        const film = run('tint', { p: edge });
+        const from = w.line;
+        const to = follow(from, edge);
+        // it snaps on the edge, a hair too far, then back
+        await play('snap', 460, (u) => (w.line = from.map(([x, y], i) => [x + (to[i][0] - x) * u, y + (to[i][1] - y) * u])), (u) => 1 - (1 - u) ** 3 * Math.cos(u * 5.2));
+        navigator.vibrate?.(12);
+        play('light', 700, (t) => (w.light = t), (t) => t);
+        return film;
+      }
+      return run('tint', { p: w.line });
+    })();
+    if (w.side) cover(w);
   }
 
   /** the film comes down on a rear window */
   async function cover(w) {
     w.side = 'rear';
     const f = await w.film;
-    if (gone || !panes.includes(w)) return;
+    if (!f || gone || !panes.includes(w)) return;
     w.canvas = sheetOf(f.w, f.h);
     w.canvas.style.cssText = `left:${f.x}px;top:${f.y}px`;
     Object.assign(w, { x: f.x, y: f.y });
@@ -490,7 +500,7 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
       if (b.dataset.side === 'rear') return cover(w);
       // in front, no shade is shown: the glass stays as it is, and the law is said
       go('law');
-      fly(fit(wider(box(w.line), 0.4)), 420);
+      fly(fit(wider(box(w.line), 0.35)), 420);
     });
   const settle = () => {
     go(panes.some((w) => w.canvas) ? 'shade' : 'loop');
@@ -604,7 +614,8 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
   );
   bare(false);
   go('loop');
-  Object.assign(view, whole());
+  // the whole photo first, then closer
+  Object.assign(view, calm ? first() : whole());
   wake();
-  dialog.classList.add('is-open');
+  pause(calm ? 0 : 420).then(() => hands.size || panes.length || fly(first(), 700));
 }

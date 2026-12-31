@@ -76,7 +76,8 @@ export function tint({ data, w: W, h: H }, p, sky) {
   const w = min(W, ceil(c) + 1) - x0;
   const h = min(H, ceil(d) + 1) - y0;
   const m = cover(p, x0, y0, w, h);
-  const most = max(0.02, sky * 0.2);
+  // glass sends back about a tenth of the light of the sky
+  const most = max(0.02, sky * 0.12);
   // the part of each dot that is a reflection: a sky is grey and light, what is seen through the
   // window has more colour. Taken on small squares: the grain of the photo must not show
   const q = max(2, ceil(max(w, h) / 160));
