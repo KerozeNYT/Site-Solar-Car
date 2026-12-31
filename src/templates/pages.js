@@ -1032,6 +1032,7 @@ function filmSection(ctx) {
         <div class="tour__progress" aria-hidden="true"><span data-progress></span></div>
       </div>
       <p class="tour__loading" data-loading hidden><span class="tour__spinner" aria-hidden="true"></span><span>${esc(home.film.loading)}</span> <span data-loading-pct></span></p>
+      <p class="film__said">${esc(home.film.said)}</p>
       <a class="tour__skip btn btn--ghost btn--sm" href="#prestations" data-scroll>${esc(home.film.skip)} <span class="btn__arrow" aria-hidden="true">↓</span></a>
     </div>
   </section>`;

@@ -57,19 +57,17 @@
     const card = e.activation?.navigationType !== 'traverse' && pressed?.closest(CARDS);
     if (card) gone = card.querySelector('[data-passage]') || card.querySelector(SHOT);
     const top = header();
-    let shot = card || e.activation?.navigationType === 'traverse' ? gone : null;
-    if (shot) {
-      if (top) top.style.viewTransitionName = 'none';
-      // (a photo in relief is a canvas laid over the image)
-      const over = shot.nextElementSibling;
-      (over?.matches('canvas.relief:not([hidden])') ? over : shot).style.viewTransitionName = 'photo';
-    } else if (top) {
-      // its own header, if one still sees it: otherwise it would come back from above the screen
-      if (top.getBoundingClientRect().bottom > 120) shot = top.querySelector('img');
-      else top.style.viewTransitionName = 'none';
-    }
+    const shot = card || e.activation?.navigationType === 'traverse' ? gone : null;
+    // or its own header, if one still sees it: otherwise it would come back from above the screen
+    const own = !shot && top?.getBoundingClientRect().bottom > 120 ? top.querySelector('img') : null;
+    // (all is read before anything is written: the page is worked out once)
+    const seen = (shot || own) && JSON.stringify(read(shot || own));
+    if (top && !own) top.style.viewTransitionName = 'none';
+    // (a photo in relief is a canvas laid over the image)
+    const over = shot?.nextElementSibling;
+    if (shot) (over?.matches('canvas.relief:not([hidden])') ? over : shot).style.viewTransitionName = 'photo';
     try {
-      if (shot) sessionStorage.setItem(KEY, JSON.stringify(read(shot)));
+      if (seen) sessionStorage.setItem(KEY, seen);
     } catch {
       // no storage: the photo fades in
     }

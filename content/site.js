@@ -197,6 +197,8 @@ export const home = {
     hint: 'Faites défiler : la vidéo avance avec vous',
     // the way past the film, to the services and their prices
     skip: 'Voir les prix',
+    // said on the film, small and all along: its pictures are computed, not filmed
+    said: 'Images de synthèse',
   },
   // chapters of the film (and of the 3D tour, kept on /design/visite-3d/)
   tour: {
