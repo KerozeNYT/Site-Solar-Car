@@ -181,7 +181,8 @@ test('the pages: the list, one e-mail with its frame, nothing sent by looking', 
   assert.match(html, /Réserver avec −15\s%/);
   assert.match(html, new RegExp(`/devis/\\?n=${ids.golf}&amp;t=[0-9a-f]{32}&amp;choix=1&amp;code=FETES"`));
   assert.match(html, /votre Volkswagen Golf 8 \(vitres teintées — 3\/4 arrière\)/);
-  assert.doesNotMatch(html, /270|229/); // the price is discovered on the quote's page
+  // the price is discovered on the quote's page (the keys of the links are drawn at random: « 270 » can be in one)
+  assert.doesNotMatch(html.replace(/=[0-9a-f]{16,}/g, ''), /270|229/);
   const lina = (await list()).todo.find((x) => x.kind === 'client');
   const gift = await (await go(`/atelier/dernier-jour/${lina.key}/email`)).text();
   assert.match(gift, /Bonjour Lina,/);
