@@ -7,8 +7,9 @@
  * on. The keyboard opens the one it reaches. A touch on the open one enters the page.
  *
  * All the movement is in the styles (transforms only): this file says which one is open (`--k`),
- * brings the cars, the first one with the page, the others once the deck is looked at, and gives the
- * golden button of the screen to what this service asks for.
+ * brings the cars (the first one with the page, the others once the deck is looked at: on a phone, one
+ * at a time, the one the scroll opens next) and gives the golden button of the screen to what this
+ * service asks for.
  */
 import { clamp } from './stage.js';
 
@@ -39,7 +40,9 @@ export async function start(sec, { calm = false } = {}) {
       () => {} // no picture: the car stays in its photo
     );
   };
-  const bringAll = () => blades.forEach(bring);
+  // (a phone pays for the one it opens and the next one; whoever saves data, for the one it opens)
+  const thrifty = navigator.connection?.saveData;
+  const bringMore = () => blades.forEach((li, n) => (!LYING.matches || n === k + 1) && bring(li));
 
   const open = (n, byHand = true) => {
     if (n === k || !blades[n]) return;
@@ -50,6 +53,7 @@ export async function start(sec, { calm = false } = {}) {
     blades[k].classList.add('is-open');
     words[k].classList.add('is-on');
     bring(blades[k]);
+    if (!thrifty) bringMore();
     gild(true);
     if (!byHand) return;
     if (!counted) dispatchEvent(new CustomEvent('sc37:scene', { detail: 'bandes' }));
@@ -122,7 +126,8 @@ export async function start(sec, { calm = false } = {}) {
     if (e.button) return;
     from = LYING.matches ? null : [e.clientX, e.clientY];
     slides = false;
-    bringAll();
+    const li = e.target.closest('li');
+    if (li) bring(li);
   });
   deck.addEventListener('pointermove', (e) => {
     if (!from) return;
@@ -140,7 +145,7 @@ export async function start(sec, { calm = false } = {}) {
   // a mouse opens the blade it stops on
   deck.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || slides) return;
-    bringAll();
+    bringMore();
     clearTimeout(wait);
     const n = blades.indexOf(e.target.closest?.('li'));
     if (n >= 0 && n !== k) wait = setTimeout(touch, 80, n);
@@ -158,7 +163,7 @@ export async function start(sec, { calm = false } = {}) {
   // --- the keyboard
   deck.addEventListener('focusin', (e) => {
     if (!e.target.matches(':focus-visible')) return;
-    bringAll();
+    bringMore();
     touch(blades.indexOf(e.target.closest('li')));
   });
   deck.addEventListener('keydown', (e) => {
@@ -191,7 +196,7 @@ export async function start(sec, { calm = false } = {}) {
       onScroll();
       if (seen.intersectionRatio < 0.45 || sec.classList.contains('is-near')) return;
       sec.classList.add('is-seen', 'is-near');
-      if (!navigator.connection?.saveData) setTimeout(bringAll, 1200);
+      if (!thrifty) setTimeout(bringMore, 1200);
     },
     { threshold: [0, 0.3, 0.45] }
   ).observe(deck);

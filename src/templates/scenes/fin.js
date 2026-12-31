@@ -21,7 +21,7 @@ export function finScene(ctx, { tel, chat, rating, address }) {
     <div class="fin__in">
       <h2 class="giant fin__titre" id="fin-title">${nb(c.title).replace('en partant', 'en&nbsp;partant')}</h2>
       <div class="fin__hex">
-        <svg viewBox="-526 -632 1052 1149" aria-hidden="true"><radialGradient id="fin-verre" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1050"><stop offset=".5" stop-color="#4a4b50"/><stop offset="1" stop-color="#4a4b50" stop-opacity="0"/></radialGradient><path class="fin__eteints" stroke="url(#fin-verre)" d="${spokes}"/><path class="fin__allume" d="M${CORNERS.map(([x, y]) => at(x, y)).join('L')}Z"/></svg>
+        <svg viewBox="-526 -632 1052 1149" aria-hidden="true"><radialGradient id="fin-verre" gradientUnits="userSpaceOnUse" cx="0" cy="-150" r="820"><stop offset=".6" stop-color="#4a4b50"/><stop offset="1" stop-color="#4a4b50" stop-opacity="0"/></radialGradient><path class="fin__eteints" stroke="url(#fin-verre)" d="${spokes}"/><path class="fin__allume" d="M${CORNERS.map(([x, y]) => at(x, y)).join('L')}Z"/></svg>
         <a class="fin__tel" href="${esc(tel)}">${esc(b.phone).replace(/ /g, '&nbsp;')}</a>
         <p class="fin__devis">${nb(c.quote)}</p>
       </div>

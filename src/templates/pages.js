@@ -1068,7 +1068,7 @@ export function homePage(ctx) {
       <p class="service-grid__all"><a class="btn btn--ghost" href="/tarifs/">Voir tous les tarifs</a></p>
     </div>
   </section>`;
-  const folded = (title, inner) => `<details class="faq__item"><summary><h3>${rich(title)}</h3></summary>${inner}</details>`;
+  const folded = (title, inner) => `<details class="faq__item"><summary><h3>${esc(plain(title))}</h3></summary>${inner}</details>`;
 
   const body = `
   ${filmSection(ctx)}
@@ -1089,15 +1089,15 @@ export function homePage(ctx) {
         ${toursLine(ctx)}
       </div>
       <div class="faq savoir__plis">
-      <h2 id="faq-title">Questions fréquentes</h2>
-      ${folded(home.process.title, `<ol class="savoir__etapes">${home.process.steps.map((s) => `<li><b>${esc(s.title)}</b> ${esc(s.text)}</li>`).join('')}</ol>`)}
-      ${folded('La loi, point par point', `<ul class="savoir__points">${home.law.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`)}
-      ${home.faq.map((f) => `<details class="faq__item"><summary><h3>${esc(f.q)}</h3></summary><p>${esc(f.a)}</p></details>`).join('\n      ')}
+        <h2 id="faq-title">Questions fréquentes</h2>
+        ${folded(home.process.title, `<ol class="savoir__etapes">${home.process.steps.map((s) => `<li><b>${esc(s.title)}</b> ${esc(s.text)}</li>`).join('')}</ol>`)}
+        ${folded('La loi, point par point', `<ul class="savoir__points">${home.law.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`)}
+        ${home.faq.map((f) => folded(f.q, `<p>${esc(f.a)}</p>`)).join('\n        ')}
       </div>
     </div>
   </section>
 
-  ${typeof extrasBlock === 'function' ? extrasBlock(ctx) : `${partnersBlock(ctx)}${offersTeaser(ctx)}`}
+  ${extrasBlock(ctx)}
   ${instagramBlock(ctx)}
   ${end || ctaBand(ctx)}`;
 

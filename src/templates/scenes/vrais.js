@@ -17,7 +17,7 @@ export function vraisScene(ctx, { title, price, photo, link }) {
     const r = ctx.realisations.find((x) => x.id === id);
     const p = r.photos.find((x) => x.id === named) || r.photos[0];
     return `<li><a class="vrais__job" href="${esc(link(r))}">
-          <span class="vrais__cadre">${photo({ ...p, alt: p.alt || r.vehicle }, { sizes: '(max-width: 760px) 80vw, 33vw' })}</span>
+          <span class="vrais__cadre"><picture><source media="(max-width: 760px)" type="image/avif" srcset="/img/realisations/${p.id}-640.avif">${photo({ ...p, alt: p.alt || r.vehicle }, { sizes: '(max-width: 760px) 80vw, 33vw' })}</picture></span>
           <h3 class="vrais__nom">${esc(r.vehicle)}</h3>
           <span class="vrais__fait">${esc(r.finish)}</span>
         </a><a class="vrais__meme" href="/contact/?prestation=${esc(r.service)}">${esc(c.ask)}&nbsp;${ARROW}</a></li>`;

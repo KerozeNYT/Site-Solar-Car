@@ -58,10 +58,6 @@
   letter-spacing: inherit;
   color: inherit;
 }
-.savoir__plis h3 em {
-  font: inherit;
-  color: inherit;
-}
 .savoir__etapes,
 .savoir__points {
   max-width: 70ch;

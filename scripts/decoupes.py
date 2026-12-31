@@ -9,6 +9,8 @@ Writes, in public/img/decoupes/, in AVIF and in WebP:
         <id>-460     the whole photo, small (phones: behind the car)
         <id>-bande   the line of the photo that a closed band shows (phones)
         content/scenes/decoupes.js                     where each piece sits in its photo (fractions)
+        and, in public/img/realisations/, <id>-640.avif: the three real jobs of the home page
+        (content/scenes/vrais.js), whole, at the size of a phone (`--jobs`: these only)
 
 The pixels are those of the photo: nothing is painted, moved or added. Four cars are cut out by the
 outline model of scripts/relief.py (BiRefNet), looked at closer and closer; the headlight was traced by
@@ -49,6 +51,7 @@ PIECES = {
         'labels': [(353, 512, 258, 84), (677, 512, 258, 84)],
     },
 }
+JOBS = ['bmw-m2-detailing-lustrage', 'mercedes-c63-break-vitres-teintees', 'audi-a6-allroad-covering-kaki']
 SHADOW = {'down': 26, 'soft': 24, 'dark': .62}
 MARGIN = 84  # room for the shadow around the piece
 SMALL = 460  # width of the photo behind the car on a phone (the car itself is sharp)
@@ -172,7 +175,18 @@ def save(rgba, path, avif, webp):
     return ' '.join(f'{os.path.getsize(path + e) / 1024:.1f} Ko {e[1:]}' for e in ('.avif', '.webp'))
 
 
+def jobs():
+    for name in JOBS:
+        im = Image.open(os.path.join(R.PHOTOS, name + '-1280.webp')).convert('RGB')
+        path = os.path.join(R.PHOTOS, name + '-640.avif')
+        im.resize((640, round(im.height * 640 / im.width)), Image.LANCZOS).save(path, quality=46, speed=2)
+        print(f'{name}-640.avif: {os.path.getsize(path) / 1024:.1f} Ko')
+
+
 def main():
+    jobs()
+    if '--jobs' in sys.argv:
+        return
     asked = [x for x in sys.argv[1:] if not x.startswith('--')]
     os.makedirs(OUT, exist_ok=True)
     places = json.loads(open(PLACES).read().split('export default ')[1].rstrip(';\n ')) if os.path.exists(PLACES) else {}

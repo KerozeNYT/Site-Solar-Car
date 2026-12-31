@@ -15,8 +15,6 @@
 }
 .bandes__tete,
 .bandes__suite {
-  max-width: var(--wide);
-  margin: 0 auto;
   padding-inline: var(--gutter);
 }
 .bandes__titre {
@@ -29,7 +27,7 @@
 .bandes__ou {
   margin: 0;
   color: var(--text-3);
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
 }
 .bandes__piste {
   container-type: inline-size;
@@ -50,6 +48,8 @@
 }
 .lames > li {
   display: contents;
+  --ph: calc(var(--pw) / var(--ratio));
+  --cw: calc(var(--pw) * var(--b));
 }
 .lame {
   grid-area: 1 / 1;
@@ -76,6 +76,9 @@
   width: 100%;
   max-width: none;
   height: auto;
+}
+.lame .lame__photo {
+  top: var(--pt);
 }
 .lame__photo img {
   height: var(--ph);
@@ -174,6 +177,8 @@
 .lame__sortie {
   position: absolute;
   z-index: 3;
+  left: calc(var(--pl) + var(--fx) * var(--pw));
+  top: calc(var(--pt) + var(--fy) * var(--ph));
   width: calc(var(--fw) * var(--pw));
   pointer-events: none;
   opacity: 0;
@@ -311,8 +316,6 @@
        edge of the band */
     --b: var(--nbw, var(--bw));
     --pw: max(min(0.94 * var(--W), (var(--o) - var(--pied) + 10px) / var(--nr, var(--r))) / var(--b), 1.005 * var(--W));
-    --ph: calc(var(--pw) / var(--ratio));
-    --cw: calc(var(--pw) * var(--b));
     --pl: clamp(var(--W) - var(--pw), var(--W) / 2 - var(--cw) / 2 - var(--nx0, var(--x0)) * var(--pw), 0px);
     --pt: clamp(var(--o) - var(--ph), -9px - var(--ny0, var(--y0)) * var(--ph), 0px);
     /* closed, it shows the line of the lights: how far its photo slides */
@@ -334,10 +337,7 @@
     transform: none;
     transition-delay: 0s;
   }
-  .lame__photo {
-    top: var(--pt);
-  }
-  .lame__bande {
+  .lame .lame__bande {
     top: calc(var(--pt) + var(--v) * var(--ph) - 0.09375 * var(--pw));
   }
   .is-open > .lame > .lame__bande {
@@ -387,8 +387,6 @@
     height: 46px;
   }
   .lame__sortie {
-    left: calc(var(--pl) + var(--fx) * var(--pw));
-    top: calc(var(--pt) + var(--fy) * var(--ph));
     transform: translateY(calc(var(--yo) + var(--dc)));
   }
   .is-open > .lame__sortie {
@@ -396,16 +394,15 @@
   }
   /* over the name and the price, the car is still in its photo: it fades into it */
   .lame__sortie img {
-    --coupe: calc(var(--o) - var(--pied) - var(--pt) - var(--fy) * var(--ph));
-    -webkit-mask-image: linear-gradient(#000 calc(var(--coupe) - 26px), transparent calc(var(--coupe) + 6px));
-    mask-image: linear-gradient(#000 calc(var(--coupe) - 26px), transparent calc(var(--coupe) + 6px));
+    --bord: calc(-1 * var(--pt) - var(--fy) * var(--ph));
+    --coupe: calc(var(--bord) + var(--o) - var(--pied));
+    --voile: #000 calc(var(--coupe) - 26px), transparent calc(var(--coupe) + 6px);
+    -webkit-mask-image: linear-gradient(var(--voile));
+    mask-image: linear-gradient(var(--voile));
   }
   /* the stars spill over the edge, not over the price above it */
   .lame__sortie.is-soft img {
-    --bord: calc(-1 * var(--pt) - var(--fy) * var(--ph));
-    --voile: linear-gradient(transparent calc(var(--bord) - 30px), #000 calc(var(--bord) + 4px), #000 calc(var(--coupe) - 40px), transparent var(--coupe));
-    -webkit-mask-image: var(--voile);
-    mask-image: var(--voile);
+    --voile: transparent calc(var(--bord) - 30px), #000 calc(var(--bord) + 4px), #000 calc(var(--coupe) - 40px), transparent var(--coupe);
   }
   .bandes__phrases {
     padding: 16px var(--gutter) 0;
@@ -435,13 +432,11 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 6px 32px;
-    margin-bottom: 44px;
+    max-width: var(--wide);
+    margin: 0 auto 44px;
   }
   .bandes__titre {
     font-size: clamp(2.1rem, 4.05vw, 4.2rem);
-  }
-  .bandes__ou {
-    font-size: 1.0625rem;
   }
   .lames {
     --f: calc(0.1042 * var(--W));
@@ -453,10 +448,9 @@
     --x: calc(var(--i) * var(--f) + clamp(0, var(--i) - var(--k), 1) * (var(--o) - var(--f)));
     --xo: calc(var(--i) * var(--f));
     /* its photo: as large as the car asks, never smaller than the blade */
+    --b: var(--bw);
     --pied: min(var(--sol) * var(--H), var(--H) - 92px);
     --pw: max(min(var(--part) * var(--W), (var(--pied) + 0.02 * var(--H)) / var(--r)) / var(--bw), var(--o) * 1.03, var(--H) * var(--ratio) * 1.03);
-    --ph: calc(var(--pw) / var(--ratio));
-    --cw: calc(var(--pw) * var(--bw));
     --pl: clamp(var(--xo) + var(--o) - var(--pw), max(var(--bord), min(var(--xo) + var(--o) / 2 - var(--cw) / 2, var(--W) - var(--bord) - var(--cw))) - var(--x0) * var(--pw), var(--xo));
     --pt: clamp(var(--H) - var(--ph), var(--pied) - var(--y1) * var(--ph), 0px);
   }
@@ -467,7 +461,6 @@
   }
   .lame .lame__photo {
     left: calc(var(--pl) - var(--xo));
-    top: var(--pt);
   }
   .lame .lame__bande {
     display: none;
@@ -520,8 +513,6 @@
     color: var(--bg);
   }
   .lame__sortie {
-    left: calc(var(--pl) + var(--fx) * var(--pw));
-    top: calc(var(--pt) + var(--fy) * var(--ph));
     transform: translateX(calc(var(--x) - var(--xo)));
   }
   .bandes__phrases {
@@ -532,7 +523,6 @@
     max-width: none;
   }
   .bandes__suite {
-    max-width: none;
     margin-top: 8px;
   }
   /* before it has been seen: six equal blades. Then one opens. */

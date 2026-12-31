@@ -138,6 +138,9 @@
   border-radius: 4px;
   background: #14151a;
 }
+.vrais__cadre picture {
+  display: contents;
+}
 .vrais__cadre img {
   display: block;
   width: 100%;
