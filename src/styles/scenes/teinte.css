@@ -1137,9 +1137,12 @@ html:not(.js) .usine__reglages {
 }
 /* « sur devis »: longer than a price */
 .tsim.is-devis .tsim__figure {
-  bottom: calc(var(--l) * 0.4);
+  bottom: calc(var(--l) * 0.42);
   left: 50%;
   font-size: calc(var(--l) * 0.2);
+}
+.is-devis .tsim__stage:has([data-auto='petite-citadine']) .tsim__figure {
+  bottom: calc(var(--l) * 0.48);
 }
 .tsim[data-zone='front'] .teinte__film {
   opacity: 0;

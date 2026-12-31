@@ -13,6 +13,9 @@ export function kept() {
   }
 }
 
+/** the shape that draws a car: its category, or the closest one when its price is on quote */
+export const shapeOf = (c) => (c.type !== 'devis' ? c.type : /Tesla/.test(c.name) ? 'tesla' : /Smart/.test(c.name) ? 'petite-citadine' : 'coupe');
+
 /** the shade chosen in the scene of the windows, kept for the visit (src/js/scenes/teinte.js), as
  *  the workshop reads it in the message of a booking or of a quote; '' when none was chosen */
 export function shadeNote() {
