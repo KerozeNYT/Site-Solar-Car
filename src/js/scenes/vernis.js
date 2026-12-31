@@ -14,8 +14,16 @@
  * holds the distance to it), scratches and drops are drawn once, and each picture then only looks a
  * few points up. Nothing is drawn while nothing moves.
  */
-import { CEILING, FLAT, HEAD } from './glsl.js';
+import { CEILING } from './glsl.js';
 import { graphics } from './gl.js';
+
+const FLAT = `#version 300 es
+in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}`;
+export const HEAD = `#version 300 es
+precision highp float;precision highp sampler2D;in vec2 v;out vec4 o;`;
+
+/** the ceiling, shared with the film of the covering page */
+export { CEILING };
 
 /** the panel: a soft dome, two creases that converge, a nose that dives, the gap of the wing */
 export const PANEL = `

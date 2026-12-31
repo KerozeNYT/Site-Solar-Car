@@ -45,7 +45,7 @@ vec3 at(float s,float t){vec2 b=vec2(min(s,0.),0.),n=uPeel.xy;float k=max(s,0.)/
 if(s>0.)for(float i=.5;i<14.;i++){float w=i/14.;a=angle(s*w*w,t);b+=vec2(cos(a),sin(a))*w*s/7.;}
 n=CORNER+n*(front(t)+b.x)+across()*(t+uForm.z*k*k*uPeel.z);return vec3(n.x,metal(n)+b.y,n.y);}
 void main(){
-int i=uMirror>.5?47-gl_InstanceID:gl_InstanceID;float u=float(i+(gl_VertexID&1))/48.,t=mix(uSpan.x,uSpan.y,float(gl_VertexID>>1)/64.),L=reach(t),s=(L+.035)*(exp(2.6*u)-1.)/12.4637-.015;
+int i=uMirror>.5?31-gl_InstanceID:gl_InstanceID;float u=float(i+(gl_VertexID&1))/32.,t=mix(uSpan.x,uSpan.y,float(gl_VertexID>>1)/140.),L=reach(t),s=(L+.035)*(exp(2.6*u)-1.)/12.4637-.015;
 P=at(s,t);T=(at(s,t+.002)-P)*500.;M=uPeel.xy*(front(t)+s)+across()*t;
 O=open(vec2(dot(P.xz-CORNER,uPeel.xy)-front(t),P.y-metal(P.xz)),s>0.?angle(s,t):0.,L,t);
 vec3 p=P;if(uMirror>.5)p.y=2.*metal(P.xz)-P.y;
@@ -70,21 +70,23 @@ vec3 shine(vec2 q,float px,vec3 h,float g,vec4 below){float low=step(h.y,0.);
 return(sky(q,uFinish,px)*smoothstep(.02,.34,abs(h.y))*mix(1.,below.a,low)+dot(uFinish,vec4(1.))*(below.rgb*low+WHITE*ROOM.w*step(.01,below.a)*pow(max(dot(h,ROOM.xyz),0.),9.)))*uSpec*(1.+1.6*g*g*g*g);}
 vec3 done(vec3 c,vec2 v){c=pow(1.-exp(-max(c,0.)*1.5),vec3(1./2.2));v=(v-.5)*vec2(.9,.75);return c*clamp(1.-dot(v,v)*1.05,0.,1.)+(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5)*.012;}`;
 
-// the raised film: its good side, or its white back, satin, crossed by the fine channels that let the air out
+// the raised film: its good side, or its white back, satin, crossed by the fine channels that let the
+// air out. F: which side is seen. w: how wide the cut edge is smoothed (at the crest of the bend one
+// dot covers a long piece of film: never more than .004)
 const FILM_F = `${HEAD.replace('in vec2 v;', '')}${CEILING}${PANEL}${SHEET}${LIGHT}
 in vec3 P,T;in vec2 M;in float O;uniform float uMirror,uLoose;
 void main(){
-float e=outline(M),w=max(fwidth(e),1e-5),a=1.-smoothstep(-.7,.7,e/w),t=dot(M,across()),S=dot(M,uPeel.xy)-front(t),A=S>0.?angle(S,t)*(1.-exp(-S*200.)):0.;
+float e=outline(M),w=clamp(fwidth(e),1e-5,.004),a=1.-smoothstep(-.7,.7,e/w),t=dot(M,across()),S=dot(M,uPeel.xy)-front(t),A=S>0.?angle(S,t)*(1.-exp(-S*200.)):0.;
 vec3 eye=uCam,n=normalize(cross(T,vec3(uPeel.x,-2.*dot(DOME*P.xz,uPeel.xy),uPeel.y)*cos(A)+vec3(0.,sin(A),0.))),c;if(uMirror>.5)eye.y=2.*metal(P.xz)-eye.y;
-vec3 d=normalize(P-eye);float side=dot(n,-d);a*=clamp(abs(side)/max(fwidth(side),1e-5)*1.2,0.,1.);
-vec2 j=waves(M)+uLoose*smoothstep(0.,.25,S)*vec2(sin(M.x*11.+2.*sin(M.y*6.)),sin(M.y*9.+1.6*sin(M.x*7.)));n=normalize(n+vec3(j.x,0.,j.y));if(side<0.)n=-n;
+vec3 d=normalize(P-eye);float F=gl_FrontFacing==uMirror>.5?1.:-1.;
+vec2 j=waves(M)+uLoose*smoothstep(0.,.25,S)*vec2(sin(M.x*11.+2.*sin(M.y*6.)),sin(M.y*9.+1.6*sin(M.x*7.)));n=normalize(n+vec3(j.x,0.,j.y))*F;
 vec3 h=reflect(d,n);float low=step(h.y,0.),g=1.-max(dot(-d,n),0.);vec2 q=seen(vec3(P.x,P.y*(1.-2.*low),P.z),vec3(h.x,abs(h.y),h.z)),z=(M.x+vec2(M.y,-M.y))*110.;
 float px=max(length(fwidth(q))*.62,smoothstep(.62,.94,g)),fine=fwidth(z.x);if(a<=0.||uMirror*(.004-S)>0.)discard;
-if(side>0.)c=body(P,n,g,O)+shine(q,px,h,g,vec4(uFilm*.2,.32));
+if(F>0.)c=body(P,n,g,O)+shine(q,px,h,g,vec4(uFilm*.2,.32));
 else{
 float up=.5+.5*n.y,x=hexEdge(q);z=abs(fract(z)-.5);px=min(px,.5);
-c=vec3(.93,.92,.89)*(.06+.62*up*up*up+.09*(1.-n.y*n.y)+7.*dome(P,n)*up)
-+WHITE*(.55*tube(x,uTube*2.,.09+px)+.05*tube(x,uTube*2.,.5+px))*smoothstep(.02,.4,abs(h.y))*(1.-low*min(1.,.55+uLoose*30.))*(1.+2.*g*g*g)+WHITE*ROOM.w*.5*pow(max(dot(h,ROOM.xyz),0.),4.);
+c=vec3(.93,.92,.89)*(.06+1.15*up*up+.09*(1.-n.y*n.y)+4.*dome(P,n)*up)
++WHITE*(.6*tube(x,uTube*2.,.15+px)+.05*tube(x,uTube*2.,.5+px))*smoothstep(.02,.4,abs(h.y))*(1.-low*min(1.,.55+uLoose*30.))*(1.+2.*g*g*g)+WHITE*ROOM.w*.5*pow(max(dot(h,ROOM.xyz),0.),4.);
 c*=(1.-.09*(1.-smoothstep(.03,.12,min(z.x,z.y)))*(1.-smoothstep(.08,.35,fine)))*mix(1.,.16+1.5*exp(e*6.),min(1.,uLoose*30.));}
 c+=(1.-smoothstep(0.,1.4,abs(e+w)/w))*(uMirror>.5?.1:1.)*(.04+1.1*dome(P,vec3(0.,1.,0.)));
 if(uMirror>.5)c=sqrt(c/(1.+c));else c=done(c,gl_FragCoord.xy/uRes);
@@ -185,23 +187,31 @@ export async function sheet(kit, canvas) {
         uPeel: [Math.cos(p.way), Math.sin(p.way), p.l, p.bow], uBend: [p.soft, p.angle, p.twist, p.sag], uForm: [p.cone, p.lip, p.slant], uLoose: p.loose,
         uSpan: p.span || [-1.6 * p.l, 1.6 * p.l],
       };
-      // the raised film, as the eye sees it (0), then as the lacquer mirrors it (1), half as large
+      // the raised film, as the eye sees it (0), then as the lacquer mirrors it (1), half as large; its
+      // edges are smoothed by the graphics card (four samples a dot), then copied into a texture
       seen.forEach((s, uMirror) => {
         const [a, b] = [w >> uMirror, h >> uMirror];
         if (size !== w * 1e4 + h) {
           gl.deleteTexture(s.t);
           s.t = kit.texture(a, b);
+          gl.bindRenderbuffer(gl.RENDERBUFFER, (s.m ??= gl.createRenderbuffer()));
+          gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.RGBA8, a, b);
         }
-        s.f = kit.into(s.t, a, b, () => {
+        kit.into(s.t, a, b, () => {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, (s.n ??= gl.createFramebuffer()));
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, s.m);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
-          if (bare) return;
-          gl.enable(gl.BLEND);
-          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-          lift.set({ ...set, uMirror });
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 130, 48);
-          gl.disable(gl.BLEND);
-        }, s.f);
+          if (!bare) {
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            lift.set({ ...set, uMirror });
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 282, 32);
+            gl.disable(gl.BLEND);
+          }
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.f);
+          gl.blitFramebuffer(0, 0, a, b, 0, 0, a, b, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        }, (s.f ??= gl.createFramebuffer()));
       });
       size = w * 1e4 + h;
       kit.show(ctx, w, h, () => {
@@ -318,7 +328,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
       if (hand?.at) goal.l = clamp(goal.l + hand.gap * (hand.gap < 0 ? Math.exp(-Math.abs(hand.at[0] - hand.x) / 90) : 1), 0.012, 1.6);
       if (calm) return Object.assign(now, goal), false;
       const [w, d] = hand?.at ? [26, 0.9] : [10.5, 0.44];
-      let busy = !!hand?.at;
+      let busy = false;
       for (const k in goal) {
         for (let i = 0; i < 2; i++) {
           speed[k] += (w * w * (goal[k] - now[k]) - 2 * d * w * speed[k]) * (dt / 2);
@@ -360,10 +370,6 @@ export async function start(sec, { software = false, calm = false } = {}) {
       const dt = moving && last ? Math.min(0.034, (clock - last) / 1000) : 0.016;
       last = moving ? clock : 0;
       const busy = moving && move(dt);
-      if (!moving) {
-        const k = Math.min(1.5, Math.sqrt(2.6e6 / (w * h)));
-        [w, h] = [Math.round(w * k), Math.round(h * k)];
-      }
       film.draw(w, h, look, pose(), on, [mouse && !calm ? (mouse[0] / view.w - 0.5) * 0.12 : 0, roll * 0.3]);
       sec.classList.add('is-live');
       if (!busy) last = 0;
