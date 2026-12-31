@@ -159,7 +159,7 @@
 }
 .forfait__price {
   margin: 0;
-  font-family: 'Archivo Geant', var(--font);
+  font-family: var(--font-giant);
   font-weight: 600;
   font-stretch: 112%;
   font-size: clamp(3rem, 15vw, 3.75rem);

@@ -10,9 +10,12 @@
   font-stretch: 112%;
   src: url('../../fonts/archivo-geant.woff2') format('woff2');
 }
+:root {
+  --font-giant: 'Archivo Geant', 'Archivo attente', 'Archivo attente Android', 'Archivo attente Android 12', var(--font);
+}
 .giant {
   margin: 0;
-  font-family: 'Archivo Geant', var(--font);
+  font-family: var(--font-giant);
   font-weight: 600;
   font-stretch: 112%;
   font-size: clamp(2.35rem, 12vw, 3rem);
