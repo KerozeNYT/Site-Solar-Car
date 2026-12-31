@@ -10,8 +10,8 @@ Un fichier par scène, dans `content/scenes/` :
 |---|---|---|
 | Accueil, après le film | le capot noir que le pouce polit | `capot.js` |
 | Accueil | les six prestations, avec leurs prix | `bandes.js` |
-| Accueil | de vraies voitures passées par l'atelier | `vrais.js` |
-| Accueil, tout en bas | la dernière image, avec le téléphone | `fin.js` |
+| Accueil | un vrai phare, avant puis après, et trois vraies voitures | `vrais.js` |
+| Accueil, tout en bas | le plafond de l'atelier qui s'éteint, avec le téléphone | `fin.js` |
 | Vitres teintées et simulateur | les six teintes, de jour puis de nuit | `teinte.js` |
 | Simulateur de vitres teintées | la teinte sur la photo du visiteur | `photo.js` |
 | Detailing | les quatre forfaits, quatre reflets | `forfaits.js` |
@@ -40,7 +40,7 @@ Une image dessinée ou calculée porte le mot « Simulation ». « Vraie photo �
 
 ## Votre voiture : plus de 450 modèles avec leur prix
 
-Le visiteur écrit « Golf » une fois. Ses prix de vitres teintées s'affichent sur toutes les pages, sa voiture est déjà remplie dans la réservation et dans le devis, et son nom est écrit dans le message WhatsApp. Elle reste dans son navigateur 90 jours. « L'oublier » l'efface.
+Le visiteur écrit « Golf » une fois. Ses prix de vitres teintées s'affichent dans les textes et les tableaux du site, sa voiture est déjà remplie dans la réservation et dans le devis, et son nom est écrit dans le message WhatsApp. Elle reste dans son navigateur 90 jours. « L'oublier » l'efface.
 
 La liste est dans `content/voitures.js`, par catégorie puis par marque :
 
