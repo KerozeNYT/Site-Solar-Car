@@ -5718,8 +5718,9 @@ html[data-saison] .ambient {
 
 /* ------------------------------------------------------------------ from one page to the next */
 /* The page one leaves goes out first, the other comes in after it: never two texts one over the other.
-   The photo of a card grows until it is the header of its page, and goes back to its card (the places
-   are worked out by src/js/passage.js). Nothing but `transform` and `opacity` moves. */
+   The photo of a card grows until it is the header of its page, and goes back to its card, always seen
+   through one window: the frame of the card, then that of the header (all is worked out by
+   src/js/passage.js). */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
@@ -5753,15 +5754,17 @@ html[data-saison] .ambient {
 .arrives::view-transition-new(photo) {
   animation: pass-in 0.24s linear both;
 }
+/* (the window is at its place a little before the photo) */
 .photo-moves::view-transition-image-pair(photo) {
   isolation: auto;
+  animation: photo-window 0.32s cubic-bezier(0.3, 0.75, 0.15, 1) both;
 }
 .photo-moves::view-transition-old(photo) {
   width: var(--photo-w);
   height: var(--photo-h);
   object-fit: fill;
   transform-origin: 0 0;
-  animation: photo-from 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-out 0.12s 0.24s linear forwards, photo-opens 0.2s ease-out;
+  animation: photo-from 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-out 0.12s 0.2s linear forwards;
 }
 .photo-moves::view-transition-new(photo) {
   width: 100%;
@@ -5770,17 +5773,11 @@ html[data-saison] .ambient {
   transform-origin: 0 0;
   animation: photo-to 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.17s 0.09s linear both;
 }
-/* on the way back, the header is larger than the card it returns to: what sticks out goes first */
-.photo-returns::view-transition-old(photo) {
-  animation-name: photo-from, pass-out;
-  animation-duration: 0.44s, 0.15s;
-  animation-delay: 0s, 0.09s;
-}
 .photo-returns::view-transition-new(photo) {
   animation: photo-enters 0.34s cubic-bezier(0.4, 0, 0.6, 1) reverse both, photo-opens 0.22s 0.12s ease-in reverse both;
 }
 .photo-moves.photo-returns::view-transition-new(photo) {
-  animation: photo-to 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.13s 0.02s linear both, photo-opens 0.26s 0.18s ease-in reverse both;
+  animation: photo-to 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.17s 0.05s linear both;
 }
 @keyframes photo-enters {
   30% {
@@ -5798,6 +5795,14 @@ html[data-saison] .ambient {
   }
   to {
     clip-path: inset(0);
+  }
+}
+@keyframes photo-window {
+  from {
+    clip-path: var(--photo-o);
+  }
+  to {
+    clip-path: var(--photo-p);
   }
 }
 @keyframes pass-out {
