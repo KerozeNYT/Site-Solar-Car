@@ -72,7 +72,7 @@
   background: #0b0c10;
   box-shadow: 0 -1px rgba(255, 255, 255, 0.11), 0 -18px 40px rgba(0, 0, 0, 0.5);
 }
-.essai__panel > div { display: none }
+.essai__panel > div { display: none; grid-template-columns: minmax(0, 1fr) }
 .essai[data-step='wait'] [data-for='wait'],
 .essai[data-step='bad'] [data-for='bad'],
 .essai[data-step='loop'] [data-for='loop'],
@@ -80,7 +80,6 @@
 .essai[data-step='law'] [data-for='law'],
 .essai[data-step='shade'] [data-for='shade'] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   animation: essai-step 0.34s var(--ease) both;
 }

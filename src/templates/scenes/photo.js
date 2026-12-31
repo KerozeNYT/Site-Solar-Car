@@ -98,7 +98,7 @@ export function photoScene(ctx) {
         <div data-for="bad">${title(nb(p.unreadable), true, 'alert')}${file(p.other, ICON.choose, 'btn--ghost')}${chat ? `<a class="btn btn--ghost" href="${esc(chat)}" rel="noopener" target="_blank">${esc(p.chat[0])}</a>` : ''}</div>
         <div data-for="loop"><svg class="essai__hint" viewBox="0 0 88 60" aria-hidden="true"><path d="M17 43l12-22c1.5-2.6 3.5-4 7-4h21c4 0 6.5 1.2 9 4l8 12v10z"/><path pathLength="1" d="M24 12C10 20 4 40 12 48s54 8 68 0 2-30-12-37S40 6 22 14"/></svg><div>${title(both(p.loop))}<p class="essai__note">${both(p.loopNote)}</p><p class="essai__note essai__keys" id="essai-keys">${nb(p.keys)}</p></div></div>
         <div data-for="side">${title(nb(p.side))}<div class="essai__sides">${['front', 'rear'].map((s) => `<button type="button" data-side="${s}">${car(s)}<b>${esc(p[s][0])}</b><small>${esc(p[s][1])}</small></button>`).join('')}</div><p class="essai__note">${nb(p.again)}</p></div>
-        <div data-for="law">${title(nb(p.law))}<p class="essai__note">${nb(p.lawNote.replaceAll('{min}', glazing.frontMin))}</p><button class="btn btn--ghost" type="button" data-act="next">${esc(p.lawNext)}</button></div>
+        <div data-for="law">${title(nb(p.law))}<p class="essai__note">${nb(p.lawNote.replaceAll('{min}', glazing.frontMin)).replace('au-dessus', '<span style="white-space:nowrap">$&</span>')}</p><button class="btn btn--ghost" type="button" data-act="next">${esc(p.lawNext)}</button></div>
         <div data-for="shade">
           <div class="essai__acts">${act('undo', p.undo, ICON.undo)}${act('bare', p.bare, ICON.bare)}${act('keep', p.keep, ICON.keep)}</div>
           ${glasses(T.shades, c.glasses)}
