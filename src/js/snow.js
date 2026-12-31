@@ -4,11 +4,11 @@
  * `.saison-fx` (fixed, under the header, never in the way: pointer-events none).
  *
  * Light on purpose: started once the page has loaded and is idle, never before its main picture;
- * fewer flakes on a phone; each flake shape drawn once into a small sprite; paused while the tab is
- * hidden; nothing at all for the visitors who asked their device to reduce motion (the CSS hides
- * the layer for them too, src/styles/main.css « seasonal looks »). Without the script, the CSS
- * sprinkle of small dots stays.
+ * fewer flakes on a phone; each flake shape drawn once into a small sprite; only over the top of the
+ * page (src/js/saison.js); nothing at all for the visitors who asked their device to reduce motion
+ * (the CSS hides the layer for them too, src/styles/main.css « seasonal looks »).
  */
+import { overTheTop } from './saison.js';
 
 /** a six-branch crystal, white, into a square sprite of `size` px */
 function crystal(size, dpr) {
@@ -68,9 +68,8 @@ export function startSnow() {
   const go = () => {
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
     const canvas = document.createElement('canvas');
-    canvas.className = 'saison-fx__snow';
+    canvas.className = 'saison-fx__snow is-out';
     host.append(canvas);
-    host.classList.add('is-snowing');
     const g = canvas.getContext('2d');
     // three depths: far (small, slow, faint), middle, near (big crystals, faster)
     const depths = [
@@ -138,7 +137,6 @@ export function startSnow() {
       }
       raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
     let timer = 0;
     addEventListener(
       'resize',
@@ -148,14 +146,18 @@ export function startSnow() {
       },
       { passive: true }
     );
-    // a hidden tab draws nothing
-    document.addEventListener('visibilitychange', () => {
-      cancelAnimationFrame(raf);
-      if (!document.hidden) {
+    overTheTop(
+      canvas,
+      () => {
+        if (raf) return;
         t0 = performance.now();
         raf = requestAnimationFrame(frame);
+      },
+      () => {
+        cancelAnimationFrame(raf);
+        raf = 0;
       }
-    });
+    );
   };
   const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
   if (document.readyState === 'complete') idle();

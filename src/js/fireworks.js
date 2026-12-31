@@ -4,14 +4,15 @@
  *   - a fireworks show of about ten seconds when a visitor arrives (once a visit; ?feux=1 shows it
  *     again): gold, rose, violet, cyan, emerald; open bursts, rings, gold willows that fall slowly,
  *     and crackling ones that end in white glitter;
- *   - then now and then (every 14 to 26 s) one or two bursts, only while the top of the page is on
- *     screen: nothing over the text being read further down;
- *   - light confetti falling all the time, like the Christmas snow (src/js/snow.js).
+ *   - then now and then (every 14 to 26 s) one or two bursts;
+ *   - light confetti, like the Christmas snow (src/js/snow.js).
  *
- * Light on purpose, like the snow: started once the page has loaded and is idle, never before its
- * main picture; fewer sparks and confetti on a phone; paused while the tab is hidden; nothing at all
- * for the visitors who asked their device to reduce motion (the CSS hides the layer for them too).
+ * All of it over the top of the page only (src/js/saison.js). Light on purpose, like the snow: started
+ * once the page has loaded and is idle, never before its main picture; fewer sparks and confetti on a
+ * phone; nothing at all for the visitors who asked their device to reduce motion (the CSS hides the
+ * layer for them too).
  */
+import { overTheTop } from './saison.js';
 
 const KEY = 'sc37-feux';
 const GOLD = ['#f6e3a6', '#e9cd82', '#d4a943', '#fff3d1'];
@@ -32,7 +33,7 @@ export function startFireworks() {
   const go = () => {
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
     const canvas = document.createElement('canvas');
-    canvas.className = 'saison-fx__feux';
+    canvas.className = 'saison-fx__feux is-out';
     host.append(canvas);
     const g = canvas.getContext('2d');
     const rnd = (a, b) => a + Math.random() * (b - a);
@@ -128,13 +129,11 @@ export function startFireworks() {
         queue.shift();
         launch(...spot());
       }
-      // now and then, only near the top of the page
+      // now and then
       if (clock >= encore) {
         encore = clock + rnd(14, 26);
-        if (scrollY < H * 0.6) {
-          launch(...spot());
-          if (Math.random() < 0.5) queue.push(clock + rnd(0.3, 0.7)), queue.sort((a, b) => a - b);
-        }
+        launch(...spot());
+        if (Math.random() < 0.5) queue.push(clock + rnd(0.3, 0.7)), queue.sort((a, b) => a - b);
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
@@ -224,7 +223,6 @@ export function startFireworks() {
       g.globalAlpha = 1;
       raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
     let timer = 0;
     addEventListener(
       'resize',
@@ -234,14 +232,18 @@ export function startFireworks() {
       },
       { passive: true }
     );
-    // a hidden tab draws nothing (and picks up where it was)
-    document.addEventListener('visibilitychange', () => {
-      cancelAnimationFrame(raf);
-      if (!document.hidden) {
+    overTheTop(
+      canvas,
+      () => {
+        if (raf) return;
         t0 = performance.now();
         raf = requestAnimationFrame(frame);
+      },
+      () => {
+        cancelAnimationFrame(raf);
+        raf = 0;
       }
-    });
+    );
   };
   const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600));
   if (document.readyState === 'complete') idle();
