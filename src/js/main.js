@@ -420,27 +420,34 @@ if (bar && 'IntersectionObserver' in window) {
 }
 
 // ---------------------------------------------------------------- reveal on scroll
-// Only what is still below the screen fades in: the first report of the observer says where each
-// element is, without forcing a layout (nor the logos of a band not yet shown); what the visitor
-// already sees is left as it is (no flash, the page's main picture is never hidden).
+// A block fades in as it enters the screen. It is hidden only when it comes near, 200 to 700 px below
+// the screen: further down everything stays visible, for a page thrown far with the thumb (no empty
+// screen on arrival), a link to a title further down, and a robot that reads without scrolling (its
+// window can be 12,000 px tall: nothing fades there). Closer than 200 px, or already on the screen, a
+// block is left as it is (no flash).
 if (!reduceMotion && 'IntersectionObserver' in window) {
-  const seen = new WeakSet();
-  const io = new IntersectionObserver((entries) => {
+  const arrived = new IntersectionObserver((entries) => {
     for (const en of entries) {
-      const el = en.target;
-      if (!seen.has(el)) {
-        seen.add(el);
-        if (en.isIntersecting) io.unobserve(el);
-        else el.classList.add('reveal');
-      } else if (en.isIntersecting) {
-        el.classList.add('is-in');
-        io.unobserve(el);
-      }
+      if (!en.isIntersecting) continue;
+      en.target.classList.add('is-in');
+      arrived.unobserve(en.target);
     }
   });
+  const near = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting, boundingClientRect } of entries) {
+        if (!isIntersecting) continue;
+        near.unobserve(target);
+        if (boundingClientRect.top < innerHeight + 200 || innerHeight > 3000) continue;
+        target.classList.add('reveal');
+        arrived.observe(target);
+      }
+    },
+    { rootMargin: '0px 0px 700px 0px' }
+  );
   document
     .querySelectorAll('.service-card, .steps li, .benefits li, .faq__item, .checklist li, .reveal-up, .guide-card, .related__list li, .section-head, .cov-offer, .work, .price-table')
-    .forEach((el) => io.observe(el));
+    .forEach((el) => near.observe(el));
 }
 
 // ---------------------------------------------------------------- Google rating at the top of a page
