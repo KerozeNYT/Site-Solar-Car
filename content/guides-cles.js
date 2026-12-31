@@ -20,7 +20,7 @@ export const guideKeys = {
   'phares-jaunis-renovation': { key: `${e(headlights.renovation)} les deux`, note: 'polissage et protection', go: ['Voir la rénovation', '/renovation-phares/'], head: { id: 'volvo-xc90-phares-avant-apres', focus: '50% 47%' } },
   'ciel-etoile-voiture': { key: `${starlight.range.min} à ${e(starlight.range.max).replace('1490', '1\u00a0490')}`, note: 'posé, selon la voiture', go: ['Composer mon ciel', '/ciel-etoile/#ciel'] },
   'polissage-ceramique-cire': { key: packages, note: 'quatre forfaits', go: ['Comparer les forfaits', '/detailing-carrosserie/#forfaits'] },
-  'prix-vitres-teintees-tours': { key: `${Math.min(...rear)} à ${e(Math.max(...rear))}`, note: 'les vitres arrière, posées', go: ['Trouver mon prix', '/vitres-teintees/#simulateur'] },
+  'prix-vitres-teintees-tours': { key: `${Math.min(...rear)} à ${e(Math.max(...rear))}`, note: 'les vitres arrière, posées', go: ['Trouver mon prix', '#modeles'] },
   'choisir-teinte-vitres': { key: '15 à 25 %', note: 'le plus courant à l’arrière', go: shades },
   'film-nano-ceramique': { key: '85 %', note: 'des infrarouges, selon le fabricant', go: shades },
   'covering-voiture-prix': { key: wrap, note: 'le covering complet', go: ['Voir les offres', '/covering-dechromage/#offres-title'] },

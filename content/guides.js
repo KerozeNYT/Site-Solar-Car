@@ -94,7 +94,7 @@ const baseGuides = [
           '25 % à 15 % : intimité nette, le choix le plus courant à l’arrière ;',
           '5 % : noir profond, intimité maximale.',
         ],
-        p: ['Le simulateur de notre page vitres teintées affiche le prix de votre catégorie de véhicule en deux clics ; les teintes, elles, se comparent à l’atelier, échantillons posés sur votre vitre.'],
+        p: ['Le simulateur de notre page vitres teintées affiche le prix de votre catégorie de véhicule en deux clics. Les teintes, elles, se comparent d’abord à l’écran, dans le [simulateur de vitres teintées](/simulateur-vitres-teintees/), puis à l’atelier, échantillons posés sur votre vitre.'],
       },
     ],
     faq: [
@@ -380,7 +380,7 @@ const baseGuides = [
     },
     kicker: 'Tarifs',
     published: '2026-10-13',
-    updated: '2026-12-09',
+    updated: '2026-12-31',
     service: 'vitres-teintees',
     brief: [
       `Forfait 3/4 arrière (vitres arrière et lunette) : de ${Math.min(...Object.values(tint.rearPackage))} à ${Math.max(...Object.values(tint.rearPackage))} € selon la catégorie du véhicule, film et pose compris.`,
@@ -419,6 +419,7 @@ const baseGuides = [
         h2: 'Obtenir votre prix exact',
         p: [
           'Le simulateur de la page vitres teintées affiche le tarif de votre catégorie en direct, selon les vitres choisies. Le devis confirme ensuite le prix après un coup d’œil au véhicule.',
+          'Vous hésitez entre deux teintes ? Le prix est le même : comparez-les dans le [simulateur de vitres teintées](/simulateur-vitres-teintees/), de jour puis de nuit.',
         ],
       },
     ],
@@ -457,6 +458,7 @@ const baseGuides = [
       },
       {
         h2: 'Le rendu de chaque teinte',
+        p: ['Du film le plus foncé au plus clair. Pour les voir l’un après l’autre, de jour puis de nuit : le [simulateur de vitres teintées](/simulateur-vitres-teintees/).'],
         list: [
           '5 % : noir profond, intérieur quasiment invisible de l’extérieur ;',
           '15 % : forte intimité, le choix le plus courant à l’arrière ;',

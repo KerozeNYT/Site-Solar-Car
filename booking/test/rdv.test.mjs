@@ -2770,6 +2770,11 @@ test('a request opens on its quote, written from it: the car’s category, the w
   assert.equal(carKind('Peugeot 2008 2021'), 'suv');
   assert.equal(carKind('Renault Trafic'), 'utilitaire');
   assert.equal(carKind('Lada Niva'), null);
+  // the list of the site first (content/voitures.js): the price the page has shown
+  assert.equal(carKind('BMW Série 3 Touring (2020)'), 'break');
+  assert.equal(carKind('BMW Série 3'), 'berline');
+  assert.equal(carKind('Audi A3 Sportback'), 'citadine');
+  assert.equal(carKind('Peugeot RCZ 2012'), null); // on quote: left to the workshop
   const g = devisGuess({ vehicle: 'BMW Série 1', services: 'Vitres teintées, Feux arrière teintés, Covering' }, 'Vitres arrière, feux arrière et catadioptres, covering du toit');
   // (a fixed price for the windows and the lights only: the covering, its line, written by the workshop)
   assert.deepEqual(g.lines.map((l) => [l.preset, l.label, l.unit]), [['vt-rear-citadine', g.lines[0].label, g.lines[0].unit], ['feux-rear', g.lines[1].label, g.lines[1].unit], ['', 'Covering', '']]);

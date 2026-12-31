@@ -14,6 +14,8 @@ import { brefs, brefWhere } from '../../content/bref.js';
 import { tarifs, eur } from '../../content/tarifs.js';
 import { glazing, glazingPenalty, roadStatus } from '../../content/regulation.js';
 import { tours as fromTours } from '../../content/from-tours.js';
+import { carMarks, carPrice } from './scenes/commun.js';
+import { carField, modelsTable } from './scenes/voiture.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
@@ -1154,7 +1156,7 @@ export function homePage(ctx) {
 const jobPages = (ctx) => (ctx.landings || []).filter((l) => l.local === false);
 /** « a, b et c » */
 const frList = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}` : items.join(''));
-const inline = (t = '') => rich(t).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
+const inline = (t = '') => carMarks(rich(t)).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
 const cell = (v) => (v === true ? '<span class="yes" aria-label="oui">✓</span>' : v === false ? '<span class="no">non</span>' : inline(String(v)));
 
 /** what a visitor in a hurry, and an AI engine, must find at once on a service page (content/bref.js) */
@@ -1282,8 +1284,9 @@ function richSections(ctx, s, between = () => '') {
         const swatch = (v) => (shades ? `<span class="shade" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>` : '');
         const slides = `<p class="slide-hint" aria-hidden="true">Faites glisser pour ${shades ? 'voir les autres teintes' : 'comparer'} <span>→</span></p>`;
         const long = !prices && !shades && x.rows.length > 7;
+        // (`types`: the category of the visitor's car, on each line of the window tint prices)
         const table = `<div class="compare${kind}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
-          .map((r) => `<tr><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
+          .map((r, i) => `<tr${x.types ? ` data-voiture-type="${x.types[i]}"` : ''}><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>${prices ? '' : slides}`;
         const after = `${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}`;
         inner = `<div class="container"><div class="section-head">${head}</div>${long ? foldText(table, plain(x.title), 'Ouvrir le comparatif') : table}${prices && x.note?.length > FOLD_TEXT ? foldText(after, plain(x.title), 'Précisions sur les prix et les trajets') : after}</div>`;
@@ -2016,6 +2019,7 @@ export function legalPage(ctx) {
       ${ctx.booking?.bookingRules?.api ? '<p><strong>Lettre d’information :</strong> si vous vous y inscrivez (page « Actualités »), votre adresse e-mail est enregistrée dans le fichier clients de l’atelier, une fois l’inscription confirmée par le lien de l’e-mail reçu, pour vous envoyer les nouveautés et les offres de l’atelier (base légale : votre consentement, article 6.1.a du RGPD). Chaque lettre comporte un lien pour vous désinscrire en un clic ; sans confirmation, l’adresse est effacée sous 7 jours.</p>' : ''}
       ${b.instagramFeed?.feedUrl ? '<p>Les dernières publications Instagram sont chargées depuis le service de flux qui les met à disposition ; ce service reçoit alors l’adresse IP du visiteur.</p>' : ''}
       <p><strong>Durée de conservation :</strong> ${l.retention ? esc(l.retention) : 'le temps nécessaire pour répondre à votre demande et en assurer le suivi'}.</p>
+      <p><strong>Votre voiture :</strong> si vous l’indiquez pour voir ses prix, elle est gardée dans votre navigateur pendant 90 jours. Elle n’est pas envoyée tant que vous ne validez pas un formulaire ou n’ouvrez pas le message WhatsApp préparé pour vous, où son nom est écrit. « L’oublier » l’efface. La teinte choisie sur le site est gardée le temps de la visite et proposée dans le message du formulaire.</p>
       <p><strong>Vos droits :</strong> vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation du traitement, vous y opposer ou demander leur portabilité en écrivant${b.email ? ` à ${esc(b.email)}` : ' à l’atelier'}. Si vous estimez que vos droits ne sont pas respectés, vous pouvez adresser une réclamation à la CNIL (<a href="https://www.cnil.fr" rel="noopener">cnil.fr</a>).</p>
       ${b.stats?.endpoint ? `<h3>Mesure d’audience</h3>
       <p>Le site compte ses visites <strong>sans cookie</strong> et sans rien enregistrer sur votre appareil. À chaque page vue, il transmet à son serveur (hébergé par Cloudflare) l’adresse de la page, le nom du site d’où vous arrivez, le type d’écran (téléphone ou ordinateur) et, le cas échéant, l’action effectuée (appel, demande de devis, simulateur…) ; avec une demande de devis ou une réservation, il compte aussi vos réponses à « Comment nous avez-vous connus ? ». Ni votre adresse IP ni aucun identifiant ne sont conservés : ces données servent uniquement à établir des statistiques de fréquentation, sont réservées à l’atelier et effacées au bout de 25 mois (base légale : l’intérêt légitime de l’atelier à connaître la fréquentation de son site, article 6.1.f du RGPD).${b.stats.cloudflareToken ? ' Le service Cloudflare Web Analytics (Cloudflare, Inc.) mesure aussi, sans cookie, la fréquentation et la vitesse d’affichage des pages ; il reçoit pour cela l’adresse IP du visiteur, sans l’utiliser pour le suivre.' : ''}</p>
@@ -2123,11 +2127,11 @@ export function tarifsPage(ctx) {
         <p>${esc(x.text)}</p>
       </div>
       <div class="tarif__body">
-        <table class="price-table tarif__table${x.head.length > 2 ? ' tarif__table--two' : ''}">
+        ${x.models ? modelsTable() : `<table class="price-table tarif__table${x.head.length > 2 ? ' tarif__table--two' : ''}">
           <caption>${esc(x.caption)}</caption>
           <thead><tr>${x.head.map((h, i) => `<th scope="col"${i ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
           <tbody>${x.rows.map((r) => `<tr><th scope="row">${inline(r.name)}${r.small ? `<small>${esc(r.small)}</small>` : ''}</th>${r.prices.map((p) => `<td class="num">${figure(p)}</td>`).join('')}</tr>`).join('')}</tbody>
-        </table>
+        </table>`}
         ${x.more ? `<ul class="tarif__more">${x.more.map(([n, p]) => `<li><span>${esc(n)}</span> <strong>${esc(p)}</strong></li>`).join('')}</ul>` : ''}
         ${x.note ? `<p class="price-note">${esc(x.note)}</p>` : ''}
         <div class="ctas">${button(x.main, 'btn--primary')}${button(x.page, 'btn--ghost')}</div>
@@ -2145,7 +2149,7 @@ export function tarifsPage(ctx) {
         <div class="ctas tarifs-top__ctas">${online ? '<a class="btn btn--primary" href="/reservation/">Prendre RDV</a>' : ''}<a class="btn ${online ? 'btn--ghost' : 'btn--primary'}" href="/contact/">Demander un devis</a></div>
       </div>
       <ul class="board" aria-label="Les prix en bref">${T.board
-        .map((r) => `<li><a href="#${esc(r.to)}" data-scroll><span class="board__name">${esc(r.name)}</span><span class="board__price">${esc(r.price)}</span><span class="board__time">${esc(r.time)}</span></a></li>`)
+        .map((r) => `<li><a href="#${esc(r.to)}" data-scroll${r.car ? ' data-voiture-open' : ''}><span class="board__name">${esc(r.name)}</span><span class="board__price">${r.car ? carPrice(r.car, r.price) : esc(r.price)}</span><span class="board__time">${r.car ? `<span class="mot" data-voiture>selon votre voiture</span><span class="sans-devis"> · ${esc(r.time)}</span>` : esc(r.time)}</span></a></li>`)
         .join('')}</ul>
     </div>
   </section>
@@ -2343,7 +2347,7 @@ export function guidePage(ctx, x) {
     ? `<section class="guide__sources" aria-labelledby="sources-officielles"><h2 id="sources-officielles">Sources officielles</h2><ul>${x.sources.list.map((o) => `<li><a href="${esc(o.url)}" rel="noopener" target="_blank">${esc(o.label)}</a> <span>${esc(o.by)}</span></li>`).join('')}</ul>${x.sources.note ? `<p>${esc(x.sources.note)}</p>` : ''}</section>`
     : '';
   const section = (sec, i) =>
-    `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
+    `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}${sec.models ? modelsTable({ title: false }) : ''}`;
   const article = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -3384,6 +3388,10 @@ function howHeardField(ctx, id) {
 
 const BOOKING_INTRO = 'Vitres teintées et feux teintés : choisissez votre prestation et votre créneau, puis réglez un acompte de 30 % ou la totalité. Paiement sécurisé par Stripe, rendez-vous confirmé aussitôt.';
 
+/** the service named in the address is open before the first image, so that the steps under it do not
+ *  jump (src/js/booking.js ticks it a moment later) */
+const openNamed = `<script>for(const[a,b]of[['vitres','tint'],['feux','lights']])if(new RegExp('[?&]prestation=[^&]*'+a).test(location.search))document.querySelector('[data-block='+b+']').hidden=!1</script>`;
+
 /** The booking page: a form that works step by step (the script fills prices and free slots). */
 export function reservationPage(ctx) {
   const b = ctx.business;
@@ -3418,8 +3426,9 @@ export function reservationPage(ctx) {
           </div>
           <div class="booking__block" data-block="tint" hidden>
             <p class="booking__label">Votre véhicule</p>
+            ${carField({ hint: 'Écrivez son nom, ou choisissez sa catégorie.', small: true })}
             <div class="picks picks--vehicles">${bookableVehicles.map((v) => radio('vehicle', v.id, `<b>${esc(v.label)}</b>`, `<small>ex. ${esc((v.models || [v.example]).join(', '))}</small>`)).join('')}</div>
-            <p class="form__hint">${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
+            <p class="form__hint">Prix confirmé à l’atelier, une fois la voiture vue. ${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
             <p class="booking__label">Formule</p>
             <div class="picks picks--formulas">${tintFormulas.map((f) => radio('formula', f.id, `<b>${esc(f.label)}</b><small>${esc(f.text)}</small>`, `<span class="pick__meta"><span data-formula-price="${f.id}"></span></span>`)).join('')}</div>
             <div data-rearwindow hidden>
@@ -3439,6 +3448,7 @@ export function reservationPage(ctx) {
             <div class="picks">${lightsBooking.pairs.map((p, i) => radio('pairs', p.id, `<b>${esc(p.label)}</b>`, `<span class="pick__meta">${lightsBooking.material.perPair.max * p.count} €</span>`, i === 0)).join('')}</div>
             <p class="form__hint">La teinte (fumé léger ou foncé) se choisit avec vous le jour du rendez-vous. PPF teinté (plus épais, protège des petits impacts) : <a href="/feux-arriere-teintes/">sur devis</a>.</p>
           </div>
+          ${openNamed}
         </fieldset>
 
         <fieldset class="booking__step" data-step="slot" disabled>

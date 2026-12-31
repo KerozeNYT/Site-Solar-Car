@@ -51,18 +51,18 @@ const frontVerdict = (v) =>
 // The vehicle types of the simulator, each mapped to a pricing category of content/pricing.js.
 // `cat: null` = specific package, priced on quote.
 const vehicleRows = [
-  { label: 'Petite citadine', example: 'Fiat 500', cat: 'citadine' },
-  { label: 'Citadine', example: 'Audi A3 Sportback', cat: 'citadine' },
-  { label: 'Berline', example: 'BMW Série 3', cat: 'berline' },
-  { label: 'Cabriolet', example: 'Audi A4 Cabriolet', cat: 'coupe' },
-  { label: 'Coupé', example: 'BMW Série 2', cat: 'coupe' },
-  { label: 'Break', example: 'Audi A6 Avant', cat: 'break' },
-  { label: 'Monospace', example: 'Renault Espace', cat: 'suv' },
-  { label: 'SUV', example: 'BMW X5', cat: 'suv' },
+  { id: 'petite-citadine', label: 'Petite citadine', example: 'Fiat 500', cat: 'citadine' },
+  { id: 'citadine', label: 'Citadine', example: 'Audi A3 Sportback', cat: 'citadine' },
+  { id: 'berline', label: 'Berline', example: 'BMW Série 3', cat: 'berline' },
+  { id: 'cabriolet', label: 'Cabriolet', example: 'Audi A4 Cabriolet', cat: 'coupe' },
+  { id: 'coupe', label: 'Coupé', example: 'BMW Série 2', cat: 'coupe' },
+  { id: 'break', label: 'Break', example: 'Audi A6 Avant', cat: 'break' },
+  { id: 'monospace', label: 'Monospace', example: 'Renault Espace', cat: 'suv' },
+  { id: 'suv', label: 'SUV', example: 'BMW X5', cat: 'suv' },
   // the Tesla Model 3: the « berline » price, its rear window up to the factory tint or whole
-  { label: '[Tesla Model 3](/vitres-teintees-tesla-model-3/), lunette jusqu’à la teinte d’origine', example: null, cat: 'berline' },
-  { label: '[Tesla Model 3](/vitres-teintees-tesla-model-3/), lunette entière', example: null, cat: 'berline', whole: true },
-  { label: 'Utilitaire', example: 'Volkswagen Transporter', cat: 'utilitaire' },
+  { label: '[Tesla Model 3](/vitres-teintees-tesla-model-3/), lunette jusqu’à la teinte d’origine', id: 'tesla', example: null, cat: 'berline' },
+  { label: '[Tesla Model 3](/vitres-teintees-tesla-model-3/), lunette entière', id: 'tesla', example: null, cat: 'berline', whole: true },
+  { id: 'utilitaire', label: 'Utilitaire', example: 'Volkswagen Transporter', cat: 'utilitaire' },
 ];
 
 const priceRow = ({ label, example, cat, whole }) =>
@@ -95,10 +95,11 @@ export const sections = [
     id: 'grille-tarifs',
     kicker: 'Tarifs',
     title: 'Le prix selon *votre véhicule*',
-    lead: `Le tarif dépend de la taille du véhicule et des vitres traitées, jamais de la teinte choisie : de ${darkest} % à ${lightest} %, le prix reste identique. Le forfait vitres arrière démarre à ${priceText.tintFrom}, film posé.`,
+    lead: `Le tarif dépend de la taille du véhicule et des vitres traitées, jamais de la teinte choisie : de ${darkest} % à ${lightest} %, le prix reste identique. Forfait vitres arrière de [votre voiture](/guides/prix-vitres-teintees-tours/#modeles) : [dès ${priceText.tintFrom}](rear), film posé.`,
     caption: 'Prix indicatifs, film et pose compris, selon le type de véhicule',
     head: ['Véhicule', 'Vitres arrière', 'Vitres avant seules', 'Toutes les vitres (hors pare-brise)'],
     rows: vehicleRows.map(priceRow),
+    types: vehicleRows.map((v) => v.id), // the visitor's own line is lit (src/js/voiture.js)
     note: `Prix indicatifs (TVA non applicable, art. 293 B du CGI), confirmés par le devis une fois le véhicule vu (forme des vitres, ancien film éventuel). « Vitres arrière » : vitres latérales arrière, custodes et lunette. Les vitres avant se posent uniquement avec un film qui laisse au vitrage complet au moins ${G.frontMin} % de lumière : voir [ce que dit la loi](/vitres-teintees/#loi-vitres-teintees). Le pare-brise se chiffre à part. Ce qui fait varier le prix : [prix des vitres teintées à Tours](/guides/prix-vitres-teintees-tours/).`,
   },
   {

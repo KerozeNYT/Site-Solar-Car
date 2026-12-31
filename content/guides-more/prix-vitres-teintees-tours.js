@@ -12,6 +12,7 @@ import { priceText as P, tint, vehicleTypes } from '../pricing.js';
 import { glazing as G } from '../regulation.js';
 import { giftCard, premium } from '../offers.js';
 import { bookingRules } from '../booking.js';
+import { nombre } from '../voitures.js';
 
 /** 1000 -> « 1 000 » */
 const big = (n) => n.toLocaleString("fr-FR");
@@ -37,15 +38,11 @@ export const sections = [
   {
     h2: 'Dans quelle catégorie entre votre voiture ?',
     after: 'Nos tarifs indicatifs',
-    p: ['La catégorie dépend du nombre, de la taille et de la forme des vitres, pas de la marque. Quelques repères :'],
-    list: [
-      'petite citadine et citadine : Fiat 500, Peugeot 208, Renault Clio, Audi A3, BMW Série 1 ;',
-      'berline : BMW Série 3, Peugeot 508, et les coupés à grande lunette comme l’Audi A5 Coupé ;',
-      'coupé / cabriolet : les petits modèles, comme la BMW Série 2 Coupé, l’Audi TT ou la Mini Cabrio ;',
-      'break : Audi A6 Avant, Peugeot 308 SW, BMW Série 3 Touring ;',
-      'monospace, SUV et 4×4 : Renault Espace, BMW X5, Peugeot 3008, Volkswagen Tiguan ;',
-      'utilitaire : Volkswagen Transporter, Renault Trafic, Mercedes Vito.',
+    p: [
+      `La catégorie dépend du nombre, de la taille et de la forme des vitres, pas de la marque. Les petits coupés, comme l’Audi TT, ont leur propre prix ; un coupé à grande lunette, comme l’Audi A5, compte comme une berline. Voici ${nombre} modèles, avec leur catégorie et leurs prix.`,
     ],
+    // the table of the models, with its search field (src/templates/scenes/voiture.js)
+    models: true,
   },
   {
     h2: 'Custodes, pare-brise, Tesla : les autres options',
