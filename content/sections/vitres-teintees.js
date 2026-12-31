@@ -131,7 +131,7 @@ export const sections = [
       {
         title: 'Garanti à vie',
         text: [
-          'Notre film nano-céramique posé à l’atelier est garanti à vie. Les conditions de la garantie vous sont remises avec votre facture ; en cas de souci, vous revenez simplement à l’atelier de Vouvray.',
+          'Notre film nano-céramique posé à l’atelier est garanti à vie, film et pose, tant que la voiture est à vous. Le certificat remis à la fin en donne les conditions ; en cas de défaut couvert, la vitre est reprise ou le film remplacé gratuitement à l’atelier.',
         ],
       },
     ],
@@ -316,7 +316,7 @@ export const faq = [
   },
   {
     q: 'Quelle garantie sur vos vitres teintées ?',
-    a: 'Le film nano-céramique posé à l’atelier est garanti à vie. Les conditions de la garantie vous sont remises avec votre facture ; en cas de souci, il suffit de revenir à l’atelier de Vouvray.',
+    a: 'Le film nano-céramique posé à l’atelier est garanti à vie, film et pose, tant que la voiture est à vous. Le certificat remis à la fin en donne les conditions ; en cas de défaut couvert, la vitre est reprise ou le film remplacé gratuitement à l’atelier, à Vouvray.',
   },
   {
     q: 'Combien coûte une voiture entièrement teintée ?',

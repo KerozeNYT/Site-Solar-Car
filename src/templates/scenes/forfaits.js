@@ -19,11 +19,11 @@ export function forfaitsScene(ctx, section, inline) {
       <canvas class="scene__canvas" aria-hidden="true"></canvas>
       <div class="forfaits__head"><div class="container"><h2 id="${section.id}-title"><span class="giant">${esc(c.title)}</span> <span class="forfaits__sub">${esc(c.sub)}</span></h2></div></div>
       <p class="simu">${esc(c.said)}<span class="only-still">${esc(c.still)}</span><span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span>${esc(c.look)}</p>
-      ${items.map((p) => tape({ tag: 'label', attrs: `for="choix-${p.id}" data-tape="${p.id}"`, name: c.tapes[p.id][0], note: c.tapes[p.id][1], price: euros(price(p.id)), from: true })).join('')}
+      ${items.map((p) => tape({ tag: 'label', attrs: `for="choix-${p.id}" id="ruban-${p.id}" data-tape="${p.id}"`, name: c.tapes[p.id][0], note: c.tapes[p.id][1], price: euros(price(p.id)), from: true })).join('')}
     </div>
     <div class="container forfaits__below">
       <fieldset class="forfaits__pick"><legend class="visually-hidden">Forfait affiché</legend>${items
-        .map((p) => `<label><input type="radio" name="choix-forfait" id="choix-${p.id}" value="${p.id}"${p.id === c.first ? ' checked' : ''}><span>${esc(c.tapes[p.id][0])}</span></label>`)
+        .map((p) => `<label><input type="radio" name="choix-forfait" id="choix-${p.id}" aria-labelledby="ruban-${p.id}" value="${p.id}"${p.id === c.first ? ' checked' : ''}><span>${esc(c.tapes[p.id][0])}</span></label>`)
         .join('')}</fieldset>
       <div class="forfaits__list">${items
         .map(

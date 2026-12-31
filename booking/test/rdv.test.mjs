@@ -2416,7 +2416,7 @@ test('a long job (« Durée » 24 h): it fills the blocks 8-12, 13-17 one after 
   assert.deepEqual(blocks(), [`${thu.slice(5)} 08:00-12:00`, `${thu.slice(5)} 13:00-17:00`, `${fri.slice(5)} 08:00-12:00`, `${fri.slice(5)} 13:00-17:00`, `${mon.slice(5)} 08:00-12:00`, `${mon.slice(5)} 13:00-17:00`]);
   assert.ok(cal[CAR].some((e) => e.extendedProperties?.private?.suiteOf === first.id && /\(suite 6\/6\)$/.test(e.summary)));
   // the client's e-mail: from Thursday 8 h to Monday 17 h
-  assert.match(mails.find((m) => m.to[0] === 'covering@example.com').html, /8\sh\s00 → lundi\s\d+\s\S+,\s17\sh\s00/);
+  assert.match(mails.find((m) => m.to[0] === 'covering@example.com').html, /8\sh\s00 → lundi\s\d+(er)?\s\S+,\s17\sh\s00/);
   // « Ma journée » on the Friday and the Monday: the car, its block
   assert.match(await (await go(`/atelier/ecran?date=${fri}`)).text(), /Lucas Martin[^]*?jour 2\/3/);
   assert.match(await (await go(`/atelier/ecran?date=${mon}`)).text(), /Lucas Martin[^]*?jour 3\/3/);

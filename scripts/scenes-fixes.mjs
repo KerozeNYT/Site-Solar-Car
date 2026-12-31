@@ -1,7 +1,8 @@
 /**
  * The still pictures of the drawn scenes (public/img/scenes/): what stays for whoever asked for
  * less motion, without JavaScript or without a graphics card. Drawn by the scenes' own code
- * (src/js/scenes/vernis.js) in a browser, then written as WebP, each under 90 KB.
+ * (src/js/scenes/vernis.js) in a browser, then written as WebP, each under 90 KB, and as AVIF, a third
+ * lighter or more: the one that nearly every browser takes.
  *
  *   node scripts/scenes-fixes.mjs [name…]     (needs Playwright and sharp)
  */
@@ -49,7 +50,9 @@ for (const name of await page.evaluate(() => Object.keys(F.fixes))) {
     const file = path.join(out, `${name}-${shape}.webp`);
     const [picture, quality] = await light(Buffer.from(data.split(',')[1], 'base64'));
     fs.writeFileSync(file, picture);
-    console.log(path.relative(root, file), Math.round(picture.length / 1024), 'Ko', 'q', quality);
+    const avif = await sharp(Buffer.from(data.split(',')[1], 'base64')).avif({ quality: 48, effort: 6 }).toBuffer();
+    fs.writeFileSync(file.replace(/webp$/, 'avif'), avif);
+    console.log(path.relative(root, file), Math.round(picture.length / 1024), 'Ko', 'q', quality, '| AVIF', Math.round(avif.length / 1024), 'Ko');
   }
 }
 await browser.close();

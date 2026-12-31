@@ -108,7 +108,7 @@ test('the gestures of the pages: scenes by name, a car said, a photo opened; nev
   await send(env, { t: 'vue', p: '/realisations/' });
   await send(env, { t: 'appel', p: '/' });
   const html = await (await page(env, `cle=${KEY}&periode=7`)).text();
-  assert.match(html, /Accueil, le capot noir<\/span><span class="rank__val">2</);
+  assert.match(html, /Accueil, le capot noir \(vu\)<\/span><span class="rank__val">2</);
   assert.match(html, /Detailing, les quatre forfaits<\/span><span class="rank__val">1</);
   assert.match(html, /nouvelle-scene<\/span><span class="rank__val">1</); // not named yet: shown as it is
   assert.match(html, /<li><span>Voitures indiquées<\/span><strong>1<\/strong>/);

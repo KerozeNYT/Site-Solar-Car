@@ -75,8 +75,25 @@ function choices(sec, calm) {
   sec.querySelectorAll('[data-tape]').forEach((el) => el.addEventListener('click', () => below.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })));
 }
 
+/** with the large letters some phones ask for, the title shrinks until it stays above the first tape
+ *  (whose place is the one of the drawing); then its second line gives way */
+function fitTitle(sec) {
+  const head = sec.querySelector('.forfaits__head');
+  const tape = sec.querySelector('[data-tape]');
+  const over = () => tape.offsetHeight && head.getBoundingClientRect().bottom > tape.getBoundingClientRect().top;
+  const fit = () => {
+    head.style.removeProperty('--serre');
+    head.classList.remove('is-serre');
+    for (let k = 0.95; k > 0.6 && over(); k -= 0.05) head.style.setProperty('--serre', k.toFixed(2));
+    head.classList.toggle('is-serre', !!over());
+  };
+  // once at the start, then whenever its size changes: the screen turned, the real letters arrived
+  new ResizeObserver(() => requestAnimationFrame(fit)).observe(head);
+}
+
 export async function start(sec, { software = false, calm = false } = {}) {
   choices(sec, calm);
+  fitTitle(sec);
   const shop = await lacquer({ software, layers: phone() ? 1 : 2 });
   if (!shop) throw new Error('no graphics card');
   const stage = sec.querySelector('.forfaits__stage');

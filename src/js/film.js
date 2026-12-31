@@ -213,7 +213,8 @@ export function startFilm(section) {
         const parts = [];
         for (let i = 1; i <= n; i++) parts.push(await blobOfOne(`${url}.p${i}`, (k) => onProgress?.((i - 1 + k) / n), turn));
         return new Blob(parts, { type: 'video/mp4' });
-      } catch {
+      } catch (err) {
+        if (!err.refused) throw err;
         /* the whole file below */
       }
     }
@@ -222,23 +223,32 @@ export function startFilm(section) {
   async function blobOfOne(url, onProgress, turn) {
     const parts = [];
     let got = 0;
+    let cuts = 0;
     for (;;) {
       await turn?.();
       const stop = new AbortController();
-      const res = await fetch(url, { signal: stop.signal, headers: got ? { Range: `bytes=${got}-` } : {} });
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-      // (a server that does not know how to go on from the middle sends it all again)
-      if (got && res.status !== 206) parts.length = got = 0;
-      const total = got + (Number(res.headers.get('content-length')) || NaN);
-      const reader = res.body.getReader();
-      while (!turn || turn() === true) {
-        const { done, value } = await reader.read();
-        if (done) return new Blob(parts, { type: 'video/mp4' });
-        parts.push(value);
-        got += value.length;
-        if (total) onProgress?.(got / total);
+      try {
+        const res = await fetch(url, { signal: stop.signal, headers: got ? { Range: `bytes=${got}-` } : {} });
+        if (!res.ok || !res.body) throw Object.assign(new Error(`HTTP ${res.status}`), { refused: true });
+        // (a server that does not know how to go on from the middle sends it all again)
+        if (got && res.status !== 206) parts.length = got = 0;
+        const total = got + (Number(res.headers.get('content-length')) || NaN);
+        const reader = res.body.getReader();
+        while (!turn || turn() === true) {
+          const { done, value } = await reader.read();
+          if (done) return new Blob(parts, { type: 'video/mp4' });
+          parts.push(value);
+          got += value.length;
+          cuts = 0;
+          if (total) onProgress?.(got / total);
+        }
+        stop.abort();
+      } catch (err) {
+        // the line was cut (a tunnel, a lift): what has come is kept, the rest is asked again a little
+        // later. Until 31 December 2026 the film never came back, its « Chargement 41 % » stayed all the visit
+        if (err.refused || ++cuts > 6) throw err;
+        await new Promise((go) => (navigator.onLine === false ? addEventListener('online', go, { once: true }) : setTimeout(go, 3000 * cuts)));
       }
-      stop.abort();
     }
   }
   /** true once the first picture is decoded, false if the browser gives up on the file */
@@ -316,7 +326,8 @@ export function startFilm(section) {
   async function load() {
     let blob = null;
     try {
-      blob = await blobOf(light, (k) => pct && (pct.textContent = `${Math.round(k * 100)} %`));
+      // (out of sight too: the pictures of the services come first when the visitor has gone down to them)
+      blob = await blobOf(light, (k) => pct && (pct.textContent = `${Math.round(k * 100)} %`), inSight);
     } catch (err) {
       console.warn('[film] direct playback', err);
     }
@@ -335,7 +346,11 @@ export function startFilm(section) {
     // (seeking a little slower)
     if (!first) {
       first = await videoView(light, 'tour__video');
-      if (!first || !(await mount(first, template))) return;
+      if (!first || !(await mount(first, template))) {
+        // no film on this device: the opening picture stays, and nothing says any more that one is coming
+        ready = loading.hidden = true;
+        return;
+      }
     }
     template.remove();
     view = first;
@@ -437,7 +452,12 @@ export function startFilm(section) {
   let running = false;
   let visible = false;
   const sight = []; // what waits for the film to be on screen
-  const inSight = () => visible || new Promise((go) => sight.push(go));
+  const seen = () => visible && !document.hidden;
+  const inSight = () => seen() || new Promise((go) => sight.push(go));
+  const back = () => {
+    if (seen()) for (const go of sight.splice(0)) go();
+  };
+  document.addEventListener('visibilitychange', back);
   function frame(now) {
     const target = timeAt(scrollY);
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
@@ -471,7 +491,7 @@ export function startFilm(section) {
   new IntersectionObserver((all) => {
     // (the last report: a busy page gives several at once, the oldest first)
     visible = all[all.length - 1].isIntersecting;
-    if (visible) for (const go of sight.splice(0)) go();
+    back();
     wake();
   }).observe(section);
   addEventListener('scroll', wake, { passive: true });

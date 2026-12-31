@@ -22,7 +22,7 @@ export function filmScene(ctx) {
   const car = (f) => esc(f.job.vehicle.replace(/ /g, '\u00a0'));
   return `<section class="vinyle" id="film" data-scene="film" data-scene-hand aria-labelledby="film-title">
     <div class="scene__stage vinyle__stage">
-      ${stillOf('film', 'Panneau noir laqué dessiné, couvert d’un film violet brillant : un coin du film est soulevé, la laque noire apparaît dessous, intacte').replace('max-aspect-ratio: 1/1', 'max-width: 599px')}
+      ${stillOf('film', 'Panneau noir laqué dessiné, couvert d’un film violet brillant : un coin du film est soulevé, la laque noire apparaît dessous, intacte', '(max-width: 599px)')}
       <canvas class="scene__canvas" aria-hidden="true"></canvas>
       <button class="vinyle__grip" type="button" aria-pressed="false" hidden><span class="visually-hidden">${esc(c.lift)}</span></button>
       <div class="vinyle__head"><h2 class="giant" id="film-title">${esc(c.title)}</h2><p class="simu">${esc(c.said)}<span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span></p></div>
@@ -37,7 +37,7 @@ export function filmScene(ctx) {
       ${films
         .map(
           (f) => `<article class="vraie" data-vraie="${f.id}">
-        <a class="vraie__photo" href="/realisations/${jobSlug(f.job)}/" tabindex="-1" aria-hidden="true"><img data-relief src="${src(f.photo, 960)}" srcset="${src(f.photo, 960)} 960w, ${src(f.photo, 1280)} 1280w" sizes="(min-width: 900px) 58vw, 100vw" width="1200" height="1600" alt="${esc(f.photo.alt)}" style="object-position:${esc(f.focus || f.photo.focus || '50% 50%')}" loading="lazy" decoding="async"></a>
+        <a class="vraie__photo" href="/realisations/${jobSlug(f.job)}/" tabindex="-1" aria-hidden="true"><img data-relief src="${src(f.photo, 960)}" srcset="${src(f.photo, 960)} 960w, ${src(f.photo, 1280)} 1280w" sizes="(min-width: 900px) 58vw, 70vw" width="1200" height="1600" alt="${esc(f.photo.alt)}" style="object-position:${esc(f.focus || f.photo.focus || '50% 50%')}" loading="lazy" decoding="async"></a>
         <div class="vraie__say">
           <p class="simu">${esc(c.seen)}</p>
           <h3>${esc(c.real)} : ${car(f)}, ${esc(f.name.toLowerCase())}.</h3>

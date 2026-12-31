@@ -212,6 +212,14 @@ export async function start(sec, { calm = false } = {}) {
       lit();
     });
     onto(glasses.find((g) => g.checked).value);
+    // this sentence and the price below follow the same shade: only the one in use is read aloud
+    const said = two.querySelector('[aria-live]');
+    const price = document.querySelector('[data-tsim-form] [aria-live]');
+    document.addEventListener('focusin', (e) => {
+      const here = two.contains(e.target);
+      said.setAttribute('aria-live', here ? 'polite' : 'off');
+      price?.setAttribute('aria-live', here ? 'off' : 'polite');
+    });
   }
   const before = chosenShade();
   if (before) (show(before), said(before));

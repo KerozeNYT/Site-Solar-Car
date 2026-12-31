@@ -199,6 +199,7 @@ export function startQuoteAccept(box) {
     const early = $('[data-qa-early]');
     const grid = $('[data-cal-grid]');
     const status = $('[data-cal-status]');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const prev = $('[data-cal-prev]');
     const next = $('[data-cal-next]');
     const timesBox = $('[data-qa-times]');
@@ -348,6 +349,7 @@ export function startQuoteAccept(box) {
     const load = async (m, advance) => {
       month = m;
       const id = ++request;
+      status.classList.remove('is-error');
       const [y, mo] = m.split('-').map(Number);
       $('[data-cal-month]').textContent = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 15)));
       const entry = monthSlots(m);
@@ -406,13 +408,14 @@ export function startQuoteAccept(box) {
       next.disabled = month >= last.slice(0, 7);
     }
 
-    function showDay(date, scroll = true) {
+    function showDay(date, chosenHere = true) {
       const day = monthData[date];
       if (!day) return;
       picked = date;
       render();
       timesBox.hidden = false;
-      $('[data-qa-times-title]').textContent = info.minutes >= DAY ? `Le ${dayLabel(date).toLowerCase()}` : `Heure d’arrivée le ${dayLabel(date).toLowerCase()}`;
+      const title = $('[data-qa-times-title]');
+      title.textContent = info.minutes >= DAY ? `Le ${dayLabel(date).toLowerCase()}` : `Heure d’arrivée le ${dayLabel(date).toLowerCase()}`;
       const list = $('[data-qa-times-list]');
       list.textContent = '';
       for (const [label, keep] of [
@@ -448,7 +451,10 @@ export function startQuoteAccept(box) {
         g.append(l);
         list.append(g);
       }
-      if (scroll) timesBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (!chosenHere) return;
+      // the hours come next: for the keyboard, for a screen reader, and whole on the screen
+      title.focus({ preventScroll: true });
+      timesBox.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
     }
 
     grid.addEventListener('click', (e) => {
@@ -468,9 +474,19 @@ export function startQuoteAccept(box) {
         const res = await fetch(`${api}/api/devis/reserver`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ n: Number(n), t, date: chosen.date, time: chosen.time, code: offer?.code?.code || '', gift: offer?.gift?.code || '', consent: { terms: true, early: !early.hidden && earlyBox.checked } }) });
         const j = await res.json();
         if (j.taken) {
-          // taken meanwhile: that month asked for again, without the slot
-          months.delete(chosen.date.slice(0, 7));
-          load(chosen.date.slice(0, 7), false);
+          // taken meanwhile: that month asked for again, on the other hours of that day
+          const { date } = chosen;
+          chosen = null;
+          picked = '';
+          months.delete(date.slice(0, 7));
+          await load(date.slice(0, 7), false);
+          timesBox.hidden = pay.hidden = true;
+          if (monthData[date]) showDay(date);
+          status.textContent = `${j.error || 'Ce créneau vient d’être pris\u00a0: choisissez-en un autre.'} ${status.textContent}`;
+          status.classList.add('is-error');
+          go.disabled = false;
+          go.textContent = payLabel();
+          return $('[data-qa-cal]').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
         }
         if (!j.ok || !j.url) throw new Error(j.error || 'La réservation n’a pas abouti.');
         location.href = j.url;

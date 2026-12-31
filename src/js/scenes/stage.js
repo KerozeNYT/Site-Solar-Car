@@ -156,18 +156,21 @@ export function followHand(move, wake) {
   for (const [n, f] of listen) addEventListener(n, f, { passive: true });
   document.documentElement.addEventListener('pointerleave', out);
   return {
-    /** gives the path since the last call; true while a finger is down */
+    /** gives the path since the last call; true while the finger moves (a finger at rest asks for no
+     *  picture: its next move, or the scroll, wakes the scene) */
     follow() {
       for (const p of path.splice(0)) move(...p, 'mouse');
       if (!hand) return false;
       hand.x += (hand.to - hand.x) * 0.35;
+      const late = Math.abs(hand.to - hand.x) > 0.5;
       const y = hand.y - (scrollY - hand.s);
       const a = (hand.at ??= [hand.x, y]);
       if (Math.hypot(hand.x - a[0], y - a[1]) > 0.5) {
         move(a[0], a[1], hand.x, y, 'touch');
         hand.at = [hand.x, y];
+        return true;
       }
-      return true;
+      return late;
     },
     get mouse() {
       return mouse;

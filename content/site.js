@@ -237,7 +237,7 @@ export const home = {
       },
       tail: {
         kicker: '02. Feux arrière teintés',
-        title: 'Un regard plus sombre, des feux *toujours lisibles*',
+        title: 'Un regard plus sombre, *une teinte choisie ensemble*',
         text: 'Film fumé coupé sur mesure, du voile léger au noir profond. Avant la pose, nous vous disons quelle teinte choisir et ce que dit la loi.',
         link: { label: 'Découvrir les feux teintés', href: '/feux-arriere-teintes/' },
         linkHint: 'Tarifs · réalisations · questions fréquentes',
@@ -718,7 +718,7 @@ export const atelierPage = {
     id: 'porsche-911-devant-atelier',
     alt: 'La façade de l’atelier SOLAR CAR 37 à Vouvray, avec son panneau et sa flèche ; devant, une Porsche 911',
     focus: '50% 57%',
-    note: 'En arrivant, suivez la flèche du panneau : derrière le bâtiment.',
+    note: 'Suivez la flèche : derrière le bâtiment.',
   },
   seo: {
     title: 'Atelier SOLAR CAR 37 à Vouvray : accès, horaires, itinéraire',

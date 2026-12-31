@@ -254,9 +254,21 @@ html:not(.js) .ciel__on[data-for='multicolore'],
 }
 /* « le vôtre »: a plus sign */
 .ciel__thumb i {
+  --trait: linear-gradient(var(--text-2), var(--text-2));
   display: block;
   height: 100%;
-  background: linear-gradient(var(--text-2), var(--text-2)) center / 19px 1.5px no-repeat, linear-gradient(var(--text-2), var(--text-2)) center / 1.5px 19px no-repeat;
+  background: var(--trait) center / 19px 1.5px no-repeat, var(--trait) center / 1.5px 19px no-repeat;
+}
+/* the contrast themes of Windows erase the shadow of the chosen one and the gradients of the plus sign */
+@media (forced-colors: active) {
+  .ciel__pick input:checked + .ciel__thumb {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+  .ciel__thumb i {
+    --trait: linear-gradient(CanvasText, CanvasText);
+    forced-color-adjust: none;
+  }
 }
 
 .ciel[data-sky='own'] .ciel__own {

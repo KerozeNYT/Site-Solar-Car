@@ -774,7 +774,7 @@ function page(ctx, opts, body) {
   // a page made for its own form or its own purchase: the gold is for its button, not for the bar
   const form = /^\/(contact|reservation|devis|carte-cadeau|premium)\//.test(opts.path);
   return `${head(ctx, { ...opts, tete: body.includes('id="tete"') })}
-<body class="${[opts.bodyClass, bar === false && 'no-bar', form && 'has-form'].filter(Boolean).join(' ')}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}${ctx.galerie && body.includes('work__media') + body.includes('job__shot') + body.includes('data-vue') ? ` data-galerie="${ctx.galerie}"` : ''}>
+<body class="${[opts.bodyClass, bar === false && 'no-bar', form && 'has-form'].filter(Boolean).join(' ')}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}${ctx.galerie && /work__media|job__shot|data-vue|guide__media|visit__photo/.test(body) ? ` data-galerie="${ctx.galerie}"` : ''}>
 <div class="ambient" aria-hidden="true"></div>
 ${header(ctx, opts.path, bar)}
 <main id="contenu">
@@ -852,8 +852,11 @@ const ctaLinks = (ctas = [], jump = () => '') =>
         .join('')}</div>`
     : '';
 
+/** a picture across the screen of a phone is asked for at 960 px, never more: at three dots per point nobody
+ *  sees the difference, and it weighs 40 % less */
+const forPhones = (sizes) => (sizes === '100vw' ? '(min-width: 761px) 100vw, 70vw' : sizes.replace(/, 100vw$/, ', 70vw'));
 const still = (id, alt, { sizes = '100vw', eager = false, cls = '' } = {}) =>
-  `<img class="${cls}" src="/stills/${id}-960.webp" srcset="/stills/${id}-960.webp 960w, /stills/${id}-1600.webp 1600w" sizes="${sizes}" width="1600" height="900" alt="${esc(alt)}" ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>`;
+  `<img class="${cls}" src="/stills/${id}-960.webp" srcset="/stills/${id}-960.webp 960w, /stills/${id}-1600.webp 1600w" sizes="${forPhones(sizes)}" width="1600" height="900" alt="${esc(alt)}" ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>`;
 
 /** a real photo prepared by scripts/photos.mjs (public/img/realisations/<id>-320|960|1280.webp) */
 const RP = '/img/realisations/';
@@ -861,7 +864,7 @@ const RP = '/img/realisations/';
  * src/js/relief.js gives them depth */
 const reliefIds = new Set(fs.existsSync(path.join(ROOT, 'public/img/relief')) ? fs.readdirSync(path.join(ROOT, 'public/img/relief')).map((f) => f.replace(/\.webp$/, '')) : []);
 const photo = (p, { sizes = '100vw', eager = false, cls = '' } = {}) =>
-  `<img class="${cls}"${reliefIds.has(p.id) ? ' data-relief' : ''} src="${RP}${p.id}-960.webp" srcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" sizes="${sizes}" width="1200" height="1600" alt="${esc(p.alt || '')}"${p.focus ? ` style="object-position:${esc(p.focus)}"` : ''} ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>`;
+  `<img class="${cls}"${reliefIds.has(p.id) ? ' data-relief' : ''} src="${RP}${p.id}-960.webp" srcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" sizes="${forPhones(sizes)}" width="1200" height="1600" alt="${esc(p.alt || '')}"${p.focus ? ` style="object-position:${esc(p.focus)}"` : ''} ${eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}>`;
 
 /** the job (content/realisations.js) a published photo belongs to, with the photo itself */
 const jobOf = (ctx, photoId) => {
@@ -1334,13 +1337,13 @@ function richSections(ctx, s, between = () => '') {
         const slides = `<p class="slide-hint" aria-hidden="true">Faites glisser pour ${shades ? 'voir les autres teintes' : 'comparer'} <span>→</span></p>`;
         const long = !prices && !shades && x.rows.length > 7;
         // (`types`: the category of the visitor's car, on each line of the window tint prices)
-        const table = `<div class="compare${kind}"${kind === ' compare--slide' ? ' data-glisse' : ''}><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `${j || h ? `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>` : '<td class="compare__corner"></td>'}`).join('')}</tr></thead><tbody${shades ? ' data-glisse' : ''}>${x.rows
+        const table = `<div class="compare${kind}"${kind === ' compare--slide' ? ` data-glisse role="group" aria-labelledby="${x.id}-title"` : ''}><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `${j || h ? `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>` : '<td class="compare__corner"></td>'}`).join('')}</tr></thead><tbody${shades ? ' data-glisse' : ''}>${x.rows
           .map((r, i) => `<tr${x.types ? ` data-voiture-type="${x.types[i]}"` : ''}><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>${prices ? '' : slides}`;
         const after = `${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}`;
         inner = `<div class="container"><div class="section-head">${head}</div>${long ? foldText(table, plain(x.title), 'Ouvrir le comparatif') : table}${prices && x.note?.length > FOLD_TEXT ? foldText(after, plain(x.title), 'Précisions sur les prix et les trajets') : after}</div>`;
       } else if (x.type === 'steps')
-        inner = `<div class="container container--narrow">${head}<ol class="rich-steps" data-glisse>${x.items.map((st) => `<li><h3>${rich(st.title)}</h3><p>${inline(st.text)}</p></li>`).join('')}</ol><p class="slide-hint" aria-hidden="true">Faites glisser pour voir les ${x.items.length} étapes <span>→</span></p>${note}</div>`;
+        inner = `<div class="container container--narrow">${head}<ol class="rich-steps" data-glisse aria-labelledby="${x.id}-title">${x.items.map((st) => `<li><h3>${rich(st.title)}</h3><p>${inline(st.text)}</p></li>`).join('')}</ol><p class="slide-hint" aria-hidden="true">Faites glisser pour voir les ${x.items.length} étapes <span>→</span></p>${note}</div>`;
       return `<section class="section rich rich--${x.type}${paper}" id="${x.id}" aria-labelledby="${x.id}-title">${inner}</section>${between(x.id)}`;
     })
     .join('\n');
@@ -1654,7 +1657,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
           ? ''
           : hero
             ? heroPreload(hero, { scene })
-            : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
+            : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="${forPhones('100vw')}" fetchpriority="high">`
       }${scene ? firstOfScene(s.slug) : ''}`,
     },
     body
@@ -1750,7 +1753,7 @@ function coveringServicePage(ctx, s) {
             <a class="btn btn--primary" href="/contact/?prestation=${s.slug}">${esc(F.cta)}</a>
           </div>
         </div>
-        <ul class="cov-feature__strip" data-glisse>${F.strip
+        <ul class="cov-feature__strip" data-glisse aria-labelledby="feature-title">${F.strip
           .map((x) => ({ ...x, p: fPhoto(x.id) }))
           .filter((x) => x.p)
           .map((x) => `<li><figure>${photo(x.p, { sizes: '(min-width: 900px) 45vw, 100vw' })}<figcaption>${esc(x.caption)}</figcaption></figure></li>`)
@@ -1879,7 +1882,7 @@ function coveringServicePage(ctx, s) {
       preload: `${
         hero
           ? heroPreload(hero, { scene })
-          : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
+          : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="${forPhones('100vw')}" fetchpriority="high">`
       }${scene ? firstOfScene(s.slug) : ''}`,
     },
     body
@@ -2075,7 +2078,7 @@ export function legalPage(ctx) {
       <p>Le site compte ses visites <strong>sans cookie</strong> et sans rien enregistrer sur votre appareil. À chaque page vue, il transmet à son serveur (hébergé par Cloudflare) l’adresse de la page, le nom du site d’où vous arrivez, le type d’écran (téléphone ou ordinateur) et, le cas échéant, l’action effectuée (appel, demande de devis, simulateur…) ; avec une demande de devis ou une réservation, il compte aussi vos réponses à « Comment nous avez-vous connus ? ». Ni votre adresse IP ni aucun identifiant ne sont conservés : ces données servent uniquement à établir des statistiques de fréquentation, sont réservées à l’atelier et effacées au bout de 25 mois (base légale : l’intérêt légitime de l’atelier à connaître la fréquentation de son site, article 6.1.f du RGPD).${b.stats.cloudflareToken ? ' Le service Cloudflare Web Analytics (Cloudflare, Inc.) mesure aussi, sans cookie, la fréquentation et la vitesse d’affichage des pages ; il reçoit pour cela l’adresse IP du visiteur, sans l’utiliser pour le suivre.' : ''}</p>
       <p data-stats-optout><a href="?stats=off#confidentialite">Ne plus compter mes visites sur cet appareil</a></p>` : ''}
       ${adsOn(b) ? `<h3>Cookies publicitaires</h3>
-      <p>Si vous les acceptez dans le bandeau « Cookies », le site charge ${[b.ads.metaPixelId && 'le pixel Meta (Meta Platforms Ireland Ltd)', b.ads.googleAdsId && 'la balise Google Ads (Google Ireland Ltd)'].filter(Boolean).join(' et ')}. Ces services déposent des cookies et reçoivent l’adresse de la page, votre adresse IP et les actions effectuées (appel, demande de devis, rendez-vous ou carte cadeau réglés, avec leur montant), pour mesurer l’efficacité des publicités de l’atelier et les montrer à des personnes susceptibles d’être intéressées. Aucune coordonnée saisie dans les formulaires ne leur est transmise. Sans votre accord, rien n’est chargé (base légale : votre consentement, article 6.1.a du RGPD). Votre choix est conservé 6 mois sur cet appareil ; vous pouvez le changer à tout moment avec « Gérer les cookies », en bas de chaque page.</p>` : '<p>Ce site n’utilise aucun cookie publicitaire.</p>'}
+      <p>Si vous les acceptez dans le bandeau « Cookies », le site charge ${[b.ads.metaPixelId && 'le pixel Meta (Meta Platforms Ireland Ltd)', b.ads.googleAdsId && 'la balise Google Ads (Google Ireland Ltd)'].filter(Boolean).join(' et ')}. ${b.ads.metaPixelId && b.ads.googleAdsId ? 'Ces services déposent des cookies et reçoivent' : 'Ce service dépose des cookies et reçoit'} l’adresse de la page, votre adresse IP et les actions effectuées (appel, demande de devis, rendez-vous ou carte cadeau réglés, avec leur montant), pour mesurer l’efficacité des publicités de l’atelier et les montrer à des personnes susceptibles d’être intéressées. Aucune coordonnée saisie dans les formulaires ne ${b.ads.metaPixelId && b.ads.googleAdsId ? 'leur' : 'lui'} est transmise. Sans votre accord, rien n’est chargé (base légale : votre consentement, article 6.1.a du RGPD). Votre choix est conservé 6 mois sur cet appareil ; vous pouvez le changer à tout moment avec « Gérer les cookies », en bas de chaque page.</p>` : '<p>Ce site n’utilise aucun cookie publicitaire.</p>'}
       <p>Les polices de caractères sont hébergées sur le site lui-même.</p>
     </div>
   </section>`;
@@ -2326,6 +2329,7 @@ const frDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { d
 
 export function guidesIndexPage(ctx) {
   const { guidesPage: g, guides, business: b } = ctx;
+  const large = largeCards(guides.length);
   const body = `
   <section class="section page-intro">
     <div class="container">
@@ -2339,8 +2343,8 @@ export function guidesIndexPage(ctx) {
       <ul class="guide-grid">${guides
         .map(
           // the first card's picture is the page's main one: loaded at once, first
-          (x, i) => `<li class="guide-card reveal-up"><a href="/guides/${x.slug}/">
-          <div class="guide-card__media">${realOr(ctx, x.photo, () => still(x.still, '', { sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw', eager: i === 0 }), { alt: '', sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw', eager: i === 0 })}</div>
+          (x, i) => `<li class="guide-card reveal-up${large(i) && ` ${large(i)}`}"><a href="/guides/${x.slug}/">
+          <div class="guide-card__media">${((sizes) => realOr(ctx, x.photo, () => still(x.still, '', { sizes, eager: i === 0 }), { alt: '', sizes, eager: i === 0 }))(large(i) ? LARGE : '(min-width: 1040px) 33vw, (min-width: 700px) 50vw, 100vw')}</div>
           <div class="guide-card__body"><p class="kicker">${esc(x.kicker)}</p><h2>${esc(x.title)}</h2><p>${esc(x.summary || x.seo.description)}</p><span class="service-card__more">Lire <span aria-hidden="true">→</span></span></div>
         </a></li>`
         )
@@ -2516,7 +2520,7 @@ function beforeAfter(ba, caption = '') {
 
 /** one job: photos or a before / after, the car, the work, a link to ask for the same. The short
  * story (`text`) is only told on /realisations/: elsewhere the card stays short (no repeated copy) */
-function realisationCard(ctx, r, { story = true, eager = false, sizes = '(min-width: 900px) 33vw, 100vw' } = {}) {
+function realisationCard(ctx, r, { story = true, eager = false, sizes = '(min-width: 900px) 33vw, 100vw', cls = '' } = {}) {
   const s = ctx.services.find((x) => x.slug === r.service);
   const shots = r.photos || [];
   const media = r.beforeAfter
@@ -2533,7 +2537,7 @@ function realisationCard(ctx, r, { story = true, eager = false, sizes = '(min-wi
             : ''
         }</div>`
       : '';
-  return `<li class="work" id="realisation-${esc(r.id)}" data-service="${esc(r.service)}">
+  return `<li class="work${cls && ` ${cls}`}" id="realisation-${esc(r.id)}" data-service="${esc(r.service)}">
       ${media}
       <div class="work__body">
         <p class="kicker">${esc(s?.shortName || s?.name || '')}${r.date ? ` · ${esc(r.date)}` : ''}</p>
@@ -2544,6 +2548,17 @@ function realisationCard(ctx, r, { story = true, eager = false, sizes = '(min-wi
       </div>
     </li>`;
 }
+
+/** which cards of a long list take two columns, so that its last row is full: `large-3` on three columns,
+ *  `large-2` on two (main.css). The first one; if a second one is wanted, one near the middle, on the
+ *  other side of its row */
+function largeCards(n) {
+  const three = (3 - (n % 3)) % 3;
+  const middle = three === 2 ? 3 * Math.round(n / 6) : -1;
+  return (i) => [(i === 0 && three) || i === middle ? 'large-3' : '', i === 0 && n % 2 ? 'large-2' : ''].filter(Boolean).join(' ');
+}
+/** the width of their photos */
+const LARGE = '(min-width: 1040px) 440px, (min-width: 700px) 54vw, 100vw';
 
 /** the cards of a few jobs. Three share a row on a wide screen; one or two would leave a hole in it:
  *  a single job is a wide card (photo on the left, text beside it), two jobs share the width
@@ -2575,6 +2590,7 @@ export function realisationsPage(ctx) {
   const p = ctx.realisationsPage;
   const b = ctx.business;
   const used = ctx.services.filter((s) => ctx.realisations.some((r) => r.service === s.slug));
+  const large = largeCards(ctx.realisations.length);
   const body = `
   <section class="section page-intro">
     <div class="container">
@@ -2583,7 +2599,7 @@ export function realisationsPage(ctx) {
       <p class="lead">${esc(p.intro)}</p>
       ${used.length > 1 ? `<div class="works-filter" role="group" aria-label="Filtrer par prestation" data-works-filter><button type="button" aria-pressed="true" data-filter="">Toutes</button>${used.map((s) => `<button type="button" aria-pressed="false" data-filter="${s.slug}">${esc(s.shortName || s.name)}</button>`).join('')}</div>` : ''}
       <h2 class="visually-hidden">Véhicules passés par l’atelier</h2>
-      <ul class="works" data-works>${ctx.realisations.map((r, i) => realisationCard(ctx, r, { eager: i === 0 })).join('')}</ul>
+      <ul class="works works--page" data-works>${ctx.realisations.map((r, i) => realisationCard(ctx, r, { eager: i === 0, cls: large(i), ...(large(i) && { sizes: LARGE }) })).join('')}</ul>
     </div>
   </section>
   ${ctaBand(ctx)}`;
@@ -2764,7 +2780,7 @@ export function jobPage(ctx, r) {
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/realisations/">Réalisations</a></li><li aria-current="page">${esc(r.vehicle)}</li></ol></nav>
         <p class="kicker">${esc(short)} · ${esc(placeLabel(b))}</p>
-        <h1>${esc(r.vehicle.replace(/ (\S{1,2})$/, '\u00a0$1'))} <em>${esc(lcFirst(r.finish))}</em></h1>
+        <h1${r.vehicle.length <= 18 ? ' class="h1--suite"' : ''}>${esc(r.vehicle.replace(/ (\S{1,2})$/, '\u00a0$1'))} <em>${esc(lcFirst(r.finish))}</em></h1>
         ${r.text ? `<p class="lead">${esc(r.text)}</p>` : ''}
         <div class="ctas">${cta}<a class="btn btn--ghost" href="/${esc(s.slug)}/">${esc(s.name)} : la prestation</a></div>
       </div>
@@ -3452,6 +3468,12 @@ const BOOKING_INTRO = 'Vitres teintées et feux teintés : choisissez votre pres
 const openNamed = `<script>for(const[a,b]of[['vitres','tint'],['feux','lights']])if(new RegExp('[?&]prestation=[^&]*'+a).test(location.search))document.querySelector('[data-block='+b+']').hidden=!1</script>`;
 
 /** The booking page: a form that works step by step (the script fills prices and free slots). */
+/** a page that lives by its script: what it says when the script does not arrive (src/js/main.js, `lost`) and, with
+ *  `to`, without JavaScript */
+const lostNote = (b, to) => {
+  const call = b.phone ? `, ou appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : '';
+  return `<p class="notice" role="alert" data-lost hidden>Cette partie de la page n’a pas pu se charger. <a href="./">Rechargez la page</a>${call}.</p>${to ? `<noscript><p class="notice">Pour ${to}, activez JavaScript${call}.</p></noscript>` : ''}`;
+};
 export function reservationPage(ctx) {
   const b = ctx.business;
   const { bookingRules: R, tintFormulas, bookableVehicles, rearWindows, lightsBooking, windshieldFilms, windshieldColors } = ctx.booking;
@@ -3478,6 +3500,7 @@ export function reservationPage(ctx) {
   </section>
   <section class="section section--tight">
     <div class="container booking" data-booking data-api="${esc(R.api)}">
+      ${lostNote(b, 'réserver en ligne')}
       <form class="booking__steps form" novalidate>
         <fieldset class="booking__step" data-step="service">
           <legend><span class="booking__num">1</span> Votre prestation</legend>
@@ -3518,11 +3541,11 @@ export function reservationPage(ctx) {
           <legend><span class="booking__num">2</span> Date et heure</legend>
           <div class="cal" data-cal>
             <div class="cal__head"><button type="button" class="cal__nav" data-cal-prev aria-label="Mois précédent">‹</button><p class="cal__month" data-cal-month aria-live="polite"></p><button type="button" class="cal__nav" data-cal-next aria-label="Mois suivant">›</button></div>
-            <div class="cal__grid" data-cal-grid role="grid"></div>
+            <div class="cal__grid" data-cal-grid role="group" aria-label="Choisir un jour"></div>
             <p class="cal__status" data-cal-status role="status"></p>
           </div>
           <div class="times" data-times hidden>
-            <p class="booking__label" data-times-title></p>
+            <p class="booking__label" data-times-title tabindex="-1"></p>
             <div class="times__groups" data-times-list></div>
           </div>
         </fieldset>
@@ -3626,6 +3649,7 @@ export function quoteAcceptPage(ctx) {
       <p class="kicker">Devis</p>
       <h1 data-qa-title>Votre devis</h1>
       <p class="lead" data-qa-lead>Chargement de votre devis…</p>
+      ${lostNote(b)}
       <noscript><p class="lead">Pour accepter votre devis ici, activez JavaScript ; ou répondez simplement à notre e-mail${b.phone ? `, ou appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}.</p></noscript>
       <div class="booking-done__card" data-qa-card hidden>
         <ul class="booking__items" data-qa-items></ul>
@@ -3649,11 +3673,11 @@ export function quoteAcceptPage(ctx) {
         </details>
         <div class="cal" data-qa-cal>
           <div class="cal__head"><button type="button" class="cal__nav" data-cal-prev aria-label="Mois précédent">‹</button><p class="cal__month" data-cal-month aria-live="polite"></p><button type="button" class="cal__nav" data-cal-next aria-label="Mois suivant">›</button></div>
-          <div class="cal__grid" data-cal-grid role="grid"></div>
+          <div class="cal__grid" data-cal-grid role="group" aria-label="Choisir un jour"></div>
           <p class="cal__status" data-cal-status role="status"></p>
         </div>
         <div class="times" data-qa-times hidden>
-          <p class="booking__label" data-qa-times-title></p>
+          <p class="booking__label" data-qa-times-title tabindex="-1"></p>
           <div class="times__groups" data-qa-times-list></div>
         </div>
         <div data-qa-pay hidden>
@@ -3679,6 +3703,7 @@ export function reservationDonePage(ctx) {
       <p class="kicker">Réservation</p>
       <h1 data-done-title>Votre réservation</h1>
       <p class="lead" data-done-lead>Vérification du paiement…</p>
+      ${lostNote(b)}
       <div class="booking-done__card" data-done-card hidden>
         <p class="booking-done__when" data-done-when></p>
         <ul class="booking__items" data-done-items></ul>
@@ -3777,7 +3802,7 @@ export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender =
   const amt = cardAmount(amount);
   const site = ctx.business.siteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
   // flip: false = a picture of the card (in a link, a teaser): it moves, it does not turn over
-  const attrs = flip ? `tabindex="0" role="button" aria-pressed="${flipped}" aria-label="Carte cadeau ${esc(ctx.business.name)} (appuyez pour la retourner)"` : 'aria-hidden="true"';
+  const attrs = flip ? `role="group" aria-label="Carte cadeau ${esc(ctx.business.name)}"` : 'aria-hidden="true"';
   const lazy = flip ? '' : 'loading="lazy" ';
   return `<div class="card3d-stage${cls ? ` ${cls}` : ''}" data-card3d${flip ? '' : '="static"'}>
   <div class="card3d card3d--gift card3d--look-${esc(look)}${flipped ? ' is-flipped' : ''}" data-look="${esc(look)}" ${attrs}>
@@ -3812,7 +3837,7 @@ export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender =
  */
 export function premiumCardHtml(ctx, { name = '', number = 'PREMIUM-····-····', since = '', until = '', tier = premium.tiers[0], flipped = false, flip = true, cls = '', hint = '' } = {}) {
   const b = ctx.business;
-  const attrs = flip ? `tabindex="0" role="button" aria-pressed="${flipped}" aria-label="Carte ${esc(premium.name)} (appuyez pour la retourner)"` : 'aria-hidden="true"';
+  const attrs = flip ? `role="group" aria-label="Carte ${esc(premium.name)}"` : 'aria-hidden="true"';
   const lazy = flip ? '' : 'loading="lazy" ';
   return `<div class="card3d-stage card3d-stage--premium${cls ? ` ${cls}` : ''}" data-card3d${flip ? '' : '="static"'}>
   <div class="card3d card3d--premium${flipped ? ' is-flipped' : ''}" data-tier="${esc(tier.id)}" style="--lvl:${esc(tier.color)}" ${attrs}>
@@ -3881,6 +3906,7 @@ export function giftPage(ctx) {
       <div class="offer__stage">
         ${giftCardHtml(ctx, { amount: first, hint: 'Touchez la carte pour la retourner : le message est au dos.' })}
       </div>
+      ${lostNote(b, 'acheter une carte cadeau en ligne')}
       <form class="form offer__form" novalidate>
         ${step(1, 'Le montant', `<div class="amounts">${giftCard.amounts.map((a) => `<label class="amount"><input type="radio" name="amount" value="${a}"${a === first ? ' checked' : ''}><span>${esc(offerEuros(a))}</span></label>`).join('')}<label class="amount"><input type="radio" name="amount" value="libre"><span>Autre</span></label></div>
           <div class="amount-free" data-free hidden><label for="g-free">Montant libre <span class="optional">(de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)})</span></label><div class="input-eur"><input id="g-free" name="free" inputmode="decimal" autocomplete="off" placeholder="80"><span aria-hidden="true">€</span></div></div>`)}
@@ -3896,7 +3922,7 @@ export function giftPage(ctx) {
           <p class="form__hint">Le reçu et la carte arrivent à cette adresse. Elle ne sert à rien d’autre.</p>`)}
         <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/#cartes-cadeaux" target="_blank" rel="noopener">conditions des cartes cadeaux</a> : valable ${giftCard.months} mois, en une ou plusieurs fois, ni échangeable contre de l’argent, ni remboursable une fois passé le délai de rétractation de 14 jours ou dès la première utilisation.</span></label>
         <p class="form__summary" role="alert" data-error hidden></p>
-        <button class="btn btn--primary btn--lg offer__pay" type="submit" data-pay${api ? '' : ' disabled'}>Offrir<span data-gift-total> · ${esc(offerEuros(first))}</span></button>
+        <button class="btn btn--primary btn--lg offer__pay" type="submit" data-pay disabled>Offrir<span data-gift-total> · ${esc(offerEuros(first))}</span></button>
         <p class="booking__secure">${api ? 'Paiement sécurisé par Stripe (carte, Apple Pay, Google Pay). Aucune donnée bancaire ne passe par ce site.' : `La vente en ligne ouvre très bientôt : en attendant, la carte s’achète à l’atelier${b.phone ? ` (${esc(b.phone)})` : ''}.`}</p>
       </form>
     </div>
@@ -3956,6 +3982,7 @@ export function giftDonePage(ctx) {
       <p class="kicker">Carte cadeau</p>
       <h1 data-done-title>Merci <em>beaucoup</em></h1>
       <p class="lead" data-done-lead>Vérification du paiement…</p>
+      ${lostNote(b)}
       <div class="offer-done__card" data-done-card hidden>
         ${giftCardHtml(ctx, { cls: 'card3d-stage--reveal', hint: 'Touchez la carte pour voir le message et le code.' })}
         <div class="offer-done__code"><span class="kicker">Code de la carte</span><p class="offer-code" data-done-code></p><button class="btn btn--ghost btn--sm" type="button" data-copy>Copier le code</button></div>
@@ -3977,6 +4004,7 @@ export function giftViewPage(ctx) {
       <p class="kicker">Carte cadeau</p>
       <h1 data-view-title>Votre carte <em>cadeau</em></h1>
       <p class="lead" data-view-lead>Chargement de la carte…</p>
+      ${lostNote(b)}
       <div data-view-card hidden>
         ${giftCardHtml(ctx, { cls: 'card3d-stage--view' })}
         <dl class="offer-facts" data-view-facts></dl>
@@ -4079,6 +4107,7 @@ export function premiumPage(ctx) {
       <div class="club-join__stage">
         ${premiumCardHtml(ctx, { hint: 'Votre nom s’inscrit sur la carte.' })}
       </div>
+      ${lostNote(b, 'adhérer en ligne')}
       <form class="form club-join__form" novalidate>
         <p class="kicker">Adhésion</p>
         <h2 id="join-title">Rejoindre le <em>club</em></h2>
@@ -4088,7 +4117,7 @@ export function premiumPage(ctx) {
         <label class="check"><input type="checkbox" name="nonews"> <span>Je ne souhaite pas recevoir les offres réservées aux membres.</span></label>
         <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/#premium" target="_blank" rel="noopener">conditions de SOLAR CAR Premium</a> : ${esc(offerEuros(premium.price))} pour ${premium.months} mois, carte nominative, sans renouvellement automatique.</span></label>
         <p class="form__summary" role="alert" data-error hidden></p>
-        <button class="btn btn--primary btn--lg offer__pay" type="submit" data-pay${api ? '' : ' disabled'}>Devenir membre · ${esc(offerEuros(premium.price))}</button>
+        <button class="btn btn--primary btn--lg offer__pay" type="submit" data-pay disabled>Devenir membre · ${esc(offerEuros(premium.price))}</button>
         <p class="booking__secure">${api ? 'Paiement unique sécurisé par Stripe (carte, Apple Pay, Google Pay). Votre carte arrive aussitôt par e-mail.' : `L’adhésion en ligne ouvre très bientôt${b.phone ? ` : en attendant, appelez le ${esc(b.phone)}` : ''}.`}</p>
       </form>
     </div>
@@ -4125,6 +4154,7 @@ export function premiumDonePage(ctx) {
       <p class="kicker">${esc(premium.name)}</p>
       <h1 data-done-title>Bienvenue au <em>club</em></h1>
       <p class="lead" data-done-lead>Vérification du paiement…</p>
+      ${lostNote(b)}
       <div class="offer-done__card" data-done-card hidden>
         ${premiumCardHtml(ctx, { cls: 'card3d-stage--reveal' })}
         <div class="offer-done__code"><span class="kicker">Votre numéro de membre</span><p class="offer-code" data-done-code></p><button class="btn btn--ghost btn--sm" type="button" data-copy>Copier le numéro</button></div>
@@ -4150,6 +4180,7 @@ export function premiumCardPage(ctx) {
   <section class="section page-intro pm-app" data-premium-card data-api="${esc(ctx.booking?.bookingRules?.api || '')}">
     <div class="container pm-app__wrap">
       <p class="pm-loading" data-pm-loading role="status">Chargement de votre carte…</p>
+      ${lostNote(b)}
 
       <div class="pm-login" data-pm-login hidden>
         <p class="kicker">Espace membre</p>

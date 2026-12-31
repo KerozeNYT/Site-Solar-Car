@@ -98,7 +98,9 @@
     const move = e.viewTransition;
     if (!move || calm.matches) return tidy();
     root.classList.add('arrives', ...(gone ? ['photo-returns'] : []));
-    move.finished.finally(tidy);
+    // (a passage the browser gives up on is not a fault)
+    move.ready.catch(() => {});
+    move.finished.catch(() => {}).finally(tidy);
     const top = gone ? null : header();
     const img = gone || top?.querySelector('img');
     const now = (was || gone) && img && read(img);

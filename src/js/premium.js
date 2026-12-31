@@ -1,5 +1,6 @@
 import { premium } from '../../content/offers.js';
 import { mountCard, monthYear, longDate, shortDate, euros, siteBase, keep, copyText } from './card3d.js';
+import { sayWrong, wrong } from './champs.js';
 
 /**
  * SOLAR CAR Premium (content/offers.js), sold through the booking server (booking/worker.js):
@@ -77,20 +78,15 @@ export function startPremium(root) {
   form.addEventListener('input', refresh);
   form.addEventListener('change', refresh);
 
-  const error = $('[data-error]');
-  const fail = (msg, el) => {
-    error.textContent = msg;
-    error.hidden = !msg;
-    if (el) el.focus();
-  };
+  const fail = sayWrong(form);
+  $('[data-pay]').disabled = !api; // (written switched off in the page: without this file it would send nothing)
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     fail('');
     for (const n of ['firstName', 'lastName', 'email', 'phone']) {
       const el = field(n);
-      if (!el.value.trim() || !el.checkValidity()) return fail(`${el.labels[0].textContent.replace('*', '').trim()} : à compléter.`, el);
+      if (wrong(el)) return fail(wrong(el), el);
     }
-    if (val('phone').replace(/\D/g, '').length < 9) return fail('Numéro de téléphone à vérifier.', field('phone'));
     if (!field('terms').checked) return fail(`Acceptez les conditions de ${premium.name} pour continuer.`, field('terms'));
     if (!api) return fail('L’adhésion en ligne ouvre très bientôt.');
     const btn = $('[data-pay]');

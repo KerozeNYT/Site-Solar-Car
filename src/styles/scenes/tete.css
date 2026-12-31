@@ -216,6 +216,17 @@
   font-size: clamp(1.75rem, 7.9vw, 2.6rem);
   line-height: 1.07;
 }
+/* (letters smaller than the ones the thresholds of .nb were measured for: main.css) */
+@media (min-width: 320px) {
+  .guide__head h1 .nb-400 {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 340px) {
+  .guide__head h1 .nb-460 {
+    white-space: nowrap;
+  }
+}
 .guide__key {
   display: flex;
   /* (one line on every phone; a longer answer goes on under it, never past the edge of the screen) */

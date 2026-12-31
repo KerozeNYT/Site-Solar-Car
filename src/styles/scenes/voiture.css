@@ -4,6 +4,8 @@
 @import './silhouettes.css';
 .mot {
   display: inline;
+  /* (a long name typed without a space does not widen the page) */
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 0;
   border: 0;

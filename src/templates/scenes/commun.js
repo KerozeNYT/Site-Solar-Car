@@ -6,9 +6,12 @@ export const nb = (t) => rich(t).replace(/ (\d[\d  ]*) €/g, '&nbsp;$1&nbsp;€
 /** 1490 → « 1 490 € » */
 export const euros = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')}\u00a0€`;
 
-/** the still picture of a scene: a tall one for phones, a wide one for the others (scripts/scenes-fixes.mjs) */
-export const stillOf = (id, alt) =>
-  `<picture class="scene__still"><source media="(max-aspect-ratio: 1/1)" srcset="/img/scenes/${id}-tall.webp" width="780" height="1688"><img src="/img/scenes/${id}-wide.webp" width="1600" height="1000" alt="${esc(alt)}" loading="lazy" decoding="async"></picture>`;
+/** the still picture of a scene: a tall one for phones, a wide one for the others (scripts/scenes-fixes.mjs);
+ *  `tall`: when the first one is taken */
+export const stillOf = (id, alt, tall = '(max-aspect-ratio: 1/1)') => {
+  const source = (shape, w, h, type, media) => `<source${media ? ` media="${media}"` : ''}${type === 'avif' ? ' type="image/avif"' : ''} srcset="/img/scenes/${id}-${shape}.${type}" width="${w}" height="${h}">`;
+  return `<picture class="scene__still">${source('tall', 780, 1688, 'avif', tall)}${source('tall', 780, 1688, 'webp', tall)}${source('wide', 1600, 1000, 'avif')}<img src="/img/scenes/${id}-wide.webp" width="1600" height="1000" alt="${esc(alt)}" loading="lazy" decoding="async"></picture>`;
+};
 
 /** said on every drawn picture; a photo of the workshop says « Vraie photo » */
 export const simu = (text = 'Simulation') => `<p class="simu">${esc(text)}</p>`;

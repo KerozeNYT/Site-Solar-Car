@@ -2,6 +2,7 @@ import { bookingRules as R, quote, amountDue, formatDuration, formatEuros, withD
 import { jobSpan, utcToZoned } from '../../booking/schedule.js';
 import { deadlineText, runCountdown } from './countdown.js';
 import { isGiftCode } from '../../content/offers.js';
+import { sayWrong, wrong } from './champs.js';
 import { kept, shadeNote } from './voiture-connue.js';
 
 /**
@@ -41,6 +42,7 @@ export function startBooking(root) {
   const value = (name) => form.elements[name]?.value ?? '';
   let said = kept(); // the visitor's car, said on another page or on this one
   const checked = (name) => $$(`input[name="${name}"]:checked`).map((i) => i.value);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let slot = null; // { date, time }
   let lastKey = '';
   let lastQuote = null; // the price shown
@@ -290,6 +292,7 @@ export function startBooking(root) {
   async function loadMonth(m, autoAdvance = true, fresh = false) {
     month = m;
     const id = ++request;
+    $('[data-cal-status]').classList.remove('is-error');
     const [y, mo] = m.split('-').map(Number);
     $('[data-cal-month]').textContent = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 15)));
     // already there: drawn at once, no « Recherche… » in between
@@ -350,8 +353,9 @@ export function startBooking(root) {
 
   function showTimes(date) {
     const times = monthData?.[date] || [];
+    const title = $('[data-times-title]');
     $('[data-times]').hidden = false;
-    $('[data-times-title]').textContent = `Heure d’arrivée le ${dateLabel(date)}`;
+    title.textContent = `Heure d’arrivée le ${dateLabel(date)}`;
     const groups = [
       ['Matin', times.filter((t) => t < '12:00')],
       ['Après-midi', times.filter((t) => t >= '12:00')],
@@ -363,6 +367,9 @@ export function startBooking(root) {
       b.classList.toggle('is-on', b.dataset.date === date);
       b.setAttribute('aria-pressed', String(b.dataset.date === date));
     }
+    // the hours come next: for the keyboard, for a screen reader, and whole on the screen
+    title.focus({ preventScroll: true });
+    $('[data-times]').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
   }
 
   function setSlot(s) {
@@ -398,7 +405,7 @@ export function startBooking(root) {
     const t = e.target.closest('.times__btn');
     if (t) {
       setSlot({ date: t.dataset.date, time: t.dataset.time });
-      steps.contact.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      steps.contact.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
       return;
     }
     if (e.target.closest('[data-cal-prev]')) loadMonth(prevMonth(month), false);
@@ -572,12 +579,7 @@ export function startBooking(root) {
   });
 
   // ------------------------------------------------------------- payment
-  const error = $('[data-error]');
-  const fail = (msg) => {
-    error.textContent = msg;
-    error.hidden = !msg;
-    if (msg) error.scrollIntoView({ block: 'center' });
-  };
+  const fail = sayWrong(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     fail('');
@@ -585,13 +587,11 @@ export function startBooking(root) {
     if (q.error || !slot) return fail(q.error || 'Choisissez un créneau.');
     for (const name of ['firstName', 'lastName', 'email', 'phone', 'carModel']) {
       const el = form.elements[name];
-      if (!el.checkValidity() || !el.value.trim()) {
-        el.focus();
-        return fail(`${el.labels[0].textContent.replace('*', '').trim()} : à compléter.`);
-      }
+      if (wrong(el)) return fail(wrong(el), el);
     }
-    if (!form.elements.terms.checked) return fail('Acceptez les conditions de réservation pour continuer.');
-    if (form.elements.early.required && !form.elements.early.checked) return fail('Votre rendez-vous a lieu dans moins de 14 jours : cochez la demande de réalisation avant la fin du délai de rétractation.');
+    const { terms, early } = form.elements;
+    if (!terms.checked) return fail('Acceptez les conditions de réservation pour continuer.', terms);
+    if (early.required && !early.checked) return fail('Votre rendez-vous a lieu dans moins de 14 jours\u00a0: cochez cette demande pour continuer.', early);
     const field = (n) => form.elements[n].value;
     // « Peugeot 308 SW (2021) »: the make, the model and the year, as one line for the workshop
     const year = /^(19|20)\d{2}$/.test(field('carYear')) ? ` (${field('carYear')})` : '';
@@ -613,9 +613,17 @@ export function startBooking(root) {
         dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_paiement' }));
         return location.assign(j.url);
       }
+      // the slot has just been taken: the calendar again, on the other hours of that day
       if (res.status === 409) {
+        btn.classList.remove('is-busy');
+        const day = slot.date;
         setSlot(null);
-        loadMonth(month, false, true);
+        await loadMonth(day.slice(0, 7), false, true);
+        if (monthData?.[day]) showTimes(day);
+        const status = $('[data-cal-status]');
+        status.textContent = `${j.error || 'Ce créneau vient d’être pris\u00a0: choisissez-en un autre.'} ${status.textContent}`;
+        status.classList.add('is-error');
+        return steps.slot.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
       }
       // the gift card is no longer valid (spent meanwhile, expired): dropped, the price as it is
       if (j.gift) {

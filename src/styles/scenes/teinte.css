@@ -560,7 +560,7 @@
 .teinte__actes small {
   grid-column: 2;
 }
-@media (max-width: 374px), (orientation: landscape) and (max-height: 520px) {
+@media (max-width: 374px), (min-width: 480px) and (orientation: landscape) and (max-height: 520px) {
   .teinte__actes label > span {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -666,7 +666,7 @@
   }
 }
 /* ---- texts on the dark side of the picture: wide screens, phones held sideways */
-@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 900px), (min-width: 480px) and (orientation: landscape) and (max-height: 520px) {
   .teinte {
     --cote: max(var(--gutter), calc((100vw - var(--wide)) / 2));
     --colonne: min(27rem, 36vw);
@@ -722,7 +722,7 @@
     font-size: 1rem;
   }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 480px) and (orientation: landscape) and (max-height: 520px) {
   .teinte {
     --verre: 54px;
     --colonne: 46vw;
@@ -915,7 +915,7 @@
     align-self: start;
   }
 }
-@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 900px), (min-width: 480px) and (orientation: landscape) and (max-height: 520px) {
   .teinte--outil {
     --area: max(640px, min(calc(100 * var(--vh, 1vh) - var(--header-h)), 60vw));
   }
@@ -938,7 +938,7 @@
     margin-top: 20px;
   }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 480px) and (orientation: landscape) and (max-height: 520px) {
   .teinte--outil {
     --verre: 50px;
     --area: max(300px, calc(100 * var(--vh, 1vh) - var(--header-h)));

@@ -105,12 +105,15 @@ if (html.dataset.saison === 'noel')
       group.querySelector('button').focus();
     }
   });
-  // the header is a light veil over the picture a page opens with (the film, the photo of a service),
-  // and closes once it has gone by; elsewhere, as soon as the text goes under it. A mark at the top
+  // the header is a light veil over the picture a page opens with (the film, the photo of a service), and
+  // closes once the film has gone by, or when text goes under it. A mark at the top
   // of the page says so: nothing listens to the scroll
   const header = document.querySelector('[data-header]');
   if (header && 'IntersectionObserver' in window) {
-    let first = document.querySelector('[data-film], [data-tour], .service-hero');
+    const film = document.querySelector('[data-film], [data-tour]');
+    // (the title and the price of a service were read through the logo)
+    const words = !film && [...(document.querySelector('.service-hero__copy')?.children || [])].find((el) => el.offsetHeight);
+    let first = film || words;
     if (!first) {
       first = document.createElement('i');
       first.className = 'page-top';
@@ -118,7 +121,13 @@ if (html.dataset.saison === 'noel')
       document.body.prepend(first);
     }
     const under = first.className === 'page-top' ? 0 : header.offsetHeight;
-    new IntersectionObserver((all) => header.classList.toggle('is-down', !all[all.length - 1].isIntersecting), { rootMargin: `-${under + 2}px 0px 0px` }).observe(first);
+    new IntersectionObserver(
+      (all) => {
+        const at = all[all.length - 1];
+        header.classList.toggle('is-down', words ? at.intersectionRatio < 0.98 && at.boundingClientRect.top < innerHeight / 2 : !at.isIntersecting);
+      },
+      { rootMargin: `-${under + 2}px 0px 0px`, threshold: words ? 0.98 : 0 }
+    ).observe(first);
   }
 }
 
@@ -306,11 +315,23 @@ for (const box of document.querySelectorAll('[data-how-heard]')) {
   sync();
 }
 
+// ---------------------------------------------------------------- the year of the footer
+// (nothing is rebuilt on the 1st of January)
+for (const el of document.querySelectorAll('[data-year]')) el.textContent = new Date().getFullYear();
+
 // ---------------------------------------------------------------- online booking
+/** a file that does not arrive (the line drops, the page was open while a new version went online): the block says so,
+ *  in place of a form that would do nothing or of « Chargement… » (src/templates/pages.js, lostNote) */
+const lost = (el) => () => {
+  const note = el.querySelector('[data-lost]');
+  note.querySelector('a').href = location.pathname + location.search;
+  for (const x of el.querySelectorAll('form, .booking__summary, [data-qa-lead], [data-done-lead], [data-view-lead], [data-pm-loading]')) x.hidden = true;
+  note.hidden = false;
+};
 const bookingEl = document.querySelector('[data-booking]');
-if (bookingEl) import('./booking.js').then((m) => m.startBooking(bookingEl));
+if (bookingEl) import('./booking.js').then((m) => m.startBooking(bookingEl), lost(bookingEl));
 const bookingDone = document.querySelector('[data-booking-done]');
-if (bookingDone) import('./booking.js').then((m) => m.startBookingDone(bookingDone));
+if (bookingDone) import('./booking.js').then((m) => m.startBookingDone(bookingDone), lost(bookingDone));
 // a quote accepted from the button of its e-mail (/devis/)
 // the gift card and SOLAR CAR Premium (content/offers.js): their pages, and the 3D cards
 // shown elsewhere (the home page's teaser)
@@ -328,7 +349,7 @@ const offerPages = [
     const el = document.querySelector(sel);
     if (!el) continue;
     started = true;
-    (mod === './gift.js' ? import('./gift.js') : import('./premium.js')).then((m) => m[fn](el));
+    (mod === './gift.js' ? import('./gift.js') : import('./premium.js')).then((m) => m[fn](el), lost(el));
   }
   // the other cards of the page (teasers, cross-links): mounted once near the screen
   const loose = [...document.querySelectorAll('[data-card3d]')];
@@ -352,7 +373,7 @@ const offerPages = [
 }
 
 const quoteAccept = document.querySelector('[data-quote-accept]');
-if (quoteAccept) import('./quote-accept.js').then((m) => m.startQuoteAccept(quoteAccept));
+if (quoteAccept) import('./quote-accept.js').then((m) => m.startQuoteAccept(quoteAccept), lost(quoteAccept));
 
 // ---------------------------------------------------------------- simulators
 // window tint simulator, simple mode (photos): no 3D, started at once
@@ -399,7 +420,7 @@ if (reliefs.length && !reduceMotion && !navigator.connection?.saveData && !(navi
 // a touch on a photo of a job, or on its button: the photos one by one, as large as the screen
 if (document.body.dataset.galerie && 'showModal' in HTMLDialogElement.prototype) {
   const full = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
-  document.querySelectorAll('.work__media, .job__shot, .cov-feature__main, .cov-feature__strip figure, .guide__media, .service-hero__media').forEach((box) => {
+  document.querySelectorAll('.work__media, .job__shot, .cov-feature__main, .cov-feature__strip figure, .guide__media, .service-hero__media, .visit__photo').forEach((box) => {
     const img = [...box.querySelectorAll('img')].find((i) => /\/realisations\/[a-z0-9-]+-(?:960|1280)\./.test(i.src));
     if (!img || box.querySelector('[data-vue]')) return;
     box.classList.add('has-vue');
@@ -412,7 +433,10 @@ if (document.body.dataset.galerie && 'showModal' in HTMLDialogElement.prototype)
     const id = img && (/\/realisations\/([a-z0-9-]+?)-(?:320|960|1280)\./.exec(img.currentSrc || img.src) || [])[1];
     import('./galerie.js')
       .then((m) => m.openGallery({ id, img, engine: relief }))
-      .catch((err) => console.warn('[galerie] photo kept in the page', err));
+      .catch((err) => {
+        console.warn('[galerie] the photo alone', err);
+        if (img && navigator.onLine !== false) location.assign(img.currentSrc || img.src);
+      });
   });
 }
 
@@ -455,7 +479,8 @@ document.addEventListener('click', (e) => {
   const hit = e.target.closest?.('[data-voiture-open]');
   if (!hit || e.defaultPrevented || !canChoose) return;
   e.preventDefault();
-  carChoice().then((m) => m.openChoice(hit));
+  // (the file did not come, a cut or a new version of the site: the table of the models says the same)
+  carChoice().then((m) => m.openChoice(hit), () => navigator.onLine !== false && location.assign(hit.href || '/guides/prix-vitres-teintees-tours/#modeles'));
 });
 const carSaid = () => {
   try {
@@ -611,6 +636,7 @@ if (filter) {
     if (!btn) return;
     filter.querySelectorAll('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     works.forEach((w) => (w.hidden = !!btn.dataset.filter && w.dataset.service !== btn.dataset.filter));
+    works[0]?.parentElement.classList.toggle('is-filtered', !!btn.dataset.filter);
   });
 }
 

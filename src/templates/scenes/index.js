@@ -35,14 +35,14 @@ export const heldByScene = (ctx, id) => id === 'forfaits' && !!ctx.scenes.forfai
  *  [file, screens], AVIF when the scene has it (the browsers that do not know it skip the line) */
 const PHONE = '(max-width: 760px)';
 const FIRST = {
-  'detailing-carrosserie': [['/img/scenes/forfaits-tall.webp', PHONE]],
-  'ciel-etoile': [['/img/realisations/audi-s1-ciel-etoile-960.webp', PHONE]],
+  'detailing-carrosserie': [['/img/scenes/forfaits-tall.avif', PHONE]],
+  'ciel-etoile': [['/img/realisations/audi-s1-ciel-etoile-1280.webp', PHONE]],
   // (the same cuts as src/templates/scenes/phares.js, which is the first picture of the page at every size)
   'renovation-phares': [
     ['/img/scenes/phares-apres-tel.avif', '(max-width: 599px)'],
     ['/img/scenes/phares-apres-pc.avif', '(min-width: 600px)'],
   ],
-  'covering-dechromage': [['/img/scenes/film-tall.webp', '(max-width: 599px)']],
+  'covering-dechromage': [['/img/scenes/film-tall.avif', '(max-width: 599px)']],
   // (the condition of src/templates/scenes/teinte.js)
   'vitres-teintees': [['/img/scenes/teinte-salle-p.avif', '(max-width: 699px) and (orientation: portrait)']],
 };

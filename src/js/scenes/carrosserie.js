@@ -207,8 +207,7 @@ async function build({ software = false, layers = 2, file = '/models/capot.bin' 
   const kit = graphics({ software });
   if (!kit) return null;
   const { gl } = kit;
-  const [car, emblem] = await Promise.all([unpack(file), loadEmblem()]);
-  await document.fonts?.load?.('800 96px Archivo').catch(() => {});
+  const [car, emblem] = await Promise.all([unpack(file), loadEmblem(), document.fonts?.load?.('800 96px Archivo').catch(() => {})]);
   const plate = drawPlate({ emblem });
   // the points of the body that the hand can reach, for `under`
   const reach = [];

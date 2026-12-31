@@ -124,6 +124,11 @@ html:not(.js) .phares:has(#phare-apres:checked) .phares__avant {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+@media (forced-colors: active) {
+  .phares__vu input:checked + span {
+    outline: 3px solid Highlight;
+  }
+}
 /* the road, from the foot of the photo down the page */
 .phares__route {
   position: absolute;

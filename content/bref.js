@@ -67,7 +67,7 @@ export const brefs = {
     facts: [
       ['Prix', `Pour [votre voiture](/guides/prix-vitres-teintees-tours/#modeles), vitres arrière : [${e(from)} à ${e(to)}](rear). Voiture complète : [${e(from + both)} à ${e(to + both)}](all) ; Tesla Model 3, lunette entière : ${e(tint.rearPackage.berline + both + tint.wholeRearWindow)}. Vitres avant seules : ${e(tint.frontOnly)}. Prix confirmé à l’atelier.`],
       ['Durée', `Un créneau de ${hours(R.jobMinutes)} : vous repartez avec la voiture le jour même.`],
-      ['Garantie', 'Film garanti à vie, conditions remises avec la facture.'],
+      ['Garantie', 'À vie sur le film et la pose, tant que la voiture est à vous ; certificat remis à la fin.'],
       ['Teintes', 'De 5 % à 70 %, toutes au même prix, choisies sur échantillon.'],
       ['La loi', `À l’avant, ${G.frontMin} % de lumière au moins, vitre et film ensemble. À l’arrière, teinte libre avec deux rétroviseurs extérieurs.`],
       ['Rendez-vous', `[En ligne](/reservation/?prestation=vitres), au moins ${R.noticeHours} h à l’avance, avec un acompte de ${deposit}.`],
