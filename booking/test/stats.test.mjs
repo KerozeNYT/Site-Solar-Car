@@ -99,6 +99,25 @@ test('WhatsApp counts as a contact, a form begun does not', async () => {
   assert.match(monthMail(f).html, /Messages WhatsApp/);
 });
 
+test('the gestures of the pages: scenes by name, a car said, a photo opened; never a contact', async () => {
+  const env = fresh();
+  assert.deepEqual(hitFromPage(JSON.stringify({ t: 'scene', p: '/', x: 'capot', d: 'telephone' }), 'site'), { site: 'site', kind: 'scene', page: '/', device: 'telephone', detail: 'capot' });
+  await send(env, { t: 'page', p: '/', e: 1, r: 'google.fr' });
+  for (const x of ['capot', 'capot', 'forfaits', 'nouvelle-scene']) await send(env, { t: 'scene', p: '/', x });
+  await send(env, { t: 'voiture', p: '/tarifs/' });
+  await send(env, { t: 'vue', p: '/realisations/' });
+  await send(env, { t: 'appel', p: '/' });
+  const html = await (await page(env, `cle=${KEY}&periode=7`)).text();
+  assert.match(html, /Accueil, le capot noir<\/span><span class="rank__val">2</);
+  assert.match(html, /Detailing, les quatre forfaits<\/span><span class="rank__val">1</);
+  assert.match(html, /nouvelle-scene<\/span><span class="rank__val">1</); // not named yet: shown as it is
+  assert.match(html, /<li><span>Voitures indiquées<\/span><strong>1<\/strong>/);
+  assert.match(html, /<li><span>Photos ouvertes en grand<\/span><strong>1<\/strong>/);
+  // one contact out of one visit: the call; the gestures stay out of « depuis quelles pages »
+  assert.match(html, /Contacts \(demandes, RDV, appels, WhatsApp, e-mails\)<\/span><span class="meters__val">100<small> \/ 100/);
+  assert.doesNotMatch(html, /<td>Scènes touchées<\/td>|<td>Voitures indiquées<\/td>|<td>Photos ouvertes en grand<\/td>/);
+});
+
 test('collect: kept from the site and the preview (apart), refused from elsewhere, always 204', async () => {
   const env = fresh();
   for (const [hit, opts] of [

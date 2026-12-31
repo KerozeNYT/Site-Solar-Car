@@ -130,7 +130,7 @@ export const tarifs = {
       ],
       note: `Compris : la préparation des vitres, la découpe sur mesure, la pose, le certificat et la garantie à vie. À l’avant, la loi demande au moins ${G.frontMin}${NB}% de lumière, verre et film ensemble.`,
       main: { label: 'Prendre RDV', href: '/reservation/?prestation=vitres', online: true },
-      page: { label: 'Voir le prix sur votre voiture', href: '/vitres-teintees/#simulateur' },
+      page: { label: 'Comparer les six teintes', href: '/simulateur-vitres-teintees/' },
     },
     {
       id: 'pare-brise',

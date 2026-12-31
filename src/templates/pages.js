@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { simFor, tintPicturesQuery } from './sims.js';
 import { capotScene, heldByScene, sceneFor } from './scenes/index.js';
-import { carPrice } from './scenes/commun.js';
+import { carMarks, carPrice } from './scenes/commun.js';
 import { carField, modelsTable } from './scenes/voiture.js';
 import { priceText, vatNote } from '../../content/pricing.js';
 import { coveringPage as CP, FINISHES, EFFECTS } from '../../content/covering.js';
@@ -1115,7 +1115,7 @@ export function homePage(ctx) {
 const jobPages = (ctx) => (ctx.landings || []).filter((l) => l.local === false);
 /** « a, b et c » */
 const frList = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}` : items.join(''));
-const inline = (t = '') => rich(t).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
+const inline = (t = '') => carMarks(rich(t)).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
 const cell = (v) => (v === true ? '<span class="yes" aria-label="oui">✓</span>' : v === false ? '<span class="no">non</span>' : inline(String(v)));
 
 /** what a visitor in a hurry, and an AI engine, must find at once on a service page (content/bref.js) */
@@ -1123,7 +1123,7 @@ const brefOf = (slug) => brefs[slug] || null;
 
 /** the line under the title: the price first, what it covers, then the time */
 const heroKey = (B) =>
-  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li></ul>` : '';
+  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${B.key.car ? carPrice(B.key.car, B.key.price) : esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li></ul>` : '';
 
 /** the bar at the bottom of a phone, for that service */
 const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
@@ -1242,8 +1242,9 @@ function richSections(ctx, s, between = () => '') {
         const swatch = (v) => (shades ? `<span class="shade" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>` : '');
         const slides = `<p class="slide-hint" aria-hidden="true">Faites glisser pour ${shades ? 'voir les autres teintes' : 'comparer'} <span>→</span></p>`;
         const long = !prices && !shades && x.rows.length > 7;
+        // (`types`: the category of the visitor's car, on each line of the window tint prices)
         const table = `<div class="compare${kind}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
-          .map((r) => `<tr><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
+          .map((r, i) => `<tr${x.types ? ` data-voiture-type="${x.types[i]}"` : ''}><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>${prices ? '' : slides}`;
         const after = `${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}`;
         inner = `<div class="container"><div class="section-head">${head}</div>${long ? foldText(table, plain(x.title), 'Ouvrir le comparatif') : table}${prices && x.note?.length > FOLD_TEXT ? foldText(after, plain(x.title), 'Précisions sur les prix et les trajets') : after}</div>`;
@@ -1955,6 +1956,7 @@ export function legalPage(ctx) {
       <h2 id="confidentialite">Données personnelles</h2>
       <p><strong>Responsable du traitement :</strong> ${esc(b.owner || b.name)}, ${esc(b.name)}${b.email ? `, ${esc(b.email)}` : ''}.</p>
       <p><strong>Données et finalité :</strong> les informations saisies dans le formulaire (identité, coordonnées, véhicule, prestation, message et éventuelles photos) servent uniquement à répondre à votre demande de devis ou de rendez-vous et à son suivi. Elles ne sont ni vendues ni cédées. N’envoyez que les photos utiles à la demande (inutile, par exemple, de joindre une carte grise complète).</p>
+      <p><strong>Votre voiture :</strong> si vous l’indiquez pour voir ses prix, elle est gardée dans votre navigateur pendant 90 jours. Elle n’est pas envoyée tant que vous ne validez pas un formulaire ou n’ouvrez pas le message WhatsApp préparé pour vous, où son nom est écrit. « L’oublier » l’efface. La teinte choisie sur le site est gardée le temps de la visite et proposée dans le message du formulaire.</p>
       <p><strong>Base légale :</strong> les mesures précontractuelles prises à votre demande (article 6.1.b du RGPD).</p>
       <p><strong>Fichier clients :</strong> vos demandes de devis et vos réservations en ligne sont aussi enregistrées dans le fichier clients de l’atelier (hébergé par Cloudflare), réservé à l’atelier, pour le suivi de vos demandes et de vos rendez-vous. Une fiche sans nouveau contact pendant 3 ans est effacée automatiquement.</p>
       <p><strong>Destinataires :</strong> l’atelier uniquement.${ctx.booking?.bookingRules?.api ? ' Le formulaire de devis est transmis au serveur du site (hébergé par Cloudflare), qui envoie votre demande par e-mail à l’atelier et vous en adresse un accusé de réception. Les e-mails du site (accusé de réception d’une demande, confirmation et rappel d’un rendez-vous) passent par le service d’envoi Resend (Resend, Inc.), prestataire établi hors de l’Union européenne, qui ne les utilise pas à d’autres fins.' : b.formEndpoint && /formsubmit\.co/.test(b.formEndpoint) ? ' Le formulaire est acheminé par le service FormSubmit (formsubmit.co), prestataire établi hors de l’Union européenne, qui transmet votre demande par e-mail à l’atelier sans la publier.' : ''}</p>
@@ -3121,7 +3123,7 @@ export function zonePage(ctx, z) {
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
       <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
-      <ul class="hero-key"><li class="hero-key__price"><strong>Dès ${esc(vars.priceFrom)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
+      <ul class="hero-key"><li class="hero-key__price"><strong>${carPrice('rear', `Dès ${vars.priceFrom}`)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
       <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}

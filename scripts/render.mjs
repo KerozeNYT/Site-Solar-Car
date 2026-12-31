@@ -51,6 +51,8 @@ export async function renderSite(out, assets) {
   // the text of each job's page (« ce que nous avons fait »)
   const { jobTexts } = await load('content/realisations-texts.js');
   const { tarifs, tarifLines } = await load('content/tarifs.js');
+  const { tableau } = await load('content/voitures.js');
+  const { modelsLines } = await load('src/templates/scenes/voiture.js');
   const { mergedPages, mergedUntil } = await load('content/redirects.js');
   // a job photo is published only once scripts/photos.mjs has written its web versions; a job
   // without any published photo (or before / after) is left out
@@ -244,8 +246,14 @@ export async function renderSite(out, assets) {
       `## Tarifs (${pricing.vatNote}, pose comprise)`,
       ...tarifLines.map((t) => `- ${plain(t)}`),
       '',
+      // which category a car belongs to, model by model: « combien pour une Golf ? »
+      `## ${tableau.title} (vitres teintées)`,
+      ...modelsLines.map((t) => `- ${plain(t)}`),
+      `- ${plain(tableau.note)}`,
+      '',
       '## Informations pratiques',
       line('Tous les tarifs', '/tarifs/', tarifs.seo.description),
+      line('Simulateur de vitres teintées', '/simulateur-vitres-teintees/', 'les six teintes, de 70 % à 5 %, vues de jour puis de nuit, et le prix selon la voiture'),
       line('L’atelier : adresse, horaires, itinéraire', '/atelier-vouvray/', site.atelierPage?.seo?.description),
       ...(booking.bookingRules.api ? [line('Réservation en ligne', '/reservation/', 'vitres teintées et feux teintés, créneaux et prix affichés')] : []),
       line('Contact et demande de devis', '/contact/'),

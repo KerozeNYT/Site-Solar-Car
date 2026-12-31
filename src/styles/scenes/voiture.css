@@ -785,6 +785,11 @@ summary.shelf__line {
   height: 2px;
   background: var(--accent);
 }
+/* the same on the price grid of /vitres-teintees/ */
+.compare__table .is-mine > * {
+  border-bottom-color: var(--accent);
+  color: var(--accent-strong);
+}
 .modeles__note {
   margin: 16px 0 0;
   color: var(--text-2);

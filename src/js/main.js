@@ -717,6 +717,16 @@ addEventListener('sc37:step', (e) => {
   steps.add(e.detail);
   track(e.detail);
 });
+// the gestures of the pages, once each per page seen: a drawn scene touched (its name), a car named
+// (nothing about it is sent), a photo opened full screen
+const gestures = new Set();
+for (const name of ['scene', 'voiture', 'vue'])
+  addEventListener(`sc37:${name}`, ({ detail }) => {
+    const service = name === 'scene' ? String(detail || '') : '';
+    if (!detail || gestures.has(name + service)) return;
+    gestures.add(name + service);
+    track(name, { service });
+  });
 // a paid booking or gift card (booking.js, gift.js): for the ads only, the server already counts it
 addEventListener('sc37:paid', (e) => {
   const ev = { page: location.pathname, ...e.detail, at: Date.now() };
