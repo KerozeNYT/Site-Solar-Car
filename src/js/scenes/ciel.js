@@ -64,7 +64,11 @@ export async function start(sec, { software = false, calm = false } = {}) {
   const dot = discs([[[0.7, '#000'], [1, '#0000']]]);
   const opening = discs([[[0, '#0009'], [0.4, '#0005'], [1, '#0000']]]);
   const known = {};
-  const sky = (id) => (known[id] ??= read(sec, id));
+  const sky = (id) =>
+    (known[id] ??= read(sec, id).catch((err) => {
+      delete known[id];
+      throw err;
+    }));
   // the same sheets serve again for each sky: an iPhone also counts the memory of the canvases thrown away
   const sheets = {};
   const sheet = (name, w, h) => layer(w, h, (sheets[name] ??= document.createElement('canvas')));
@@ -463,15 +467,16 @@ export async function start(sec, { software = false, calm = false } = {}) {
   let turn = 0;
   const choose = async (id) => {
     const mark = ++turn;
-    const next = await sky(id === 'own' ? 'multicolore' : id);
+    const next = await sky(id === 'own' ? 'multicolore' : id).catch(() => null);
     // (the choice shows at once, the sky right after)
     await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)));
     if (mark !== turn) return;
+    // no network: the sky on screen stays the one chosen
+    if (!next) return void ($(`[name="ciel"][value="${sec.dataset.sky}"]`).checked = true);
     now = performance.now();
     if (!tired) fade();
     [on, own, since, later] = [next, id === 'own', -1, []];
     sec.dataset.sky = id;
-    gesture();
     quote();
     if (tired) return done(true);
     night();
@@ -484,12 +489,14 @@ export async function start(sec, { software = false, calm = false } = {}) {
     view.wake();
   };
   sec.addEventListener('change', (e) => {
-    if (e.target.name === 'ciel') choose(e.target.value);
+    if (e.target.name !== 'ciel') return;
+    gesture();
+    choose(e.target.value);
   });
   // a sky about to be chosen is already on its way
   $('.ciel__skies').addEventListener('pointerover', (e) => {
     const id = e.target.closest('label')?.querySelector('input').value;
-    if (id) sky(id === 'own' ? 'multicolore' : id).catch(() => delete known[id]);
+    if (id) sky(id === 'own' ? 'multicolore' : id).catch(() => {});
   });
   sec.addEventListener('input', (e) => {
     if (e.target !== count && e.target.name !== 'ciel-teinte') return;
@@ -553,4 +560,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
   night(calm ? HALF : FIRST);
   done(false);
   addEventListener('scroll', () => (own || whole ? 0 : view.wake()), { passive: true });
+  // back from the quote: the browser has kept the choice
+  const { value } = $('[name="ciel"]:checked');
+  if (value !== sec.dataset.sky) choose(value);
 }
