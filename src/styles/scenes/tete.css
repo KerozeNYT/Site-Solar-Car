@@ -88,6 +88,37 @@
     padding-bottom: 44px;
   }
 }
+/* a page whose scene is made of its header photo: the header has none, it is a band above the scene */
+.service--nu .service-hero {
+  display: block;
+  min-height: 0;
+  background: var(--bg);
+}
+@media (min-width: 761px) {
+  .service--nu .service-hero__copy {
+    padding-block: calc(var(--header-h) + 26px) 26px;
+  }
+}
+@media (min-width: 1320px) {
+  .service--nu .service-hero__copy {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 48px;
+  }
+  .service--nu .service-hero__copy > :is(.breadcrumb, .kicker) {
+    grid-column: 1 / -1;
+  }
+  .service--nu .service-hero h1 {
+    max-width: none;
+    margin-bottom: 0;
+    font-size: clamp(3rem, 4vw, 3.8rem);
+    white-space: nowrap;
+  }
+  .service--nu .hero-key {
+    margin: 0;
+  }
+}
 .service-suite {
   display: grid;
   gap: 18px clamp(28px, 5vw, 72px);

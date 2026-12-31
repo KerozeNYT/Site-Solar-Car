@@ -31,12 +31,17 @@ export function sceneFor(ctx, s, inline) {
 /** the long-form section whose whole content is already in the scene of its page */
 export const heldByScene = (ctx, id) => id === 'forfaits' && !!ctx.scenes.forfaits?.on;
 
-/** the picture that opens each scene on a phone (« AVIF, else WebP »): it is on the first screen, it is asked for at once */
+/** the picture that opens each scene: on a phone it is on the first screen, it is asked for at once.
+ *  [file, screens], AVIF when the scene has it (the browsers that do not know it skip the line) */
+const PHONE = '(max-width: 760px)';
 const FIRST = {
-  'detailing-carrosserie': '/img/scenes/forfaits-tall.webp',
-  'ciel-etoile': '/img/realisations/audi-s1-ciel-etoile-960.webp',
+  'detailing-carrosserie': [['/img/scenes/forfaits-tall.webp', PHONE]],
+  'ciel-etoile': [['/img/realisations/audi-s1-ciel-etoile-960.webp', PHONE]],
+  // (the same cuts as src/templates/scenes/phares.js, which is the first picture of the page at every size)
+  'renovation-phares': [
+    ['/img/scenes/phares-apres-tel.avif', '(max-width: 599px)'],
+    ['/img/scenes/phares-apres-pc.avif', '(min-width: 600px)'],
+  ],
 };
-export const firstOfScene = (slug) => {
-  const file = FIRST[slug];
-  return file ? `\n<link rel="preload" as="image" media="(max-width: 760px)" type="image/${file.split('.').pop()}" href="${file}" fetchpriority="high">` : '';
-};
+export const firstOfScene = (slug) =>
+  (FIRST[slug] || []).map(([file, media]) => `\n<link rel="preload" as="image" media="${media}" type="image/${file.split('.').pop()}" href="${file}" fetchpriority="high">`).join('');

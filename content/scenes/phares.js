@@ -16,5 +16,7 @@ export default {
   tapes: { pair: 'Les deux phares', ceramic: 'Avec céramique' },
   text: 'Ponçage, polissage et protection anti-UV, optiques en place. Pour les phares jaunis, ternes ou opaques.',
   cta: 'Devis rénovation de phares',
-  caption: 'Volvo XC90, phares rénovés à l’atelier. Deux vraies photos, recalées l’une sur l’autre. La route et le faisceau sont dessinés.',
+  // the job (a link to its page), then what is a photo and what is not
+  job: 'Volvo XC90, phares rénovés à l’atelier.',
+  caption: 'Deux vraies photos, recalées l’une sur l’autre. La route et le faisceau sont dessinés.',
 };
