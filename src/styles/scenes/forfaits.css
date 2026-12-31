@@ -38,6 +38,10 @@
 .forfaits.is-live .scene__still {
   visibility: hidden;
 }
+.forfaits.is-live .only-still,
+.forfaits:not(.is-live) :is(.only-touch, .only-mouse) {
+  display: none;
+}
 .forfaits__head {
   position: absolute;
   z-index: 2;
@@ -88,12 +92,15 @@
   position: absolute;
   z-index: 3;
   right: var(--gutter);
-  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  max-width: 41ch;
   margin: 0;
-  padding: 4px 8px;
+  padding: 5px 9px;
   border-radius: 7px;
   background: rgba(7, 8, 10, 0.72);
   color: var(--text-2);
+  text-align: right;
+  text-wrap: balance;
 }
 @media (max-width: 349px) {
   .forfaits .tape__note {
@@ -261,6 +268,7 @@
     top: calc(7% + clamp(3.2rem, 5.8vw, 5.6rem) + 14px);
     right: max(var(--gutter), 50% - 640px);
     bottom: auto;
+    max-width: none;
     background: none;
   }
   .forfaits__below {

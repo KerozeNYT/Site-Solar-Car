@@ -27,6 +27,7 @@ import { bookingRules as R, lightsBooking, atelierExtras } from './booking.js';
 import { glazing as G } from './regulation.js';
 import { tours } from './from-tours.js';
 import { models } from './models.js';
+import phares from './scenes/phares.js';
 
 const e = (n) => formatPrice(n).replace(/\u202f/g, '\u00a0');
 const rear = Object.values(tint.rearPackage);
@@ -200,7 +201,7 @@ export const brefs = {
   'ciel-etoile': {
     quote: 'ciel-etoile',
     what: 'ciel étoilé',
-    key: { price: `${starlight.range.min} à ${e(starlight.range.max).replace('1490', '1\u00a0490')}`, note: 'posé, selon la voiture', time: 'à composer en 3D' },
+    key: { price: `${starlight.range.min} à ${e(starlight.range.max).replace('1490', '1\u00a0490')}`, note: 'posé, selon la voiture', time: 'devis gratuit' },
     lead: 'Des centaines de points de lumière dans le plafond de votre voiture : densité, couleur et effets au choix.',
     title: 'Le ciel étoilé, *en bref*',
     answer: `Un ciel étoilé posé par l’atelier SOLAR CAR 37, à Vouvray, à ${min} minutes de Tours, coûte de ${starlight.range.min} à ${e(starlight.range.max)} selon la voiture, le nombre d’étoiles et les effets choisis. Pour un utilitaire, le prix est fixé sur devis. Chaque étoile est une fibre optique, posée une à une dans le ciel de toit.`,
@@ -211,7 +212,8 @@ export const brefs = {
       ['Durée', 'Selon la voiture et le nombre d’étoiles : elle est indiquée sur le devis.'],
     ],
     toc: [
-      ['Mon ciel en 3D', 'simulateur'],
+      ['Mon ciel', 'ciel'],
+      ['En 3D', 'simulateur'],
       ['Principe', 'fonctionnement'],
       ['Photos et avis', 'works-ciel-etoile'],
       ['Densité', 'densite-etoiles'],
@@ -226,7 +228,7 @@ export const brefs = {
   'renovation-phares': {
     quote: 'renovation-phares',
     what: 'rénovation de phares',
-    key: { price: `${e(headlights.renovation)} les deux`, note: 'ponçage, polissage, protection', time: `environ ${hours(extra('phares'))}` },
+    key: { price: `${e(headlights.renovation)} les deux`, note: 'polissage et protection', time: `environ ${hours(extra('phares'))}` },
     lead: 'Phares jaunis, ternes ou opaques : nous les ponçons, les polissons et les protégeons des UV. La lumière passe à nouveau.',
     title: 'Rénovation de phares près de Tours, *en bref*',
     answer: `Rénover les deux phares d’une voiture coûte ${e(headlights.renovation)} à l’atelier SOLAR CAR 37 de Vouvray, à ${min} minutes de Tours, et prend environ ${hours(extra('phares'))}. L’optique jaunie est poncée, polie, puis protégée des UV : c’est bien moins cher que de remplacer les blocs optiques. Un traitement céramique est proposé en option, pour ${e(ceramic.price)} de plus.`,
@@ -240,7 +242,7 @@ export const brefs = {
     toc: [
       ['Tarifs', 'tarifs'],
       ['Pourquoi', 'phares-pourquoi'],
-      ['Photos et avis', 'works-renovation-phares'],
+      phares.on ? ['Avis', 'avis-google'] : ['Photos et avis', 'works-renovation-phares'],
       ['Les étapes', 'phares-etapes'],
       ['Limites', 'phares-limites'],
       ['Questions', 'faq-title'],

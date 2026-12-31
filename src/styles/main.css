@@ -5325,14 +5325,6 @@ body .cookie-bar .btn:hover {
   margin: 0;
   color: var(--muted);
 }
-.guide__media img {
-  width: 100%;
-  height: auto;
-  border-radius: var(--radius);
-  aspect-ratio: 21 / 9;
-  object-fit: cover;
-  display: block;
-}
 .guide__cta {
   margin-top: 28px;
   padding: 22px 24px;

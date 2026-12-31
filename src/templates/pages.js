@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { simFor, tintPicturesQuery } from './sims.js';
-import { capotScene, heldByScene, sceneFor } from './scenes/index.js';
+import { capotScene, firstOfScene, heldByScene, sceneFor } from './scenes/index.js';
 import { priceText, vatNote } from '../../content/pricing.js';
 import { coveringPage as CP, FINISHES, EFFECTS } from '../../content/covering.js';
 import { filmTravel } from '../../content/film.js';
@@ -859,18 +859,21 @@ const jobOf = (ctx, photoId) => {
   }
   return null;
 };
-/** page header photo: its 16:9 crop on wide screens, the full photo on phones */
-const heroPicture = (p) =>
-  p.wide
-    ? `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900"><source type="image/avif" media="(max-width: 760px)" srcset="${RP}${p.id}-phone.avif" width="750" height="1200"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">${photo(p, { eager: true })}</picture>`
-    : photo(p, { eager: true });
+/** page header photo: its 16:9 crop on wide screens, the full photo on phones; `scene`: the page has a
+ *  scene, which is its picture on a phone (nothing is then fetched for the header there) */
+const heroPicture = (p, { scene = false } = {}) => {
+  const none = scene ? '<source media="(max-width: 760px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">' : '';
+  if (!p.wide) return none ? `<picture>${none}${photo(p, { eager: true })}</picture>` : photo(p, { eager: true });
+  const phone = none || `<source type="image/avif" media="(max-width: 760px)" srcset="${RP}${p.id}-phone.avif" width="750" height="1200"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">`;
+  return `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900">${phone}${photo(p, { eager: true })}</picture>`;
+};
 /** the cuts of a header photo in the whole photo (« left top width ratio », phones | wide screens), for the
  *  passage from a card (src/js/passage.js); worked out by scripts/render.mjs from the settings of the cuts */
 const cadre = (ctx, p) => (p?.wide && ctx.photoCuts?.[p.id] ? ` data-cadre="${ctx.photoCuts[p.id].map((c) => c.join(' ')).join('|')}"` : '');
-const heroPreload = (p) =>
+const heroPreload = (p, { scene = false } = {}) =>
   p.wide
-    ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`
-    : `<link rel="preload" as="image" href="${RP}${p.id}-1280.webp" imagesrcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" imagesizes="100vw" fetchpriority="high">`;
+    ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">${scene ? '' : `\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`}`
+    : `<link rel="preload" as="image"${scene ? ' media="(min-width: 761px)"' : ''} href="${RP}${p.id}-1280.webp" imagesrcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" imagesizes="100vw" fetchpriority="high">`;
 /** a real photo for a card or a page when its web version exists ({ id, focus, alt }), else the
  * 3D still (`fallback`) */
 const realOr = (ctx, p, fallback, opts = {}) =>
@@ -1208,7 +1211,7 @@ function askStrip(ctx, B, a) {
 function reviewsBand(ctx) {
   const b = ctx.business;
   if (!(b.google?.placeId && b.google?.mapsApiKey)) return '';
-  return `<section class="section section--tight reviews reviews--band" aria-label="Avis Google de nos clients" data-reviews data-place="${esc(b.google.placeId)}" data-key="${esc(b.google.mapsApiKey)}">
+  return `<section class="section section--tight reviews reviews--band" id="avis-google" aria-label="Avis Google de nos clients" data-reviews data-place="${esc(b.google.placeId)}" data-key="${esc(b.google.mapsApiKey)}">
     <div class="container reviews--band__head"><h2 data-reviews-title hidden>Ce que disent nos clients</h2><p>Pour vous faire une idée avant de venir, <a href="${esc(placeLinks(b).maps)}" rel="noopener" target="_blank">lisez les avis de nos clients sur Google</a>.</p></div>
     <div class="container reviews__live" data-reviews-list hidden></div>
   </section>`;
@@ -1474,6 +1477,32 @@ function heroCtas(s, ctx) {
   return `<a class="btn btn--primary" href="#simulateur" data-scroll>Simuler et voir le prix</a><a class="btn btn--ghost" href="/contact/?prestation=${s.slug}">Demander un devis</a>`;
 }
 
+/**
+ * The top of a service page: its title, its price, its photo, then its menu (`toc`). When the page has
+ * a scene (src/templates/scenes/), the scene comes right under the title: on a phone the header is then
+ * short and without its photo (src/styles/scenes/tete.css), the scene is the picture of the first
+ * screen; the sentence and what reassures come after it, at every size.
+ */
+function serviceTop(ctx, s, { media, acts, toc, scene = '', cls = '' }) {
+  const b = ctx.business;
+  const B = brefOf(s.slug);
+  const lead = `<p class="lead">${esc(B?.lead || s.intro)}</p>`;
+  const proof = heroProof(ctx, s);
+  return `<header class="service-hero${cls}" id="tete">
+      ${s.heroBare && scene ? '' : media}
+      <div class="container service-hero__copy">
+        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
+        <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
+        <h1${s.h1.length > 24 ? ` class="h1--deux${/\*[^*]{27,}\*/.test(s.h1) ? ' h1--long' : ''}"` : ''}>${rich(s.h1)}${h1Place(s)}</h1>
+        ${heroKey(ctx, B)}
+        ${scene ? '' : lead}
+        ${s.heroBare && scene ? '' /* its button is in the scene, on the same screen */ : `<div class="ctas">${acts}</div>`}
+        ${scene ? '' : proof}
+      </div>
+    </header>
+    ${scene ? `${scene}\n    <div class="container service-suite">${lead}${proof}</div>\n    ${toc}` : toc}`;
+}
+
 export function servicePage(ctx, s, { chapters = null } = {}) {
   if (s.slug === 'covering-dechromage') return coveringServicePage(ctx, s);
   // a real job photo for the header when one is published (content/realisations.js), else the 3D still
@@ -1503,22 +1532,17 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   const B = brefOf(s.slug);
   // the simulators come first (window tint, starlight): « En bref » follows them; elsewhere it opens the page
   const simFirst = ['vitres-teintees', 'ciel-etoile'].includes(s.slug);
-  const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
+  const scene = chapters ? '' : sceneFor(ctx, s, inline);
+  // (the job of the header is not shown twice; its before / after is, unless the scene is made of it)
+  const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter && !(s.heroBare && scene) ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
   const body = `
-  <article class="service">
-    <header class="service-hero" id="tete">
-      <div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>
-      <div class="container service-hero__copy">
-        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
-        <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1>${rich(s.h1)}${h1Place(s)}</h1>
-        ${heroKey(ctx, B)}
-        <p class="lead">${esc(B?.lead || s.intro)}</p>
-        <div class="ctas">${heroCtas(s, ctx)}</div>
-        ${heroProof(ctx, s)}
-      </div>
-    </header>
-    ${chapters ? chapterNav(chapters) : `${pageToc(B)}\n    ${sceneFor(ctx, s, inline)}`}
+  <article class="service${scene ? ` service--scene${s.heroBare ? ' service--nu' : ''}` : ''}">
+    ${serviceTop(ctx, s, {
+      scene,
+      media: `<div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>`,
+      acts: heroCtas(s, ctx),
+      toc: chapters ? chapterNav(chapters) : pageToc(B),
+    })}
     ${simFirst ? '' : brefBlock(B, s.intro)}
     ${simFor(ctx, s.slug)}
     ${simFirst ? brefBlock(B, s.intro) : ''}
@@ -1573,9 +1597,13 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       bodyClass: chapters ? 'page-service page-chapters' : 'page-service',
       bar: barOf(B),
       extra: chapters ? `<style>${chaptersCss}</style>` : [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
-      preload: hero
-        ? heroPreload(hero)
-        : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`,
+      preload: `${
+        s.heroBare && scene
+          ? ''
+          : hero
+            ? heroPreload(hero, { scene })
+            : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
+      }${scene ? firstOfScene(s.slug) : ''}`,
     },
     body
   );
@@ -1727,22 +1755,16 @@ function coveringServicePage(ctx, s) {
       }),
     },
   };
+  const scene = sceneFor(ctx, s, inline);
   const body = `
-  <article class="service service--covering">
-    <header class="service-hero service-hero--light" id="tete">
-      <div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>
-      <div class="container service-hero__copy">
-        <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
-        <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1>${rich(s.h1)}${h1Place(s)}</h1>
-        ${heroKey(ctx, B)}
-        <p class="lead">${esc(B?.lead || s.intro)}</p>
-        <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a><a class="btn btn--ghost" href="#offres-title" data-scroll>Voir les offres</a></div>
-        ${heroProof(ctx, s)}
-      </div>
-    </header>
-    ${pageToc(B)}
-    ${sceneFor(ctx, s, inline)}
+  <article class="service service--covering${scene ? ' service--scene' : ''}">
+    ${serviceTop(ctx, s, {
+      scene,
+      cls: ' service-hero--light',
+      media: `<div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>`,
+      acts: `<a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a><a class="btn btn--ghost" href="#offres-title" data-scroll>Voir les offres</a>`,
+      toc: pageToc(B),
+    })}
     ${brefBlock(B, s.intro)}
     ${feature}
 
@@ -1802,9 +1824,11 @@ function coveringServicePage(ctx, s) {
       bodyClass: 'page-service page-covering',
       bar: barOf(B),
       extra: [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
-      preload: hero
-        ? heroPreload(hero)
-        : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`,
+      preload: `${
+        hero
+          ? heroPreload(hero, { scene })
+          : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
+      }${scene ? firstOfScene(s.slug) : ''}`,
     },
     body
   );
@@ -2298,6 +2322,7 @@ export function guidePage(ctx, x) {
   const { business: b, services, guides } = ctx;
   const service = services.find((s) => s.slug === x.service);
   const others = guides.filter((o) => o.slug !== x.slug);
+  const cle = ctx.guideKeys?.[x.slug]; // the short answer (content/guides-cles.js)
   // text with [links](/path/) and *emphasis*; an optional short table (caption, head, rows)
   // French spacing: a no-break space before ; : ! ? and inside « », so that no line starts with one
   const txt = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
@@ -2335,16 +2360,20 @@ export function guidePage(ctx, x) {
   };
   const body = `
   <article class="guide">
-    <header class="section page-intro guide__head">
-      <div class="container container--narrow">
+    <header class="guide__head" id="tete">
+      <div class="guide__top">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/guides/">Guides</a></li><li aria-current="page">${esc(x.title)}</li></ol></nav>
-        <p class="kicker"><span>${esc(x.kicker)} · mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time></span></p>
-        <h1>${esc(x.title)}</h1>
+        <p class="kicker"><span>${esc(x.kicker)}</span></p>
+        <h1>${txt(x.title).replace(' ce que ', ' ce\u00a0que ')}</h1>
+        ${cle ? `<p class="guide__key"><strong>${esc(cle.key)}</strong> <span>${esc(cle.note)}</span></p>` : ''}
+        ${cle?.go ? `<p class="guide__go"><a class="btn btn--primary" href="${cle.go[1]}">${esc(cle.go[0])}</a></p>` : ''}
+      </div>
+      <div class="guide__media">${realOr(ctx, cle?.head ? { ...x.photo, ...cle.head } : x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1000px) 46vw, 100vw' })}</div>
+      <div class="guide__intro">
         <p class="lead">${esc(x.intro)}</p>
-        <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours</p>
+        <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours. Mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time>.</p>
       </div>
     </header>
-    <div class="guide__media container">${realOr(ctx, x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1200px) 1200px, 100vw' })}</div>
     <div class="section section--tight">
       <div class="container container--narrow prose">
         ${x.brief?.length ? `<aside class="guide__brief" aria-labelledby="guide-brief"><p class="guide__brief-title" id="guide-brief">En bref</p><ul>${x.brief.map((t) => `<li>${txt(t)}</li>`).join('')}</ul></aside>` : ''}
