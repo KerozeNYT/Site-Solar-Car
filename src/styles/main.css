@@ -542,7 +542,7 @@ p {
 .site-header__act:hover {
   color: var(--gold-200);
 }
-.site-header__quote {
+.site-header__act + .btn {
   margin-left: 4px;
 }
 /* a page made for its own form keeps the gold for it */
@@ -556,7 +556,7 @@ p {
   content: none;
 }
 .has-form .site-header__book:hover,
-.site-header__quote:hover {
+.site-header__acts .btn--ghost:hover {
   border-color: var(--gold-300);
   background: none;
   color: var(--text);
