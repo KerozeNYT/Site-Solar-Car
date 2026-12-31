@@ -1,12 +1,13 @@
-/* Home page: the black hood polished by the thumb (src/js/scenes/capot.js). `.tour-live` (the small
-   script of the <head>) = motion is welcome: the stage stays while two screens go by. */
+/* Home page: the black car whose hood is polished by the thumb (src/js/scenes/capot.js). `.tour-live`
+   (the small script of the <head>) = motion is welcome: the stage stays while a screen and a half
+   goes by. */
 .capot__stage {
   isolation: isolate;
 }
 .capot__words {
   position: absolute;
   z-index: 2;
-  top: calc(var(--header-h) + 34px + env(safe-area-inset-top, 0px));
+  top: calc(var(--header-h) + 30px + env(safe-area-inset-top, 0px));
   left: var(--gutter);
   right: var(--gutter);
   max-width: 1280px;
@@ -14,7 +15,7 @@
 }
 .capot__lines {
   display: grid;
-  margin-top: 16px;
+  margin-top: 14px;
   font-size: 1.1875rem;
   line-height: 1.36;
   letter-spacing: -0.012em;
@@ -26,16 +27,53 @@
 .capot__lines .capot__cta {
   margin-top: 16px;
 }
-.capot .simu {
+/* who polished it: said only once it is true (data-by, set by the scene) */
+.capot__by > span {
+  display: none;
+}
+.capot:not([data-by]) .capot__by > [data-by='itself'],
+.capot[data-by='thumb'] .capot__by > [data-by='thumb'],
+.capot[data-by='hand'] .capot__by > [data-by='hand'],
+.capot[data-by='itself'] .capot__by > [data-by='itself'] {
+  display: inline;
+}
+/* nothing moves under a still picture: the sentence says what it shows */
+.tour-live .capot:not(.is-still, .is-tired) .capot__rest,
+:root:not(.tour-live) .capot__live,
+.capot:is(.is-still, .is-tired) .capot__live {
+  display: none;
+}
+.capot__foot {
   position: absolute;
   z-index: 2;
+  left: var(--gutter);
   right: var(--gutter);
-  bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.capot__foot .simu {
   margin: 0;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(7, 8, 10, 0.72);
+  color: var(--text-2);
+}
+.capot__credit {
+  margin: 0;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: var(--text-3);
+}
+.capot__credit a {
+  color: inherit;
+  text-decoration-color: rgba(var(--accent-rgb), 0.35);
 }
 .tour-live .capot:not(.is-still) {
-  height: 320vh;
-  height: 320lvh;
+  height: 250vh;
+  height: 250lvh;
 }
 .tour-live .capot:not(.is-still) .capot__stage {
   position: sticky;
@@ -47,10 +85,7 @@
 .tour-live .capot:not(.is-still, .is-tired) .scene__canvas {
   display: block;
 }
-/* the sentences come one after the other */
-.tour-live .capot:not(.is-still, .is-tired) .capot__words {
-  opacity: 0;
-}
+/* the sentences come one after the other, under the title that stays */
 .tour-live .capot:not(.is-still, .is-tired) .capot__line {
   grid-area: 1 / 1;
   opacity: 0;
@@ -62,28 +97,63 @@
   visibility: visible;
   transition: opacity 0.35s;
 }
-/* the lights of the film go out before the hood (--night, set by the scene) */
-.film .tour__stage::after {
+/* the words are read on black: from the top on a phone, from the left on a wide screen */
+.capot__stage::after {
   content: '';
   position: absolute;
+  z-index: 1;
   inset: 0;
-  z-index: 30;
-  background: var(--bg);
-  opacity: var(--night, 0);
   pointer-events: none;
+  background: linear-gradient(rgba(7, 8, 10, 0.86) 24%, rgba(7, 8, 10, 0) 46%);
 }
 @media (min-width: 761px) {
   .capot__words {
-    top: 16vh;
+    top: 18vh;
   }
   .capot__words .giant {
-    max-width: 12ch;
+    max-width: 11ch;
   }
   .capot__lines {
     max-width: 30ch;
     font-size: 1.375rem;
   }
-  .capot .simu {
-    bottom: 28px;
+  .capot__foot {
+    bottom: 26px;
+  }
+}
+@media (min-aspect-ratio: 1/1) {
+  .capot__stage::after {
+    background: linear-gradient(100deg, rgba(7, 8, 10, 0.86) 18%, rgba(7, 8, 10, 0) 46%);
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .capot__stage::after {
+    background: linear-gradient(rgba(7, 8, 10, 0.92) 34%, rgba(7, 8, 10, 0) 62%);
+  }
+  .capot__words {
+    top: calc(var(--header-h) + 18px);
+  }
+  .capot__lines {
+    margin-top: 10px;
+    font-size: 1.0625rem;
+  }
+}
+/* a phone held sideways */
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .capot__words {
+    top: calc(var(--header-h) + 12px);
+  }
+  .capot__words .giant {
+    font-size: 2.125rem;
+  }
+  .capot__lines {
+    margin-top: 10px;
+    font-size: 1rem;
+  }
+  .capot__lines .capot__cta {
+    margin-top: 10px;
+  }
+  .capot__stage::after {
+    background: linear-gradient(100deg, rgba(7, 8, 10, 0.92) 34%, rgba(7, 8, 10, 0) 62%);
   }
 }

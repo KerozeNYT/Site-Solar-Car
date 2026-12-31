@@ -25,7 +25,13 @@ const { outputFiles } = await esbuild.build({ entryPoints: [path.join(root, 'src
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.error(e.message));
-await page.setContent('<!doctype html><title>fixes</title>');
+// the scenes ask for their files (the car, the emblem of the plate) as on the site
+await page.route('http://scenes/**', (r) => {
+  const file = path.join(root, 'public', new URL(r.request().url()).pathname);
+  if (r.request().url() === 'http://scenes/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>fixes</title>' });
+  return fs.existsSync(file) ? r.fulfill({ path: file }) : r.fulfill({ status: 404, body: '' });
+});
+await page.goto('http://scenes/');
 await page.addScriptTag({ content: outputFiles[0].text });
 const asked = process.argv.slice(2);
 for (const name of await page.evaluate(() => Object.keys(F.fixes))) {

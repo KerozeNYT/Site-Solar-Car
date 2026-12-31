@@ -25,7 +25,7 @@ fs.mkdirSync(out, { recursive: true });
 
 // the cards' markup and the style sheet, from the built gift card page
 const html = fs.readFileSync(path.join(dist, 'carte-cadeau', 'index.html'), 'utf8');
-const css = html.match(/<link rel="stylesheet" href="([^"]+)">/)[1];
+const css = html.match(/(?:rel="stylesheet" href|<style data-styles)="([^"]+)"/)[1];
 const giftMarkup = html.match(/<div class="card3d card3d--gift[\s\S]*?<\/div><\/div>\s*<\/div>/)[0];
 const premiumHtml = fs.readFileSync(path.join(dist, 'premium', 'index.html'), 'utf8');
 const premiumMarkup = premiumHtml.match(/<div class="card3d card3d--premium[\s\S]*?<\/div><\/div>\s*<\/div>/)[0];

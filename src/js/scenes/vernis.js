@@ -16,7 +16,7 @@
  */
 import { graphics } from './gl.js';
 
-const FLAT = `#version 300 es
+export const FLAT = `#version 300 es
 in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}`;
 export const HEAD = `#version 300 es
 precision highp float;precision highp sampler2D;in vec2 v;out vec4 o;`;
@@ -52,7 +52,7 @@ void main(){vec3 d=ray(gl_FragCoord.xy);if(d.y>-.03){o=vec4(1.);return;}
 
 // A scratch is a thin arc. Its colour says its direction (doubled angle) and how deep it is. They
 // come in sheaves, as a dirty sponge leaves them; drawn four times to repeat without a seam.
-const SCRATCH_V = `#version 300 es
+export const SCRATCH_V = `#version 300 es
 uniform vec4 uS,uL;out vec3 c;out float w,e;
 float h(float n){return fract(sin(n*12.9898+3.7)*43758.5453);}
 void main(){int k=gl_InstanceID/4,f=gl_InstanceID%4;float j=float(k),g=floor(j/14.),W=uS.x;bool deep=j>=uS.y;
@@ -63,18 +63,18 @@ void main(){int k=gl_InstanceID/4,f=gl_InstanceID%4;float j=float(k),g=floor(j/1
   vec2 p=vec2(x,y)-R*vec2(cos(m),sin(m))+(R+s*q)*vec2(cos(a),sin(a));
   p+=vec2(f%2,f/2)*W*vec2(x<W*.5?1.:-1.,y<W*.5?1.:-1.);
   float d=2.*(a+1.5707963);c=vec3(.5+.5*cos(d),.5+.5*sin(d),b/255.);e=s*q;gl_Position=vec4(p/W*2.-1.,0.,1.);}`;
-const SCRATCH_F = `#version 300 es
+export const SCRATCH_F = `#version 300 es
 precision highp float;in vec3 c;in float w,e;out vec4 o;void main(){o=vec4(c,clamp(w*.5+.5-abs(e),0.,1.)*min(1.,w));}`;
 
 // one cell of the ceiling, for the many looks the scratches take at it
-const CELL = `${HEAD}${CEILING}
+export const CELL = `${HEAD}${CEILING}
 void main(){vec2 q=v*vec2(.8660254,1.5);float e=hexEdge(q);o=vec4(tube(e,.05,.055),tube(e,.05,.12),0.,1.);}`;
 
 // where the hand went: one stroke, soft at its edge, never erased by the next (MAX)
-const TRACE_V = `#version 300 es
+export const TRACE_V = `#version 300 es
 in vec2 a;uniform vec4 uL;uniform vec3 uK;out vec2 p;void main(){vec2 d=uL.zw-uL.xy;float l=length(d);vec2 t=l>.01?d/l:vec2(1.,0.),n=vec2(-t.y,t.x);
   float r=uK.z*1.1;p=mix(uL.xy-t*r,uL.zw+t*r,a.x*.5+.5)+n*r*a.y;vec2 q=p/uK.xy*2.-1.;gl_Position=vec4(q.x,-q.y,0.,1.);}`;
-const TRACE_F = `#version 300 es
+export const TRACE_F = `#version 300 es
 precision highp float;in vec2 p;uniform vec4 uL;uniform vec3 uK;out vec4 o;
 void main(){vec2 e=uL.zw-uL.xy;float d=length(p-uL.xy-e*clamp(dot(p-uL.xy,e)/max(dot(e,e),1e-4),0.,1.))/uK.z;o=vec4(1.-smoothstep(.42,1.,d),0.,0.,1.);}`;
 
