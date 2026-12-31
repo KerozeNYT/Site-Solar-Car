@@ -1037,8 +1037,8 @@ export function homePage(ctx) {
 
   const body = `
   ${filmSection(ctx)}
-  ${capotScene(ctx)}
   ${bandesScene(ctx, { title: home.servicesTitle, price: (slug) => priceHint(ctx, slug), alt: (id) => jobOf(ctx, id)?.photo.alt || '' })}
+  ${capotScene(ctx)}
 
   <div class="marquee" aria-hidden="true"><div class="marquee__track">${Array.from({ length: 2 }, () => services.filter((s) => !s.sub).map((s) => `<span>${esc(s.name)}</span>`).join('<i>◆</i>') + '<i>◆</i>').join('')}</div></div>
 

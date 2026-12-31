@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Cars cut out of the real photos, for the blades and the true job of the home page: made once, offline.
+"""Cars cut out of the real photos, for the six services of the home page: made once, offline.
 
     RELIEF_MODELS=<folder> python3 scripts/decoupes.py [--force] [--see] [photo id ...]
 
 Reads   public/img/realisations/<id>-1280.webp
-Writes  public/img/decoupes/<id>.avif and .webp        what comes out of the frame, its soft shadow with it
-        public/img/decoupes/<id>-fond.avif and .webp   the whole photo, small (phones: behind the car)
+Writes, in public/img/decoupes/, in AVIF and in WebP:
+        <id>         what comes out of the frame, its soft shadow with it; <id>-tel: the same for a phone
+        <id>-460     the whole photo, small (phones: behind the car)
+        <id>-bande   the line of the photo that a closed band shows (phones)
         content/scenes/decoupes.js                     where each piece sits in its photo (fractions)
 
 The pixels are those of the photo: nothing is painted, moved or added. Four cars are cut out by the
@@ -25,18 +27,21 @@ OUT = os.path.join(R.ROOT, 'public/img/decoupes')
 CACHE = os.path.join(R.ROOT, '.cache/decoupes')
 PLACES = os.path.join(R.ROOT, 'content/scenes/decoupes.js')
 
-# in pixels of the 1280 photo
+# in pixels of the 1280 photo; `line`: what a closed band shows, in height of the photo
 PIECES = {
-    'porsche-panamera-vitres-teintees': {},
-    # its light roof is lost in the clouds: the line of the roof was read on the photo
-    'porsche-cayenne-feux-arriere-fonces': {'roof': [(249, 732), (254, 720), (262.5, 707), (269, 698.5), (276, 693.5), (286, 689.5), (303, 684.8), (319, 681.4), (336, 679.2), (353, 678.6), (369, 678.6), (378, 678), (394, 676.6), (419, 674.1), (453, 671.5), (486, 669.8), (506, 668.2), (523, 667), (550, 666.3), (570, 665.1), (600, 663.7), (633, 662.7), (667, 662.4), (700, 663), (717, 664), (733, 663.6), (745, 663.1), (760, 662.6), (780, 662.2)]},
-    'bmw-m2-detailing-lustrage': {},
-    'mclaren-720s-covering-noir-satine': {},
-    'bmw-m2-detailing-lustrage-avant': {},
-    # the starry roof: full inside this shape, then its light fades
-    'bmw-serie-2-ciel-etoile': {'fade': [(230, 330), (430, 240), (640, 210), (735, 330), (800, 520), (770, 660), (600, 720), (360, 720), (250, 560)], 'over': 170},
+    'porsche-panamera-vitres-teintees': {'line': .585},
+    # (ready, not in use: the 206 below shows its lights better.) Its light roof is lost in the clouds:
+    # the line of the roof was read on the photo
+    'porsche-cayenne-feux-arriere-fonces': {'line': .6, 'roof': [(249, 732), (254, 720), (262.5, 707), (269, 698.5), (276, 693.5), (286, 689.5), (303, 684.8), (319, 681.4), (336, 679.2), (353, 678.6), (369, 678.6), (378, 678), (394, 676.6), (419, 674.1), (453, 671.5), (486, 669.8), (506, 668.2), (523, 667), (550, 666.3), (570, 665.1), (600, 663.7), (633, 662.7), (667, 662.4), (700, 663), (717, 664), (733, 663.6), (745, 663.1), (760, 662.6), (780, 662.2)]},
+    # its left mirror, black on a dark wall, was traced by hand
+    'bmw-covering-or-chrome': {'line': .561, 'add': [(987.5, 921), (988, 908), (990, 895), (990.5, 884), (992, 876.5), (996, 872.5), (1003, 870.8), (1010, 871), (1017, 872.6), (1022, 875.5), (1026, 879), (1030, 884), (1032.7, 890), (1034.8, 898), (1035.3, 906), (1036, 913), (1039, 917.5), (1040, 923), (1039, 930), (1037, 938), (1033, 943.5), (1027, 945.5), (1021, 945.5), (1010, 950), (985, 935)]},
+    'porsche-911-detailing': {'line': .613},
+    'peugeot-206-feux-arriere-fonces': {'line': .56},
+    # the starry roof: full inside this shape, then its light fades; `near`: what a phone shows of it
+    'bmw-serie-2-ciel-etoile': {'line': .335, 'near': [.14, .15, .7, .4], 'fade': [(230, 330), (430, 240), (640, 210), (735, 330), (800, 520), (770, 660), (600, 720), (360, 720), (250, 560)], 'over': 170},
     # the headlight, corner to corner, and the two labels above it (x, y, width, height)
     'volvo-xc90-phares-avant-apres': {
+        'line': .49,
         'curves': [
             [(99, 1098), (107, 1064), (116, 1022), (127, 980), (141, 937), (151, 907), (163, 878), (176, 849), (188, 824), (202, 806), (220, 790), (241, 774), (265, 760), (290, 750), (315, 743), (340, 738), (365, 735), (392, 733), (432, 731), (490, 730), (545, 727), (592, 719), (640, 706), (678, 686), (720, 667), (763, 652), (808, 641), (860, 634), (910, 632), (958, 633), (1000, 638), (1027, 645), (1050, 655), (1071, 667), (1091, 682), (1109, 699), (1124, 718), (1137, 738), (1147, 758), (1155, 779), (1159, 801), (1160, 826), (1160, 852), (1157, 882), (1153, 920), (1148, 965), (1142, 1010), (1137, 1040), (1132, 1062)],
             [(1132, 1062), (1124, 1071), (1108, 1080), (1086, 1089), (1040, 1103), (985, 1117), (920, 1129), (850, 1137), (780, 1142), (710, 1143), (640, 1140), (560, 1135), (470, 1130), (370, 1124), (270, 1117), (180, 1109), (108, 1102), (99, 1098)],
@@ -47,6 +52,8 @@ PIECES = {
 SHADOW = {'down': 26, 'soft': 24, 'dark': .62}
 MARGIN = 84  # room for the shadow around the piece
 SMALL = 460  # width of the photo behind the car on a phone (the car itself is sharp)
+PHONE = 800  # width of the car, and of the line of a closed band, on a phone
+LINE = 150  # height of that line
 
 
 def looks(im, name):
@@ -76,7 +83,7 @@ def looks(im, name):
     return [v.astype(np.float32) for v in out]
 
 
-def car(im, name, roof=None):
+def car(im, name, roof=None, add=None):
     whole, near, nearer = looks(im, name)
     a = np.median(np.stack([whole, near, nearer]), 0)
     solid = (whole > .5).astype(np.uint8)
@@ -94,6 +101,8 @@ def car(im, name, roof=None):
         line = np.interp(X, xs, ys)[None] + .6
         band = (X[None] >= xs[0]) & (X[None] <= xs[-1]) & (Y > line - 24) & (Y < line + 24)
         a = np.where(band, np.clip((Y - line) * .75 + .5, 0, 1), a).astype(np.float32)
+    if add:
+        a = np.maximum(a, np.clip((cv2.GaussianBlur(filled(a.shape, curve(add + add[:1])), (0, 0), 1.2) - .56) * 2.6 + .5, 0, 1))
     return a
 
 
@@ -168,12 +177,12 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     places = json.loads(open(PLACES).read().split('export default ')[1].rstrip(';\n ')) if os.path.exists(PLACES) else {}
     for name, p in PIECES.items():
-        if asked and name not in asked:
+        if name not in (asked or places or PIECES):  # by default, those in use
             continue
         im = cv2.imread(os.path.join(R.PHOTOS, name + '-1280.webp'))
         h, w = im.shape[:2]
         soft = 'fade' in p
-        a = fading((h, w), p['fade'], p['over']) if soft else traced((h, w), p['curves'], p['labels']) if 'curves' in p else car(im, name, p.get('roof'))
+        a = fading((h, w), p['fade'], p['over']) if soft else traced((h, w), p['curves'], p['labels']) if 'curves' in p else car(im, name, p.get('roof'), p.get('add'))
         F = im.astype(np.float32) if soft else own_colours(im, a)
         ys, xs = np.where(a > (.02 if soft else .5))
         box = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
@@ -188,12 +197,21 @@ def main():
             full = a + (1 - a) * s
             F, a = F * (a / np.maximum(full, 1e-4))[..., None], full
         rgba = np.dstack([F[..., ::-1].clip(0, 255), a * 255])[Y0:Y1, X0:X1]
-        size = save((rgba + .5).clip(0, 255).astype(np.uint8), os.path.join(OUT, name), 56, 74)
+        whole = lambda q: (q + .5).clip(0, 255).astype(np.uint8)
+        path = os.path.join(OUT, name)
+        size = {'car': save(whole(rgba), path, 56, 74)}
+        # (resized with its transparency counted in: no dark line around it)
+        al = rgba[..., 3:] / 255
+        less = cv2.resize(np.dstack([rgba[..., :3] * al, al]), (PHONE, round((Y1 - Y0) * PHONE / (X1 - X0))), interpolation=cv2.INTER_AREA)
+        size['tel'] = save(whole(np.dstack([less[..., :3] / np.maximum(less[..., 3:], 1e-4), less[..., 3:] * 255])), path + '-tel', 52, 70)
         small = cv2.resize(im, (SMALL, round(h * SMALL / w)), interpolation=cv2.INTER_AREA)
-        size2 = save(small[..., ::-1].copy(), os.path.join(OUT, name + '-fond'), 48, 62)
+        size['fond'] = save(small[..., ::-1].copy(), f'{path}-{SMALL}', 48, 62)
+        line = cv2.resize(im, (PHONE, round(h * PHONE / w)), interpolation=cv2.INTER_AREA)
+        y = round(p['line'] * len(line) - LINE / 2)
+        size['bande'] = save(line[y:y + LINE, :, ::-1].copy(), path + '-bande', 46, 60)
         f = lambda x, y: [round(float(x) / w, 4), round(float(y) / h, 4)]
-        places[name] = {'size': [w, h], 'car': f(*box[:2]) + f(*box[2:]), 'file': f(X0 - M, Y0 - M) + f(X1 - M, Y1 - M), 'px': [int(X1 - X0), int(Y1 - Y0)], **({'soft': 1} if soft else {})}
-        print(f'{name}: {X1 - X0} x {Y1 - Y0}, {size} ; fond {size2}', flush=True)
+        places[name] = {'size': [w, h], 'car': f(*box[:2]) + f(*box[2:]), 'file': f(X0 - M, Y0 - M) + f(X1 - M, Y1 - M), 'px': [int(X1 - X0), int(Y1 - Y0)], 'line': p['line'], **({'near': p['near']} if 'near' in p else {}), **({'soft': 1} if soft else {})}
+        print(f'{name}: {X1 - X0} x {Y1 - Y0}, ' + ' ; '.join(f'{k} {v}' for k, v in size.items()), flush=True)
         if '--see' in sys.argv:
             q = rgba.astype(np.float32)
             al = q[..., 3:] / 255
@@ -201,7 +219,7 @@ def main():
             os.makedirs(CACHE, exist_ok=True)
             cv2.imwrite(os.path.join(CACHE, name + '.jpg'), np.vstack(sheet).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
     with open(PLACES, 'w') as f:
-        f.write('// Where each cut-out sits in its photo, in fractions of the photo: written by scripts/decoupes.py\n// (`car`: the car itself; `file`: the file, shadow included; `size`: the photo; `px`: the file)\nexport default ' + json.dumps(places, indent=1).replace('[\n   ', '[').replace(',\n   ', ', ').replace('\n  ]', ']') + ';\n')
+        f.write('// Where each cut-out sits in its photo, in fractions of the photo: written by scripts/decoupes.py\n// (`car`: the car itself; `file`: the file, shadow included; `size`: the photo; `px`: the file;\n// `line`: the height at which a closed band shows the photo; `near`: what a phone shows of it)\nexport default ' + json.dumps(places, indent=1).replace('[\n   ', '[').replace(',\n   ', ', ').replace('\n  ]', ']') + ';\n')
 
 
 if __name__ == '__main__':

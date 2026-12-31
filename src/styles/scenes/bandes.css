@@ -1,146 +1,126 @@
-/* Home page: six services, six blades, one open (src/js/scenes/bandes.js). Every blade is as wide as
-   the open one and lies on the one before it: to open one, those after it slide away, nothing else
-   moves. Its car lies above them all, at the very place it has in its photo (numbers written by the
-   template from scripts/decoupes.py), a little larger: it has come out. */
+/* Home page: six services, one of them open (src/js/scenes/bandes.js). On a phone, six bands lying
+   down; elsewhere, six blades standing. Each one is as large as the open one and lies on the one
+   before it: to open one, those after it slide away, nothing else moves. Its car lies above them all,
+   at the very place it has in its photo (numbers written by the template, from scripts/decoupes.py),
+   a little larger: it has come out. */
 .bandes {
-  --W: 100vw;
-  --f: clamp(25px, 7.2vw, 32px); /* a closed blade */
-  --o: calc(var(--W) - 5 * var(--f)); /* the open one */
-  --H: max(400px, min(100vh - 290px, 145vw, 640px));
-  --part: 0.94; /* the car, in widths of the screen */
-  --haut: 0.54; /* and at most, in heights of the blade */
-  --sol: 0.72; /* its wheels */
-  --bord: 2.5vw;
   --out: 1.045;
+  --glisse: 0.46s cubic-bezier(0.2, 0.8, 0.2, 1);
   position: relative;
   z-index: 1;
   isolation: isolate;
-  overflow: hidden;
-  padding: 72px 0 40px;
+  /* nothing goes out sideways, and the deck can still stay in view (not so with overflow) */
+  contain: paint;
   background: var(--bg);
 }
-@supports (height: 1lvh) {
-  .bandes {
-    --H: max(400px, min(100lvh - 290px, 145vw, 640px));
-  }
+.bandes__tete,
+.bandes__suite {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding-inline: var(--gutter);
 }
 .bandes__titre {
-  max-width: var(--wide);
-  margin: 0 auto 28px;
-  padding-inline: var(--gutter);
+  margin: 0;
   font-size: clamp(2rem, 9vw, 2.3rem);
   font-weight: 500;
   line-height: 1.06;
   letter-spacing: -0.035em;
 }
-.bandes__titre em {
-  display: block;
+.bandes__ou {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.9375rem;
+}
+.bandes__piste {
+  container-type: inline-size;
 }
 .lames {
+  --W: 100vw;
   display: grid;
-  grid-template: var(--H) auto / minmax(0, 1fr);
+  grid-template: var(--H) / minmax(0, 1fr);
   position: relative;
-  width: var(--W);
   margin: 0;
   padding: 0;
   list-style: none;
 }
+@supports (width: 1cqw) {
+  .lames {
+    --W: 100cqw;
+  }
+}
 .lames > li {
   display: contents;
-  /* where the blade is, where it is when open */
-  --x: calc(var(--i) * var(--f) + clamp(0, var(--i) - var(--k), 1) * (var(--o) - var(--f)));
-  --xo: calc(var(--i) * var(--f));
-  /* its photo: as large as the car asks, never smaller than the blade */
-  --pw: max(min(var(--part) * var(--W), var(--haut) * var(--H) / var(--r)) / var(--bw), var(--o) * 1.03, var(--H) * var(--ratio) * 1.03);
-  --ph: calc(var(--pw) / var(--ratio));
-  --cw: calc(var(--pw) * var(--bw));
-  --pl: clamp(var(--xo) + var(--o) - var(--pw), max(var(--bord), min(var(--xo) + var(--o) / 2 - var(--cw) / 2, var(--W) - var(--bord) - var(--cw))) - var(--x0) * var(--pw), var(--xo));
-  --pt: clamp(var(--H) - var(--ph), var(--sol) * var(--H) - var(--y1) * var(--ph), 0px);
 }
 .lame {
   grid-area: 1 / 1;
   position: relative;
   z-index: 1;
   display: block;
-  width: var(--o);
   overflow: hidden;
   background: var(--bg);
   color: #fff;
   text-decoration: none;
-  transform: translateX(var(--x));
-  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
-  box-shadow: -10px 0 26px rgba(0, 0, 0, 0.5);
+  transition: transform var(--glisse);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.lame__photo img {
+.lame :is(.lame__photo, .lame__bande) {
   position: absolute;
-  left: calc(var(--pl) - var(--xo));
-  top: var(--pt);
+  display: block;
   width: var(--pw);
+}
+.lame :is(.lame__photo, .lame__bande) img {
+  display: block;
+  width: 100%;
   max-width: none;
+  height: auto;
+}
+.lame__photo img {
   height: var(--ph);
 }
-/* the evening on the closed ones, the night at the foot of all */
+/* the night at the foot of all, the evening on the closed ones */
 .lame::before,
 .lame::after {
   content: '';
   position: absolute;
   z-index: 1;
-  inset: 0;
+  inset: 0 0 -2px;
   pointer-events: none;
 }
-.lame::before {
-  background: linear-gradient(rgba(7, 8, 10, 0.34), rgba(7, 8, 10, 0) 24%, rgba(7, 8, 10, 0) 52%, rgba(7, 8, 10, 0.86) 80%, var(--bg));
-  box-shadow: inset 1px 0 rgba(255, 255, 255, 0.34);
-}
 .lame::after {
-  background: var(--bg);
-  opacity: 0.5;
   transition: opacity 0.3s;
 }
 .is-open > .lame::after {
   opacity: 0;
 }
-/* what a closed blade says, along its edge */
+/* what a closed one says */
 .lame__dos {
   position: absolute;
   z-index: 2;
-  inset: 0 auto 0 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: var(--f);
-  padding: 16px 0 18px;
-  writing-mode: vertical-rl;
-  font-size: 0.8125rem;
   line-height: 1;
-  letter-spacing: -0.005em;
   white-space: nowrap;
   text-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
-  transition: opacity 0.2s;
+  transition: opacity 0.2s 0.1s;
 }
 .lame__dos b {
   font-weight: 500;
 }
 .lame__dos i {
-  font: italic 400 1rem/1 var(--font-serif);
+  font-family: var(--font-serif);
+  font-weight: 400;
   color: var(--gold-300);
 }
 .is-open .lame__dos {
   opacity: 0;
+  transition-delay: 0s;
 }
 /* what the open one says */
 .lame__pied {
   position: absolute;
   z-index: 2;
-  left: 18px;
-  right: 16px;
-  bottom: 18px;
   display: grid;
-  gap: 6px;
   opacity: 0;
   transform: translateY(12px);
   transition: opacity 0.16s, transform 0.3s var(--ease);
@@ -152,7 +132,6 @@
 }
 .lame__nom {
   margin: 0;
-  font-size: 1.6875rem;
   font-weight: 500;
   line-height: 1.04;
   letter-spacing: -0.035em;
@@ -160,51 +139,47 @@
   color: #fff;
 }
 .lame__prix {
-  padding-right: 52px;
-  font: italic 400 1.4375rem/1.1 var(--font-serif);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.1;
   letter-spacing: -0.01em;
   color: var(--gold-300);
 }
 .lame__go {
   position: absolute;
   z-index: 2;
-  right: 14px;
-  bottom: 14px;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  border: 1.5px solid rgba(247, 244, 236, 0.55);
   border-radius: 50%;
-  background: var(--gold-metal);
-  color: var(--on-accent);
+  background: rgba(7, 8, 10, 0.42);
+  color: var(--text);
   opacity: 0;
   transform: scale(0.6);
-  transition: opacity 0.16s, transform 0.3s var(--ease);
+  transition: opacity 0.16s, transform 0.3s var(--ease), background-color 0.2s, color 0.2s;
 }
 .is-open .lame__go {
   opacity: 1;
   transform: none;
-  transition: opacity 0.2s 0.14s, transform 0.5s 0.12s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: opacity 0.2s 0.14s, transform 0.5s 0.12s cubic-bezier(0.3, 1.6, 0.5, 1), background-color 0.2s, color 0.2s;
 }
 .lame:focus-visible {
   outline: 0;
 }
 .lame:focus-visible::before {
-  box-shadow: inset 0 0 0 3px var(--gold-300);
+  box-shadow: inset 0 0 0 3px var(--gold-300) !important;
 }
-/* the car, out of its frame: it goes with its blade, then grows from its wheels */
+/* the car, out of its frame: it goes with its photo, then grows from its wheels */
 .lame__sortie {
   position: absolute;
   z-index: 3;
-  left: calc(var(--pl) + var(--fx) * var(--pw));
-  top: calc(var(--pt) + var(--fy) * var(--ph));
   width: calc(var(--fw) * var(--pw));
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translateX(calc(var(--x) - var(--xo)));
   transform-origin: 50% 84%;
-  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.2s, opacity 0.12s, visibility 0s 0.12s;
+  transition: transform var(--glisse), scale 0.2s, opacity 0.12s, visibility 0s 0.12s;
 }
 .lame__sortie img {
   display: block;
@@ -215,34 +190,46 @@
   opacity: 1;
   visibility: visible;
   scale: var(--out);
-  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.48s 0.02s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.14s 0.04s;
+  transition: transform var(--glisse), scale 0.5s 0.02s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.14s 0.04s;
 }
 .lame__sortie.is-soft {
   transform-origin: 50% 50%;
 }
-/* the sentence of the open blade; the six are there, their room is kept */
-.bandes__phrase {
-  grid-area: 2 / 1;
+/* it goes back into its photo before the photo becomes the page (src/js/main.js, carry) */
+.lame[style*='view-transition-name'] ~ .lame__sortie {
+  visibility: hidden;
+  transition: none;
+}
+/* the sentence of the open one; the six are there, their room is kept */
+.bandes__phrases {
+  display: grid;
+}
+.bandes__phrases p {
+  grid-area: 1 / 1;
   max-width: 62ch;
   margin: 0;
-  padding: 18px var(--gutter) 0;
-  font-size: 1.0625rem;
-  line-height: 1.45;
   color: var(--text-2);
+  line-height: 1.45;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.2s, visibility 0s 0.2s;
 }
-.is-open > .bandes__phrase {
+.bandes__phrases .is-on {
   opacity: 1;
   visibility: visible;
   transition: opacity 0.3s 0.1s;
 }
-.bandes__tarifs {
-  margin: 14px 0 0;
-  padding-inline: var(--gutter);
+.bandes__suite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
 }
-.bandes__tarifs a {
+.bandes__suite .simu {
+  margin: 0;
+}
+.bandes__tarifs {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -255,59 +242,253 @@
   width: 18px;
   transition: transform 0.25s var(--ease);
 }
-.bandes__tarifs a:hover svg {
+.bandes__tarifs:hover svg {
   transform: translateX(4px);
 }
-/* before it has been seen: six equal blades. Then one opens. */
-.tour-live .bandes:not(.is-seen, .is-still) li {
-  --x: calc(var(--i) * var(--W) / 6);
-}
-.tour-live .bandes:not(.is-seen, .is-still) .is-open :is(.lame__pied, .lame__go) {
-  opacity: 0;
-}
-.tour-live .bandes:not(.is-seen, .is-still) .is-open .lame__dos {
-  opacity: 1;
-}
-.tour-live .bandes:not(.is-seen, .is-still) .is-open > .lame::after {
-  opacity: 0.5;
-}
+/* before it has been seen, its car is still in the frame */
 .tour-live .bandes:not(.is-seen, .is-still) .is-open > .lame__sortie {
   opacity: 0;
   scale: 1;
 }
-@media (min-width: 600px) {
+
+/* ---- a phone held upright: six bands lying down, the six names and the six prices on one screen */
+@media (max-width: 760px) and (max-aspect-ratio: 1/1) {
   .bandes {
-    --f: 10.42vw;
-    --part: 0.625;
-    --haut: 0.78;
-    --sol: 0.76;
-    --bord: 1.4vw;
-    --H: clamp(440px, 100vh - 236px, 62vw);
-    padding: 96px 0 56px;
+    --tete: 148px;
+    --monte: 28px; /* the room above the deck: the car of the first band rises into it */
+    --bas: calc(var(--bar-zone, 88px) + 2px); /* the bar of the phone */
+    --f: clamp(40px, 6.7vh, 56px); /* a closed band */
+    --vue: calc(100vh - var(--header-h) - var(--monte) - var(--bas)); /* what the header and the bar leave */
+    /* as high as that; on a tall phone, the sentence under the deck holds there too */
+    --H: clamp(calc(5 * var(--f) + 172px), max(min(var(--vue), 540px), calc(var(--vue) - 88px)), 600px);
+    --o: calc(var(--H) - 5 * var(--f)); /* the open one */
+    --pied: 80px; /* its name and its price */
+    --pas: 10.5vh; /* what the page scrolls to open the next one */
+    padding-bottom: 36px;
+    /* a link to #prestations: the deck at its place, the six prices in view */
+    scroll-margin-top: calc(var(--monte) - 12px - var(--tete));
+  }
+  @supports (height: 1svh) {
+    .bandes {
+      --f: clamp(40px, 6.7svh, 56px);
+      --vue: calc(100svh - var(--header-h) - var(--monte) - var(--bas));
+      --pas: 10.5svh;
+    }
+  }
+  .bandes__tete {
+    box-sizing: border-box;
+    height: var(--tete);
+    padding-top: 18px;
+  }
+  .bandes__titre em {
+    display: block;
+  }
+  .bandes__ou {
+    margin-top: 6px;
+    font-size: clamp(0.8125rem, 3.9vw, 0.9375rem);
+    white-space: nowrap;
+  }
+  /* the page goes on scrolling, the deck stays: each one opens in its turn */
+  .tour-live .bandes:not(.is-still) .bandes__piste::after {
+    content: '';
+    display: block;
+    height: calc(6 * var(--pas));
+  }
+  .tour-live .bandes:not(.is-still) .bandes__table {
+    position: sticky;
+    top: calc(var(--header-h) + var(--monte));
+  }
+  .lames {
+    clip-path: inset(calc(-1 * var(--monte)) 0 0); /* the last one is longer than what it shows */
+  }
+  .lames > li {
+    /* where the band is, where it is when open */
+    --y: calc(var(--i) * var(--f) + clamp(0, var(--i) - var(--k), 1) * (var(--o) - var(--f)));
+    --yo: calc(var(--i) * var(--f));
+    /* its photo: as large as the car asks, never narrower than the screen; the roof of the car on the
+       edge of the band */
+    --b: var(--nbw, var(--bw));
+    --pw: max(min(0.94 * var(--W), (var(--o) - var(--pied) + 10px) / var(--nr, var(--r))) / var(--b), 1.005 * var(--W));
+    --ph: calc(var(--pw) / var(--ratio));
+    --cw: calc(var(--pw) * var(--b));
+    --pl: clamp(var(--W) - var(--pw), var(--W) / 2 - var(--cw) / 2 - var(--nx0, var(--x0)) * var(--pw), 0px);
+    --pt: clamp(var(--o) - var(--ph), -9px - var(--ny0, var(--y0)) * var(--ph), 0px);
+    /* closed, it shows the line of the lights: how far its photo slides */
+    --dc: calc(var(--f) / 2 - var(--pt) - var(--v) * var(--ph));
+  }
+  .lame {
+    width: 100%;
+    height: var(--o);
+    transform: translateY(var(--y));
+    box-shadow: 0 -12px 26px rgba(0, 0, 0, 0.45);
+  }
+  .lame :is(.lame__photo, .lame__bande) {
+    left: var(--pl);
+    transform: translateY(var(--dc));
+    transition: transform var(--glisse), opacity 0.24s 0.12s;
+  }
+  .is-open .lame :is(.lame__photo, .lame__bande),
+  .is-open > .lame > :is(.lame__photo, .lame__bande) {
+    transform: none;
+    transition-delay: 0s;
+  }
+  .lame__photo {
+    top: var(--pt);
+  }
+  .lame__bande {
+    top: calc(var(--pt) + var(--v) * var(--ph) - 0.09375 * var(--pw));
+  }
+  .is-open > .lame > .lame__bande {
+    opacity: 0;
+  }
+  /* (a picture that is not displayed is not downloaded either) */
+  .lames > li:not(.is-open, .is-near) .lame__photo {
+    display: none;
+  }
+  .lame::before {
+    background: linear-gradient(rgba(7, 8, 10, 0), rgba(7, 8, 10, 0) calc(100% - var(--pied) - 74px), rgba(7, 8, 10, 0.82) calc(100% - var(--pied) + 6px), var(--bg) calc(100% - 8px));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.2);
+  }
+  .lame::after {
+    background: linear-gradient(90deg, var(--bg) 3%, rgba(7, 8, 10, 0.9) 24%, rgba(7, 8, 10, 0.5) 48%, rgba(7, 8, 10, 0.34) 62%, rgba(7, 8, 10, 0.58) 80%, rgba(7, 8, 10, 0.74));
+  }
+  .lame__dos {
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--f);
+    padding: 1px var(--gutter) 0;
+    font-size: clamp(0.96875rem, 4.6vw, 1.1875rem);
+    letter-spacing: -0.018em;
+  }
+  .lame__dos i {
+    font-size: 1.2em;
+    letter-spacing: -0.01em;
+  }
+  .lame__pied {
+    left: var(--gutter);
+    right: 72px;
+    bottom: 13px;
+    gap: 5px;
+  }
+  .lame__nom {
+    font-size: clamp(1.45rem, 7.2vw, 1.8125rem);
+  }
+  .lame__prix {
+    font-size: 1.5625rem;
+  }
+  .lame__go {
+    right: var(--gutter);
+    bottom: 16px;
+    width: 46px;
+    height: 46px;
+  }
+  .lame__sortie {
+    left: calc(var(--pl) + var(--fx) * var(--pw));
+    top: calc(var(--pt) + var(--fy) * var(--ph));
+    transform: translateY(calc(var(--yo) + var(--dc)));
+  }
+  .is-open > .lame__sortie {
+    transform: translateY(var(--yo));
+  }
+  /* over the name and the price, the car is still in its photo: it fades into it */
+  .lame__sortie img {
+    --coupe: calc(var(--o) - var(--pied) - var(--pt) - var(--fy) * var(--ph));
+    -webkit-mask-image: linear-gradient(#000 calc(var(--coupe) - 26px), transparent calc(var(--coupe) + 6px));
+    mask-image: linear-gradient(#000 calc(var(--coupe) - 26px), transparent calc(var(--coupe) + 6px));
+  }
+  /* the stars spill over the edge, not over the price above it */
+  .lame__sortie.is-soft img {
+    --bord: calc(-1 * var(--pt) - var(--fy) * var(--ph));
+    --voile: linear-gradient(transparent calc(var(--bord) - 30px), #000 calc(var(--bord) + 4px), #000 calc(var(--coupe) - 40px), transparent var(--coupe));
+    -webkit-mask-image: var(--voile);
+    mask-image: var(--voile);
+  }
+  .bandes__phrases {
+    padding: 16px var(--gutter) 0;
+  }
+  .bandes__suite {
+    margin-top: 10px;
+  }
+}
+
+/* ---- everywhere else: six blades standing */
+@media (min-width: 761px), (min-aspect-ratio: 1001/1000) {
+  .bandes {
+    --f: 10.42vw; /* a closed blade */
+    --part: 0.625; /* the car, in widths of the screen */
+    --sol: 0.76; /* its wheels, in heights of the blade: always above the name */
+    --H: clamp(300px, 100vh - 236px, 62vw);
+    padding: 88px 0 56px;
   }
   @supports (height: 1lvh) {
     .bandes {
-      --H: clamp(440px, 100lvh - 236px, 62vw);
+      --H: clamp(300px, 100lvh - 236px, 62vw);
     }
   }
-  .bandes__titre {
+  .bandes__tete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 32px;
     margin-bottom: 44px;
-    font-size: clamp(2.4rem, 4.05vw, 4.2rem);
   }
-  .bandes__titre em {
-    display: inline;
+  .bandes__titre {
+    font-size: clamp(2.1rem, 4.05vw, 4.2rem);
+  }
+  .bandes__ou {
+    font-size: 1.0625rem;
+  }
+  .lames {
+    --f: calc(0.1042 * var(--W));
+    --o: calc(var(--W) - 5 * var(--f)); /* the open one */
+    --bord: calc(0.014 * var(--W));
+  }
+  .lames > li {
+    /* where the blade is, where it is when open */
+    --x: calc(var(--i) * var(--f) + clamp(0, var(--i) - var(--k), 1) * (var(--o) - var(--f)));
+    --xo: calc(var(--i) * var(--f));
+    /* its photo: as large as the car asks, never smaller than the blade */
+    --pied: min(var(--sol) * var(--H), var(--H) - 92px);
+    --pw: max(min(var(--part) * var(--W), (var(--pied) + 0.02 * var(--H)) / var(--r)) / var(--bw), var(--o) * 1.03, var(--H) * var(--ratio) * 1.03);
+    --ph: calc(var(--pw) / var(--ratio));
+    --cw: calc(var(--pw) * var(--bw));
+    --pl: clamp(var(--xo) + var(--o) - var(--pw), max(var(--bord), min(var(--xo) + var(--o) / 2 - var(--cw) / 2, var(--W) - var(--bord) - var(--cw))) - var(--x0) * var(--pw), var(--xo));
+    --pt: clamp(var(--H) - var(--ph), var(--pied) - var(--y1) * var(--ph), 0px);
+  }
+  .lame {
+    width: var(--o);
+    transform: translateX(var(--x));
+    box-shadow: -10px 0 26px rgba(0, 0, 0, 0.5);
+  }
+  .lame .lame__photo {
+    left: calc(var(--pl) - var(--xo));
+    top: var(--pt);
+  }
+  .lame .lame__bande {
+    display: none;
+  }
+  .lame::before {
+    background: linear-gradient(rgba(7, 8, 10, 0.34), rgba(7, 8, 10, 0) 24%, rgba(7, 8, 10, 0) 52%, rgba(7, 8, 10, 0.86) 80%, var(--bg));
+    box-shadow: inset 1px 0 rgba(255, 255, 255, 0.34);
+  }
+  .lame::after {
+    background: var(--bg);
+    opacity: 0.5;
   }
   .lame__dos {
-    display: block;
+    inset: 0 auto 0 0;
     width: calc(var(--f) * 0.72);
-    padding: 0 0 clamp(20px, 3.4vh, 36px);
+    padding-bottom: clamp(20px, 3.4vh, 36px);
+    writing-mode: vertical-rl;
     text-align: end;
     font-size: clamp(1.05rem, 1.7vw, 1.6rem);
     line-height: 1.5;
     letter-spacing: -0.02em;
   }
-  .lame__dos b,
-  .lame__dos i {
+  .lame__dos :is(b, i) {
     display: block;
   }
   .lame__dos i {
@@ -316,30 +497,53 @@
   }
   .lame__pied {
     left: clamp(20px, 2.8vw, 48px);
+    right: 84px;
     bottom: clamp(20px, 4vh, 40px);
     gap: 10px;
   }
   .lame__nom {
-    font-size: clamp(1.8rem, 3.6vw, 3.6rem);
+    font-size: clamp(1.25rem, 4vw - 0.4rem, 3.6rem);
   }
   .lame__prix {
-    font-size: clamp(1.5rem, 2.5vw, 2.4rem);
+    font-size: clamp(1.375rem, 2.5vw, 2.4rem);
   }
   .lame__go {
     right: clamp(18px, 2.6vw, 40px);
     bottom: clamp(20px, 4vh, 40px);
-    width: clamp(52px, 5.1vw, 78px);
-    height: clamp(52px, 5.1vw, 78px);
+    width: clamp(52px, 4.6vw, 70px);
+    height: clamp(52px, 4.6vw, 70px);
   }
-  .bandes__phrase {
-    padding-top: 26px;
-    padding-right: 260px;
-    font-size: 1.1875rem;
+  .lame:hover .lame__go {
+    background: var(--text);
+    color: var(--bg);
   }
-  .bandes__tarifs {
-    position: absolute;
-    right: 0;
-    bottom: 56px;
-    margin: 0;
+  .lame__sortie {
+    left: calc(var(--pl) + var(--fx) * var(--pw));
+    top: calc(var(--pt) + var(--fy) * var(--ph));
+    transform: translateX(calc(var(--x) - var(--xo)));
+  }
+  .bandes__phrases {
+    padding: 24px var(--gutter) 0;
+    font-size: clamp(1.0625rem, 1.32vw, 1.375rem);
+  }
+  .bandes__phrases p {
+    max-width: none;
+  }
+  .bandes__suite {
+    max-width: none;
+    margin-top: 8px;
+  }
+  /* before it has been seen: six equal blades. Then one opens. */
+  .tour-live .bandes:not(.is-seen, .is-still) .lames > li {
+    --x: calc(var(--i) * var(--W) / 6);
+  }
+  .tour-live .bandes:not(.is-seen, .is-still) .is-open :is(.lame__pied, .lame__go) {
+    opacity: 0;
+  }
+  .tour-live .bandes:not(.is-seen, .is-still) .is-open .lame__dos {
+    opacity: 1;
+  }
+  .tour-live .bandes:not(.is-seen, .is-still) .is-open > .lame::after {
+    opacity: 0.5;
   }
 }

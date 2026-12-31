@@ -1,11 +1,28 @@
-/** Home page: the six services as six blades, one of them open (src/js/scenes/bandes.js) */
+/** Home page: the six services, one of them open (src/js/scenes/bandes.js). Six bands lying down on a
+ *  phone, six blades standing on a computer. */
 export default {
   on: true,
-  // the blade open when the page arrives (0 = the first)
+  // the one open when the page arrives (0 = the first)
   first: 0,
-  // in the order of the deck. The names, the prices, the sentences and the photos are those of the
-  // services (content/site.js: name, short, heroPhoto; content/pricing.js); the cars come out of
-  // their photo when scripts/decoupes.py has cut them out, otherwise the photo stays in its frame
-  blades: ['vitres-teintees', 'feux-arriere-teintes', 'detailing-carrosserie', 'covering-dechromage', 'ciel-etoile', 'renovation-phares'],
+  // In the order of the deck: black, blue, gold, red, white, so that each one stands out. The names,
+  // the prices and the sentences are those of the services (content/site.js, content/pricing.js). The
+  // photo is the one that opens the page of the service (`heroPhoto`): it becomes that page. `photo`:
+  // another real photo of the workshop. Each is cut out by scripts/decoupes.py; a photo that is not
+  // stays in its frame.
+  blades: [
+    { slug: 'vitres-teintees' },
+    { slug: 'ciel-etoile' },
+    // (the McLaren of that page waits for the owner's word before it is shown in large here)
+    { slug: 'covering-dechromage', photo: 'bmw-covering-or-chrome' },
+    { slug: 'detailing-carrosserie', photo: 'porsche-911-detailing' },
+    // (black lights on a white car: seen at once; on the black Cayenne of that page, they are not)
+    { slug: 'feux-arriere-teintes', photo: 'peugeot-206-feux-arriere-fonces' },
+    // (standing, it leaves the names of the two blades before it in view: `part`, its width on the
+    // screen; `sol`, the height of its foot)
+    { slug: 'renovation-phares', part: 0.495, sol: 0.65 },
+  ],
+  // beside the title, then under the deck
+  where: 'Atelier à Vouvray, près de Tours. Devis gratuit.',
+  said: 'Nos réalisations, voitures détourées',
   all: { label: 'Voir tous les tarifs', href: '/tarifs/' },
 };
