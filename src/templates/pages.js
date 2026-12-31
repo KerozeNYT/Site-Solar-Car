@@ -538,7 +538,7 @@ function footer(ctx) {
     </nav>` : ''}
     <nav aria-label="Informations">
       <h2 class="site-footer__title">Informations</h2>
-      <ul><li><a href="/tarifs/">Tarifs</a></li><li><a href="/contact/">Contact &amp; devis</a></li><li><a href="/atelier-vouvray/">L’atelier à ${esc(b.address?.city || '')}</a></li><li><a href="/guides/">Guides pratiques</a></li><li><a href="/actualites/">Actualités</a></li><li><a href="/carte-cadeau/">Carte cadeau</a></li><li><a href="/premium/">${esc(premium.name)}</a></li><li><a href="${esc(links.maps)}" rel="noopener" target="_blank">Nos avis Google</a></li><li><a href="/mentions-legales/">Mentions légales</a></li>${adsOn(b) ? '<li><button type="button" class="site-footer__cookies" data-cookie-prefs>Gérer les cookies</button></li>' : ''}</ul>
+      <ul><li><a href="/tarifs/">Tarifs</a></li>${ctx.scenes.teinte?.on ? '<li><a href="/simulateur-vitres-teintees/">Simulateur de teinte</a></li>' : ''}<li><a href="/contact/">Contact &amp; devis</a></li><li><a href="/atelier-vouvray/">L’atelier à ${esc(b.address?.city || '')}</a></li><li><a href="/guides/">Guides pratiques</a></li><li><a href="/actualites/">Actualités</a></li><li><a href="/carte-cadeau/">Carte cadeau</a></li><li><a href="/premium/">${esc(premium.name)}</a></li><li><a href="${esc(links.maps)}" rel="noopener" target="_blank">Nos avis Google</a></li><li><a href="/mentions-legales/">Mentions légales</a></li>${adsOn(b) ? '<li><button type="button" class="site-footer__cookies" data-cookie-prefs>Gérer les cookies</button></li>' : ''}</ul>
     </nav>
   </div>
   <div class="container site-footer__bottom">
