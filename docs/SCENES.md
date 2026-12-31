@@ -113,6 +113,7 @@ Pour essayer sans carte graphique : `?logiciel` à la fin de l'adresse.
 | `teinte-<forme>-*` | `scripts/teinte-voitures.py` | les dix voitures, à partir de `assets-src/vitres-detoure/` |
 | `teinte-salle-*`, `teinte-rue-*` | `scripts/teinte-salle.py`, `scripts/teinte-rue.py` | les deux décors |
 | `phares-*` | `scripts/phares/` (mode d'emploi dans le dossier) | les deux photos recalées et la route |
+| `img/decoupes/*`, `img/realisations/*-640.avif` | `scripts/decoupes.py` | les voitures qui sortent de leur bande à l'accueil, et ses trois réalisations en petit |
 | `ciel-*.json` | `scripts/etoiles.py` | la place de chaque étoile, lue sur la photo |
 | `capot.bin` | `scripts/capot-voiture.mjs` | Audi A5 de Unn Tech, licence CC BY 4.0, à créditer |
 | `ruban.webp` | `scripts/ruban.py` | le ruban doré des prix |

@@ -7,6 +7,8 @@ const D = '/img/decoupes/';
 const RP = '/img/realisations/';
 // a phone held upright: the six services lie down (the same words in src/styles/scenes/bandes.css)
 const LYING = '(max-width: 760px) and (max-aspect-ratio: 1/1)';
+// « anti-UV » stays on one line
+const whole = (html) => html.replace(/(?<![\p{L}-])\p{L}{2,5}-\p{L}{2,6}(?![\p{L}-])/gu, '<span class="nb">$&</span>');
 const ARROW = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 12h16M13 5l7 7-7 7"/></svg>';
 
 /** Home page: six services, one of them open, its car out of the frame (src/js/scenes/bandes.js).
@@ -52,8 +54,8 @@ export function bandesScene(ctx, { title, price, alt }) {
       <ul class="lames" role="list" style="--k:${c.first}">
         ${c.blades.map(blade).join('\n        ')}
       </ul>
-      <div class="bandes__phrases">${c.blades.map(({ slug }, i) => `<p id="lame-${i}"${i === c.first ? ' class="is-on"' : ''}>${nb(ctx.services.find((x) => x.slug === slug).short)}</p>`).join('')}</div>
+      <div class="bandes__phrases">${c.blades.map(({ slug }, i) => `<p id="lame-${i}"${i === c.first ? ' class="is-on"' : ''}>${whole(nb(ctx.services.find((x) => x.slug === slug).short))}</p>`).join('')}</div>
     </div></div>
-    <div class="bandes__suite"><p class="bandes__votre">${carMarks(nb(c.car.replace('{prix}', price('vitres-teintees'))))} <span class="avec-voiture"><span class="sans-devis">${esc(c.sure)}</span></span></p><a class="bandes__tarifs" href="${esc(c.all.href)}">${esc(c.all.label)} ${ARROW}</a><p class="simu">${esc(c.said)}</p></div>
+    <div class="bandes__suite"><div><p class="bandes__votre">${carMarks(nb(c.car.replace('{prix}', price('vitres-teintees').replaceAll(' ', '\u00a0'))))} <span class="avec-voiture"><span class="sans-devis">${esc(c.sure)}</span></span></p><a class="bandes__tarifs" href="${esc(c.all.href)}">${esc(c.all.label)} ${ARROW}</a></div><p class="simu">${esc(c.said)}</p></div>
   </section>`;
 }

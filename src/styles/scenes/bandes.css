@@ -224,6 +224,7 @@
   margin: 0;
   color: var(--text-2);
   line-height: 1.45;
+  text-wrap: pretty;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.2s, visibility 0s 0.2s;
@@ -233,10 +234,12 @@
   visibility: visible;
   transition: opacity 0.3s 0.1s;
 }
-.bandes__suite {
+.bandes__suite,
+.bandes__suite div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 4px 32px;
 }
 .bandes__suite p {
@@ -419,9 +422,6 @@
   .bandes__suite {
     margin-top: 14px;
   }
-  .bandes__votre {
-    flex-basis: 100%;
-  }
 }
 
 /* ---- everywhere else: six blades standing */
@@ -534,9 +534,6 @@
   }
   .bandes__suite {
     margin-top: 8px;
-  }
-  .bandes__suite .simu {
-    margin-left: auto;
   }
   /* before it has been seen: six equal blades. Then one opens. */
   .tour-live .bandes:not(.is-seen, .is-still) .lames > li {
