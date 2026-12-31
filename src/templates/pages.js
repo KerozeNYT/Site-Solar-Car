@@ -1123,7 +1123,7 @@ const brefOf = (slug) => brefs[slug] || null;
 
 /** the line under the title: the price first, what it covers, then the time */
 const heroKey = (B) =>
-  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${B.key.car ? carPrice(B.key.car, B.key.price) : esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li></ul>` : '';
+  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li></ul>` : '';
 
 /** the bar at the bottom of a phone, for that service */
 const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
@@ -3123,7 +3123,7 @@ export function zonePage(ctx, z) {
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
       <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
-      <ul class="hero-key"><li class="hero-key__price"><strong>${carPrice('rear', `Dès ${vars.priceFrom}`)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
+      <ul class="hero-key"><li class="hero-key__price"><strong>Dès ${esc(vars.priceFrom)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
       <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}
@@ -3365,7 +3365,7 @@ export function reservationPage(ctx) {
             <p class="booking__label">Votre véhicule</p>
             ${carField({ hint: 'Écrivez son nom, ou choisissez sa catégorie.', small: true })}
             <div class="picks picks--vehicles">${bookableVehicles.map((v) => radio('vehicle', v.id, `<b>${esc(v.label)}</b>`, `<small>ex. ${esc((v.models || [v.example]).join(', '))}</small>`)).join('')}</div>
-            <p class="form__hint">${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
+            <p class="form__hint">Prix confirmé à l’atelier, une fois la voiture vue. ${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
             <p class="booking__label">Formule</p>
             <div class="picks picks--formulas">${tintFormulas.map((f) => radio('formula', f.id, `<b>${esc(f.label)}</b><small>${esc(f.text)}</small>`, `<span class="pick__meta"><span data-formula-price="${f.id}"></span></span>`)).join('')}</div>
             <div data-rearwindow hidden>
