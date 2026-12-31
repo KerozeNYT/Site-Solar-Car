@@ -43,9 +43,9 @@ export const GESTURES = ['scene', 'voiture', 'vue'];
 /** the drawn scenes by the name they send (« sc37:scene », src/js/scenes/) */
 export const SCENES = {
   bandes: 'Accueil, les six prestations',
-  capot: 'Accueil, le capot noir',
-  vrais: 'Accueil, les vraies voitures',
-  fin: 'Accueil, la dernière image',
+  capot: 'Accueil, le capot noir (vu)',
+  vrais: 'Accueil, le phare rénové (vu)',
+  fin: 'Accueil, la dernière image (vue)',
   teinte: 'Vitres, les six teintes',
   photo: 'Vitres, la teinte sur sa photo',
   forfaits: 'Detailing, les quatre forfaits',

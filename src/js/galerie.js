@@ -112,7 +112,7 @@ export async function openGallery({ id, img, engine }) {
     $('.vue__count').textContent = `${i + 1} sur ${photos.length}`;
     $('.vue__car').textContent = p.car;
     $('.vue__what').textContent = p.what || '';
-    $('.vue__quote').href = `/contact/?prestation=${encodeURIComponent(p.service)}`;
+    $('.vue__quote').href = p.service ? `/contact/?prestation=${encodeURIComponent(p.service)}` : '/contact/';
     $('.vue__page').href = p.page;
     $('.vue__way--prev').disabled = i === 0;
     $('.vue__way--next').disabled = i === photos.length - 1;

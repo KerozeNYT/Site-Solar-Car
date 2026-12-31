@@ -108,7 +108,7 @@ export function startBooking(root) {
     if (q.error) {
       const li = document.createElement('li');
       li.className = 'booking__empty';
-      li.textContent = svc.length ? q.error : 'Choisissez une prestation.';
+      li.textContent = !svc.length ? 'Choisissez une prestation.' : c.tint && !vehicle && said?.type === 'devis' ? `Vitres de votre ${said.short || said.name} : prix sur devis` : q.error;
       items.append(li);
     } else
       for (const i of q.items) {
@@ -187,6 +187,8 @@ export function startBooking(root) {
     $('[data-pay]').disabled = !slot || !!q.error;
     // another category than the one of the car said: its name steps back
     root.classList.toggle('is-other-car', !!c.tint?.vehicle && !!said && said.type !== c.tint.vehicle);
+    // a car whose price is on quote: its answer and its button only, no category to pay it at the price of another
+    root.classList.toggle('is-quote-car', !!c.tint && !vehicle && said?.type === 'devis');
     store.set('booking', { c, svc, mode: value('mode') });
     lastQuote = q;
     syncBar();
@@ -302,7 +304,7 @@ export function startBooking(root) {
       data = ready ? had.data : await monthSlots(m, fresh);
     } catch (err) {
       if (id !== request) return;
-      $('[data-cal-status]').textContent = `Les créneaux ne peuvent pas être affichés pour le moment (${err.message || 'connexion'}). Réessayez dans un instant, ou appelez l’atelier.`;
+      $('[data-cal-status]').textContent = `Les créneaux ne peuvent pas être affichés pour le moment (${err instanceof TypeError ? 'connexion' : err.message || 'connexion'}). Réessayez dans un instant, ou appelez l’atelier.`;
       return;
     }
     if (id !== request) return;
@@ -695,12 +697,18 @@ export function startBooking(root) {
     }
   };
   steps.service.addEventListener('change', sayShade);
+  /** the make and the model follow the category: another one ticked, or the car forgotten, and what was
+   *  written from the car said is taken off (never what the visitor has typed) */
+  const follow = () => {
+    if (said && (value('vehicle') || said.type) === said.type) sayCar(said);
+    else for (const name of ['carMake', 'carModel']) offer(name, '');
+  };
+  steps.service.addEventListener('change', (e) => e.target.name === 'vehicle' && follow());
   // chosen on this page: its category is ticked (none for a car on quote)
   addEventListener('sc37:voiture', ({ detail: c }) => {
     said = c;
-    if (!c) return refresh();
-    for (const el of $$('input[name="vehicle"]')) el.checked = el.value === c.type;
-    sayCar(c);
+    if (c) for (const el of $$('input[name="vehicle"]')) el.checked = el.value === c.type;
+    follow();
     refresh();
   });
   const contact = saved ? store.get('booking-contact') : null;
@@ -715,7 +723,7 @@ export function startBooking(root) {
     const el = form.elements[k];
     if (el && 'value' in el && !(el instanceof RadioNodeList)) el.value = v;
   }
-  if (said && (value('vehicle') || said.type) === said.type) sayCar(said);
+  follow();
   sayShade();
   if (p.has('annule')) fail('Paiement interrompu : votre créneau n’a pas été retenu. Choisissez-le à nouveau pour réserver.');
   // a referral code from the gift card's link (?code=…) or kept from a cancelled payment

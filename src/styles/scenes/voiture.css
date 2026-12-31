@@ -132,6 +132,11 @@ html:not(.js) .champ {
 .is-other-car .champ__answer {
   visibility: hidden;
 }
+/* a car whose price is on quote: neither the categories nor the packages, which would give it the
+   price of another one (src/js/booking.js) */
+.is-quote-car .champ ~ * {
+  display: none;
+}
 .gabarits {
   display: block;
   width: 100%;

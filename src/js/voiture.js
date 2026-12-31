@@ -53,6 +53,7 @@ export function car() {
 
 export function setCar(c) {
   known = c ? full(c) : null;
+  delete document.querySelector('#f-car')?.dataset.other; // (said here: this is the one)
   try {
     if (c) localStorage.setItem(KEY, JSON.stringify({ name: c.name, short: c.short, make: c.make, model: c.model, type: c.type, shape: c.shape || undefined, at: Date.now() }));
     else localStorage.removeItem(KEY);
@@ -61,6 +62,13 @@ export function setCar(c) {
   }
   applyCar(document, !matchMedia('(prefers-reduced-motion: reduce)').matches);
   dispatchEvent(new CustomEvent('sc37:voiture', { detail: known }));
+}
+
+/** this page was kept by the browser while the car was said, changed or forgotten on another one (main.js) */
+export function readAgain() {
+  known = undefined;
+  applyCar();
+  dispatchEvent(new CustomEvent('sc37:voiture', { detail: car() }));
 }
 
 let written = ''; // what this file has put into the quote form
@@ -125,8 +133,8 @@ export function applyCar(root = document, lit = false) {
     const full = said.replace(/Ma voiture\s*:\s*$/, (x) => `${x}${name}. `).replace(/(mon véhicule)\.$/, (_, x) => `${x}, ${name}.`);
     a.href = name && full !== said ? `${to}?text=${encodeURIComponent(full)}` : usual;
   }
-  // the quote form, if nobody has typed a car there
-  const field = root.querySelector('#f-car');
+  // the quote form, if nobody has typed a car there (`data-other`: the quote is for another car)
+  const field = root.querySelector('#f-car:not([data-other])');
   if (field && (!field.value || field.value === written)) field.value = written = name;
   document.documentElement.classList.toggle('has-car', !!c);
   document.documentElement.classList.toggle('has-quote-car', !!c && !c.price);

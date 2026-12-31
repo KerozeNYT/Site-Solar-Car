@@ -81,20 +81,18 @@ export async function renderSite(out, assets) {
   const photoDir = path.join(root, 'public', 'img', 'realisations');
   const photoIds = new Set(fs.existsSync(photoDir) ? fs.readdirSync(photoDir).filter((f) => f.endsWith('-1280.webp')).map((f) => f.slice(0, -'-1280.webp'.length)) : []);
   const ogIds = new Set(fs.existsSync(photoDir) ? fs.readdirSync(photoDir).filter((f) => f.endsWith('-og.jpg')).map((f) => f.slice(0, -'-og.jpg'.length)) : []);
-  // how the cuts of the header photos sit in the whole photo: same sums as scripts/photos.mjs, from the
-  // same settings; [left, top, width, ratio of the cut], in widths of the photo (all are 3 by 4)
+  // how the header photos sit in the whole photo: a phone shows all of it, a wide screen its 16:9 cut (same
+  // sums as scripts/photos.mjs, from the same settings); [left, top, width, ratio], in widths of the photo
+  // (all are 3 by 4)
   const photoCuts = {};
   for (const j of JSON.parse(fs.readFileSync(path.join(root, 'assets-src', 'photos', 'photos.json'), 'utf8'))) {
     if (!j.wide) continue;
     const H = 4 / 3;
-    const ph = Math.min(H, 1.6);
-    const pw = ph * 0.625;
-    const held = (v, max) => Math.min(max, Math.max(0, v));
     const band = 1600 / ((900 * 0.75) / j.wide.h);
-    photoCuts[j.id] = [[held((j.phoneX ?? 0.5) - pw / 2, 1 - pw), held((j.phoneY ?? 0.5) * H - ph / 2, H - ph), pw, 0.625], Array.isArray(j.wide) ? [j.wide[0], j.wide[1] * H, j.wide[2], 16 / 9] : [1 - band, j.wide.y * H, band, 16 / 9]].map((c) => c.map((n) => +n.toFixed(4)));
+    photoCuts[j.id] = [[0, 0, 1, 0.75], Array.isArray(j.wide) ? [j.wide[0], j.wide[1] * H, j.wide[2], 16 / 9] : [1 - band, j.wide.y * H, band, 16 / 9]].map((c) => c.map((n) => +n.toFixed(4)));
   }
   // composed by hand from two photos: its cuts were measured
-  photoCuts['volvo-xc90-phares-avant-apres'] = [[0.0833, 0, 0.8333, 0.625], [-0.4875, 0.2687, 1.45, 1.7778]];
+  photoCuts['volvo-xc90-phares-avant-apres'] = [[0, 0, 1, 0.75], [-0.4875, 0.2687, 1.45, 1.7778]];
   // BOOKING_API: the statistics go to the local booking server too
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)
@@ -102,11 +100,14 @@ export async function renderSite(out, assets) {
   const ctx = { ...site, business, nav, photoIds, photoCuts, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, guideKeys, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage, scenes };
 
   // the photos of the full-screen view (src/js/galerie.js), job after job; `large: false` keeps one out
-  const shots = JSON.stringify(
-    realisations.flatMap((r) =>
+  const front = site.atelierPage.photo;
+  const shots = JSON.stringify([
+    ...realisations.flatMap((r) =>
       r.photos.filter((p) => p.id && p.large !== false).map((p) => ({ id: p.id, alt: p.alt || r.vehicle, focus: p.focus, car: r.vehicle, what: r.finish, service: r.service, page: `/realisations/${r.slug}/`, flat: fs.existsSync(path.join(root, 'public/img/relief', `${p.id}.webp`)) ? undefined : true }))
-    )
-  );
+    ),
+    // the last one: the building itself
+    { id: front.id, alt: front.alt, focus: front.focus, car: `L’atelier, à ${business.address.city}`, what: front.note, page: '/atelier-vouvray/' },
+  ]);
   ctx.galerie = `/assets/galerie-${crypto.createHash('sha1').update(shots).digest('hex').slice(0, 8).toUpperCase()}.json`;
   fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
   fs.writeFileSync(path.join(out, ctx.galerie), shots);

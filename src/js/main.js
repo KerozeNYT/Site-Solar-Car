@@ -457,11 +457,19 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   carChoice().then((m) => m.openChoice(hit));
 });
-try {
-  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], [data-voiture-nom], a[href*="Ma%20voiture"], #f-car')) import('./voiture.js').then((m) => m.applyCar());
-} catch {
-  // no storage: nothing is known
-}
+const carSaid = () => {
+  try {
+    return localStorage.getItem('sc37-voiture');
+  } catch {
+    return null; // no storage: nothing is known
+  }
+};
+if (carSaid() && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], [data-voiture-nom], a[href*="Ma%20voiture"], #f-car')) import('./voiture.js').then((m) => m.applyCar());
+// back with the arrow of the browser on a page it had kept: the car may have been said, changed or
+// forgotten on another one
+let carHere = carSaid();
+addEventListener('sc37:voiture', () => (carHere = carSaid()));
+addEventListener('pageshow', (e) => e.persisted && carSaid() !== carHere && import('./voiture.js').then((m) => m.readAgain()));
 
 // ---------------------------------------------------------------- the visitor's assistant
 // a browser that lets a page offer tools to its assistant (WebMCP, end of 2026) gets the real prices,
@@ -486,8 +494,8 @@ try {
   const acts = bar && document.querySelector('.site-header__acts');
   const same = () => {
     for (const a of acts.querySelectorAll('.btn')) {
-      const from = bar.querySelector(`a[href^="${a.pathname}"]`);
-      if (from) a.href = from.getAttribute('href');
+      const from = [...bar.querySelectorAll('a')].find((x) => x.host === a.host && x.pathname === a.pathname);
+      if (from) a.setAttribute('href', from.getAttribute('href'));
     }
   };
   for (const e of ['pointerover', 'focusin']) acts?.addEventListener(e, same);
@@ -743,6 +751,13 @@ async function drawable(file) {
   }
 }
 
+/** what a chosen file is. A computer that does not know the photos of an iPhone (.HEIC) says nothing of
+ *  them: the end of their name does */
+const typeOf = (f) => {
+  const end = /\.(hei[cf]|avif|jpe?g|png|webp|pdf)$/i.exec(f.name)?.[1].toLowerCase().replace('jpg', 'jpeg');
+  return f.type || (!end ? '' : end === 'pdf' ? 'application/pdf' : `image/${end}`);
+};
+
 /**
  * An attachment ready to send to the site's server: a photo made lighter (2000 px on its longest
  * side, JPEG; its position and camera details dropped with it), a PDF as it is. A photo the
@@ -750,11 +765,12 @@ async function drawable(file) {
  */
 async function prepareFile(file) {
   let blob = file;
-  let { name, type } = file;
+  let { name } = file;
+  let type = typeOf(file);
   // since iOS 26.4 an iPhone hands over its HEIC files untouched: many computers cannot open them,
   // so any format but JPEG, PNG and WebP is sent as a JPEG, even when the JPEG weighs more
   const open = /^image\/(jpeg|png|webp)$/i.test(type);
-  if (open || /^image\/(heic|heif|avif|bmp)$/i.test(type) || (!type && /\.(hei[cf]|avif)$/i.test(name))) {
+  if (open || /^image\/(heic|heif|avif|bmp)$/i.test(type)) {
     try {
       const bmp = await drawable(file);
       const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
@@ -1069,13 +1085,15 @@ if (form) {
   if (presta) form.querySelectorAll(`input[name="prestations"][value="${CSS.escape(presta)}"]`).forEach((i) => (i.checked = true));
   const config = q.get('config');
   const vehicle = q.get('vehicule');
+  // asked for another car than the one known (src/js/tint-simple.js): that one is not written here
+  if (q.has('autre')) form.querySelector('#f-car')?.setAttribute('data-other', '');
   const forfait = q.get('forfait');
   const msg = form.querySelector('[name="message"]');
   if (msg && !msg.value && (config || vehicle || forfait)) {
     // detailing packages (content/sections/detailing-carrosserie.js); the iridescent windshield film
     // alone (/pare-brise-irise/)
     const label = { essentiel: 'Essentiel', eclat: 'Éclat', correction: 'Correction', signature: 'Signature céramique', 'pare-brise-irise': 'Pare-brise irisé (couleur à préciser)' }[forfait];
-    const lines = [config ? 'Configuration choisie sur le simulateur :' : `Forfait souhaité : ${label || forfait}`];
+    const lines = [config ? 'Configuration choisie sur le simulateur\u00a0:' : `Forfait souhaité\u00a0: ${label || forfait}`];
     if (config) lines.push(config);
     if (vehicle && !(config || '').includes(vehicle)) lines.push(`Catégorie de véhicule : ${vehicle}`);
     msg.value = lines.join('\n') + '\n\n';
@@ -1128,7 +1146,7 @@ if (form) {
     form.addEventListener('reset', () => setTimeout(sync));
   }
   // the picture made on the visitor's own photo (src/js/scenes/photo.js) comes with them
-  if (photos && q.get('image') === 'simulation') import('./sim-image.js').then((m) => m.attach(photos)).catch(() => {});
+  if (photos && q.has('image')) import('./sim-image.js').then((m) => (q.get('image') === 'simulation' ? m.attach(photos) : m.missing(photos))).catch(() => {});
   // the first answer given: a form begun, counted once (the statistics compare it with the
   // requests sent)
   form.addEventListener('input', () => track('formulaire'), { once: true });
@@ -1340,7 +1358,7 @@ if (form) {
     const files = fileInput ? [...fileInput.files] : [];
     const maxMb = Number(fileInput?.dataset.maxMb || 10);
     const direct = /\/api\/demande$/.test(form.action);
-    if ((!direct && files.reduce((a, f) => a + f.size, 0) > maxMb * 1024 * 1024) || files.some((f) => !/^image\/|pdf$/.test(f.type))) {
+    if ((!direct && files.reduce((a, f) => a + f.size, 0) > maxMb * 1024 * 1024) || files.some((f) => !/^image\/|pdf$/.test(typeOf(f)))) {
       status.textContent = `Pièces jointes : images ou PDF uniquement, ${maxMb} Mo maximum au total.`;
       status.classList.add('is-error');
       fileInput.focus();

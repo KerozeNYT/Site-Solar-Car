@@ -6,6 +6,7 @@
  */
 import { chosenShade, dress } from './scenes/teinte.js';
 import { kept, shapeOf } from './voiture-connue.js';
+import { carry, tell } from './or.js';
 
 const euros = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')}\u00a0€`;
 const ZONES = {
@@ -24,6 +25,8 @@ export function startTintSimple(section) {
   const drawn = form.elements.car.value; // the car drawn in the page
   let shade = chosenShade();
   let mine = null; // the visitor's car
+  // the visitor has set something here (now, or before the browser's arrow brought the page back)
+  let used = [...form.querySelectorAll('input:checked')].some((i) => !i.defaultChecked);
 
   function update() {
     // (the visitor's car has its price on quote: no category is ticked, the closest shape is drawn)
@@ -51,6 +54,9 @@ export function startTintSimple(section) {
     const model = own ? mine.name : car.label;
     const to = new URL(quote.href);
     to.searchParams.set('vehicule', model);
+    // (another category than the one of the car known: the form does not write that car)
+    if (mine && !own) to.searchParams.set('autre', '1');
+    else to.searchParams.delete('autre');
     to.searchParams.set(
       'config',
       `Vitres teintées : ${windows.toLowerCase()} (${detail}), ${model}, ${price ? `${said} indicatif` : said}${shade && zone !== 'front' ? `. Teinte souhaitée à l’arrière : ${shade}\u00a0%, à confirmer sur échantillon` : ''}`
@@ -60,6 +66,11 @@ export function startTintSimple(section) {
       book.hidden = !price; // a car priced on quote is not booked online
       book.href = `${book.pathname}?prestation=vitres&vehicule=${car.id}&formule=${formula}`;
     }
+    // what is set here goes with the actions of the bar and with the WhatsApp message
+    if (!used) return;
+    carry(quote.href);
+    if (book && price) carry(book.href);
+    tell(at('what').textContent.replace(/^./, (x) => x.toLowerCase()).replace(own ? / de votre\u00a0.+?(?=,|$)/ : /$^/, ''));
   }
   const take = (c) => {
     mine = c && (c.type === 'devis' || cars.some((v) => v.id === c.type)) ? c : null;
@@ -67,7 +78,10 @@ export function startTintSimple(section) {
     for (const r of form.querySelectorAll('[name="car"]')) r.checked = r.value === type;
     update();
   };
-  form.addEventListener('change', update);
+  form.addEventListener('change', () => {
+    used = true;
+    update();
+  });
   form.addEventListener('submit', (e) => e.preventDefault());
   addEventListener('sc37:voiture', (e) => take(e.detail));
   addEventListener('sc37:teinte', (e) => {

@@ -7,14 +7,14 @@ acompte de 30 % ou la totalité, et le rendez-vous s'inscrit dans l'agenda **SOL
 
 | Réglage | Valeur |
 |---|---|
-| Prestations | Vitres teintées : 3/4 arrière (2 h), complet (2 h 30), 2 vitres avant (45 min), 2 vitres avant + 2 custodes (1 h 15, 150 €), pare-brise en option (+1 h 30). Feux teintés vinyle : 120 € la paire, 1 h par paire. PPF et Tesla : sur devis |
+| Prestations | Vitres teintées : 3/4 arrière (2 h), complet (2 h 30), 2 vitres avant (45 min), 2 vitres avant + 2 custodes (1 h 15, 150 €), pare-brise en option (+1 h 30). Feux teintés vinyle : 120 € la paire, 1 h par paire. Tesla Model 3 : 270 €, ou 370 € lunette entière (la journée). PPF teinté : sur devis |
 | Prix | Ceux du site (`content/pricing.js`) ; le serveur recalcule tout, il ne croit jamais un montant envoyé par le navigateur |
 | Créneaux | Lundi-vendredi, 8 h-12 h et 13 h-17 h, **4 départs par jour : 8 h, 10 h, 13 h, 15 h** (réglé le 17/11/2026 : une voiture par créneau, pas de matinée coupée par un départ à 9 h 45 ; `starts` dans `content/booking.js`), une voiture à la fois ; **durée** : vitres teintées 2 h (pare-brise compris, `jobMinutes`), **feux teintés 1 h la paire, qui s'ajoute** (complet + feux arrière = 3 h, 8 h-11 h) ; **un « Dépôt » noté dans l'agenda SOLAR CAR ne bloque aucun créneau** (ni un événement marqué « Disponible ») : une voiture plus longue se rallonge à la main dans Google Agenda (8 h-11 h au lieu de 8 h-10 h : le départ de 10 h disparaît), les créneaux suivent ; **feux teintés seuls : 1 h la paire**, qui peuvent aussi prendre l'heure restante d'un créneau déjà en partie pris (11 h-12 h après une voiture rallongée 8 h-11 h ; `fill`), jamais couper un créneau entier ; dans l'espace atelier, les autres prestations (phares, ciel étoilé…) ajoutent leur durée ; la pause de midi ne compte pas, fin le jour même ; jours fériés fermés. Les mêmes créneaux sur le site et dans l'espace atelier (« Nouveau RDV », qui peut aussi taper une autre heure) |
 | Délai | Au plus tôt 48 h à l'avance, au plus tard environ 6 mois (186 jours, `horizonDays` ; 2 mois jusqu'au 17 novembre 2026) |
 | Agendas consultés | SOLAR CAR 37, SOLAR HOME 37 et PERSO : un créneau n'est proposé que s'il est libre dans les trois |
 | Rendez-vous écrit dans | SOLAR CAR 37, couleur **Myrtille** (RDV client), avec le client, le véhicule, les prestations, le montant payé et le reste à régler |
 | Paiement | Stripe Checkout (carte, Apple Pay, Google Pay) : acompte de 30 % ou totalité ; reçu envoyé par Stripe |
-| Annulation | Remboursé si annulation au moins 72 h (3 jours) avant — 48 h jusqu'au 17 novembre 2026 ; acompte gardé en dessous ou si le client ne vient pas (`/conditions-reservation/`). Le droit de rétractation de 14 jours après la réservation reste prioritaire |
+| Annulation | Dans les 14 jours qui suivent la réservation : remboursé (droit de rétractation). Passé ce délai, l'acompte n'est pas remboursé ; il est conservé pour une nouvelle date si le client prévient au moins 72 h (3 jours) avant, perdu en dessous ou s'il ne vient pas (`/conditions-reservation/`) |
 | Pendant le paiement | Le créneau est retenu 30 min (événement gris « ⏳ Paiement en cours » dans SOLAR CAR 37), libéré si le paiement n'aboutit pas |
 
 Tout se règle dans `content/booking.js` (durées, horaires, délais, taux d'acompte) et
@@ -205,8 +205,9 @@ webhook en mode réel).
 
 ## Au quotidien
 
-- **Annulation ≥ 72 h** : rembourser depuis le tableau de bord Stripe (Paiements → le paiement →
-  Rembourser) et supprimer l'événement dans SOLAR CAR 37.
+- **Annulation dans les 14 jours de la réservation** : rembourser depuis le tableau de bord Stripe
+  (Paiements → le paiement → Rembourser) et supprimer l'événement dans SOLAR CAR 37.
+- **Annulation plus tard, au moins 72 h avant** : l'acompte est conservé pour une nouvelle date.
 - **Report** : déplacer l'événement dans l'agenda ; l'acompte reste valable.
 - **Bloquer une journée** (congés, salon) : un événement « occupé » dans SOLAR CAR 37, SOLAR
   HOME 37 ou PERSO suffit, le site ne propose plus ces heures.

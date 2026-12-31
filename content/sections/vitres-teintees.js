@@ -321,7 +321,7 @@ export const faq = [
   {
     q: 'Combien coûte une voiture entièrement teintée ?',
     a: tint.validated
-      ? `Hors pare-brise, comptez de ${formatPrice(fullMin)} à ${formatPrice(fullMax)} selon la catégorie du véhicule : le forfait vitres arrière, plus ${formatPrice(tint.frontWithRear)} pour les deux vitres avant. Le film de pare-brise se chiffre à part. À l’avant, seul un film qui laisse le vitrage à ${G.frontMin} % au moins est utilisable sur route.`
+      ? `Hors pare-brise, comptez de ${formatPrice(fullMin)} à ${formatPrice(fullMax)} selon la catégorie du véhicule, et ${formatPrice(tint.rearPackage.berline + tint.wholeRearWindow + tint.frontWithRear)} pour une Tesla Model 3 avec la lunette entière : le forfait vitres arrière, plus ${formatPrice(tint.frontWithRear)} pour les deux vitres avant. Le film de pare-brise se chiffre à part. À l’avant, seul un film qui laisse le vitrage à ${G.frontMin} % au moins est utilisable sur route.`
       : `Le prix dépend de la catégorie du véhicule et des vitres traitées : il est établi sur devis. À l’avant, seul un film qui laisse le vitrage à ${G.frontMin} % au moins est utilisable sur route.`,
   },
   {

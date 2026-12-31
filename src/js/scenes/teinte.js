@@ -9,6 +9,7 @@
  * sessionStorage « sc37-teinte » and the event « sc37:teinte » ({ vlt, from }).
  */
 import { kept, shapeOf } from '../voiture-connue.js';
+import { carry, tell } from '../or.js';
 
 const KEY = 'sc37-teinte';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -66,6 +67,11 @@ export async function start(sec, { calm = false } = {}) {
     } catch {
       // kept in this page only
     }
+    said(vlt);
+  };
+  /** the WhatsApp message and the other tools of the page know the shade */
+  const said = (vlt) => {
+    tell(`arrière en ${vlt}\u00a0%`);
     dispatchEvent(new CustomEvent('sc37:teinte', { detail: { vlt: +vlt, from: 'teinte' } }));
   };
   sec.addEventListener('change', (e) => e.target.name === 'teinte' && choose(e.target.value));
@@ -207,17 +213,24 @@ export async function start(sec, { calm = false } = {}) {
     });
     onto(glasses.find((g) => g.checked).value);
   }
-  show(chosenShade());
+  const before = chosenShade();
+  if (before) (show(before), said(before));
+  // the page was kept by the browser, and the shade changed on another one
+  addEventListener('pageshow', (e) => {
+    const vlt = e.persisted && chosenShade();
+    if (vlt && vlt !== sec.dataset.teinte) (show(vlt), said(vlt));
+  });
 
   // ---- the visitor's car: its shape in the drawing, its category in the links to the booking; a car
   // whose price is on quote is not booked online
   const shapes = JSON.parse(sec.dataset.formes);
   const car = (c) => {
     const quote = c?.type === 'devis';
-    for (const a of document.querySelectorAll('[data-teinte-rdv], .action-bar a[href^="/reservation/?prestation=vitres"]')) {
-      a.href = `/reservation/?prestation=vitres&formule=rear${shapes[c?.type] ? `&vehicule=${c.type}` : ''}`;
-      if (!('teinteRdv' in a.dataset)) continue;
-      if (quote) a.href = '/contact/?prestation=vitres-teintees';
+    const rdv = (formula) => `/reservation/?prestation=vitres&formule=${formula}${shapes[c?.type] ? `&vehicule=${c.type}` : ''}`;
+    // (a formula chosen in « Votre prix », src/js/tint-simple.js, stays on the button of the bar)
+    carry(rdv(new URLSearchParams(document.querySelector('.action-bar a[href^="/reservation/"]')?.search).get('formule') || 'rear'));
+    for (const a of document.querySelectorAll('[data-teinte-rdv]')) {
+      a.setAttribute('href', quote ? '/contact/?prestation=vitres-teintees' : rdv('rear'));
       a.textContent = quote ? 'Demander un devis' : 'Prendre RDV';
     }
     const shape = c && shapeOf(c);

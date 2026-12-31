@@ -10,6 +10,7 @@
  */
 import { clamp, followHand, onDemand } from './stage.js';
 import { createGovernor } from '../perf.js';
+import { carry, tell } from '../or.js';
 import { restoreForm, saveForm } from '../sim/util.js';
 
 const CODE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -264,7 +265,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
       const box = roof.getBoundingClientRect();
       const k = at.w / box.width;
       const reach = how === 'touch' ? Math.min(62, box.width * 0.16) : box.width * 0.07;
-      if (pass((x0 - box.left) * k, (y0 - box.top) * k, (x1 - box.left) * k, (y1 - box.top) * k, reach * k)) gesture();
+      pass((x0 - box.left) * k, (y0 - box.top) * k, (x1 - box.left) * k, (y1 - box.top) * k, reach * k);
     },
     () => view.wake()
   );
@@ -444,16 +445,16 @@ export async function start(sec, { software = false, calm = false } = {}) {
   };
 
   // ---------------------------------------------------------------- the choices
-  const links = [$('[data-ciel-quote]'), document.querySelector('.action-bar a[href*="/contact/?prestation="]')];
+  const ask = $('[data-ciel-quote]');
   const quote = () => {
     const car = name().slice(13, -1);
-    for (const a of links) {
-      if (!a) continue;
-      const to = new URL(a.href);
-      to.searchParams.set('config', `Ciel étoilé : ${own ? `${steps[count.value]} étoiles, couleur ${inkName()}` : `ciel ${on.id}, comme sur l’${car}`}`);
-      a.href = to.pathname + to.search;
-    }
-    links[0].textContent = `Devis ${own ? number() : `ciel ${on.id}`}`;
+    const said = own ? `${steps[count.value]} étoiles, couleur ${inkName().toLowerCase()}` : `ciel ${on.id}`;
+    const to = new URL(ask.href);
+    to.searchParams.set('config', `Ciel étoilé : ${said}${own ? '' : `, comme sur ${/^[AEIOUYÉH]/.test(car) ? 'l’' : 'la '}${car}`}`);
+    ask.setAttribute('href', to.pathname + to.search);
+    ask.textContent = `Devis ${own ? number() : `ciel ${on.id}`}`;
+    carry(ask.href);
+    tell(said);
   };
   /** the picture as it is */
   const copy = (name) => {

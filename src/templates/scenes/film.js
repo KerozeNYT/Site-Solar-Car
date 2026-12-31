@@ -42,7 +42,7 @@ export function filmScene(ctx) {
           <p class="simu">${esc(c.seen)}</p>
           <h3>${esc(c.real)} : ${car(f)}, ${esc(f.name.toLowerCase())}.</h3>
           <p>${esc(f.job.text)}</p>
-          <p class="vraie__go"><a class="btn btn--primary" href="/contact/?prestation=covering-dechromage&amp;config=${encodeURIComponent(`Covering ${f.name.toLowerCase()}, comme la ${f.job.vehicle}`)}">${esc(f.quote)}</a> <a href="/realisations/${jobSlug(f.job)}/">${esc(c.more)}<span class="visually-hidden"> : ${esc(f.job.vehicle)}, ${esc(f.job.finish)}</span></a></p>
+          <p class="vraie__go"><a class="btn btn--primary" href="/contact/?prestation=covering-dechromage&amp;config=${encodeURIComponent(`Covering ${f.name.toLowerCase()}, comme ${/^[AEIOUYÉH]/.test(f.job.vehicle) ? 'l’' : 'la '}${f.job.vehicle}`)}">${esc(f.quote)}</a> <a href="/realisations/${jobSlug(f.job)}/">${esc(c.more)}<span class="visually-hidden"> : ${esc(f.job.vehicle)}, ${esc(f.job.finish)}</span></a></p>
           <p class="vraie__terms">Devis gratuit, réponse ${esc(quoteTerms.reply)}.</p>
         </div>
       </article>`

@@ -9,6 +9,7 @@
  */
 import { lacquer } from './vernis.js';
 import { clamp, followHand, onDemand, phone, smooth } from './stage.js';
+import { carry, tell } from '../or.js';
 
 /** where each band begins: parts of the height (phone), or of the panel itself (wide screen) */
 export const BANDS = { tall: [0.24, 0.4, 0.565, 0.73], wide: [-0.71, -0.355, 0, 0.355] };
@@ -46,19 +47,20 @@ export const TAPE = 0.0055;
 /** a tape chooses its package: its text comes up, the quote button of the bottom bar says it and takes it along */
 function choices(sec, calm) {
   const below = sec.querySelector('.forfaits__below');
-  const bar = document.querySelector('.action-bar a[href*="/contact/?prestation="]');
   const chosen = () => {
     const input = sec.querySelector('.forfaits__pick input:checked');
     if (!input) return;
+    const name = input.nextElementSibling.textContent;
     sec.dataset.choix = input.value;
-    if (!bar) return;
-    const to = new URL(bar.href);
-    to.searchParams.set('forfait', input.value);
-    bar.href = to.pathname + to.search;
-    const word = bar.querySelector('span');
-    if (word) word.textContent = `Devis ${input.nextElementSibling.textContent}`;
+    carry(`/contact/?prestation=detailing-carrosserie&forfait=${input.value}`, `Devis ${name}`);
+    tell(`forfait ${name}`);
   };
-  sec.addEventListener('change', chosen);
+  sec.addEventListener('change', () => {
+    chosen();
+    dispatchEvent(new CustomEvent('sc37:scene', { detail: 'forfaits' }));
+  });
+  // found again as it was left (the browser's arrow, a page reloaded)
+  if (!sec.querySelector('.forfaits__pick input:checked')?.defaultChecked) chosen();
   // a link to one package (« #forfait-signature ») ticks it and shows it
   const asked = () => {
     const id = /^#forfait-(\w+)$/.exec(location.hash)?.[1];
@@ -99,7 +101,6 @@ export async function start(sec, { software = false, calm = false } = {}) {
   const lamp = [calm ? rest[0] : -0.3, 0.3];
   let aim = null;
   let since = 0;
-  let used = false;
   const where = (x, y) => {
     const box = stage.getBoundingClientRect();
     [x, y] = [(x - box.left) / view.w, (y - box.top) / view.h];
@@ -116,11 +117,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
   const hand = followHand(
     (x0, y0, x1, y1) => {
       const at = where(x1, y1);
-      if (!at) return;
-      aim = at;
-      if (used) return;
-      used = true;
-      dispatchEvent(new CustomEvent('sc37:scene', { detail: 'forfaits' }));
+      if (at) aim = at;
     },
     () => view.wake()
   );

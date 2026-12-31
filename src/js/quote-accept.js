@@ -363,7 +363,7 @@ export function startQuoteAccept(box) {
         monthData = data;
       } catch (err) {
         if (id !== request) return;
-        status.textContent = err.message || 'Les créneaux n’ont pas pu être chargés : réessayez, ou appelez-nous.';
+        status.textContent = (!(err instanceof TypeError) && err.message) || 'Les créneaux n’ont pas pu être chargés : réessayez, ou appelez-nous.';
         return;
       }
       const days = Object.keys(monthData);
@@ -477,7 +477,7 @@ export function startQuoteAccept(box) {
       } catch (err) {
         go.disabled = false;
         go.textContent = payLabel();
-        msg.textContent = `${err.message} Réessayez, ou appelez-nous.`;
+        msg.textContent = `${err instanceof TypeError ? 'Connexion impossible.' : err.message} Réessayez, ou appelez-nous.`;
       }
     });
     load(month, !preDay);

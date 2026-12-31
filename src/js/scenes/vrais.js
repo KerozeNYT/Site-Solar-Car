@@ -40,6 +40,7 @@ export async function start(sec, { calm = false } = {}) {
   const wake = () => (asked ||= requestAnimationFrame(frame));
   const done = () => {
     sec.classList.add('is-done');
+    dispatchEvent(new CustomEvent('sc37:scene', { detail: 'vrais' }));
     io.disconnect();
     removeEventListener('scroll', wake);
   };

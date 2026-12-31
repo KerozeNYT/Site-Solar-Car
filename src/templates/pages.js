@@ -158,7 +158,8 @@ function localBusiness(ctx, brief = false) {
     description: ctx.home.seo.description,
     url: abs(b, '/'),
     logo: abs(b, '/img/brand/logo-officiel-480.png'),
-    image: [abs(b, '/stills/og.jpg'), abs(b, '/stills/hero-1600.jpg'), abs(b, '/stills/detailing-1600.jpg')],
+    // (real photos: the front of the building, then a car seen to at the workshop)
+    image: [`${ctx.atelierPage.photo.id}-1280.webp`, `${ctx.atelierPage.photo.id}-og.jpg`, 'porsche-panamera-vitres-teintees-wide-1600.jpg'].map((f) => abs(b, `/img/realisations/${f}`)),
     slogan: b.tagline,
     hasMap: links.maps,
     priceRange: b.priceRange || undefined,
@@ -645,8 +646,9 @@ function accessPlan(ctx) {
     </div>`;
 }
 
-/** `quiet`: on the page of a form, whose own button is the one golden action */
-export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true, quiet = false } = {}) {
+/** `quiet`: on the page of a form, whose own button is the one golden action; `front`: the photo of the
+ *  building beside the address (with the maps, on a phone only: it takes the place of the second one) */
+export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true, quiet = false, front = true } = {}) {
   const b = ctx.business;
   const links = placeLinks(b);
   const H = `h${headingLevel}`;
@@ -665,6 +667,7 @@ export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', heading
       </div>
       <p class="visit__apps">Ouvrir dans <a href="${esc(links.maps)}" rel="noopener" target="_blank">Google Maps</a> · <a href="${esc(links.waze)}" rel="noopener" target="_blank">Waze</a> · <a href="${esc(links.apple)}" rel="noopener" target="_blank">Plans</a></p>
     </div>
+    ${front ? facade(ctx, map ? ' visit__photo--tel' : '') : ''}
     ${map ? accessPlan(ctx) : ''}
   </div>
 </section>`;
@@ -868,15 +871,21 @@ const jobOf = (ctx, photoId) => {
   }
   return null;
 };
+/** the header photos also have AVIF files, half the weight (scripts/photos-avif.mjs) */
+const photoFiles = new Set(fs.existsSync(path.join(ROOT, 'public/img/realisations')) ? fs.readdirSync(path.join(ROOT, 'public/img/realisations')) : []);
+const inAvif = (id, wide = false) => photoFiles.has(`${id}${wide ? '-wide-1600' : '-960'}.avif`);
+/** the whole photo as a phone shows it at the top of a page */
+const phoneSource = (id) => (inAvif(id) ? `<source type="image/avif" media="(max-width: 760px)" srcset="${RP}${id}-960.avif" width="1200" height="1600">` : '');
 /** page header photo: its 16:9 crop on wide screens, the full photo on phones; `scene`: the page has a
  *  scene, which is its picture on a phone (nothing is then fetched for the header there) */
 // (an upright photo: a phone takes the file of 960 px, sharp enough and half the weight; a computer shows it 942 px wide at most)
 const HAUT = '(max-width: 760px) 80vw, 942px';
 const heroPicture = (p, { scene = false } = {}) => {
   const none = scene ? '<source media="(max-width: 760px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">' : '';
-  if (!p.wide) return none ? `<picture>${none}${photo(p, { eager: true, sizes: HAUT })}</picture>` : photo(p, { eager: true, sizes: HAUT });
-  const phone = none || `<source type="image/avif" media="(max-width: 760px)" srcset="${RP}${p.id}-phone.avif" width="750" height="1200"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">`;
-  return `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900">${phone}${photo(p, { eager: true })}</picture>`;
+  const phone = none || phoneSource(p.id);
+  if (!p.wide) return phone ? `<picture>${phone}${photo(p, { eager: true, sizes: HAUT })}</picture>` : photo(p, { eager: true, sizes: HAUT });
+  const wide = (type, ext) => `<source${type} media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.${ext} 960w, ${RP}${p.id}-wide-1600.${ext} 1600w" sizes="100vw" width="1600" height="900">`;
+  return `<picture>${inAvif(p.id, true) ? wide(' type="image/avif"', 'avif') : ''}${wide('', 'webp')}${phone}${photo(p, { eager: true, sizes: HAUT })}</picture>`;
 };
 /** the cuts of a header photo in the whole photo (« left top width ratio », phones | wide screens), for the
  *  passage from a card (src/js/passage.js); worked out by scripts/render.mjs from the settings of the cuts */
@@ -885,14 +894,49 @@ const cadre = (ctx, p) => (p?.wide && ctx.photoCuts?.[p.id] ? ` data-cadre="${ct
  *  car; `focusWide` (content/realisations.js): what the wide cut shows when it is itself cut in height */
 const heroBox = (ctx, p) =>
   `class="service-hero__media${p && !p.wide ? ' service-hero__media--haut' : ''}"${p?.wide && p.focusWide ? ` style="--large:${esc(p.focusWide)}"` : ''}${cadre(ctx, p)}`;
-const heroPreload = (p, { scene = false } = {}) =>
-  p.wide
-    ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">${scene ? '' : `\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`}`
-    : `<link rel="preload" as="image"${scene ? ' media="(min-width: 761px)"' : ''} href="${RP}${p.id}-1280.webp" imagesrcset="${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w" imagesizes="${HAUT}" fetchpriority="high">`;
+const heroPreload = (p, { scene = false } = {}) => {
+  const line = (media, href, set, sizes, avif) =>
+    `<link rel="preload" as="image"${avif ? ' type="image/avif"' : ''}${media ? ` media="${media}"` : ''} href="${href}"${set ? ` imagesrcset="${set}" imagesizes="${sizes}"` : ''} fetchpriority="high">`;
+  const two = `${RP}${p.id}-960.webp 960w, ${RP}${p.id}-1280.webp 1280w`;
+  const phone = scene ? [] : [inAvif(p.id) ? line('(max-width: 760px)', `${RP}${p.id}-960.avif`, '', '', true) : line('(max-width: 760px)', `${RP}${p.id}-960.webp`, two, HAUT)];
+  const avif = p.wide && inAvif(p.id, true);
+  const ext = avif ? 'avif' : 'webp';
+  const large = p.wide
+    ? line('(min-width: 761px)', `${RP}${p.id}-wide-1600.${ext}`, `${RP}${p.id}-wide-960.${ext} 960w, ${RP}${p.id}-wide-1600.${ext} 1600w`, '100vw', avif)
+    : line('(min-width: 761px)', `${RP}${p.id}-1280.webp`, two, HAUT);
+  return [large, ...phone].join('\n');
+};
 /** a real photo for a card or a page when its web version exists ({ id, focus, alt }), else the
  * 3D still (`fallback`) */
 const realOr = (ctx, p, fallback, opts = {}) =>
   p && ctx.photoIds?.has(p.id) ? photo({ ...p, alt: opts.alt ?? p.alt ?? '' }, opts) : fallback();
+/** the photo at the top of a guide: half of a wide screen, the first screen of a phone */
+const guidePhoto = (ctx, x, cle) => {
+  const img = realOr(ctx, cle?.head ? { ...x.photo, ...cle.head } : x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1000px) 46vw, (min-width: 761px) 100vw, 80vw' });
+  const phone = x.photo && phoneSource(x.photo.id);
+  return phone ? `<picture>${phone}${img}</picture>` : img;
+};
+/** a header of the same make as the one of a guide, for a page that is no guide: `top` (title, price), the
+ *  real photo and what it shows, `intro`. The photo is half of a wide screen, the first screen of a phone */
+const photoHead = (ctx, p, { top, note, intro }) => {
+  const img = photo(p, { eager: true, sizes: '(min-width: 1000px) 46vw, (min-width: 761px) 100vw, 80vw' });
+  const phone = phoneSource(p.id);
+  return `<header class="guide__head guide__head--page" id="tete">
+    <div class="guide__top">
+      ${top}
+    </div>
+    <div class="guide__media">${phone ? `<picture>${phone}${img}</picture>` : img}<p class="guide__note">${esc(note)}</p></div>
+    <div class="guide__intro">
+      ${intro}
+    </div>
+  </header>`;
+};
+/** the front of the building, beside the address */
+const facade = (ctx, cls = '') => {
+  const p = ctx.atelierPage.photo;
+  if (!p || !ctx.photoIds?.has(p.id)) return '';
+  return `<figure class="visit__photo${cls}">${photo(p, { sizes: '(min-width: 900px) 660px, 100vw' })}<figcaption>${esc(p.note)}</figcaption></figure>`;
+};
 /** share image (16:9 JPEG) of a header photo, else the 3D still */
 const shareImage = (hero, s) => (hero?.wide ? `${RP}${hero.id}-wide-1600.jpg` : `/stills/${s.still}-1600.jpg`);
 
@@ -1641,9 +1685,9 @@ export function modelPage(ctx, m) {
   const proof = ['Film nano-céramique garanti à vie', 'Prix affichés', online && 'Réservation en ligne', tours && `À ${fromTours.km} km de Tours`].filter(Boolean);
   const B = brefOf(m.slug);
   const body = `
-  <article class="service">
+  <article class="service service--photo">
     <header class="service-hero" id="tete">
-      <div class="service-hero__media"><img src="${img(1600)}" srcset="${img(960)} 960w, ${img(1600)} 1600w" sizes="100vw" width="${m.image.w}" height="${m.image.h}" alt="${esc(m.image.alt)}" fetchpriority="high" decoding="async"><p class="service-hero__credit">Rendu 3D indicatif</p></div>
+      <div class="service-hero__media service-hero__media--rendu"><img src="${img(1600)}" srcset="${img(960)} 960w, ${img(1600)} 1600w" sizes="100vw" width="${m.image.w}" height="${m.image.h}" alt="${esc(m.image.alt)}" fetchpriority="high" decoding="async"><p class="service-hero__credit">Rendu 3D indicatif</p></div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/vitres-teintees/">Vitres teintées</a></li><li aria-current="page">${esc(m.name)}</li></ol></nav>
         <p class="kicker">${esc(m.kicker)} · ${esc(placeLabel(b))}</p>
@@ -2066,15 +2110,15 @@ function liveMap(ctx) {
 export function atelierPage(ctx) {
   const { atelierPage: a, business: b, services } = ctx;
   const body = `
-  <section class="section page-intro page-intro--atelier">
-    <div class="container">
-      <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">L’atelier</li></ol></nav>
-      <p class="kicker">${esc(a.kicker)} · ${esc(b.address?.city || '')} (${esc(b.address?.postalCode || '')})</p>
+  ${photoHead(ctx, a.photo, {
+    top: `<nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">L’atelier</li></ol></nav>
+      <p class="kicker"><span>${esc(a.kicker)} · ${esc(b.address?.city || '')} (${esc(b.address?.postalCode || '')})</span></p>
       <h1>${esc(a.h1)}</h1>
-      <p class="lead">${esc(a.intro)}</p>
-    </div>
-  </section>
-  ${visitBlock(ctx, { title: 'Adresse, horaires et itinéraire', id: 'acces' })}
+      <p class="guide__key">${keyLine(`À ${fromTours.km}\u00a0km`, 'du centre de Tours')}</p>`,
+    note: a.photo.note,
+    intro: `<p class="lead">${esc(a.intro)}</p>`,
+  })}
+  ${visitBlock(ctx, { title: 'Adresse, horaires et itinéraire', id: 'acces', front: false })}
   ${liveMap(ctx)}
   <section class="section section--paper">
     <div class="container container--narrow prose">
@@ -2099,7 +2143,7 @@ export function atelierPage(ctx) {
       title: a.seo.title,
       description: a.seo.description,
       path: '/atelier-vouvray/',
-      image: '/stills/hero-1600.jpg',
+      image: ctx.ogIds?.has(a.photo.id) ? `${RP}${a.photo.id}-og.jpg` : '/stills/hero-1600.jpg',
       bodyClass: 'page-atelier',
       bar: { route: true },
       extra: [ld(localBusiness(ctx)), ld(faqLd(a.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'L’atelier', path: '/atelier-vouvray/' }]))].join('\n'),
@@ -2378,7 +2422,7 @@ export function guidePage(ctx, x) {
         ${cle ? `<p class="guide__key">${keyLine(cle.key, cle.note, cle.zone)}</p>` : ''}
         ${cle?.go ? `<p class="guide__go"><a class="btn btn--primary" href="${cle.go[1]}">${esc(cle.go[0])}</a></p>` : ''}
       </div>
-      <div class="guide__media">${realOr(ctx, cle?.head ? { ...x.photo, ...cle.head } : x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1000px) 46vw, (min-width: 761px) 100vw, 80vw' })}</div>
+      <div class="guide__media">${guidePhoto(ctx, x, cle)}</div>
       <div class="guide__intro">
         <p class="lead">${esc(x.intro)}</p>
         <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours. Mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time>.</p>
@@ -3184,19 +3228,26 @@ export function zonePage(ctx, z) {
   const tintJobs = jobs.filter((r) => r.service === 'vitres-teintees');
   const otherJobs = jobs.filter((r) => r.service !== 'vitres-teintees');
   const picked = [tintJobs[i % (tintJobs.length || 1)], otherJobs[i % (otherJobs.length || 1)]].filter(Boolean);
-  const body = `
-  <section class="section page-intro">
-    <div class="container">
-      <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
-      <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
+  const top = `<nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
+      <p class="kicker"><span>${esc(fill(z.kicker || D.kicker))}</span></p>
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
-      <ul class="hero-key"><li class="hero-key__price">${keyLine(`Dès ${vars.priceFrom}`, 'les vitres arrière', 'rear')}</li><li class="hero-key__time">${esc(time)} de route</li></ul>
-      <p class="lead">${esc(fill(z.lead))}</p>
+      <ul class="hero-key"><li class="hero-key__price">${keyLine(`Dès ${vars.priceFrom}`, 'les vitres arrière', 'rear')}</li><li class="hero-key__time">${esc(time)} de route</li></ul>`;
+  const intro = `<p class="lead">${esc(fill(z.lead))}</p>
       <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Prendre RDV</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#${ctx.scenes.teinte?.on ? 'six-teintes' : 'simulateur'}">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
-      ${ratingLine(ctx)}
+      ${ratingLine(ctx)}`;
+  // its photo: a real job, told as what it is
+  const head = z.head && jobOf(ctx, z.head);
+  const body = `
+  ${
+    head
+      ? photoHead(ctx, head.photo, { top, note: `${head.job.vehicle}, vitres teintées à l’atelier`, intro })
+      : `<section class="section page-intro">
+    <div class="container">
+      ${top}
+      ${intro}
     </div>
-  </section>
-  ${z.photo ? `<div class="guide__media container">${realOr(ctx, z.photo, () => '', { sizes: '(min-width: 1200px) 1200px, 100vw' })}</div>` : ''}
+  </section>`
+  }
   <section class="section" aria-labelledby="zone-prix">
     <div class="container container--narrow">
       <h2 id="zone-prix">${esc(fill(z.priceTitle || D.priceTitle))}</h2>
@@ -3271,7 +3322,7 @@ export function zonePage(ctx, z) {
   }
   ${reviewsBlock(ctx)}
   ${giftLine(`Un cadeau pour un proche ${esc(from)} ?`)}
-  ${faqBlock(faq, `Questions de nos clients ${from}`)}
+  ${faqBlock(faq, `Venir ${from}, questions fréquentes`)}
   <section class="section related" aria-labelledby="zones-near">
     <div class="container">
       <h2 id="zones-near">Nous accueillons aussi les conducteurs de…</h2>
@@ -3299,7 +3350,7 @@ export function zonePage(ctx, z) {
       path,
       // only the towns of content/zones.js INDEXED are in Google (14 December 2026)
       noindex: !z.index,
-      image: '/stills/hero-1600.jpg',
+      image: head && ctx.ogIds?.has(head.photo.id) ? `${RP}${head.photo.id}-og.jpg` : '/stills/hero-1600.jpg',
       bodyClass: 'page-zone',
       bar: { book: 'vitres', quote: 'vitres-teintees', what: `vitres teintées, je viens ${from}` },
       extra: [ld(localBusiness(ctx)), ld(serviceLd), ld(faqLd(faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: 'Zones d’intervention', path: zp.path }, { name: town, path }]))].join('\n'),
@@ -3438,7 +3489,7 @@ export function reservationPage(ctx) {
           <div class="booking__block" data-block="tint" hidden>
             <p class="booking__label">Votre véhicule</p>
             ${carField({ hint: 'Écrivez son nom, ou choisissez sa catégorie.', small: true })}
-            <div class="picks picks--vehicles">${bookableVehicles.map((v) => radio('vehicle', v.id, `<b>${esc(v.label)}</b>`, `<small>ex. ${esc((v.models || [v.example]).join(', '))}</small>`)).join('')}</div>
+            <div class="picks picks--vehicles">${bookableVehicles.map((v) => radio('vehicle', v.id, `<b>${esc(v.label)}</b>`, `<small>${v.wholeRear ? 'lunette en partie ou entière' : `ex. ${esc((v.models || [v.example]).join(', '))}`}</small>`)).join('')}</div>
             <p class="form__hint">Prix confirmé à l’atelier, une fois la voiture vue. ${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
             <p class="booking__label">Formule</p>
             <div class="picks picks--formulas">${tintFormulas.map((f) => radio('formula', f.id, `<b>${esc(f.label)}</b><small>${esc(f.text)}</small>`, `<span class="pick__meta"><span data-formula-price="${f.id}"></span></span>`)).join('')}</div>

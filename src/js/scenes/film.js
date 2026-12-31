@@ -14,6 +14,7 @@
 import { graphics } from './gl.js';
 import { CEILING, FLAT, HEAD } from './glsl.js';
 import { clamp, onDemand, smooth } from './stage.js';
+import { carry, tell } from '../or.js';
 
 const PANEL = `
 uniform vec2 uRes,uAt;uniform vec3 uCam,uF,uR,uU;const vec2 DOME=vec2(.16,.14),CORNER=vec2(.2),SIZE=vec2(4.,2.4);
@@ -233,7 +234,6 @@ const ALL = 0.5;
 
 export async function start(sec, { software = false, calm = false } = {}) {
   const pick = [...sec.querySelectorAll('.vinyle__films input')];
-  const bar = document.querySelector('.action-bar a[href*="/contact/?prestation="]');
   const chosen = () => pick.findIndex((i) => i.checked);
   const say = () => (sec.dataset.choix = pick[chosen()].value);
   let used = false;
@@ -243,13 +243,19 @@ export async function start(sec, { software = false, calm = false } = {}) {
   };
   say();
   let cover = () => {};
+  // the quote and the WhatsApp message know the film
+  const take = () => {
+    carry(sec.querySelector(`[data-vraie="${sec.dataset.choix}"] .btn`).getAttribute('href'));
+    tell(sec.querySelector(`[for="film-${sec.dataset.choix}"] b`).textContent.toLowerCase());
+  };
   sec.addEventListener('change', () => {
     touched();
     say();
     cover();
-    // the quote button of the bottom bar knows the film
-    if (bar) bar.href = sec.querySelector(`[data-vraie="${sec.dataset.choix}"] .btn`).href;
+    take();
   });
+  // found again as it was left (the browser's arrow, a page reloaded)
+  if (!pick[chosen()].defaultChecked) take();
 
   const kit = graphics({ software });
   if (!kit) throw new Error('no graphics card');

@@ -485,6 +485,28 @@ const INDEXED = new Set([
   'Chinon',
 ]);
 
+/**
+ * The photo at the top of a town page: a real job of the workshop (its id in content/realisations.js),
+ * told as such under the photo, never as a car of that town; never the job shown further down on the same
+ * page, nor the photo of the towns next to it.
+ */
+const PHOTOS = {
+  Amboise: 'porsche-panamera-vitres-teintees',
+  'Ballan-Miré': 'bmw-m2-grise-vitres-feux-teintes',
+  Blois: 'mercedes-c63-break-vitres-teintees',
+  'Chambray-lès-Tours': 'porsche-panamera-vitres-teintees-arriere',
+  Chinon: 'porsche-panamera-vitres-teintees',
+  Fondettes: 'mercedes-a45-vitres-teintees',
+  'Joué-lès-Tours': 'audi-a7-sportback-vitres-teintees',
+  'La Riche': 'porsche-cayenne-coupe-vitres-teintees-34',
+  Loches: 'mercedes-a45-vitres-teintees',
+  'Montlouis-sur-Loire': 'porsche-cayenne-coupe-vitres-teintees',
+  'Saint-Avertin': 'mercedes-c63-break-vitres-teintees',
+  'Saint-Cyr-sur-Loire': 'audi-a7-sportback-vitres-teintees',
+  'Saint-Pierre-des-Corps': 'bmw-m2-grise-vitres-feux-teintes',
+  Vendôme: 'porsche-panamera-vitres-teintees-arriere',
+};
+
 /** where the towns without a page are told (16 December 2026) */
 const ZONES_PATH = zonesPage.path;
 /** `href`: where a link to the town goes (its page, the page it was merged into, or its block of
@@ -495,7 +517,7 @@ export const zones = [...PAGES, ...MORE]
   .map((p) => {
     const index = !p.merged && INDEXED.has(p.town);
     const folded = !p.merged && !index;
-    return { ...p, slug: `vitres-teintees-${p.slug}`, anchor: p.slug, href: p.merged || (folded ? `${ZONES_PATH}#${p.slug}` : `/vitres-teintees-${p.slug}/`), index, folded, ...data[p.town] };
+    return { ...p, slug: `vitres-teintees-${p.slug}`, anchor: p.slug, href: p.merged || (folded ? `${ZONES_PATH}#${p.slug}` : `/vitres-teintees-${p.slug}/`), index, folded, head: PHOTOS[p.town], ...data[p.town] };
   });
 /** the towns that have a page of their own (Tours has none since 14 December 2026, the towns
  *  outside INDEXED none since 16 December 2026) */

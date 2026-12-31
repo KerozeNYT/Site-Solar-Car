@@ -109,6 +109,11 @@
     height: min(118vw, 56svh);
     margin-top: 18px;
   }
+  /* (a rendered picture, wider than high) */
+  .service--photo .service-hero__media--rendu {
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
   .service--photo .service-hero__media::before,
   .service--photo .service-hero__media::after {
     content: none;
@@ -245,6 +250,13 @@
 }
 .guide__intro {
   padding-top: 26px;
+}
+/* the same header for a town or for the workshop: a price, buttons, what the photo shows */
+.guide__head .hero-key {
+  margin: 14px 0 0;
+}
+.guide__head--page .guide__intro > :last-child {
+  margin-bottom: 0;
 }
 @media (max-width: 760px) {
   .guide__top :is(.kicker, .breadcrumb li:last-child) {

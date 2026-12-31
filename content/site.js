@@ -712,6 +712,14 @@ services.splice(services.findIndex((s) => s.slug === 'covering-dechromage') + 1,
 
 /** Local page: where the workshop is, how to get there, opening hours. */
 export const atelierPage = {
+  // the front of the building (a real photo): at the top of the page of the workshop and beside its
+  // address on the other pages. `note`: what its sign says to whoever arrives
+  photo: {
+    id: 'porsche-911-devant-atelier',
+    alt: 'La façade de l’atelier SOLAR CAR 37 à Vouvray, avec son panneau et sa flèche ; devant, une Porsche 911',
+    focus: '50% 57%',
+    note: 'En arrivant, suivez la flèche du panneau : derrière le bâtiment.',
+  },
   seo: {
     title: 'Atelier SOLAR CAR 37 à Vouvray : accès, horaires, itinéraire',
     description:

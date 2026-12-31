@@ -2294,7 +2294,6 @@ p {
   .service-hero .breadcrumb ol {
     margin-bottom: 10px;
   }
-  .page-zone .page-intro,
   .page-tarifs .page-intro {
     padding-top: calc(var(--header-h) + 28px);
   }
@@ -4164,7 +4163,7 @@ body .cookie-bar .btn:hover {
 /* the appointment and the quote are in the bar, on the same screen: the header of a page keeps the
    button that leads into the page, as its one button */
 @media (max-width: 760px) {
-  body:not(.no-bar) :is(.service-hero, .chapter, .page-zone .page-intro) .ctas > :is([href^='/reservation/'], [href^='/contact/']) {
+  body:not(.no-bar) :is(.service-hero, .chapter, .guide__head) .ctas > :is([href^='/reservation/'], [href^='/contact/']) {
     display: none;
   }
   body:not(.no-bar) .service-hero .ctas > .btn--ghost {
@@ -4424,6 +4423,45 @@ body .cookie-bar .btn:hover {
 }
 .visit__grid:has(> :only-child) {
   grid-template-columns: 1fr;
+}
+/* the front of the building, beside the address: its sign and the whole car */
+.visit__photo {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  border-radius: var(--radius);
+}
+.visit__photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 5 / 4;
+  object-fit: cover;
+}
+.visit__photo figcaption,
+.guide__note {
+  position: absolute;
+  z-index: 1;
+  bottom: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(5, 6, 8, 0.72);
+  color: var(--text);
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+@media (min-width: 761px) {
+  .visit__photo--tel {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .visit__photo--tel ~ .visit__map .plan__view--zoom {
+    display: none;
+  }
 }
 @media (max-width: 900px) {
   .visit__grid {

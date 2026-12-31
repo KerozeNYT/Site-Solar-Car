@@ -633,7 +633,8 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
       await m.keepImage(image);
       q.set('image', 'simulation');
     } catch {
-      // private browsing: the words go without the picture
+      // nothing can be kept in this browser: the words go without the picture, and the form says so
+      q.set('image', 'absente');
     }
     location.href = `${to}?${q}`;
   }

@@ -93,7 +93,7 @@ Dans les textes de `content/` où les liens sont permis :
 
 ## Ce qui est compté
 
-La page des statistiques dit combien de fois chaque scène est touchée, combien de visiteurs indiquent leur voiture (sans dire laquelle) et combien ouvrent une photo en grand. Une scène que personne ne touche peut être éteinte sans regret. Détail : `docs/STATISTIQUES.md`.
+La page des statistiques dit combien de fois chaque scène est touchée, combien de visiteurs indiquent leur voiture (sans dire laquelle) et combien ouvrent une photo en grand. Trois scènes de l’accueil n’ont rien à toucher (le capot noir, le phare rénové, la dernière image) : elles comptent les visiteurs qui descendent jusque-là, avec la mention « vu ». Une scène que personne ne touche peut être éteinte sans regret. Détail : `docs/STATISTIQUES.md`.
 
 ## Qui voit quoi
 
