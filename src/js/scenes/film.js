@@ -1,178 +1,174 @@
 /**
- * Covering page: a black panel wears a film; the hand takes its corner and lifts it, the black
- * lacquer is under it, intact.
+ * Covering page: a black panel wears a film; the hand goes across, the film lifts along with it, and
+ * the black lacquer is under it, intact.
  *
  * The film is a real sheet, not a page that curls: its section is the curve of a thin strip that is
  * pulled off (tight where it leaves the panel, almost straight towards the hand), softer on one side
  * than on the other, so that it winds like a ribbon. The lacquer mirrors it, and both look at the same
  * hexagon ceiling. No picture, no 3D model, no library.
+ *
+ * What keeps it light on a phone: the panel is a plain dome (the way of a pixel meets it in one
+ * formula), the ceiling is read once for all its blurs, and a pixel only computes what it shows: the
+ * good side of the film, its back, or the lacquer.
  */
 import { graphics } from './gl.js';
-import { CEILING, HEAD, PANEL } from './vernis.js';
+import { CEILING, FLAT, HEAD } from './glsl.js';
 import { clamp, onDemand, smooth } from './stage.js';
 
-const FLAT = `#version 300 es
-in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}`;
+const PANEL = `
+uniform vec2 uRes,uAt;uniform vec3 uCam,uF,uR,uU;const vec2 DOME=vec2(.16,.14),CORNER=vec2(.2),SIZE=vec2(4.,2.4);
+float metal(vec2 p){return-dot(DOME,p*p);}`;
 
 // The sheet in its own frame: its corner is the origin, it lies on the negative side of both axes.
 // uPeel: the way it comes off (unit vector), the length lifted at the corner, how much its front bows.
 // uBend: softness, angle, twist, sag. uForm: cone, lip, slant, folds. All in parts of the length lifted.
+// outline: how far from the edge. front(t): where the film leaves the panel, on the line t; reach(t):
+// how much of it is lifted there. angle: how it leans. open: how much of the ceiling its good side
+// still sees at b, past its own raised end.
 const SHEET = `
-uniform vec4 uCorner,uPeel,uBend,uForm;uniform vec2 uSize;
-float outline(vec2 m){vec2 q=abs(m+.5*uSize)-.5*uSize+.012;return length(max(q,0.))+min(max(q.x,q.y),0.)-.012;}
+uniform vec4 uPeel,uBend,uForm;
+float outline(vec2 m){vec2 q=abs(m+.5*SIZE)-.5*SIZE+.012;return length(max(q,0.))+min(max(q.x,q.y),0.)-.012;}
 vec2 across(){return vec2(-uPeel.y,uPeel.x);}
 float front(float t){t/=uPeel.z;return uPeel.z*(uPeel.w*t*t-1.);}
-float reach(float t){vec2 n=uPeel.xy+1e-4,e=(-uSize*step(n,vec2(0.))-uPeel.xy*front(t)-across()*t)/n;return max(min(e.x,e.y),0.);}
+float reach(float t){vec2 n=uPeel.xy+1e-4,e=(-SIZE*step(n,vec2(0.))-uPeel.xy*front(t)-across()*t)/n;return max(min(e.x,e.y),0.);}
 vec2 bow(float t){t/=uPeel.z;return vec2(uPeel.z*uBend.x*exp(uForm.x*t),clamp(uBend.y+uBend.z*t-uBend.w*t*t,.02,2.95));}
 float angle(float s,float t){vec2 b=bow(t);t=s/uPeel.z;return b.y-4.*atan(tan(b.y*.25)*exp(-s/b.x))+uForm.y*t*t;}
-vec2 world(vec2 m){return uCorner.xy+uCorner.zw*m.x+vec2(-uCorner.w,uCorner.z)*m.y;}
-// how much of the ceiling the good side still sees at b, where the film leans by a, past its own raised end
 float open(vec2 b,float a,float L,float t){vec2 w=bow(t);float h=.5*w.y,e=exp(-L/w.x)*tan(.5*h),q=1./(1.+e*e),A=L-2.*w.x*((1.-e*e)*q-cos(h)),B=2.*w.x*(sin(h)-2.*e*q);
-  b=vec2(cos(w.y)*A+sin(w.y)*B,sin(w.y)*A-cos(w.y)*B)-b;h=length(b);return h<1e-3?1.:mix(1.,.5+.5*dot(b/h,vec2(cos(a),sin(a))),smoothstep(0.,.05,L));}`;
+  b=vec2(cos(w.y)*A+sin(w.y)*B,sin(w.y)*A-cos(w.y)*B)-b;h=length(b);h=h<1e-3?1.:mix(1.,.5+.5*dot(b/h,vec2(cos(a),sin(a))),smoothstep(0.,.05,L));return h*h;}`;
 
+// the mesh of the raised film: the place P and the slope across the bend (T); the slope along it, where
+// everything happens, is computed for each pixel (the glue lets go softly: 1-exp), so that the
+// reflections flow without a facet
 const FILM_V = `#version 300 es
 ${PANEL}${SHEET}
-uniform vec2 uSpan;uniform float uMirror;out vec3 P,N;out vec2 M;out float O,S;
+uniform vec2 uSpan;uniform float uMirror;out vec3 P,T;out vec2 M;out float O;
 vec3 at(float s,float t){vec2 b=vec2(min(s,0.),0.),n=uPeel.xy;float k=max(s,0.)/uPeel.z,a=0.;
   if(s>0.){for(float i=.5;i<14.;i++){float w=i/14.;a=angle(s*w*w,t);b+=vec2(cos(a),sin(a))*w*s/7.;}a=angle(s,t);}
   vec2 m=n*(front(t)+s)+across()*t;float r=length(m)/uPeel.z,g=atan(dot(m,across()),-dot(m,n));
   b+=vec2(-sin(a),cos(a))*uForm.w*uPeel.z*k*r*exp(-r*2.4)*sin(g*9.+.6);
-  vec2 w=world(n*(front(t)+b.x)+across()*(t+uForm.z*k*k*uPeel.z));return vec3(w.x,metal(w)+b.y,w.y);}
+  m=CORNER+n*(front(t)+b.x)+across()*(t+uForm.z*k*k*uPeel.z);return vec3(m.x,metal(m)+b.y,m.y);}
 void main(){
   int i=uMirror>.5?47-gl_InstanceID:gl_InstanceID;float u=float(i+(gl_VertexID&1))/48.,t=mix(uSpan.x,uSpan.y,float(gl_VertexID>>1)/64.),L=reach(t),s=(L+.035)*(exp(2.6*u)-1.)/12.4637-.015;
-  P=at(s,t);N=normalize(cross(at(s,t+.002)-P,at(s+.002,t)-P));M=uPeel.xy*(front(t)+s)+across()*t;S=s;
-  vec2 b=vec2(dot(P.xz-uCorner.xy,world(uPeel.xy)-uCorner.xy)-front(t),P.y-metal(P.xz));O=open(b,s>0.?angle(s,t):0.,L,t);
+  P=at(s,t);T=(at(s,t+.002)-P)*500.;M=uPeel.xy*(front(t)+s)+across()*t;
+  O=open(vec2(dot(P.xz-CORNER,uPeel.xy)-front(t),P.y-metal(P.xz)),s>0.?angle(s,t):0.,L,t);
   vec3 p=P;if(uMirror>.5)p.y=2.*metal(P.xz)-P.y;
   p-=uCam;float f=length(uF),z=dot(p,uF)/f;gl_Position=vec4((vec2(dot(p,uR),dot(p,uU))*f/z+uAt)*vec2(uRes.y/uRes.x,1.)*2.*z,0.,z);}`;
 
-// Light. uFinish: how much of a sharp, a soft, a wide look at the ceiling the film gives, and its grain
+// Light. uFinish: the weight of four looks at the ceiling, from sharp to very soft; uGrain: how much
+// the surface waves. sky: those looks at the place q, px wide on the picture; too small to be drawn,
+// the tubes melt into one light. shine: what the way h brings back: the ceiling, a soft light at the
+// back of the workshop (uRoom) or, under the horizon, the panel itself (below).
 const LIGHT = `
-uniform vec3 uFilm,uShade,uSpec;uniform vec4 uFinish,uRoom;uniform sampler2D tNoise;
-vec2 waves(vec2 p,float k){vec2 a=p*vec2(31.,37.);return k*vec2(sin(a.x+1.7*sin(a.y*.7)),sin(a.y+1.3*sin(a.x*.8+2.)))+(texture(tNoise,p*3.1).rg-.5)*k*.9;}
-vec2 seen(vec3 P,vec3 h){return P.xz+h.xz*((uCeil.w-P.y)/max(h.y,.02))+uSlide-uCeil.xy;}
-// what the way h meets from P: the ceiling, a soft light at the back of the workshop or, under the horizon, the panel itself
-vec3 meets(vec3 P,vec3 h,float b,vec4 below){
-  float up=abs(h.y),low=step(h.y,0.);vec2 q=seen(vec3(P.x,P.y*(1.-2.*low),P.z),vec3(h.x,up,h.z));
-  float px=min(length(fwidth(q))*.62,.35);vec3 c=b>0.?above(q,b,px):above(q,0.,px)+.07*above(q,.055,px)+.02*above(q,.115,px)+.01*above(q,.42,px);
-  return c*smoothstep(.02,.34,up)*mix(1.,below.a,low)+WHITE*uRoom.w*step(.01,below.a)*pow(max(dot(h,uRoom.xyz),0.),9.)+below.rgb*low;}
-float wide(vec3 P,vec3 n){return above(seen(P,normalize(n+vec3(0.,.35,0.))),.5,.2).g*max(n.y,0.);}
-vec3 body(vec3 P,vec3 n,vec3 d,float light){float co=max(dot(-d,n),0.),up=max(n.y,0.);return mix(uShade,uFilm,co*co)*(.03+light*(.10+.25*up*up+2.6*wide(P,n)));}
-vec3 shine(vec3 P,vec3 n,vec3 d,vec4 below){vec3 h=reflect(d,n),r=vec3(0.);
-  if(uFinish.x>0.)r+=uFinish.x*meets(P,h,0.,below);if(uFinish.y>0.)r+=uFinish.y*meets(P,h,.115,below);if(uFinish.z>0.)r+=uFinish.z*meets(P,h,.42,below);
-  return r*uSpec*(1.+1.6*pow(1.-max(dot(-d,n),0.),4.));}
+uniform vec3 uFilm,uShade,uSpec;uniform vec4 uFinish,uRoom;uniform float uGrain;uniform sampler2D tNoise;
+vec2 waves(vec2 p){p*=vec2(31.,37.);return uGrain*vec2(sin(p.x+1.7*sin(p.y*.7)),sin(p.y+1.3*sin(p.x*.8+2.)));}
+vec2 seen(vec3 P,vec3 h){return P.xz+h.xz*((1.-P.y)/max(h.y,.02))+uSlide;}
+vec3 sky(vec2 q,vec4 k,float px){float e=hexEdge(q),b=box(q,uHalf);vec4 f=max(px,1e-4)+vec4(0.,.055,.115,.42),h=max(vec4(uTube),f)*.5,g=min(vec4(1.),uTube*.5/h),l=h-f*.5,r=h+f*.5;
+  return WHITE*dot(k,(mix((1.-smoothstep(l,r,vec4(e)))*g*4.6,vec4(.25),smoothstep(.45,1.2,f))+.035*exp(-e*12.))*(1.-smoothstep(-f*.5,f*.5,vec4(b))))
+    +VIOLET*dot(k,(1.-smoothstep(l,r,vec4(abs(b))))*g*4.2+.07*exp(-abs(b)*9.));}
+float dome(vec3 P,vec3 n){return .13*(1.-smoothstep(-.35,.35,box(seen(P,normalize(n+vec3(0.,.35,0.))),uHalf)))*max(n.y,0.);}
+vec3 body(vec3 P,vec3 n,float g,float light){float up=max(n.y,0.);g=1.-g;return mix(uShade,uFilm,g*g)*(.03+light*(.10+.25*up*up+2.6*dome(P,n)));}
+vec3 shine(vec2 q,float px,vec3 h,float g,vec4 below){float low=step(h.y,0.);
+  return(sky(q,uFinish,px)*smoothstep(.02,.34,abs(h.y))*mix(1.,below.a,low)+dot(uFinish,vec4(1.))*(below.rgb*low+WHITE*uRoom.w*step(.01,below.a)*pow(max(dot(h,uRoom.xyz),0.),9.)))*uSpec*(1.+1.6*g*g*g*g);}
 vec3 done(vec3 c,vec2 v){c=pow(1.-exp(-max(c,0.)*1.5),vec3(1./2.2));v=(v-.5)*vec2(.9,.75);return c*clamp(1.-dot(v,v)*1.05,0.,1.)+(texture(tNoise,(gl_FragCoord.xy*.754877666+.5)/64.).a-.5)*.012;}`;
 
+// the raised film: its good side, or its white back, satin, crossed by the fine channels that let the air out
 const FILM_F = `${HEAD.replace('in vec2 v;', '')}${CEILING}${PANEL}${SHEET}${LIGHT}
-in vec3 P,N;in vec2 M;in float O,S;uniform float uMirror,uLoose;
+in vec3 P,T;in vec2 M;in float O;uniform float uMirror,uLoose;
 void main(){
-  float e=outline(M),w=max(fwidth(e),1e-5),a=1.-smoothstep(-.7,.7,e/w);if(a<=0.||uMirror*(.004-S)>0.)discard;
-  vec3 eye=uCam;if(uMirror>.5)eye.y=2.*metal(P.xz)-eye.y;
-  vec3 d=normalize(P-eye),n=normalize(N),c;float side=dot(n,-d);a*=clamp(abs(side)/max(fwidth(side),1e-5)*1.2,0.,1.);
-  vec2 j=waves(world(M),uFinish.w)+uLoose*smoothstep(0.,.25,S)*vec2(sin(M.x*11.+2.*sin(M.y*6.)),sin(M.y*9.+1.6*sin(M.x*7.)));n=normalize(n+vec3(j.x,0.,j.y));
-  if(side>0.)c=body(P,n,d,O)+shine(P,n,d,vec4(uFilm*.2,.32));
+  float e=outline(M),w=max(fwidth(e),1e-5),a=1.-smoothstep(-.7,.7,e/w),t=dot(M,across()),S=dot(M,uPeel.xy)-front(t),A=S>0.?angle(S,t)*(1.-exp(-S*200.)):0.;
+  vec3 eye=uCam,n=normalize(cross(T,vec3(uPeel.x,-2.*dot(DOME*P.xz,uPeel.xy),uPeel.y)*cos(A)+vec3(0.,sin(A),0.))),c;if(uMirror>.5)eye.y=2.*metal(P.xz)-eye.y;
+  vec3 d=normalize(P-eye);float side=dot(n,-d);a*=clamp(abs(side)/max(fwidth(side),1e-5)*1.2,0.,1.);
+  vec2 j=waves(M)+uLoose*smoothstep(0.,.25,S)*vec2(sin(M.x*11.+2.*sin(M.y*6.)),sin(M.y*9.+1.6*sin(M.x*7.)));n=normalize(n+vec3(j.x,0.,j.y));if(side<0.)n=-n;
+  vec3 h=reflect(d,n);float low=step(h.y,0.),g=1.-max(dot(-d,n),0.);vec2 q=seen(vec3(P.x,P.y*(1.-2.*low),P.z),vec3(h.x,abs(h.y),h.z)),z=(M.x+vec2(M.y,-M.y))*110.;
+  float px=max(length(fwidth(q))*.62,smoothstep(.82,1.,g)),fine=fwidth(z.x);if(a<=0.||uMirror*(.004-S)>0.)discard;
+  if(side>0.)c=body(P,n,g,O)+shine(q,px,h,g,vec4(uFilm*.2,.32));
   else{
-    // the white back: satin, crossed by the fine channels that let the air out
-    n=-n;vec3 h=reflect(d,n);float up=.5+.5*n.y,low=step(h.y,0.),k=1.+2.*pow(1.-max(dot(-d,n),0.),3.);
-    c=vec3(.93,.92,.89)*(.06+.62*up*up*up+.09*(1.-n.y*n.y)+7.*wide(P,n)*up);
-    vec2 q=seen(vec3(P.x,P.y*(1.-2.*low),P.z),vec3(h.x,abs(h.y),h.z)),z=abs(fract(vec2(M.x+M.y,M.x-M.y)*110.)-.5);float px=min(length(fwidth(q))*.62,.5),x=hexEdge(q),g=min(z.x,z.y);
-    c+=WHITE*(.55*tube(x,uTube*2.,.09+px)+.05*tube(x,uTube*2.,.5+px))*smoothstep(.02,.4,abs(h.y))*(1.-.55*low)*k+WHITE*uRoom.w*.5*pow(max(dot(h,uRoom.xyz),0.),4.);
-    c*=1.-.09*(1.-smoothstep(.03,.12,g))*(1.-smoothstep(.08,.35,fwidth(g)));}
-  c+=(1.-smoothstep(0.,1.4,abs(e+w)/w))*(uMirror>.5?.1:1.)*(.04+1.1*wide(P,vec3(0.,1.,0.)));
-  if(uMirror>.5){c=sqrt(c/(1.+c));o=vec4(c*a,a);return;}
-  o=vec4(done(c,gl_FragCoord.xy/uRes)*a,a);}`;
+    float up=.5+.5*n.y,x=hexEdge(q);z=abs(fract(z)-.5);px=min(px,.5);
+    c=vec3(.93,.92,.89)*(.06+.62*up*up*up+.09*(1.-n.y*n.y)+7.*dome(P,n)*up)
+      +WHITE*(.55*tube(x,uTube*2.,.09+px)+.05*tube(x,uTube*2.,.5+px))*smoothstep(.02,.4,abs(h.y))*(1.-.55*low)*(1.+2.*g*g*g)+WHITE*uRoom.w*.5*pow(max(dot(h,uRoom.xyz),0.),4.);
+    c*=1.-.09*(1.-smoothstep(.03,.12,min(z.x,z.y)))*(1.-smoothstep(.08,.35,fine));}
+  c+=(1.-smoothstep(0.,1.4,abs(e+w)/w))*(uMirror>.5?.1:1.)*(.04+1.1*dome(P,vec3(0.,1.,0.)));
+  if(uMirror>.5)c=sqrt(c/(1.+c));else c=done(c,gl_FragCoord.xy/uRes);
+  o=vec4(c*a,a);}`;
 
-// once per size: how far the panel is behind (or before) the flat plane, on 16 bits
-const FIND = `${HEAD}${PANEL}
-void main(){vec3 d=ray(gl_FragCoord.xy);if(d.y>-.03){o=vec4(1.);return;}
-  float t0=min(-uCam.y/d.y,6.),t=t0;for(int i=0;i<9;i++){vec2 q=uCam.xz+d.xz*t;t=min((metal(q)-uCam.y)/d.y,6.);}
-  float e=clamp((t-t0)*.5+.5,0.,1.)*65535.;o=vec4(floor(e/256.)/255.,mod(floor(e),256.)/255.,0.,1.);}`;
-
-// the panel: black lacquer, a mirror, and what is left of the film on it
+// The panel: black lacquer, a mirror (of the ceiling, and of the raised film: tMirror), and what is left
+// of the film on it. Where the raised film (tFilm) hides it, nothing is computed.
 const PLATE = `${HEAD}${CEILING}${PANEL}${SHEET}${LIGHT}
-uniform sampler2D tFind,tMirror;
+uniform sampler2D tFilm,tMirror;
 void main(){
-  const vec3 black=vec3(.0275,.0314,.0392);
-  vec2 fr=gl_FragCoord.xy;vec3 d=ray(fr);vec4 e=texelFetch(tFind,ivec2(fr),0);if(d.y>-.03){o=vec4(black,1.);return;}
-  float t=min(-uCam.y/d.y,6.)+((floor(e.r*255.+.5)*256.+floor(e.g*255.+.5))/65535.*2.-1.);
-  vec3 P=uCam+d*t,n=normal(P.xz);vec2 p=P.xz-uCorner.xy,m=vec2(dot(p,uCorner.zw),dot(p,vec2(-uCorner.w,uCorner.z)));
-  float s=dot(m,across()),x=dot(m,uPeel.xy)-front(s),ed=outline(m),w=max(fwidth(ed),1e-5),on=(1.-smoothstep(.8,2.2,x/max(fwidth(x),1e-5)))*(1.-smoothstep(-.7,.7,ed/w));
-  vec2 j=waves(P.xz,mix(.0009,uFinish.w,on)),g=1./uRes;n=normalize(n+vec3(j.x,0.,j.y));
-  // the raised film in the mirror of the panel
-  vec4 i=.25*(texture(tMirror,v+g*vec2(1.,.4))+texture(tMirror,v+g*vec2(-.4,1.))+texture(tMirror,v+g*vec2(-1.,-.4))+texture(tMirror,v+g*vec2(.4,-1.)));
-  vec3 f=i.a>0.?i.rgb/i.a:vec3(0.),h=reflect(d,n);f*=f;f/=max(1.-f,.02);float fz=pow(1.-max(dot(-d,n),0.),3.);
-  vec2 q=seen(P,h);float px=min(length(fwidth(q))*.62,.35),near=smoothstep(.02,.34,h.y);vec3 far=above(q,.42,px);
-  vec3 c=mix((above(q,0.,px)+above(q,.055,px)*.07+above(q,.115,px)*.018+far*.006)*near*(.55+.45*fz),f*(.115+.6*fz),i.a)+vec3(.003,.0038,.0066)*(.35+.9*far*near);
-  if(on>0.)c=mix(c,body(P,n,d,open(vec2(min(x,0.),0.),0.,reach(s),s))+mix(shine(P,n,d,vec4(0.)),f*uSpec*.3,i.a)+.7*(.04+1.1*wide(P,vec3(0.,1.,0.)))*(1.-smoothstep(0.,1.4,abs(ed/w+1.))),on);
-  o=vec4(max(done(c*(1.-smoothstep(4.,6.,t)),v),black),1.);}`;
+  vec2 s=(gl_FragCoord.xy-.5*uRes)/uRes.y-uAt;vec3 d=normalize(uF+uR*s.x+uU*s.y),c=vec3(0.);
+  float b=d.y+2.*dot(DOME,uCam.xz*d.xz),e=uCam.y-metal(uCam.xz),k=b*b-4.*dot(DOME,d.xz*d.xz)*e,t=k>0.&&b<0.?2.*e/(sqrt(k)-b):9.;
+  vec3 P=uCam+d*t,n=normalize(vec3(2.*DOME*P.xz,1.).xzy),h=reflect(d,n);vec2 q=seen(P,h),m=P.xz-CORNER;
+  float y=dot(m,across()),x=dot(m,uPeel.xy)-front(y),l=outline(m),w=max(fwidth(l),1e-5),px=length(fwidth(q))*.62,on=(1.-smoothstep(.8,2.2,x/max(fwidth(x),1e-5)))*(1.-smoothstep(-.7,.7,l/w));
+  vec4 up=texelFetch(tFilm,ivec2(gl_FragCoord.xy),0),i=texture(tMirror,v);
+  if(up.a<.996&&t<6.){
+    if(i.a>0.){vec2 r=1./uRes;i=.25*(texture(tMirror,v+r*vec2(1.,.4))+texture(tMirror,v+r*vec2(-.4,1.))+texture(tMirror,v+r*vec2(-1.,-.4))+texture(tMirror,v+r*vec2(.4,-1.)));}
+    vec3 f=i.a>0.?i.rgb/i.a:c;f*=f;f/=max(1.-f,.02);float g=1.-max(dot(-d,n),0.),z=g*g*g;
+    if(on<1.)c=mix(sky(q,vec4(1.,.07,.018,.006),px)*smoothstep(.02,.34,h.y)*(.55+.45*z),f*(.115+.6*z),i.a)+vec3(.003,.0038,.0066)*(.35+dome(P,n));
+    if(on>0.){vec2 j=waves(m);n=normalize(n+vec3(j.x,0.,j.y));h=reflect(d,n);
+      c=mix(c,body(P,n,g,open(vec2(min(x,0.),0.),0.,reach(y),y))+mix(shine(seen(P,h),px,h,g,vec4(0.)),f*uSpec*.3,i.a)+.7*(.04+1.1*dome(P,n))*(1.-smoothstep(0.,1.4,abs(l/w+1.))),on);}
+    c=done(c*(1.-smoothstep(4.,6.,t)),v);}
+  o=vec4(up.rgb+(1.-up.a)*max(c,vec3(.0275,.0314,.0392)),1.);}`;
 
 const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
 const unit = (a) => a.map((x) => x / Math.hypot(...a));
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** the five films of the workshop's own jobs: colour, colour in the shade, light sent back, finish */
+const skin = (uFilm, uShade, uSpec, uFinish, uGrain = 0.001) => ({ uFilm, uShade, uSpec, uFinish, uGrain });
 export const SKINS = {
-  violet: { uFilm: [0.13, 0.016, 0.19], uShade: [0.028, 0.006, 0.075], uSpec: [0.46, 0.44, 0.5], uFinish: [1, 0, 0, 0.0016] },
-  or: { uFilm: [0.3, 0.12, 0.007], uShade: [0.09, 0.028, 0.001], uSpec: [0.95, 0.55, 0.13], uFinish: [0.03, 0.62, 0.6, 0.001] },
-  kaki: { uFilm: [0.2, 0.24, 0.125], uShade: [0.08, 0.1, 0.05], uSpec: [0.5, 0.52, 0.42], uFinish: [0, 0.03, 0.45, 0.001] },
-  noir: { uFilm: [0.012, 0.0125, 0.014], uShade: [0.006, 0.006, 0.007], uSpec: [0.5, 0.5, 0.52], uFinish: [0, 0.24, 0.16, 0.001] },
-  orange: { uFilm: [0.85, 0.17, 0.008], uShade: [0.42, 0.05, 0.002], uSpec: [0.4, 0.4, 0.42], uFinish: [1, 0, 0, 0.0016] },
+  violet: skin([0.13, 0.016, 0.19], [0.028, 0.006, 0.075], [0.46, 0.44, 0.5], [1, 0.07, 0.02, 0.01], 0.0016),
+  or: skin([0.3, 0.12, 0.007], [0.09, 0.028, 0.001], [0.95, 0.55, 0.13], [0.03, 0, 0.62, 0.6]),
+  kaki: skin([0.2, 0.24, 0.125], [0.08, 0.1, 0.05], [0.5, 0.52, 0.42], [0, 0, 0.03, 0.45]),
+  noir: skin([0.012, 0.0125, 0.014], [0.006, 0.006, 0.007], [0.5, 0.5, 0.52], [0, 0, 0.24, 0.16]),
+  orange: skin([0.85, 0.17, 0.008], [0.42, 0.05, 0.002], [0.4, 0.4, 0.42], [1, 0.07, 0.02, 0.01], 0.0016),
 };
-const CORNER = [0.2, -0.012, 0.2];
+
 /** how the film stands when `l` of it is lifted at the corner: the further, the more it folds over */
 export const stand = (l, more) => {
   const far = Math.min(1, 0.5 / l);
-  return { l, way: Math.PI / 4, bow: 0.19, soft: 0.31 * far, angle: Math.min(2.93, 2.18 * smooth(-0.05, 0.2, l) + Math.max(0, l - 0.24) * 2), twist: 0.2, sag: 0.06, cone: 0.36 * far, lip: -0.3 * far, slant: 0, folds: 0, loose: 0, ...more };
+  return { l, way: Math.PI / 4, bow: 0.19, soft: 0.31 * far, angle: Math.min(2.93, 2.18 * smooth(-0.05, 0.2, l) + Math.max(0, l - 0.24) * 2), twist: 0.2, sag: 0.06, cone: 0.7 * far, lip: 0.5 * far, slant: 0, folds: 0, loose: 0, ...more };
 };
-/** where the lifted corner is: how far behind its place, how high above the panel */
-const tip = (p) => {
-  let [x, y] = [0, 0];
-  for (let i = 0.5; i < 14; i++) {
-    const w = i / 14;
-    const a = p.angle - 4 * Math.atan(Math.tan(p.angle / 4) * Math.exp((-w * w) / p.soft)) + p.lip * w ** 4;
-    x += Math.cos(a) * w;
-    y += Math.sin(a) * w;
-  }
-  return [p.l * (1 - x / 7), (p.l * y) / 7];
+/** a new film comes down on the panel, then the squeegee goes along it: t from 0 to 1, on a stage of that ratio */
+export const laid = (t, ratio) => {
+  const s = smooth(0.24, 1, t);
+  const l = (1.25 + 0.55 * ratio) * (1 - s) + 0.012;
+  return stand(l, { way: 0.2 + 0.585 * s * s, angle: 0.3 + 1.1 * (1 - smooth(0, 0.34, t)), soft: Math.min(0.31, 0.12 / l), twist: 0, sag: 0, cone: 0, lip: 0, bow: 0.02 + 0.1 * s, loose: 0.035 * (1 - s * s), span: [-1.9, 1.9] });
 };
 
-/** the camera of a stage W × H, with the corner of the film at x, y (points of the stage) */
+/** the camera of a stage W × H, with the corner of the film (flat) at x, y, in points of the stage */
 export function lookOf(W, H, x, y) {
   const uCam = [0.16, 0.985, 0.7528];
   const f = unit(uCam).map((c) => -c);
   const uR = unit([-f[2], 0, f[0]]);
-  const u = cross(uR, f);
+  const uU = [-uR[2] * f[1], uR[2] * f[0] - uR[0] * f[2], uR[0] * f[1]];
   const F = 1.73 * (W / H) ** 0.36;
-  const uAt = [0, 0];
-  // from a place in the air to the stage, and back at a given height
-  const at = (p) => {
-    const v = p.map((c, i) => c - uCam[i]);
-    return [W / 2 + ((dot(v, uR) * F) / dot(v, f) + uAt[0]) * H, H / 2 - ((dot(v, u) * F) / dot(v, f) + uAt[1]) * H];
+  const v = [0.2, -0.012, 0.2].map((c, i) => c - uCam[i]);
+  const uAt = [(x - W / 2) / H - (dot(v, uR) * F) / dot(v, f), (H / 2 - y) / H - (dot(v, uU) * F) / dot(v, f)];
+  return {
+    uCam, uF: f.map((c) => c * F), uR, uU, uAt,
+    /** the place of the panel under a point of the stage, from the corner of the film, backwards */
+    under(px, py) {
+      const [p, q] = [(px - W / 2) / H - uAt[0], (H / 2 - py) / H - uAt[1]];
+      const d = f.map((c, i) => c * F + uR[i] * p + uU[i] * q);
+      const k = (0.05 - uCam[1]) / d[1];
+      return [0.2 - uCam[0] - d[0] * k, 0.2 - uCam[2] - d[2] * k];
+    },
   };
-  const [a, b] = at(CORNER);
-  uAt[0] = (x - a) / H;
-  uAt[1] = (b - y) / H;
-  const under = (px, py, y) => {
-    const [p, q] = [(px - W / 2) / H - uAt[0], (H / 2 - py) / H - uAt[1]];
-    const d = f.map((c, i) => c * F + uR[i] * p + u[i] * q);
-    const k = (y - uCam[1]) / d[1];
-    return [uCam[0] + d[0] * k, uCam[2] + d[2] * k];
-  };
-  return { uCam, uF: f.map((c) => c * F), uR, uU: u, uAt, at, under };
 }
 
 /** everything the graphics card needs; `draw` puts one picture in `canvas` */
 export async function sheet(kit, canvas) {
   const { gl } = kit;
   const ctx = canvas.getContext('2d', { alpha: false });
-  let find, plate, lift, tNoise, tFind, tMirror;
-  let size = '';
+  let plate, lift, tNoise, seen, size;
   const make = async () => {
-    [find, plate, lift] = [kit.program(FLAT, FIND), kit.program(FLAT, PLATE), kit.program(FILM_V, FILM_F)];
+    [plate, lift] = [kit.program(FLAT, PLATE), kit.program(FILM_V, FILM_F)];
     const grain = new Uint8Array(16384);
     for (let i = 0, s = 11; i < 16384; i++) grain[i] = ((s = (s * 16807) % 2147483647) >> 8) & 255;
     tNoise = kit.texture(64, 64, { data: grain, repeat: true });
-    size = '';
-    return kit.ready(find, plate, lift);
+    seen = [{}, {}];
+    size = 0;
+    return kit.ready(plate, lift);
   };
   if (!(await make())) throw new Error('context lost');
   return {
@@ -184,33 +180,32 @@ export async function sheet(kit, canvas) {
       p ??= stand(9);
       const set = {
         ...skin, uCam: look.uCam, uF: look.uF, uR: look.uR, uU: look.uU, uAt: look.uAt, uRes: [w, h],
-        uShape: [0.16, 0.14, 0, 9], uCrease: [9, 0, 0.012, 9], uGap: [0, 0, 0, 0], uCeil: [0.25, -0.75, 0, 1], uHalf: [2.2, 3], uTube: 0.024, uSlide: slide,
-        uRoom: [-0.8, 0.22, -0.56, 0.3], tNoise: { t: tNoise, u: 2 }, uSize: [4, 2.4], uCorner: [CORNER[0], CORNER[2], 1, 0],
+        uHalf: [2.2, 3], uTube: 0.024, uSlide: [slide[0] - 0.25, slide[1] + 0.75], uRoom: [-0.8, 0.22, -0.56, 0.3], tNoise: { t: tNoise, u: 2 },
         uPeel: [Math.cos(p.way), Math.sin(p.way), p.l, p.bow], uBend: [p.soft, p.angle, p.twist, p.sag], uForm: [p.cone, p.lip, p.slant, p.folds], uLoose: p.loose,
         uSpan: p.span || [-1.6 * p.l, 1.6 * p.l],
       };
-      const now = [w, h, ...look.uAt].join();
-      if (now !== size) {
-        size = now;
-        gl.deleteTexture(tFind);
-        gl.deleteTexture(tMirror);
-        tFind = kit.texture(w, h, { near: true });
-        tMirror = kit.texture(w >> 1, h >> 1);
-        gl.deleteFramebuffer(kit.into(tFind, w, h, () => (find.set(set), kit.quad())));
-      }
-      const film = (uMirror) => {
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        lift.set({ ...set, uMirror });
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 130, 48);
-        gl.disable(gl.BLEND);
-      };
-      gl.clearColor(0, 0, 0, 0);
-      gl.deleteFramebuffer(kit.into(tMirror, w >> 1, h >> 1, () => (gl.clear(gl.COLOR_BUFFER_BIT), bare || film(1))));
+      // the raised film, as the eye sees it (0), then as the lacquer mirrors it (1), half as large
+      seen.forEach((s, uMirror) => {
+        const [a, b] = [w >> uMirror, h >> uMirror];
+        if (size !== w * 1e4 + h) {
+          gl.deleteTexture(s.t);
+          s.t = kit.texture(a, b);
+        }
+        s.f = kit.into(s.t, a, b, () => {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          if (bare) return;
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          lift.set({ ...set, uMirror });
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 130, 48);
+          gl.disable(gl.BLEND);
+        }, s.f);
+      });
+      size = w * 1e4 + h;
       kit.show(ctx, w, h, () => {
-        plate.set({ ...set, tFind: { t: tFind, u: 0 }, tMirror: { t: tMirror, u: 1 } });
+        plate.set({ ...set, tFilm: { t: seen[0].t, u: 0 }, tMirror: { t: seen[1].t, u: 1 } });
         kit.quad();
-        bare || film(0);
       });
     },
   };
@@ -251,9 +246,12 @@ export async function start(sec, { software = false, calm = false } = {}) {
   grip.hidden = false;
   const film = await sheet(kit, canvas);
 
-  // the film: what is lifted, which way, how much it leans aside; and the speed of each
-  const now = { l: calm ? REST : 0.02, way: Math.PI / 4, slant: 0 };
-  const speed = { l: 0, way: 0, slant: 0 };
+  // the film: what is lifted, which way, how much it leans aside, how its free end falls (or is held
+  // up by the hand); and the speed of each
+  const flat = { l: calm ? REST : 0.012, way: Math.PI / 4, slant: 0, lip: 0.5 };
+  // it starts as in the still picture, with a small breath
+  const now = { ...flat, l: REST };
+  const speed = { l: 0.6, way: 0, slant: 0, lip: 0 };
   let on = SKINS[pick[chosen()].value];
   let step = 'rest';
   let t = 0;
@@ -264,46 +262,29 @@ export async function start(sec, { software = false, calm = false } = {}) {
   let hand = null;
   let pulled = false;
   let mouse = null;
-  let look;
-  let limit;
-  let size = '';
+  let roll = 0;
+  let look, at, limit;
 
-  /** what must be lifted, and which way, for the corner to be at x, y of the stage */
-  const hold = (x, y) => {
-    let [a, b, goal] = [0.03, 1.3];
-    for (let i = 0; i < 13; i++) {
-      const l = (a + b) / 2;
-      const [back, high] = tip(stand(l));
-      const [gx, gz] = look.under(x, y, CORNER[1] + high);
-      const [dx, dz] = [CORNER[0] - gx, CORNER[2] - gz];
-      const way = Math.PI / 4 + clamp((Math.atan2(dz, dx) - Math.PI / 4) * 0.6, -0.5, 0.5);
-      const more = dx * Math.cos(way) + dz * Math.sin(way) - back;
-      if (more > 0) a = l;
-      else b = l;
-      goal = { l, way, slant: clamp((dx * Math.sin(way) - dz * Math.cos(way)) / l, -0.5, 0.5) };
-    }
-    return goal;
-  };
-  const corner = (p) => {
-    const [back, high] = tip(p);
-    const [c, s] = [Math.cos(p.way), Math.sin(p.way)];
-    return look.at([CORNER[0] - c * back - s * p.slant * p.l, CORNER[1] + high, CORNER[2] - s * back + c * p.slant * p.l]);
+  /** the film lifted up to that point of the stage: its bent edge passes there */
+  const upTo = (x, y) => {
+    const [a, b] = look.under(x, Math.min(y, at[1] * 0.92));
+    const way = Math.PI / 4 + clamp((Math.atan2(b, a) - Math.PI / 4) * 0.6, -0.5, 0.5);
+    return { l: clamp(a * Math.cos(way) + b * Math.sin(way), 0.012, 1.6), way, slant: clamp(a * Math.sin(way) - b * Math.cos(way), -0.35, 0.35), lip: -0.25 };
   };
   const measure = () => {
     const is = [view.w, view.h, grip.offsetLeft + grip.offsetWidth, grip.offsetTop + grip.offsetHeight];
-    if (is.join() === size) return;
-    size = is.join();
-    look = lookOf(...is);
+    if (is.join() === look?.is) return;
+    look = Object.assign(lookOf(...is), { is: is.join() });
+    at = is.slice(2);
     // let go before two thirds of the way across, it lies down again; after, it comes off
-    const [x, y] = corner(stand(REST));
-    limit = hold(x - Math.min(0.6 * view.w, 0.75 * view.h) * 0.66, y - 0.06 * view.h).l;
+    limit = upTo(at[0] - Math.min(at[0] * 0.66, 420), at[1] * 0.7).l;
   };
   const go = (what) => ([step, t] = [what, 0]);
   /** the film chosen comes down on the panel */
   const lay = () => {
     on = SKINS[pick[chosen()].value];
-    speed.l = speed.way = speed.slant = 0;
-    Object.assign(now, { l: calm ? REST : 0.012, way: Math.PI / 4, slant: 0 });
+    Object.assign(speed, { l: 0, way: 0, slant: 0, lip: 0 });
+    Object.assign(now, flat);
     go(calm ? 'rest' : 'laid');
     view.wake();
   };
@@ -324,13 +305,14 @@ export async function start(sec, { software = false, calm = false } = {}) {
     else go('off');
     view.wake();
   };
-  cover = () => (step === 'rest' || step === 'held' ? leave(lay) : step === 'off' ? (after = lay) : lay());
+  cover = () => (step === 'rest' ? leave(lay) : step === 'off' ? (after = lay) : lay());
 
   /** one picture's worth of movement; true while it moves by itself */
-  const move = (dt, end) => {
-    if (step === 'rest' || step === 'held') {
-      const near = mouse && step === 'rest' && !up ? 1 - Math.hypot(mouse[0] - end[0], mouse[1] - end[1]) / 260 : 0;
-      const goal = hand?.at ? hold(...hand.at) : { l: up ? HIGH : REST + 0.05 * clamp(near * 2), way: Math.PI / 4, slant: 0 };
+  const move = (dt) => {
+    if (step === 'rest') {
+      const goal = hand?.at ? upTo(...hand.at) : { ...flat, lip: up ? 0.1 : 0.5, l: up ? HIGH : REST + (calm ? 0 : roll * 0.1 + (mouse && grip.matches(':hover') ? 0.05 : 0)) };
+      // the hand landed before the bent edge: the film goes with it from there; beyond: it catches it up
+      if (hand?.at) goal.l = clamp(goal.l + hand.gap * (hand.gap < 0 ? Math.exp(-Math.abs(hand.at[0] - hand.x) / 90) : 1), 0.012, 1.6);
       if (calm) return Object.assign(now, goal), false;
       const [w, d] = hand?.at ? [26, 0.9] : [10.5, 0.44];
       let busy = !!hand?.at;
@@ -342,10 +324,15 @@ export async function start(sec, { software = false, calm = false } = {}) {
         if (Math.abs(goal[k] - now[k]) + Math.abs(speed[k]) * 0.1 > 0.0012) busy = true;
       }
       now.l = Math.max(0.012, now.l);
+      // almost across: it comes off in the hand
+      if (hand?.at && now.l > limit * 1.35) leave(following);
       return busy;
     }
     t += dt / { off: after === lay ? 0.42 : 0.6, bare: 0.7, laid: 1.45 }[step];
-    if (step === 'off') now.l = from + (2.6 - from) * Math.min(1, t) ** 1.7;
+    if (step === 'off') {
+      now.l = from + (2.6 - from) * Math.min(1, t) ** 1.7;
+      now.lip += (-0.3 - now.lip) * dt * 9;
+    }
     if (t < 1) return true;
     if (step === 'laid') go('rest');
     else if (step === 'bare') following();
@@ -356,10 +343,8 @@ export async function start(sec, { software = false, calm = false } = {}) {
   /** the film as it stands: held, flying off, or coming down on the panel under the squeegee */
   const pose = () => {
     if (step === 'bare') return null;
-    if (step !== 'laid') return stand(now.l, { way: now.way, slant: now.slant, folds: hand?.at ? 0.018 : 0, lip: -0.3 * Math.min(1, 0.5 / now.l) - clamp(speed.l * 0.12, -0.4, 0.4) });
-    const s = smooth(0.24, 1, t);
-    const l = (1.25 + 0.55 * (view.w / view.h)) * (1 - s) + 0.012;
-    return stand(l, { way: 0.2 + 0.585 * s * s, angle: 0.3 + 1.1 * (1 - smooth(0, 0.34, t)), soft: Math.min(0.31, 0.12 / l), twist: 0, sag: 0, cone: 0, lip: 0, bow: 0.02 + 0.1 * s, loose: 0.035 * (1 - s * s), span: [-1.9, 1.9] });
+    if (step === 'laid') return laid(t, view.w / view.h);
+    return stand(now.l, { way: now.way, slant: now.slant, folds: hand?.at ? 0.018 : 0, lip: now.lip * Math.min(1, 0.5 / now.l) - clamp(speed.l * 0.12, -0.4, 0.4) });
   };
 
   const view = onDemand(
@@ -367,15 +352,15 @@ export async function start(sec, { software = false, calm = false } = {}) {
     canvas,
     ({ w, h, moving, now: clock }) => {
       measure();
+      // the light slides on the film as the page goes by, and with the mouse; the corner lifts a little more
+      if (!calm) roll = clamp(1 - (stage.getBoundingClientRect().top + view.h) / (2 * view.h)) - 0.5;
       const dt = moving && last ? Math.min(0.034, (clock - last) / 1000) : 0.016;
       last = moving ? clock : 0;
-      const busy = moving && move(dt, corner(stand(now.l, { way: now.way, slant: now.slant })));
+      const busy = moving && move(dt);
       if (!moving) {
         const k = Math.min(1.5, Math.sqrt(2.6e6 / (w * h)));
         [w, h] = [Math.round(w * k), Math.round(h * k)];
       }
-      // the light slides on the film as the page goes by, and with the mouse
-      const roll = calm ? 0 : clamp(1 - (stage.getBoundingClientRect().top + view.h) / (2 * view.h)) - 0.5;
       film.draw(w, h, look, pose(), on, [mouse && !calm ? (mouse[0] / view.w - 0.5) * 0.12 : 0, roll * 0.3]);
       sec.classList.add('is-live');
       if (!busy) last = 0;
@@ -384,42 +369,38 @@ export async function start(sec, { software = false, calm = false } = {}) {
     { patient: software, giveUp: () => still() }
   );
 
-  // the hand: it takes the film anywhere, the corner follows it. A finger that goes up or down
-  // scrolls the page as usual (touch-action: pan-y)
+  // the hand goes across, anywhere on the picture. A finger that goes up or down scrolls the page as
+  // usual (touch-action: pan-y)
   const place = (e) => {
     const box = stage.getBoundingClientRect();
     return [e.clientX - box.left, e.clientY - box.top];
   };
   const listen = {
     pointerdown(e) {
-      if (step !== 'rest' || e.button || e.target.closest('label, a')) return;
       pulled = false;
-      hand = { id: e.pointerId, start: place(e), tip: corner(stand(now.l, now)) };
+      if (step !== 'rest' || e.button || e.target.closest('label, a')) return;
+      const [x, y] = place(e);
+      hand = { id: e.pointerId, x, gap: now.l - upTo(x, y).l };
     },
     pointermove(e) {
       const p = place(e);
       if (e.pointerType === 'mouse') mouse = p;
-      if (hand?.id === e.pointerId) {
-        const [x, y] = [p[0] - hand.start[0], p[1] - hand.start[1]];
-        if (!hand.at && Math.hypot(x, y) > 5) {
+      if (hand?.id === e.pointerId && (hand.at || Math.abs(p[0] - hand.x) > 6)) {
+        if (!hand.at) {
           stage.setPointerCapture(hand.id);
-          step = 'held';
           pulled = true;
           touched();
         }
-        if (step === 'held') hand.at = [hand.tip[0] + x, hand.tip[1] + y];
+        hand.at = p;
       }
       view.wake();
     },
     pointerup(e) {
       if (hand?.id !== e.pointerId) return;
-      if (step === 'held') {
-        hand = null;
-        up = false;
-        step = 'rest';
-        if (now.l > limit) leave(following);
-      }
+      const held = hand.at;
       hand = null;
+      if (held) up = false;
+      if (held && now.l > limit) leave(following);
       view.wake();
     },
     pointerleave() {
@@ -446,15 +427,4 @@ export async function start(sec, { software = false, calm = false } = {}) {
   };
   kit.on('restored', () => film.make().then(view.wake));
   addEventListener('scroll', view.wake, { passive: true });
-}
-
-/** for the tests by eye */
-export async function drawFilm({ w, h, l, more, skin = 'violet', at = [0.78, 0.68], slide }) {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const one = await sheet(graphics({ software: true }), canvas);
-  const k = Math.min(1.5, Math.sqrt(2.6e6 / (w * h)));
-  one.draw(Math.round(w * k), Math.round(h * k), lookOf(w, h, at[0] * w, at[1] * h), l ? stand(l, more) : null, SKINS[skin], slide);
-  return canvas;
 }

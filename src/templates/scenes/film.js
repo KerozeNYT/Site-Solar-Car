@@ -1,11 +1,13 @@
 import { esc } from '../pages.js';
+import { quoteTerms } from '../../../content/pricing.js';
 import { jobSlug } from '../../../content/realisations.js';
 import { euros, stillOf, tape } from './commun.js';
 
 /**
- * Covering page: a panel that wears a film, its corner under the finger (content/scenes/film.js,
- * src/js/scenes/film.js). The five films are radio buttons on real photos; under the drawing, the
- * real car of the film chosen. Everything reads and works without JavaScript but the gesture itself.
+ * Covering page: a panel that wears a film, lifted by the hand that goes across (content/scenes/film.js,
+ * src/js/scenes/film.js). The sentence stands on the bare lacquer, under the film. The five films are
+ * radio buttons on real photos; under the drawing, the real car of the film chosen. Everything reads
+ * and works without JavaScript but the gesture itself.
  */
 export function filmScene(ctx) {
   const c = ctx.scenes.film;
@@ -20,15 +22,15 @@ export function filmScene(ctx) {
     <div class="scene__stage vinyle__stage">
       ${stillOf('film', 'Panneau noir laqué dessiné, couvert d’un film violet brillant : un coin du film est soulevé, la laque noire apparaît dessous, intacte')}
       <canvas class="scene__canvas" aria-hidden="true"></canvas>
-      <div class="vinyle__head"><div class="container"><h2 class="giant" id="film-title">${esc(c.title)}</h2><p class="simu">${esc(c.said)}<span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span></p></div></div>
       <button class="vinyle__grip" type="button" aria-pressed="false" hidden><span class="visually-hidden">${esc(c.lift)}</span></button>
+      <div class="vinyle__head"><h2 class="giant" id="film-title">${esc(c.title)}</h2><p class="simu">${esc(c.said)}<span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span></p></div>
+      <div class="vinyle__tapes">${tape({ tag: 'a', attrs: 'href="#offre-complet"', name: 'Covering complet', price: euros(full.from), from: true })}${tape({ tag: 'a', attrs: 'href="#offre-dechromage"', name: 'Déchromage', price: euros(dechromage.from), from: true })}</div>
       <fieldset class="vinyle__films"><legend class="visually-hidden">${esc(c.pick)}</legend><div class="lames">${films
         .map(
           (f, i) => `<input class="visually-hidden" type="radio" name="film" id="film-${f.id}" value="${f.id}"${i ? '' : ' checked'}><label class="lame" for="film-${f.id}" style="--at:${f.at}"><img src="/img/scenes/film-${f.id}.webp" width="400" height="260" alt="" loading="lazy" decoding="async"><span><b>${esc(f.name)}</b><small>${esc(f.job.vehicle)}</small></span></label>`
         )
         .join('')}</div></fieldset>
     </div>
-    <div class="vinyle__tapes">${tape({ tag: 'a', attrs: 'href="#offre-complet"', name: 'Covering complet', price: euros(full.from), from: true })}${tape({ tag: 'a', attrs: 'href="#offre-dechromage"', name: 'Déchromage', price: euros(dechromage.from), from: true })}</div>
     <div class="container vinyle__real">
       ${films
         .map(
@@ -38,7 +40,8 @@ export function filmScene(ctx) {
           <p class="simu">${esc(c.seen)}</p>
           <h3>${esc(c.real)} : ${esc(f.job.vehicle)}, ${esc(f.name.toLowerCase())}.</h3>
           <p>${esc(f.job.text)}</p>
-          <p class="vraie__go"><a class="btn btn--primary" href="/contact/?prestation=covering-dechromage&amp;config=${encodeURIComponent(`Covering ${f.name.toLowerCase()}, comme la ${f.job.vehicle}`)}">${esc(c.quote)}<span class="visually-hidden"> : ${esc(f.name)}</span></a> <a href="/realisations/${jobSlug(f.job)}/">${esc(c.more)}<span class="visually-hidden"> : ${esc(f.job.vehicle)}, ${esc(f.job.finish)}</span></a></p>
+          <p class="vraie__go"><a class="btn btn--primary" href="/contact/?prestation=covering-dechromage&amp;config=${encodeURIComponent(`Covering ${f.name.toLowerCase()}, comme la ${f.job.vehicle}`)}">${esc(f.quote)}</a> <a href="/realisations/${jobSlug(f.job)}/">${esc(c.more)}<span class="visually-hidden"> : ${esc(f.job.vehicle)}, ${esc(f.job.finish)}</span></a></p>
+          <p class="vraie__terms">Devis gratuit, réponse ${esc(quoteTerms.reply)}.</p>
         </div>
       </article>`
         )
