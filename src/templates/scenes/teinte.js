@@ -30,14 +30,14 @@ export function teinteScene(ctx, { acts = null, cta = '' } = {}) {
   const each = (fn) => shades.map((v) => `<span data-t="${v}">${fn(v)}</span>`).join('');
   const night = `<div class="teinte__vue teinte__vue--nuit" aria-hidden="true"><div class="teinte__cadre">
         ${layer('rue', '', { avif: true, size: [1920, 1200] })}
-        <div class="teinte__lunette"><i></i></div>
+        <div class="teinte__lunette">${layer('lunette', '', { size: [1080, 836] })}</div>
       </div><p class="teinte__cote"><span>${esc(c.night.without)}</span><span>${esc(c.night.with)}, ${each((v) => `${v}&nbsp;%`)}</span></p></div>`;
-  return `<section class="teinte ${acts ? 'teinte--outil' : 'teinte--recit'}" id="${acts ? 'simulateur' : 'six-teintes'}" data-scene="teinte" data-scene-hand data-teinte="${c.first}" data-voiture-forme="${c.car}" data-formes="${esc(JSON.stringify(c.shapes))}" aria-labelledby="teinte-titre">
+  return `<section class="teinte ${acts ? 'teinte--outil' : 'teinte--recit'}" id="${acts ? 'simulateur' : 'six-teintes'}" data-scene="teinte" data-scene-hand data-voiture-forme="${c.car}" data-formes="${esc(JSON.stringify(c.shapes))}" aria-labelledby="teinte-titre">
   <div class="teinte__stage">
     <div class="teinte__jour">
       <div class="teinte__vue teinte__vue--jour" aria-hidden="true"><div class="teinte__cadre">
         ${layer('salle', '', { avif: true, size: [1920, 1200] })}
-        <p class="teinte__chiffre">${shades.map((v) => `<span data-f="${v}">${v}<small>%</small></span>`).join('')}</p>
+        <p class="teinte__chiffre">${shades.map((v) => `<span data-t="${v}">${v}<small>%</small></span>`).join('')}</p>
         <div class="teinte__auto">${tintCar(c.car)}</div>
         <div class="teinte__voile"></div>
         <div class="teinte__auto teinte__feux"><img src="${IMG}${c.car}-feux.webp" alt="" width="896" height="478" loading="lazy" decoding="async"></div>
