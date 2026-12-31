@@ -1,1 +1,632 @@
-/* Window tint page and /simulateur-vitres-teintees/: six glasses under the thumb, by day, by night */
+/* Window tint page and /simulateur-vitres-teintees/: one car, six glasses under the thumb, by day from
+   outside, then at night from the back seat (src/templates/scenes/teinte.js, src/js/scenes/teinte.js).
+
+   Nothing is computed on the device: pictures laid on one another, whose opacity is the shade (--v) and
+   whose place in time is --q, from 0 (the workshop, lit) to 1 (the street, seen from the back seat).
+   --bord: where the film ends on the rear window at night, in % of its width.
+   --area: height of the picture; --w and --h: its frame, never narrower than the screen; --u: the unit of
+   the car and of the figure (a frame of 390 x 560), smaller where the screen is short, so that the
+   composition stays the same; --sol: the floor under the car. */
+.teinte {
+  --v: 0.467;
+  --q: 0;
+  --bord: 50;
+  --area: 118vw;
+  --w: max(100vw, calc(var(--area) * 0.6964));
+  --h: calc(var(--w) * 1.4359);
+  --u: min(calc(var(--w) / 390), calc((var(--area) + 6px) / 346));
+  --sol: clamp(-16px, calc((var(--area) - 380px) * 0.2), 8px);
+  position: relative;
+  background: #050506;
+}
+.teinte__stage {
+  position: relative;
+  isolation: isolate;
+}
+.teinte__vue {
+  position: relative;
+  height: var(--area);
+  overflow: hidden;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.teinte__vue::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 84px;
+  background: linear-gradient(rgba(5, 5, 6, 0), #050506);
+}
+.teinte__cadre {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--w) / 2);
+  width: var(--w);
+  height: var(--h);
+  transform-origin: 71% 58%;
+}
+.teinte__vue--nuit .teinte__cadre {
+  bottom: auto;
+  top: calc((var(--area) - var(--h)) * 0.39);
+  transform-origin: 50% 47%;
+}
+.teinte__cadre img,
+.teinte__voile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* the ceiling comes down with the rest */
+.teinte__vue--jour picture:first-child img {
+  top: auto;
+  height: min(100%, calc(var(--area) * 1.3));
+}
+.teinte__auto {
+  position: absolute;
+  left: calc(50% - var(--u) * 355);
+  bottom: var(--sol);
+  width: calc(var(--u) * 566);
+  aspect-ratio: 1536 / 820;
+  transition: opacity 0.25s;
+}
+.teinte__auto.is-swap {
+  opacity: 0;
+}
+.teinte__film {
+  opacity: var(--v);
+  transition: opacity 0.35s;
+}
+.teinte__voile {
+  background: #000;
+}
+.teinte__voile,
+.teinte__feux {
+  opacity: 0;
+}
+/* the golden figure stands on the floor behind the car: it is read through the glass */
+.teinte__chiffre {
+  position: absolute;
+  bottom: calc(var(--u) * 160 + var(--sol));
+  left: calc(50% + var(--u) * 20);
+  margin: 0;
+  font: italic 400 calc(var(--u) * 273) / 0.7 var(--font-serif);
+  letter-spacing: -0.02em;
+}
+.teinte__chiffre span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 0.1em 0.14em 0.02em 0.06em;
+  white-space: nowrap;
+  background: linear-gradient(178deg, #fff6dc 14%, #f3d792 34%, #d29a3f 60%, #8d5718 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
+  transform: translateX(-50%) translateY(0.04em);
+  transition: opacity 0.3s, transform 0.45s var(--ease);
+}
+.teinte__chiffre small {
+  margin-left: 0.1em;
+  font-size: 0.62em;
+}
+/* the rear window at night: the film covers what is right of --bord */
+.teinte__lunette {
+  position: absolute;
+  left: 4.6%;
+  top: 22.4%;
+  width: 91.2%;
+  height: 49.9%;
+  overflow: hidden;
+  border-radius: 13% 13% 8% 8% / 15% 15% 10% 10%;
+}
+.teinte__lunette i,
+.teinte__lunette::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: var(--v);
+  transform: translateX(calc(var(--bord) * 1%));
+  transition: opacity 0.35s;
+}
+.teinte__lunette::after {
+  background: linear-gradient(90deg, rgba(255, 238, 208, 0.7) 0 1px, rgba(255, 236, 200, 0.1) 1.5px, transparent 6%);
+  opacity: 1;
+}
+.teinte__cote {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: max(34px, calc(var(--area) * 0.61 - var(--h) * 0.28));
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font: italic 400 1.25rem/1 var(--font-serif);
+  color: #f6ecd2;
+  text-shadow: 0 1px 8px #000;
+}
+.teinte__legende {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.38;
+  color: var(--text-3);
+}
+.teinte__titre {
+  margin: 14px 0 0;
+  font-size: clamp(1.35rem, 7vw, 1.75rem);
+}
+.teinte__prix {
+  margin: 12px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.36;
+  letter-spacing: -0.01em;
+  color: var(--text-2);
+}
+.teinte__prix b {
+  color: var(--text);
+  white-space: nowrap;
+}
+.teinte__sur {
+  display: none;
+  color: var(--text-3);
+}
+.has-car .teinte__sur {
+  display: inline;
+}
+.teinte__note {
+  margin: 6px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.36;
+  color: var(--text-3);
+}
+.teinte__cta {
+  margin-top: 18px;
+}
+.teinte__jour > :not(.teinte__vue),
+.teinte__nuit > :not(.teinte__vue) {
+  margin-inline: var(--gutter);
+}
+.teinte__nuit {
+  margin-top: 40px;
+  padding-bottom: 48px;
+}
+/* said where there is room */
+.teinte__plus {
+  display: none;
+}
+/* six samples of glass in front of the same lit hexagon */
+.teinte__verres {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+  margin-block: 14px 0;
+  padding: 0;
+  border: 0;
+  touch-action: pan-y;
+}
+.verre {
+  position: relative;
+  display: block;
+  -webkit-tap-highlight-color: transparent;
+}
+.verre input {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.verre__pane {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #07070c url('/img/scenes/teinte-hexagone.webp') center / cover;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 8px 14px -6px #000;
+  transition: transform 0.25s var(--ease), box-shadow 0.25s;
+}
+.verre__pane::before,
+.verre__pane::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: var(--t);
+}
+.verre__pane::after {
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.24) 0 17%, transparent 17.6% 24%, rgba(255, 255, 255, 0.1) 24.6% 30%, transparent 30.6%);
+  opacity: 1;
+}
+.verre b {
+  position: relative;
+  z-index: 1;
+  font: 600 1.125rem/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+}
+.verre input:checked + .verre__pane {
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 24px rgba(var(--accent-rgb), 0.5);
+}
+.verre input:focus-visible + .verre__pane {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+/* what a shade lets through, as a screen shows it: 1 - T^(1/2.2) */
+.verre:nth-of-type(1) {
+  --t: 0.15;
+}
+.verre:nth-of-type(2) {
+  --t: 0.27;
+}
+.verre:nth-of-type(3) {
+  --t: 0.379;
+}
+.verre:nth-of-type(4) {
+  --t: 0.467;
+}
+.verre:nth-of-type(5) {
+  --t: 0.578;
+}
+.verre:nth-of-type(6) {
+  --t: 0.744;
+}
+/* the chosen glass says it to the whole scene, without a script; data-teinte: set by the script in the
+   browsers that do not know :has() */
+.teinte [data-t] {
+  display: none;
+}
+.teinte:has([value='70']:checked) {
+  --v: 0.15;
+}
+.teinte:has([value='50']:checked) {
+  --v: 0.27;
+}
+.teinte:has([value='35']:checked) {
+  --v: 0.379;
+}
+.teinte:has([value='15']:checked) {
+  --v: 0.578;
+}
+.teinte:has([value='5']:checked) {
+  --v: 0.744;
+}
+.teinte:has([value='70']:checked) [data-t='70'],
+.teinte:has([value='50']:checked) [data-t='50'],
+.teinte:has([value='35']:checked) [data-t='35'],
+.teinte:has([value='25']:checked) [data-t='25'],
+.teinte:has([value='15']:checked) [data-t='15'],
+.teinte:has([value='5']:checked) [data-t='5'] {
+  display: inline;
+}
+.teinte:has([value='70']:checked) [data-f='70'],
+.teinte:has([value='50']:checked) [data-f='50'],
+.teinte:has([value='35']:checked) [data-f='35'],
+.teinte:has([value='25']:checked) [data-f='25'],
+.teinte:has([value='15']:checked) [data-f='15'],
+.teinte:has([value='5']:checked) [data-f='5'] {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+@supports not selector(:has(*)) {
+  .teinte[data-teinte='70'] {
+    --v: 0.15;
+  }
+  .teinte[data-teinte='50'] {
+    --v: 0.27;
+  }
+  .teinte[data-teinte='35'] {
+    --v: 0.379;
+  }
+  .teinte[data-teinte='15'] {
+    --v: 0.578;
+  }
+  .teinte[data-teinte='5'] {
+    --v: 0.744;
+  }
+  .teinte[data-teinte='70'] [data-t='70'],
+  .teinte[data-teinte='50'] [data-t='50'],
+  .teinte[data-teinte='35'] [data-t='35'],
+  .teinte[data-teinte='25'] [data-t='25'],
+  .teinte[data-teinte='15'] [data-t='15'],
+  .teinte[data-teinte='5'] [data-t='5'] {
+    display: inline;
+  }
+  .teinte[data-teinte='70'] [data-f='70'],
+  .teinte[data-teinte='50'] [data-f='50'],
+  .teinte[data-teinte='35'] [data-f='35'],
+  .teinte[data-teinte='25'] [data-f='25'],
+  .teinte[data-teinte='15'] [data-f='15'],
+  .teinte[data-teinte='5'] [data-f='5'] {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+/* ---- wide pictures (the same condition as in the template) */
+@media not all and (max-width: 699px) and (orientation: portrait) {
+  .teinte {
+    --area: 60vw;
+    --w: max(100vw, calc(var(--area) * 1.6));
+    --h: calc(var(--w) * 0.625);
+    --u: min(calc(var(--w) / 1920), calc((var(--area) - 16px) / 726));
+    --sol: calc(var(--u) * 10);
+  }
+  .teinte__cadre {
+    left: auto;
+    right: 0;
+    transform-origin: 85% 60%;
+  }
+  .teinte__vue--nuit .teinte__cadre {
+    top: calc((var(--area) - var(--h)) * 0.68);
+    transform-origin: 66% 54%;
+  }
+  .teinte__auto {
+    left: auto;
+    right: calc(var(--u) * 28);
+    width: calc(var(--u) * 1114);
+  }
+  .teinte__chiffre {
+    bottom: calc(var(--u) * 369);
+    left: calc(100% - var(--u) * 672);
+    font-size: calc(var(--u) * 522);
+  }
+  .teinte__lunette {
+    left: 38.1%;
+    top: 19.2%;
+    width: 55.8%;
+    height: 69.2%;
+  }
+  .teinte__cote {
+    left: calc(100% - var(--w) * 0.59);
+    right: calc(var(--w) * 0.086);
+    bottom: max(34px, calc(var(--area) * 0.32 - var(--h) * 0.15));
+    font-size: clamp(1.25rem, 1.9vw, 1.9rem);
+  }
+}
+/* ---- texts on the dark side of the picture: wide screens, phones held sideways */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .teinte {
+    --cote: max(var(--gutter), calc((100vw - var(--wide)) / 2));
+    --area: max(56vw, 560px);
+  }
+  .teinte__jour,
+  .teinte__nuit {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 27rem);
+    align-content: center;
+    min-height: var(--area);
+    margin: 0;
+    padding: 24px var(--cote) 56px;
+  }
+  .teinte__jour > :not(.teinte__vue),
+  .teinte__nuit > :not(.teinte__vue) {
+    margin-inline: 0;
+  }
+  .teinte__vue {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    height: auto;
+  }
+  .teinte__vue::after {
+    top: 0;
+    height: auto;
+    background: linear-gradient(rgba(5, 5, 6, 0) 82%, #050506), linear-gradient(90deg, rgba(5, 5, 6, 0.82), rgba(5, 5, 6, 0.5) 32%, rgba(5, 5, 6, 0) 52%);
+  }
+  .teinte__legende {
+    position: absolute;
+    left: var(--cote);
+    bottom: 16px;
+    max-width: 27rem;
+  }
+  .teinte__titre {
+    font-size: clamp(2.3rem, 3.9vw, 3.7rem);
+  }
+  .teinte__titre em {
+    display: block;
+  }
+  .teinte__plus {
+    display: inline;
+  }
+  .teinte__verres {
+    gap: 8px;
+    margin-top: 26px;
+  }
+  .verre__pane {
+    height: 68px;
+  }
+  .teinte__prix {
+    margin-top: 20px;
+    font-size: 1.1875rem;
+  }
+  .teinte__note {
+    margin-top: 10px;
+    font-size: 1rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .teinte {
+    --area: max(300px, calc(100 * var(--vh, 1vh) - var(--header-h)));
+  }
+  .teinte__jour,
+  .teinte__nuit {
+    grid-template-columns: minmax(0, 46vw);
+    padding-block: 12px 44px;
+  }
+  .teinte__titre {
+    margin-top: 0;
+    font-size: 1.6rem;
+  }
+  .teinte__titre em {
+    display: inline;
+  }
+  .teinte__verres {
+    margin-top: 14px;
+  }
+  .verre__pane {
+    height: 48px;
+  }
+  .teinte__prix,
+  .teinte__note {
+    margin-top: 8px;
+    font-size: 0.9375rem;
+  }
+  .teinte__legende {
+    bottom: 8px;
+  }
+  .teinte__cta {
+    margin-top: 10px;
+  }
+}
+
+/* ---- the two acts in one frame, held under the header while the page scrolls: only where motion is
+   welcome (.tour-live) and the screen tall enough */
+@supports (height: 100svh) {
+  .teinte {
+    --vh: 1svh;
+  }
+}
+@media (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) {
+    --haut: var(--header-h);
+    --panneau: 322px;
+    --area: calc(100 * var(--vh, 1vh) - var(--haut) - var(--panneau));
+    height: 290vh;
+    height: calc(100svh + 190lvh);
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__stage {
+    position: sticky;
+    top: var(--haut);
+    display: grid;
+    grid-template: minmax(0, 1fr) repeat(5, auto) / minmax(0, 1fr);
+    height: calc(100 * var(--vh, 1vh) - var(--haut));
+    min-height: 500px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__jour,
+  .tour-live .teinte--recit:not(.is-still) .teinte__nuit {
+    display: contents;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__vue,
+  .tour-live .teinte--recit:not(.is-still) .teinte__legende {
+    grid-area: 1 / 1;
+    height: auto;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__legende {
+    z-index: 2;
+    align-self: end;
+    padding-bottom: 4px;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__titre {
+    grid-area: 2 / 1;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__verres {
+    grid-area: 3 / 1;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__prix {
+    grid-area: 4 / 1;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__note {
+    grid-area: 5 / 1;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__cta {
+    grid-area: 6 / 1;
+  }
+}
+/* the smallest phones */
+@media (max-height: 600px) and (min-height: 521px) and (max-width: 699px) {
+  .teinte__conseil {
+    display: none;
+  }
+  .verre__pane {
+    height: 50px;
+  }
+}
+/* the bar at the bottom of a phone already has the golden button */
+@media (max-width: 760px) and (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) .teinte__cta {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) .teinte__stage {
+    padding-bottom: 28px;
+  }
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) {
+    --panneau: 0px;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__stage {
+    grid-template: 1fr repeat(5, auto) 1fr / minmax(0, 27rem);
+    padding: 0 var(--cote) 24px;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__vue {
+    grid-area: auto;
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__legende {
+    grid-area: 7 / 1;
+    position: static;
+  }
+}
+/* the menu of the page is held there too */
+@media (min-width: 1000px) and (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) {
+    --haut: calc(var(--header-h) + 57px);
+  }
+}
+
+/* ---- the tool page: the same frame, two buttons choose the act */
+.teinte--outil {
+  --q: 1;
+}
+.teinte--outil:has([value='jour']:checked) {
+  --q: 0;
+}
+
+/* ---- what --q does: the ceiling goes out, the rear and reversing lights come on, then we are inside */
+.tour-live .teinte--recit:not(.is-still) .teinte__voile,
+.teinte--outil .teinte__voile {
+  opacity: clamp(0, (var(--q) - 0.02) / 0.36, 1);
+}
+.tour-live .teinte--recit:not(.is-still) .teinte__feux,
+.teinte--outil .teinte__feux {
+  opacity: clamp(0, min((var(--q) - 0.38) / 0.13, (0.9 - var(--q)) / 0.16), 1);
+}
+.tour-live .teinte--recit:not(.is-still) .teinte__vue--jour .teinte__cadre,
+.teinte--outil .teinte__vue--jour .teinte__cadre {
+  transform: scale(calc(1 + var(--q) * 0.55));
+}
+.tour-live .teinte--recit:not(.is-still) .teinte__vue--nuit,
+.teinte--outil .teinte__vue--nuit {
+  opacity: clamp(0, (var(--q) - 0.84) / 0.16, 1);
+}
+.tour-live .teinte--recit:not(.is-still) .teinte__vue--nuit .teinte__cadre,
+.teinte--outil .teinte__vue--nuit .teinte__cadre {
+  transform: scale(calc(1.12 - var(--q) * 0.12));
+}
+.tour-live .teinte--recit:not(.is-still) :is(.teinte__legende, .teinte__titre, .teinte__note--jour),
+.teinte--outil :is(.teinte__legende, .teinte__titre, .teinte__note--jour) {
+  opacity: clamp(0, (0.44 - var(--q)) * 8, 1);
+}
+.tour-live .teinte--recit:not(.is-still) :is(.teinte__legende--nuit, .teinte__titre--nuit, .teinte__note--nuit),
+.teinte--outil :is(.teinte__legende--nuit, .teinte__titre--nuit, .teinte__note--nuit) {
+  opacity: clamp(0, (var(--q) - 0.46) * 8, 1);
+}
+.teinte[data-acte='jour'] .teinte__vue--nuit {
+  pointer-events: none;
+}

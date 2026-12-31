@@ -1,2 +1,186 @@
-/** Window tint page and /simulateur-vitres-teintees/: six glasses under the thumb, by day, by night */
-export async function start(sec, { software = false, calm = false } = {}) {}
+/**
+ * Window tint page and /simulateur-vitres-teintees/: one car in the workshop, six glasses under the
+ * thumb, by day from outside, then at night from the back seat.
+ *
+ * The choice of a glass is plain HTML and CSS (radio buttons, styles/scenes/teinte.css): the pictures are
+ * laid on one another and their opacity is the shade. This file adds the hand that slides, the passage
+ * from the day to the night (--q, 0 to 1) and the film pulled over the rear window (--bord), the shape of
+ * the visitor's car, and what is chosen, kept for the booking and for the photo tool:
+ * sessionStorage « sc37-teinte » and the event « sc37:teinte » ({ vlt, from }).
+ */
+const KEY = 'sc37-teinte';
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const stored = (box, key) => {
+  try {
+    return box.getItem(key);
+  } catch {
+    return null; // no storage: this page only
+  }
+};
+
+export async function start(sec, { calm = false } = {}) {
+  const stage = sec.querySelector('.teinte__stage');
+  const glasses = [...sec.querySelectorAll('[name="teinte"]')];
+  const acts = [...sec.querySelectorAll('[name="acte"]')];
+  let used = false;
+  const gesture = () => {
+    if (used) return;
+    used = true;
+    dispatchEvent(new CustomEvent('sc37:scene', { detail: 'teinte' }));
+  };
+
+  // ---- the shade
+  const show = (vlt) => {
+    const glass = glasses.find((g) => g.value === String(vlt));
+    if (!glass) return;
+    glass.checked = true;
+    sec.dataset.teinte = glass.value;
+  };
+  const choose = (vlt) => {
+    if (sec.dataset.teinte === String(vlt)) return;
+    show(vlt);
+    gesture();
+    try {
+      sessionStorage.setItem(KEY, String(vlt));
+    } catch {
+      // kept in this page only
+    }
+    dispatchEvent(new CustomEvent('sc37:teinte', { detail: { vlt: +vlt, from: 'teinte' } }));
+  };
+  sec.addEventListener('change', (e) => e.target.name === 'teinte' && choose(e.target.value));
+  addEventListener('sc37:teinte', (e) => e.detail?.from !== 'teinte' && show(e.detail?.vlt));
+  show(stored(sessionStorage, KEY));
+
+  // ---- the hand: one pass sideways, over the glasses or anywhere on the picture
+  const slide = (el, go) => {
+    let from = null;
+    let on = false;
+    el.addEventListener('pointerdown', (e) => {
+      from = e.button ? null : [e.clientX, e.clientY];
+      on = false;
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!from) return;
+      const dx = Math.abs(e.clientX - from[0]);
+      if (!on && (dx < 7 || dx < Math.abs(e.clientY - from[1]))) return;
+      if (!on) el.setPointerCapture?.(e.pointerId);
+      on = true;
+      go(e.clientX);
+    });
+    for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => (from = null));
+    el.addEventListener('dragstart', (e) => e.preventDefault());
+  };
+  const across = (el, x) => {
+    const box = el.getBoundingClientRect();
+    return clamp((x - box.left) / box.width);
+  };
+  const strip = sec.querySelector('.teinte__verres');
+  const under = (x) => choose(glasses[Math.min(glasses.length - 1, Math.floor(across(strip, x) * glasses.length))].value);
+  slide(strip, under);
+  slide(sec.querySelector('.teinte__vue--jour'), under);
+  slide(sec.querySelector('.teinte__vue--nuit'), (x) => {
+    held = true;
+    edge = clamp(across(sec.querySelector('.teinte__lunette'), x), 0.06, 0.94) * 100;
+    gesture();
+    draw();
+  });
+
+  // ---- from the day to the night
+  let q = 0; // 0 the workshop, 1 the street
+  let film = 0; // 0 not yet laid, 1 half the window covered
+  let edge = 100; // where it ends, in % of the window
+  let held = false; // the hand has placed it
+  let night = false;
+  let goal = 0;
+  let laid = 0;
+  let last = 0;
+  let asked = 0;
+  const live = () => !calm && getComputedStyle(stage).position === 'sticky';
+  const draw = () => {
+    sec.style.setProperty('--q', q.toFixed(3));
+    sec.style.setProperty('--bord', edge.toFixed(2));
+    sec.dataset.acte = q > 0.9 ? 'nuit' : 'jour';
+  };
+  /** where the scroll of the page has brought the scene; at two thirds, the rest goes by itself */
+  const read = () => {
+    const box = sec.getBoundingClientRect();
+    const p = clamp((parseFloat(getComputedStyle(stage).top) - box.top) / (box.height - stage.offsetHeight));
+    const s = clamp((p - 0.08) / 0.42);
+    night = night ? s > 0.2 : s >= 0.66;
+    goal = night ? 1 : s;
+    const f = clamp((p - 0.6) / 0.26);
+    laid = laid === 1 ? +(f > 0.15) : f >= 0.66 ? 1 : f;
+  };
+  const step = (now) => {
+    asked = 0;
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    last = now;
+    const near = (v, to, up, down) => (v < to ? Math.min(to, v + up * dt) : Math.max(to, v - down * dt));
+    q = near(q, goal, q < 0.5 ? 1.15 : 0.6, 1.7);
+    // the film comes once we are inside
+    if (q < 0.5) held = false;
+    film = near(film, q > 0.97 ? laid : q < 0.5 ? 0 : film, 0.9, 1.6);
+    if (!held) edge = 100 - 50 * film * film * (3 - 2 * film);
+    draw();
+    if (q !== goal || (q > 0.97 && film !== laid && !held)) wake();
+    else last = 0;
+  };
+  const wake = () => (asked ||= requestAnimationFrame(step));
+  if (acts.length) {
+    const act = () => {
+      goal = +(sec.querySelector('[name="acte"]:checked')?.value === 'nuit');
+      laid = 1;
+      if (calm) [q, film, edge] = [goal, 1, held ? edge : 50];
+      calm ? draw() : wake();
+    };
+    sec.addEventListener('change', (e) => {
+      if (e.target.name !== 'acte') return;
+      gesture();
+      act();
+    });
+    act();
+  } else if (live()) {
+    const follow = () => {
+      read();
+      if (q !== goal || (film !== laid && !held)) wake();
+    };
+    addEventListener('scroll', follow, { passive: true });
+    addEventListener('resize', follow, { passive: true });
+    follow();
+  } else {
+    edge = 50;
+    sec.style.setProperty('--bord', 50);
+  }
+
+  // ---- the visitor's car: its shape in the drawing, its category in the links to the booking
+  const shapes = JSON.parse(sec.dataset.formes);
+  let shape = sec.dataset.voitureForme;
+  const car = async (type) => {
+    for (const a of document.querySelectorAll('[data-teinte-rdv], .action-bar a[href*="prestation=vitres"]')) {
+      const to = new URL(a.href);
+      to.searchParams.set('formule', 'rear');
+      if (shapes[type]) to.searchParams.set('vehicule', type);
+      else to.searchParams.delete('vehicule');
+      a.href = to.pathname + to.search;
+    }
+    if (!shapes[type] || type === shape) return;
+    const boxes = [...sec.querySelectorAll('.teinte__auto')];
+    boxes.forEach((b) => b.classList.add('is-swap'));
+    await new Promise((r) => setTimeout(r, calm ? 0 : 240));
+    for (const el of sec.querySelectorAll('.teinte__auto source, .teinte__auto img')) {
+      const at = el.matches('img') ? 'src' : 'srcset';
+      el.setAttribute(at, el.getAttribute(at).replace(`teinte-${shape}`, `teinte-${type}`));
+    }
+    shape = type;
+    sec.querySelector('[data-forme]').textContent = shapes[type];
+    await Promise.all(boxes.map((b) => b.querySelector('img').decode?.().catch(() => {})));
+    boxes.forEach((b) => b.classList.remove('is-swap'));
+  };
+  addEventListener('sc37:voiture', (e) => car(e.detail?.type));
+  try {
+    const known = JSON.parse(stored(localStorage, 'sc37-voiture') || 'null');
+    if (known && Date.now() - known.at < 90 * 864e5) car(known.type);
+  } catch {
+    // unreadable: the general car
+  }
+}
