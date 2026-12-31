@@ -173,15 +173,27 @@ document.addEventListener('click', (e) => {
   const folds = [...document.querySelectorAll('details[data-fold]')];
   const wide = matchMedia('(min-width: 761px)');
   const unfold = () => {
-    if (!wide.matches) return;
     for (const d of folds) {
-      d.open = true;
-      d.querySelector('summary').tabIndex = -1;
+      if (wide.matches) d.open = true;
+      d.querySelector('summary').tabIndex = wide.matches ? -1 : 0;
     }
   };
   if (folds.length) {
-    unfold();
+    if (wide.matches) unfold();
     wide.addEventListener('change', unfold);
+  }
+}
+
+// ---------------------------------------------------------------- the lists that slide sideways
+// on a phone, or on a page made much larger, the arrows of the keyboard move them too (Chrome and
+// Firefox do it alone, Safari does not)
+{
+  const lists = document.querySelectorAll('[data-glisse]');
+  const narrow = matchMedia('(max-width: 760px)');
+  const reach = () => lists.forEach((el) => (narrow.matches ? (el.tabIndex = 0) : el.removeAttribute('tabindex')));
+  if (lists.length) {
+    reach();
+    narrow.addEventListener('change', reach);
   }
 }
 

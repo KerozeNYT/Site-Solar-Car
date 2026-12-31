@@ -1234,13 +1234,13 @@ function richSections(ctx, s, between = () => '') {
         const swatch = (v) => (shades ? `<span class="shade" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>` : '');
         const slides = `<p class="slide-hint" aria-hidden="true">Faites glisser pour ${shades ? 'voir les autres teintes' : 'comparer'} <span>→</span></p>`;
         const long = !prices && !shades && x.rows.length > 7;
-        const table = `<div class="compare${kind}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
+        const table = `<div class="compare${kind}"${kind === ' compare--slide' ? ' data-glisse' : ''}><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => (j || h ? `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>` : '<td class="compare__corner"></td>')).join('')}</tr></thead><tbody${shades ? ' data-glisse' : ''}>${x.rows
           .map((r) => `<tr><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>${prices ? '' : slides}`;
         const after = `${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}`;
         inner = `<div class="container"><div class="section-head">${head}</div>${long ? foldText(table, plain(x.title), 'Ouvrir le comparatif') : table}${prices && x.note?.length > FOLD_TEXT ? foldText(after, plain(x.title), 'Précisions sur les prix et les trajets') : after}</div>`;
       } else if (x.type === 'steps')
-        inner = `<div class="container container--narrow">${head}<ol class="rich-steps">${x.items.map((st) => `<li><h3>${rich(st.title)}</h3><p>${inline(st.text)}</p></li>`).join('')}</ol><p class="slide-hint" aria-hidden="true">Faites glisser pour voir les ${x.items.length} étapes <span>→</span></p>${note}</div>`;
+        inner = `<div class="container container--narrow">${head}<ol class="rich-steps" data-glisse>${x.items.map((st) => `<li><h3>${rich(st.title)}</h3><p>${inline(st.text)}</p></li>`).join('')}</ol><p class="slide-hint" aria-hidden="true">Faites glisser pour voir les ${x.items.length} étapes <span>→</span></p>${note}</div>`;
       return `<section class="section rich rich--${x.type}${paper}" id="${x.id}" aria-labelledby="${x.id}-title">${inner}</section>${between(x.id)}`;
     })
     .join('\n');
@@ -1631,7 +1631,7 @@ function coveringServicePage(ctx, s) {
             <a class="btn btn--primary" href="/contact/?prestation=${s.slug}">${esc(F.cta)}</a>
           </div>
         </div>
-        <ul class="cov-feature__strip">${F.strip
+        <ul class="cov-feature__strip" data-glisse>${F.strip
           .map((x) => ({ ...x, p: fPhoto(x.id) }))
           .filter((x) => x.p)
           .map((x) => `<li><figure>${photo(x.p, { sizes: '(min-width: 900px) 45vw, 100vw' })}<figcaption>${esc(x.caption)}</figcaption></figure></li>`)
@@ -2264,7 +2264,7 @@ export function guidePage(ctx, x) {
   // French spacing: a no-break space before ; : ! ? and inside « », so that no line starts with one
   const txt = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
   const table = (t) =>
-    t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption>${txt(t.caption)}</caption>` : ''}<thead><tr>${t.head.map((h) => `<th scope="col">${txt(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${txt(r[0])}</th>${r.slice(1).map((c) => `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+    t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption>${txt(t.caption)}</caption>` : ''}<thead><tr>${t.head.map((h) => (h ? `<th scope="col">${txt(h)}</th>` : '<td></td>')).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${txt(r[0])}</th>${r.slice(1).map((c) => `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   // an id per heading (« Le principe : la fibre optique » -> « le-principe-la-fibre-optique »), so a
   // long guide opens on a table of contents whose links jump to each section
   const anchor = (h, i) =>

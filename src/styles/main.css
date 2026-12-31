@@ -5786,6 +5786,9 @@ p {
   vertical-align: top;
   border-top: 1px solid var(--line);
 }
+.compare__table thead td {
+  border-top: 0; /* an empty corner */
+}
 .compare__table thead th {
   border-top: 0;
   font-family: var(--font-mono);
