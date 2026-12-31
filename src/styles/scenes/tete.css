@@ -1,6 +1,11 @@
 /* Pages whose scene stands right under their title (serviceTop, src/templates/pages.js). On a phone the
    header is short: where one is, the title, the price, the time and the Google rating, on lines that
    never wrap; the scene is its picture. The sentence and what reassures come after the scene. */
+/* the second half of a title of more than one line has its own (decided here, not by the width of the
+   letters: the page would move when the fonts arrive) */
+.service--scene .h1--deux em {
+  display: block;
+}
 @media (max-width: 760px) {
   .service--scene .service-hero {
     display: block;
@@ -20,12 +25,9 @@
     font-size: clamp(1.75rem, 8.9vw, 2.3rem);
     line-height: 1.06;
   }
-  /* the second half of the title stays whole: on the same line, or on its own */
-  .service--scene .service-hero h1 em {
-    display: inline-block;
-  }
   /* « polissage, lustrage et céramique »: smaller, on its own line */
   .service--scene .service-hero .h1--long em {
+    margin-top: 2px;
     font-size: min(1.72rem, 7.1vw);
     line-height: 1.2;
     white-space: nowrap;

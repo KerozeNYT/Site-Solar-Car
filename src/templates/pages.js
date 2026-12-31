@@ -1486,7 +1486,7 @@ function serviceTop(ctx, s, { media, acts, toc, scene = '', cls = '' }) {
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1${/\*[^*]{27,}\*/.test(s.h1) ? ' class="h1--long"' : ''}>${rich(s.h1)}${h1Place(s)}</h1>
+        <h1${s.h1.length > 24 ? ` class="h1--deux${/\*[^*]{27,}\*/.test(s.h1) ? ' h1--long' : ''}"` : ''}>${rich(s.h1)}${h1Place(s)}</h1>
         ${heroKey(ctx, B)}
         ${scene ? '' : lead}
         <div class="ctas">${acts}</div>
