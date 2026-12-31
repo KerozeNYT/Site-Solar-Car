@@ -20,7 +20,7 @@ export function filmScene(ctx) {
   const src = (p, w) => `/img/realisations/${p.id}-${w}.webp`;
   return `<section class="vinyle" id="film" data-scene="film" data-scene-hand aria-labelledby="film-title">
     <div class="scene__stage vinyle__stage">
-      ${stillOf('film', 'Panneau noir laqué dessiné, couvert d’un film violet brillant : un coin du film est soulevé, la laque noire apparaît dessous, intacte')}
+      ${stillOf('film', 'Panneau noir laqué dessiné, couvert d’un film violet brillant : un coin du film est soulevé, la laque noire apparaît dessous, intacte').replace('max-aspect-ratio: 1/1', 'max-width: 599px')}
       <canvas class="scene__canvas" aria-hidden="true"></canvas>
       <button class="vinyle__grip" type="button" aria-pressed="false" hidden><span class="visually-hidden">${esc(c.lift)}</span></button>
       <div class="vinyle__head"><h2 class="giant" id="film-title">${esc(c.title)}</h2><p class="simu">${esc(c.said)}<span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span></p></div>

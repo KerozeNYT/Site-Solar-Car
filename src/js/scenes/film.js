@@ -135,13 +135,13 @@ export const laid = (t, ratio) => {
   return stand(l, { way: 0.2 + 0.585 * s * s, angle: 0.13 + 1.2 * (1 - smooth(0, 0.36, t)), soft: Math.min(0.31, 0.12 / l), twist: 0, sag: 0, cone: 0, lip: 0, bow: 0.02 + 0.1 * s, loose: 0.035 * (1 - s * s), span: [-1.9, 1.9] });
 };
 
-/** the camera of a stage W × H, with the corner of the film (flat) at x, y, in points of the stage */
-export function lookOf(W, H, x, y) {
+/** the camera of a stage W × H: the corner of the film (flat) at x, y, its lifted part about `size` wide */
+export function lookOf(W, H, x, y, size) {
   const uCam = [0.16, 0.985, 0.7528];
   const f = unit(uCam).map((c) => -c);
   const uR = unit([-f[2], 0, f[0]]);
   const uU = [-uR[2] * f[1], uR[2] * f[0] - uR[0] * f[2], uR[0] * f[1]];
-  const F = 1.73 * (W / H) ** 0.36;
+  const F = (4.3 * size) / H;
   const v = [0.2, -0.012, 0.2].map((c, i) => c - uCam[i]);
   const uAt = [(x - W / 2) / H - (dot(v, uR) * F) / dot(v, f), (H / 2 - y) / H - (dot(v, uU) * F) / dot(v, f)];
   return {
@@ -216,7 +216,7 @@ export async function sheet(kit, canvas) {
  * speed of the hand counts) the film comes off, before, it lies down again; at ALL, it comes off in the hand
  */
 const REST = 0.24;
-const HIGH = 0.46;
+const HIGH = 0.38;
 const FREE = 0.4;
 const ALL = 0.5;
 
@@ -277,10 +277,12 @@ export async function start(sec, { software = false, calm = false } = {}) {
     return { l: clamp(a * Math.cos(way) + b * Math.sin(way), 0.012, 1.6), way, slant: clamp(a * Math.sin(way) - b * Math.cos(way), -0.35, 0.35), lip: -0.25 };
   };
   const measure = () => {
-    const is = [view.w, view.h, grip.offsetLeft + grip.offsetWidth, grip.offsetTop + grip.offsetHeight];
+    // the button is as large as the lifted corner, and its lower right angle is the corner itself
+    const size = grip.offsetWidth;
+    const is = [view.w, view.h, grip.offsetLeft + size, grip.offsetTop + grip.offsetHeight, size];
     if (is.join() === look?.is) return;
     look = Object.assign(lookOf(...is), { is: is.join() });
-    at = is.slice(2);
+    at = is.slice(2, 4);
   };
   const go = (what) => ([step, t] = [what, 0]);
   /** the film chosen comes down on the panel */

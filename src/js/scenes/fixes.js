@@ -22,12 +22,12 @@ export const fixes = {
     const panel = await shop.panel(canvas, wide ? wideLook(w, h) : TALL, { bands: 4 });
     panel.draw(w, h, { bands: bandsOf(wide), axis: wide ? 2 : 0, uTape: wide ? TAPE : 0, uLamp: [0, 0, 1, 0], lamps: lampsOf(panel, wide, [0.62, 0.45], w, h) });
   },
-  // the violet film as it stands at rest, its corner where the stage puts it (film.css: .vinyle__grip);
-  // drawn larger, then made smaller: clean edges
+  // the violet film as it stands at rest: film.css lays this place (at) on the corner of the drawing,
+  // and the size is that of the button of the scene. Drawn larger, then made smaller: clean edges
   async film(shop, canvas, shape, w, h) {
     const film = await sheet(shop.kit, canvas);
-    const at = shape === 'wide' ? [0.79, 0.755] : [0.8, 0.389];
-    film.draw(w * 1.5, h * 1.5, lookOf(w, h, at[0] * w, at[1] * h), stand(0.24), SKINS.violet);
+    const [x, y, size] = shape === 'wide' ? [0.79, 0.755, 0.267] : [0.8, 0.46, 0.6];
+    film.draw(w * 1.5, h * 1.5, lookOf(w, h, x * w, y * h, size * w), stand(0.24), SKINS.violet);
   },
 };
 
