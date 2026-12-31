@@ -522,7 +522,7 @@ textarea:not([data-noemoji]):not([readonly]){padding-bottom:46px}input[data-emoj
 .certgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;margin-top:8px}
 .certg label .tag{margin-left:4px;vertical-align:1px}.certg--front select{border-color:rgba(233,205,130,.35)}.certg__iris{margin-top:2px}
 .confbox{display:grid;gap:4px;margin:14px 0 6px;padding:12px 14px;border-radius:12px;border:1px solid;font-size:14px;line-height:1.45;transition:background-color .2s,border-color .2s}.confbox b{font-size:15px}.confbox span{color:var(--dim)}
-.confbox.is-ok{background:rgba(80,200,140,.08);border-color:rgba(80,200,140,.35)}.confbox.is-ok b{color:#6fd6a0}.confbox.is-bad{background:rgba(255,99,82,.08);border-color:rgba(255,99,82,.4)}.confbox.is-bad b{color:#ff8a7a}
+.confbox.is-ok{background:rgba(80,200,140,.08);border-color:rgba(80,200,140,.35)}.confbox.is-ok b{color:#6fd6a0}.confbox.is-bad{background:rgba(255,99,82,.08);border-color:rgba(255,99,82,.4)}.confbox.is-bad b{color:#ff8a7a}.confbox.is-open{background:rgba(255,190,92,.08);border-color:rgba(255,190,92,.4)}.confbox.is-open b{color:var(--amber)}
 .waiver{border-color:rgba(255,99,82,.35)}.waiver h3{margin:14px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}.waiver__l{margin:0;padding-left:18px;color:var(--dim);font-size:13.5px;line-height:1.5}.waiver__l li{margin:0 0 5px}.waiver__l--risk li::marker{color:#ff8a7a}
 .waiver__ok{display:flex;gap:10px;align-items:flex-start;margin:14px 0 12px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:14px}.waiver__ok input{margin-top:3px;width:18px;height:18px;flex:none}
 .pdfopen,.pdfopen__h{display:none}@media (max-width:760px){.pdfview{display:none!important}.pdfopen{display:inline-flex;width:100%;justify-content:center;margin:4px 0 6px}.pdfopen__h{display:block;margin:0 0 12px}}
@@ -2653,9 +2653,10 @@ export const JS = String.raw`(function () {
         var low = front.some(function (n) { return n < min; }) || (front.length && m !== '' && Number(m) < min);
         var box = cf.querySelector('[data-conf]'), wv = cf.querySelector('[data-waiver]'), ack = cf.querySelector('[data-ack]'), ws = cf.querySelector('[data-windshield]'), ir = cf.querySelector('[data-iris]');
         if (box) {
-          box.className = 'confbox ' + (low ? 'is-bad' : 'is-ok');
-          box.querySelector('[data-conf-t]').textContent = !front.length ? 'Avant non teinté : conforme' : low ? 'Non conforme à l’avant' : 'Conforme à l’avant';
-          box.querySelector('[data-conf-s]').textContent = low ? 'Sous le seuil légal de ' + min + ' % : la décharge ci-dessous est à lire et à faire accepter au client avant la pose.' : 'Pare-brise et vitres avant : ' + min + ' % de lumière au minimum, vitre et film ensemble (R316-3). À l’arrière, la teinte est libre.';
+          var open = front.length && !low && m === '';
+          box.className = 'confbox ' + (low ? 'is-bad' : open ? 'is-open' : 'is-ok');
+          box.querySelector('[data-conf-t]').textContent = !front.length ? 'Avant non teinté : conforme' : low ? 'Non conforme à l’avant' : open ? 'Avant à mesurer' : 'Mesuré, conforme à l’avant';
+          box.querySelector('[data-conf-s]').textContent = open ? box.getAttribute('data-open-s') : low ? 'Sous le seuil légal de ' + min + ' % : la décharge ci-dessous est à lire et à faire accepter au client avant la pose.' : 'Pare-brise et vitres avant : ' + min + ' % de lumière au minimum, vitre et film ensemble (R316-3). À l’arrière, la teinte est libre.';
         }
         if (wv) wv.hidden = !low;
         if (ack) ack.required = !!low;

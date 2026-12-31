@@ -1,4 +1,6 @@
 /** Helpers shared by the simulators. */
+import { carry } from '../or.js';
+
 export const fmt = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
 /** "100 à 120 €" */
 export const fmtRange = (a, b) => (a === b ? fmt(a) : `${a} à ${fmt(b)}`);
@@ -62,7 +64,10 @@ export function forgetForm(key) {
 /** vehicle label for a category id */
 export const vehicleLabel = (types, id) => types.find((v) => v.id === id)?.label || id;
 
-/** point the "Demander ce devis" link at the contact form, prefilled with the configuration */
+/** the sections where the visitor has set something */
+const byHand = new WeakMap();
+/** point the "Demander ce devis" link at the contact form, prefilled with the configuration; what the
+ *  visitor has just set goes with the quote button of the bar too (src/js/or.js) */
 export function setQuote(section, { prestation, vehicle, config }) {
   const a = section.querySelector('[data-quote]');
   if (!a) return;
@@ -70,6 +75,11 @@ export function setQuote(section, { prestation, vehicle, config }) {
   if (vehicle) q.set('vehicule', vehicle);
   if (config) q.set('config', config);
   a.href = `/contact/?${q}`;
+  if (!byHand.has(section)) {
+    byHand.set(section, false);
+    for (const e of ['input', 'change']) section.addEventListener(e, (ev) => byHand.set(section, ev.isTrusted), true);
+  }
+  if (byHand.get(section)) carry(a.href);
 }
 
 /**

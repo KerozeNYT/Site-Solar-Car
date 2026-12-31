@@ -95,7 +95,7 @@ export const sections = [
       },
       {
         title: 'Chrome et effets miroir',
-        text: ['Les films chromés, comme l’or miroir d’une BMW passée par l’atelier, sont les plus spectaculaires et les plus délicats. Ils s’étirent moins, révèlent le moindre défaut de la surface et se rayent plus facilement : ils conviennent aux projets où ces contraintes sont acceptées en connaissance de cause.'],
+        text: ['Les films chromés, comme l’or chromé d’une BMW passée par l’atelier, sont les plus spectaculaires et les plus délicats. Ils s’étirent moins, révèlent le moindre défaut de la surface et se rayent plus facilement : ils conviennent aux projets où ces contraintes sont acceptées en connaissance de cause.'],
       },
     ],
   },

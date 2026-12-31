@@ -2,6 +2,7 @@ import { bookingRules as R, quote, amountDue, formatDuration, formatEuros, withD
 import { jobSpan, utcToZoned } from '../../booking/schedule.js';
 import { deadlineText, runCountdown } from './countdown.js';
 import { isGiftCode } from '../../content/offers.js';
+import { sayWrong, wrong } from './champs.js';
 
 /**
  * Online booking (/reservation/): 1. the service, priced as it is chosen (content/booking.js, the
@@ -12,7 +13,7 @@ const DAY = 86400000;
 // the site may live in a sub-folder (GitHub Pages preview): the part of the address before /reservation/
 const base = () => location.pathname.slice(0, location.pathname.indexOf('reservation/')) || '/';
 const pad = (n) => String(n).padStart(2, '0');
-const dateLabel = (date, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('fr-FR', { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const dateLabel = (date, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('fr-FR', { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ');
 const hour = (t) => t.replace(/^0/, '').replace(':', ' h ');
 const store = {
   get(k) {
@@ -39,6 +40,7 @@ export function startBooking(root) {
   const steps = Object.fromEntries($$('[data-step]').map((f) => [f.dataset.step, f]));
   const value = (name) => form.elements[name]?.value ?? '';
   const checked = (name) => $$(`input[name="${name}"]:checked`).map((i) => i.value);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let slot = null; // { date, time }
   let lastKey = '';
   let lastQuote = null; // the price shown
@@ -97,6 +99,7 @@ export function startBooking(root) {
     // that may not be used on the road (the texts are in the page: content/regulation.js)
     for (const el of $$('[data-shield-note]')) el.hidden = el.dataset.shieldNote !== value('windshield');
     for (const el of $$('[data-shield-line]')) el.hidden = el.dataset.shieldLine !== c.tint?.windshield;
+    $('[data-lights-line]').hidden = !svc.includes('lights');
     // the words that need an amount, and the lines of the summary, wait for the price
     for (const el of $$('[data-priced]')) el.hidden = !!q.error;
     // the summary
@@ -207,7 +210,7 @@ export function startBooking(root) {
       at === 'service'
         ? 'Votre prestation'
         : slot
-          ? `${new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${slot.date}T12:00:00Z`))}, ${hour(slot.time)}`
+          ? `${new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${slot.date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ')}, ${hour(slot.time)}`
           : `${formatDuration(q.minutes)} à l’atelier`;
     next.textContent = { slot: 'Choisir la date', contact: 'Mes coordonnées', pay: 'Paiement' }[at] || '';
   }
@@ -283,6 +286,7 @@ export function startBooking(root) {
   async function loadMonth(m, autoAdvance = true, fresh = false) {
     month = m;
     const id = ++request;
+    $('[data-cal-status]').classList.remove('is-error');
     const [y, mo] = m.split('-').map(Number);
     $('[data-cal-month]').textContent = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 15)));
     // already there: drawn at once, no « Recherche… » in between
@@ -297,7 +301,7 @@ export function startBooking(root) {
       data = ready ? had.data : await monthSlots(m, fresh);
     } catch (err) {
       if (id !== request) return;
-      $('[data-cal-status]').textContent = `Les créneaux ne peuvent pas être affichés pour le moment (${err.message || 'connexion'}). Réessayez dans un instant, ou appelez l’atelier.`;
+      $('[data-cal-status]').textContent = `Les créneaux ne peuvent pas être affichés pour le moment (${err instanceof TypeError ? 'connexion' : err.message || 'connexion'}). Réessayez dans un instant, ou appelez l’atelier.`;
       return;
     }
     if (id !== request) return;
@@ -343,8 +347,9 @@ export function startBooking(root) {
 
   function showTimes(date) {
     const times = monthData?.[date] || [];
+    const title = $('[data-times-title]');
     $('[data-times]').hidden = false;
-    $('[data-times-title]').textContent = `Heure d’arrivée le ${dateLabel(date)}`;
+    title.textContent = `Heure d’arrivée le ${dateLabel(date)}`;
     const groups = [
       ['Matin', times.filter((t) => t < '12:00')],
       ['Après-midi', times.filter((t) => t >= '12:00')],
@@ -356,6 +361,9 @@ export function startBooking(root) {
       b.classList.toggle('is-on', b.dataset.date === date);
       b.setAttribute('aria-pressed', String(b.dataset.date === date));
     }
+    // the hours come next: for the keyboard, for a screen reader, and whole on the screen
+    title.focus({ preventScroll: true });
+    $('[data-times]').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
   }
 
   function setSlot(s) {
@@ -391,7 +399,7 @@ export function startBooking(root) {
     const t = e.target.closest('.times__btn');
     if (t) {
       setSlot({ date: t.dataset.date, time: t.dataset.time });
-      steps.contact.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      steps.contact.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
       return;
     }
     if (e.target.closest('[data-cal-prev]')) loadMonth(prevMonth(month), false);
@@ -406,7 +414,7 @@ export function startBooking(root) {
 
   // ------------------------------------------------------------- referral code
   const codeStatus = $('[data-referral-status]');
-  const until = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms));
+  const until = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms)).replace(/\b1 (?=[a-zéû])/, '1er ');
   const codeText = (j) =>
     j.kind === 'premium'
       ? `Carte Premium${j.owner ? ` de ${j.owner}` : ''} : −${j.percent} % sur toute la réservation. Réservez avec l’e-mail de la carte.`
@@ -535,7 +543,7 @@ export function startBooking(root) {
       if (j.ok && j.kind === 'cadeau') {
         if (!(j.balance > 0)) throw Object.assign(new Error(), { msg: 'Cette carte cadeau est entièrement utilisée.' });
         gift = { code: j.code || code, balance: Number(j.balance) || 0, expires: j.expires };
-        const end = gift.expires ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(gift.expires)) : '';
+        const end = gift.expires ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(gift.expires)).replace(/\b1 (?=[a-zéû])/, '1er ') : '';
         giftStatus.textContent = `Carte cadeau : ${formatEuros(gift.balance)} disponibles${end ? `, valable jusqu’au ${end}` : ''}. Le solde restera sur la carte.`;
         giftStatus.classList.add('is-ok');
       } else if (j.ok) {
@@ -565,12 +573,7 @@ export function startBooking(root) {
   });
 
   // ------------------------------------------------------------- payment
-  const error = $('[data-error]');
-  const fail = (msg) => {
-    error.textContent = msg;
-    error.hidden = !msg;
-    if (msg) error.scrollIntoView({ block: 'center' });
-  };
+  const fail = sayWrong(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     fail('');
@@ -578,13 +581,11 @@ export function startBooking(root) {
     if (q.error || !slot) return fail(q.error || 'Choisissez un créneau.');
     for (const name of ['firstName', 'lastName', 'email', 'phone', 'carModel']) {
       const el = form.elements[name];
-      if (!el.checkValidity() || !el.value.trim()) {
-        el.focus();
-        return fail(`${el.labels[0].textContent.replace('*', '').trim()} : à compléter.`);
-      }
+      if (wrong(el)) return fail(wrong(el), el);
     }
-    if (!form.elements.terms.checked) return fail('Acceptez les conditions de réservation pour continuer.');
-    if (form.elements.early.required && !form.elements.early.checked) return fail('Votre rendez-vous a lieu dans moins de 14 jours : cochez la demande de réalisation avant la fin du délai de rétractation.');
+    const { terms, early } = form.elements;
+    if (!terms.checked) return fail('Acceptez les conditions de réservation pour continuer.', terms);
+    if (early.required && !early.checked) return fail('Votre rendez-vous a lieu dans moins de 14 jours\u00a0: cochez cette demande pour continuer.', early);
     const field = (n) => form.elements[n].value;
     // « Peugeot 308 SW (2021) »: the make, the model and the year, as one line for the workshop
     const year = /^(19|20)\d{2}$/.test(field('carYear')) ? ` (${field('carYear')})` : '';
@@ -606,9 +607,17 @@ export function startBooking(root) {
         dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_paiement' }));
         return location.assign(j.url);
       }
+      // the slot has just been taken: the calendar again, on the other hours of that day
       if (res.status === 409) {
+        btn.classList.remove('is-busy');
+        const day = slot.date;
         setSlot(null);
-        loadMonth(month, false, true);
+        await loadMonth(day.slice(0, 7), false, true);
+        if (monthData?.[day]) showTimes(day);
+        const status = $('[data-cal-status]');
+        status.textContent = `${j.error || 'Ce créneau vient d’être pris\u00a0: choisissez-en un autre.'} ${status.textContent}`;
+        status.classList.add('is-error');
+        return steps.slot.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
       }
       // the gift card is no longer valid (spent meanwhile, expired): dropped, the price as it is
       if (j.gift) {
@@ -645,6 +654,15 @@ export function startBooking(root) {
   };
   const svc = saved?.svc || (p.get('prestation') || '').split(',').map((x) => ({ vitres: 'tint', feux: 'lights' })[x] || x);
   for (const s of svc) setRadio('svc', s);
+  // come from a page whose service is priced on quote: its form, said first
+  const others = $('[data-others]');
+  const asked = JSON.parse(others.dataset.others)[p.get('prestation')];
+  if (asked) {
+    others.querySelector('b').textContent = asked[0].toUpperCase() + asked.slice(1);
+    others.querySelector('a').href = `/contact/${location.search}`;
+    others.classList.add('is-asked');
+    $('.booking__services').before(others);
+  }
   const t = saved?.c?.tint;
   setRadio('vehicle', t?.vehicle || p.get('vehicule'));
   setRadio('formula', t?.formula || p.get('formule'));

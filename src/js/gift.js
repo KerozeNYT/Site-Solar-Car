@@ -1,5 +1,6 @@
 import { giftCard, giftAmount, giftTime, giftTimeText } from '../../content/offers.js';
 import { mountCard, longDate, euros, siteBase, keep, copyText } from './card3d.js';
+import { sayWrong, wrong } from './champs.js';
 
 /**
  * The gift card (content/offers.js), sold through the booking server (booking/worker.js):
@@ -15,7 +16,7 @@ const addDays = (date, n) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
-const dayText = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const dayText = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ');
 /** the day a card bought now ends */
 const until = () => {
   const d = new Date();
@@ -95,26 +96,20 @@ export function startGift(root) {
   field('sender').addEventListener('blur', () => card.flip(false));
   field('to').addEventListener('focus', () => card.flip(false));
 
-  const error = $('[data-error]');
-  const fail = (msg, el) => {
-    error.textContent = msg;
-    error.hidden = !msg;
-    if (el) el.focus();
-    else if (msg) error.scrollIntoView({ block: 'center' });
-  };
+  const fail = sayWrong(form);
+  $('[data-pay]').disabled = !api; // (written switched off in the page: without this file it would send nothing)
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     fail('');
     const a = amount();
     if (!a) return fail(`Choisissez un montant entre ${cardAmount(giftCard.min)} et ${cardAmount(giftCard.max)} €.`, radio('amount') === 'libre' ? field('free') : null);
     const toThem = radio('delivery') === 'destinataire';
-    const email = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-    if (toThem && !email.test(val('toEmail'))) return fail('Indiquez l’e-mail du destinataire.', field('toEmail'));
+    if (toThem && wrong(field('toEmail'))) return fail(wrong(field('toEmail')), field('toEmail'));
     if (toThem && !(val('sendOn') >= today && val('sendOn') <= dateInput.max)) return fail('Choisissez le jour d’envoi : aujourd’hui ou plus tard.', dateInput);
     if (toThem && !giftTime(val('sendTime'))) return fail('Choisissez l’heure d’envoi (par exemple 8:00 ou 19:30).', field('sendTime'));
     for (const n of ['firstName', 'lastName', 'email']) {
       const el = field(n);
-      if (!el.value.trim() || !el.checkValidity()) return fail(`${el.labels[0].textContent.replace('*', '').trim()} : à compléter.`, el);
+      if (wrong(el)) return fail(wrong(el), el);
     }
     if (!field('terms').checked) return fail('Acceptez les conditions des cartes cadeaux pour continuer.', field('terms'));
     if (!api) return fail('La vente en ligne ouvre très bientôt : en attendant, la carte s’achète à l’atelier.');

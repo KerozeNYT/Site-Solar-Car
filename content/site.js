@@ -52,7 +52,7 @@ export const business = {
     { days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '08:00', closes: '12:00' },
     { days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '13:00', closes: '17:00' },
   ],
-  hoursText: 'Du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h',
+  hoursText: 'Du lundi au vendredi, de 8 h à 12 h et de 13 h à 17 h',
   // Exceptional closures (leave, public holidays that fall on an opening day): the same dates as
   // on the Google profile (docs/SEO-LOCAL.md: the profile and the site say the same thing). Only
   // dates the workshop has confirmed (the four below: confirmed on 8 December 2026).
@@ -233,7 +233,7 @@ export const home = {
       },
       tail: {
         kicker: '02. Feux arrière teintés',
-        title: 'Un regard plus sombre, des feux *toujours lisibles*',
+        title: 'Un regard plus sombre, *une teinte choisie ensemble*',
         text: 'Film fumé coupé sur mesure, du voile léger au noir profond. Avant la pose, nous vous disons quelle teinte choisir et ce que dit la loi.',
         link: { label: 'Découvrir les feux teintés', href: '/feux-arriere-teintes/' },
         linkHint: 'Tarifs · réalisations · questions fréquentes',
@@ -324,7 +324,7 @@ export const home = {
     },
     {
       q: 'Les feux arrière teintés sont-ils autorisés ?',
-      a: 'Les feux sont homologués. Un film change la lumière qu’ils émettent : ils peuvent ne plus être conformes sur la route, surtout à l’avant. Avant la pose, nous vous disons ce que dit la loi et quelle teinte choisir.',
+      a: 'Les feux sont homologués. Un film change la lumière qu’ils émettent : des feux teintés ne sont pas conformes sur la voie publique, à l’avant comme à l’arrière. Avant la pose, nous vous disons ce que dit la loi et quelle teinte choisir.',
     },
     {
       q: 'Qu’est-ce qu’une correction de peinture ?',
@@ -403,7 +403,7 @@ export const services = [
     faq: [
       {
         q: 'Quelle teinte choisir pour l’arrière ?',
-        a: 'Plus le pourcentage est bas, plus la vitre est sombre : 50 % reste léger, 20 % offre une bonne intimité, 5 % correspond à une teinte « limousine ». Nous vous montrons les échantillons avant la pose.',
+        a: 'Plus le pourcentage est bas, plus la vitre est sombre : 50 % reste léger, 25 % offre une bonne intimité, 5 % correspond à une teinte « limousine ». Nous vous montrons les échantillons avant la pose.',
       },
       {
         q: 'Un film clair à l’avant sert-il à quelque chose ?',
@@ -458,7 +458,7 @@ export const services = [
       'Pose, finition des bords et contrôle de l’allumage',
     ],
     law: [
-      'Les feux sont des dispositifs homologués : un film modifie la lumière émise et peut les rendre non conformes pour circuler sur la voie publique, surtout à l’avant.',
+      'Les feux sont des dispositifs homologués : un film modifie la lumière émise, et des feux teintés ne sont pas conformes pour circuler sur la voie publique, à l’avant comme à l’arrière.',
       'Un feu filmé peut être relevé au contrôle technique ou lors d’un contrôle routier. Nous vous expliquons ce cadre avant la pose.',
     ],
     faq: [

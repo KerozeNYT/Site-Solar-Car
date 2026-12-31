@@ -18,7 +18,7 @@ export const vehicleTypes = [
   { id: 'break', label: 'Break', examples: '', model: 'break' },
   { id: 'suv', label: 'Monospace, SUV & 4×4', examples: '', model: 'suv' },
   // examples as supplied by SOLAR CAR 37 — to confirm (they look like SUVs)
-  { id: 'utilitaire', label: 'Utilitaire & mini-van', examples: 'Ford Edge, Mercedes ML…', model: 'utilitaire' },
+  { id: 'utilitaire', label: 'Utilitaire & mini-van', examples: 'Volkswagen Transporter, Renault Trafic…', model: 'utilitaire' },
 ];
 
 /**
@@ -41,7 +41,7 @@ export const tintVehicles = [
   { id: 'suv', label: 'SUV', example: 'BMW X5', cat: 'suv', models: ['BMW X5', 'Peugeot 3008', 'Volkswagen Tiguan'] },
   // its own packages (26 November 2026): the « berline » price with the rear window tinted up to
   // the factory tint line (about half of it), or the whole rear window (`wholeRear`: tint.wholeRearWindow)
-  { id: 'tesla', label: 'Tesla Model 3', example: 'lunette jusqu’au toit', cat: 'berline', models: ['Tesla Model 3'], wholeRear: true },
+  { id: 'tesla', label: 'Tesla Model 3', example: 'lunette en partie', cat: 'berline', models: ['Tesla Model 3'], wholeRear: true },
   { id: 'utilitaire', label: 'Utilitaire', example: 'Volkswagen Transporter', cat: 'utilitaire', models: ['Volkswagen Transporter', 'Renault Trafic', 'Mercedes Vito'] },
 ];
 

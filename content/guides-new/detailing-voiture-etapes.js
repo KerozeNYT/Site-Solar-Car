@@ -22,7 +22,7 @@ export const guide = {
   published: '2026-12-01',
   service: 'detailing-carrosserie',
   still: 'detailing',
-  photo: { id: 'porsche-911-detailing', focus: '50% 84%', alt: 'Porsche 911 orange après un detailing extérieur, devant l’atelier SOLAR CAR 37 de Vouvray' },
+  photo: { id: 'porsche-911-detailing', focus: '50% 84%', alt: 'Porsche 911 après un detailing extérieur, devant l’atelier SOLAR CAR 37 de Vouvray' },
   intro:
     'Le mot « detailing » s’emploie partout, parfois pour un simple lavage soigné. Il désigne pourtant un travail précis : nettoyer la voiture en profondeur, corriger la peinture si elle en a besoin, puis la protéger. Voici ce qu’il recouvre, comment il se déroule à l’atelier, étape par étape, et quel forfait correspond à votre voiture.',
   sections: [

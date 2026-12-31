@@ -130,7 +130,7 @@ export const sections = [
       {
         title: 'Garanti à vie',
         text: [
-          'Notre film nano-céramique posé à l’atelier est garanti à vie. Les conditions de la garantie vous sont remises avec votre facture ; en cas de souci, vous revenez simplement à l’atelier de Vouvray.',
+          'Notre film nano-céramique posé à l’atelier est garanti à vie, film et pose, tant que la voiture est à vous. Le certificat remis à la fin en donne les conditions ; en cas de défaut couvert, la vitre est reprise ou le film remplacé gratuitement à l’atelier.',
         ],
       },
     ],
@@ -315,12 +315,12 @@ export const faq = [
   },
   {
     q: 'Quelle garantie sur vos vitres teintées ?',
-    a: 'Le film nano-céramique posé à l’atelier est garanti à vie. Les conditions de la garantie vous sont remises avec votre facture ; en cas de souci, il suffit de revenir à l’atelier de Vouvray.',
+    a: 'Le film nano-céramique posé à l’atelier est garanti à vie, film et pose, tant que la voiture est à vous. Le certificat remis à la fin en donne les conditions ; en cas de défaut couvert, la vitre est reprise ou le film remplacé gratuitement à l’atelier, à Vouvray.',
   },
   {
     q: 'Combien coûte une voiture entièrement teintée ?',
     a: tint.validated
-      ? `Hors pare-brise, comptez de ${formatPrice(fullMin)} à ${formatPrice(fullMax)} selon la catégorie du véhicule : le forfait vitres arrière, plus ${formatPrice(tint.frontWithRear)} pour les deux vitres avant. Le film de pare-brise se chiffre à part. À l’avant, seul un film qui laisse le vitrage à ${G.frontMin} % au moins est utilisable sur route.`
+      ? `Hors pare-brise, comptez de ${formatPrice(fullMin)} à ${formatPrice(fullMax)} selon la catégorie du véhicule, et ${formatPrice(tint.rearPackage.berline + tint.wholeRearWindow + tint.frontWithRear)} pour une Tesla Model 3 avec la lunette entière : le forfait vitres arrière, plus ${formatPrice(tint.frontWithRear)} pour les deux vitres avant. Le film de pare-brise se chiffre à part. À l’avant, seul un film qui laisse le vitrage à ${G.frontMin} % au moins est utilisable sur route.`
       : `Le prix dépend de la catégorie du véhicule et des vitres traitées : il est établi sur devis. À l’avant, seul un film qui laisse le vitrage à ${G.frontMin} % au moins est utilisable sur route.`,
   },
   {

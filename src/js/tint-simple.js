@@ -4,6 +4,8 @@
  * content/tint-photos.js), cross-faded on every change, and the price at once. (The 3D simulator
  * that stood behind a switch was taken off on 9 December 2026.)
  */
+import { carry } from './or.js';
+
 const fmt = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
 const ZONES = {
   rear: { label: 'Vitres arrière', detail: 'vitres latérales arrière et lunette', file: 'arriere' },
@@ -31,6 +33,8 @@ export function startTintSimple(section) {
   let shown = 0;
   let wanted = '';
   let shownKey = '';
+  // the visitor has set something here (now, or before the browser's arrow brought the page back)
+  let used = [...form.querySelectorAll('input:checked')].some((i) => !i.defaultChecked);
 
   /** the new picture on the hidden layer, then a cross-fade once it is decoded */
   function picture(car, zone) {
@@ -93,8 +97,14 @@ export function startTintSimple(section) {
       book.hidden = p == null;
       book.href = `${book.pathname}?prestation=vitres&vehicule=${encodeURIComponent(car.id)}&formule=${{ rear: 'rear', front: 'front', all: 'full' }[zone]}`;
     }
+    if (!used) return;
+    carry(quote.href);
+    if (book && p != null) carry(book.href);
   }
-  form.addEventListener('change', update);
+  form.addEventListener('change', () => {
+    used = true;
+    update();
+  });
   form.addEventListener('submit', (e) => e.preventDefault());
   for (const b of section.querySelectorAll('[data-view]'))
     b.addEventListener('click', () => {

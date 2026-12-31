@@ -380,7 +380,7 @@ export async function proSheetPdf(pro, opts = {}) {
     y -= 10;
     note(
       'La loi : des feux qui restent visibles',
-      'Les feux sont des dispositifs homologués : un film modifie la lumière émise et peut les rendre non conformes pour circuler sur la voie publique, surtout à l’avant. Nous conseillons une intensité qui garde les feux bien visibles et informons le client avant la pose.',
+      'Les feux sont des dispositifs homologués : un film modifie la lumière émise, et des feux teintés ne sont pas conformes pour circuler sur la voie publique, à l’avant comme à l’arrière. Nous conseillons une intensité qui garde les feux bien visibles et informons le client avant la pose.',
       { fill: hex('#fff7e6'), line: hex('#f0d9a6') }
     );
   }

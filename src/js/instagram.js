@@ -36,7 +36,7 @@ export async function showInstagram(section) {
   const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   list.innerHTML = posts
     .map((p) => {
-      const when = p.time && !Number.isNaN(+p.time) ? day.format(p.time) : '';
+      const when = p.time && !Number.isNaN(+p.time) ? day.format(p.time).replace(/\b1 (?=[a-zéû])/, '1er ') : '';
       const short = p.caption.length > 140 ? `${p.caption.slice(0, 137).trimEnd()}…` : p.caption;
       const alt = short || `Publication Instagram${when ? ` du ${when}` : ''}`;
       const badge = p.type === 'VIDEO' ? 'Vidéo' : p.type === 'CAROUSEL_ALBUM' ? 'Album' : '';

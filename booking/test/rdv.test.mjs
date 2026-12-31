@@ -760,7 +760,7 @@ test('« Ma journée »: the stages (« prêt » e-mailed), the rest taken, the 
   let fp = await (await go(`${href}/certificat`)).text();
   assert.match(fp, /name="c_email" type="email" value="hugo@example\.com"/);
   assert.match(fp, /name="marque" value="Peugeot"/);
-  assert.match(fp, /name="g_avant" data-front[^>]*>[^]*?<option value="70" selected>70 % · conforme/);
+  assert.match(fp, /name="g_avant" data-front[^>]*>[^]*?<option value="70" selected>70 % · à mesurer/);
   assert.match(fp, /<option value="15">15 % · non conforme/);
   assert.match(fp, /data-waiver hidden/);
   mails.length = 0;
@@ -2416,7 +2416,7 @@ test('a long job (« Durée » 24 h): it fills the blocks 8-12, 13-17 one after 
   assert.deepEqual(blocks(), [`${thu.slice(5)} 08:00-12:00`, `${thu.slice(5)} 13:00-17:00`, `${fri.slice(5)} 08:00-12:00`, `${fri.slice(5)} 13:00-17:00`, `${mon.slice(5)} 08:00-12:00`, `${mon.slice(5)} 13:00-17:00`]);
   assert.ok(cal[CAR].some((e) => e.extendedProperties?.private?.suiteOf === first.id && /\(suite 6\/6\)$/.test(e.summary)));
   // the client's e-mail: from Thursday 8 h to Monday 17 h
-  assert.match(mails.find((m) => m.to[0] === 'covering@example.com').html, /8\sh\s00 → lundi\s\d+\s\S+,\s17\sh\s00/);
+  assert.match(mails.find((m) => m.to[0] === 'covering@example.com').html, /8\sh\s00 → lundi\s\d+(er)?\s\S+,\s17\sh\s00/);
   // « Ma journée » on the Friday and the Monday: the car, its block
   assert.match(await (await go(`/atelier/ecran?date=${fri}`)).text(), /Lucas Martin[^]*?jour 2\/3/);
   assert.match(await (await go(`/atelier/ecran?date=${mon}`)).text(), /Lucas Martin[^]*?jour 3\/3/);
@@ -2978,7 +2978,7 @@ test('a certificate from the client card, without an appointment: the car chosen
   const pg = await (await go(href)).text();
   assert.match(pg, /Certificat <em>sans rendez-vous<\/em>/);
   assert.match(pg, /Tesla Model 3 · MM-555-NN/);
-  assert.match(pg, /Certificat de pose — vitres teintées<\/b><small>pose du [^<]* · conforme/);
+  assert.match(pg, /Certificat de pose — vitres teintées<\/b><small>pose du [^<]* · avant non mesuré/);
   assert.match(pg, new RegExp(`href="/atelier/clients/${id}"`));
   assert.match(await (await go(`${href}/certificat/apercu`)).text(), /<iframe src="[^"]+\/certificat\.pdf/);
   const pdf = Buffer.from(await (await go(`${href}/certificat.pdf`)).arrayBuffer());
@@ -2992,7 +2992,7 @@ test('a certificate from the client card, without an appointment: the car chosen
   assert.match(m.html, /Tesla Model 3/);
   // on the card, with its state; no appointment was made, nothing in the agenda
   card = await (await go(`/atelier/clients/${id}`)).text();
-  assert.match(card, /id="certificats"[^]*?<b>Tesla Model 3 — MM-555-NN<\/b><br><span class="dim">sans rendez-vous · pose du [^<]*<\/span><\/a><span><span class="tag tag--ok">vitres · conforme<\/span>/);
+  assert.match(card, /id="certificats"[^]*?<b>Tesla Model 3 — MM-555-NN<\/b><br><span class="dim">sans rendez-vous · pose du [^<]*<\/span><\/a><span><span class="tag tag--warn">vitres · avant non mesuré<\/span>/);
   assert.equal(sql('SELECT COUNT(*) AS n FROM bookings WHERE client_id = ?', id)[0].n, 0);
   // the rest of an appointment's page is not reachable from a paper
   for (const what of ['etape', 'encaisser', 'annuler', 'facture/brouillon', 'ajout']) {
@@ -3111,7 +3111,7 @@ test('the certificate follows the client card (Max, 10 December 2026): the e-mai
   const pv = await (await go(`${href}/certificat/apercu`)).text();
   assert.match(pv, /Vitres teintées · posées le 3 décembre 2026/);
   assert.match(pv, /Envoyer le certificat à max\.nouveau@example\.com/);
-  assert.match(await (await go(href)).text(), /<small>pose du 3 déc\. 2026 · conforme/);
+  assert.match(await (await go(href)).text(), /<small>pose du 3 déc\. 2026 · avant non mesuré/);
   mails.length = 0;
   r = await go(`${href}/envoyer`, { method: 'POST', form: { doc: 'certificat' } });
   assert.match(where(r).searchParams.get('ok'), /Certificat envoyé à max\.nouveau@example\.com/);

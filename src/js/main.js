@@ -320,11 +320,23 @@ for (const box of document.querySelectorAll('[data-how-heard]')) {
   sync();
 }
 
+// ---------------------------------------------------------------- the year of the footer
+// (nothing is rebuilt on the 1st of January)
+for (const el of document.querySelectorAll('[data-year]')) el.textContent = new Date().getFullYear();
+
 // ---------------------------------------------------------------- online booking
+/** a file that does not arrive (the line drops, the page was open while a new version went online): the block says so,
+ *  in place of a form that would do nothing or of « Chargement… » (src/templates/pages.js, lostNote) */
+const lost = (el) => () => {
+  const note = el.querySelector('[data-lost]');
+  note.querySelector('a').href = location.pathname + location.search;
+  for (const x of el.querySelectorAll('form, .booking__summary, [data-qa-lead], [data-done-lead], [data-view-lead], [data-pm-loading]')) x.hidden = true;
+  note.hidden = false;
+};
 const bookingEl = document.querySelector('[data-booking]');
-if (bookingEl) import('./booking.js').then((m) => m.startBooking(bookingEl));
+if (bookingEl) import('./booking.js').then((m) => m.startBooking(bookingEl), lost(bookingEl));
 const bookingDone = document.querySelector('[data-booking-done]');
-if (bookingDone) import('./booking.js').then((m) => m.startBookingDone(bookingDone));
+if (bookingDone) import('./booking.js').then((m) => m.startBookingDone(bookingDone), lost(bookingDone));
 // a quote accepted from the button of its e-mail (/devis/)
 // the gift card and SOLAR CAR Premium (content/offers.js): their pages, and the 3D cards
 // shown elsewhere (the home page's teaser)
@@ -342,7 +354,7 @@ const offerPages = [
     const el = document.querySelector(sel);
     if (!el) continue;
     started = true;
-    (mod === './gift.js' ? import('./gift.js') : import('./premium.js')).then((m) => m[fn](el));
+    (mod === './gift.js' ? import('./gift.js') : import('./premium.js')).then((m) => m[fn](el), lost(el));
   }
   // the other cards of the page (teasers, cross-links): mounted once near the screen
   const loose = [...document.querySelectorAll('[data-card3d]')];
@@ -366,7 +378,7 @@ const offerPages = [
 }
 
 const quoteAccept = document.querySelector('[data-quote-accept]');
-if (quoteAccept) import('./quote-accept.js').then((m) => m.startQuoteAccept(quoteAccept));
+if (quoteAccept) import('./quote-accept.js').then((m) => m.startQuoteAccept(quoteAccept), lost(quoteAccept));
 
 // ---------------------------------------------------------------- simulators
 // window tint simulator, simple mode (photos): no 3D, started at once
@@ -653,6 +665,13 @@ async function drawable(file) {
   }
 }
 
+/** what a chosen file is. A computer that does not know the photos of an iPhone (.HEIC) says nothing of
+ *  them: the end of their name does */
+const typeOf = (f) => {
+  const end = /\.(hei[cf]|avif|jpe?g|png|webp|pdf)$/i.exec(f.name)?.[1].toLowerCase().replace('jpg', 'jpeg');
+  return f.type || (!end ? '' : end === 'pdf' ? 'application/pdf' : `image/${end}`);
+};
+
 /**
  * An attachment ready to send to the site's server: a photo made lighter (2000 px on its longest
  * side, JPEG; its position and camera details dropped with it), a PDF as it is. A photo the
@@ -660,11 +679,12 @@ async function drawable(file) {
  */
 async function prepareFile(file) {
   let blob = file;
-  let { name, type } = file;
+  let { name } = file;
+  let type = typeOf(file);
   // since iOS 26.4 an iPhone hands over its HEIC files untouched: many computers cannot open them,
   // so any format but JPEG, PNG and WebP is sent as a JPEG, even when the JPEG weighs more
   const open = /^image\/(jpeg|png|webp)$/i.test(type);
-  if (open || /^image\/(heic|heif|avif|bmp)$/i.test(type) || (!type && /\.(hei[cf]|avif)$/i.test(name))) {
+  if (open || /^image\/(heic|heif|avif|bmp)$/i.test(type)) {
     try {
       const bmp = await drawable(file);
       const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
@@ -985,7 +1005,7 @@ if (form) {
     // detailing packages (content/sections/detailing-carrosserie.js); the iridescent windshield film
     // alone (/pare-brise-irise/)
     const label = { essentiel: 'Essentiel', eclat: 'Éclat', correction: 'Correction', signature: 'Signature céramique', 'pare-brise-irise': 'Pare-brise irisé (couleur à préciser)' }[forfait];
-    const lines = [config ? 'Configuration choisie sur le simulateur :' : `Forfait souhaité : ${label || forfait}`];
+    const lines = [config ? 'Configuration choisie sur le simulateur\u00a0:' : `Forfait souhaité\u00a0: ${label || forfait}`];
     if (config) lines.push(config);
     if (vehicle && !(config || '').includes(vehicle)) lines.push(`Catégorie de véhicule : ${vehicle}`);
     msg.value = lines.join('\n') + '\n\n';
@@ -1235,7 +1255,7 @@ if (form) {
     const files = fileInput ? [...fileInput.files] : [];
     const maxMb = Number(fileInput?.dataset.maxMb || 10);
     const direct = /\/api\/demande$/.test(form.action);
-    if ((!direct && files.reduce((a, f) => a + f.size, 0) > maxMb * 1024 * 1024) || files.some((f) => !/^image\/|pdf$/.test(f.type))) {
+    if ((!direct && files.reduce((a, f) => a + f.size, 0) > maxMb * 1024 * 1024) || files.some((f) => !/^image\/|pdf$/.test(typeOf(f)))) {
       status.textContent = `Pièces jointes : images ou PDF uniquement, ${maxMb} Mo maximum au total.`;
       status.classList.add('is-error');
       fileInput.focus();

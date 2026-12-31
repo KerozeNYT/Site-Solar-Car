@@ -11,12 +11,12 @@ import { business as B } from '../content/site.js';
 import { bookingRules as R, formatDuration, discountLines, CANALS, canalLead, depositName } from '../content/booking.js';
 import { vatNote } from '../content/pricing.js';
 import { premium as P, giftTimeText } from '../content/offers.js';
-import { CHEQUE, dayWords, whenWords } from './cheque.js';
+import { CHEQUE, dayWords, whenWords, premier } from './cheque.js';
 
 const euros = (n) => `${n.toFixed(2).replace('.', ',').replace(',00', '')} €`;
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const hour = (t) => t.replace(/^0/, '').replace(':', ' h ');
-const dayLabel = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const dayLabel = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/ 1 (?=[a-zéû])/, ' 1er ');
 const address = `${B.address.street}, ${B.address.postalCode} ${B.address.city}`;
 const route = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${B.name}, ${address}`)}`;
 
@@ -294,6 +294,7 @@ ${practical(c)}
 ${small('La teinte se choisit avec vous à l’atelier, le jour du rendez-vous. Prévoyez de déposer le véhicule à l’heure indiquée.')}
 ${small(b.mode === 'none' ? `Un empêchement ? Prévenez-nous au plus vite au ${tel()}.` : `${esc(R.depositRule)} Pour nous prévenir : ${tel()}. <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">Conditions de réservation</a>.`)}
 ${small(`<span style="color:#3b3833">${esc(b.mode === 'none' ? R.lateRuleNoDeposit : R.lateRule)}</span>`)}
+${b.mode === 'deposit' || b.mode === 'full' ? small('Réservation à distance : vous disposez d’un droit de rétractation de 14 jours à compter de votre paiement (articles L221-18 et suivants du Code de la consommation). Détails et formulaire dans les conditions de réservation.') : ''}
 ${small('Le rendez-vous est joint à cet e-mail : ouvrez le fichier pour l’ajouter à votre agenda.')}${attachedText(b.files)}`
         ),
         attachments: [
@@ -334,7 +335,7 @@ function linkRows(q, b, due, mode) {
 export async function sendPaymentLink(env, b) {
   if (!env.RESEND_API_KEY) throw new Error('mail not set');
   const { q, c, date, time, end, due, mode, url, expires, note } = b;
-  const until = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(expires)).replace(':', ' h ');
+  const until = premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(expires))).replace(':', ' h ');
   const what = mode === 'full' ? 'le règlement' : depositName(q, due) === 'acompte' ? `l’acompte de ${euros(due)}` : `l’${depositName(q, due).replace('acompte', 'acompte de')}`;
   // (b.dry: the e-mail made, not sent — « Voir l'e-mail » before sending it again, 1 December 2026)
   const mail = {
@@ -434,7 +435,7 @@ export const ibanText = (iban) => String(iban || '').replace(/\s+/g, '').toUpper
 export async function sendTransferAsk(env, b) {
   if (!env.RESEND_API_KEY) throw new Error('mail not set');
   const { q, c, date, time, end, due, until, ref, rib = {}, note } = b;
-  const by = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(until));
+  const by = dayWords(until);
   const left = Math.round((q.total - due) * 100) / 100;
   const mono = (t) => `<span style="font-family:Menlo,Consolas,'Courier New',monospace;font-size:15px;letter-spacing:.02em;color:#111">${t}</span>`;
   const ribBox = `${h2('Virement de l’acompte')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f4ee;border:1px solid #e4ddd0;border-radius:16px"><tr><td style="padding:14px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${[
@@ -566,7 +567,7 @@ export async function sendBookingUpdate(env, b) {
     html: card(
       { badge: ['Rendez-vous mis à jour', 'info'], kicker: 'Votre rendez-vous', ...bandWhen(date, time) },
       `${preview?.length ? `<p style="margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#fff4d6;color:#7a5a00;font-size:13px">Aperçu pour l’atelier : rien n’a été enregistré ni envoyé à ${esc(c.email || 'au client')}. Voici l’e-mail qu’il recevra.</p>` : ''}${intro(note ? esc(note) : `Bonjour ${esc(c.firstName || '')},\ncomme convenu, voici le récapitulatif de votre rendez-vous avec ${what}.`)}${files.length ? small(`Le devis à jour est joint à cet e-mail (${esc(files.map((f) => f.filename).join(', '))}) : il remplace le précédent, votre rendez-vous est maintenu.`) : ''}
-${pay ? `${action(pay.url, `Régler l’acompte de ${euros(pay.amount)}`)}${small(`Paiement sécurisé par Stripe, possible jusqu’au ${esc(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(pay.expires)).replace(':', ' h '))}.`)}` : ''}
+${pay ? `${action(pay.url, `Régler l’acompte de ${euros(pay.amount)}`)}${small(`Paiement sécurisé par Stripe, possible jusqu’au ${esc(premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(pay.expires))).replace(':', ' h '))}.`)}` : ''}
 ${services(items)}
 ${moneyBox([['Total', euros(total)], ['Déjà réglé', paid ? gold(euros(paid)) : ''], ['Acompte demandé', pay ? euros(pay.amount) : ''], ['À régler à l’atelier', pay ? `${goldStrong(euros(Math.max(0, due - pay.amount)))} après l’acompte` : goldStrong(due ? euros(due) : 'rien, tout est réglé'), true], ['Trop-perçu', over > 0 && !pay ? `${euros(over)}, réglé avec vous à l’atelier` : '']], vatNote)}
 ${practical(c)}
@@ -590,7 +591,7 @@ export async function sendDepositRequest(env, b) {
   const left = Math.max(0, Math.round((total - paid - pay.amount) * 100) / 100);
   // « 30 % » said when it is the usual rate
   const rate = Math.abs(Math.round(total * R.depositRate * 100) / 100 - pay.amount) < 0.02 ? ` de ${Math.round(R.depositRate * 100)} %` : '';
-  const until = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(pay.expires)).replace(':', ' h ');
+  const until = premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(pay.expires))).replace(':', ' h ');
   const site = esc(env.SITE_URL || B.siteUrl);
   await send(env, {
     to: preview?.length ? preview : [c.email],
@@ -671,7 +672,7 @@ ${b.referral?.code ? giftCard(env, b.referral) : ''}`
 
 /** the client's referral code as a gift card to give (or to use for another car), in the e-mail */
 function giftCard(env, r) {
-  const until = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(r.expires));
+  const until = dateFr(r.expires);
   const link = `${env.SITE_URL || B.siteUrl}/reservation/?code=${encodeURIComponent(r.code)}`;
   return `<p style="margin:28px 0 10px;font-size:15px;line-height:1.5;color:#111"><strong>P.-S.</strong> Le bouche-à-oreille, c’est ce qui nous fait le plus plaisir : voici une carte cadeau à offrir à un proche, ou à garder pour une autre voiture.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0c0f;border:1px solid #e9cd82;border-radius:16px">
@@ -693,7 +694,7 @@ function giftCard(env, r) {
  */
 export async function sendCheckIn(env, x) {
   const v = x.voucher;
-  const until = v ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(v.expires)) : '';
+  const until = v ? dateFr(v.expires) : '';
   // (a voucher is a gift card on the booking page: its own field, with a promotion code)
   const book = v ? `${site(env)}/reservation/?cadeau=${encodeURIComponent(v.code)}` : '';
   const view = v ? `${site(env)}/carte-cadeau/voir/?bon=${encodeURIComponent(v.code)}` : '';
@@ -726,7 +727,7 @@ ${giftCardHtml(env, { look: 'or', to_name: v.name || x.c.firstName || '', sender
 const displayName = (s) => String(s || '').replace(/["<>\\\r\n,;]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70);
 /** the address part of env.MAIL_FROM ("SOLAR CAR 37 <reservation@solarcar37.fr>") */
 const fromAddress = (env) => (String(env.MAIL_FROM || '').match(/<([^>]+)>/) || [])[1] || String(env.MAIL_FROM || '').trim() || 'onboarding@resend.dev';
-const whenFr = (ms) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(ms)).replace(':', ' h ');
+const whenFr = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(ms))).replace(':', ' h ');
 const para = (s) => esc(s).replace(/\n/g, '<br>');
 const plain = (pairs) =>
   pairs
@@ -747,7 +748,7 @@ const named = (name, address) => `"${displayName(name).replace(/"/g, '')}" <${ad
 const whoOf = (r) => [r.first ?? r.c?.firstName, r.last ?? r.c?.lastName].filter(Boolean).join(' ') || 'Client';
 /** the booking server's own address (the workshop's space) */
 const serverUrl = () => String(R.api || '').replace(/\/$/, '');
-const dateFr = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms));
+const dateFr = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms)));
 /** « 1 190 € », « 1 190,50 € » (French spacing) */
 const money = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n);
 const threadHeaders = (ids = []) => (ids.length ? { 'In-Reply-To': ids.at(-1), References: ids.slice(-10).join(' ') } : undefined);
@@ -1027,7 +1028,7 @@ const site = (env) => String(env.SITE_URL || B.siteUrl).replace(/\/$/, '');
 const GOLD = '#e9cd82';
 const INK = '#f1ede4';
 const MUTED = '#a9a396';
-const longDay = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const longDay = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/ 1 (?=[a-zéû])/, ' 1er ');
 const fullDate = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms));
 const lp = (html, extra = '') => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${INK};${extra}">${html}</p>`;
 const goldButton = (href, label) => `<a href="${esc(href)}" style="display:inline-block;background:${GOLD};color:#0b0c0f;text-decoration:none;font-weight:800;font-size:15px;padding:14px 24px;border-radius:999px">${esc(label)}</a>`;
@@ -1467,7 +1468,7 @@ export async function sendCampaignBatch(env, mails) {
 
 
 // ---------------------------------------------------------------- the day of an appointment (21 November 2026)
-const longFr = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const longFr = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/ 1 (?=[a-zéû])/, ' 1er ');
 const firstOf = (c) => esc(c.firstName || c.first || '');
 
 /** an appointment moved by the workshop: the new day and time. b: { c, date, time, end, oldDate,

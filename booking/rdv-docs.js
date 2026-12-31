@@ -7,8 +7,9 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { business as B } from '../content/site.js';
 import { bookingRules as R } from '../content/booking.js';
 import { tintFilm as F, tint, lights as LIGHTS, headlightFilm as HF } from '../content/pricing.js';
-import { glazing } from '../content/regulation.js';
+import { glazing, onTypicalGlass } from '../content/regulation.js';
 import { plain } from './devis.js';
+import { premier } from './cheque.js';
 
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const INK = hex('#15130f');
@@ -66,7 +67,7 @@ export const CHECKS = [
   ['interieur', 'Intérieur : garnitures fragiles ou abîmées'],
 ];
 
-const dayFr = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms));
+const dayFr = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms)));
 const timeFr = (ms) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: R.timeZone }).format(new Date(ms)).replace(':', ' h ');
 const dataUrlBytes = (u) => {
   const m = String(u || '').match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
@@ -279,16 +280,17 @@ export const measureOf = (v) => {
 /**
  * The law for the front of this car (the windscreen and the front side windows, R316-3):
  * { none } nothing tinted at the front; else { ok, low (the windows below the threshold), front,
- * measure }. A measure of the glazing with its film (a transmission meter), when given, decides
- * with the shades; without it, the shade of the film.
+ * measure, open }. A measure of the glazing with its film (a transmission meter), when given, decides
+ * with the shades; without it, the shade of the film. `open`: a film at or above the threshold and
+ * nothing measured: the glass takes its share of the light too, so nobody can say « conforme ».
  */
 export function conformity(cert) {
   const shades = cert?.shades || {};
   const front = ['pare_brise', 'avant_g', 'avant_d'].filter((k) => shades[k]);
-  if (!front.length) return { none: true, ok: true, low: [], front, measure: null };
+  if (!front.length) return { none: true, ok: true, open: false, low: [], front, measure: null };
   const low = front.filter((k) => vltOf(k, shades[k]) < glazing.frontMin);
   const measure = measureOf(cert.measure);
-  return { none: false, ok: !low.length && (measure == null || measure >= glazing.frontMin), low, front, measure };
+  return { none: false, ok: !low.length && (measure == null || measure >= glazing.frontMin), open: !low.length && measure == null, low, front, measure };
 }
 
 /** the windows below the threshold, in words: « vitres avant à 15 % et pare-brise teinté 50 % » */
@@ -429,12 +431,14 @@ function certTools(k, head, sub) {
   k.need = (h, floor = 50) => {
     if (k.y - h < floor) k.newPage(head, sub);
   };
-  /** a coloured box: a title, lines; drawn at k.y, its height returned */
+  /** a coloured box: a title, lines; drawn at k.y, its height returned. `ok`: true (green), false
+   *  (red) or null (gold: nothing established) */
   k.stamp = (x, w, ok, title, lines, { size = 8.6 } = {}) => {
+    const [soft, line, ink] = ok == null ? [GOLD_SOFT, GOLD_LINE, hex('#8a6512')] : ok ? [OK_SOFT, OK_LINE, OK] : [BAD_SOFT, BAD_LINE, BAD];
     const wrapped = lines.map((l) => k.wrap(l, size, w - 30));
     const h = 40 + wrapped.reduce((a, ls) => a + ls.length * (size + 2.6) + 4, 0);
-    k.box(x, k.y - h, w, h, { fill: ok ? OK_SOFT : BAD_SOFT, line: ok ? OK_LINE : BAD_LINE, r: 12 });
-    k.text(title, x + 15, k.y - 22, { size: 11.5, f: k.bold, color: ok ? OK : BAD, spacing: 0.8 });
+    k.box(x, k.y - h, w, h, { fill: soft, line, r: 12 });
+    k.text(title, x + 15, k.y - 22, { size: 11.5, f: k.bold, color: ink, spacing: 0.8 });
     let yy = k.y - 40;
     for (const ls of wrapped) {
       for (const l of ls) {
@@ -581,9 +585,9 @@ export async function certificatePdf(bk0, cert, opts = {}) {
     : conf.ok
       ? conf.measure != null
         ? [`Mesuré sur le véhicule, film posé : ${pct(conf.measure)} de lumière à l’avant.`, law, 'À l’arrière, la teinte est libre.']
-        : [`À l’avant : ${films.join(', ')}, la teinte autorisée.`, law, 'Le seuil s’applique au vitrage complet : sur un verre d’origine déjà teinté, seule une mesure fait foi. À l’arrière, la teinte est libre.']
+        : [`À l’avant : ${films.join(', ')}. Le vitrage n’a pas été mesuré avec son film.`, law, `Le verre d’origine retient déjà une part de la lumière : un film à ${glazing.frontMin} % sur un verre à ${glazing.typicalGlass} % donne environ ${onTypicalGlass(glazing.frontMin)} %. Seule une mesure dit si l’avant est conforme. À l’arrière, la teinte est libre.`]
       : [`${lowText(cert, conf.low.length ? conf.low : conf.front).replace(/^./, (c) => c.toUpperCase())}${conf.measure != null ? ` (mesuré : ${pct(conf.measure)})` : ''} : sous le seuil légal.`, law, `Posé à la demande expresse du client${cert.ackAt ? ', qui a accepté la décharge de responsabilité (page 2)' : ' : voir la décharge de responsabilité (page 2)'}.`];
-  const sh = k.stamp(lx, lw, conf.ok, conf.ok ? 'CONFORME' : 'NON CONFORME POUR LA VOIE PUBLIQUE', confLines, { size: 8.2 });
+  const sh = k.stamp(lx, lw, conf.open ? null : conf.ok, conf.open ? 'CONFORMITÉ NON MESURÉE' : conf.ok ? 'CONFORME' : 'NON CONFORME POUR LA VOIE PUBLIQUE', confLines, { size: 8.2 });
   k.y = Math.min(k.y - sh, y0 - 26) - 14;
   if (String(cert.notes || '').trim()) {
     k.need(40);

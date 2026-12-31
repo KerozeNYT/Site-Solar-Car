@@ -2,7 +2,7 @@
  * The 3D cards of the gift card and of SOLAR CAR Premium (src/templates/pages.js, giftCardHtml /
  * premiumCardHtml; styles « 3D cards » in src/styles/main.css): HTML and CSS only, no WebGL.
  * The card leans towards the pointer (or the finger dragged on it), a light slides over its foil,
- * it sways slowly when left alone; a click, a tap, Enter or the « Retourner » button turns it
+ * it sways slowly when left alone; a click, a tap or the « Retourner » button (the keyboard) turns it
  * over. Visitors who reduce motion get a still card that turns over at once.
  *
  *   mountCard(stage) → { flip(state?), set(key, value), look(id), tier(id) }
@@ -105,25 +105,18 @@ export function mountCard(stage) {
     if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
   });
   if (!still) card.addEventListener('click', (e) => {
-    // a drag to look at the card is not a tap (a keyboard « click » has detail 0)
-    if (e.detail && dragged) {
+    // a drag to look at the card is not a tap
+    if (dragged) {
       dragged = false;
       return;
     }
     flip();
-  });
-  if (!still) card.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      flip();
-    }
   });
   for (const b of stage.querySelectorAll('[data-card-flip]')) b.addEventListener('click', () => flip());
 
   function flip(state = !flipped) {
     flipped = !!state;
     card.classList.toggle('is-flipped', flipped);
-    if (!still) card.setAttribute('aria-pressed', String(flipped));
     for (const b of stage.querySelectorAll('[data-card-flip]')) b.setAttribute('aria-pressed', String(flipped));
     // the hidden face is not read aloud (a still card is a picture: hidden as a whole)
     if (still) return;
@@ -184,11 +177,11 @@ export function mountAll(root = document) {
 }
 
 /** « 15 nov. 2027 » */
-export const shortDate = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)) : '');
+export const shortDate = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)).replace(/\b1 (?=[a-zéû])/, '1er ') : '');
 /** « 11/27 » (a card's validity) */
 export const monthYear = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { month: '2-digit', year: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(ms)) : '');
 /** « 15 novembre 2027 » */
-export const longDate = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)) : '');
+export const longDate = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)).replace(/\b1 (?=[a-zéû])/, '1er ') : '');
 /** « 100 € », « 72,50 € » */
 export const euros = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 /** the part of the address before a page of the site (the preview lives in a sub-folder) */

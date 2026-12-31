@@ -321,8 +321,8 @@ ${noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robo
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(abs(b, path))}">
 <meta property="og:image" content="${esc(abs(b, image))}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="${/-1600\.jpg$/.test(image) ? 1600 : 1200}">
+<meta property="og:image:height" content="${/-1600\.jpg$/.test(image) ? 900 : 630}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon-48.png?v=2" sizes="48x48" type="image/png">
@@ -380,7 +380,7 @@ function premiumPitch(ctx, s) {
   const rows =
     s.slug === 'vitres-teintees'
       ? [
-          ['3/4 arrière, la plus petite pose', m.tintFrom],
+          ['3/4 arrière, au premier prix', m.tintFrom],
           ['3/4 arrière d’une berline', T.rearPackage.berline],
           ['Toutes les vitres d’un SUV', T.rearPackage.suv + T.frontWithRear],
         ].filter(([, v]) => v > 0)
@@ -403,7 +403,7 @@ function premiumPitch(ctx, s) {
         <div class="pp__text">
           <p class="kicker pp__kicker"><span aria-hidden="true">✦</span> ${esc(premium.name)}<span class="btn-premium__plus">+</span></p>
           <h2 id="premium-${s.slug}">${firstCar ? 'Rentable dès la première voiture' : `Rentabilisée dès ${e(m.breakEven)} de prestation`}</h2>
-          <p class="lead">${price} par an, −${premium.percent} % sur toutes les prestations toute l’année : la carte est remboursée dès <b>${e(m.breakEven)}</b> de prestation${firstCar ? `, et la plus petite pose de vitres teintées (${e(m.tintFrom)}) les dépasse déjà` : ''}. Au-delà, tout ce que vous économisez est pour vous.</p>
+          <p class="lead">${price} par an, −${premium.percent} % sur toutes les prestations toute l’année : la carte est remboursée dès <b>${e(m.breakEven)}</b> de prestation${firstCar ? `, et une pose de vitres teintées à l’arrière (dès ${e(m.tintFrom)}) suffit` : ''}.</p>
           ${foldText(`<ul class="pp__calc" aria-label="Exemples avec la carte">${table}</ul>
           <p class="pp__gifts">En plus, un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : microfibre et parfum, carte cadeau de 50 €, vitres avant offertes, feux teintés offerts…</p>`, premium.name, 'Voir des exemples et les cadeaux')}
           <p class="ctas"><a class="btn-premium btn-premium--big" href="/premium/"><span class="btn-premium__spark" aria-hidden="true">✦</span><span>Je prends la carte<b class="btn-premium__plus">+</b></span><span class="btn-premium__tag">${price}</span></a></p>
@@ -830,6 +830,8 @@ const heroPicture = (p) =>
   p.wide
     ? `<picture><source media="(min-width: 761px)" srcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" sizes="100vw" width="1600" height="900"><source type="image/avif" media="(max-width: 760px)" srcset="${RP}${p.id}-phone.avif" width="750" height="1200"><source media="(max-width: 760px)" srcset="${RP}${p.id}-phone.webp" width="750" height="1200">${photo(p, { eager: true })}</picture>`
     : photo(p, { eager: true });
+/** a photo taken upright, without a wide cut: on a computer it stays on the right of the header (main.css) */
+const heroClass = (p) => `service-hero__media${p && !p.wide ? ' service-hero__media--haut' : ''}`;
 const heroPreload = (p) =>
   p.wide
     ? `<link rel="preload" as="image" media="(min-width: 761px)" href="${RP}${p.id}-wide-1600.webp" imagesrcset="${RP}${p.id}-wide-960.webp 960w, ${RP}${p.id}-wide-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">\n<link rel="preload" as="image" type="image/avif" media="(max-width: 760px)" href="${RP}${p.id}-phone.avif" fetchpriority="high">`
@@ -1151,7 +1153,7 @@ function askStrip(ctx, B, a) {
   const call = b.phone ? `<a class="btn btn--ghost" href="${telHref(b.phone)}">${ICONS.phone} Appeler</a>` : '';
   const buttons =
     a.main === 'book' && online
-      ? `<a class="btn btn--primary" href="/reservation/${B.book ? `?prestation=${esc(B.book)}` : ''}">Choisir mon créneau</a>${call}`
+      ? `<a class="btn btn--primary" href="/reservation/${B.book ? `?prestation=${esc(B.book)}` : ''}">Prendre RDV</a>${call}`
       : a.main === 'chat' && chat
         ? `${photoChat('btn--primary')}${quote('btn--ghost')}`
         : `${quote('btn--primary')}${chat ? photoChat('btn--ghost') : call}`;
@@ -1464,7 +1466,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   const body = `
   <article class="service">
     <header class="service-hero">
-      <div class="service-hero__media">${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>
+      <div class="${heroClass(hero)}">${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
@@ -1607,7 +1609,7 @@ export function modelPage(ctx, m) {
 
 // ------------------------------------------------------------------------- covering & déchromage
 /** frDate for an ISO day (2026-10-13 -> 13 octobre 2026) */
-const frDay = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const frDay = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^1 /, '1er ');
 
 function coveringServicePage(ctx, s) {
   const b = ctx.business;
@@ -1691,7 +1693,7 @@ function coveringServicePage(ctx, s) {
   const body = `
   <article class="service service--covering">
     <header class="service-hero service-hero--light">
-      <div class="service-hero__media">${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>
+      <div class="${heroClass(hero)}">${hero ? `${heroPicture(hero)}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : `${still(s.still, CP.heroAlt, { eager: true })}<p class="service-hero__credit">Rendu 3D indicatif</p>`}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
@@ -1948,7 +1950,7 @@ export function legalPage(ctx) {
       <p><strong>Données et finalité :</strong> les informations saisies dans le formulaire (identité, coordonnées, véhicule, prestation, message et éventuelles photos) servent uniquement à répondre à votre demande de devis ou de rendez-vous et à son suivi. Elles ne sont ni vendues ni cédées. N’envoyez que les photos utiles à la demande (inutile, par exemple, de joindre une carte grise complète).</p>
       <p><strong>Base légale :</strong> les mesures précontractuelles prises à votre demande (article 6.1.b du RGPD).</p>
       <p><strong>Fichier clients :</strong> vos demandes de devis et vos réservations en ligne sont aussi enregistrées dans le fichier clients de l’atelier (hébergé par Cloudflare), réservé à l’atelier, pour le suivi de vos demandes et de vos rendez-vous. Une fiche sans nouveau contact pendant 3 ans est effacée automatiquement.</p>
-      <p><strong>Destinataires :</strong> l’atelier uniquement.${ctx.booking?.bookingRules?.api ? ' Le formulaire de devis est transmis au serveur du site (hébergé par Cloudflare), qui envoie votre demande par e-mail à l’atelier et vous en adresse un accusé de réception. Les e-mails du site (accusé de réception d’une demande, confirmation et rappel d’un rendez-vous) passent par le service d’envoi Resend (Resend, Inc.), prestataire établi hors de l’Union européenne, qui ne les utilise pas à d’autres fins.' : b.formEndpoint && /formsubmit\.co/.test(b.formEndpoint) ? ' Le formulaire est acheminé par le service FormSubmit (formsubmit.co), prestataire établi hors de l’Union européenne, qui transmet votre demande par e-mail à l’atelier sans la publier.' : ''}</p>
+      <p><strong>Destinataires :</strong> l’atelier${ctx.booking?.bookingRules?.api ? ' et ses prestataires techniques, chacun pour sa part. Le formulaire de devis est transmis au serveur du site (hébergé par Cloudflare), qui envoie votre demande par e-mail à l’atelier et vous en adresse un accusé de réception. Les e-mails du site (accusé de réception d’une demande, confirmation et rappel d’un rendez-vous) passent par le service d’envoi Resend (Resend, Inc.), prestataire établi hors de l’Union européenne, qui ne les utilise pas à d’autres fins. Un rendez-vous pris en ligne est inscrit dans l’agenda Google de l’atelier (Google Ireland Ltd) avec votre nom, vos coordonnées, votre véhicule et votre message. Le paiement en ligne se fait chez Stripe (Stripe Payments Europe, Ltd), qui reçoit vos coordonnées, le détail du rendez-vous et vos données bancaires ; l’atelier n’a jamais accès à ces dernières.' : b.formEndpoint && /formsubmit\.co/.test(b.formEndpoint) ? ' uniquement. Le formulaire est acheminé par le service FormSubmit (formsubmit.co), prestataire établi hors de l’Union européenne, qui transmet votre demande par e-mail à l’atelier sans la publier.' : ' uniquement.'}</p>
       ${b.google?.placeId && b.google?.mapsApiKey ? '<p>Les avis Google affichés sur le site sont chargés depuis Google Maps Platform (Google Ireland Ltd) au moment de la visite ; Google reçoit alors l’adresse IP du visiteur.</p>' : ''}
       ${b.liveMap !== false && b.geo ? '<p>La carte interactive de la page « L’atelier » est chargée depuis OpenStreetMap (OpenStreetMap Foundation, Royaume-Uni) quand elle s’affiche ; ce service reçoit alors l’adresse IP du visiteur.</p>' : ''}
       ${ctx.booking?.bookingRules?.api ? '<p><strong>Lettre d’information :</strong> si vous vous y inscrivez (page « Actualités »), votre adresse e-mail est enregistrée dans le fichier clients de l’atelier, une fois l’inscription confirmée par le lien de l’e-mail reçu, pour vous envoyer les nouveautés et les offres de l’atelier (base légale : votre consentement, article 6.1.a du RGPD). Chaque lettre comporte un lien pour vous désinscrire en un clic ; sans confirmation, l’adresse est effacée sous 7 jours.</p>' : ''}
@@ -1959,7 +1961,7 @@ export function legalPage(ctx) {
       <p>Le site compte ses visites <strong>sans cookie</strong> et sans rien enregistrer sur votre appareil. À chaque page vue, il transmet à son serveur (hébergé par Cloudflare) l’adresse de la page, le nom du site d’où vous arrivez, le type d’écran (téléphone ou ordinateur) et, le cas échéant, l’action effectuée (appel, demande de devis, simulateur…) ; avec une demande de devis ou une réservation, il compte aussi vos réponses à « Comment nous avez-vous connus ? ». Ni votre adresse IP ni aucun identifiant ne sont conservés : ces données servent uniquement à établir des statistiques de fréquentation, sont réservées à l’atelier et effacées au bout de 25 mois (base légale : l’intérêt légitime de l’atelier à connaître la fréquentation de son site, article 6.1.f du RGPD).${b.stats.cloudflareToken ? ' Le service Cloudflare Web Analytics (Cloudflare, Inc.) mesure aussi, sans cookie, la fréquentation et la vitesse d’affichage des pages ; il reçoit pour cela l’adresse IP du visiteur, sans l’utiliser pour le suivre.' : ''}</p>
       <p data-stats-optout><a href="?stats=off#confidentialite">Ne plus compter mes visites sur cet appareil</a></p>` : ''}
       ${adsOn(b) ? `<h3>Cookies publicitaires</h3>
-      <p>Si vous les acceptez dans le bandeau « Cookies », le site charge ${[b.ads.metaPixelId && 'le pixel Meta (Meta Platforms Ireland Ltd)', b.ads.googleAdsId && 'la balise Google Ads (Google Ireland Ltd)'].filter(Boolean).join(' et ')}. Ces services déposent des cookies et reçoivent l’adresse de la page, votre adresse IP et les actions effectuées (appel, demande de devis, rendez-vous ou carte cadeau réglés, avec leur montant), pour mesurer l’efficacité des publicités de l’atelier et les montrer à des personnes susceptibles d’être intéressées. Aucune coordonnée saisie dans les formulaires ne leur est transmise. Sans votre accord, rien n’est chargé (base légale : votre consentement, article 6.1.a du RGPD). Votre choix est conservé 6 mois sur cet appareil ; vous pouvez le changer à tout moment avec « Gérer les cookies », en bas de chaque page.</p>` : '<p>Ce site n’utilise aucun cookie publicitaire.</p>'}
+      <p>Si vous les acceptez dans le bandeau « Cookies », le site charge ${[b.ads.metaPixelId && 'le pixel Meta (Meta Platforms Ireland Ltd)', b.ads.googleAdsId && 'la balise Google Ads (Google Ireland Ltd)'].filter(Boolean).join(' et ')}. ${b.ads.metaPixelId && b.ads.googleAdsId ? 'Ces services déposent des cookies et reçoivent' : 'Ce service dépose des cookies et reçoit'} l’adresse de la page, votre adresse IP et les actions effectuées (appel, demande de devis, rendez-vous ou carte cadeau réglés, avec leur montant), pour mesurer l’efficacité des publicités de l’atelier et les montrer à des personnes susceptibles d’être intéressées. Aucune coordonnée saisie dans les formulaires ne ${b.ads.metaPixelId && b.ads.googleAdsId ? 'leur' : 'lui'} est transmise. Sans votre accord, rien n’est chargé (base légale : votre consentement, article 6.1.a du RGPD). Votre choix est conservé 6 mois sur cet appareil ; vous pouvez le changer à tout moment avec « Gérer les cookies », en bas de chaque page.</p>` : '<p>Ce site n’utilise aucun cookie publicitaire.</p>'}
       <p>Les polices de caractères sont hébergées sur le site lui-même.</p>
     </div>
   </section>`;
@@ -2206,7 +2208,7 @@ export function newsPage(ctx) {
 }
 
 // ------------------------------------------------------------------------- guides
-const frDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const frDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^1 /, '1er ');
 
 export function guidesIndexPage(ctx) {
   const { guidesPage: g, guides, business: b } = ctx;
@@ -2533,7 +2535,7 @@ export function landingPage(ctx, l) {
   const body = `
   <article class="service">
     <header class="service-hero">
-      <div class="service-hero__media">${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
+      <div class="${heroClass(heroP)}">${heroP ? (heroP.wide ? heroPicture(heroP) : photo(heroP, { eager: true })) : still(s.still || 'hero', '', { eager: true })}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(label)}</li></ol></nav>
         <p class="kicker">${esc(l.kicker)}</p>
@@ -2640,11 +2642,11 @@ export function jobPage(ctx, r) {
   const body = `
   <article class="service job">
     <header class="service-hero">
-      <div class="service-hero__media">${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
+      <div class="${heroClass(first)}">${first?.wide ? heroPicture(first) : first ? photo({ ...first, alt: first.alt || r.vehicle }, { eager: true }) : ''}</div>
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/realisations/">Réalisations</a></li><li aria-current="page">${esc(r.vehicle)}</li></ol></nav>
         <p class="kicker">${esc(short)} · ${esc(placeLabel(b))}</p>
-        <h1>${esc(r.vehicle)} <em>${esc(lcFirst(r.finish))}</em></h1>
+        <h1${r.vehicle.length <= 18 ? ' class="h1--suite"' : ''}>${esc(r.vehicle.replace(/ (\S{1,2})$/, '\u00a0$1'))} <em>${esc(lcFirst(r.finish))}</em></h1>
         ${r.text ? `<p class="lead">${esc(r.text)}</p>` : ''}
         <div class="ctas">${cta}<a class="btn btn--ghost" href="/${esc(s.slug)}/">${esc(s.name)} : la prestation</a></div>
       </div>
@@ -2987,7 +2989,7 @@ function routeMap(ctx, z) {
     const at = label(px, py, o.town, 21, 10);
     if (!at) continue;
     take(px - 6, py - 6, 12, 12);
-    others.push(`<g class="rm-town"><circle cx="${px}" cy="${py}" r="5"/><text x="${at.x.toFixed(1)}" y="${py}" dy="7" text-anchor="${at.anchor}">${esc(o.town)}</text></g>`);
+    others.push(`<g class="rm-town"><circle cx="${px}" cy="${py}" r="5"/><text x="${at.x.toFixed(1)}" y="${py}" dy="7" text-anchor="${at.anchor}">${esc(o.town.replace(/'/g, '’'))}</text></g>`);
   }
   const route = d((z.route || []).map(P));
   const rid = `trajet-${String(z.slug || z.town).normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}`;
@@ -3116,7 +3118,7 @@ export function zonePage(ctx, z) {
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
       <ul class="hero-key"><li class="hero-key__price"><strong>Dès ${esc(vars.priceFrom)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
-      <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
+      <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Prendre RDV</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}
     </div>
   </section>
@@ -3143,7 +3145,7 @@ export function zonePage(ctx, z) {
         <div class="zone-trip__text">
           ${z.intro ? `<p>${esc(fill(z.intro))}</p>` : ''}
           <p>Environ <strong>${kmFr(z.roadKm)} km</strong> par la route depuis le centre ${esc(from)}, soit <strong>${esc(time)}</strong> sans bouchons. Les principales étapes :</p>
-          <ol class="route-steps">${z.roads.map((r) => `<li><strong>${esc(roadName(r))}</strong><span>${kmFr(r.km)} km</span></li>`).join('')}<li><strong>${esc(b.address.street)}</strong><span>ZA de l’Étang Vignon, ${esc(b.address.postalCode)} Vouvray</span></li></ol>
+          <ol class="route-steps">${z.roads.map((r) => `<li><strong>${esc(roadName(r).replace(/'/g, '’'))}</strong><span>${kmFr(r.km)} km</span></li>`).join('')}<li><strong>${esc(b.address.street)}</strong><span>ZA de l’Étang Vignon, ${esc(b.address.postalCode)} Vouvray</span></li></ol>
           <p class="price-note">Itinéraire indicatif (réseau routier OpenStreetMap), temps estimé aux vitesses habituelles de chaque route. ${esc(b.hoursText)} : <a href="/atelier-vouvray/">plan d’accès et horaires</a>.</p>
         </div>
         ${z.route?.length ? routeMap(ctx, z) : ''}
@@ -3321,6 +3323,12 @@ function howHeardField(ctx, id) {
 const BOOKING_INTRO = 'Vitres teintées et feux teintés : choisissez votre prestation et votre créneau, puis réglez un acompte de 30 % ou la totalité. Paiement sécurisé par Stripe, rendez-vous confirmé aussitôt.';
 
 /** The booking page: a form that works step by step (the script fills prices and free slots). */
+/** a page that lives by its script: what it says when the script does not arrive (src/js/main.js, `lost`) and, with
+ *  `to`, without JavaScript */
+const lostNote = (b, to) => {
+  const call = b.phone ? `, ou appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : '';
+  return `<p class="notice" role="alert" data-lost hidden>Cette partie de la page n’a pas pu se charger. <a href="./">Rechargez la page</a>${call}.</p>${to ? `<noscript><p class="notice">Pour ${to}, activez JavaScript${call}.</p></noscript>` : ''}`;
+};
 export function reservationPage(ctx) {
   const b = ctx.business;
   const { bookingRules: R, tintFormulas, bookableVehicles, rearWindows, lightsBooking, windshieldFilms, windshieldColors } = ctx.booking;
@@ -3332,6 +3340,8 @@ export function reservationPage(ctx) {
   const shieldNote = ({ id, road }) =>
     `<p class="road road--${road.id}" data-shield-note="${esc(id)}" hidden><strong>${esc(road.label)}</strong> ${esc(road.note.replace(/\.$/, ''))}${road.id === 'no' ? `. Sous ce seuil : ${esc(glazingPenalty)}` : ''} (<a href="/vitres-teintees/#loi-vitres-teintees">ce que dit la loi</a>).</p>`;
   const shieldLine = (f) => `<p class="road road--no" data-shield-line="${esc(f.id)}" hidden>Pare-brise à ${f.vlt} % : non autorisé sur la voie publique (${glazing.fine} €, ${glazing.points} points).</p>`;
+  // the services asked for by a quote, by the name their pages give in the address (src/js/booking.js)
+  const quoteOnly = Object.fromEntries(Object.values(brefs).filter((x) => !x.book && !x.quote.includes('&')).map((x) => [x.quote, x.what]));
   const radio = (name, value, label, extra = '', checked = false) =>
     `<label class="pick"><input type="radio" name="${name}" value="${esc(String(value))}"${checked ? ' checked' : ''}><span class="pick__body">${label}${extra}</span></label>`;
   const body = `
@@ -3345,16 +3355,18 @@ export function reservationPage(ctx) {
   </section>
   <section class="section section--tight">
     <div class="container booking" data-booking data-api="${esc(R.api)}">
+      ${lostNote(b, 'réserver en ligne')}
       <form class="booking__steps form" novalidate>
         <fieldset class="booking__step" data-step="service">
           <legend><span class="booking__num">1</span> Votre prestation</legend>
           <div class="booking__services">
-            <label class="pick pick--big"><input type="checkbox" name="svc" value="tint"><span class="pick__body"><b>Vitres teintées</b><small>Films solaires homologués, de 70 % à 5 % de lumière</small></span></label>
+            <label class="pick pick--big"><input type="checkbox" name="svc" value="tint"><span class="pick__body"><b>Vitres teintées</b><small>Films nano-céramique, de 70 % à 5 % de lumière</small></span></label>
             <label class="pick pick--big"><input type="checkbox" name="svc" value="lights"><span class="pick__body"><b>Feux teintés</b><small>Vinyle fumé, ${esc(String(lightsBooking.material.perPair.max))} € la paire</small></span></label>
           </div>
+          <p class="booking__others" data-others="${esc(JSON.stringify(quoteOnly))}"><b>Covering, detailing, phares, ciel étoilé</b> : demandez votre <a href="/contact/">devis gratuit</a>, réponse sous 48\u00a0h ouvrées.</p>
           <div class="booking__block" data-block="tint" hidden>
             <p class="booking__label">Votre véhicule</p>
-            <div class="picks picks--vehicles">${bookableVehicles.map((v) => radio('vehicle', v.id, `<b>${esc(v.label)}</b>`, `<small>ex. ${esc((v.models || [v.example]).join(', '))}</small>`)).join('')}</div>
+            <div class="picks picks--vehicles">${bookableVehicles.map((v) => radio('vehicle', v.id, `<b>${esc(v.label)}</b>`, `<small>${v.wholeRear ? 'lunette en partie ou entière' : `ex. ${esc((v.models || [v.example]).join(', '))}`}</small>`)).join('')}</div>
             <p class="form__hint">${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
             <p class="booking__label">Formule</p>
             <div class="picks picks--formulas">${tintFormulas.map((f) => radio('formula', f.id, `<b>${esc(f.label)}</b><small>${esc(f.text)}</small>`, `<span class="pick__meta"><span data-formula-price="${f.id}"></span></span>`)).join('')}</div>
@@ -3364,7 +3376,7 @@ export function reservationPage(ctx) {
               <p class="form__hint">La lunette de la Model 3 remonte jusqu’au toit vitré : on la teinte jusqu’à la bande foncée d’origine (créneau de 2 h), ou en entier (la journée : dépôt à 8 h, restitution à 17 h). <a href="/vitres-teintees-tesla-model-3/">Les deux forfaits en détail</a>.</p>
             </div>
             <p class="form__hint">La teinte se choisit avec vous à l’atelier, le jour du rendez-vous, en comparant les films sur votre voiture.</p>
-            <p class="form__hint" data-front-note hidden>Vitres avant : film clair, qui laisse au vitrage complet au moins 70 % de lumière comme l’impose la loi (<a href="/vitres-teintees/#loi-vitres-teintees">ce que dit la loi</a>).</p>
+            <p class="form__hint" data-front-note hidden>Vitres avant : la loi demande au moins ${glazing.frontMin} % de lumière, vitre et film compris (<a href="/vitres-teintees/#loi-vitres-teintees">le détail</a>). Notre film le plus clair laisse passer 70 %, et la vitre d’origine en retient déjà une partie : une mesure sur votre voiture dit si la pose est possible.</p>
             <p class="booking__label">Pare-brise <span class="optional">(en option, dans le même créneau)</span></p>
             <div class="picks picks--windshield">${radio('windshield', '', '<b>Sans</b>', '', true)}${windshieldFilms.map((f) => radio('windshield', f.id, `<b>${esc(f.label)}</b>`, `<span class="pick__meta">+${f.price} €</span>`)).join('')}</div>
             <div class="road-notes" aria-live="polite">${shields.map(shieldNote).join('')}</div>
@@ -3374,6 +3386,7 @@ export function reservationPage(ctx) {
             <p class="booking__label">Feux à teinter</p>
             <div class="picks">${lightsBooking.pairs.map((p, i) => radio('pairs', p.id, `<b>${esc(p.label)}</b>`, `<span class="pick__meta">${lightsBooking.material.perPair.max * p.count} €</span>`, i === 0)).join('')}</div>
             <p class="form__hint">La teinte (fumé léger ou foncé) se choisit avec vous le jour du rendez-vous. PPF teinté (plus épais, protège des petits impacts) : <a href="/feux-arriere-teintes/">sur devis</a>.</p>
+            <div class="road-notes"><p class="road road--no"><strong>Non conforme sur la voie publique.</strong> Un film modifie la lumière d’un feu homologué : contravention, immobilisation de la voiture et contre-visite au contrôle technique sont possibles. Vous signez une décharge à l’atelier avant la pose.</p></div>
           </div>
         </fieldset>
 
@@ -3381,11 +3394,11 @@ export function reservationPage(ctx) {
           <legend><span class="booking__num">2</span> Date et heure</legend>
           <div class="cal" data-cal>
             <div class="cal__head"><button type="button" class="cal__nav" data-cal-prev aria-label="Mois précédent">‹</button><p class="cal__month" data-cal-month aria-live="polite"></p><button type="button" class="cal__nav" data-cal-next aria-label="Mois suivant">›</button></div>
-            <div class="cal__grid" data-cal-grid role="grid"></div>
+            <div class="cal__grid" data-cal-grid role="group" aria-label="Choisir un jour"></div>
             <p class="cal__status" data-cal-status role="status"></p>
           </div>
           <div class="times" data-times hidden>
-            <p class="booking__label" data-times-title></p>
+            <p class="booking__label" data-times-title tabindex="-1"></p>
             <div class="times__groups" data-times-list></div>
           </div>
         </fieldset>
@@ -3434,7 +3447,7 @@ export function reservationPage(ctx) {
             <label class="pick pick--big"><input type="radio" name="mode" value="deposit" checked><span class="pick__body"><b>Acompte de 30 %<span data-priced hidden> : <span data-pay-deposit></span></span></b><small data-mode-note="deposit">Le reste<span data-priced hidden>, <span data-pay-rest></span>,</span> se règle à l’atelier</small><small class="pick__gift" data-gift-note="deposit" hidden></small></span></label>
             <label class="pick pick--big"><input type="radio" name="mode" value="full"><span class="pick__body"><b>Totalité<span data-priced hidden> : <span data-pay-total></span></span></b><small data-mode-note="full">Plus rien à régler le jour du rendez-vous</small><small class="pick__gift" data-gift-note="full" hidden></small></span></label>
           </div>
-          <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${R.moveHours} h avant ; en cas de retard, je préviens l’atelier (sans nouvelles au-delà de ${R.lateMinutes} minutes, le rendez-vous ne peut pas être maintenu).</span></label>
+          <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : passé le délai de rétractation de 14 jours, l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${R.moveHours} h avant ; en cas de retard, je préviens l’atelier (sans nouvelles au-delà de ${R.lateMinutes} minutes, le rendez-vous ne peut pas être maintenu).</span></label>
           <label class="check" data-early hidden><input type="checkbox" name="early"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <p class="form__summary" role="alert" data-error hidden></p>
           <button class="btn btn--primary btn--lg booking__pay" type="submit" disabled data-pay>Payer <span data-pay-amount></span></button>
@@ -3447,6 +3460,7 @@ export function reservationPage(ctx) {
         <h2 class="booking__title">Récapitulatif</h2>
         <ul class="booking__items" data-items><li class="booking__empty">Choisissez une prestation.</li></ul>
         ${shields.filter((f) => f.road.id === 'no').map(shieldLine).join('')}
+        <p class="road road--no" data-lights-line hidden>Feux teintés : non conformes sur la voie publique, décharge à signer avant la pose.</p>
         <dl class="booking__totals">
           <div data-priced hidden><dt>Durée</dt><dd data-duration></dd></div>
           <div data-discount-row hidden><dt data-discount-label>Remise</dt><dd data-discount></dd></div>
@@ -3488,6 +3502,7 @@ export function quoteAcceptPage(ctx) {
       <p class="kicker">Devis</p>
       <h1 data-qa-title>Votre devis</h1>
       <p class="lead" data-qa-lead>Chargement de votre devis…</p>
+      ${lostNote(b)}
       <noscript><p class="lead">Pour accepter votre devis ici, activez JavaScript ; ou répondez simplement à notre e-mail${b.phone ? `, ou appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}.</p></noscript>
       <div class="booking-done__card" data-qa-card hidden>
         <ul class="booking__items" data-qa-items></ul>
@@ -3511,17 +3526,17 @@ export function quoteAcceptPage(ctx) {
         </details>
         <div class="cal" data-qa-cal>
           <div class="cal__head"><button type="button" class="cal__nav" data-cal-prev aria-label="Mois précédent">‹</button><p class="cal__month" data-cal-month aria-live="polite"></p><button type="button" class="cal__nav" data-cal-next aria-label="Mois suivant">›</button></div>
-          <div class="cal__grid" data-cal-grid role="grid"></div>
+          <div class="cal__grid" data-cal-grid role="group" aria-label="Choisir un jour"></div>
           <p class="cal__status" data-cal-status role="status"></p>
         </div>
         <div class="times" data-qa-times hidden>
-          <p class="booking__label" data-qa-times-title></p>
+          <p class="booking__label" data-qa-times-title tabindex="-1"></p>
           <div class="times__groups" data-qa-times-list></div>
         </div>
         <div data-qa-pay hidden>
           <p class="qa-chosen" data-qa-chosen></p>
           <ul class="booking__items qa-sum" data-qa-sum hidden></ul>
-          <label class="check"><input type="checkbox" data-qa-terms> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${ctx.booking?.bookingRules?.moveHours || 72} h avant ; en cas de retard, je préviens l’atelier.</span></label>
+          <label class="check"><input type="checkbox" data-qa-terms> <span>J’accepte les <a href="/conditions-reservation/" target="_blank" rel="noopener">conditions de réservation</a> : passé le délai de rétractation de 14 jours, l’acompte n’est pas remboursé, mais il est conservé pour une nouvelle date si je préviens au moins ${ctx.booking?.bookingRules?.moveHours || 72} h avant ; en cas de retard, je préviens l’atelier.</span></label>
           <label class="check" data-qa-early hidden><input type="checkbox"> <span>Je demande que la prestation soit réalisée à la date choisie, avant la fin du délai de rétractation de 14 jours.</span></label>
           <div class="ctas"><button class="btn btn--primary" type="button" data-qa-go>Payer l’acompte</button></div>
           <p class="dim" data-qa-msg role="alert"></p>
@@ -3541,6 +3556,7 @@ export function reservationDonePage(ctx) {
       <p class="kicker">Réservation</p>
       <h1 data-done-title>Votre réservation</h1>
       <p class="lead" data-done-lead>Vérification du paiement…</p>
+      ${lostNote(b)}
       <div class="booking-done__card" data-done-card hidden>
         <p class="booking-done__when" data-done-when></p>
         <ul class="booking__items" data-done-items></ul>
@@ -3571,7 +3587,7 @@ export function bookingTermsPage(ctx) {
       <p>À la réservation, vous réglez soit un acompte de ${pct} % du prix total, soit la totalité. Le solde éventuel se règle à l’atelier le jour du rendez-vous. Le paiement en ligne est traité par Stripe ; ${esc(b.name)} n’a jamais accès à vos données bancaires. Un reçu vous est envoyé par e-mail.</p>
       <h2>Annulation et report</h2>
       <ul>
-        <li>Votre acompte réserve votre créneau : <strong>il n’est pas remboursable</strong>.</li>
+        <li>Votre acompte réserve votre créneau : <strong>passé le délai de rétractation de 14 jours, il n’est pas remboursable</strong>.</li>
         <li>Un empêchement ? Prévenez-nous <strong>au moins ${R.moveHours} heures avant</strong> le rendez-vous : nous choisissons ensemble une nouvelle date, et votre acompte (ou votre paiement complet) est conservé pour ce nouveau rendez-vous.</li>
         <li>Annulation à moins de ${R.moveHours} heures du rendez-vous, ou absence sans prévenir : l’acompte reste acquis à l’atelier, qui avait bloqué ce créneau pour vous ; le reste d’un paiement complet vous est remboursé.</li>
         <li><strong>Ponctualité</strong> : votre créneau vous est réservé, et un autre client arrive souvent juste après vous. Un imprévu, un bouchon ? Ça arrive à tout le monde : prévenez-nous simplement par téléphone ou par message, et nous nous organisons. Sans nouvelles de votre part au-delà de ${R.lateMinutes} minutes de retard, nous ne pourrons malheureusement pas maintenir le rendez-vous, et l’acompte sera conservé.</li>
@@ -3587,13 +3603,14 @@ export function bookingTermsPage(ctx) {
       Je vous notifie par la présente ma rétractation du contrat portant sur la prestation de services ci-dessous :<br>
       Réservé le : …<br>Nom du client : …<br>Adresse du client : …<br>Signature du client (uniquement en cas de notification du présent formulaire sur papier) : …<br>Date : …</p></div>
       <h2>Réglementation</h2>
-      <p>À l’avant, la loi impose qu’au moins 70 % de la lumière traverse le vitrage complet, film compris : l’atelier pose à l’avant uniquement des films qui respectent cette règle. Voir <a href="/vitres-teintees/#loi-vitres-teintees">ce que dit la loi sur les vitres teintées</a>.</p>
+      <p>À l’avant, la loi impose qu’au moins ${glazing.frontMin} % de la lumière traverse le vitrage complet, film compris. Le respect de ce seuil dépend du film et de la vitre d’origine : il se mesure sur la voiture.${(ctx.booking.windshieldFilms || []).filter((f) => f.vlt < glazing.frontMin).map((f) => ` Un film de pare-brise à ${f.vlt} % est en dessous : il n’est pas autorisé sur la voie publique, et la page de réservation le dit au moment du choix.`).join('')} Voir <a href="/vitres-teintees/#loi-vitres-teintees">ce que dit la loi sur les vitres teintées</a>.</p>
+      <p>Des feux teintés ne sont pas conformes pour circuler sur la voie publique : contravention, immobilisation du véhicule et contre-visite au contrôle technique sont possibles. Le client en est informé et signe une décharge avant la pose.</p>
       <h2>Parrainage</h2>
       <p>Après son rendez-vous, chaque client reçoit un code de parrainage personnel : il donne ${R.referral.amount} € de remise sur une prestation de l’atelier, à offrir à un proche ou à garder pour une autre voiture. Il se saisit à l’étape du paiement de la réservation en ligne, ou se donne à l’atelier. Il s’utilise une seule fois, pendant ${R.referral.months} mois ; il n’est ni cumulable avec un autre code, ni remboursable, ni échangeable contre de l’argent. La remise est déduite du total, et l’acompte de ${pct} % porte sur le montant restant.</p>
       <h2 id="codes-promo">Codes promo</h2>
       <p>Les conditions de chaque code promo (remise, prestations concernées, dates et nombre d’utilisations) sont annoncées avec le code, sur le site ou dans la publicité. Sauf mention contraire, un code est valable pour une réservation en ligne réglée (acompte ou totalité) ou une demande de devis envoyée entre sa date de début (0 h) et sa date de fin (23 h 59, heure de Paris), quelle que soit la date du rendez-vous. Vitres teintées et feux teintés : le code se saisit à l’étape du paiement de la réservation en ligne, la remise est déduite du total et l’acompte de ${pct} % porte sur le montant restant. Autres prestations (detailing, ciel étoilé, covering, déchromage, rénovation de phares…) : le code s’indique dans la <a href="/contact/">demande de devis</a>, et la remise s’applique au prix du devis établi pour cette demande. Un seul code par réservation ou par devis : un code promo ne se cumule ni avec un autre code promo, ni avec un code de parrainage. Il n’est ni remboursable, ni échangeable contre de l’argent.</p>
       <h2 id="cartes-cadeaux">Cartes cadeaux</h2>
-      <p>La carte cadeau ${esc(b.name)} s’achète sur ce site, de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, ou à l’atelier. Elle est valable <strong>${giftCard.months} mois à compter de l’achat</strong> (la date de fin est indiquée sur la carte et dans l’e-mail), sur toutes les prestations de l’atelier, en une ou plusieurs fois : le montant de chaque prestation est déduit, et le solde reste disponible jusqu’à la date de fin. Elle se saisit à l’étape du paiement de la réservation en ligne (vitres et feux teintés) ou se donne à l’atelier pour les autres prestations ; si la prestation coûte plus que le solde, la différence se règle normalement. La carte cadeau est un moyen de paiement : elle se cumule avec un code promo, un code de parrainage ou la carte ${esc(premium.name)}. Elle n’est ni remboursable, ni échangeable contre de l’argent, et le solde non utilisé à la date de fin est perdu. Vous disposez d’un délai de rétractation de 14 jours après l’achat : une carte qui n’a pas encore servi vous est alors intégralement remboursée. Une carte perdue ou un e-mail égaré : contactez l’atelier, qui vous la renvoie.</p>
+      <p>La carte cadeau ${esc(b.name)} s’achète sur ce site, de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, ou à l’atelier. Elle est valable <strong>${giftCard.months} mois à compter de l’achat</strong> (la date de fin est indiquée sur la carte et dans l’e-mail), sur toutes les prestations de l’atelier, en une ou plusieurs fois : le montant de chaque prestation est déduit, et le solde reste disponible jusqu’à la date de fin. Elle se saisit à l’étape du paiement de la réservation en ligne (vitres et feux teintés) ou se donne à l’atelier pour les autres prestations ; si la prestation coûte plus que le solde, la différence se règle normalement. La carte cadeau est un moyen de paiement : elle se cumule avec un code promo, un code de parrainage ou la carte ${esc(premium.name)}. Elle n’est pas échangeable contre de l’argent, ni remboursable hors délai de rétractation, et le solde non utilisé à la date de fin est perdu. Vous disposez d’un délai de rétractation de 14 jours après l’achat : une carte qui n’a pas encore servi vous est alors intégralement remboursée. Une carte perdue ou un e-mail égaré : contactez l’atelier, qui vous la renvoie.</p>
       <h2 id="premium">${esc(premium.name)}</h2>
       <p>L’adhésion à ${esc(premium.name)} coûte <strong>${esc(offerEuros(premium.price))}</strong> et vaut <strong>${premium.months} mois à compter du paiement</strong>. Elle n’est pas renouvelée automatiquement et ne donne lieu à aucun prélèvement : un e-mail vous prévient ${premium.remindDays} jours avant la fin, et vous renouvelez si vous le souhaitez (une adhésion renouvelée avant la fin s’ajoute à la période en cours).</p>
       <ul>
@@ -3627,7 +3644,7 @@ const eurosFr = (n) => `${cardAmount(n)} €`;
 const giftUntil = () => {
   const d = new Date();
   d.setMonth(d.getMonth() + giftCard.months);
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).replace(/^1 /, '1er ');
 };
 
 /**
@@ -3638,7 +3655,7 @@ export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender =
   const amt = cardAmount(amount);
   const site = ctx.business.siteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
   // flip: false = a picture of the card (in a link, a teaser): it moves, it does not turn over
-  const attrs = flip ? `tabindex="0" role="button" aria-pressed="${flipped}" aria-label="Carte cadeau ${esc(ctx.business.name)} (appuyez pour la retourner)"` : 'aria-hidden="true"';
+  const attrs = flip ? `role="group" aria-label="Carte cadeau ${esc(ctx.business.name)}"` : 'aria-hidden="true"';
   const lazy = flip ? '' : 'loading="lazy" ';
   return `<div class="card3d-stage${cls ? ` ${cls}` : ''}" data-card3d${flip ? '' : '="static"'}>
   <div class="card3d card3d--gift card3d--look-${esc(look)}${flipped ? ' is-flipped' : ''}" data-look="${esc(look)}" ${attrs}>
@@ -3673,7 +3690,7 @@ export function giftCardHtml(ctx, { amount = 100, look = 'or', to = '', sender =
  */
 export function premiumCardHtml(ctx, { name = '', number = 'PREMIUM-····-····', since = '', until = '', tier = premium.tiers[0], flipped = false, flip = true, cls = '', hint = '' } = {}) {
   const b = ctx.business;
-  const attrs = flip ? `tabindex="0" role="button" aria-pressed="${flipped}" aria-label="Carte ${esc(premium.name)} (appuyez pour la retourner)"` : 'aria-hidden="true"';
+  const attrs = flip ? `role="group" aria-label="Carte ${esc(premium.name)}"` : 'aria-hidden="true"';
   const lazy = flip ? '' : 'loading="lazy" ';
   return `<div class="card3d-stage card3d-stage--premium${cls ? ` ${cls}` : ''}" data-card3d${flip ? '' : '="static"'}>
   <div class="card3d card3d--premium${flipped ? ' is-flipped' : ''}" data-tier="${esc(tier.id)}" style="--lvl:${esc(tier.color)}" ${attrs}>
@@ -3732,7 +3749,7 @@ export function giftPage(ctx) {
     <div class="container">
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">Carte cadeau</li></ol></nav>
       <p class="kicker">Carte cadeau</p>
-      <h1>Offrez une voiture <em>sublimée</em></h1>
+      <h1>Un cadeau <em>pour sa voiture</em></h1>
       <p class="lead">Vitres teintées, feux fumés, detailing, ciel étoilé… La carte cadeau ${esc(b.name)} se glisse sous le sapin ou dans une enveloppe, et s’utilise sur toutes nos prestations, en une ou plusieurs fois, pendant un an.</p>
       <ul class="offer-points"><li>Toutes les prestations</li><li>Valable ${giftCard.months} mois</li><li>En une ou plusieurs fois</li><li>Imprimable ou envoyée le jour J</li></ul>
     </div>
@@ -3742,6 +3759,7 @@ export function giftPage(ctx) {
       <div class="offer__stage">
         ${giftCardHtml(ctx, { amount: first, hint: 'Touchez la carte pour la retourner : le message est au dos.' })}
       </div>
+      ${lostNote(b, 'acheter une carte cadeau en ligne')}
       <form class="form offer__form" novalidate>
         ${step(1, 'Le montant', `<div class="amounts">${giftCard.amounts.map((a) => `<label class="amount"><input type="radio" name="amount" value="${a}"${a === first ? ' checked' : ''}><span>${esc(offerEuros(a))}</span></label>`).join('')}<label class="amount"><input type="radio" name="amount" value="libre"><span>Autre</span></label></div>
           <div class="amount-free" data-free hidden><label for="g-free">Montant libre <span class="optional">(de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)})</span></label><div class="input-eur"><input id="g-free" name="free" inputmode="decimal" autocomplete="off" placeholder="80"><span aria-hidden="true">€</span></div></div>`)}
@@ -3755,9 +3773,9 @@ export function giftPage(ctx) {
         ${step(5, 'Vos coordonnées', `<div class="form__row form__row--2"><div><label for="g-first">Prénom <span class="req" aria-hidden="true">*</span></label><input id="g-first" name="firstName" autocomplete="given-name" required></div><div><label for="g-last">Nom <span class="req" aria-hidden="true">*</span></label><input id="g-last" name="lastName" autocomplete="family-name" required></div></div>
           <div class="form__row form__row--2"><div><label for="g-email">E-mail <span class="req" aria-hidden="true">*</span></label><input id="g-email" name="email" type="email" autocomplete="email" required></div><div><label for="g-phone">Téléphone <span class="optional">(facultatif)</span></label><input id="g-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div></div>
           <p class="form__hint">Le reçu et la carte arrivent à cette adresse. Elle ne sert à rien d’autre.</p>`)}
-        <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/#cartes-cadeaux" target="_blank" rel="noopener">conditions des cartes cadeaux</a> : valable ${giftCard.months} mois, en une ou plusieurs fois, ni remboursable ni échangeable contre de l’argent.</span></label>
+        <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/#cartes-cadeaux" target="_blank" rel="noopener">conditions des cartes cadeaux</a> : valable ${giftCard.months} mois, en une ou plusieurs fois, ni échangeable contre de l’argent, ni remboursable une fois passé le délai de rétractation de 14 jours ou dès la première utilisation.</span></label>
         <p class="form__summary" role="alert" data-error hidden></p>
-        <button class="btn btn--primary btn--lg offer__pay" type="submit" data-pay${api ? '' : ' disabled'}>Offrir<span data-gift-total> · ${esc(offerEuros(first))}</span></button>
+        <button class="btn btn--primary btn--lg offer__pay" type="submit" data-pay disabled>Offrir<span data-gift-total> · ${esc(offerEuros(first))}</span></button>
         <p class="booking__secure">${api ? 'Paiement sécurisé par Stripe (carte, Apple Pay, Google Pay). Aucune donnée bancaire ne passe par ce site.' : `La vente en ligne ouvre très bientôt : en attendant, la carte s’achète à l’atelier${b.phone ? ` (${esc(b.phone)})` : ''}.`}</p>
       </form>
     </div>
@@ -3817,6 +3835,7 @@ export function giftDonePage(ctx) {
       <p class="kicker">Carte cadeau</p>
       <h1 data-done-title>Merci <em>beaucoup</em></h1>
       <p class="lead" data-done-lead>Vérification du paiement…</p>
+      ${lostNote(b)}
       <div class="offer-done__card" data-done-card hidden>
         ${giftCardHtml(ctx, { cls: 'card3d-stage--reveal', hint: 'Touchez la carte pour voir le message et le code.' })}
         <div class="offer-done__code"><span class="kicker">Code de la carte</span><p class="offer-code" data-done-code></p><button class="btn btn--ghost btn--sm" type="button" data-copy>Copier le code</button></div>
@@ -3838,6 +3857,7 @@ export function giftViewPage(ctx) {
       <p class="kicker">Carte cadeau</p>
       <h1 data-view-title>Votre carte <em>cadeau</em></h1>
       <p class="lead" data-view-lead>Chargement de la carte…</p>
+      ${lostNote(b)}
       <div data-view-card hidden>
         ${giftCardHtml(ctx, { cls: 'card3d-stage--view' })}
         <dl class="offer-facts" data-view-facts></dl>
@@ -3940,6 +3960,7 @@ export function premiumPage(ctx) {
       <div class="club-join__stage">
         ${premiumCardHtml(ctx, { hint: 'Votre nom s’inscrit sur la carte.' })}
       </div>
+      ${lostNote(b, 'adhérer en ligne')}
       <form class="form club-join__form" novalidate>
         <p class="kicker">Adhésion</p>
         <h2 id="join-title">Rejoindre le <em>club</em></h2>
@@ -3949,7 +3970,7 @@ export function premiumPage(ctx) {
         <label class="check"><input type="checkbox" name="nonews"> <span>Je ne souhaite pas recevoir les offres réservées aux membres.</span></label>
         <label class="check"><input type="checkbox" name="terms" required> <span>J’accepte les <a href="/conditions-reservation/#premium" target="_blank" rel="noopener">conditions de SOLAR CAR Premium</a> : ${esc(offerEuros(premium.price))} pour ${premium.months} mois, carte nominative, sans renouvellement automatique.</span></label>
         <p class="form__summary" role="alert" data-error hidden></p>
-        <button class="btn btn--primary btn--lg offer__pay" type="submit" data-pay${api ? '' : ' disabled'}>Devenir membre · ${esc(offerEuros(premium.price))}</button>
+        <button class="btn btn--primary btn--lg offer__pay" type="submit" data-pay disabled>Devenir membre · ${esc(offerEuros(premium.price))}</button>
         <p class="booking__secure">${api ? 'Paiement unique sécurisé par Stripe (carte, Apple Pay, Google Pay). Votre carte arrive aussitôt par e-mail.' : `L’adhésion en ligne ouvre très bientôt${b.phone ? ` : en attendant, appelez le ${esc(b.phone)}` : ''}.`}</p>
       </form>
     </div>
@@ -3986,6 +4007,7 @@ export function premiumDonePage(ctx) {
       <p class="kicker">${esc(premium.name)}</p>
       <h1 data-done-title>Bienvenue au <em>club</em></h1>
       <p class="lead" data-done-lead>Vérification du paiement…</p>
+      ${lostNote(b)}
       <div class="offer-done__card" data-done-card hidden>
         ${premiumCardHtml(ctx, { cls: 'card3d-stage--reveal' })}
         <div class="offer-done__code"><span class="kicker">Votre numéro de membre</span><p class="offer-code" data-done-code></p><button class="btn btn--ghost btn--sm" type="button" data-copy>Copier le numéro</button></div>
@@ -4011,6 +4033,7 @@ export function premiumCardPage(ctx) {
   <section class="section page-intro pm-app" data-premium-card data-api="${esc(ctx.booking?.bookingRules?.api || '')}">
     <div class="container pm-app__wrap">
       <p class="pm-loading" data-pm-loading role="status">Chargement de votre carte…</p>
+      ${lostNote(b)}
 
       <div class="pm-login" data-pm-login hidden>
         <p class="kicker">Espace membre</p>

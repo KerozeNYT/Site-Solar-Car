@@ -143,6 +143,8 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  /* the flash of a touched link (blue on Android, grey on iPhone) takes the gold of the site */
+  -webkit-tap-highlight-color: rgba(var(--accent-rgb), 0.16);
   scroll-padding-top: calc(var(--header-h) + 12px);
 }
 body {
@@ -3400,6 +3402,15 @@ p {
   grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
   gap: clamp(20px, 4vw, 56px);
 }
+/* wide screens: the two columns of towns get the room their names need, on one line each */
+@media (min-width: 1200px) {
+  .site-footer__grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 0.8fr);
+  }
+  .site-footer__zones a {
+    white-space: nowrap;
+  }
+}
 @media (max-width: 760px) {
   .site-footer__grid {
     grid-template-columns: 1fr;
@@ -3444,6 +3455,49 @@ p {
 }
 .site-footer__cookies:hover {
   text-decoration: underline;
+}
+
+/* under a finger, the small links have a zone larger than their letters. (The padding of a link inside a
+   line does not move the lines around it.) */
+@media (pointer: coarse) {
+  .site-footer nav li {
+    padding: 0;
+  }
+  .site-footer nav a,
+  .site-footer .site-footer__cookies {
+    display: block;
+    width: 100%;
+    padding-block: 7px;
+    text-align: left;
+  }
+  .site-footer .contact-lines li {
+    padding-block: 4px;
+  }
+  .contact-lines a {
+    padding-block: 9px;
+  }
+  .breadcrumb a,
+  .bref__facts dd > a,
+  .job__facts dd > a,
+  [data-stats-optout] a,
+  .news-item__more {
+    padding-block: 11px;
+  }
+  .guide__toc a,
+  .work__body h3 a,
+  .price-table th a,
+  .zone-more__item h3 a {
+    padding-block: 8px;
+  }
+  .rating-line a,
+  .zone-trip-card__route a {
+    position: relative;
+  }
+  :is(.rating-line, .zone-trip-card__route) a:not(.btn)::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
 }
 
 /* cookie banner (src/js/ads.js), only when the advertising tags are configured */
@@ -5606,6 +5660,27 @@ p {
 .service-hero__media::after {
   background: linear-gradient(90deg, rgba(5, 6, 8, 0.9) 0%, rgba(5, 6, 8, 0.55) 45%, rgba(5, 6, 8, 0.12) 75%), linear-gradient(0deg, var(--bg) 0%, rgba(7, 8, 10, 0.6) 22%, transparent 48%);
 }
+/* a computer, a photo taken upright: it stays on the right, at a width that lets one see the car, and melts
+   into the page on its left. Spread over the whole window, it showed a third of its height: a wheel and a
+   bumper, and no window at all on the pages of the tinted windows */
+@media (min-width: 761px) {
+  .service-hero__media--haut {
+    left: auto;
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 1.24;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 26%);
+    mask: linear-gradient(90deg, transparent, #000 26%);
+  }
+  .service-hero__media--haut ~ .service-hero__copy .lead {
+    max-width: 52ch;
+  }
+}
+@media (min-width: 1200px) {
+  .service-hero__media--haut::after {
+    background: linear-gradient(90deg, rgba(5, 6, 8, 0.72) 0%, rgba(5, 6, 8, 0.34) 38%, transparent 66%), linear-gradient(0deg, var(--bg) 0%, rgba(7, 8, 10, 0.5) 14%, transparent 34%);
+  }
+}
 .service-hero__media img {
   animation: hero-drift 24s ease-out both;
 }
@@ -5616,6 +5691,10 @@ p {
   to {
     transform: scale(1);
   }
+}
+/* (a page of a job: the finish starts its own line under a short name of car) */
+.h1--suite em {
+  display: block;
 }
 .service-hero h1 {
   max-width: 16ch;
@@ -5696,6 +5775,43 @@ p {
   .reveal {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* the contrast themes of Windows remove what is drawn with backgrounds: the menu's two bars, the
+   ground of the header over the text */
+@media (forced-colors: active) {
+  .site-nav__bars::before,
+  .site-nav__bars::after {
+    background: CanvasText;
+  }
+  /* the logo is drawn in light letters: it keeps its dark plate on the white themes */
+  .site-header__logo,
+  .site-footer__logo {
+    background: #07080a;
+    border-radius: 8px;
+    forced-color-adjust: none;
+  }
+}
+/* a page on paper: every block is there, without the bars, in dark words on white */
+@media print {
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .site-header,
+  .action-bar,
+  .promo-band,
+  .saison-fx {
+    display: none !important;
+  }
+  body:not(.page-gift-view),
+  body:not(.page-gift-view) * {
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: #16130e !important;
+    text-shadow: none !important;
+    -webkit-text-fill-color: currentColor !important;
   }
 }
 
@@ -6068,6 +6184,23 @@ p {
 .booking__services,
 .picks--pay {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+/* the services asked for by a quote; edged in gold, and first, for who comes from one of their pages */
+.booking__others {
+  margin: 12px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.booking__others b {
+  color: var(--ink);
+}
+.booking__others.is-asked {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(var(--accent-rgb), 0.5);
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
 }
 /* each category with three well-known cars (content/pricing.js, `models`) */
 .picks--vehicles {
@@ -6926,7 +7059,8 @@ button.cal__day.is-on {
 .referral__status.is-ok {
   color: var(--gold-300);
 }
-.referral__status.is-error {
+.referral__status.is-error,
+.cal__status.is-error {
   color: var(--danger);
 }
 /* a promo code's deadline and the time left (src/js/countdown.js) */
@@ -7054,6 +7188,10 @@ button.cal__day.is-on {
 @media (max-width: 760px) {
   .picks--vehicles {
     grid-template-columns: 1fr 1fr;
+  }
+  /* the hours of the day just chosen stop above the bar, not under it */
+  .times {
+    scroll-margin-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   }
   .action-bar.book-bar {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -7645,13 +7783,6 @@ html[data-saison='nouvel-an'] .saison-fx {
   filter: blur(9px);
   transform: translate3d(calc(var(--tx) * -16px), 0, 0);
   pointer-events: none;
-}
-.card3d:focus-visible::after {
-  content: '';
-  position: absolute;
-  inset: -8px;
-  border-radius: 6cqw;
-  outline: 3px solid var(--gold-400);
 }
 .card3d__tilt,
 .card3d__flip {

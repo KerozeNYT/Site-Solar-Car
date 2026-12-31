@@ -1,58 +1,58 @@
 {
  "/": {
-  "hash": "22b276815b20f06e",
-  "date": "2026-12-30"
+  "hash": "4e99f8495f0c9424",
+  "date": "2026-12-31"
  },
  "/404.html": {
   "hash": "faae89d5f8097654",
   "date": "2026-10-13"
  },
  "/actualites/": {
-  "hash": "e9ce94d3b165d48f",
-  "date": "2026-12-30"
+  "hash": "480af09a3fb6e971",
+  "date": "2026-12-31"
  },
  "/appli/": {
   "hash": "ef6d24e6a204bf72",
   "date": "2026-12-16"
  },
  "/atelier-vouvray/": {
-  "hash": "a91236d85cc7ec65",
-  "date": "2026-12-30"
+  "hash": "74b0205c891fb625",
+  "date": "2026-12-31"
  },
  "/carte-cadeau/": {
-  "hash": "8d67843c2ffe43b5",
-  "date": "2026-12-30"
+  "hash": "888a9d11a9e4bf57",
+  "date": "2026-12-31"
  },
  "/carte-cadeau/merci/": {
-  "hash": "d969817baae6d372",
-  "date": "2026-12-30"
+  "hash": "203dac2626f55795",
+  "date": "2026-12-31"
  },
  "/carte-cadeau/voir/": {
-  "hash": "de13e1657de465c5",
-  "date": "2026-12-30"
+  "hash": "fdc9afb98e4f70a0",
+  "date": "2026-12-31"
  },
  "/ciel-etoile/": {
-  "hash": "a6746792fea0ed53",
+  "hash": "ed1a01f25b0ffe41",
   "date": "2026-12-31"
  },
  "/conditions-reservation/": {
-  "hash": "e2d17c8163c57ed8",
-  "date": "2026-11-23"
+  "hash": "39bfa7c5f28e5343",
+  "date": "2026-12-31"
  },
  "/contact/": {
-  "hash": "2b2017a8227e02a8",
-  "date": "2026-12-30"
+  "hash": "648a974cfe675b9a",
+  "date": "2026-12-31"
  },
  "/contact/merci/": {
   "hash": "d5608d56461ed4d3",
   "date": "2026-12-30"
  },
  "/covering-dechromage/": {
-  "hash": "1759c58599a6e995",
+  "hash": "b61c731faf3cae68",
   "date": "2026-12-31"
  },
  "/dechromage/": {
-  "hash": "a30ee08a6e7b7cb0",
+  "hash": "878653ce7172098e",
   "date": "2026-12-31"
  },
  "/design/style-tile/": {
@@ -60,23 +60,23 @@
   "date": "2026-12-30"
  },
  "/design/visite-3d/": {
-  "hash": "5ebb7f4259d311e1",
-  "date": "2026-12-30"
+  "hash": "0105acc60e302500",
+  "date": "2026-12-31"
  },
  "/design/vitres-teintees-chapitres/": {
-  "hash": "962cce886ddf35bd",
-  "date": "2026-12-30"
+  "hash": "bb50f94186b4ace3",
+  "date": "2026-12-31"
  },
  "/detailing-carrosserie/": {
-  "hash": "86af639a655a2c7d",
+  "hash": "384ec92ff45edc1e",
   "date": "2026-12-31"
  },
  "/devis/": {
-  "hash": "e65ca12134e9b728",
-  "date": "2026-12-01"
+  "hash": "f5973e0d0427e584",
+  "date": "2026-12-31"
  },
  "/feux-arriere-teintes/": {
-  "hash": "39d715b3043edaa8",
+  "hash": "19b0c129ea1bb5b1",
   "date": "2026-12-31"
  },
  "/guides/": {
@@ -92,35 +92,35 @@
   "date": "2026-12-31"
  },
  "/guides/covering-ou-peinture/": {
-  "hash": "19fbd4f285ef8123",
+  "hash": "bad925bf6f5958ab",
   "date": "2026-12-31"
  },
  "/guides/covering-voiture-prix/": {
-  "hash": "87a0f960acba59f1",
-  "date": "2026-12-30"
+  "hash": "f8e4657ac88091bf",
+  "date": "2026-12-31"
  },
  "/guides/detailing-voiture-etapes/": {
-  "hash": "d73c49d3fb9893f7",
+  "hash": "08d2282500368f63",
   "date": "2026-12-31"
  },
  "/guides/entretien-vitres-teintees/": {
-  "hash": "b9b7400b96fdeafd",
-  "date": "2026-12-30"
+  "hash": "9b5d1a4d69b4d34b",
+  "date": "2026-12-31"
  },
  "/guides/feux-teintes-legal/": {
-  "hash": "67e3dfb650e5883c",
-  "date": "2026-12-30"
+  "hash": "597967a491b11925",
+  "date": "2026-12-31"
  },
  "/guides/film-nano-ceramique/": {
-  "hash": "2160fe0710da0603",
-  "date": "2026-12-30"
+  "hash": "9470d450af113a79",
+  "date": "2026-12-31"
  },
  "/guides/phares-jaunis-renovation/": {
   "hash": "a4bf3f32b33c5560",
   "date": "2026-12-30"
  },
  "/guides/polissage-ceramique-cire/": {
-  "hash": "4536c94f444d2ac1",
+  "hash": "97f6afc87648e484",
   "date": "2026-12-31"
  },
  "/guides/prix-vitres-teintees-tours/": {
@@ -128,203 +128,203 @@
   "date": "2026-12-30"
  },
  "/guides/proteger-voiture-hiver/": {
-  "hash": "f890f9d43047c62c",
+  "hash": "f657df3ddead0dd6",
   "date": "2026-12-31"
  },
  "/guides/toit-noir-covering/": {
-  "hash": "c2e46b2ed9d3fcce",
-  "date": "2026-12-30"
+  "hash": "7db851faea4d967b",
+  "date": "2026-12-31"
  },
  "/guides/vitres-teintees-loi/": {
   "hash": "2e84b1e4b8cacd4d",
   "date": "2026-12-30"
  },
  "/mentions-legales/": {
-  "hash": "afb5cf11d59b7dce",
-  "date": "2026-12-30"
+  "hash": "83c97a5722c46f4f",
+  "date": "2026-12-31"
  },
  "/pare-brise-irise/": {
-  "hash": "413f874676f62f60",
+  "hash": "39bc23b5c75a5dcd",
   "date": "2026-12-31"
  },
  "/premium/": {
-  "hash": "b909f005f0b2e430",
-  "date": "2026-12-30"
+  "hash": "e1d503bfffef6b68",
+  "date": "2026-12-31"
  },
  "/premium/bienvenue/": {
-  "hash": "52a787a1b2f5197c",
-  "date": "2026-11-19"
+  "hash": "172fca26846dc6c9",
+  "date": "2026-12-31"
  },
  "/premium/carte/": {
-  "hash": "adc5e7b435081bcc",
-  "date": "2026-11-19"
+  "hash": "2c13595f67bff50b",
+  "date": "2026-12-31"
  },
  "/realisations/": {
-  "hash": "0bb31c98f41524c9",
-  "date": "2026-12-30"
+  "hash": "b7b8815d81c5aaed",
+  "date": "2026-12-31"
  },
  "/realisations/audi-a6-allroad-covering/": {
-  "hash": "9bd92bcbeb96bd61",
-  "date": "2026-12-30"
+  "hash": "37b87c2484bd8fbe",
+  "date": "2026-12-31"
  },
  "/realisations/audi-a7-sportback-vitres-teintees/": {
-  "hash": "056e1d8ed4a0c212",
-  "date": "2026-12-30"
+  "hash": "0ca3c432dbcaad3b",
+  "date": "2026-12-31"
  },
  "/realisations/audi-s1-ciel-etoile/": {
-  "hash": "48eaf94681cdf0f9",
-  "date": "2026-12-30"
+  "hash": "4fd0d7cdf492c4f2",
+  "date": "2026-12-31"
  },
  "/realisations/bmw-m2-grise-vitres-teintees/": {
-  "hash": "1e43e9a0a1f68edd",
-  "date": "2026-12-30"
+  "hash": "b1b41cafff4df0f4",
+  "date": "2026-12-31"
  },
  "/realisations/bmw-m2-noire-detailing/": {
-  "hash": "ad554ff6ed8a4911",
-  "date": "2026-12-30"
+  "hash": "57a1b46a52b9e6ff",
+  "date": "2026-12-31"
  },
  "/realisations/bmw-m2-violet-covering/": {
-  "hash": "4be6a23c9fc0885c",
-  "date": "2026-12-30"
+  "hash": "cfafd79b391ec0ec",
+  "date": "2026-12-31"
  },
  "/realisations/bmw-or-chrome-covering/": {
-  "hash": "8ddd7c918480969a",
-  "date": "2026-12-30"
+  "hash": "f2b4435b67a59841",
+  "date": "2026-12-31"
  },
  "/realisations/bmw-serie-2-ciel-etoile/": {
-  "hash": "cbf6d3b76c3fa226",
-  "date": "2026-12-30"
+  "hash": "c00b6fe97dbe33f7",
+  "date": "2026-12-31"
  },
  "/realisations/mazda-3-detailing/": {
-  "hash": "10bab268b3e4d014",
-  "date": "2026-12-30"
+  "hash": "fa66ff80999c354b",
+  "date": "2026-12-31"
  },
  "/realisations/mclaren-720s-covering/": {
-  "hash": "29dcce140b193590",
-  "date": "2026-12-30"
+  "hash": "796a5e1f80e6b0cd",
+  "date": "2026-12-31"
  },
  "/realisations/mercedes-a45-vitres-teintees/": {
-  "hash": "b6bf1daf6c445289",
-  "date": "2026-12-30"
+  "hash": "09e90c7659a37456",
+  "date": "2026-12-31"
  },
  "/realisations/mercedes-c63-break-vitres-teintees/": {
-  "hash": "d345a02f18016067",
-  "date": "2026-12-30"
+  "hash": "1f58b0b9db46906d",
+  "date": "2026-12-31"
  },
  "/realisations/mercedes-classe-a-covering/": {
-  "hash": "c209c945ac040da5",
-  "date": "2026-12-30"
+  "hash": "55797afe79496182",
+  "date": "2026-12-31"
  },
  "/realisations/peugeot-206-feux/": {
-  "hash": "481b6e280544ab1f",
-  "date": "2026-12-30"
+  "hash": "249e813a0ec16e7b",
+  "date": "2026-12-31"
  },
  "/realisations/porsche-911-detailing/": {
-  "hash": "31a18cd33b2f3199",
-  "date": "2026-12-30"
+  "hash": "db9eda5083892f26",
+  "date": "2026-12-31"
  },
  "/realisations/porsche-cayenne-coupe-vitres-teintees/": {
-  "hash": "284dac1f548af348",
-  "date": "2026-12-30"
+  "hash": "44b70932b8187f66",
+  "date": "2026-12-31"
  },
  "/realisations/porsche-cayenne-feux/": {
-  "hash": "0e9caa947b2dd0fc",
-  "date": "2026-12-30"
+  "hash": "8ee123e87abe2d11",
+  "date": "2026-12-31"
  },
  "/realisations/porsche-panamera-vitres-teintees/": {
-  "hash": "9a0b2a0ebb932b2a",
-  "date": "2026-12-30"
+  "hash": "704ddf720ee23666",
+  "date": "2026-12-31"
  },
  "/realisations/volvo-xc90-renovation-phares/": {
-  "hash": "db43dd80174138bb",
-  "date": "2026-12-30"
+  "hash": "e0c23e9b52839c7e",
+  "date": "2026-12-31"
  },
  "/renovation-phares/": {
-  "hash": "53f7289d6a053ebc",
+  "hash": "4f005fa37f823537",
   "date": "2026-12-31"
  },
  "/reservation/": {
-  "hash": "ede5934026f7599d",
-  "date": "2026-12-30"
+  "hash": "2e1fe4e439e740c0",
+  "date": "2026-12-31"
  },
  "/reservation/confirmee/": {
-  "hash": "84c09403b4909125",
-  "date": "2026-11-19"
+  "hash": "ba1ef3a54b41034c",
+  "date": "2026-12-31"
  },
  "/tarifs/": {
   "hash": "9359c79f1a39e09d",
   "date": "2026-12-30"
  },
  "/traitement-ceramique/": {
-  "hash": "7c9b604f88759fbb",
+  "hash": "56902f96c4e7b786",
   "date": "2026-12-31"
  },
  "/vitres-teintees-amboise/": {
-  "hash": "ba4ef838d3cbb528",
-  "date": "2026-12-30"
+  "hash": "5d795ffebf663fd4",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-ballan-mire/": {
-  "hash": "9ee890be6a78090e",
-  "date": "2026-12-30"
+  "hash": "9b25777f0f4bd5f6",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-blois/": {
-  "hash": "9ca470e6632433e8",
-  "date": "2026-12-30"
+  "hash": "1b4170e2c321193d",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-chambray-les-tours/": {
-  "hash": "b9f7958854f45d29",
-  "date": "2026-12-30"
+  "hash": "02f33e6b63f62361",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-chinon/": {
-  "hash": "5ec872771b9c70ba",
-  "date": "2026-12-30"
+  "hash": "34a73134f0dca409",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-fondettes/": {
-  "hash": "e80d3349a0d881a3",
-  "date": "2026-12-30"
+  "hash": "d396fea35611ff5b",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-joue-les-tours/": {
-  "hash": "25cd4959bb3b0b5c",
-  "date": "2026-12-30"
+  "hash": "88fddff52504f431",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-la-riche/": {
-  "hash": "b3f285446ae12619",
-  "date": "2026-12-30"
+  "hash": "48cca3e33f01f8d6",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-loches/": {
-  "hash": "3d3056661dd6476a",
-  "date": "2026-12-30"
+  "hash": "aa6b80c5118743cc",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-montlouis-sur-loire/": {
-  "hash": "a5e8372419505915",
-  "date": "2026-12-30"
+  "hash": "78b5507f29a60e6b",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-saint-avertin/": {
-  "hash": "73244905bc9416cd",
-  "date": "2026-12-30"
+  "hash": "5a9476d475b3214c",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-saint-cyr-sur-loire/": {
-  "hash": "6a523c8ccb6196b0",
-  "date": "2026-12-30"
+  "hash": "c39b3cc74da4d67e",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-saint-pierre-des-corps/": {
-  "hash": "0b49996301086b72",
-  "date": "2026-12-30"
+  "hash": "001488bc245b323d",
+  "date": "2026-12-31"
  },
  "/vitres-teintees-tesla-model-3/": {
-  "hash": "2a73e4f787e9752f",
+  "hash": "67e40d51d9fab397",
   "date": "2026-12-31"
  },
  "/vitres-teintees-vendome/": {
-  "hash": "ebbb24d4732cd3e3",
-  "date": "2026-12-30"
+  "hash": "34a364b5cc5f3600",
+  "date": "2026-12-31"
  },
  "/vitres-teintees/": {
-  "hash": "00d97af302e7fcc1",
+  "hash": "3a8dee7f81735f0a",
   "date": "2026-12-31"
  },
  "/zones-intervention/": {
-  "hash": "ea3793caf6715ade",
-  "date": "2026-12-30"
+  "hash": "78c486585cb20293",
+  "date": "2026-12-31"
  }
 }

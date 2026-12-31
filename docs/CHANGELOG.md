@@ -1,5 +1,23 @@
 # Journal des changements
 
+## 31 décembre 2026 — Site : relecture complète avant la mise en ligne (prêt, en attente de l'accord de l'atelier)
+
+- **Bouton doré** : après un réglage dans un simulateur, le bouton doré de l'en-tête et de la barre du téléphone ouvre la réservation ou le devis avec ce choix déjà rempli. Sur un guide ou une réalisation, il mène à la prestation dont parle la page.
+- **Acompte et droit de rétractation** : le délai de 14 jours est dit au même endroit que l'acompte, sur la page de réservation, dans la case à cocher, les conditions, la carte cadeau et l'e-mail de confirmation.
+- **Feux teintés** : « non conformes sur la voie publique, décharge à signer », avant de payer et avec les mots du papier signé à l'atelier. Le site disait « peuvent ne plus être conformes, surtout à l'avant ».
+- **Vitres avant** : la loi demande 70 % vitre et film compris. Le site le dit à la réservation, et que la mesure sur la voiture décide.
+- **Certificat de teinte** (serveur de réservation) : sans mesure à l'avant, il porte « Conformité non mesurée » et plus « Conforme ».
+- **Garantie du film** : les mots du certificat partout (à vie, film et pose, tant que la voiture est à vous).
+- **Politique de confidentialité** : les prestataires techniques sont cités avec l'atelier.
+- **Formulaires** : ce qui manque est écrit sous le champ (réservation, carte cadeau, Premium, contact). Quand un créneau vient d'être pris, le calendrier rouvre ce jour-là avec les heures qui restent.
+- **Connexion coupée** : si un fichier de la page n'arrive pas, elle le dit et donne le téléphone. Le film de l'accueil reprend tout seul. Rien de ce que le visiteur a tapé ne passe dans l'adresse de la page.
+- **Réservation sur téléphone** : les heures du jour choisi s'affichent au-dessus de la barre, elles passaient dessous.
+- **Photos d'en-tête sur ordinateur** : une photo prise en hauteur reste sur la moitié droite, nette, au lieu d'être étirée sur tout l'écran.
+- **Titres, dates, heures** : un nom de voiture ou de commune, « 13 h à 17 h » et « à 17 min » ne se coupent plus en bout de ligne. « 1er janvier » au lieu de « 1 janvier », aussi dans les e-mails.
+- **Lecture et accès** : zones à toucher plus grandes, listes qui glissent accessibles au clavier, thèmes contrastés de Windows, pages lisibles une fois imprimées, éclat doré au toucher d'un lien.
+- **Guide du film nano-céramique** : le tableau ne porte plus les références du fabricant.
+- Technique : `src/js/or.js` et `src/js/champs.js` (nouveaux), `src/js/{main,booking,film,gift,premium,quote-accept,card3d}.js`, `src/templates/pages.js` (`lostNote`, `heroClass`, `reservationPage`), `src/styles/main.css`, `scripts/lib/espaces.mjs` (`keepWhole`, `spacing`), `booking/{rdv-docs,mail,cheque,pro-sheet,atelier,worker}.js`. Tests du serveur : 303, tous bons. Contrôles : 78 pages à sept tailles d'écran, 81 sous le moteur de Safari.
+
 ## 30 décembre 2026 — Site : dix défauts corrigés avant la mise en ligne
 
 - **Film pare-brise « Teinté 50 % » à la réservation** : il se choisissait sans aucun avertissement. La loi s'affiche maintenant sous le choix (non autorisé sur la voie publique, amende de 135 €, retrait de 3 points), avec un lien vers la règle, et une ligne le rappelle dans le récapitulatif. Les films « Athermique 70 % » et « Irisé » ont aussi leur note. L'option reste proposée : à l'atelier de décider.

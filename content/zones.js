@@ -102,7 +102,7 @@ const PAGES = [
     faq: [
       ['Combien coûtent des vitres teintées quand on vient de Tours ?', 'Le forfait 3/4 arrière (vitres latérales arrière et lunette) va de {priceFrom} à {priceTo} selon la taille de la voiture ; les vitres avant ajoutent {front}. Ce sont des prix nets, film et pose compris ({vat}).'],
       ['Faut-il prendre rendez-vous ?', 'Oui : l’atelier reçoit une voiture par créneau. La réservation se fait en ligne, de {notice} h à six mois à l’avance, ou par téléphone au {phone}.'],
-      ['Quelle garantie sur le film ?', 'Le film nano-céramique posé à l’atelier est garanti à vie, film et pose. Les conditions vous sont remises avec la facture ; en cas de souci, il suffit de revenir à Vouvray.'],
+      ['Quelle garantie sur le film ?', 'Le film nano-céramique posé à l’atelier est garanti à vie, film et pose, tant que la voiture est à vous. Le certificat remis à la fin en donne les conditions ; en cas de défaut couvert, la vitre est reprise ou le film remplacé gratuitement à l’atelier de Vouvray.'],
       ['Peut-on teinter les vitres avant ?', 'À l’avant, le pare-brise et les vitres latérales doivent laisser passer au moins 70 % de la lumière ; à l’arrière, la teinte est libre. Nous vous conseillons avant la pose, voiture sous les yeux.'],
       // added on 14 December 2026: « pose film solaire tours » (Search Console, position 54)
       ['Vitre teintée ou film solaire : est-ce la même chose ?', 'Oui : teinter une vitre, c’est poser un film solaire sur sa face intérieure. À l’atelier, c’est un film nano-céramique, sans métal, en six teintes de {shadeMin} à {shadeMax} % de lumière transmise, au même prix quelle que soit la teinte, garanti à vie.'],
