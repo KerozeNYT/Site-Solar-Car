@@ -4138,7 +4138,7 @@ body .cookie-bar .btn:hover {
 /* the appointment and the quote are in the bar, on the same screen: the header of a page keeps the
    button that leads into the page, as its one button */
 @media (max-width: 760px) {
-  body:not(.no-bar) :is(.service-hero, .chapter) .ctas > :is([href^='/reservation/'], [href^='/contact/']) {
+  body:not(.no-bar) :is(.service-hero, .chapter, .page-zone .page-intro) .ctas > :is([href^='/reservation/'], [href^='/contact/']) {
     display: none;
   }
   body:not(.no-bar) .service-hero .ctas > .btn--ghost {
@@ -5685,10 +5685,12 @@ html[data-saison] .ambient {
   background: rgba(255, 255, 255, 0.025);
 }
 /* footer: logo in ivory, links quieter */
-.site-footer nav a {
+.site-footer nav a,
+.site-footer .site-footer__cookies {
   color: var(--text-2);
 }
-.site-footer nav a:hover {
+.site-footer nav a:hover,
+.site-footer .site-footer__cookies:hover {
   color: var(--text);
 }
 .site-footer__title {
