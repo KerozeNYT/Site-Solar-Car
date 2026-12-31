@@ -23,7 +23,13 @@ export async function start(sec, { calm = false } = {}) {
   const open = async (file) => {
     if (!file) return;
     count();
-    (await tool()).open(file, { box: box('photo'), calm, inApp, onFile: open });
+    try {
+      (await tool()).open(file, { box: box('photo'), calm, inApp, onFile: open });
+    } catch (e) {
+      // the line dropped: the way to the quote form, which takes photos, comes back
+      console.warn('[photo]', e);
+      sec.classList.remove('is-live');
+    }
   };
   for (const input of sec.querySelectorAll('input[type=file]')) {
     input.addEventListener('change', () => {

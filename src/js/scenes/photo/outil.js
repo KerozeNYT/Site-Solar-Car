@@ -598,7 +598,7 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
       const kept = $('.essai__kept');
       kept.hidden = false;
       kept.querySelector('img').src = url;
-      kept.onclick = (e) => e.target === kept && (kept.hidden = true);
+      kept.onclick = (e) => e.target.tagName !== 'IMG' && (kept.hidden = true);
       return;
     }
     Object.assign(document.createElement('a'), { href: url, download: image.name }).click();

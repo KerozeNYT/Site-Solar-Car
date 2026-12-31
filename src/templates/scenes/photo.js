@@ -108,7 +108,7 @@ export function photoScene(ctx) {
         </div>
       </div>
       <p class="essai__more">${nb(p.more)}</p>
-      <div class="essai__kept" hidden><img alt=""><p>${nb(p.hold)}</p></div>
+      <div class="essai__kept" hidden><p>${nb(p.hold)}</p><img alt="${esc(p.stage)}"><button class="btn btn--ghost" type="button">${esc(c.close)}</button></div>
     </dialog></template>
     ${v.on ? `<template data-box="camera"><dialog class="essai essai--camera" aria-label="${esc(v.name)}" data-step="wait">
       <div class="essai__stage"><div class="essai__pane"><video playsinline muted aria-label="${esc(v.pane)}"></video><div class="essai__glass"><span>${esc(v.bare)}</span><span>${nb(v.film)} <b data-shade></b></span></div></div><canvas aria-hidden="true"></canvas></div>

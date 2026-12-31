@@ -148,8 +148,8 @@
 .essai .essai__more { display: none }
 .essai[data-step='shade']:not(.is-drawing, .is-sliding) .essai__more { position: absolute; left: 50%; bottom: calc(var(--panel, 40%) + 12px); display: block; width: max-content; max-width: 92%; padding: 9px 15px; border-radius: 999px; background: rgba(7, 8, 10, 0.72); font-size: 0.9063rem; transform: translateX(-50%); pointer-events: none; animation: essai-more 0.5s 1.6s both }
 @keyframes essai-more { from { opacity: 0 } }
-.essai__kept { position: absolute; z-index: 3; inset: 0; display: grid; align-content: center; gap: 16px; padding: 20px; background: rgba(7, 8, 10, 0.94); text-align: center }
-.essai__kept img { max-width: 100%; max-height: 74vh; margin: auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto }
+.essai__kept { position: absolute; z-index: 3; inset: 0; display: grid; align-content: center; gap: 16px; padding: 20px; background: #07080a; text-align: center }
+.essai__kept img { max-width: 100%; max-height: 68vh; margin: auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto }
 
 /* the camera: a door, its glass a little down */
 .essai--camera .essai__stage { background: #0a0b0e; cursor: ns-resize }

@@ -113,6 +113,12 @@
 .photo__private {
   font-size: 0.875rem;
 }
+/* the room of the buttons, when the page opens on this section before they are there */
+@media (scripting: enabled) and (pointer: coarse) and (max-width: 899px) {
+  .photo__without {
+    min-height: 152px;
+  }
+}
 /* a photo held over the section with the mouse, ready to be dropped */
 .photo.is-over {
   box-shadow: inset 0 0 0 2px var(--accent);
