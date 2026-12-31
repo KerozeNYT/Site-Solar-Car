@@ -2,8 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { simFor, tintPicturesQuery } from './sims.js';
 import { capotScene, firstOfScene, heldByScene, sceneFor } from './scenes/index.js';
-import { carMarks, carPrice } from './scenes/commun.js';
-import { carField, modelsTable } from './scenes/voiture.js';
 import { priceText, vatNote } from '../../content/pricing.js';
 import { coveringPage as CP, FINISHES, EFFECTS } from '../../content/covering.js';
 import { filmTravel } from '../../content/film.js';
@@ -16,6 +14,8 @@ import { brefs, brefWhere } from '../../content/bref.js';
 import { tarifs, eur } from '../../content/tarifs.js';
 import { glazing, glazingPenalty, roadStatus } from '../../content/regulation.js';
 import { tours as fromTours } from '../../content/from-tours.js';
+import { carMarks, carPrice } from './scenes/commun.js';
+import { carField, modelsTable } from './scenes/voiture.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
