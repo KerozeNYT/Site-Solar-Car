@@ -77,8 +77,10 @@
     const words = document.querySelector('.service-hero__copy');
     if (words) words.style.viewTransitionName = 'none';
     // (a photo in relief is a canvas laid over the image)
-    const over = shot?.nextElementSibling;
-    if (shot) (over?.matches('canvas.relief:not([hidden])') ? over : shot).style.viewTransitionName = 'photo';
+    const over = shot?.nextElementSibling?.matches('canvas.relief:not([hidden])') ? shot.nextElementSibling : null;
+    if (shot) (over || shot).style.viewTransitionName = 'photo';
+    // (the image under it does not stay behind: the car would be seen twice)
+    if (over) shot.style.visibility = 'hidden';
     try {
       if (seen) sessionStorage.setItem(KEY, seen);
     } catch {
@@ -88,6 +90,7 @@
 
   // this page arrives (or is found again as it was left)
   addEventListener('pagereveal', (e) => {
+    if (gone) gone.style.visibility = '';
     let was = null;
     try {
       was = JSON.parse(sessionStorage.getItem(KEY));

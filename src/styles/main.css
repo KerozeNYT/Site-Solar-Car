@@ -148,6 +148,8 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  /* the flash of a touched link (blue on Android, grey on iPhone) takes the gold of the site */
+  -webkit-tap-highlight-color: rgba(var(--accent-rgb), 0.16);
   scroll-padding-top: calc(var(--header-h) + 12px);
   /* what the keyboard reaches stops above the bar of the phones */
   scroll-padding-bottom: calc(var(--bar-zone) + 10px);

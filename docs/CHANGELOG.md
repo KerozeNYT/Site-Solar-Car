@@ -13,18 +13,37 @@
 - **Phares** : « Rallumez la route. » Les deux vraies photos du Volvo XC90, recalées l'une sur l'autre. Seule la route est dessinée, et la légende le dit.
 - **Ciel étoilé** : le toit de l'Audi S1, chaque étoile à sa place exacte, relevée sur la photo. « Le vôtre » : nombre d'étoiles et couleur, repris dans le devis. Le configurateur 3D est gardé, replié dessous.
 - **Guides** : la question, la réponse en une ligne et une vraie photo dès le premier écran.
-- **D'une page à l'autre** : la photo touchée grandit jusqu'à devenir l'en-tête de sa page, puis revient dans sa carte au retour (accueil, réalisations, guides).
+- **Vraies photos en tête** : la façade de l'atelier à côté de l'adresse, une voiture teintée en haut de chaque page de commune. Sur dix pages, « Venir de Tours » et le bloc d'adresse ne font plus qu'un.
+- **D'une page à l'autre** : la photo touchée grandit jusqu'à devenir l'en-tête de sa page, puis revient dans sa carte au retour (accueil, réalisations, guides). On ne voit jamais deux fois la voiture pendant le trajet.
 - **Sur téléphone** : Appeler, WhatsApp, Devis et Prendre RDV en bas de tous les écrans, un seul bouton doré à la fois, un menu plein écran avec les prix. Les pages avec une scène ont un en-tête court : titre, prix, durée, avis.
-- **Sur ordinateur** : le numéro, WhatsApp, « Devis » et « Prendre RDV » sont dans l'en-tête de toutes les pages. Le bouton doré est « Devis » sur les prestations faites sur devis (detailing, covering, déchromage, ciel étoilé, phares).
+- **Sur ordinateur** : le numéro, WhatsApp, « Devis » et « Prendre RDV » sont dans l'en-tête de toutes les pages. Le bouton doré est « Devis » sur les prestations faites sur devis (detailing, covering, déchromage, ciel étoilé, phares), et pour une voiture elle-même sur devis.
 - **Fond noir** : la fumée, les traits de lumière et les lignes en perspective derrière les textes sont partis. Quand personne ne touche la page, plus rien ne bouge et le téléphone ne calcule presque plus rien, sauf en haut des pages pendant les looks de saison. La neige et les confettis ne tombent plus que là.
 - **Fin des pages de prestations** : les marques, la carte cadeau et Premium tiennent sur une ligne, avec leurs liens. Les logos des marques sont sur la page de l'atelier. Les avis Google se font glisser au doigt et ne défilent plus seuls.
 - **Bandeau des cookies** : il arrive une fois le premier écran passé, pour ne plus couvrir le titre, le prix et les boutons. Les deux réponses ont le même poids. Rien n'est chargé avant « Accepter », comme avant.
 - **Clavier** : le menu du téléphone s'ouvre au clavier, et même sans JavaScript. Les listes à faire glisser se déplacent avec les flèches.
-- **Vitesse** : chaque page n'emporte que ses propres styles (54 à 126 Ko, contre 280 pour tout le site), les lignes ne bougent plus quand les polices arrivent, et le film d'accueil s'arrête de télécharger quand on l'a dépassé (9 Mo au lieu de 25).
+- **Vitesse** : chaque page n'emporte que ses propres styles (57 à 131 Ko, contre 287 pour tout le site), les lignes ne bougent plus quand les polices arrivent, et le film d'accueil s'arrête de télécharger quand on l'a dépassé (9 Mo au lieu de 25). Sur téléphone, la photo d'en-tête arrive avant les scripts : 1,3 s au lieu de 2,4 s sur une ligne lente pour le guide de la loi.
 - **Safari** : les 82 pages, les scènes, la réservation et l'essai sur photo passés sous son moteur (WebKit). Le grand prix des en-têtes y perdait sa police, corrigé. Reste à essayer sur un vrai iPhone.
-- **Assistants des navigateurs** : les prix, les créneaux libres et le formulaire de devis leur sont proposés comme outils. Ils ne réservent rien et n'envoient rien à la place du visiteur.
+- **Assistants des navigateurs** : les prix, les créneaux libres et le formulaire de devis leur sont proposés comme outils. Ils ne réservent rien et n'envoient rien à la place du visiteur. Quand le modèle n'est pas sûr (« Peugeot »), l'outil le demande au lieu de deviner un prix.
 - **Serveur de réservation à mettre en ligne avant le site, ou en même temps** : il reçoit les nouveaux noms de statistiques et la liste des voitures. Une demande « hors pare-brise » n'ajoute plus de film de pare-brise au devis préparé.
 - Technique : mode d'emploi dans `docs/SCENES.md`. Textes : `content/scenes/`, `content/simulateur.js`, `content/voitures.js`, `content/guides-cles.js`. Dessins : `src/js/scenes/`, `src/templates/scenes/`, `src/styles/scenes/`. Construction : `scripts/styles.mjs` (styles par page), `scripts/polices-attente.py`, `scripts/scenes-fixes.mjs`.
+
+## 31 décembre 2026 — Site : relecture complète avant la mise en ligne (prêt, en attente de l'accord de l'atelier)
+
+- **Bouton doré** : après un réglage dans un simulateur, le bouton doré de l'en-tête et de la barre du téléphone ouvre la réservation ou le devis avec ce choix déjà rempli. Sur un guide ou une réalisation, il mène à la prestation dont parle la page.
+- **Acompte et droit de rétractation** : le délai de 14 jours est dit au même endroit que l'acompte, sur la page de réservation, dans la case à cocher, les conditions, la carte cadeau et l'e-mail de confirmation.
+- **Feux teintés** : « non conformes sur la voie publique, décharge à signer », avant de payer et avec les mots du papier signé à l'atelier. Le site disait « peuvent ne plus être conformes, surtout à l'avant ».
+- **Vitres avant** : la loi demande 70 % vitre et film compris. Le site le dit à la réservation, et que la mesure sur la voiture décide.
+- **Certificat de teinte** (serveur de réservation) : sans mesure à l'avant, il porte « Conformité non mesurée » et plus « Conforme ».
+- **Garantie du film** : les mots du certificat partout (à vie, film et pose, tant que la voiture est à vous).
+- **Politique de confidentialité** : les prestataires techniques sont cités avec l'atelier.
+- **Formulaires** : ce qui manque est écrit sous le champ (réservation, carte cadeau, Premium, contact). Quand un créneau vient d'être pris, le calendrier rouvre ce jour-là avec les heures qui restent.
+- **Connexion coupée** : si un fichier de la page n'arrive pas, elle le dit et donne le téléphone. Le film de l'accueil reprend tout seul. Rien de ce que le visiteur a tapé ne passe dans l'adresse de la page.
+- **Réservation sur téléphone** : les heures du jour choisi s'affichent au-dessus de la barre, elles passaient dessous.
+- **Photos d'en-tête sur ordinateur** : une photo prise en hauteur reste sur la moitié droite, nette, au lieu d'être étirée sur tout l'écran.
+- **Titres, dates, heures** : un nom de voiture ou de commune, « 13 h à 17 h » et « à 17 min » ne se coupent plus en bout de ligne. « 1er janvier » au lieu de « 1 janvier », aussi dans les e-mails.
+- **Lecture et accès** : zones à toucher plus grandes, listes qui glissent accessibles au clavier, thèmes contrastés de Windows, pages lisibles une fois imprimées, éclat doré au toucher d'un lien.
+- **Guide du film nano-céramique** : le tableau ne porte plus les références du fabricant.
+- Technique : `src/js/or.js` et `src/js/champs.js` (nouveaux), `src/js/{main,booking,film,gift,premium,quote-accept,card3d}.js`, `src/templates/pages.js` (`lostNote`, `heroClass`, `reservationPage`), `src/styles/main.css`, `scripts/lib/espaces.mjs` (`keepWhole`, `spacing`), `booking/{rdv-docs,mail,cheque,pro-sheet,atelier,worker}.js`. Tests du serveur : 303 dans la version prête, 304 dans la nouvelle. Contrôles : 78 pages à sept tailles d'écran, 81 sous le moteur de Safari.
 
 ## 30 décembre 2026 — Site : photos en relief, plein écran, passage d'une page à l'autre (en préparation, pas en ligne)
 

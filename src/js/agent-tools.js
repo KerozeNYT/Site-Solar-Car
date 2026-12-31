@@ -25,11 +25,14 @@ const job = {
 /** what is asked, in the words of the booking: { config, car } or { erreur } */
 function read(input) {
   const i = input && typeof input === 'object' ? input : {};
-  const car = typeof i.voiture === 'string' ? find(i.voiture.slice(0, 60), 1)[0] : null;
-  // a car that is known keeps its own category, and « sur devis » when it is
-  const type = car?.sure ? car.type : oneOf(i.categorie, bookableVehicles) || car?.type;
+  const hits = typeof i.voiture === 'string' ? find(i.voiture.slice(0, 60), 3) : [];
+  // a car that is known keeps its own category, and « sur devis » when it is; a make alone (« Peugeot »)
+  // is not a car: no price under the name of a model that nobody said
+  const car = hits[0]?.sure ? hits[0] : null;
+  const type = car ? car.type : oneOf(i.categorie, bookableVehicles);
   const config = {};
   if (i.vitres) {
+    if (!type && hits.length) return { erreur: `Modèle à préciser (${hits.map((c) => c.name).join(', ')}…), ou donnez sa catégorie.` };
     if (!type) return { erreur: 'Voiture inconnue ici. Donnez sa catégorie, ou appelez l’atelier au 06 12 04 57 00.' };
     if (!oneOf(type, bookableVehicles)) return { erreur: `${car.name} : sur devis, gratuit, réponse sous 48 h ouvrées.` };
     config.tint = { vehicle: type, formula: oneOf(i.vitres, tintFormulas) };
