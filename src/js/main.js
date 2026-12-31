@@ -145,7 +145,8 @@ document.querySelectorAll('[data-submenu]').forEach((group) => {
 // ---------------------------------------------------------------- in-page links
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-scroll]');
-  if (!a) return;
+  // (a price of the board of /tarifs/ that waits for the car: the choice opens first, below)
+  if (!a || ('voitureOpen' in a.dataset && !html.classList.contains('has-car'))) return;
   // into the home film: src/js/film.js turns the link into the film's moment
   if (a.dataset.filmAt && document.querySelector('[data-film].is-live')) return;
   // into the 3D tour: its chapters are layered in one sticky stage, so scroll to the chapter's
@@ -483,12 +484,12 @@ let auto;
 const carFile = () => (auto ??= import('./voiture.js'));
 document.addEventListener('click', (e) => {
   const hit = e.target.closest?.('[data-voiture-open]');
-  if (!hit || !('showModal' in HTMLDialogElement.prototype)) return;
+  if (!hit || e.defaultPrevented || !('showModal' in HTMLDialogElement.prototype)) return;
   e.preventDefault();
   carFile().then((m) => m.openCar(hit));
 });
 try {
-  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], a[href*="Ma%20voiture"], #f-car')) carFile().then((m) => m.applyCar());
+  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], [data-voiture-nom], a[href*="Ma%20voiture"], #f-car')) carFile().then((m) => m.applyCar());
 } catch {
   // no storage: nothing is known
 }
@@ -1106,6 +1107,19 @@ if (form) {
     };
     for (const i of ticks) i.addEventListener('change', sync);
     sync();
+    // the shade chosen on another page goes with a request about windows, if nothing is written
+    if (msg)
+      import('./voiture-connue.js').then(({ shadeNote }) => {
+        const note = shadeNote();
+        const say = () => {
+          const windows = ticks.some((i) => i.checked && i.value === 'vitres-teintees');
+          if (windows && !msg.value) msg.value = note;
+          else if (!windows && msg.value === note) msg.value = '';
+        };
+        if (!note) return;
+        for (const i of ticks) i.addEventListener('change', say);
+        say();
+      });
   }
   // the photos chosen, named on their button
   const photos = form.querySelector('input[type="file"]');

@@ -8,8 +8,11 @@
  *   <a data-voiture-open><span data-voiture>votre voiture</span></a>   opens the choice
  *   <span data-voiture-prix="rear">dès 210 €</span>                    becomes « 220 € » (rear, front, all)
  *   <span data-voiture-forme>la voiture</span>                         becomes « citadine »
+ *   <span data-voiture-nom>Golf, 3008…</span>                          becomes « Golf » (--n: its letters)
+ *   <span data-voiture-reponse>…</span>, <a data-voiture-rdv>          its two prices; its appointment
  *   <tr data-voiture-type="citadine">                                  gets .is-mine
- *   .sans-voiture, .avec-voiture                                       shown without, with a car
+ *   .sans-voiture, .avec-voiture                                       shown without a car, with one
+ *   .sans-devis, .avec-devis                                           hidden, shown with a car on quote
  *   a WhatsApp link whose text ends with « Ma voiture : », #f-car      are completed
  * Event: « sc37:voiture » on window, once the car is chosen or forgotten (detail: car(), or null).
  *
@@ -32,9 +35,9 @@ export function prices(type) {
 /** « citadine », « SUV »; a car on quote has none */
 export const shapeName = (type) => (kind(type)?.label || '').replace(/^(?!SUV|Tesla)./, (x) => x.toLowerCase());
 
-const full = (k) => ({ name: k.name, short: k.short || k.name, type: k.type, shape: !!k.shape, label: kind(k.type)?.label || '', price: prices(k.type) });
+const full = (k) => ({ name: k.name, short: k.short || k.name, make: k.make || '', model: k.model || '', type: k.type, shape: !!k.shape, label: kind(k.type)?.label || '', price: prices(k.type) });
 let known;
-/** the car of this visitor, or null: { name, short, type, shape (no car named, only its shape), label, price } */
+/** the car of this visitor, or null: { name, short, make, model, type, shape (no car named, only its shape), label, price } */
 export function car() {
   if (known === undefined) {
     const k = kept();
@@ -46,41 +49,65 @@ export function car() {
 export function setCar(c) {
   known = c ? full(c) : null;
   try {
-    if (c) localStorage.setItem(KEY, JSON.stringify({ name: c.name, short: c.short, type: c.type, shape: c.shape || undefined, at: Date.now() }));
+    if (c) localStorage.setItem(KEY, JSON.stringify({ name: c.name, short: c.short, make: c.make, model: c.model, type: c.type, shape: c.shape || undefined, at: Date.now() }));
     else localStorage.removeItem(KEY);
   } catch {
     /* kept for this page only */
   }
-  applyCar();
+  applyCar(document, !matchMedia('(prefers-reduced-motion: reduce)').matches);
   dispatchEvent(new CustomEvent('sc37:voiture', { detail: known }));
 }
 
 let written = ''; // what this file has put into the quote form
-/** writes the car into the sentences, the prices and the forms of the page (or puts the general ones back) */
-export function applyCar(root = document) {
+/** writes the car into the sentences, the prices and the forms of the page (or puts the general ones
+ *  back). `lit`: what has just changed shines for a second */
+export function applyCar(root = document, lit = false) {
   const c = car();
   const each = (sel, fn) => {
-    for (const el of root.querySelectorAll(sel)) fn(el, (el.dataset.usual ??= el.textContent));
+    for (const el of root.querySelectorAll(sel)) {
+      const before = el.textContent;
+      fn(el, (el.dataset.usual ??= before));
+      if (lit && el.textContent !== before) el.animate?.([{ color: '#fff', textShadow: '0 0 16px rgba(243, 216, 146, 0.95)' }, { textShadow: '0 0 16px rgba(243, 216, 146, 0)' }], { duration: 1400, easing: 'ease-out' });
+    }
   };
   each('[data-voiture]', (el, usual) => (el.textContent = c ? `${/^V/.test(usual) ? 'Votre' : 'votre'}\u00a0${c.short}` : usual));
   each('[data-voiture-prix]', (el, usual) => {
     const n = c?.price?.[el.dataset.voiturePrix];
-    el.textContent = !c ? usual : n ? euros(n) : /^[A-Z]/.test(usual) ? 'Sur devis' : 'sur devis';
+    el.textContent = !c ? usual : n ? euros(n) : /^[a-zà]/.test(usual) ? 'sur devis' : 'Sur devis';
   });
   each('[data-voiture-forme]', (el, usual) => (el.textContent = c ? shapeName(c.type) || 'sur devis' : usual));
-  for (const el of root.querySelectorAll('[data-voiture-type]')) el.classList.toggle('is-mine', c?.type === el.dataset.voitureType);
+  each('[data-voiture-nom]', (el, usual) => {
+    el.textContent = c ? c.short : usual;
+    el.style.setProperty('--n', el.textContent.length);
+  });
+  each('[data-voiture-reponse]', (el, usual) => {
+    const what = c && [c.name, c.shape ? '' : shapeName(c.type)].filter(Boolean).join(', ');
+    el.textContent = !c ? usual : c.price ? `${what} : ${euros(c.price.rear)} les vitres arrière, ${euros(c.price.all)} avec les deux vitres avant.` : `${what} : prix sur devis, gratuit.`;
+  });
+  for (const a of root.querySelectorAll('[data-voiture-rdv]')) {
+    const usual = (a.dataset.usual ??= a.getAttribute('href'));
+    a.href = !c ? usual : c.price ? `/reservation/?prestation=vitres&vehicule=${c.type}` : '/contact/?prestation=vitres-teintees';
+    a.textContent = c && !c.price ? 'Demander un devis' : 'Prendre RDV';
+  }
+  for (const el of root.querySelectorAll('[data-voiture-type]')) {
+    el.classList.toggle('is-mine', c?.type === el.dataset.voitureType);
+    el.style.setProperty('--mine', c && !c.shape ? `" · votre ${c.short.replace(/["\\]/g, '')}"` : '""');
+  }
   const name = c && !c.shape ? c.name : '';
-  // « … Ma voiture : » → « … Ma voiture : Volkswagen Golf. »
+  // « … Ma voiture : » → « … Ma voiture : Volkswagen Golf. » ; « … pour mon véhicule. » → « … pour
+  // mon véhicule, Volkswagen Golf. »
   for (const a of root.querySelectorAll('a[href*="wa.me"]')) {
     const usual = (a.dataset.usual ??= a.getAttribute('href'));
     const [to, text = ''] = usual.split('?text=');
     const said = decodeURIComponent(text);
-    a.href = name && /Ma voiture\s*:\s*$/.test(said) ? `${to}?text=${encodeURIComponent(`${said}${name}. `)}` : usual;
+    const full = said.replace(/Ma voiture\s*:\s*$/, (x) => `${x}${name}. `).replace(/(mon véhicule)\.$/, (_, x) => `${x}, ${name}.`);
+    a.href = name && full !== said ? `${to}?text=${encodeURIComponent(full)}` : usual;
   }
   // the quote form, if nobody has typed a car there
   const field = root.querySelector('#f-car');
   if (field && (!field.value || field.value === written)) field.value = written = name;
   document.documentElement.classList.toggle('has-car', !!c);
+  document.documentElement.classList.toggle('has-quote-car', !!c && !c.price);
 }
 
 /** the choice of the car (its own file: the list, the drawings, the window) */

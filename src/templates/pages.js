@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { simFor, tintPicturesQuery } from './sims.js';
 import { capotScene, heldByScene, sceneFor } from './scenes/index.js';
+import { carPrice } from './scenes/commun.js';
+import { carField, modelsTable } from './scenes/voiture.js';
 import { priceText, vatNote } from '../../content/pricing.js';
 import { coveringPage as CP, FINISHES, EFFECTS } from '../../content/covering.js';
 import { filmTravel } from '../../content/film.js';
@@ -2068,11 +2070,11 @@ export function tarifsPage(ctx) {
         <p>${esc(x.text)}</p>
       </div>
       <div class="tarif__body">
-        <table class="price-table tarif__table${x.head.length > 2 ? ' tarif__table--two' : ''}">
+        ${x.models ? modelsTable() : `<table class="price-table tarif__table${x.head.length > 2 ? ' tarif__table--two' : ''}">
           <caption>${esc(x.caption)}</caption>
           <thead><tr>${x.head.map((h, i) => `<th scope="col"${i ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
           <tbody>${x.rows.map((r) => `<tr><th scope="row">${inline(r.name)}${r.small ? `<small>${esc(r.small)}</small>` : ''}</th>${r.prices.map((p) => `<td class="num">${figure(p)}</td>`).join('')}</tr>`).join('')}</tbody>
-        </table>
+        </table>`}
         ${x.more ? `<ul class="tarif__more">${x.more.map(([n, p]) => `<li><span>${esc(n)}</span> <strong>${esc(p)}</strong></li>`).join('')}</ul>` : ''}
         ${x.note ? `<p class="price-note">${esc(x.note)}</p>` : ''}
         <div class="ctas">${button(x.main, 'btn--primary')}${button(x.page, 'btn--ghost')}</div>
@@ -2090,7 +2092,7 @@ export function tarifsPage(ctx) {
         <div class="ctas tarifs-top__ctas">${online ? '<a class="btn btn--primary" href="/reservation/">Prendre RDV</a>' : ''}<a class="btn ${online ? 'btn--ghost' : 'btn--primary'}" href="/contact/">Demander un devis</a></div>
       </div>
       <ul class="board" aria-label="Les prix en bref">${T.board
-        .map((r) => `<li><a href="#${esc(r.to)}" data-scroll><span class="board__name">${esc(r.name)}</span><span class="board__price">${esc(r.price)}</span><span class="board__time">${esc(r.time)}</span></a></li>`)
+        .map((r) => `<li><a href="#${esc(r.to)}" data-scroll${r.car ? ' data-voiture-open' : ''}><span class="board__name">${esc(r.name)}</span><span class="board__price">${r.car ? carPrice(r.car, r.price) : esc(r.price)}</span><span class="board__time">${r.car ? `<span class="mot" data-voiture>selon votre voiture</span><span class="sans-devis"> · ${esc(r.time)}</span>` : esc(r.time)}</span></a></li>`)
         .join('')}</ul>
     </div>
   </section>
@@ -2287,7 +2289,7 @@ export function guidePage(ctx, x) {
     ? `<section class="guide__sources" aria-labelledby="sources-officielles"><h2 id="sources-officielles">Sources officielles</h2><ul>${x.sources.list.map((o) => `<li><a href="${esc(o.url)}" rel="noopener" target="_blank">${esc(o.label)}</a> <span>${esc(o.by)}</span></li>`).join('')}</ul>${x.sources.note ? `<p>${esc(x.sources.note)}</p>` : ''}</section>`
     : '';
   const section = (sec, i) =>
-    `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
+    `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}${sec.models ? modelsTable({ title: false }) : ''}`;
   const article = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -3359,6 +3361,7 @@ export function reservationPage(ctx) {
           </div>
           <div class="booking__block" data-block="tint" hidden>
             <p class="booking__label">Votre véhicule</p>
+            ${carField({ hint: 'Écrivez son nom, ou choisissez sa catégorie.', small: true })}
             <div class="picks picks--vehicles">${bookableVehicles.map((v) => radio('vehicle', v.id, `<b>${esc(v.label)}</b>`, `<small>ex. ${esc((v.models || [v.example]).join(', '))}</small>`)).join('')}</div>
             <p class="form__hint">${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
             <p class="booking__label">Formule</p>

@@ -229,3 +229,19 @@ export const voitures = {
 /** the most common ones: first in the answers when several cars match (« 20 » → 208) */
 export const courantes =
   'Clio, 208, 308, 3008, 2008, 5008, Golf, Polo, Captur, Mégane, C3, C4, Sandero, Duster, Twingo, A3, A1, A4, Q3, Q5, Série 1, Série 3, X1, X3, X5, Classe A, Classe C, CLA, GLA, GLC, Tiguan, T-Roc, Fiesta, Focus, Kuga, Puma, Corsa, Astra, Mokka, Yaris, C-HR, Corolla, RAV4, Qashqai, Juke, Ibiza, Leon, Arona, Ateca, Formentor, Octavia, Fabia, Kodiaq, Tucson, Kona, Sportage, Picanto, 500, Cooper, XC40, XC60, Macan, Cayenne, Model 3, Swift, Trafic, Transporter, Vito';
+
+/** how many cars have their price here, said in the texts */
+export const nombre = Object.entries(voitures).reduce((n, [shape, makes]) => n + (shape === 'devis' ? 0 : Object.values(makes).join(', ').split(', ').length), 0);
+
+/** the words of the table « Dans quelle catégorie entre votre voiture ? » (guide on prices, /tarifs/) */
+export const tableau = {
+  title: 'Dans quelle catégorie entre votre voiture ?',
+  label: 'Votre voiture',
+  example: 'Golf, 3008…',
+  hint: 'Écrivez son nom : sa catégorie et ses prix s’affichent.',
+  caption: 'Prix des vitres teintées, film et pose compris',
+  head: ['Catégorie', 'Modèles', 'Vitres arrière', 'Avec les deux vitres avant'],
+  quote: 'et les toits vitrés',
+  free: 'Devis gratuit',
+  note: 'Prix confirmé à l’atelier, une fois la voiture vue. Votre modèle n’est pas dans la liste ? C’est la forme des vitres qui compte : prenez la voiture qui lui ressemble, ou demandez un devis, il est gratuit.',
+};

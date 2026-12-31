@@ -74,10 +74,11 @@ export const tarifs = {
   },
   h1: 'Tous nos tarifs, *pose comprise*',
   lead: `Le prix ne dépend ni de la teinte choisie, ni de la distance. Le devis est gratuit, et le montant est confirmé une fois la voiture vue, avant de commencer.`,
-  // the board of the first screen: [name, price, time, anchor]
+  // the board of the first screen: name, price, time, anchor. `car`: the price follows the
+  // visitor's car (src/js/voiture.js: rear, front, all); a touch on the line asks for it
   board: [
-    { name: 'Vitres arrière teintées', price: span(min, max), time: `selon la voiture · ${slot}`, to: 'vitres' },
-    { name: 'Vitres arrière et avant', price: span(min + both, max + both), time: `selon la voiture · ${slot}`, to: 'vitres' },
+    { name: 'Vitres arrière teintées', price: span(min, max), car: 'rear', time: slot, to: 'vitres' },
+    { name: 'Vitres arrière et avant', price: span(min + both, max + both), car: 'all', time: slot, to: 'vitres' },
     { name: 'Vitres avant seules', price: eur(tint.frontOnly), time: `toutes les voitures · ${slot}`, to: 'vitres' },
     { name: 'Film de pare-brise clair', price: eur(film('athermique').price), time: `contre la chaleur · ${slot}`, to: 'pare-brise' },
     { name: 'Pare-brise irisé', price: eur(film('irise').price), time: `effet caméléon · ${slot}`, to: 'pare-brise' },
@@ -108,6 +109,9 @@ export const tarifs = {
       text: `La taille de la voiture et les vitres traitées font le prix. Les six teintes, de ${Math.min(...tint.shades)}${NB}% à ${Math.max(...tint.shades)}${NB}%, sont au même tarif.`,
       caption: 'Vitres teintées : film nano-céramique et pose compris',
       head: ['Votre voiture', 'Vitres arrière', 'Arrière + avant'],
+      // on the page, the table of all the models instead (src/templates/scenes/voiture.js); the
+      // rows below are read by llms.txt
+      models: true,
       rows: [
         carRow('coupe', 'Petit coupé, cabriolet', ['Audi TT', 'Mini Cabrio', 'BMW Série 2 Coupé']),
         // (two names on the booking page, « Petite citadine » and « Citadine », at the same price)
