@@ -45,10 +45,12 @@ export const film = {
       { src: '/video/accueil-v5-1440p.mp4', w: 2560, crf: 27 },
       { src: '/video/accueil-v5-2160p.mp4', w: 3840, crf: 29 },
     ],
-    previewTall: '/video/accueil-v5-mobile-540.mp4',
+    // v5b (31 December 2026): the driver's window of the upright film is clear while the text quotes the
+    // 70 % of the law (it looked as dark as the rear from 30 to 37 s)
+    previewTall: '/video/accueil-v5b-mobile-540.mp4',
     tall: [
-      { src: '/video/accueil-v5-mobile-720.mp4', w: 720, h: 1280, crf: 26 },
-      { src: '/video/accueil-v5-mobile-1080.mp4', w: 1080, h: 1920, crf: 26 },
+      { src: '/video/accueil-v5b-mobile-720.mp4', w: 720, h: 1280, crf: 26 },
+      { src: '/video/accueil-v5b-mobile-1080.mp4', w: 1080, h: 1920, crf: 26 },
     ],
   },
   // chapters in the order they appear. from / to: when the copy is on screen (s); still: the
