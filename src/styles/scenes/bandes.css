@@ -224,7 +224,7 @@
   margin: 0;
   color: var(--text-2);
   line-height: 1.45;
-  text-wrap: pretty;
+  text-wrap: balance;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.2s, visibility 0s 0.2s;
@@ -430,12 +430,12 @@
     --f: 10.42vw; /* a closed blade */
     --part: 0.625; /* the car, in widths of the screen */
     --sol: 0.76; /* its wheels, in heights of the blade: always above the name */
-    --H: clamp(300px, 100vh - 236px, 62vw);
+    --H: clamp(300px, (100vh - 212px) * 0.95, 62vw);
     padding: 88px 0 56px;
   }
   @supports (height: 1lvh) {
     .bandes {
-      --H: clamp(300px, 100lvh - 236px, 62vw);
+      --H: clamp(300px, (100lvh - 212px) * 0.95, 62vw);
     }
   }
   .bandes__tete {
@@ -444,7 +444,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 6px 32px;
-    margin-bottom: 44px;
+    margin-bottom: calc(0.052 * var(--H) + 20px); /* a roof comes out by 5 % of the blade at most */
   }
   .bandes__titre {
     font-size: clamp(2.1rem, 4.05vw, 4.2rem);

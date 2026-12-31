@@ -27,9 +27,9 @@ export function filmScene(ctx) {
       <button class="vinyle__grip" type="button" aria-pressed="false" hidden><span class="visually-hidden">${esc(c.lift)}</span></button>
       <div class="vinyle__head"><h2 class="giant" id="film-title">${esc(c.title)}</h2><p class="simu">${esc(c.said)}<span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span></p></div>
       <div class="vinyle__tapes">${tape({ tag: 'a', attrs: 'href="#offre-complet"', name: 'Covering complet', price: euros(full.from), from: true })}${tape({ tag: 'a', attrs: 'href="#offre-dechromage"', name: 'Déchromage', price: euros(dechromage.from), from: true })}</div>
-      <fieldset class="vinyle__films"><legend class="visually-hidden">${esc(c.pick)}</legend><div class="lames">${films
+      <fieldset class="vinyle__films"><legend class="visually-hidden">${esc(c.pick)}</legend><div class="nuancier">${films
         .map(
-          (f, i) => `<input class="visually-hidden" type="radio" name="film" id="film-${f.id}" value="${f.id}"${i ? '' : ' checked'}><label class="lame" for="film-${f.id}" style="--at:${f.at}"><img src="/img/scenes/film-${f.id}.webp" width="400" height="260" alt="" loading="lazy" decoding="async"><span><b>${esc(f.name)}</b><small>${esc(f.job.vehicle)}</small></span></label>`
+          (f, i) => `<input class="visually-hidden" type="radio" name="film" id="film-${f.id}" value="${f.id}"${i ? '' : ' checked'}><label class="nuance" for="film-${f.id}" style="--at:${f.at}"><img src="/img/scenes/film-${f.id}.webp" width="400" height="260" alt="" loading="lazy" decoding="async"><span><b>${esc(f.name)}</b><small>${esc(f.job.vehicle)}</small></span></label>`
         )
         .join('')}</div></fieldset>
     </div>

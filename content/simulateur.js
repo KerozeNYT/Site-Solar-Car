@@ -79,7 +79,7 @@ export const simulateur = {
       a: 'Cela dépend de la teinte de la lunette. En 35 %, la luminosité reste proche de l’origine. En 15 %, c’est plus sombre dès le crépuscule. En 5 %, on distingue surtout les éclairages. Vous roulez beaucoup de nuit ? Prenez plutôt 25 à 35 %.',
     },
     {
-      q: 'Mes vitres arrière sont déjà foncées d’usine : quel résultat ?',
+      q: 'Mes vitres arrière sont déjà fumées d’usine (« surteintées ») : quel résultat ?',
       a: 'Plus foncé que le chiffre du film. Un film 35 % sur une vitre qui laisse passer 20 % de la lumière donne environ 7 % au total. Un film plus clair peut donc suffire.',
     },
     {

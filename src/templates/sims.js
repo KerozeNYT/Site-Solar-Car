@@ -134,7 +134,7 @@ export function simTintSimple(ctx, { id = 'simulateur', night = true } = {}) {
           ${book ? `<a class="btn btn--primary" href="/reservation/?prestation=vitres&amp;vehicule=${shown}&amp;formule=rear" data-book>Prendre RDV</a>` : ''}
           <a class="btn ${book ? 'btn--ghost' : 'btn--primary'}" href="/contact/?prestation=vitres-teintees" data-quote>Demander ce devis</a>
         </div>
-        ${night ? '<p class="tsim__nuit"><a href="/simulateur-vitres-teintees/">Voir votre teinte de nuit, depuis la banquette</a></p>' : ''}
+        ${night ? `<p class="tsim__nuit"><a href="/simulateur-vitres-teintees/${ctx.scenes.photo?.on ? '#ma-photo">Essayer une teinte sur la photo de votre voiture' : '">Voir votre teinte de nuit, depuis la banquette'}</a></p>` : ''}
         <p class="price-note">Prix nets indicatifs (TVA non applicable, art. 293 B du CGI), confirmés à l’atelier. Ils suivent la catégorie de la voiture, jamais la teinte.</p>
       </form>
     </div>

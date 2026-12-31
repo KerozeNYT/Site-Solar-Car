@@ -13,6 +13,7 @@ import { chaptersCss, chaptersJs } from './chapters-assets.js';
 import { brefs, brefWhere } from '../../content/bref.js';
 import { tarifs, eur } from '../../content/tarifs.js';
 import { glazing, glazingPenalty, roadStatus } from '../../content/regulation.js';
+import { simulateur } from '../../content/simulateur.js';
 import { tours as fromTours } from '../../content/from-tours.js';
 import { carMarks, carPrice } from './scenes/commun.js';
 import { carField, modelsTable } from './scenes/voiture.js';
@@ -2382,7 +2383,7 @@ export function guidePage(ctx, x) {
         ${toc}
         ${x.sections.map(section).join('\n        ')}
         ${sources}
-        ${service ? `<div class="guide__cta"><p><strong><a href="/${esc(service.slug)}/">${esc(service.name)} près de Tours</a>, à l’atelier de ${esc(b.address?.city || '')}.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="/${service.slug}/#simulateur">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
+        ${service ? `<div class="guide__cta"><p><strong><a href="/${esc(service.slug)}/">${esc(service.name)} près de Tours</a>, à l’atelier de ${esc(b.address?.city || '')}.</strong> ${SIMS.has(service.slug) ? esc(pitchFor(ctx, service, x) || 'Essayez le simulateur et obtenez votre tarif en direct.') : esc(`${service.tagline || service.name} : tarifs, déroulé et questions fréquentes sur la page de la prestation.`)}</p><div class="ctas">${SIMS.has(service.slug) ? `<a class="btn btn--primary" href="${service.slug === 'vitres-teintees' ? simulateur.path : `/${service.slug}/#simulateur`}">Ouvrir le simulateur</a>` : `<a class="btn btn--primary" href="/${service.slug}/">Voir la prestation</a>`}<a class="btn btn--ghost" href="/contact/?prestation=${service.slug}">Demander un devis</a></div></div>` : ''}
       </div>
     </div>
     ${x.faq?.length ? faqBlock(x.faq) : ''}
@@ -3182,7 +3183,7 @@ export function zonePage(ctx, z) {
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
       <ul class="hero-key"><li class="hero-key__price">${keyLine(`Dès ${vars.priceFrom}`, 'les vitres arrière', 'rear')}</li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
-      <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
+      <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#${ctx.scenes.teinte?.on ? 'six-teintes' : 'simulateur'}">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}
     </div>
   </section>

@@ -32,7 +32,7 @@ function factoryBlock(ctx) {
     <div class="usine__texte">
       <p class="usine__dit" aria-live="polite">Un film ${say('film', film)} sur une vitre qui laisse passer ${say('vitre', F.glass)} de la lumière : il en reste environ <strong>${say('total', total)}</strong>.</p>
       <div class="usine__reglages">
-        <label class="usine__curseur">${esc(F.label)} <output>${say('vitre', F.glass)}</output><input class="range" type="range" min="${F.from}" max="${F.to}" step="5" value="${F.glass}"></label>
+        <label class="usine__curseur">${esc(F.label)} <b>${say('vitre', F.glass)}</b><input class="range" type="range" aria-label="${esc(F.label)}, en %" min="${F.from}" max="${F.to}" step="5" value="${F.glass}"></label>
         <p class="usine__curseur" id="usine-film">${esc(F.filmLabel)}</p>
         ${glasses(shades, { name: 'film', checked: film, labelled: 'usine-film' })}
       </div>

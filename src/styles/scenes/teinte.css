@@ -475,6 +475,12 @@
   outline: 3px solid #fff;
   outline-offset: 2px;
 }
+/* the contrast themes of Windows erase the shadows that draw the choice */
+@media (forced-colors: active) {
+  :is(.choix, .verre) input:checked + span {
+    outline: 3px solid Highlight;
+  }
+}
 .teinte__actes {
   grid-area: actes;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -723,12 +729,6 @@
     --panneau: 0px;
   }
 }
-/* the menu of the page is held there too */
-@media (min-width: 1000px) and (min-height: 521px) {
-  .tour-live .teinte--recit:not(.is-still) {
-    --haut: calc(var(--header-h) + 57px);
-  }
-}
 
 /* ---- /simulateur-vitres-teintees/: the tool is the first screen, its title over the dark of the picture;
    the night first, the day under the second button (without a script too) */
@@ -973,7 +973,7 @@
   line-height: 1.4;
   color: var(--text-2);
 }
-.usine__curseur output {
+.usine__curseur b {
   font-weight: 600;
   color: var(--text);
 }

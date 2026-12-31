@@ -160,20 +160,20 @@
     padding-bottom: 0;
   }
 }
-.lames {
+.nuancier {
   position: relative;
   display: flex;
   gap: 1px;
   height: var(--strip);
 }
-.lame {
+.nuance {
   position: relative;
   flex: 1 1 0;
   overflow: hidden;
   cursor: pointer;
   transition: flex-grow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.lame img {
+.nuance img {
   position: absolute;
   top: 0;
   left: calc((100% - var(--open)) * var(--at));
@@ -182,7 +182,7 @@
   height: 100%;
   object-fit: cover;
 }
-.lame span {
+.nuance span {
   position: absolute;
   inset: auto 0 0;
   padding: 34px 0 10px var(--gutter);
@@ -193,26 +193,26 @@
   opacity: 0;
   transition: opacity 0.2s;
 }
-.lame b {
+.nuance b {
   display: block;
   font-weight: 600;
   font-size: 1.1875rem;
   letter-spacing: -0.015em;
 }
-.lame small {
+.nuance small {
   color: var(--text-2);
   font-size: 0.8125rem;
 }
-input:checked + .lame {
+input:checked + .nuance {
   flex-grow: 4.7;
   cursor: default;
 }
-input:checked + .lame span {
+input:checked + .nuance span {
   opacity: 1;
   transition: opacity 0.35s 0.15s;
 }
 /* (an outline would be under the picture) */
-input:focus-visible + .lame::after {
+input:focus-visible + .nuance::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -351,11 +351,11 @@ input:focus-visible + .lame::after {
     grid-area: 2 / 2;
     margin: 0;
   }
-  .lames {
+  .nuancier {
     overflow: hidden;
     border-radius: 12px;
   }
-  .lame span {
+  .nuance span {
     padding-left: 18px;
   }
   .vinyle__tapes {
@@ -410,8 +410,8 @@ input:focus-visible + .lame::after {
   .vinyle.is-live .scene__canvas {
     animation: none;
   }
-  .lame,
-  .lame span {
+  .nuance,
+  .nuance span {
     transition: none;
   }
 }
