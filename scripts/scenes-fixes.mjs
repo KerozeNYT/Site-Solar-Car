@@ -1,7 +1,7 @@
 /**
  * The still pictures of the drawn scenes (public/img/scenes/): what stays for whoever asked for
  * less motion, without JavaScript or without a graphics card. Drawn by the scenes' own code
- * (src/js/scenes/vernis.js) in a browser, then written as WebP.
+ * (src/js/scenes/vernis.js) in a browser, then written as WebP, each under 90 KB.
  *
  *   node scripts/scenes-fixes.mjs [name…]     (needs Playwright and sharp)
  */
@@ -20,6 +20,14 @@ const need = (name) => {
   }
 };
 const { chromium } = need('playwright');
+const sharp = need('sharp');
+/** the best quality that keeps the file light */
+async function light(png, limit = 88 * 1024) {
+  for (let quality = 80; ; quality -= 4) {
+    const file = await sharp(png).webp({ quality, effort: 6, smartSubsample: true }).toBuffer();
+    if (file.length <= limit || quality <= 30) return [file, quality];
+  }
+}
 fs.mkdirSync(out, { recursive: true });
 const { outputFiles } = await esbuild.build({ entryPoints: [path.join(root, 'src/js/scenes/fixes.js')], bundle: true, format: 'iife', globalName: 'F', write: false, target: 'es2022' });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -39,8 +47,9 @@ for (const name of await page.evaluate(() => Object.keys(F.fixes))) {
   for (const [shape, w, h] of [['tall', 780, 1688], ['wide', 1600, 1000]]) {
     const data = await page.evaluate(([n, s, a, b]) => F.draw(n, s, a, b), [name, shape, w, h]);
     const file = path.join(out, `${name}-${shape}.webp`);
-    fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
-    console.log(path.relative(root, file), Math.round(fs.statSync(file).size / 1024), 'Ko');
+    const [picture, quality] = await light(Buffer.from(data.split(',')[1], 'base64'));
+    fs.writeFileSync(file, picture);
+    console.log(path.relative(root, file), Math.round(picture.length / 1024), 'Ko', 'q', quality);
   }
 }
 await browser.close();

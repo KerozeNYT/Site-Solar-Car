@@ -9,13 +9,18 @@
  * struggles (below ~18 and ~15 images a second). A steady 30 images a second on a 60 Hz screen
  * (33 ms between frames) keeps the whole scene. Savings are never undone during the visit.
  *
- * `steps`: functions (default budget) or { apply, budget } objects, applied in order.
+ * `steps`: functions (default budget) or { apply, budget, confirm } objects, applied in order.
+ *
+ * `capped()`: the device may hold every page at 30 images a second (an iPhone in low-power mode).
+ * When two savings changed nothing to a steady 33 ms, our work is not the cause: it is called, to
+ * undo them, and nothing more is saved.
  */
-export function createGovernor(steps, { samples = 45, budgetMs = 40, confirm = 2 } = {}) {
-  const list = steps.map((s) => (typeof s === 'function' ? { apply: s, budget: budgetMs } : s));
+export function createGovernor(steps, { samples = 45, budgetMs = 40, confirm = 2, capped } = {}) {
+  const list = steps.map((s) => ({ budget: budgetMs, confirm, ...(typeof s === 'function' ? { apply: s } : s) }));
   let times = [];
   let level = 0;
   let strikes = 0;
+  let first = 0;
   const apply = () => {
     const step = list[level++];
     try {
@@ -38,12 +43,17 @@ export function createGovernor(steps, { samples = 45, budgetMs = 40, confirm = 2
       times.sort((a, b) => a - b);
       const median = times[times.length >> 1];
       times = [];
+      if (capped && level > 1 && median > 30 && median < 36 && Math.abs(median - first) < 1.5) {
+        level = list.length;
+        return void capped();
+      }
       if (median <= list[level].budget) {
         strikes = 0;
         return;
       }
-      if (++strikes < confirm) return;
+      if (++strikes < list[level].confirm) return;
       strikes = 0;
+      first ||= median;
       apply();
     },
     get level() {

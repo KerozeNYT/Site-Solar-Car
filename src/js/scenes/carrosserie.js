@@ -1,7 +1,7 @@
 /**
  * The front of a real car, painted black, under the hexagon ceiling of the workshop: the hood that
  * the visitor polishes on the home page (capot.js). Drawn by the graphics card without a library.
- * The shape comes from public/models/capot.bin (84 KB, scripts/capot-voiture.mjs); the paint, the
+ * The shape comes from public/models/capot.bin (scripts/capot-voiture.mjs); the paint, the
  * scratches and the ceiling follow the same rules as the lacquer of vernis.js.
  *
  * « Audi A5 Sportback S Line - 2021 » by Unn Tech, CC BY 4.0: the credit stays on the page.
@@ -14,6 +14,40 @@ import { drawPlate, loadEmblem } from '../plate-art.js';
 
 /** the part of the ground that remembers where the hand went: x, z, width, length */
 const AREA = [-1.12, 0.3, 2.24, 2.5];
+
+/* The hood and the front wings are one smooth sheet: a polished paint shows every corner of a mesh, this
+   sheet has none. Its normals, seen from above, are a cubic spline on a small grid whose columns follow
+   the creases of the panel. Rows: every 6 cm from the windscreen to the nose. */
+export const SHEET = { z0: 0.95, dz: 0.06, rows: 31, cols: 38, wide: 1.02 };
+/** the weights of the four knots around, t in 0…1 */
+export const cubic = (t) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t ** 2 + 4) / 6, (-3 * t ** 3 + 3 * t ** 2 + 3 * t + 1) / 6, t ** 3 / 6];
+/** the column at a distance x from the middle of the car: around the crease (c), the edge of the hood (v to g), the wing */
+export const knots = (c, v, g) => [[0, 0], [c - 0.01, 6], [c + 0.005, 8], [c + 0.02, 10], [c + 0.06, 13], [v - 0.01, 19], [v + 0.005, 21], [g - 0.006, 23], [g + 0.006, 25], [g + 0.1, 31], [SHEET.wide, 36]];
+const MAP = [340, 560]; // the picture of these normals, a dot every 3 mm; its third number: the gap along the hood
+function normalsOf({ lines, normals }) {
+  const { dz, rows, cols, wide } = SHEET;
+  const out = new Float32Array(MAP[0] * MAP[1] * 4);
+  for (let y = 0; y < MAP[1]; y++) {
+    const p = ((y + 0.5) / MAP[1]) * (rows - 3);
+    const k = Math.min(rows - 4, Math.floor(p));
+    const b = cubic(p - k);
+    const here = (list, i) => b[0] * list[i * rows + k] + b[1] * list[i * rows + k + 1] + b[2] * list[i * rows + k + 2] + b[3] * list[i * rows + k + 3];
+    const row = [0, 1].map((r) => Array.from({ length: cols }, (_, i) => here(normals, r * cols + i)));
+    const K = knots(here(lines, 0), here(lines, 1), here(lines, 2));
+    let i = 1;
+    for (let x = 0; x < MAP[0]; x++) {
+      const at = ((x + 0.5) / MAP[0]) * wide;
+      while (i < K.length - 1 && at > K[i][0]) i++;
+      const u = K[i - 1][1] + ((K[i][1] - K[i - 1][1]) * (at - K[i - 1][0])) / (K[i][0] - K[i - 1][0]);
+      const c = Math.min(cols - 4, Math.floor(u));
+      const q = cubic(u - c);
+      const o = (y * MAP[0] + x) * 4;
+      for (let r = 0; r < 2; r++) out[o + r] = q[0] * row[r][c] + q[1] * row[r][c + 1] + q[2] * row[r][c + 2] + q[3] * row[r][c + 3];
+      out[o + 2] = Math.exp(-(((at - here(lines, 2)) / 0.0045) ** 2));
+    }
+  }
+  return out;
+}
 
 const CAR_V = `#version 300 es
 layout(location=0) in vec3 a;layout(location=1) in vec2 n;layout(location=2) in vec2 k;
@@ -30,13 +64,14 @@ vec3 lit(vec2 q,float b,float px){float f=max(px,1e-4)+b,k=box(q,uHalf),e=hexEdg
 vec3 walls(vec3 h){float y=h.y;return (vec3(.0007,.0008,.0011)+vec3(.0056,.0056,.0078)*smoothstep(-.02,.30,y)*(1.-.8*smoothstep(.30,.85,y))*(.35+.65*smoothstep(-.9,.9,h.x+h.z*.4))+vec3(.005,.0013,.0135)*exp(-pow((y-.24)*7.,2.)))*uFade;}`;
 
 const CAR_F = `${HEAD.replace('in vec2 v;', 'in vec3 P,N;in float A;flat in int K;')}${SHOP}
-uniform sampler2D tScratch,tCell,tTrace,tNoise;
+uniform sampler2D tScratch,tCell,tTrace,tNoise,tSheet;
 uniform vec4 uArea,uDull,uClear,uScr,uFrom;uniform float uVeil,uLed,uWake;
 vec4 noise(vec2 p){return texture(tNoise,p/64.);}
 void main(){
-  vec3 n=normalize(N),d=normalize(P-uCam);if(dot(n,d)>0.)n=-n;float f=pow(1.-max(dot(-d,n),0.),5.);
-  vec3 c=vec3(0.);float alpha=1.;
-  if(K==0){
+  vec3 n=normalize(N),d=normalize(P-uCam);if(dot(n,d)>0.)n=-n;
+  float gap=0.;if(K==0){vec3 s=texture(tSheet,vec2(abs(P.x)/SHEET_X,(P.z-SHEET_Z)/SHEET_L)).rgb;gap=s.z;n=normalize(mix(n,vec3(P.x<0.?-s.x:s.x,sqrt(max(0.,1.-dot(s.xy,s.xy))),s.y),smoothstep(.30,.50,n.y)));}
+  float f=pow(1.-max(dot(-d,n),0.),5.),alpha=1.;vec3 c=vec3(0.);
+  if(K<2){
     // how far the polishing went here, from 0 (as it comes) to 1 (a mirror)
     vec2 p=P.xz,m=vec2((p.x-uArea.x)/uArea.z,1.-(p.y-uArea.y)/uArea.w);
     float level=m.y<1.&&m.y>0.?texture(tTrace,m).r:0.;
@@ -60,23 +95,24 @@ void main(){
       c+=WHITE*g*in_*uDull.z*flat_*uFade;
     }
     c=c*near*fres+walls(h)*mix(.35,1.,A)*(.5+2.2*f);
-    c+=uTint*(.25+.8*wide*near)*mix(1.,1.3,dull)*uFade;
-  }else if(K==1){
+    c+=uTint*(.25+.8*wide*near)*mix(1.,1.3,dull)*uFade;c*=1.-.93*gap;
+  }else if(K==2){
     vec3 h=reflect(d,n);vec2 q=P.xz+h.xz*((uCeil.w-P.y)/max(h.y,.02))-uCeil.xy+uSlide;float px=min(length(fwidth(q))*.62,.5);
     c=lit(q,0.,px)*smoothstep(.015,.16,h.y)*(.085+.9*f)+walls(h)*.5;
-  }else if(K==2){
+  }else if(K==3){
     // the daytime lights
     float e=max(dot(-d,n),0.);c=vec3(.93,.97,1.08)*(uLed*(.55+.45*e)*smoothstep(uWake,uWake-.05,abs(P.x))+.02*uFade);
-  }else if(K==5){
+  }else if(K==6){
     vec3 h=reflect(d,n);vec2 q=P.xz+h.xz*((uCeil.w-P.y)/max(h.y,.02))-uCeil.xy+uSlide;float px=min(length(fwidth(q))*.62,.5);
     c=lit(q,.01,px)*smoothstep(.015,.16,h.y)*(.05+.95*f);alpha=.10+.5*f;
   }else{
     vec3 h=reflect(d,n);vec2 q=P.xz+h.xz*((uCeil.w-P.y)/max(h.y,.02))-uCeil.xy+uSlide;float px=min(length(fwidth(q))*.62,.5),o=A*A;
-    c=K==3?(lit(q,.05,px)*smoothstep(.015,.16,h.y)*o+walls(h)*3.*A)*.5:(lit(q,.30,px)*smoothstep(-.05,.3,h.y)*(.05+.3*f)+walls(h)*(.8+1.5*f))*o;
+    c=K==4?(lit(q,.05,px)*smoothstep(.015,.16,h.y)*o+walls(h)*3.*A)*.5:(lit(q,.30,px)*smoothstep(-.05,.3,h.y)*(.05+.3*f)+walls(h)*(.8+1.5*f))*o;
     // the light of the lamps on what surrounds them
     if(P.z>1.9){vec3 l=vec3(P.x<0.?-.74:.74,.77,2.40)-P;c+=vec3(.9,.95,1.05)*uLed*.0009*max(0.,.35+dot(n,normalize(l)))/(dot(l,l)+.006)*(.3+.7*A);}
   }
-  c=pow(1.-exp(-c*1.5),vec3(1./2.2));o=vec4(c,1.)*(K==5?1.:alpha);if(K==5)o.a=alpha;}`;
+  c=pow(1.-exp(-c*1.5),vec3(1./2.2));o=vec4(c,alpha);}`
+  .replace('SHEET_X', SHEET.wide.toFixed(4)).replace('SHEET_Z', SHEET.z0.toFixed(4)).replace('SHEET_L', (SHEET.dz * (SHEET.rows - 3)).toFixed(4));
 
 // the ground of the workshop: tiles, the ceiling very dim in them, the shadow of the car, its lamps
 const GROUND_V = `#version 300 es
@@ -91,7 +127,7 @@ void main(){vec3 d=normalize(P-uCam),h=vec3(d.x,-d.y,d.z);vec2 p=P.xz,q=p+h.xz*(
   // under the car: nothing
   float s=box(p-vec2(0.,.2),vec2(.80,2.1));c*=smoothstep(-.05,1.15,s);
   // in front of the lamps
-  for(int i=0;i<2;i++){vec2 l=p-vec2(i==0?-.7:.7,2.75);l.y=max(l.y,-l.y*3.);c+=vec3(.9,.95,1.08)*uLed*.0125*exp(-l.x*l.x*2.6-max(l.y-.5,0.)*1.1)*smoothstep(2.62,4.1,p.y)*1.5*(1.-.45*line)*(.8+.4*grain);}
+  for(int i=0;i<2;i++){vec3 l=vec3(i==0?-.74:.74,.72,2.62)-P;float r=dot(l,l);c+=vec3(.9,.95,1.08)*uLed*(.0125*l.y/(r*sqrt(r))*exp(-max(p.y-3.2,0.)*.9)*smoothstep(2.35,3.7,p.y)+.00035*exp(-r*.5))*(1.-.5*line)*(.75+.5*grain);}
   c*=(1.-smoothstep(2.2,4.6,length((p-vec2(0.,1.6))*vec2(1.,.8))));
   o=vec4(max(pow(1.-exp(-c*1.5),vec3(1./2.2)),uBlack),1.);}`;
 
@@ -132,18 +168,22 @@ async function unpack(url) {
   const note = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + long)));
   let at = 4 + long;
   const n = note.points;
-  const stream = (wide) => {
-    const out = new Uint16Array(n);
+  const stream = (wide, m = n) => {
+    const out = new Uint16Array(m);
     let last = 0;
-    for (let i = 0; i < n; i++) {
-      const z = raw[at + i] + (wide ? raw[at + n + i] * 256 : 0);
+    for (let i = 0; i < m; i++) {
+      const z = raw[at + i] + (wide ? raw[at + m + i] * 256 : 0);
       out[i] = last += z & 1 ? -(z + 1) / 2 : z / 2;
     }
-    at += wide ? 2 * n : n;
+    at += wide ? 2 * m : m;
     return out;
   };
   const [x, y, z, u, v] = [0, 0, 0, 0, 0].map(() => stream(true));
   const [k, a] = [stream(false), stream(false)];
+  const sheet = {
+    lines: Float32Array.from(stream(true, 3 * SHEET.rows), (q) => (q / 16383) * SHEET.wide),
+    normals: Float32Array.from(stream(true, 2 * SHEET.cols * SHEET.rows), (q) => (q / 16383) * 2 - 1),
+  };
   const up = 65535 / (2 ** note.bits - 1);
   const turn = 65535 / (2 ** note.normals - 1);
   const data = new Uint16Array(n * 6);
@@ -156,7 +196,7 @@ async function unpack(url) {
     index[i] = high - d;
     if (!d) high++;
   }
-  return { ...note, data, index };
+  return { ...note, data, index, sheet: normalsOf(sheet) };
 }
 
 let making;
@@ -173,7 +213,7 @@ async function build({ software = false, layers = 2, file = '/models/capot.bin' 
   // the points of the body that the hand can reach, for `under`
   const reach = [];
   {
-    const [from, n] = car.groups[0];
+    const [from, n] = [0, car.groups[1][0] + car.groups[1][1]]; // the hood, then the rest of the paint
     const p = (i) => [0, 1, 2].map((r) => car.min[r] + (car.data[i * 6 + r] / 65535) * car.size[r]);
     for (let t = from; t < from + n; t += 3) {
       const [a, b, c] = [p(car.index[t]), p(car.index[t + 1]), p(car.index[t + 2])];
@@ -225,10 +265,11 @@ async function build({ software = false, layers = 2, file = '/models/capot.bin' 
     gl.generateMipmap(gl.TEXTURE_2D);
     const tCell = kit.texture(128, 224, { repeat: true });
     gl.deleteFramebuffer(kit.into(tCell, 128, 224, () => (cell.set({ uHalf: [9, 9], uTube: 0.05 }), kit.quad())));
+    const tSheet = kit.texture(...MAP, { data: car.sheet, float: true });
     const grain = new Uint8Array(64 * 64 * 4);
     let s = 11;
     for (let i = 0; i < grain.length; i++) grain[i] = ((s = (s * 16807) % 2147483647) >> 8) & 255;
-    return { stroke, body, ground, sign, last, vao, tScratch, tCell, tNoise: kit.texture(64, 64, { data: grain, repeat: true }), tPlate: kit.texture(plate.width, plate.height, { data: plate, mip: true }) };
+    return { stroke, body, ground, sign, last, vao, tScratch, tCell, tSheet, tNoise: kit.texture(64, 64, { data: grain, repeat: true }), tPlate: kit.texture(plate.width, plate.height, { data: plate, mip: true }) };
   };
   made = await make();
   if (!made) return null;
@@ -373,7 +414,7 @@ async function build({ software = false, layers = 2, file = '/models/capot.bin' 
           gl.clearColor(...PAINT.uBlack, 1);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
           gl.enable(gl.DEPTH_TEST);
-          made.body.set({ ...set, uMin: car.min, uSize: car.size, uArea: AREA, tScratch: { t: made.tScratch, u: 1 }, tCell: { t: made.tCell, u: 2 }, tTrace: { t: trace, u: 3 }, tNoise: noise });
+          made.body.set({ ...set, uMin: car.min, uSize: car.size, uArea: AREA, tScratch: { t: made.tScratch, u: 1 }, tCell: { t: made.tCell, u: 2 }, tTrace: { t: trace, u: 3 }, tNoise: noise, tSheet: { t: made.tSheet, u: 5 } });
           gl.bindVertexArray(made.vao);
           const part = (from, n) => {
             for (const side of [1, -1]) {
@@ -381,7 +422,7 @@ async function build({ software = false, layers = 2, file = '/models/capot.bin' 
               gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, from * 2);
             }
           };
-          part(0, n0[5][0]);
+          part(0, n0[6][0]);
           gl.bindVertexArray(null);
           made.sign.set({ ...set, tPlate: { t: made.tPlate, u: 5 } });
           kit.quad();
@@ -392,7 +433,7 @@ async function build({ software = false, layers = 2, file = '/models/capot.bin' 
           gl.enable(gl.BLEND);
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           gl.depthMask(false);
-          part(...n0[5]);
+          part(...n0[6]);
           gl.depthMask(true);
           gl.disable(gl.BLEND);
           gl.bindVertexArray(null);

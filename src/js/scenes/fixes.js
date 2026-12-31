@@ -26,5 +26,5 @@ export async function draw(name, shape, w, h) {
   canvas.width = w;
   canvas.height = h;
   await fixes[name](name === 'capot' ? null : await lacquer({ software: true, layers: 2 }), canvas, shape, w, h);
-  return canvas.toDataURL('image/webp', 0.8);
+  return canvas.toDataURL('image/png');
 }

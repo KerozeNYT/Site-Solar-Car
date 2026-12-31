@@ -9,8 +9,9 @@
  * the hole of the badge); the workshop's plate is drawn by the scene.
  *
  * What it does: keeps what the cameras of the scene can see; refines the painted panels and smooths
- * their normals (a mirror shows every corner of a mesh); keeps one half of the car, the scene draws
- * it twice; measures how much of the ceiling each point sees; packs everything on few bytes.
+ * their normals; describes the hood and the front wings as one smooth sheet (a mirror shows every
+ * corner of a mesh); keeps one half of the car, the scene draws it twice; measures how much of the
+ * ceiling each point sees; packs everything on few bytes.
  *
  * The file is gzip. Inside: the length of a JSON note (4 bytes), the note, then the streams it
  * describes. Every stream holds differences with the previous value, zigzag, low bytes then high
@@ -23,9 +24,10 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { TALL, WIDE, between } from '../src/js/scenes/capot.js';
+import { SHEET, cubic, knots } from '../src/js/scenes/carrosserie.js';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const [PAINT, GLASS, LIGHT, METAL, DARK, LENS] = [0, 1, 2, 3, 4, 5];
+const [HOOD, PAINT, GLASS, LIGHT, METAL, DARK, LENS] = [0, 1, 2, 3, 4, 5, 6];
 // from where the scene looks, on its whole way, and a little around (the camera follows the mouse)
 const VIEWS = [TALL, WIDE].flatMap(({ face, hood }) => [0, 0.35, 0.7, 1].flatMap((k) => [[0, 0], [-0.17, 0.09], [0.17, -0.09]].map(([x, y]) => {
   const v = between(face, hood, k);
@@ -260,6 +262,155 @@ function smoothPanels(pos0, idx0, { levels = 2, crease = 28, sigma = 3, passes =
   return { pos: Float32Array.from(VP.flat()), nor: cur, idx: Uint32Array.from(I) };
 }
 
+// ---------------------------------------------------------------- the hood, without a corner
+/** least squares: the coefficients of the spline that goes near `y` (samples at places `at`, in knots; weights `w`), a little stiff */
+function fit(at, y, w, n, stiff) {
+  const A = Array.from({ length: n }, () => new Float64Array(n));
+  const B = y[0].map(() => new Float64Array(n));
+  at.forEach((p, i) => {
+    if (!w[i]) return;
+    const k = Math.min(n - 4, Math.max(0, Math.floor(p)));
+    const b = cubic(p - k);
+    for (let r = 0; r < 4; r++) {
+      for (let s = 0; s < 4; s++) A[k + r][k + s] += w[i] * b[r] * b[s];
+      y[i].forEach((v, j) => (B[j][k + r] += w[i] * b[r] * v));
+    }
+  });
+  for (let k = 0; k + 2 < n; k++) [1, -2, 1].forEach((a, r) => [1, -2, 1].forEach((b, s) => (A[k + r][k + s] += stiff * a * b)));
+  for (let k = 0; k < n; k++) A[k][k] += 1e-9;
+  // Gauss
+  for (let k = 0; k < n; k++)
+    for (let r = k + 1; r < n; r++) {
+      const f = A[r][k] / A[k][k];
+      if (!f) continue;
+      for (let s = k; s < n; s++) A[r][s] -= f * A[k][s];
+      for (const b of B) b[r] -= f * b[k];
+    }
+  return B.map((b) => {
+    const x = new Float64Array(n);
+    for (let k = n - 1; k >= 0; k--) {
+      let s = b[k];
+      for (let j = k + 1; j < n; j++) s -= A[k][j] * x[j];
+      x[k] = s / A[k][k];
+    }
+    return x;
+  });
+}
+
+/** the hood and the front wings as one smooth sheet: the lines of its creases, and its normals on a grid that
+ *  follows them (SHEET, in carrosserie.js) */
+function sheetOf({ pos, nor, idx }) {
+  const { z0, dz, rows, cols, wide } = SHEET;
+  // from above, every 2 mm: the highest panel, both halves of the car on one
+  const D = 0.002;
+  const W = Math.round(wide / D);
+  const H = Math.round(((rows - 3) * dz) / D);
+  const N = new Float32Array(W * H * 3);
+  for (const side of [1, -1]) {
+    const top = new Float32Array(W * H).fill(-1);
+    const one = new Float32Array(W * H * 3);
+    for (let t = 0; t < idx.length; t += 3) {
+      const q = [0, 1, 2].map((c) => {
+        const i = idx[t + c] * 3;
+        return [(pos[i] * side) / D, (pos[i + 2] - z0) / D, pos[i + 1], nor[i] * side, nor[i + 1], nor[i + 2]];
+      });
+      if (q[0][4] + q[1][4] + q[2][4] < 0.5) continue;
+      const area = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
+      if (Math.abs(area) < 1e-9) continue;
+      const [x0, x1] = [Math.max(0, Math.floor(Math.min(...q.map((a) => a[0])))), Math.min(W - 1, Math.ceil(Math.max(...q.map((a) => a[0]))))];
+      const [y0, y1] = [Math.max(0, Math.floor(Math.min(...q.map((a) => a[1])))), Math.min(H - 1, Math.ceil(Math.max(...q.map((a) => a[1]))))];
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const b = ((x + 0.5 - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (y + 0.5 - q[0][1])) / area;
+          const c = ((q[1][0] - q[0][0]) * (y + 0.5 - q[0][1]) - (x + 0.5 - q[0][0]) * (q[1][1] - q[0][1])) / area;
+          const a = 1 - b - c;
+          if (a < -1e-4 || b < -1e-4 || c < -1e-4) continue;
+          const h = a * q[0][2] + b * q[1][2] + c * q[2][2];
+          const o = y * W + x;
+          if (h > top[o]) {
+            top[o] = h;
+            for (let r = 0; r < 3; r++) one[o * 3 + r] = a * q[0][3 + r] + b * q[1][3 + r] + c * q[2][3 + r];
+          }
+        }
+    }
+    for (let i = 0; i < N.length; i++) N[i] += one[i];
+  }
+  const ok = (o) => N[o * 3 + 1] > 0.2;
+  const get = (o, r) => N[o * 3 + r] / Math.hypot(N[o * 3], N[o * 3 + 1], N[o * 3 + 2]);
+  // the creases: where the normal jumps, row after row
+  const seen = [];
+  for (let y = 0; y < H; y++) {
+    const z = z0 + (y + 0.5) * D;
+    const jump = (from, to, sign) => {
+      let best = [0, 0];
+      for (let x = Math.max(3, Math.round(from / D)); x < Math.min(W - 3, to / D); x++) {
+        if (!ok(y * W + x - 3) || !ok(y * W + x + 3)) continue;
+        const j = sign * (get(y * W + x + 3, 0) - get(y * W + x - 3, 0));
+        if (j > best[1]) best = [x * D, j];
+      }
+      return best;
+    };
+    const edge = z > 2.56 ? [0, 0] : jump(0.44, 0.93, 1);
+    const g = edge[1] > 0.45 ? edge[0] : null;
+    const v = g ? jump(g - 0.055, g - 0.004, -1) : null;
+    const c = g && z > 1.36 ? jump(0.17, Math.min(0.43, g - 0.1), 1) : null;
+    seen.push({ z, g, v: v && v[1] > 0.12 ? v[0] : null, c: c && c[1] > 0.14 ? c[0] : null });
+  }
+  const row = (z) => (z - z0) / dz;
+  const curve = (key) => {
+    let w = seen.map((s) => (s[key] === null ? 0 : 1));
+    let coef;
+    for (let k = 0; k < 12; k++) {
+      [coef] = fit(seen.map((s) => row(s.z)), seen.map((s) => [s[key] ?? 0]), w, rows, 3);
+      w = seen.map((s) => (s[key] === null ? 0 : 1 / (1 + ((s[key] - value(coef, row(s.z))) / 0.003) ** 2)));
+    }
+    return coef;
+  };
+  const value = (coef, p) => {
+    const k = Math.min(rows - 4, Math.max(0, Math.floor(p)));
+    return cubic(p - k).reduce((s, b, r) => s + b * coef[k + r], 0);
+  };
+  const lines = ['c', 'v', 'g'].map(curve);
+  // the normals along the creases: first from back to front, then across
+  const STEP = 8; // samples in a column
+  const first = -2 * STEP;
+  const count = (cols - 2) * STEP - first;
+  const at = seen.map((s) => row(s.z));
+  const long = [];
+  for (let i = 0; i < count; i++) {
+    const u = (i + first + 0.5) / STEP;
+    const w = [];
+    const y = seen.map((s, j) => {
+      const K = knots(...lines.map((l) => value(l, at[j])));
+      const a = Math.abs(u);
+      let k = 1;
+      while (k < K.length - 1 && a > K[k][1]) k++;
+      const x = K[k - 1][0] + ((K[k][0] - K[k - 1][0]) * (a - K[k - 1][1])) / (K[k][1] - K[k - 1][1]);
+      const o = j * W + Math.min(W - 1, Math.max(0, Math.floor(x / D)));
+      const good = x < wide && ok(o) && inPanel(x, s.z);
+      w.push(good ? 1 : 0);
+      return good ? [get(o, 0) * Math.sign(u), get(o, 2)] : null;
+    });
+    // where the sheet has ended: its last value, held loosely
+    const known = y.flatMap((v, j) => (v ? [j] : []));
+    if (known.length) y.forEach((v, j) => v || ((y[j] = y[j < known[0] ? known[0] : known.at(-1)]), (w[j] = 0.01)));
+    long.push(known.length ? fit(at, y, w, rows, 0.6) : null);
+  }
+  // (the coefficients are the values themselves, averaged around each knot: a spline made that way never
+  // swings on the sides of a crease, a mirror would show it)
+  const out = [0, 1].map((r) =>
+    Array.from({ length: rows }, (_, k) =>
+      Array.from({ length: cols }, (_, i) => {
+        const near = long.slice(Math.max(0, (i - 1.5) * STEP - first), (i - 0.5) * STEP - first).filter(Boolean);
+        return near.length ? near.reduce((t, l) => t + l[r][k], 0) / near.length : 0;
+      })
+    )
+  );
+  return { lines, normals: out };
+}
+/** the headlights and the bumper are other pieces: the front edge of the wing, x at z */
+const inPanel = (x, z) => z < 2.565 && (z < 2.03 || x < 0.945 - (z - 2.03) * 0.93 - 0.012);
+
 // ---------------------------------------------------------------- one half, light enough
 /** keeps x ≥ 0, cutting what crosses the middle of the car */
 function half({ pos, nor, idx }) {
@@ -301,12 +452,22 @@ function lighter(g, { error, weight }) {
 }
 
 const scene = [];
+let sheet;
 for (const p of parts) {
   if (p.kind === null) continue;
-  const mirror = p.kind === PAINT || p.kind === GLASS;
-  let g = p.kind === PAINT ? smoothPanels(p.pos, p.idx) : p;
-  g = lighter(half(g), mirror ? { error: 0.0011, weight: 0.09 } : { error: 0.0022, weight: 0.012 });
-  scene.push({ ...g, kind: p.kind, name: p.name });
+  if (p.kind !== PAINT) {
+    scene.push({ kind: p.kind, ...lighter(half(p), p.kind === GLASS ? { error: 0.0011, weight: 0.09 } : { error: 0.0022, weight: 0.012 }) });
+    continue;
+  }
+  const g = smoothPanels(p.pos, p.idx);
+  // the hood and the two front wings are one piece: from side to side, in front of the windscreen
+  const list = pieces(g);
+  const of = (test) => Uint32Array.from(list.filter(test).flatMap((o) => o.t.flatMap((k) => [...g.idx.subarray(k * 3, k * 3 + 3)])));
+  const isHood = (o) => o.min[2] > 0.8 && o.max[0] - o.min[0] > 1.8 && o.min[1] > 0.7;
+  const hood = { ...g, idx: of(isHood) };
+  sheet = sheetOf(hood);
+  scene.push({ kind: HOOD, ...lighter(half(hood), { error: 0.0013, weight: 0.02 }) });
+  scene.push({ kind: PAINT, ...lighter(half({ ...g, idx: of((o) => !isHood(o)) }), { error: 0.0014, weight: 0.06 }) });
 }
 
 // ---------------------------------------------------------------- what the cameras see
@@ -430,7 +591,7 @@ function open(p, n) {
 
 // ---------------------------------------------------------------- packing
 // opaque parts first, then the glass that is drawn over them
-const kinds = [PAINT, GLASS, LIGHT, METAL, DARK, LENS];
+const kinds = [HOOD, PAINT, GLASS, LIGHT, METAL, DARK, LENS];
 const V = [];
 const I = [];
 const groups = {};
@@ -465,7 +626,7 @@ function reordered(list) {
 const min = [0, 1, 2].map((r) => Math.min(...V.map((v) => v.p[r])));
 min[0] = 0;
 const size = [0, 1, 2].map((r) => Math.max(...V.map((v) => v.p[r])) - min[r]);
-const BITS = { p: 14, mirror: 12, other: 8 };
+const BITS = { p: 14, n: 12, of: { [HOOD]: 10, [PAINT]: 12, [GLASS]: 12 } };
 const oct = (n) => {
   const s = Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]);
   const [x, y] = [n[0] / s, n[1] / s];
@@ -474,8 +635,8 @@ const oct = (n) => {
 /** a point on whole numbers */
 const whole = (v) => {
   // a normal on 12 bits where the ceiling is seen in it, on 8 bits elsewhere
-  const step = 2 ** (BITS.mirror - (v.kind === PAINT || v.kind === GLASS ? BITS.mirror : BITS.other));
-  const normal = oct(v.n).map((x) => Math.min(2 ** BITS.mirror - 1, Math.round(((x * 0.5 + 0.5) * (2 ** BITS.mirror - 1)) / step) * step));
+  const step = 2 ** (BITS.n - (BITS.of[v.kind] ?? 8));
+  const normal = oct(v.n).map((x) => Math.min(2 ** BITS.n - 1, Math.round(((x * 0.5 + 0.5) * (2 ** BITS.n - 1)) / step) * step));
   return [...v.p.map((x, r) => Math.round(((x - min[r]) / size[r]) * (2 ** BITS.p - 1))), ...normal, v.kind];
 };
 const place = new Map();
@@ -508,6 +669,9 @@ const pack = (list, wide) => {
 };
 for (const k of ['x', 'y', 'z', 'u', 'v']) pack(streams[k], true);
 for (const k of ['k', 'a']) pack(streams[k], false);
+// the sheet: its lines (0…1 over its width), then its normals (-1…1), along the car
+pack(sheet.lines.flatMap((l) => [...l].map((x) => Math.round((x / SHEET.wide) * 16383))), true);
+pack(sheet.normals.flatMap((g) => [...g[0]].flatMap((_, i) => g.map((row) => Math.round((Math.min(1, Math.max(-1, row[i])) * 0.5 + 0.5) * 16383)))), true);
 // triangles: how far back the point was first met
 let high = 0;
 const back = [...idx].map((i) => {
@@ -516,9 +680,9 @@ const back = [...idx].map((i) => {
   return d;
 });
 bytes.push(Buffer.from(back.map((d) => d & 255)), Buffer.from(back.map((d) => d >> 8)));
-const note = Buffer.from(JSON.stringify({ points: verts.length, corners: idx.length, min, size, bits: BITS.p, normals: BITS.mirror, groups: kinds.map((k) => groups[k]) }));
+const note = Buffer.from(JSON.stringify({ points: verts.length, corners: idx.length, min, size, bits: BITS.p, normals: BITS.n, groups: kinds.map((k) => groups[k]) }));
 const head = Buffer.alloc(4);
 head.writeUInt32LE(note.length);
 const file = path.join(root, 'public/models/capot.bin');
 fs.writeFileSync(file, zlib.gzipSync(Buffer.concat([head, note, ...bytes]), { level: 9 }));
-console.log(path.relative(root, file), (fs.statSync(file).size / 1024).toFixed(1), 'Ko ;', verts.length, 'points,', idx.length / 3, 'triangles (une moitié) ;', kinds.map((k) => ['peinture', 'vitres', 'feux', 'métal', 'noir', 'optiques'][k] + ' ' + groups[k][1] / 3).join(', '));
+console.log(path.relative(root, file), (fs.statSync(file).size / 1024).toFixed(1), 'Ko ;', verts.length, 'points,', idx.length / 3, 'triangles (une moitié) ;', kinds.map((k) => ['capot et ailes', 'peinture', 'vitres', 'feux', 'métal', 'noir', 'optiques'][k] + ' ' + groups[k][1] / 3).join(', '));

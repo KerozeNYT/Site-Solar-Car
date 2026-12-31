@@ -77,11 +77,13 @@ export function graphics({ software = false } = {}) {
       }
       return alive;
     },
-    texture(w, h, { data = null, repeat = false, mip = false, near = false } = {}) {
+    /** (float: numbers finer than the 256 steps of a colour) */
+    texture(w, h, { data = null, repeat = false, mip = false, near = false, float = false } = {}) {
       const t = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, t);
-      if (w === undefined || data?.width) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      if (float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
+      else if (w === undefined || data?.width) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data);
       else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
       if (mip && data) gl.generateMipmap(gl.TEXTURE_2D);
       const wrap = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
