@@ -195,6 +195,8 @@ export const home = {
     label: 'Film : nos prestations sur une Porsche 911 GT3 RS',
     loading: 'Chargement de la vidéo',
     hint: 'Faites défiler : la vidéo avance avec vous',
+    // the way past the film, to the services and their prices
+    skip: 'Voir les prix',
   },
   // chapters of the film (and of the 3D tour, kept on /design/visite-3d/)
   tour: {

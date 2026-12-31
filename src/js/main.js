@@ -1,5 +1,4 @@
 // Site-wide behaviour. Everything here is progressive enhancement: pages work without it.
-import { startAmbient } from './ambient.js';
 import { startSnow } from './snow.js';
 import { startFireworks } from './fireworks.js';
 import { deadlineText, runCountdown } from './countdown.js';
@@ -13,20 +12,11 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // rest of this file touches the page)
 startClosures();
 
-// ---------------------------------------------------------------- garage ambience (backdrop)
-startAmbient();
+// ---------------------------------------------------------------- seasonal effects
 // December (look « noel »): snow over the pages
 startSnow();
 // New Year (look « nouvel-an »): a few gold fireworks when a visitor arrives
 startFireworks();
-{
-  // the backdrop rests while the home film (or the 3D tour) fills the screen, hidden behind it: the
-  // stage, one screen high (the section around it is many screens long and never counted as full)
-  const ambient = document.querySelector('[data-ambient]');
-  const stage = document.querySelector('[data-stage]') || document.querySelector('[data-tour], [data-film]');
-  if (ambient && stage && 'IntersectionObserver' in window)
-    new IntersectionObserver((all) => ambient.classList.toggle('is-paused', all[all.length - 1].intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(stage);
-}
 
 // ---------------------------------------------------------------- the maps (town pages, access plan)
 // the route draws itself when the map comes into view, then a light runs along it; without
@@ -77,70 +67,68 @@ if (html.dataset.saison === 'noel')
     card.dataset.look = 'noel';
   }
 
-// ---------------------------------------------------------------- « Premium+ » (the costlier services)
-// a small card slides in once a visit, when half of the page has been read; closed, it stays closed
-{
-  const toast = document.querySelector('[data-premium-toast]');
-  let seen = false;
-  try {
-    seen = sessionStorage.getItem('sc37-premium-toast') === '1';
-  } catch {
-    /* storage unavailable */
-  }
-  if (toast && !seen) {
-    const show = () => {
-      if (window.scrollY < (document.documentElement.scrollHeight - innerHeight) * 0.45) return;
-      removeEventListener('scroll', show);
-      toast.hidden = false;
-      requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('is-on')));
-      try {
-        sessionStorage.setItem('sc37-premium-toast', '1');
-      } catch {
-        /* storage unavailable */
-      }
-    };
-    addEventListener('scroll', show, { passive: true });
-    toast.querySelector('[data-premium-close]').addEventListener('click', () => {
-      toast.classList.remove('is-on');
-      setTimeout(() => (toast.hidden = true), 500);
-    });
-  }
-}
-
 // ---------------------------------------------------------------- navigation
-const toggle = document.querySelector('[data-nav-toggle]');
-if (toggle) {
-  const list = document.getElementById(toggle.getAttribute('aria-controls'));
-  toggle.addEventListener('click', () => {
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    toggle.setAttribute('aria-expanded', String(open));
-    list.classList.toggle('is-open', open);
-  });
-  list.addEventListener('click', (e) => {
-    if (e.target.closest('a')) {
-      toggle.setAttribute('aria-expanded', 'false');
-      list.classList.remove('is-open');
-    }
-  });
-}
-// "Nos prestations" drop-down: hover opens it on desktop (CSS), the button toggles it
-// everywhere (keyboard, touch, mobile menu); Escape or a click elsewhere closes it
-document.querySelectorAll('[data-submenu]').forEach((group) => {
-  const btn = group.querySelector('button');
-  const set = (open) => {
-    btn.setAttribute('aria-expanded', String(open));
+// The menu. On a computer, two lists that drop under their name (the hover does it in CSS; the
+// button does it for the keyboard and the touch); on a phone or a tablet, one sheet over the page,
+// the services open in it at once.
+{
+  const wide = matchMedia('(min-width: 981px)');
+  const toggle = document.querySelector('button[data-nav-toggle]');
+  const list = toggle && document.getElementById(toggle.getAttribute('aria-controls'));
+  const groups = [...document.querySelectorAll('[data-submenu]')];
+  const setGroup = (group, open) => {
+    group.querySelector('button').setAttribute('aria-expanded', String(open));
     group.classList.toggle('is-open', open);
   };
-  btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
-  document.addEventListener('click', (e) => !group.contains(e.target) && set(false));
-  group.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && group.classList.contains('is-open')) {
-      set(false);
-      btn.focus();
+  const isOpen = () => toggle?.getAttribute('aria-expanded') === 'true';
+  // what is under the sheet can neither be reached nor scrolled while it is open
+  const setMenu = (open) => {
+    if (!toggle || open === isOpen()) return;
+    toggle.setAttribute('aria-expanded', String(open));
+    list.classList.toggle('is-open', open);
+    html.classList.toggle('menu-open', open);
+    for (const el of document.querySelectorAll('main, .site-footer, .promo-band')) el.inert = open;
+    groups.forEach((g, i) => setGroup(g, open && i === 0));
+    if (open) list.scrollTop = 0;
+  };
+  toggle?.addEventListener('click', () => setMenu(!isOpen()));
+  list?.addEventListener('click', (e) => e.target.closest('a') && setMenu(false));
+  wide.addEventListener?.('change', () => setMenu(false));
+  addEventListener('pageshow', (e) => e.persisted && setMenu(false));
+  for (const group of groups) {
+    group.querySelector('button').addEventListener('click', () => {
+      setGroup(group, !group.classList.contains('is-open'));
+      // in the sheet of a phone, what just opened comes up above the bar
+      if (!wide.matches && group.classList.contains('is-open')) group.querySelector('ul').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+    group.addEventListener('focusout', (e) => wide.matches && !group.contains(e.relatedTarget) && setGroup(group, false));
+  }
+  document.addEventListener('click', (e) => {
+    if (wide.matches) for (const group of groups) if (!group.contains(e.target)) setGroup(group, false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (isOpen()) {
+      setMenu(false);
+      toggle.focus();
+    }
+    const group = wide.matches && groups.find((g) => g.classList.contains('is-open') || g.contains(document.activeElement));
+    if (group) {
+      setGroup(group, false);
+      group.querySelector('button').focus();
     }
   });
-  group.addEventListener('focusout', (e) => !group.contains(e.relatedTarget) && matchMedia('(min-width: 981px)').matches && set(false));
-});
+  // on a computer the header closes once the first lines of the page have gone under it; a mark at
+  // the top of the page says so (nothing listens to the scroll)
+  const header = document.querySelector('[data-header]');
+  if (header && 'IntersectionObserver' in window) {
+    const mark = document.createElement('i');
+    mark.className = 'page-top';
+    mark.setAttribute('aria-hidden', 'true');
+    document.body.prepend(mark);
+    new IntersectionObserver((all) => header.classList.toggle('is-down', !all[all.length - 1].isIntersecting)).observe(mark);
+  }
+}
 
 // ---------------------------------------------------------------- in-page links
 document.addEventListener('click', (e) => {
@@ -493,17 +481,13 @@ try {
   // no storage: nothing is known
 }
 
-// ---------------------------------------------------------------- mobile quick actions
-// tucked away while the 3D tour (it has its own calls to action) or the footer is on screen
-const bar = document.querySelector('.action-bar:not(.book-bar)');
-if (bar && 'IntersectionObserver' in window) {
-  const hideOn = [...document.querySelectorAll('[data-tour], [data-film], .site-footer')];
-  const seen = new Set();
-  const io = new IntersectionObserver((entries) => {
-    for (const en of entries) en.isIntersecting ? seen.add(en.target) : seen.delete(en.target);
-    bar.classList.toggle('is-hidden', seen.size > 0);
-  });
-  hideOn.forEach((el) => io.observe(el));
+// ---------------------------------------------------------------- the bar of the phones
+// there from the first screen; tucked away over the footer only, which holds the same links
+{
+  const bar = document.querySelector('.action-bar:not(.book-bar)');
+  const foot = document.querySelector('.site-footer');
+  if (bar && foot && 'IntersectionObserver' in window)
+    new IntersectionObserver((all) => bar.classList.toggle('is-hidden', all[all.length - 1].isIntersecting), { rootMargin: '0px 0px -120px' }).observe(foot);
 }
 
 // ---------------------------------------------------------------- reveal on scroll
@@ -582,12 +566,6 @@ if (instaEl && 'IntersectionObserver' in window) {
   );
   io.observe(instaEl);
 }
-
-// ---------------------------------------------------------------- living gold buttons
-// each gold button gets its own rhythm so the light sweeps never fire all at once
-document.querySelectorAll('.btn--primary').forEach((btn, i) => {
-  btn.style.setProperty('--sheen-delay', `${(0.8 + ((i * 2.3) % 5.2) + Math.random() * 0.8).toFixed(2)}s`);
-});
 
 // ---------------------------------------------------------------- before / after photos
 // the range input (keyboard, touch, mouse) drives the split; the "before" photo is clipped

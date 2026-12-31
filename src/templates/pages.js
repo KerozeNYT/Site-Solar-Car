@@ -78,6 +78,15 @@ const ICONS = {
   photo:
     '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path fill="currentColor" d="M9.2 4a2 2 0 0 0-1.7.9L6.6 6H4.5A2.5 2.5 0 0 0 2 8.5v9A2.5 2.5 0 0 0 4.5 20h15a2.5 2.5 0 0 0 2.5-2.5v-9A2.5 2.5 0 0 0 19.5 6h-2.1l-.9-1.1A2 2 0 0 0 14.8 4H9.2ZM12 8.5a4.25 4.25 0 1 1 0 8.5 4.25 4.25 0 0 1 0-8.5Zm0 2a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5Z"/></svg>',
 };
+// the actions of the header and of the bar of the phones: one stroke, all of the same weight
+const drawn = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const LINE = {
+  phone: drawn('<path d="M5.6 3.6h2.9l1.9 4.6-2.3 1.7a12.8 12.8 0 0 0 6 6l1.7-2.3 4.6 1.9v2.9a2.1 2.1 0 0 1-2.3 2.1A16.7 16.7 0 0 1 3.5 5.9a2.1 2.1 0 0 1 2.1-2.3Z"/>'),
+  chat: drawn('<path d="m3.7 20.3 1.2-4.2a8.5 8.5 0 1 1 3.1 3.1l-4.3 1.1Z"/><path fill="currentColor" stroke="none" d="M9.6 7.9c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.8 4.4 3.8 2.1.9 2.6.7 3 .6.5 0 1.5-.6 1.7-1.2.2-.6.2-1 .2-1.1-.1-.2-.3-.2-.5-.4l-1.7-.8c-.2-.1-.4-.1-.6.1l-.7.9c-.1.2-.3.2-.5.1-.3-.2-1.1-.4-2-1.3-.7-.6-1.2-1.4-1.4-1.7-.1-.2 0-.4.1-.5l.4-.4.2-.4v-.5L9.6 7.9Z"/>'),
+  quote: drawn('<path d="M6.6 3.5h7.3l4.6 4.6v10.3a2.1 2.1 0 0 1-2.1 2.1H6.6a2.1 2.1 0 0 1-2.1-2.1V5.6a2.1 2.1 0 0 1 2.1-2.1Z"/><path d="M13.7 3.7v4.6h4.6M8.2 12.5h7M8.2 16.2h4.6"/>'),
+  calendar: drawn('<rect x="3.8" y="5" width="16.4" height="15.3" rx="2.6"/><path d="M3.8 9.8h16.4M8.2 2.9v4M15.8 2.9v4m-6.7 7.9 2.1 2.1 3.9-4.1"/>'),
+  route: drawn('<path d="M12 21.2s6.7-6.3 6.7-11.3a6.7 6.7 0 1 0-13.4 0c0 5 6.7 11.3 6.7 11.3Z"/><circle cx="12" cy="9.7" r="2.4"/>'),
+};
 /** the WhatsApp conversation with the workshop (content/site.js `whatsapp`), its first words written */
 export const whatsappHref = (b, text = b.whatsappText) => (b.whatsapp ? `https://wa.me/${b.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}` : '');
 const SOCIAL_NAMES = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
@@ -414,40 +423,54 @@ function premiumPitch(ctx, s) {
     <aside class="premium-toast" data-premium-toast hidden aria-label="${esc(premium.name)}"><button type="button" class="premium-toast__x" data-premium-close aria-label="Fermer">×</button><p><b><span aria-hidden="true">✦</span> Premium<span class="btn-premium__plus">+</span> : −${premium.percent} % sur ${esc(what)}</b><span>${price} / an, rentabilisée dès ${e(m.breakEven)}${firstCar ? ', donc dès la première voiture' : ''}.</span></p><a class="btn-premium" href="/premium/">Voir la carte</a></aside>`;
 }
 
-/** the header's SOLAR CAR Premium button: shining, and a small card on hover that says why */
-function premiumButton(ctx, current) {
+/** « Premium+ » in the menu: a link like the others, and a small card on hover that says why */
+function premiumLink(ctx, current) {
   const m = premiumMath(ctx);
   const euros = (n) => `${String(n).replace('.', ',')} €`;
-  return `<li class="site-nav__cta site-nav__cta--premium" style="--i:${ctx.nav.length}"><a class="btn-premium" href="/premium/"${current === '/premium/' ? ' aria-current="page"' : ''} aria-describedby="premium-pop"><span class="btn-premium__spark" aria-hidden="true">✦</span><span>Premium<b class="btn-premium__plus" aria-label="plus">+</b></span><span class="btn-premium__tag">−${premium.percent} %</span></a>
+  return `<li class="site-nav__premium" style="--i:${ctx.nav.length}"><a href="/premium/"${current === '/premium/' ? ' aria-current="page"' : ''} aria-describedby="premium-pop"><span>Premium<b class="premium-plus">+</b></span><small>−${premium.percent} % toute l’année</small></a>
 <div class="premium-pop" id="premium-pop" role="tooltip"><p class="premium-pop__k">${esc(premium.name)}</p><p class="premium-pop__big">${esc(offerEuros(premium.price))}<small> / an</small></p><ul><li><b>−${premium.percent} %</b> sur toutes les prestations, toute l’année</li><li>Rentabilisée dès <b>${euros(m.breakEven)}</b> de prestation${m.firstCar ? ` : une pose de vitres teintées (dès ${euros(m.tintFrom)}) la rembourse <b>dès la première voiture</b>` : ''}</li><li>Un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : carte cadeau de 50 €, vitres avant offertes…</li></ul><span class="premium-pop__go">Découvrir la carte →</span></div></li>`;
 }
 
-function header(ctx, current = '') {
+/** where « Devis » and « Prendre RDV » lead, for the service of the page (`bar`, see actionBar) */
+const quoteHref = (bar) => `/contact/${bar?.quote ? `?prestation=${bar.quote}` : ''}`;
+const bookHref = (bar) => `/reservation/${bar?.book && bar.book !== true ? `?prestation=${bar.book}` : ''}`;
+
+/**
+ * The header. On a phone, the logo and the menu: the actions are under the thumb (actionBar). From
+ * 761 px wide, the phone, WhatsApp, « Devis » by its outline and « Prendre RDV » in gold beside them.
+ * Without JavaScript the menu opens by its address (#menu-principal, :target).
+ */
+function header(ctx, current = '', bar = {}) {
+  const b = ctx.business;
+  const here = (href) => (current === href ? ' aria-current="page"' : '');
   const items = ctx.nav
     .map((n, idx) => {
-      if (!n.services && !n.menu) return `<li style="--i:${idx}"${n.wide ? ' class="site-nav__wide"' : ''}><a href="${n.href}"${current === n.href ? ' aria-current="page"' : ''}>${esc(n.label)}</a></li>`;
-      // a drop-down: the service pages, or the other pages of the site; each with its line
-      const pages = n.services ? ctx.services.map((s) => ({ href: `/${s.slug}/`, label: s.name, short: s.short })) : n.menu;
+      if (!n.services && !n.menu) return `<li style="--i:${idx}"${n.wide ? ' class="site-nav__wide"' : ''}><a href="${n.href}"${here(n.href)}>${esc(n.label)}</a></li>`;
+      // a drop-down: the service pages with their price, or the other pages of the site; each with its line
+      const pages = n.services ? ctx.services.map((s) => ({ href: `/${s.slug}/`, label: s.name, short: s.short, price: quickPrice(ctx, s.slug) })) : n.menu;
       const id = `menu-${n.id || 'prestations'}`;
       const inside = pages.some((p) => current === p.href || (p.href === '/guides/' && current.startsWith('/guides/')));
-      const links = pages.map((p, i) => `<li style="--i:${i}"><a href="${p.href}"${current === p.href ? ' aria-current="page"' : ''}><strong>${esc(p.label)}</strong><span>${esc(p.short)}</span></a></li>`).join('');
+      const links = pages.map((p, i) => `<li style="--i:${i}"><a href="${p.href}"${here(p.href)}><strong>${esc(p.label)}</strong>${p.price || ''}<span>${esc(p.short)}</span></a></li>`).join('');
       return `<li class="site-nav__group${inside ? ' is-current' : ''}" style="--i:${idx}" data-submenu><button class="site-nav__trigger" type="button" aria-expanded="false" aria-controls="${id}">${esc(n.label)} ${CHEVRON}</button><ul class="site-nav__sub" id="${id}">${links}</ul></li>`;
     })
     .join('');
-  // online booking (content/booking.js): a « Prendre RDV » button beside « Devis »
+  // online booking (content/booking.js): « Prendre RDV » beside « Devis »
   const book = !!ctx.booking?.bookingRules.api;
+  const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${esc(addressLine(b))}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
   return `<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="site-header" data-header>
-  <a class="site-header__logo" href="/" aria-label="${esc(ctx.business.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(ctx.business.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
+  <a class="site-header__logo" href="/" aria-label="${esc(b.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(b.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
   <nav class="site-nav" aria-label="Navigation principale">
-    <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="menu-principal" data-nav-toggle>
-      <span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span>
-    </button>
-    <ul class="site-nav__list" id="menu-principal">${items}${premiumButton(ctx, current)}<li class="site-nav__cta" style="--i:${ctx.nav.length}"><a class="btn btn--primary btn--sm" href="/contact/">Devis</a></li>${book ? `<li class="site-nav__cta site-nav__cta--book" style="--i:${ctx.nav.length + 1}"><a class="btn btn--primary btn--sm" href="/reservation/"${current === '/reservation/' ? ' aria-current="page"' : ''}>Prendre RDV</a></li>` : ''}</ul>
+    <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="menu-principal" data-nav-toggle><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></button>
+    <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a></noscript>
+    <ul class="site-nav__list" id="menu-principal">${items}${premiumLink(ctx, current)}${where}<noscript><li class="site-nav__close"><a href="#contenu">Fermer le menu</a></li></noscript></ul>
   </nav>
-  <a class="btn btn--primary btn--sm site-header__quote" href="/contact/"${current === '/contact/' ? ' aria-current="page"' : ''}>Devis</a>
-  ${book ? `<a class="btn btn--primary btn--sm site-header__book" href="/reservation/"${current === '/reservation/' ? ' aria-current="page"' : ''}><span class="site-header__book-long">Prendre</span>RDV</a>` : ''}
-  ${ctx.business.phone ? `<a class="site-header__phone" href="${telHref(ctx.business.phone)}" aria-label="Appeler l’atelier : ${esc(ctx.business.phone)}">${ICONS.phone}<span>${esc(ctx.business.phone)}</span></a>` : ''}
+  <div class="site-header__acts">
+    ${b.phone ? `<a class="site-header__act site-header__phone" href="${telHref(b.phone)}" aria-label="Appeler l’atelier : ${esc(b.phone)}">${LINE.phone}<span>${esc(b.phone)}</span></a>` : ''}
+    ${b.whatsapp ? `<a class="site-header__act site-header__chat" href="${esc(whatsappHref(b, chatWords(bar)))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}<span>WhatsApp</span></a>` : ''}
+    <a class="btn btn--ghost btn--sm site-header__quote" href="${esc(quoteHref(bar))}"${here('/contact/')}>Devis</a>
+    ${book ? `<a class="btn btn--gold btn--sm site-header__book" href="${esc(bookHref(bar))}"${here('/reservation/')}>Prendre RDV</a>` : ''}
+  </div>
 </header>`;
 }
 
@@ -511,8 +534,10 @@ function footer(ctx) {
 }
 
 /**
- * Phone-size quick actions, always within thumb reach. `bar`, from the page (29 December 2026):
- *   book   « Prendre RDV » as the main button, for this service of the online booking ('vitres',
+ * The bar of the phones: the four ways to the workshop, under the thumb on every page, from the
+ * first screen, during the home film too. The main action of the page is the last one, alone in
+ * gold. `bar`, from the page:
+ *   book   « Prendre RDV » as the main action, for this service of the online booking ('vitres',
  *          'feux', or true for the booking page as it opens); otherwise the quote
  *   quote  the service the quote form opens on
  *   what   the service named in the first words of the WhatsApp message
@@ -520,21 +545,21 @@ function footer(ctx) {
  *   false  no bar (the page has its own: quote form, online booking)
  * content/site.js `whatsappBar: false` puts the way to the workshop back everywhere.
  */
+const chatWords = (bar) => (bar?.what ? `Bonjour, je souhaite un renseignement (${bar.what}). Ma voiture : ` : undefined);
 function actionBar(ctx, bar = {}) {
   if (bar === false) return '';
   const b = ctx.business;
-  const links = placeLinks(b);
   const online = !!ctx.booking?.bookingRules?.api;
   const chat = b.whatsapp && b.whatsappBar !== false && !bar.route;
-  const text = bar.what ? `Bonjour, je souhaite un renseignement (${bar.what}). Ma voiture : ` : undefined;
-  const main =
-    bar.book && online
-      ? `<a class="action-bar__main" href="/reservation/${bar.book === true ? '' : `?prestation=${bar.book}`}">${ICONS.calendar}<span>Prendre RDV</span></a>`
-      : `<a class="action-bar__main" href="/contact/${bar.quote ? `?prestation=${esc(bar.quote)}` : ''}">${ICONS.mail}<span>Devis</span></a>`;
+  const act = (href, icon, label, attrs = '') => `<a href="${esc(href)}"${attrs}>${icon}<span>${label}</span></a>`;
+  const out = ' rel="noopener" target="_blank"';
+  const gold = ' class="action-bar__main"';
+  const book = bar.book && online;
   return `<nav class="action-bar" aria-label="Actions rapides">
-  ${b.phone ? `<a href="${telHref(b.phone)}">${ICONS.phone}<span>Appeler</span></a>` : ''}
-  ${chat ? `<a href="${esc(whatsappHref(b, text))}" rel="noopener" target="_blank">${ICONS.whatsapp}<span>WhatsApp</span></a>` : `<a href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route}<span>Itinéraire</span></a>`}
-  ${main}
+  ${b.phone ? act(telHref(b.phone), LINE.phone, 'Appeler') : ''}
+  ${chat ? act(whatsappHref(b, chatWords(bar)), LINE.chat, 'WhatsApp', out) : act(placeLinks(b).google, LINE.route, 'Itinéraire', out)}
+  ${book ? act(quoteHref(bar), LINE.quote, 'Devis') : online ? act(bookHref(bar), LINE.calendar, 'RDV', ' aria-label="Prendre RDV"') : ''}
+  ${book ? act(bookHref(bar), LINE.calendar, 'Prendre RDV', gold) : act(quoteHref(bar), LINE.quote, 'Devis gratuit', gold)}
 </nav>`;
 }
 
@@ -732,15 +757,19 @@ function instagramBlock(ctx) {
 }
 
 function page(ctx, opts, body) {
+  // the home page's main action is the appointment, as in the film's first screen
+  const bar = opts.bar ?? (opts.path === '/' ? { book: true } : undefined);
+  // a page made for its own form or its own purchase: the gold is for its button, not for the bar
+  const form = /^\/(contact|reservation|devis|carte-cadeau|premium)\//.test(opts.path);
   return `${head(ctx, opts)}
-<body class="${opts.bodyClass || ''}${opts.bar === false ? ' no-bar' : ''}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}${ctx.galerie && body.includes('work__media') + body.includes('job__shot') + body.includes('data-vue') ? ` data-galerie="${ctx.galerie}"` : ''}>
-<div class="ambient" data-ambient aria-hidden="true"><div class="ambient__haze" data-haze></div><div class="ambient__sweep"></div></div>
-${header(ctx, opts.path)}
+<body class="${[opts.bodyClass, bar === false && 'no-bar', form && 'has-form'].filter(Boolean).join(' ')}"${ctx.business.stats?.endpoint ? ` data-stats="${esc(ctx.business.stats.endpoint)}"` : ''}${ctx.booking?.bookingRules?.api ? ` data-api="${esc(ctx.booking.bookingRules.api)}"` : ''}${adsAttr(ctx.business)}${closuresAttr(ctx.business)}${ctx.galerie && body.includes('work__media') + body.includes('job__shot') + body.includes('data-vue') ? ` data-galerie="${ctx.galerie}"` : ''}>
+<div class="ambient" aria-hidden="true"></div>
+${header(ctx, opts.path, bar)}
 <main id="contenu">
 ${body}
 </main>
 ${footer(ctx)}
-${actionBar(ctx, opts.bar)}
+${actionBar(ctx, bar)}
 <div class="saison-fx" aria-hidden="true"></div>
 <script type="module" src="${ctx.assets.js}"></script>
 </body>
@@ -877,9 +906,10 @@ const filmStill = (id, alt, { eager = false } = {}) =>
 /**
  * The chapters laid over the home film (or the 3D tour demo): kicker (numbered in the order
  * shown), title (h1 for the first), text, links. `image(id, i)` gives the chapter's picture,
- * `jump(id)` the attribute of the in-page links to a chapter, `attrs(id)` extra attributes.
+ * `jump(id)` the attribute of the in-page links to a chapter, `attrs(id)` extra attributes,
+ * `prices` the way to the prices on the first screen of a phone.
  */
-function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = null, tour = false, extra = () => '' }) {
+function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = null, tour = false, extra = () => '', prices = '' }) {
   const { home, services, business: b } = ctx;
   const ch = home.tour.chapters;
   let n = 0;
@@ -914,7 +944,7 @@ function chapterArticles(ctx, order, { image, jump, attrs = () => '', hint = nul
           <p class="kicker">${esc(kicker)}</p>
           <${H} class="chapter__title${c.brand ? ' chapter__title--brand' : ''}">${heading}</${H}>
           <p class="chapter__text">${esc(c.text)}</p>
-          ${readout}${extra(id)}${contact}${ctaLinks(c.ctas, jump)}${i === 0 && c.brand ? ratingLine(ctx) : ''}${quick}${link}${hintHtml}${i === 0 && tour ? '<p class="tour__opt-in" data-tour-start hidden><button type="button" class="btn btn--ghost btn--sm">Lancer la visite 3D</button> <span>(données mobiles : quelques Mo)</span></p>' : ''}
+          ${readout}${extra(id)}${contact}${i === 0 && c.brand ? `<div class="hero-acts">${ctaLinks(c.ctas, jump)}${prices}${ratingLine(ctx)}</div>` : ctaLinks(c.ctas, jump)}${quick}${link}${hintHtml}${i === 0 && tour ? '<p class="tour__opt-in" data-tour-start hidden><button type="button" class="btn btn--ghost btn--sm">Lancer la visite 3D</button> <span>(données mobiles : quelques Mo)</span></p>' : ''}
         </div>
       </article>`;
     })
@@ -980,6 +1010,9 @@ function filmSection(ctx) {
     jump,
     attrs: (id) => ` data-from="${byId[id].from}" data-to="${byId[id].to}"${byId[id].scroll ? ` data-scroll="${byId[id].scroll}"` : ''}`,
     hint: home.film.hint,
+    // on a phone, « Voir les prix » is on the first screen, under the thumb; it goes up under the
+    // header when the film starts (.tour__skip), where a computer has it from the start
+    prices: `<a class="btn btn--primary hero-prices" href="#prestations" data-scroll>${esc(home.film.skip)} <span class="btn__arrow" aria-hidden="true">↓</span></a>`,
     // a figure that follows the picture (content/film.js `readout`: keys [second, value])
     extra: (id) => {
       const r = byId[id].readout;
@@ -1002,7 +1035,7 @@ function filmSection(ctx) {
         <div class="tour__progress" aria-hidden="true"><span data-progress></span></div>
       </div>
       <p class="tour__loading" data-loading hidden><span class="tour__spinner" aria-hidden="true"></span><span>${esc(home.film.loading)}</span> <span data-loading-pct></span></p>
-      <a class="tour__skip btn btn--ghost btn--sm" href="#prestations" data-scroll>${esc(home.tour.skip)} <span aria-hidden="true">↓</span></a>
+      <a class="tour__skip btn btn--ghost btn--sm" href="#prestations" data-scroll>${esc(home.film.skip)} <span class="btn__arrow" aria-hidden="true">↓</span></a>
     </div>
   </section>`;
 }
@@ -1119,9 +1152,10 @@ const cell = (v) => (v === true ? '<span class="yes" aria-label="oui">✓</span>
 /** what a visitor in a hurry, and an AI engine, must find at once on a service page (content/bref.js) */
 const brefOf = (slug) => brefs[slug] || null;
 
-/** the line under the title: the price first, what it covers, then the time */
-const heroKey = (B) =>
-  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li></ul>` : '';
+/** the line under the title: the price first, what it covers, the time, then the Google rating, as
+ *  Google gives it at the visit: all of it above the bar of a phone, even a short one */
+const heroKey = (ctx, B) =>
+  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
 
 /** the bar at the bottom of a phone, for that service */
 const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
@@ -1419,9 +1453,7 @@ function heroProof(ctx, s) {
     online && 'Réservation en ligne',
     tours && `À ${fromTours.km} km de Tours`,
   ].filter(Boolean);
-  // the Google rating under the facts, as Google gives it at the visit (14 December 2026; before,
-  // a plain « Nos avis Google » link: the rating showed on the Tours and town pages only)
-  return `<ul class="hero-proof">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${ratingLine(ctx)}`;
+  return `<ul class="hero-proof">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
 }
 
 function heroCtas(s, ctx) {
@@ -1475,7 +1507,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
         <h1>${rich(s.h1)}${h1Place(s)}</h1>
-        ${heroKey(B)}
+        ${heroKey(ctx, B)}
         <p class="lead">${esc(B?.lead || s.intro)}</p>
         <div class="ctas">${heroCtas(s, ctx)}</div>
         ${heroProof(ctx, s)}
@@ -1578,11 +1610,10 @@ export function modelPage(ctx, m) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/vitres-teintees/">Vitres teintées</a></li><li aria-current="page">${esc(m.name)}</li></ol></nav>
         <p class="kicker">${esc(m.kicker)} · ${esc(placeLabel(b))}</p>
         <h1>${rich(m.h1)}${h1Place(m)}</h1>
-        ${heroKey(B)}
+        ${heroKey(ctx, B)}
         <p class="lead">${esc(m.lead)}</p>
         <div class="ctas">${online ? `<a class="btn btn--primary" href="${esc(book)}">Prendre RDV</a>` : `<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>`}<a class="btn btn--ghost" href="#${m.sections[0].id}" data-scroll>Voir les deux forfaits</a></div>
         <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        ${ratingLine(ctx)}
       </div>
     </header>
     ${pageToc(B)}
@@ -1702,7 +1733,7 @@ function coveringServicePage(ctx, s) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
         <h1>${rich(s.h1)}${h1Place(s)}</h1>
-        ${heroKey(B)}
+        ${heroKey(ctx, B)}
         <p class="lead">${esc(B?.lead || s.intro)}</p>
         <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a><a class="btn btn--ghost" href="#offres-title" data-scroll>Voir les offres</a></div>
         ${heroProof(ctx, s)}
@@ -2544,11 +2575,10 @@ export function landingPage(ctx, l) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/${esc(s.slug)}/">${esc(s.name)}</a></li><li aria-current="page">${esc(label)}</li></ol></nav>
         <p class="kicker">${esc(l.kicker)}</p>
         <h1>${rich(l.h1)}</h1>
-        ${heroKey(B)}
+        ${heroKey(ctx, B)}
         <p class="lead">${esc(B?.lead || l.lead)}</p>
         <div class="ctas"><a class="btn btn--primary" href="/contact/?prestation=${esc(s.slug)}${l.forfait ? `&amp;forfait=${esc(l.forfait)}` : ''}">Demander un devis</a>${first ? `<a class="btn btn--ghost" href="#${esc(first.id)}" data-scroll>${esc(first.type === 'packages' ? 'Voir les forfaits' : 'En savoir plus')}</a>` : ''}</div>
         <ul class="hero-proof">${proof.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        ${ratingLine(ctx)}
       </div>
     </header>
     ${pageToc(B)}
