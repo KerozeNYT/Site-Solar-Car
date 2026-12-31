@@ -447,6 +447,8 @@ const bookHref = (bar) => `/reservation/${bar?.book && bar.book !== true ? `?pre
 /**
  * The header. On a phone, the logo and the menu: the actions are under the thumb (actionBar). From
  * 761 px wide, the phone, WhatsApp, « Devis » by its outline and « Prendre RDV » in gold beside them.
+ * On the page of a service that is not booked online (detailing, covering, starlight ceiling,
+ * headlights), the golden button, still the last one, is « Devis gratuit », as in the bar of a phone.
  * Without JavaScript the menu opens by its address (#menu-principal, :target).
  */
 function header(ctx, current = '', bar = {}) {
@@ -465,20 +467,23 @@ function header(ctx, current = '', bar = {}) {
     .join('');
   // online booking (content/booking.js): « Prendre RDV » beside « Devis »
   const book = !!ctx.booking?.bookingRules.api;
+  const onQuote = !book || !!(bar?.quote && !bar.book);
+  const quoteLink = `<a class="btn btn--${onQuote ? 'gold' : 'ghost'} btn--sm site-header__quote" href="${esc(quoteHref(bar))}"${here('/contact/')}>Devis${onQuote ? ' gratuit' : ''}</a>`;
+  const bookLink = book ? `<a class="btn btn--${onQuote ? 'ghost' : 'gold'} btn--sm site-header__book" href="${esc(bookHref(bar))}"${here('/reservation/')}>Prendre RDV</a>` : '';
   const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${addressShown(b)}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
   return `<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="site-header" data-header>
   <a class="site-header__logo" href="/" aria-label="${esc(b.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(b.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
   <nav class="site-nav" aria-label="Navigation principale">
     <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="menu-principal" data-nav-toggle><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></button>
-    <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a></noscript>
+    <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a><a class="site-nav__toggle site-nav__toggle--shut" href="#contenu"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Fermer le menu</span></a></noscript>
     <ul class="site-nav__list" id="menu-principal">${items}${premiumLink(ctx, current)}${where}<noscript><li class="site-nav__close"><a href="#contenu">Fermer le menu</a></li></noscript></ul>
   </nav>
   <div class="site-header__acts">
     ${b.phone ? `<a class="site-header__act site-header__phone" href="${telHref(b.phone)}" aria-label="Appeler l’atelier : ${esc(b.phone)}">${LINE.phone}<span>${esc(b.phone)}</span></a>` : ''}
     ${b.whatsapp ? `<a class="site-header__act site-header__chat" href="${esc(whatsappHref(b, chatWords(bar)))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}<span>WhatsApp</span></a>` : ''}
-    <a class="btn btn--ghost btn--sm site-header__quote" href="${esc(quoteHref(bar))}"${here('/contact/')}>Devis</a>
-    ${book ? `<a class="btn btn--gold btn--sm site-header__book" href="${esc(bookHref(bar))}"${here('/reservation/')}>Prendre RDV</a>` : ''}
+    ${onQuote ? bookLink : quoteLink}
+    ${onQuote ? quoteLink : bookLink}
   </div>
 </header>`;
 }

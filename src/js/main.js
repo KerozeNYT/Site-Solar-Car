@@ -461,6 +461,16 @@ try {
     html.classList.add('bar-tucks');
     new IntersectionObserver((all) => bar.classList.toggle('is-hidden', all[all.length - 1].isIntersecting), { rootMargin: '0px 0px -120px' }).observe(foot);
   }
+  // the scenes write the visitor's choice (package, shade, ceiling…) in the links of this bar, which every
+  // page holds: on a computer, where the header stands for it, its two buttons take the same way
+  const acts = bar && document.querySelector('.site-header__acts');
+  const same = () => {
+    for (const a of acts.querySelectorAll('.btn')) {
+      const from = bar.querySelector(`a[href^="${a.pathname}"]`);
+      if (from) a.href = from.getAttribute('href');
+    }
+  };
+  for (const e of ['pointerover', 'focusin']) acts?.addEventListener(e, same);
 }
 
 // ---------------------------------------------------------------- reveal on scroll
