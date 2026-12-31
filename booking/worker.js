@@ -702,7 +702,7 @@ export async function atelierBooking(env, b, now) {
     if (b.payOn >= date) return { error: 'Le lien d’acompte doit partir avant le jour du rendez-vous.' };
     if (!c.email) return { error: 'Il faut l’e-mail du client pour lui envoyer le lien d’acompte.' };
     const id = `plan-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-    const on = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${b.payOn}T12:00:00Z`));
+    const on = premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${b.payOn}T12:00:00Z`)));
     const body = { summary: `⏳ Acompte le ${on} — ${titleOf(q, c)}`, description: `${eventText(q, c, { date, time, mode, code, codeKind, remise, canal })}\n\nLien d’acompte envoyé le ${b.payOn.split('-').reverse().join('/')} au matin : sans règlement sous 24 h, le créneau est libéré.`, colorId: '5' };
     const ev = await insertEvent(env, env.CALENDAR_WRITE, {
       ...body,
@@ -1478,7 +1478,7 @@ export async function atelierLinkRestore(env, id, now = Date.now()) {
   const blocks = blocksOf(span);
   const text = eventText(q, c, { date: l.date, time: l.time, mode: l.mode, code: m.code || '', codeKind: m.codeKind || '', remise: Number(m.remise) || 0, canal: l.canal, gift });
   const planned = l.status === 'planifie';
-  const on = planned && l.send_on ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${l.send_on}T12:00:00Z`)) : '';
+  const on = planned && l.send_on ? premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${l.send_on}T12:00:00Z`))) : '';
   const body = planned
     ? { summary: `⏳ Acompte le ${on} — ${titleOf(q, c)}`, description: text, colorId: '5' }
     : { summary: `⏳ Paiement en cours — ${titleOf(q, c)}`, description: text, colorId: '8' };

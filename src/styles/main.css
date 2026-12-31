@@ -3547,16 +3547,44 @@ p {
   gap: 10px;
   flex: 0 0 auto;
 }
+/* the two answers weigh the same: refusing is as easy as accepting */
+html body .cookie-bar .btn {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text);
+  box-shadow: none;
+}
+html body .cookie-bar .btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+body .cookie-bar .btn::before,
+body .cookie-bar .btn::after {
+  content: none;
+}
 @media (max-width: 760px) {
-  /* above the phone's quick actions bar */
+  /* above the phone's quick actions bar, and small: the page behind it comes first */
   .cookie-bar {
+    left: 10px;
+    right: 10px;
     bottom: calc(84px + env(safe-area-inset-bottom));
+    gap: 11px;
+    padding: 13px 14px 14px;
+  }
+  .cookie-bar__text {
+    flex-basis: 100%;
+    font-size: 0.82rem;
+    line-height: 1.42;
+    text-wrap: pretty;
   }
   .cookie-bar__actions {
     flex: 1 1 100%;
+    gap: 8px;
   }
   .cookie-bar__actions .btn {
     flex: 1;
+    min-height: 44px;
+    padding-block: 0.5em;
+    font-size: 0.92rem;
   }
 }
 .site-footer__bottom {

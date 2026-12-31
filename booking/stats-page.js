@@ -10,6 +10,7 @@ import { utcToZoned, addDays } from './schedule.js';
 import { report, totalsOf, ACTIONS, CONTACTS, SOURCES, HEARD, TZ } from './stats.js';
 import { shiftMonth, ofMonth } from './stats-report.js';
 import { oldSite } from '../content/stats.js';
+import { premier } from './cheque.js';
 
 /** the periods offered; `days` counted back from today (today included) */
 export const PERIODS = {
@@ -26,7 +27,7 @@ const n1 = (v) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).f
 const n2 = (v) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
 const pct = (v) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v)} %`;
 const eur = (v) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(v);
-const date = (s, o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...o }).format(new Date(`${s}T12:00:00Z`));
+const date = (s, o) => premier(new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...o }).format(new Date(`${s}T12:00:00Z`)));
 const longDay = (s) => date(s, { day: 'numeric', month: 'long', year: 'numeric' });
 const shortDay = (s) => date(s, { day: 'numeric', month: 'short' });
 const monthLabel = (ym) => date(`${ym}-15`, { month: 'long', year: 'numeric' });

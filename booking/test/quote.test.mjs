@@ -170,6 +170,31 @@ test('the form posted without JavaScript: e-mailed with its photo, then the than
   assert.match(await empty.text(), /Il manque votre message\. Revenez en arrière pour la compléter/);
 });
 
+test('the short form (30 December 2026) posted without JavaScript: the car in one line, nothing else asked', async () => {
+  mails.length = 0;
+  const f = new FormData();
+  for (const [k, v] of Object.entries({ vehicule: 'Peugeot 308 SW, 2019', message: '', prenom: 'Nora', nom: 'Benali', telephone: '06 33 44 55 66', email: 'nora@example.com', date_souhaitee: '', moment: '', code: '', connu: '', connu_autre: '', _gotcha: '' })) f.append(k, v);
+  f.append('prestations', 'vitres-teintees');
+  const res = await send(f, { type: null });
+  assert.equal(res.status, 303, res.status === 303 ? '' : await res.text());
+  assert.equal(res.headers.get('location'), `${SITE}/contact/merci/`);
+  const [shop] = mails;
+  assert.match(shop.subject, /Peugeot 308 SW 2019 · Vitres teintées$/);
+  assert.match(shop.text, /Aucune précision ajoutée : à voir avec le client\./);
+  assert.doesNotMatch(shop.text, /undefined|null/);
+  // the make alone: the model is said to be missing, the request still arrives
+  mails.length = 0;
+  f.set('vehicule', 'Tesla');
+  f.set('email', 'nora.b@example.com');
+  assert.equal((await send(f, { type: null })).status, 303);
+  assert.match(mails[0].subject, /Tesla \(modèle à préciser\)/);
+  // no car at all: refused, the reason said
+  f.set('vehicule', ' ');
+  const none = await send(f, { type: null });
+  assert.equal(none.status, 400);
+  assert.match(await none.text(), /Il manque la marque et le modèle du véhicule\. /);
+});
+
 test('a copy sent by an older page of the site (the form then went through FormSubmit): written, no e-mail', async () => {
   mails.length = 0;
   const { v, files, consent, ...old } = request({ email: 'ancien@example.com', lastName: 'Ancien', phone: '06 44 44 44 44' });

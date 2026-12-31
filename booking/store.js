@@ -41,6 +41,7 @@ import { appSchema, appRoute } from './appli-store.js';
 import { gestionSchema, gestionRoute, expenseFile, seedGestion } from './gestion-store.js';
 import { lastDaySchema, lastDayRoute, lastDayOffer } from './dernier-jour.js';
 import { codeAmount, codeKept } from './codes.js';
+import { premier } from './cheque.js';
 
 /** how an appointment taken by the workshop was taken (content/booking.js, CANALS) */
 const TAKEN = CANALS;
@@ -243,24 +244,27 @@ async function readQuote(req) {
   for (const v of f.getAll('attachment')) if (v && typeof v === 'object' && v.size) files.push({ name: v.name, type: v.type, data: toBase64(new Uint8Array(await v.arrayBuffer())) });
   const date = get('date_souhaitee');
   const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? `à partir du ${date.split('-').reverse().join('/')}` : '';
+  // the form of 30 December 2026: the car in one line, a free message, no box to tick (src/js/main.js, carParts, messageOf)
+  const short = f.has('vehicule');
+  const car = get('vehicule').replace(/[,;]+/g, ' ').trim().split(/\s+/).filter(Boolean);
   return {
     v: 2,
     firstName: get('prenom'),
     lastName: get('nom'),
     email: get('email'),
     phone: get('telephone'),
-    make: get('marque'),
-    model: get('modele'),
+    make: get('marque') || car[0] || '',
+    model: get('modele') || car.slice(1).join(' ').slice(0, 40) || (car.length ? '(modèle à préciser)' : ''),
     year: get('annee'),
     services: f
       .getAll('prestations')
       .map((slug) => (slug === 'autre' ? 'Autre demande' : SERVICES.find((s) => s.slug === slug)?.name || String(slug)))
       .join(', '),
     wish: [day, get('moment')].filter(Boolean).join(', '),
-    message: get('message'),
-    source: { channels: f.getAll('connu').map(String), other: get('connu_autre') },
+    message: get('message').trim() || (short ? 'Aucune précision ajoutée : à voir avec le client.' : ''),
+    source: { channels: f.getAll('connu').map(String).filter(Boolean), other: get('connu_autre') },
     code: get('code'),
-    consent: get('consentement') === 'on',
+    consent: get('consentement') === 'on' || short,
     trap: get('_gotcha'),
     files,
   };
@@ -309,7 +313,7 @@ const eurText = (n) => `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits
 /** '2026-12-28', '08:00' → « lundi 28 décembre à 8 h 00 » */
 const dayText = (date, time) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return '';
-  const d = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+  const d = premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)));
   const [h, m] = String(time || '').split(':');
   return h ? `${d} à ${Number(h)} h ${m || '00'}` : d;
 };
@@ -1246,7 +1250,7 @@ export class Atelier {
   }
   giftStatus(g, now) {
     if (!g) return null;
-    const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(g.expires));
+    const day = premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(g.expires)));
     if (g.expires < now) return { ok: false, kind: 'cadeau', error: `Cette carte cadeau a expiré le ${day}.` };
     const balance = this.available(g, now);
     if (balance < 0.01) return { ok: false, kind: 'cadeau', error: g.balance < 0.01 ? 'Cette carte cadeau a déjà été entièrement utilisée.' : 'Cette carte cadeau sert déjà à un paiement en cours : réessayez dans une demi-heure.' };
@@ -1279,7 +1283,7 @@ export class Atelier {
   // ---------------------------------------------------------------- SOLAR CAR Premium
   memberStatus(m, now) {
     if (!m) return null;
-    if (m.expires < now) return { ok: false, kind: 'premium', error: `Cette carte Premium a expiré le ${new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(m.expires))} : renouvelez-la sur la page SOLAR CAR Premium.` };
+    if (m.expires < now) return { ok: false, kind: 'premium', error: `Cette carte Premium a expiré le ${premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(m.expires)))} : renouvelez-la sur la page SOLAR CAR Premium.` };
     return { ok: true, kind: 'premium', code: m.number, label: 'Carte Premium', owner: m.first, percent: P.percent, amount: 0, services: [], expires: m.expires, members: true };
   }
   /** the member of an e-mail or a client (the most recent card), with `active` */
@@ -2247,7 +2251,7 @@ export class Atelier {
         let k = this.one('SELECT * FROM clients WHERE lower(email) = ? ORDER BY id LIMIT 1', email);
         if (k?.news_off) return { ok: false, error: `${[k.first, k.last].filter(Boolean).join(' ') || email} a demandé à ne plus recevoir les offres : impossible de lui envoyer la campagne.` };
         const s0 = k ? this.one('SELECT * FROM campaign_sends WHERE campaign = ? AND client_id = ?', c.id, k.id) : null;
-        if (s0 && ['envoye', 'envoi'].includes(s0.status)) return { ok: false, error: `Déjà envoyé à ${email}${s0.at ? ` le ${new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(s0.at)).replace(':', ' h ')}` : ''}.` };
+        if (s0 && ['envoye', 'envoi'].includes(s0.status)) return { ok: false, error: `Déjà envoyé à ${email}${s0.at ? ` le ${premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: R.timeZone }).format(new Date(s0.at))).replace(':', ' h ')}` : ''}.` };
         const first = clip(b.first, 60).trim();
         if (!k && !first) return { ok: false, error: `Pas de client avec l’adresse ${email} : indiquez au moins son prénom (pour « Bonjour … » et sa carte cadeau).`, needName: true };
         if (b.check) return { ok: true, client: k ? { id: k.id, first: k.first, last: k.last } : null };

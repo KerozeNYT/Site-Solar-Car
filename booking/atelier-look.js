@@ -1234,7 +1234,7 @@ export const JS = String.raw`(function () {
     var j = -daysTo(ms), h = Math.round(m / 60);
     if (j < 1) return 'il y a ' + h + ' h';
     if (j === 1) return 'hier'; if (j < 7) return 'il y a ' + j + ' j';
-    return new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });
+    return new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' }).replace(/(^| )1(?= [a-zéû])/, '$11er');
   }
   // the calendar days between today and a moment (not the hours: Thursday is « après-demain » on Tuesday)
   // (the days of the workshop, in Paris, whatever the phone's own time zone)
@@ -1538,7 +1538,7 @@ export const JS = String.raw`(function () {
     // times under the calendar
     var pick = d.getElementById('pick'), today = pick ? pick.getAttribute('data-today') : '';
     var pMonth = today.slice(0, 7), pKey = '', pDays = [], pSel = '', pReq = 0;
-    var fmt = function (date, o) { return new Date(date + 'T12:00:00Z').toLocaleDateString('fr-FR', Object.assign({ timeZone: 'UTC' }, o)); };
+    var fmt = function (date, o) { return new Date(date + 'T12:00:00Z').toLocaleDateString('fr-FR', Object.assign({ timeZone: 'UTC' }, o)).replace(/(^| )1(?= [a-zéû])/, '$11er'); };
     var hm = function (tm) { return tm.replace(/^0/, '').replace(':', ' h '); };
     var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
     var monthAdd = function (m, n) { var y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)) - 1 + n; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return y + '-' + p2(mo + 1); };

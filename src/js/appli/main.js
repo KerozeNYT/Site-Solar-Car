@@ -609,7 +609,7 @@ function home() {
   render(
     `<section class="ax-screen ax-home">
       <div class="ax-spacer"></div>
-      <header class="ax-hello ax-in"><p class="ax-kicker">${esc(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date()))}</p><h1 class="ax-title ax-title--md">${hello} <em>${esc(me.first)}</em></h1>${cars.length ? '' : `<button class="ax-btn ax-btn--ghost ax-btn--sm" type="button" data-go="#/garage">${icon.plus}Ajouter ma voiture</button>`}</header>
+      <header class="ax-hello ax-in"><p class="ax-kicker">${esc(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date()).replace(/ 1 (?=[a-zéû])/, ' 1er '))}</p><h1 class="ax-title ax-title--md">${hello} <em>${esc(me.first)}</em></h1>${cars.length ? '' : `<button class="ax-btn ax-btn--ghost ax-btn--sm" type="button" data-go="#/garage">${icon.plus}Ajouter ma voiture</button>`}</header>
       ${cars.length > 1 ? `<div class="ax-carpick ax-in" role="group" aria-label="La voiture de mes réservations">${cars.map((c) => `<button type="button" class="ax-carpick__b${c.id === car?.id ? ' is-on' : ''}" data-pick="${esc(c.id)}" aria-pressed="${c.id === car?.id}"><i style="--c:${esc(c.color)}"></i>${esc(c.label)}</button>`).join('')}</div>` : ''}
       ${rdv}
       ${inviteWanted() ? inviteCard() : ''}

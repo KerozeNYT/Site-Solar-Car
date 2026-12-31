@@ -162,7 +162,7 @@ test('a payment link: the slot held, the client e-mailed; paid: confirmed in the
   assert.match(mails.find((x) => /^Nouveau RDV/.test(x.subject)).html, /Nouveau rendez-vous · acompte payé en ligne/);
   const [b] = sql('SELECT * FROM bookings');
   assert.deepEqual([b.total, b.paid], [349, 104.7]);
-  assert.deepEqual(mails.map((x) => x.subject.split(' — ')[0]).sort(), ['Nouveau RDV', `Votre rendez-vous du ${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))} à 8 h 00 est confirmé`].sort());
+  assert.deepEqual(mails.map((x) => x.subject.split(' — ')[0]).sort(), ['Nouveau RDV', `Votre rendez-vous du ${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`)).replace(/ 1 (?=[a-zéû])/, ' 1er ')} à 8 h 00 est confirmé`].sort());
   assert.match(await (await go(to.pathname)).text(), /Payé · confirmé/);
   assert.match(await (await go('/atelier/rdv')).text(), /Pris à l’atelier/);
 });
@@ -801,7 +801,7 @@ test('« Ma journée »: the stages (« prêt » e-mailed), the rest taken, the 
   assert.match(where(r).searchParams.get('err'), /les feux teintés ne sont pas conformes/);
   r = await go(`${href}/feux`, { method: 'POST', form: { c_nom: 'Hugo Leroy', c_email: 'hugo@example.com', marque: 'Peugeot', modele: '308', l_avant: '', l_arriere: '80', film: 'covering', ack: '1', suite: 'voir' } });
   assert.equal(where(r).pathname, `${href}/feux/apercu`);
-  assert.match(await (await go(`${href}/feux/apercu`)).text(), /Feux teintés · posés le \d+ \S+ \d{4} · <b class="badc">non conforme<\/b>/);
+  assert.match(await (await go(`${href}/feux/apercu`)).text(), /Feux teintés · posés le \d+(?:er)? \S+ \d{4} · <b class="badc">non conforme<\/b>/);
   const lp = Buffer.from(await (await go(`${href}/feux.pdf`)).arrayBuffer());
   assert.equal(lp.slice(0, 5).toString(), '%PDF-');
   mails.length = 0;
@@ -1628,7 +1628,8 @@ test('the book of receipts: every money received in order (online, at the worksh
   assert.match(pageHtml, /Livre des <em>recettes<\/em>/);
   assert.match(pageHtml, /depuis le 1er janvier/);
   assert.match(await (await go('/atelier/plus')).text(), /href="\/atelier\/recettes"/);
-  const year = new Date().getFullYear();
+  // (the year at the workshop: an hour ahead of the machine's clock on 31 December)
+  const year = new Intl.DateTimeFormat('en-CA', { year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date());
   const bytes = Buffer.from(await (await go(`/atelier/recettes.csv?annee=${year}`)).arrayBuffer());
   assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
   const csv = bytes.toString('utf8').slice(1);
@@ -2837,7 +2838,7 @@ test('a quote sent a week ago without news: « à relancer », told once in the 
   const prev = await (await go(`/atelier/devis/${q.id}/relance`)).text();
   assert.match(prev, /Aperçu de la relance/);
   assert.match(prev, /Bonjour Monsieur Relance,/);
-  assert.match(prev, /Nous revenons vers vous au sujet de notre devis du \d+ \S+ pour votre <strong>Peugeot 3008<\/strong>/);
+  assert.match(prev, /Nous revenons vers vous au sujet de notre devis du \d+(?:er)? \S+ pour votre <strong>Peugeot 3008<\/strong>/);
   assert.match(prev, /Envoyer la relance à Paul/);
   assert.equal(mails.length, 0);
   // sent: the client gets it, with the quote again, no button (news only); no longer « à relancer »

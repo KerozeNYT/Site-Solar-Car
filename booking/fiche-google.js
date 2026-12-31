@@ -31,6 +31,7 @@ const postsOn = (env) => env.FICHE_POSTS === '1';
  *  inMetricool). The button of the status page and « Publier sur Google » of the space still work. */
 const paused = (env) => env.FICHE_ROBOT === 'pause';
 import { send, shell } from './mail.js';
+import { premier } from './cheque.js';
 
 /** every Tuesday at 8:17 UTC (9:17 in Paris in winter, 10:17 in summer): booking/wrangler.toml */
 export const FICHE_CRON = '17 8 * * 2';
@@ -384,10 +385,9 @@ ul{margin:0;padding-left:18px}li{margin:4px 0}.grid{display:grid;grid-template-c
     { status, headers: headers(env) }
   );
 const when = (ms) =>
-  new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: TZ })
-    .format(new Date(ms))
+  premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: TZ }).format(new Date(ms)))
     .replace(/(\d{1,2}):(\d{2})/, (m, h, mm) => `${Number(h)} h ${mm}`);
-const day = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(new Date(ms));
+const day = (ms) => premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(new Date(ms)));
 
 /** the next time the cron fires (Tuesday 8:17 UTC) */
 export function nextRun(now) {

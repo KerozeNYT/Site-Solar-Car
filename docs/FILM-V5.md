@@ -126,7 +126,7 @@ node scripts/film-assets.mjs wide.mp4 --tall=tall.mp4
   est trop lent (plus de 8 s), le lecteur vidéo prend le film déjà en mémoire, sans le
   retélécharger. Les fichiers portent la version du film (`accueil-v5-…`) : aucun visiteur
   ne revoit l'ancien film depuis son cache.
-- Vitre du conducteur, film debout (31 décembre 2026) : de 30 à 37 s, la vitre de la porte paraissait
+- Vitre avant, film debout (31 décembre 2026) : de 33 à 37 s, la vitre de la porte paraissait
   aussi noire que la petite vitre arrière, sous le texte qui rappelle les 70 % de la loi à l'avant. Elle
   a été éclaircie image par image, la vitre arrière n'a pas bougé. Seuls les groupes d'images touchés ont
   été réencodés. Les trois fichiers s'appellent `accueil-v5b-mobile-…`, et l'image fixe `tint-tall` a reçu
