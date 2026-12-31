@@ -52,14 +52,14 @@ vec3 p=P;if(uMirror>.5)p.y=2.*metal(P.xz)-P.y;
 p-=uCam;float f=length(uF),z=dot(p,uF)/f;gl_Position=vec4((vec2(dot(p,uR),dot(p,uU))*f/z+uAt)*vec2(uRes.y/uRes.x,1.)*2.*z,0.,z);}`;
 
 // Light. uFinish: the weight of four looks at the ceiling, from sharp to very soft; uGrain: how much
-// the surface waves. sky: those looks at the place q, px wide on the picture; too small to be drawn,
+// the surface waves (fine: the paint and the glue; wide: the slack of a film being laid). sky: those looks at the place q, px wide on the picture; too small to be drawn,
 // the tubes melt into one light. shine: what the way h brings back: the ceiling, a soft light at the
 // back of the workshop (ROOM) or, under the horizon, the panel itself (below). outline: how far from the
 // edge of the film.
 const LIGHT = `
 uniform vec3 uFilm,uShade,uSpec;uniform vec4 uFinish;uniform float uGrain;const vec4 ROOM=vec4(-.8,.22,-.56,.3);
 float outline(vec2 m){return box(m+.5*SIZE,.5*SIZE-.012)-.012;}
-vec2 waves(vec2 p){p*=vec2(31.,37.);return uGrain*vec2(sin(p.x+1.7*sin(p.y*.7)),sin(p.y+1.3*sin(p.x*.8+2.)));}
+vec2 waves(vec2 p){p*=vec2(31.,37.);return vec2(sin(p.x+1.7*sin(p.y*.7)),sin(p.y+1.3*sin(p.x*.8+2.)));}
 vec2 seen(vec3 P,vec3 h){return P.xz+h.xz*((1.-P.y)/max(h.y,.02))+uSlide;}
 vec3 sky(vec2 q,vec4 k,float px){float e=hexEdge(q),b=box(q,uHalf);vec4 f=max(px,1e-4)+vec4(0.,.055,.115,.42),h=max(vec4(uTube),f)*.5,g=min(vec4(1.),uTube*.5/h),l=h-f*.5,r=h+f*.5;
 return WHITE*dot(k,(mix((1.-smoothstep(l,r,vec4(e)))*g*4.6,vec4(.25),smoothstep(.45,1.2,f))+.035*exp(-e*12.))*(1.-smoothstep(-f*.5,f*.5,vec4(b))))
@@ -79,7 +79,7 @@ void main(){
 float e=outline(M),w=clamp(fwidth(e),1e-5,.004),a=1.-smoothstep(-.7,.7,e/w),t=dot(M,across()),S=dot(M,uPeel.xy)-front(t),A=S>0.?angle(S,t)*(1.-exp(-S*200.)):0.;
 vec3 eye=uCam,n=normalize(cross(T,vec3(uPeel.x,-2.*dot(DOME*P.xz,uPeel.xy),uPeel.y)*cos(A)+vec3(0.,sin(A),0.))),c;if(uMirror>.5)eye.y=2.*metal(P.xz)-eye.y;
 vec3 d=normalize(P-eye);float F=gl_FrontFacing==uMirror>.5?1.:-1.;
-vec2 j=waves(M)+uLoose*smoothstep(0.,.25,S)*vec2(sin(M.x*11.+2.*sin(M.y*6.)),sin(M.y*9.+1.6*sin(M.x*7.)));n=normalize(n+vec3(j.x,0.,j.y))*F;
+vec2 j=uGrain*waves(M)+uLoose*smoothstep(0.,.25,S)*waves(M*.3);n=normalize(n+vec3(j.x,0.,j.y))*F;
 vec3 h=reflect(d,n);float low=step(h.y,0.),g=1.-max(dot(-d,n),0.);vec2 q=seen(vec3(P.x,P.y*(1.-2.*low),P.z),vec3(h.x,abs(h.y),h.z)),z=(M.x+vec2(M.y,-M.y))*110.;
 float px=max(length(fwidth(q))*.62,smoothstep(.62,.94,g)),fine=fwidth(z.x);if(a<=0.||uMirror*(.004-S)>0.)discard;
 if(F>0.)c=body(P,n,g,O)+shine(q,px,h,g,vec4(uFilm*.2,.32));
@@ -107,7 +107,7 @@ if(up.a<.996&&t<6.){
 if(i.a>0.){vec2 r=1./uRes;i=.25*(texture(tMirror,v+r*vec2(1.,.4))+texture(tMirror,v+r*vec2(-.4,1.))+texture(tMirror,v+r*vec2(-1.,-.4))+texture(tMirror,v+r*vec2(.4,-1.)));}
 vec3 f=i.a>0.?i.rgb/i.a:c;f*=f;f/=max(1.-f,.02);float g=1.-max(dot(-d,n),0.),z=g*g*g;
 if(on<1.)c=mix(sky(q,vec4(1.,.07,.018,.006),px)*smoothstep(.02,.34,h.y)*(.55+.45*z),f*(.115+.6*z),i.a)+vec3(.003,.0038,.0066)*(.35+dome(P,n));
-if(on>0.){vec2 j=waves(m);n=normalize(n+vec3(j.x,0.,j.y));h=reflect(d,n);
+if(on>0.){vec2 j=uGrain*waves(m);n=normalize(n+vec3(j.x,0.,j.y));h=reflect(d,n);
 c=mix(c,body(P,n,g,open(vec2(min(x,0.),0.),0.,reach(y),y))+mix(shine(seen(P,h),px,h,g,vec4(0.)),f*uSpec*.3,i.a)+.7*(.04+1.1*dome(P,n))*(1.-smoothstep(0.,1.4,abs(l/w+1.))),on);}
 c=done(c*(1.-smoothstep(4.,6.,t)),v);}
 c=up.rgb+(1.-up.a)*max(c,vec3(.0275,.0314,.0392));
@@ -290,10 +290,8 @@ export async function start(sec, { software = false, calm = false } = {}) {
   const measure = () => {
     // the button is as large as the lifted corner, and its lower right angle is the corner itself
     const size = grip.offsetWidth;
-    const is = [view.w, view.h, grip.offsetLeft + size, grip.offsetTop + grip.offsetHeight, size];
-    if (is.join() === look?.is) return;
-    look = Object.assign(lookOf(...is), { is: is.join() });
-    at = is.slice(2, 4);
+    at = [grip.offsetLeft + size, grip.offsetTop + grip.offsetHeight];
+    look = lookOf(view.w, view.h, ...at, size);
   };
   const go = (what) => ([step, t] = [what, 0]);
   /** the film chosen comes down on the panel */
@@ -403,7 +401,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
   const listen = {
     pointerdown(e) {
       pulled = false;
-      if (step !== 'rest' || e.button || e.target.closest('label, a')) return;
+      if (!ready || step !== 'rest' || e.button || e.target.closest('label, a')) return;
       const [x, y] = place(e);
       hand = { id: e.pointerId, x, gap: now.l - upTo(x, y).l };
     },
