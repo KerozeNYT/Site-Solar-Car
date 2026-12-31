@@ -146,8 +146,8 @@ export function startGift(root) {
     btn.classList.remove('is-busy');
   });
 
-  // back from the payment page with the browser's arrow, the page as it was left (its button still waiting, and
-  // in Safari the fields « autocomplete=off » emptied): the same way back as with the arrow of the payment page
+  // back from the payment page with the browser's arrow, the page as it was left (its button still waiting): the
+  // same way back as with the arrow of the payment page
   addEventListener('pageshow', (e) => {
     const btn = $('[data-pay]');
     if (!e.persisted || !btn.classList.contains('is-busy')) return;
