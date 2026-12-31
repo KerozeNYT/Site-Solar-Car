@@ -10061,6 +10061,7 @@ html[data-saison='nouvel-an'] .saison-fx {
 }
 .hero-key strong {
   font-family: var(--font-serif);
+  font-style: italic; /* said in full: Safari never takes an italic file for a text that is not italic */
   font-weight: 400;
   font-size: clamp(2rem, 1.6rem + 1.5vw, 2.9rem);
   line-height: 1.05;
