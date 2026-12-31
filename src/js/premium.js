@@ -107,13 +107,21 @@ export function startPremium(root) {
     btn.disabled = false;
     btn.classList.remove('is-busy');
   });
+  // back from the payment page with the browser's arrow, the page as it was left (its button still waiting, and
+  // in Safari the fields « autocomplete=off » emptied): the same way back as with the arrow of the payment page
+  addEventListener('pageshow', (e) => {
+    const btn = $('[data-pay]');
+    if (!e.persisted || !btn.classList.contains('is-busy')) return;
+    if (session.get('premium-form')) return location.replace(`${location.pathname}?annule=1`);
+    btn.disabled = !api;
+    btn.classList.remove('is-busy');
+  });
   const p = new URLSearchParams(location.search);
   const saved = p.has('annule') ? session.get('premium-form') : null;
   if (saved) {
     for (const k of ['firstName', 'lastName', 'email', 'phone']) field(k).value = saved[k] || '';
     field('nonews').checked = !!saved.nonews;
-    fail('Paiement interrompu : rien n’a été débité. Votre carte vous attend.');
-    document.getElementById('adhesion')?.scrollIntoView({ block: 'start' });
+    fail('Paiement interrompu\u00a0: rien n’a été débité. Votre carte vous attend.', null, true);
   }
   refresh();
 }
@@ -189,7 +197,7 @@ const dayParts = (date) => {
     long: new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d).replace(/\b1 (?=[a-zéû])/, '1er '),
   };
 };
-const hourText = (t) => String(t || '').replace(/^0/, '').replace(':', ' h ');
+const hourText = (t) => String(t || '').replace(/^0/, '').replace(':', '\u00a0h\u00a0');
 
 export async function startPremiumCard(root) {
   const api = root.dataset.api;

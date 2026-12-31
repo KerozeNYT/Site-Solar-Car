@@ -237,8 +237,15 @@ test('booking with a gift card and the rest on Stripe: the card set aside while 
   // the payment fails: the card is whole again
   await hook({ type: 'checkout.session.expired', data: { object: s } });
   assert.equal((await (await call(`/api/code?code=${c60.code}`)).json()).balance, 60);
-  // again, and paid
-  await call('/api/checkout', { method: 'POST', body });
+  // again, and the visitor comes back without paying: whole again at once, for the next try
+  const { session } = await (await call('/api/checkout', { method: 'POST', body })).json();
+  assert.match((await (await call(`/api/code?code=${c60.code}`)).json()).error, /paiement en cours/);
+  assert.deepEqual(await (await call('/api/checkout/annule', { method: 'POST', body: { session } })).json(), { ok: true });
+  assert.equal((await (await call(`/api/code?code=${c60.code}`)).json()).balance, 60);
+  // again, without a network on the way back: the first payment gives its place, its part of the card too
+  const left = await (await call('/api/checkout', { method: 'POST', body })).json();
+  const next = await call('/api/checkout', { method: 'POST', body: { ...body, replaces: left.session } });
+  assert.equal(next.status, 200, await next.clone().text());
   mails.length = 0;
   const s2 = await pay();
   await pay(s2);

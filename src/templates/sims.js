@@ -4,7 +4,7 @@
  * Window tint: the photo simulator only (price by category, src/js/tint-simple.js); tinted lights:
  * a price table. Their 3D simulators were taken off on 9 December 2026 (too heavy, too few cars).
  */
-import { esc } from './pages.js';
+import { esc, lostNote } from './pages.js';
 import { glazing, lightsRule } from '../../content/regulation.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -150,6 +150,7 @@ export function simTintSimple(ctx, pictures) {
         </div>
         <p class="price-note">Prix indicatifs (TVA non applicable, art. 293 B du CGI), confirmés par le devis après vérification du véhicule. Visuels de véhicules représentatifs de chaque catégorie ; le tarif dépend de la catégorie, pas du modèle exact.</p>
       </form>
+      ${lostNote(ctx.business)}
     </div>
   </div>
 </section>`;

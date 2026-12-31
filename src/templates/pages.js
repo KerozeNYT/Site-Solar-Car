@@ -529,7 +529,7 @@ function actionBar(ctx, bar = {}) {
   const text = bar.what ? `Bonjour, je souhaite un renseignement (${bar.what}). Ma voiture : ` : undefined;
   const main =
     bar.book && online
-      ? `<a class="action-bar__main" href="/reservation/${bar.book === true ? '' : `?prestation=${bar.book}`}">${ICONS.calendar}<span>Prendre RDV</span></a>`
+      ? `<a class="action-bar__main" href="/reservation/${bar.book === true ? '' : `?prestation=${esc(bar.book)}`}">${ICONS.calendar}<span>Prendre RDV</span></a>`
       : `<a class="action-bar__main" href="/contact/${bar.quote ? `?prestation=${esc(bar.quote)}` : ''}">${ICONS.mail}<span>Devis</span></a>`;
   return `<nav class="action-bar" aria-label="Actions rapides">
   ${b.phone ? `<a href="${telHref(b.phone)}">${ICONS.phone}<span>Appeler</span></a>` : ''}
@@ -1237,7 +1237,7 @@ function richSections(ctx, s, between = () => '') {
         const swatch = (v) => (shades ? `<span class="shade" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>` : '');
         const slides = `<p class="slide-hint" aria-hidden="true">Faites glisser pour ${shades ? 'voir les autres teintes' : 'comparer'} <span>→</span></p>`;
         const long = !prices && !shades && x.rows.length > 7;
-        const table = `<div class="compare${kind}"${kind === ' compare--slide' ? ' data-glisse' : ''}><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => (j || h ? `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>` : '<td class="compare__corner"></td>')).join('')}</tr></thead><tbody${shades ? ' data-glisse' : ''}>${x.rows
+        const table = `<div class="compare${kind}"${kind === ' compare--slide' ? ' data-glisse' : ''}><table class="compare__table">${x.caption ? `<caption><span>${inline(x.caption)}</span></caption>` : ''}<thead><tr>${x.head.map((h, j) => (j || h ? `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>` : '<td class="compare__corner"></td>')).join('')}</tr></thead><tbody${shades ? ' data-glisse' : ''}>${x.rows
           .map((r) => `<tr><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>${prices ? '' : slides}`;
         const after = `${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}`;
@@ -1319,7 +1319,7 @@ function chapterSections(ctx, s, plan) {
         // a table whose rows are shades (« 15 % ») reads as one card per shade on a phone
         const shades = x.rows.every((r) => /^\d+ %$/.test(String(r[0])));
         const swatch = (v) => `<span class="chap-swatch" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>`;
-        const table = `<div class="compare${shades ? ' compare--cards' : ''}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
+        const table = `<div class="compare${shades ? ' compare--cards' : ''}"><table class="compare__table">${x.caption ? `<caption><span>${inline(x.caption)}</span></caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
           .map((r) => `<tr><th scope="row">${shades ? swatch(r[0]) : ''}${inline(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>`;
         const towns = x.id === 'grille-tarifs' ? townLinks(ctx) : '';
@@ -2269,7 +2269,7 @@ export function guidePage(ctx, x) {
   // French spacing: a no-break space before ; : ! ? and inside « », so that no line starts with one
   const txt = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
   const table = (t) =>
-    t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption>${txt(t.caption)}</caption>` : ''}<thead><tr>${t.head.map((h) => (h ? `<th scope="col">${txt(h)}</th>` : '<td></td>')).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${txt(r[0])}</th>${r.slice(1).map((c) => `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+    t ? `<div class="table-wrap"><table class="price-table">${t.caption ? `<caption><span>${txt(t.caption)}</span></caption>` : ''}<thead><tr>${t.head.map((h) => (h ? `<th scope="col">${txt(h)}</th>` : '<td></td>')).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${txt(r[0])}</th>${r.slice(1).map((c) => `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   // an id per heading (« Le principe : la fibre optique » -> « le-principe-la-fibre-optique »), so a
   // long guide opens on a table of contents whose links jump to each section
   const anchor = (h, i) =>
@@ -3330,7 +3330,7 @@ const BOOKING_INTRO = 'Vitres teintées et feux teintés : choisissez votre pres
 /** The booking page: a form that works step by step (the script fills prices and free slots). */
 /** a page that lives by its script: what it says when the script does not arrive (src/js/main.js, `lost`) and, with
  *  `to`, without JavaScript */
-const lostNote = (b, to) => {
+export const lostNote = (b, to) => {
   const call = b.phone ? `, ou appelez le <a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : '';
   return `<p class="notice" role="alert" data-lost hidden>Cette partie de la page n’a pas pu se charger. <a href="./">Rechargez la page</a>${call}.</p>${to ? `<noscript><p class="notice">Pour ${to}, activez JavaScript${call}.</p></noscript>` : ''}`;
 };
@@ -3770,7 +3770,7 @@ export function giftPage(ctx) {
           <div class="amount-free" data-free hidden><label for="g-free">Montant libre <span class="optional">(de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)})</span></label><div class="input-eur"><input id="g-free" name="free" inputmode="decimal" autocomplete="off" placeholder="80"><span aria-hidden="true">€</span></div></div>`)}
         ${step(2, 'La finition', `<div class="looks">${giftCard.looks.map((l, i) => `<label class="look"><input type="radio" name="look" value="${esc(l.id)}"${i === 0 ? ' checked' : ''}><span class="look__body"><i class="look__swatch look__swatch--${esc(l.id)}" aria-hidden="true"></i><b>${esc(l.label)}</b><small>${esc(l.text)}</small></span></label>`).join('')}</div>`)}
         ${step(3, 'Le petit mot', `<div class="form__row form__row--2"><div><label for="g-to">Pour</label><input id="g-to" name="to" maxlength="40" autocomplete="off" placeholder="Prénom du destinataire"></div><div><label for="g-sender">De la part de</label><input id="g-sender" name="sender" maxlength="60" autocomplete="off" placeholder="Vos prénoms, la famille…"></div></div>
-          <div class="form__row"><label for="g-msg">Message <span class="optional">(facultatif)</span></label><textarea id="g-msg" name="message" rows="3" maxlength="${giftCard.messageMax}" placeholder="Joyeux Noël ! Pour que ta voiture brille autant que toi."></textarea><p class="form__hint"><span data-count>0</span> / ${giftCard.messageMax} caractères · écrit au dos de la carte</p></div>`)}
+          <div class="form__row"><label for="g-msg">Message <span class="optional">(facultatif)</span></label><textarea id="g-msg" name="message" rows="3" maxlength="${giftCard.messageMax}" placeholder="Joyeux anniversaire ! Pour que ta voiture brille autant que toi."></textarea><p class="form__hint"><span data-count>0</span> / ${giftCard.messageMax} caractères · écrit au dos de la carte</p></div>`)}
         ${step(4, 'L’envoi', `<div class="picks picks--pay offer-picks"><label class="pick pick--big"><input type="radio" name="delivery" value="moi" checked><span class="pick__body"><b>Je l’offre moi-même</b><small>Vous recevez la carte par e-mail tout de suite, à imprimer ou à transférer.</small></span></label><label class="pick pick--big"><input type="radio" name="delivery" value="destinataire"><span class="pick__body"><b>Envoyée au destinataire</b><small>Nous l’envoyons par e-mail le jour et à l’heure que vous choisissez.</small></span></label></div>
           <div class="offer-recipient" data-recipient hidden><div class="form__row"><label for="g-to-email">E-mail du destinataire</label><input id="g-to-email" name="toEmail" type="email" autocomplete="off" placeholder="prenom@exemple.fr"></div>
           <div class="form__row form__row--2 offer-when"><div><label for="g-date">Jour d’envoi</label><input id="g-date" name="sendOn" type="date"></div><div><label for="g-time">Heure d’envoi</label><input id="g-time" name="sendTime" type="time" step="300" value="${esc(giftCard.sendTime)}"></div></div>

@@ -22,7 +22,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (s = '') => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const euros = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(Math.round(Number(n) * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 export const dayLabel = (date, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('fr-FR', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ');
-export const hour = (t) => String(t || '').replace(/^0/, '').replace(':00', ' h').replace(':', ' h ');
+export const hour = (t) => String(t || '').replace(/^0/, '').replace(':00', '\u00a0h').replace(':', '\u00a0h\u00a0');
 const longDate = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)).replace(/\b1 (?=[a-zéû])/, '1er ');
 const todayParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const daysTo = (date) => Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${todayParis()}T12:00:00Z`)) / 86400000);
@@ -495,7 +495,7 @@ function wireCode(kind) {
       b.classList.toggle('is-on', i === Math.min(v.length, 5) && document.activeElement === input);
       b.classList.toggle('is-full', !!v[i]);
     });
-    if (v.length === 6) f.requestSubmit();
+    if (v.length === 6) f.querySelector('[type="submit"]').click(); // (requestSubmit: iOS 16 and later only)
   };
   input.addEventListener('input', paint);
   input.addEventListener('focus', paint);

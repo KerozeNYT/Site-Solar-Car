@@ -273,8 +273,9 @@ const LABEL = Object.fromEntries(WINDOWS.map(([k, l]) => [k, l]));
 
 /** a measure of the front glazing with its film (%), or null */
 export const measureOf = (v) => {
-  const n = Number(String(v ?? '').replace(',', '.'));
-  return String(v ?? '').trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 10) / 10 : null;
+  const t = String(v ?? '').replace(',', '.').replace('%', '').trim();
+  const n = Number(t);
+  return t !== '' && Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 10) / 10 : null;
 };
 
 /**
@@ -585,7 +586,7 @@ export async function certificatePdf(bk0, cert, opts = {}) {
     : conf.ok
       ? conf.measure != null
         ? [`Mesuré sur le véhicule, film posé : ${pct(conf.measure)} de lumière à l’avant.`, law, 'À l’arrière, la teinte est libre.']
-        : [`À l’avant : ${films.join(', ')}. Le vitrage n’a pas été mesuré avec son film.`, law, `Le verre d’origine retient déjà une part de la lumière : un film à ${glazing.frontMin} % sur un verre à ${glazing.typicalGlass} % donne environ ${onTypicalGlass(glazing.frontMin)} %. Seule une mesure dit si l’avant est conforme. À l’arrière, la teinte est libre.`]
+        : [`À l’avant : ${films.join(', ')}. Le vitrage n’a pas été mesuré avec son film.`, law, `Le verre d’origine retient déjà une part de la lumière : un film à ${glazing.frontMin} % sur un verre à ${glazing.typicalGlass} % donne environ ${onTypicalGlass(glazing.frontMin)} %. Seule une mesure dit si l’avant est conforme. À l’arrière, la teinte est libre.`, ...(cert.v ? [] : ['Remplace l’exemplaire de même référence qui portait « Conforme » : aucune mesure n’y est enregistrée.'])]
       : [`${lowText(cert, conf.low.length ? conf.low : conf.front).replace(/^./, (c) => c.toUpperCase())}${conf.measure != null ? ` (mesuré : ${pct(conf.measure)})` : ''} : sous le seuil légal.`, law, `Posé à la demande expresse du client${cert.ackAt ? ', qui a accepté la décharge de responsabilité (page 2)' : ' : voir la décharge de responsabilité (page 2)'}.`];
   const sh = k.stamp(lx, lw, conf.open ? null : conf.ok, conf.open ? 'CONFORMITÉ NON MESURÉE' : conf.ok ? 'CONFORME' : 'NON CONFORME POUR LA VOIE PUBLIQUE', confLines, { size: 8.2 });
   k.y = Math.min(k.y - sh, y0 - 26) - 14;

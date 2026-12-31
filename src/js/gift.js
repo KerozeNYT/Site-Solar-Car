@@ -68,7 +68,9 @@ export function startGift(root) {
     $('[data-free]').hidden = !free;
     const a = amount();
     setAmount(card, a ?? (free ? 0 : 100));
-    $('[data-gift-total]').textContent = a ? ` · ${cardAmount(a)}\u00a0€` : '';
+    // (written only when it changes: Safari loses the press on a text replaced under the finger)
+    const total = a ? ` · ${cardAmount(a)}\u00a0€` : '';
+    if ($('[data-gift-total]').textContent !== total) $('[data-gift-total]').textContent = total;
     card.look(radio('look') || 'or');
     card.set('to', val('to'));
     if (!senderTouched) field('sender').value = val('firstName');
@@ -144,6 +146,16 @@ export function startGift(root) {
     btn.classList.remove('is-busy');
   });
 
+  // back from the payment page with the browser's arrow, the page as it was left (its button still waiting, and
+  // in Safari the fields « autocomplete=off » emptied): the same way back as with the arrow of the payment page
+  addEventListener('pageshow', (e) => {
+    const btn = $('[data-pay]');
+    if (!e.persisted || !btn.classList.contains('is-busy')) return;
+    if (session.get('gift-form')) return location.replace(`${location.pathname}?annule=1`);
+    btn.disabled = !api;
+    btn.classList.remove('is-busy');
+  });
+
   // back from a cancelled payment: the form as it was
   const p = new URLSearchParams(location.search);
   const saved = p.has('annule') ? session.get('gift-form') : null;
@@ -157,7 +169,6 @@ export function startGift(root) {
       } else el.value = v;
     }
     senderTouched = !!saved.sender && saved.sender !== saved.firstName;
-    fail('Paiement interrompu : rien n’a été débité. Votre carte vous attend, il ne reste qu’à la régler.');
   }
   // a finish or an amount chosen from a link (?finition=noel&montant=150)
   const look = p.get('finition');
@@ -177,6 +188,8 @@ export function startGift(root) {
   // during the Christmas look (content/themes.js), the card is dressed for it
   if (!saved && !look && document.documentElement.dataset.saison === 'noel') form.querySelector('input[name="look"][value="noel"]').checked = true;
   refresh();
+  // (once the block of the recipient is open above it)
+  if (saved) fail('Paiement interrompu\u00a0: rien n’a été débité. Votre carte vous attend, il ne reste qu’à la régler.', null, true);
 }
 
 // ---------------------------------------------------------------------------------- after the payment

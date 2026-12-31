@@ -394,6 +394,35 @@ document.addEventListener('input', (e) => {
   }
 });
 
+// the payment page opened from here: { session, date, time, at } (kept on the phone: an installed app on an
+// iPhone opens it in another window)
+const PENDING = 'sc37-appli-pending';
+const pending = {
+  get() {
+    try {
+      return JSON.parse(localStorage.getItem(PENDING) || 'null');
+    } catch {
+      return null;
+    }
+  },
+  set(v) {
+    try {
+      v ? localStorage.setItem(PENDING, JSON.stringify(v)) : localStorage.removeItem(PENDING);
+    } catch {}
+  },
+};
+/** back from that page without having paid: it is closed, its slot and its voucher free again */
+async function leavePayment() {
+  const session = pending.get()?.session;
+  if (!session) return;
+  const j = await fetch(`${API}/api/checkout/annule`, { method: 'POST', body: JSON.stringify({ session }), signal: AbortSignal.timeout?.(8000) })
+    .then((res) => res.json())
+    .catch(() => null);
+  // (paid after all: kept, `pendingCheck` finds the appointment)
+  if (j?.ok) pending.set(null);
+  await refreshMe().catch(() => {});
+}
+
 async function pay(btn) {
   const me = getMe();
   const err = $('[data-error]');
@@ -410,15 +439,15 @@ async function pay(btn) {
     const res = await fetch(`${API}/api/checkout`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ config: config(), date: B.slot.date, time: B.slot.time, mode: B.mode, customer, gift: B.gift || '', consent: { terms: true, early: !!early?.checked }, back: `${location.origin}/appli/`, app: getToken() }),
+      body: JSON.stringify({ config: config(), date: B.slot.date, time: B.slot.time, mode: B.mode, customer, gift: B.gift || '', consent: { terms: true, early: !!early?.checked }, replaces: pending.get()?.session || '', back: `${location.origin}/appli/`, app: getToken() }),
     });
     const j = await res.json().catch(() => ({}));
     if (res.ok && j.url) {
-      try {
-        localStorage.setItem('sc37-appli-pending', JSON.stringify({ date: B.slot.date, time: B.slot.time, at: Date.now() }));
-      } catch {}
+      pending.set({ session: j.session, date: B.slot.date, time: B.slot.time, at: Date.now() });
       return location.assign(j.url);
     }
+    // (the first payment went through after all: its appointment)
+    if (j.paid && (await pendingCheck())) return;
     if (res.status === 409) {
       B.slot = null;
       B.step = 3;
@@ -450,19 +479,19 @@ export async function bookReturn() {
   if (!id && !cancelled) return pendingCheck();
   history.replaceState(null, '', `${location.pathname}${location.hash || '#/accueil'}`);
   if (cancelled) {
+    await leavePayment();
+    if (await pendingCheck()) return true;
     B = keep.get();
     if (B?.slot) B.step = 4;
     if (getMe()) {
       location.hash = '#/reserver';
       bookScreen();
-      toast('Paiement annulé : rien n’a été débité, votre créneau n’est pas réservé.');
+      toast(B.slot ? 'Paiement interrompu : rien n’a été débité. Votre créneau est toujours sélectionné.' : 'Paiement interrompu : rien n’a été débité.');
       return true;
     }
     return false;
   }
-  try {
-    localStorage.removeItem('sc37-appli-pending');
-  } catch {}
+  pending.set(null);
   let b = null;
   try {
     const res = await fetch(`${API}/api/booking?session=${encodeURIComponent(id)}`);
@@ -481,26 +510,36 @@ export async function bookReturn() {
 }
 /** a payment made in the phone's other window (an installed app on iPhone): the appointment seen on the account */
 async function pendingCheck() {
-  let pend = null;
-  try {
-    pend = JSON.parse(localStorage.getItem('sc37-appli-pending') || 'null');
-  } catch {}
+  const pend = pending.get();
   if (!pend || !getToken()) return false;
   if (Date.now() - pend.at > 2 * 3600000) {
-    localStorage.removeItem('sc37-appli-pending');
+    pending.set(null);
     return false;
   }
   const me = await refreshMe().catch(() => null);
   const r = me?.rdv?.upcoming?.find((x) => x.date === pend.date && x.time === pend.time);
   if (!r) return false;
-  localStorage.removeItem('sc37-appli-pending');
+  pending.set(null);
   B = null;
   sessionStorage.removeItem(KEY);
   done({ paid: true, date: r.date, time: r.time, items: r.items.map((label) => ({ label })), total: r.total, remaining: r.left, minutes: 120 });
   return true;
 }
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) pendingCheck();
+/** the payment button ready again (nothing is closed here: the client may be in its bank's app, paying) */
+function payReady() {
+  const btn = $('[data-bk="pay"]');
+  if (!btn) return;
+  btn.disabled = false;
+  btn.classList.remove('is-busy');
+}
+document.addEventListener('visibilitychange', async () => {
+  if (!document.hidden && pending.get() && !(await pendingCheck())) payReady();
+});
+// back with the browser's arrow, the screen as it was left
+addEventListener('pageshow', async (e) => {
+  if (!e.persisted || !$('[data-bk="pay"]')) return;
+  await leavePayment();
+  if (!(await pendingCheck())) payReady();
 });
 
 function done(b) {

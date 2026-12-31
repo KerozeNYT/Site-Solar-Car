@@ -8,13 +8,14 @@ import { sayWrong, wrong } from './champs.js';
  * Online booking (/reservation/): 1. the service, priced as it is chosen (content/booking.js, the
  * same figures the server checks); 2. a free slot, read from the booking server (booking/,
  * Google Calendar); 3. contact details; 4. a deposit of 30 % or the total, paid on Stripe's page.
+ * Back from that page without having paid, the visitor finds the slot they had chosen, free again.
  */
 const DAY = 86400000;
 // the site may live in a sub-folder (GitHub Pages preview): the part of the address before /reservation/
 const base = () => location.pathname.slice(0, location.pathname.indexOf('reservation/')) || '/';
 const pad = (n) => String(n).padStart(2, '0');
 const dateLabel = (date, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('fr-FR', { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ');
-const hour = (t) => t.replace(/^0/, '').replace(':', ' h ');
+const hour = (t) => t.replace(/^0/, '').replace(':', '\u00a0h\u00a0');
 const store = {
   get(k) {
     try {
@@ -46,6 +47,9 @@ export function startBooking(root) {
   let lastQuote = null; // the price shown
   let referral = null; // a code checked by the server: { code, kind, label, amount | percent, services }
   let gift = null; // a gift card checked by the server: { code, balance, expires }
+  let freeing = null; // a payment page left halfway, being closed: the server is asked nothing else before
+  let back = false; // its slot is being looked for again: the payment waits
+  let moves = 0; // the days, hours and lengths chosen since: what the visitor does wins
   const priced = (c) => {
     const q = quote(c);
     return withDiscount(q, discountFor(q, referral));
@@ -79,7 +83,7 @@ export function startBooking(root) {
 
   const wholeRear = (id) => !!bookableVehicles.find((v) => v.id === id)?.wholeRear;
 
-  function refresh() {
+  function refresh(calendar = true) {
     const svc = checked('svc');
     $('[data-block="tint"]').hidden = !svc.includes('tint');
     $('[data-block="lights"]').hidden = !svc.includes('lights');
@@ -175,17 +179,19 @@ export function startBooking(root) {
     const key = q.error ? '' : String(q.minutes);
     if (key !== lastKey) {
       lastKey = key;
+      moves++;
       if (slot) setSlot(null);
-      if (key && api) loadMonth(firstMonth());
-      else {
+      if (key && api) {
+        if (calendar) loadMonth(firstMonth());
+      } else {
         $('[data-cal-grid]').innerHTML = '';
         $('[data-times]').hidden = true;
         $('[data-cal-status]').textContent = !api ? 'La réservation en ligne ouvre très bientôt : en attendant, demandez votre rendez-vous depuis la page Contact.' : 'Choisissez d’abord votre prestation.';
       }
     }
     steps.contact.disabled = steps.pay.disabled = !slot;
-    $('[data-pay]').disabled = !slot || !!q.error;
-    store.set('booking', { c, svc, mode: value('mode') });
+    $('[data-pay]').disabled = !slot || !!q.error || back;
+    store.set('booking', { c, svc, mode: value('mode'), slot });
     lastQuote = q;
     syncBar();
     return q;
@@ -256,7 +262,9 @@ export function startBooking(root) {
     const from = `${m}-01` < firstAllowed ? firstAllowed : `${m}-01`;
     const count = days - Number(from.slice(8)) + 1;
     const entry = { at: Date.now(), done: false, data: null };
-    entry.promise = fetch(`${api}/api/slots?config=${encodeURIComponent(JSON.stringify(config()))}&from=${from}&days=${count}`)
+    const asked = `${api}/api/slots?config=${encodeURIComponent(JSON.stringify(config()))}&from=${from}&days=${count}`;
+    entry.promise = Promise.resolve(freeing)
+      .then(() => fetch(asked))
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
@@ -283,10 +291,11 @@ export function startBooking(root) {
     }
   }
 
+  /** a month of the calendar: true once its free days are shown */
   async function loadMonth(m, autoAdvance = true, fresh = false) {
     month = m;
     const id = ++request;
-    $('[data-cal-status]').classList.remove('is-error');
+    $('[data-cal-status]').classList.remove('is-error', 'is-note');
     const [y, mo] = m.split('-').map(Number);
     $('[data-cal-month]').textContent = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 15)));
     // already there: drawn at once, no « Recherche… » in between
@@ -300,11 +309,11 @@ export function startBooking(root) {
     try {
       data = ready ? had.data : await monthSlots(m, fresh);
     } catch (err) {
-      if (id !== request) return;
+      if (id !== request) return false;
       $('[data-cal-status]').textContent = `Les créneaux ne peuvent pas être affichés pour le moment (${err instanceof TypeError ? 'connexion' : err.message || 'connexion'}). Réessayez dans un instant, ou appelez l’atelier.`;
-      return;
+      return false;
     }
-    if (id !== request) return;
+    if (id !== request) return false;
     monthData = Object.fromEntries(data.slots.map((d) => [d.date, d.times]));
     // the first month with a free slot
     if (autoAdvance && !data.slots.length && `${m}-01` < lastAllowed.slice(0, 7) + '-01') return loadMonth(nextMonth(m), true);
@@ -312,6 +321,7 @@ export function startBooking(root) {
     const n = data.slots.length;
     $('[data-cal-status]').textContent = n ? `${n} jour${n > 1 ? 's' : ''} avec des créneaux libres ce mois-ci.` : 'Aucun créneau libre ce mois-ci.';
     prefetch(m);
+    return true;
   }
   const nextMonth = (m) => {
     const [y, mo] = m.split('-').map(Number);
@@ -345,7 +355,7 @@ export function startBooking(root) {
     $('[data-cal-next]').disabled = month >= lastAllowed.slice(0, 7);
   }
 
-  function showTimes(date) {
+  function showTimes(date, goThere = true) {
     const times = monthData?.[date] || [];
     const title = $('[data-times-title]');
     $('[data-times]').hidden = false;
@@ -361,14 +371,15 @@ export function startBooking(root) {
       b.classList.toggle('is-on', b.dataset.date === date);
       b.setAttribute('aria-pressed', String(b.dataset.date === date));
     }
+    if (!goThere) return;
     // the hours come next: for the keyboard, for a screen reader, and whole on the screen
     title.focus({ preventScroll: true });
     $('[data-times]').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
   }
 
-  function setSlot(s) {
+  function setSlot(s, again = false) {
     slot = s;
-    if (s) dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_creneau' })); // statistics (main.js)
+    if (s && !again) dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_creneau' })); // statistics (main.js)
     const q = quote(config());
     if (s && !q.error) {
       const span = jobSpan(s.date, s.time, q.minutes, R);
@@ -388,12 +399,13 @@ export function startBooking(root) {
       b.setAttribute('aria-pressed', String(on));
     }
     steps.contact.disabled = steps.pay.disabled = !s;
-    $('[data-pay]').disabled = !s;
+    $('[data-pay]').disabled = !s || back;
     if (!s) $('[data-times]').hidden = true;
     syncBar();
   }
 
   root.addEventListener('click', (e) => {
+    if (e.target.closest('.cal__day[data-date], .times__btn, [data-cal-prev], [data-cal-next]')) moves++;
     const day = e.target.closest('.cal__day[data-date]');
     if (day) return showTimes(day.dataset.date);
     const t = e.target.closest('.times__btn');
@@ -406,7 +418,7 @@ export function startBooking(root) {
     if (e.target.closest('[data-cal-next]')) loadMonth(nextMonth(month), false);
   });
   form.addEventListener('change', (e) => {
-    if (['firstName', 'lastName', 'email', 'phone', 'carModel', 'plate', 'message', 'terms', 'early', 'connu', 'connu_autre'].includes(e.target.name)) return;
+    if (['firstName', 'lastName', 'email', 'phone', 'carMake', 'carModel', 'carYear', 'plate', 'message', 'terms', 'early', 'connu', 'connu_autre'].includes(e.target.name)) return;
     if (e.target.name === 'code') return applyCode();
     if (e.target.name === 'gift') return applyGift();
     refresh();
@@ -471,6 +483,7 @@ export function startBooking(root) {
     codeStatus.textContent = 'Vérification du code…';
     checking = code;
     try {
+      await freeing;
       const res = await fetch(`${api}/api/code?code=${encodeURIComponent(code)}`);
       const j = await res.json();
       if (j.ok && j.kind === 'cadeau') {
@@ -538,6 +551,7 @@ export function startBooking(root) {
     giftStatus.textContent = 'Vérification de la carte…';
     giftChecking = code;
     try {
+      await freeing;
       const res = await fetch(`${api}/api/code?code=${encodeURIComponent(code)}`);
       const j = await res.json();
       if (j.ok && j.kind === 'cadeau') {
@@ -574,6 +588,72 @@ export function startBooking(root) {
 
   // ------------------------------------------------------------- payment
   const fail = sayWrong(form);
+  // While Stripe's page is open, the slot and the gift card are held. A visitor who comes back without
+  // having paid (its arrow, the browser's, the page loaded again) finds them as they left them: that page
+  // is closed, what it held is freed, and the slot is looked for again in the agenda. Its number stays in
+  // the tab until then: sent with the next payment (`replaces`) when the server could not be asked before.
+  const pending = () => store.get('booking-pending') || '';
+  async function leavePayment() {
+    const session = pending();
+    if (!session || !api) return { ok: true };
+    const j = await fetch(`${api}/api/checkout/annule`, { method: 'POST', body: JSON.stringify({ session }), signal: AbortSignal.timeout?.(9000) })
+      .then((res) => res.json())
+      .catch(() => ({}));
+    if (j.ok || j.paid) store.set('booking-pending', '');
+    return j.paid ? { paid: session } : j;
+  }
+  /** paid after all: said by the calendar, with the page of the appointment; nothing is paid twice */
+  function sayPaid(session) {
+    store.set('booking-pending', '');
+    setSlot(null);
+    fail('');
+    const link = document.createElement('a');
+    link.href = `${base()}reservation/confirmee/?session=${encodeURIComponent(session)}`;
+    link.textContent = 'Voir votre rendez-vous';
+    const status = $('[data-cal-status]');
+    status.replaceChildren('Votre paiement est passé\u00a0: votre rendez-vous est confirmé. ', link);
+    status.classList.add('is-note');
+    steps.slot.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }
+  /** back without having paid: `was`, the slot of that payment (none: what it held is only freed) */
+  async function comeBack(was) {
+    freeing = leavePayment();
+    if (!was) return;
+    const at = moves;
+    back = true;
+    setSlot(was, true);
+    $('[data-pay]').classList.add('is-busy');
+    fail('Un instant, nous vérifions votre créneau.', null, true);
+    months.clear();
+    const m = was.date.slice(0, 7) < firstMonth() ? firstMonth() : was.date.slice(0, 7);
+    let shown = await loadMonth(m, false);
+    const j = await freeing;
+    const free = () => !!monthData?.[was.date]?.includes(was.time);
+    // (freed a second ago: the agenda may still say it is taken)
+    if (moves === at && shown && j.ok && !free()) {
+      await new Promise((then) => setTimeout(then, 1500));
+      if (moves === at) shown = await loadMonth(m, false, true);
+    }
+    back = false;
+    $('[data-pay]').classList.remove('is-busy');
+    $('[data-pay]').disabled = !slot || !!lastQuote?.error;
+    if (j.paid) return sayPaid(j.paid);
+    if (moves !== at) return fail('');
+    if (!j.ok) return fail('Paiement interrompu. Vous pouvez le reprendre ci-dessous.', null, true);
+    if (!shown) return fail('Paiement interrompu\u00a0: rien n’a été débité. Vous pouvez le reprendre ci-dessous.', null, true);
+    if (free()) {
+      showTimes(was.date, false);
+      return fail('Paiement interrompu\u00a0: rien n’a été débité. Votre créneau est toujours libre, vous pouvez reprendre le paiement.', null, true);
+    }
+    fail('');
+    setSlot(null);
+    renderGrid(monthData);
+    if (monthData[was.date]) showTimes(was.date, false);
+    const status = $('[data-cal-status]');
+    status.textContent = `Paiement interrompu\u00a0: rien n’a été débité. Votre créneau a été pris entre-temps\u00a0: choisissez-en un autre. ${status.textContent}`;
+    status.classList.add('is-error');
+    steps.slot.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     fail('');
@@ -592,7 +672,7 @@ export function startBooking(root) {
     const customer = { firstName: field('firstName'), lastName: field('lastName'), email: field('email'), phone: field('phone'), vehicle: `${[field('carMake'), field('carModel')].filter(Boolean).join(' ')}${year}`, plate: field('plate').toUpperCase(), message: field('message') };
     // « Comment nous avez-vous connus ? » (optional)
     customer.source = { channels: [value('connu')].filter(Boolean), other: field('connu_autre') };
-    store.set('booking-contact', customer);
+    store.set('booking-contact', { ...customer, carMake: field('carMake'), carModel: field('carModel'), carYear: field('carYear') });
     const btn = $('[data-pay]');
     btn.disabled = true;
     btn.classList.add('is-busy');
@@ -600,12 +680,17 @@ export function startBooking(root) {
       const res = await fetch(`${api}/api/checkout`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ config: config(), date: slot.date, time: slot.time, mode: value('mode'), customer, code: referral?.code || '', gift: gift?.code || '', consent: { terms: true, early: form.elements.early.checked }, back: location.origin + location.pathname }),
+        body: JSON.stringify({ config: config(), date: slot.date, time: slot.time, mode: value('mode'), customer, code: referral?.code || '', gift: gift?.code || '', consent: { terms: true, early: form.elements.early.checked }, replaces: pending(), back: location.origin + location.pathname }),
       });
       const j = await res.json().catch(() => ({}));
       if (res.ok && j.url) {
+        store.set('booking-pending', j.session || '');
         dispatchEvent(new CustomEvent('sc37:step', { detail: 'resa_paiement' }));
         return location.assign(j.url);
+      }
+      if (j.paid) {
+        btn.classList.remove('is-busy');
+        return sayPaid(j.paid);
       }
       // the slot has just been taken: the calendar again, on the other hours of that day
       if (res.status === 409) {
@@ -647,7 +732,9 @@ export function startBooking(root) {
 
   // ------------------------------------------------------------- start: from a link or a cancelled payment
   const p = new URLSearchParams(location.search);
-  const saved = p.has('annule') ? store.get('booking') : null;
+  // (the browser's arrow, or the page loaded again, while a payment page is open: a cancelled payment too)
+  const left = p.has('annule') || (!!pending() && ['reload', 'back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type));
+  const saved = left ? store.get('booking') : null;
   const setRadio = (name, v) => {
     const el = v != null && root.querySelector(`input[name="${name}"][value="${CSS.escape(String(v))}"]`);
     if (el) el.checked = true;
@@ -681,15 +768,30 @@ export function startBooking(root) {
   }
   if (contact) for (const [k, v] of Object.entries(contact)) {
     if (k === 'source') continue;
-    const el = form.elements[k === 'vehicle' ? 'carModel' : k];
+    const el = form.elements[k];
     if (el && 'value' in el && !(el instanceof RadioNodeList)) el.value = v;
   }
-  if (p.has('annule')) fail('Paiement interrompu : votre créneau n’a pas été retenu. Choisissez-le à nouveau pour réserver.');
+  // the Tesla category is one car: its make and model are written, and taken off with another category
+  // (never what the visitor has typed)
+  const nameTesla = () => {
+    const on = value('vehicle') === 'tesla';
+    for (const [k, v] of [['carMake', 'Tesla'], ['carModel', 'Model 3']]) {
+      const el = form.elements[k];
+      if (on && !el.value) el.value = v;
+      else if (!on && el.value === v) el.value = '';
+    }
+  };
+  steps.service.addEventListener('change', (e) => e.target.name === 'vehicle' && nameTesla());
+  nameTesla();
   // a referral code from the gift card's link (?code=…) or kept from a cancelled payment
   const code = p.get('code') || (saved ? store.get('booking-code') : '');
   // a gift card from its e-mail or its page (?cadeau=…), or kept from a cancelled payment
   const giftCode = p.get('cadeau') || (saved ? store.get('booking-gift') : '');
-  refresh();
+  const was = saved?.slot;
+  if (was) refresh(false);
+  comeBack(was);
+  if (!was) refresh();
+  if (left && !was) fail('Paiement interrompu\u00a0: rien n’a été débité. Choisissez votre prestation et votre créneau pour réserver.', null, true);
   if (code) {
     form.elements.code.value = code;
     applyCode();
@@ -701,8 +803,16 @@ export function startBooking(root) {
   }
   // back on the page with the browser's arrow (the law, the terms, Stripe): the choices found again
   // by the browser get their notes and their price, and the payment button is ready again
-  addEventListener('pageshow', () => {
-    $('[data-pay]').classList.remove('is-busy');
+  addEventListener('pageshow', (e) => {
+    if (e.persisted && pending()) {
+      // (Safari empties the fields « autocomplete=off » of a page it keeps)
+      const c = store.get('booking-contact') || {};
+      for (const n of ['carMake', 'carModel', 'carYear', 'plate']) form.elements[n].value ||= c[n] || '';
+      form.elements.code.value ||= referral?.code || '';
+      form.elements.gift.value ||= gift?.code || '';
+      comeBack(slot);
+    }
+    $('[data-pay]').classList.toggle('is-busy', back);
     refresh();
   });
   root.classList.add('is-live');

@@ -20,7 +20,7 @@
   "date": "2026-12-31"
  },
  "/carte-cadeau/": {
-  "hash": "a5024671c13f35da",
+  "hash": "1429479666c912ce",
   "date": "2026-12-31"
  },
  "/carte-cadeau/merci/": {
@@ -32,7 +32,7 @@
   "date": "2026-12-31"
  },
  "/ciel-etoile/": {
-  "hash": "ed1a01f25b0ffe41",
+  "hash": "e1206231587fec93",
   "date": "2026-12-31"
  },
  "/conditions-reservation/": {
@@ -64,11 +64,11 @@
   "date": "2026-12-31"
  },
  "/design/vitres-teintees-chapitres/": {
-  "hash": "c9ed4d9e9e65d5dd",
+  "hash": "b1ea0798273f4506",
   "date": "2026-12-31"
  },
  "/detailing-carrosserie/": {
-  "hash": "384ec92ff45edc1e",
+  "hash": "a5f314cd25bc5b4e",
   "date": "2026-12-31"
  },
  "/devis/": {
@@ -84,15 +84,15 @@
   "date": "2026-12-30"
  },
  "/guides/choisir-teinte-vitres/": {
-  "hash": "008b6f11bd871738",
-  "date": "2026-12-30"
+  "hash": "e40b0e6480d3e0ac",
+  "date": "2026-12-31"
  },
  "/guides/ciel-etoile-voiture/": {
-  "hash": "a61cfb8edfca27e6",
+  "hash": "12bc6fea7582e824",
   "date": "2026-12-31"
  },
  "/guides/covering-ou-peinture/": {
-  "hash": "bad925bf6f5958ab",
+  "hash": "f0258d1f77664faa",
   "date": "2026-12-31"
  },
  "/guides/covering-voiture-prix/": {
@@ -100,35 +100,35 @@
   "date": "2026-12-31"
  },
  "/guides/detailing-voiture-etapes/": {
-  "hash": "08d2282500368f63",
+  "hash": "ebd80707f2daf7eb",
   "date": "2026-12-31"
  },
  "/guides/entretien-vitres-teintees/": {
-  "hash": "9b5d1a4d69b4d34b",
+  "hash": "534e75009c51d84d",
   "date": "2026-12-31"
  },
  "/guides/feux-teintes-legal/": {
-  "hash": "5724f5bcfac033b6",
+  "hash": "6f9a9ba44f7b9608",
   "date": "2026-12-31"
  },
  "/guides/film-nano-ceramique/": {
-  "hash": "9470d450af113a79",
+  "hash": "6fd4f4e522434725",
   "date": "2026-12-31"
  },
  "/guides/phares-jaunis-renovation/": {
-  "hash": "5df87b2130da2706",
+  "hash": "0f8bca80631123f6",
   "date": "2026-12-31"
  },
  "/guides/polissage-ceramique-cire/": {
-  "hash": "97f6afc87648e484",
+  "hash": "2d695ef0beba8922",
   "date": "2026-12-31"
  },
  "/guides/prix-vitres-teintees-tours/": {
-  "hash": "d3aab025c3048f93",
-  "date": "2026-12-30"
+  "hash": "c4f0858ce021efc6",
+  "date": "2026-12-31"
  },
  "/guides/proteger-voiture-hiver/": {
-  "hash": "f657df3ddead0dd6",
+  "hash": "f483d36ded2f23a2",
   "date": "2026-12-31"
  },
  "/guides/toit-noir-covering/": {
@@ -136,8 +136,8 @@
   "date": "2026-12-31"
  },
  "/guides/vitres-teintees-loi/": {
-  "hash": "2e84b1e4b8cacd4d",
-  "date": "2026-12-30"
+  "hash": "bb1812ef865f6842",
+  "date": "2026-12-31"
  },
  "/mentions-legales/": {
   "hash": "fbd9d0bf80fbbdf6",
@@ -312,7 +312,7 @@
   "date": "2026-12-31"
  },
  "/vitres-teintees-tesla-model-3/": {
-  "hash": "67e40d51d9fab397",
+  "hash": "8132eae6fcc71dae",
   "date": "2026-12-31"
  },
  "/vitres-teintees-vendome/": {
@@ -320,7 +320,7 @@
   "date": "2026-12-31"
  },
  "/vitres-teintees/": {
-  "hash": "e633619764e6d500",
+  "hash": "ff12abe1065d08e5",
   "date": "2026-12-31"
  },
  "/zones-intervention/": {

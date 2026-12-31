@@ -2400,6 +2400,8 @@ async function holdQuoteSlot(env, r, d, sums, now) {
       hours: 24,
       note: '',
       selfService: true,
+      // (the payment page left: the quote's page says until when the slot waits, with its button)
+      leave: r.token ? `/devis/?n=${r.id}&t=${r.token}` : '',
     },
     now
   ).catch((err) => ({ error: err.message }));
@@ -4126,7 +4128,7 @@ async function appointments(env, url, now) {
   // the links sent lately: waiting first, then the last ones settled (two weeks)
   const shownLinks = links.links.filter((l) => l.status === 'attente' || now - l.created < 14 * DAY);
   const linkRow = (l) => `<tr><td><a href="/atelier/rdv/lien/${l.id}"><b>${esc(name(l))}</b></a><small>${esc([l.vehicle, takenLow(l.canal)].filter(Boolean).join(' · '))}</small></td><td class="hide-s">${l.date ? `<b>${esc(dayLabel(l.date))}</b><small>${esc(hour(l.time))}</small>` : ''}</td><td>${linkTag(l.status === 'attente' && l.expires < now ? 'expire' : l.status, l.mode)}${l.status === 'attente' ? `<small>expire <time data-until="${l.expires}">bientôt</time></small>` : ''}</td><td class="n">${eur(l.total)}${l.mode !== 'none' ? `<small>${l.mode === 'full' ? 'totalité' : l.mode === 'tpe' ? 'acompte TPE' : 'acompte'} ${eur(l.due)}</small>` : '<small>sur place</small>'}</td></tr>`;
-  const linksHtml = shownLinks.length ? `<section class="card"><h2>${ico('send')} Pris à l’atelier</h2><table><tbody>${shownLinks.map(linkRow).join('')}</tbody></table></section>` : '';
+  const linksHtml = shownLinks.length ? `<section class="card"><h2>${ico('send')} Pris à l’atelier</h2><table class="appts pris"><tbody>${shownLinks.map(linkRow).join('')}</tbody></table></section>` : '';
   // « Dernier rendez-vous » (27 November 2026): the last appointment begun (today's already started,
   // else the latest past one), found at once, with where it stands (stage, paid, invoice); the two
   // before it under it
@@ -5935,7 +5937,7 @@ async function rdvDay(req, env, url, session, what, now) {
     if (day && !poseOk(day, now)) return back(`${href}/${what}`, { err: 'La date de pose n’est pas valide : choisissez un jour (au plus tard dans un an).' });
     const posedOn = day || poseDefault(b, old, now);
     const vehicle = [g('marque'), g('modele')].filter(Boolean).join(' ').slice(0, 80);
-    const base = { at: old.at || now, plate: g('plaque').toUpperCase().slice(0, 15), year: g('annee').replace(/\D/g, '').slice(0, 4), ...(f.has('c_nom') ? { client } : {}), ...(vehicle ? { vehicle } : {}), ...(f.has('pose_le') ? { posedOn } : old.posedOn ? { posedOn: old.posedOn } : {}), notes: g('notes').slice(0, 1000) };
+    const base = { at: old.at || now, ...(conformity(old).open && !old.v ? {} : { v: 2 }), plate: g('plaque').toUpperCase().slice(0, 15), year: g('annee').replace(/\D/g, '').slice(0, 4), ...(f.has('c_nom') ? { client } : {}), ...(vehicle ? { vehicle } : {}), ...(f.has('pose_le') ? { posedOn } : old.posedOn ? { posedOn: old.posedOn } : {}), notes: g('notes').slice(0, 1000) };
     const clientSign = /^data:image\/png;base64,/.test(g('client_image')) ? g('client_image').slice(0, 200000) : old.clientSign || '';
     const ackAt = f.get('ack') ? old.ackAt || now : 0;
     let cert;

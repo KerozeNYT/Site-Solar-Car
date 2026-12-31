@@ -3,7 +3,8 @@
 // written in the workshop's space: its lines, then « Choisir mon rendez-vous » — the free slots for
 // its length, the booking terms, and the deposit paid on Stripe (the appointment confirmed once
 // paid); or accepted only (the workshop calls back). Booking server: GET /api/devis,
-// GET /api/devis/creneaux, POST /api/devis/reserver, POST /api/devis/accepter.
+// GET /api/devis/creneaux, POST /api/devis/reserver, POST /api/devis/accepter; back from the payment
+// page without having paid (&annule=1), POST /api/checkout/annule: the slot is free again, and chosen again.
 import { bookingRules, itemName } from '../../content/booking.js';
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -16,13 +17,13 @@ const dayLabel = (date) => {
   const s = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
-const hourLabel = (t) => t.replace(/^0/, '').replace(':', ' h ');
+const hourLabel = (t) => t.replace(/^0/, '').replace(':', '\u00a0h\u00a0');
 /** « Dépôt du véhicule : lundi 14 décembre à 8 h 00. Restitution : mardi 15 décembre, à partir de 10 h 00 » */
 const handOver = (date, time, ends) => {
   const e = ends?.[time];
   if (!e) return `${dayLabel(date)} à ${hourLabel(time)}`;
   const [ed, et] = e.split(' ');
-  return `Dépôt du véhicule : ${dayLabel(date)} à ${hourLabel(time)}. Restitution : ${ed === date ? 'le même jour' : dayLabel(ed)}, à partir de ${hourLabel(et)}`;
+  return `Dépôt du véhicule\u00a0: ${dayLabel(date).toLowerCase()} à ${hourLabel(time)}. Restitution\u00a0: ${ed === date ? 'le même jour' : dayLabel(ed).toLowerCase()}, à partir de ${hourLabel(et)}`;
 };
 /** a start and its end: « 8 h 00 – 15 h 00 », or « 15 h 00 → mar. 9, 9 h 00 » (a long job) */
 const spanLabel = (date, time, ends) => {
@@ -52,6 +53,23 @@ const prevMonth = (m) => {
 };
 /** how far ahead an appointment can be taken (content/booking.js, bookingRules.horizonDays) */
 const HORIZON = bookingRules.horizonDays;
+/** the payment page opened from here, for this tab: { n, date, time, code, gift } */
+const opened = {
+  get() {
+    try {
+      return JSON.parse(sessionStorage.getItem('devis-paiement') || 'null');
+    } catch {
+      return null;
+    }
+  },
+  set(v) {
+    try {
+      v ? sessionStorage.setItem('devis-paiement', JSON.stringify(v)) : sessionStorage.removeItem('devis-paiement');
+    } catch {
+      /* private browsing: nothing kept */
+    }
+  },
+};
 
 export function startQuoteAccept(box) {
   const api = box.dataset.api;
@@ -60,10 +78,15 @@ export function startQuoteAccept(box) {
   const t = q.get('t') || '';
   // the e-mail's two buttons: « … je choisis mon créneau » (the slots at once), « … rappelez-moi »
   // (its button shown first; never accepted without a click: a mail scanner opens links)
-  const want = q.get('choix') === '1' ? 'slots' : q.get('rappel') === '1' ? 'call' : '';
+  // back from the payment page without having paid: its own arrow (&annule=1), the browser's, or the
+  // page loaded again
+  const was = opened.get()?.n === n ? opened.get() : null;
+  const left = q.has('annule') || (!!was && ['reload', 'back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type));
+  opened.set(null);
+  const want = left || q.get('choix') === '1' ? 'slots' : q.get('rappel') === '1' ? 'call' : '';
   // a slot proposed in the e-mail, touched there (« …&creneau=2026-12-02T08:00 »): chosen on the
   // calendar at once, still to be paid to be booked
-  const pre = want === 'slots' ? /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(q.get('creneau') || '') : null;
+  const pre = left && was ? ['', was.date, was.time] : want === 'slots' ? /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(q.get('creneau') || '') : null;
   const $ = (s) => box.querySelector(s);
   const title = $('[data-qa-title]');
   const lead = $('[data-qa-lead]');
@@ -92,8 +115,23 @@ export function startQuoteAccept(box) {
     }
   };
 
+  // the payment page left is closed first, its slot and its gift card freed: the quote would still say that
+  // the appointment waits for its deposit (as it does when that page cannot be closed)
+  // ({ ok } once closed, { paid } when it is paid after all; null: the line cut, tried twice)
+  const leave = () =>
+    fetch(`${api}/api/checkout/annule`, { method: 'POST', body: JSON.stringify({ n: Number(n), t }), signal: AbortSignal.timeout?.(9000) })
+      .then((r) => r.json())
+      .catch(() => null);
+  let closed = null;
+  const freed = left && leave().then((j) => j || new Promise((r) => setTimeout(r, 1500)).then(leave));
   // (the workshop's own copy of the e-mail: « atelier=1 », never counted as the client's visit)
-  fetch(`${api}/api/devis?n=${n}&t=${t}${q.get('atelier') === '1' ? '&atelier=1' : ''}`)
+  Promise.resolve(freed)
+    .then((j) => {
+      closed = j;
+      // (not closed: the page loaded again tries once more)
+      if (left && !j?.ok && !j?.paid) opened.set(was);
+      return fetch(`${api}/api/devis?n=${n}&t=${t}${q.get('atelier') === '1' ? '&atelier=1' : ''}`);
+    })
     .then((r) => r.json())
     .then((info) => {
       if (!info.ok) return invalid();
@@ -143,6 +181,8 @@ export function startQuoteAccept(box) {
         $('[data-qa-files]').hidden = false;
       }
       if (info.booked) return done('Rendez-vous réservé', 'Ce devis a déjà son rendez-vous : vous avez reçu la confirmation par e-mail. À bientôt à l’atelier !');
+      // (paid a moment ago: the booking server is told by Stripe within seconds)
+      if (closed?.paid) return done('Rendez-vous réservé', 'Votre paiement est passé : la confirmation arrive par e-mail. À bientôt à l’atelier !');
       // « RDV fixé + acompte »: the appointment set by the workshop, held until its deposit is paid
       if (info.rdv) {
         const pay = el('a', 'btn btn--primary', `Régler l’acompte de ${euros(info.rdv.due)}`);
@@ -298,10 +338,10 @@ export function startQuoteAccept(box) {
       $('[data-qa-codes]').open = true;
       applyCodes();
     }
-    // from a link (?code=NOEL, ?cadeau=…): typed in, and checked
-    else if (q.get('code') || q.get('cadeau')) {
-      codeIn.value = q.get('code') || '';
-      giftIn.value = q.get('cadeau') || '';
+    // from a link (?code=NOEL, ?cadeau=…), or typed before the payment page was left: typed in, and checked
+    else if (was?.code || was?.gift || q.get('code') || q.get('cadeau')) {
+      codeIn.value = was?.code || q.get('code') || '';
+      giftIn.value = was?.gift || q.get('cadeau') || '';
       $('[data-qa-codes]').open = true;
       applyCodes();
     }
@@ -377,7 +417,16 @@ export function startQuoteAccept(box) {
       if (!preDone && m === preDay.slice(0, 7)) {
         preDone = true;
         const b = monthData[preDay] ? (showDay(preDay, false), timesBox.querySelector(`.times__btn[data-time="${pre[2]}"]`)) : null;
-        if (b) {
+        const cut = closed?.ok ? 'Paiement interrompu\u00a0: rien n’a été débité.' : 'Paiement interrompu.';
+        if (left && b) {
+          b.click();
+          msg.textContent = `${cut} Votre créneau est toujours libre\u00a0: cochez les conditions pour reprendre le paiement.`;
+          pay.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'end' });
+        } else if (left) {
+          status.textContent = `${cut} ${closed?.ok ? 'Votre créneau a été pris entre-temps\u00a0: choisissez-en un autre.' : 'Votre créneau reste retenu quelques minutes\u00a0: rechargez la page pour le reprendre, ou choisissez-en un autre.'} ${status.textContent}`;
+          status.classList.add('is-error');
+          $('[data-qa-cal]').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+        } else if (b) {
           b.click();
           status.textContent = 'Le créneau proposé dans notre e-mail est sélectionné : cochez les conditions et réglez l’acompte pour le réserver. Vous pouvez aussi en choisir un autre.';
         } else {
@@ -489,6 +538,7 @@ export function startQuoteAccept(box) {
           return $('[data-qa-cal]').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
         }
         if (!j.ok || !j.url) throw new Error(j.error || 'La réservation n’a pas abouti.');
+        opened.set({ n, ...chosen, code: offer?.code?.code || '', gift: offer?.gift?.code || '' });
         location.href = j.url;
       } catch (err) {
         go.disabled = false;
@@ -496,6 +546,9 @@ export function startQuoteAccept(box) {
         msg.textContent = `${err instanceof TypeError ? 'Connexion impossible.' : err.message} Réessayez, ou appelez-nous.`;
       }
     });
+    // back with the browser's arrow, the page as it was left (its button still waiting): loaded again, as
+    // with the arrow of the payment page
+    addEventListener('pageshow', (e) => e.persisted && go.disabled && location.reload());
     load(month, !preDay);
   }
 }

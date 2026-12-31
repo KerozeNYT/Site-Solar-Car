@@ -1701,6 +1701,57 @@ test('a quote accepted online: its lines, the free slots for its length, the slo
   assert.match((await (await site('/api/devis/reserver', { method: 'POST', body: JSON.stringify({ n: q.id, t: token, date: firstDay.date, time: firstDay.times[0], consent: { terms: true, early: true } }) })).json()).error, /déjà son rendez-vous/);
 });
 
+test('a quote’s payment page left halfway: back on the quote, the slot free at once with its next days, the gift card whole again; the same when Stripe’s page expires; a slot fixed by the workshop waits', async () => {
+  const { db } = await import('../store.js');
+  const post = async (path, body) => (await worker.fetch(new Request(`${SELF}${path}`, { method: 'POST', body: JSON.stringify(body), headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env)).json();
+  const q = await ask({ firstName: 'Nora', lastName: 'Retour', email: 'nora.retour@example.com', phone: '0698711901' });
+  const card = (await db(env, 'gift/create', { amount: 50, paid: 50, look: 'or', toName: 'Nora', delivery: 'moi', buyer: {}, source: 'atelier', now: Date.now() })).row.code;
+  // two days of work: the morning and the afternoon of the first day, then of the next one
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['l_preset', ''], ['l_label', 'Covering du toit et des montants'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '900'], ['vehicule', 'Audi A3'], ['duree', '960'], ['message', 'Bonjour Nora,'], ['accepter', '1'], ['action', 'envoyer']] });
+  const quoted = { n: q.id, t: sql('SELECT token FROM requests WHERE id = ?', q.id)[0].token };
+  const slots = async () => (await (await worker.fetch(new Request(`${SELF}/api/devis/creneaux?n=${quoted.n}&t=${quoted.t}`, { headers: { origin: 'https://www.solarcar37.fr' } }), env)).json()).slots;
+  const [date, time] = ((d) => [d.date, d.times[0]])((await slots()).at(-1));
+  const order = { ...quoted, date, time, gift: card, consent: { terms: true, early: true } };
+  const blocks = (id) => cal[CAR].filter((e) => e.status !== 'cancelled' && (e.id === id || e.extendedProperties?.private?.suiteOf === id)).length;
+  const last = () => sql("SELECT l.* FROM links l JOIN clients c ON c.id = l.client_id WHERE c.email = 'nora.retour@example.com' ORDER BY l.id DESC LIMIT 1")[0];
+  assert.ok((await post('/api/devis/reserver', order)).ok);
+  let link = last();
+  assert.equal(blocks(link.event), 4);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM gift_holds WHERE code = ?', card)[0].n, 1);
+  // Stripe's arrow leads to the quote, its slot chosen again
+  assert.equal(sessions.get(link.session).cancel_url, `https://www.solarcar37.fr/devis/?n=${quoted.n}&t=${quoted.t}&choix=1&creneau=${date}T${time}&annule=1`);
+  assert.deepEqual(await post('/api/checkout/annule', { ...quoted, t: 'x'.repeat(32) }), { ok: false });
+  assert.deepEqual(await post('/api/checkout/annule', quoted), { ok: true });
+  assert.equal(blocks(link.event), 0);
+  assert.equal(sql('SELECT COUNT(*) AS n FROM gift_holds WHERE code = ?', card)[0].n, 0);
+  assert.deepEqual([last().status, sql('SELECT status FROM requests WHERE id = ?', q.id)[0].status], ['annule', 'envoye']);
+  assert.ok((await slots()).find((d) => d.date === date)?.times.includes(time));
+  // the same slot, the same card, once more; this time Stripe's page runs out: nothing is left behind
+  assert.ok((await post('/api/devis/reserver', order)).ok);
+  link = last();
+  assert.equal(blocks(link.event), 4);
+  Object.assign(sessions.get(link.session), { status: 'expired' });
+  assert.equal((await hook({ type: 'checkout.session.expired', data: { object: sessions.get(link.session) } })).status, 200);
+  assert.equal(blocks(link.event), 0);
+  assert.equal(last().status, 'expire');
+  // « RDV fixé + acompte »: the client leaves the payment page, the slot is still kept for the time said
+  await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [['l_preset', ''], ['l_label', 'Covering du toit et des montants'], ['l_detail', ''], ['l_qty', '1'], ['l_unit', '900'], ['vehicule', 'Audi A3'], ['duree', '960'], ['apres', 'rdv'], ['message', 'Bonjour Nora,'], ['rdv_date', date], ['rdv_heure', time], ['action', 'envoyer']] });
+  link = last();
+  assert.equal(link.status, 'attente');
+  assert.equal(sessions.get(link.session).cancel_url, `https://www.solarcar37.fr/devis/?n=${quoted.n}&t=${quoted.t}`);
+  assert.deepEqual(await post('/api/checkout/annule', quoted), { ok: false });
+  assert.deepEqual(await post('/api/checkout/annule', { session: link.session }), { ok: false });
+  assert.equal(blocks(link.event), 4);
+  // paid: each of its blocks says so
+  const s = sessions.get(link.session);
+  Object.assign(s, { status: 'complete', payment_status: 'paid' });
+  assert.equal((await hook({ type: 'checkout.session.completed', data: { object: s } })).status, 200);
+  const all = cal[CAR].filter((e) => e.id === link.event || e.extendedProperties?.private?.suiteOf === link.event);
+  assert.deepEqual(all.map((e) => [/Payé en ligne/.test(e.description), /en cours/.test(`${e.summary} ${e.description}`)]), Array(4).fill([true, false]));
+  assert.deepEqual(await post('/api/checkout/annule', { session: link.session }), { ok: false });
+  assert.equal(blocks(link.event), 4);
+});
+
 test('a quote booked online with a promotion code and a gift card (one of each): the sums shown, the deposit less the card on Stripe, or confirmed at once when the card pays it', async () => {
   const site = (path, init) => worker.fetch(new Request(`${SELF}${path}`, { ...init, headers: { origin: 'https://www.solarcar37.fr', 'content-type': 'text/plain;charset=UTF-8' } }), env);
   const today = utcToZoned(Date.now(), 'Europe/Paris').date;
@@ -3084,6 +3135,46 @@ test('« RDV fixé + acompte » (10 December 2026): the day set in the quote edi
   r = await go(`/atelier/devis/${q.id}/rediger`, { method: 'POST', form: [...lines, ['rdv_date', day1], ['rdv_heure', '15:00'], ['action', 'envoyer']] });
   assert.match(where(r).searchParams.get('err'), /déjà son rendez-vous, réglé/);
   assert.equal(mails.slice(n1).filter((x) => x.to[0] === 'fabien.fixe@example.com').length, 0);
+});
+
+test('the measure of the front typed with its « % » is read; a certificate given with « Conforme » before a measure was needed says, once opened again, that it replaces the first one', async () => {
+  const { measureOf } = await import('../rdv-docs.js');
+  assert.deepEqual(['65 %', '71 %', '71,5 %', '71.5', '715', 'abc', '-5', ''].map(measureOf), [65, 71, 71.5, 71.5, null, null, null, null]);
+  const { PDFPage } = await import('pdf-lib');
+  const draw = PDFPage.prototype.drawText;
+  let drawn = [];
+  PDFPage.prototype.drawText = function (t, o) {
+    drawn.push(t);
+    return draw.call(this, t, o);
+  };
+  const made = await go('/atelier/clients', { method: 'POST', form: { firstName: 'Iris', lastName: 'Mesure', email: 'iris.mesure@example.com', phone: '06 98 71 19 02', marque: 'Renault', modele: 'Clio', annee: '2019', plate: 'kk-654-ll', source: '', notes: '', type: 'particulier' } });
+  const r0 = await go(`/atelier/clients/${where(made).pathname.split('/').pop()}/certificat`, { method: 'POST', form: { vehicule: '0', doc: 'certificat' } });
+  const href = where(r0).pathname.replace(/\/certificat$/, '');
+  const paper = Number(href.match(/papier-(\d+)$/)[1]);
+  const save = (more) => go(`${href}/certificat`, { method: 'POST', form: { marque: 'Renault', modele: 'Clio', annee: '2019', plaque: 'kk-654-ll', g_pare_brise: '', g_avant: '70', g_arriere: '15', g_custodes: '15', g_lunette: '15', mesure: '', notes: '', ...more } });
+  const cert = () => JSON.parse(sql('SELECT cert FROM papers WHERE id = ?', paper)[0].cert);
+  const words = async () => {
+    drawn = [];
+    await (await go(`${href}/certificat.pdf`)).arrayBuffer();
+    return drawn.join(' ').replace(/\s+/g, ' ');
+  };
+  // a certificate of today: nothing to replace
+  await save();
+  assert.equal(cert().v, 2);
+  assert.match(await words(), /Le vitrage n’a pas été mesuré avec son film/);
+  assert.doesNotMatch(await words(), /Remplace l’exemplaire/);
+  // one given before the publication (« CONFORME » was printed on it), opened again, then saved as it is
+  sql('UPDATE papers SET cert = ? WHERE id = ?', JSON.stringify({ ...cert(), v: undefined }), paper);
+  assert.match(await words(), /Remplace l’exemplaire de même référence qui portait « Conforme »/);
+  await save();
+  assert.equal(cert().v, undefined);
+  assert.match(await words(), /Remplace l’exemplaire/);
+  // measured: said as it is, with or without the « % »
+  await save({ mesure: '71,5 %' });
+  assert.equal(cert().measure, 71.5);
+  assert.match(await words(), /Mesuré sur le véhicule, film posé : 71,5\s?% de lumière à l’avant/);
+  assert.match(where(await save({ mesure: '65 %' })).searchParams.get('err') || '', /l’avant n’est pas conforme : faites lire la décharge/);
+  PDFPage.prototype.drawText = draw;
 });
 
 test('the certificate follows the client card (Max, 10 December 2026): the e-mail changed on the card after the certificate was saved is the one it goes to, older certificates too; an address typed apart stays; « Date de pose » chosen, printed, checked', async () => {

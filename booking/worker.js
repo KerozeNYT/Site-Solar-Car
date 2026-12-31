@@ -5,6 +5,7 @@
  *
  *   GET  /api/slots?config=…&from=YYYY-MM-DD&days=N   free start times for a configuration
  *   POST /api/checkout                               holds the slot, opens a Stripe payment page
+ *   POST /api/checkout/annule                        back on the site without having paid: its slot freed
  *   POST /api/stripe-webhook                         paid: appointment confirmed; expired: slot freed
  *   GET  /api/booking?session=cs_…                   what was booked (confirmation page)
  *   POST /api/stats                                  a page view or an action (booking/stats.js)
@@ -177,6 +178,56 @@ async function releaseStaleHolds(env, fromMs, toMs, now) {
   }
 }
 
+/** a payment page that is over (expired, refused, left): its held slot leaves the calendar, with the
+ *  next blocks of a long job, and the gift card's part set aside comes back on the card. A slot
+ *  already confirmed is never touched */
+async function freeHeld(env, s, status) {
+  const id = s?.metadata?.event;
+  const ev = id ? await getEvent(env, env.CALENDAR_WRITE, id).catch(() => null) : null;
+  if (ev && ev.extendedProperties?.private?.solarcarHold === '1') {
+    await deleteEvent(env, env.CALENDAR_WRITE, id).catch(() => {});
+    await dropSuites(env, env.CALENDAR_WRITE, id);
+  }
+  if (s?.metadata?.gift && id && env.ATELIER) await db(env, 'gift/release', { ref: id }).catch(() => {});
+  // a link sent by the workshop, or a quote booked by its client: no longer waiting
+  if (s?.metadata?.origin === 'atelier' && env.ATELIER) await db(env, 'link/status', { session: s.id, status }).catch(() => {});
+}
+
+/**
+ * The visitor is back on the site without having paid (Stripe's arrow, the browser's): the payment
+ * page closed, the slot free at once. It stayed held for half an hour, and was refused to the very
+ * person who had chosen it (31 December 2026). Only a slot the visitor took: the one behind a payment
+ * link sent by the workshop waits for its client. { ok } once free, { paid } when it is paid after all.
+ */
+async function leaveCheckout(env, id) {
+  if (!/^cs_[A-Za-z0-9_]{4,200}$/.test(String(id || ''))) return { ok: false };
+  const s = await getSession(env, id).catch(() => null);
+  const m = s?.metadata || {};
+  if (!s || !m.event || (m.origin === 'atelier' && m.own !== '1')) return { ok: false };
+  if (s.payment_status === 'paid') return { ok: false, paid: true };
+  if (s.status === 'open') {
+    // (refused by Stripe while a payment goes through: nothing is freed then)
+    const closed = await expireSession(env, id).then(() => true, () => false);
+    if (!closed) return { ok: false, paid: (await getSession(env, id).catch(() => null))?.payment_status === 'paid' };
+  } else if (s.status !== 'expired') return { ok: false };
+  await freeHeld(env, s, 'annule');
+  return { ok: true };
+}
+
+/** POST /api/checkout/annule { session }, or { n, t } from a quote's page (its own payment found) */
+async function checkoutLeft(req, env) {
+  const h = cors(req, env);
+  if (!h['access-control-allow-origin']) return json({ ok: false, error: 'Origine refusée' }, 403, h);
+  const b = await req.json().catch(() => null);
+  let id = b?.session;
+  if (!id && b?.n && env.ATELIER) {
+    const info = await db(env, 'quote/public', { n: Number(b.n) || 0, t: String(b.t || '') });
+    const { link } = info.ok ? await db(env, 'quote/get', { id: info.n }) : {};
+    if (link) id = (await db(env, 'link/get', { id: link.id })).link?.session;
+  }
+  return json(await leaveCheckout(env, id), 200, h);
+}
+
 /** customer details: trimmed, bounded, checked */
 function customerOf(c = {}) {
   const s = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -280,7 +331,8 @@ async function confirm(env, session) {
   if (ev && ev.status !== 'cancelled') {
     if (ev.extendedProperties?.private?.solarcarHold === '0') return ev; // already confirmed (and e-mailed)
     out = await patchEvent(env, env.CALENDAR_WRITE, ev.id, body);
-    await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary: body.summary, colorId: body.colorId });
+    // (the text too: the afternoon's block still said « Paiement en cours »)
+    await patchSuites(env, env.CALENDAR_WRITE, ev.id, { summary: body.summary, colorId: body.colorId, description: body.description });
   } else {
     // the held slot is gone (should not happen): the appointment is written all the same, flagged
     const blocks = blocksOf(span);
@@ -341,6 +393,12 @@ async function checkout(req, env, now) {
   if (!h['access-control-allow-origin']) return json({ error: 'Origine refusée' }, 403, h);
   const b = await req.json().catch(() => null);
   if (!b) return json({ error: 'Demande illisible' }, 400, h);
+  // started again after a payment left halfway: the slot (and the part of the gift card) held by the
+  // first payment page are the visitor's own. That one paid after all: never paid twice
+  if (b.replaces) {
+    const was = await leaveCheckout(env, b.replaces);
+    if (was.paid) return json({ error: 'Votre premier paiement est passé : votre rendez-vous est confirmé.', paid: b.replaces }, 400, h);
+  }
   let q = quote(b.config);
   if (q.error) return json({ error: q.error }, 400, h);
   const c = customerOf(b.customer);
@@ -466,7 +524,7 @@ async function checkout(req, env, now) {
     throw err;
   }
   await patchEvent(env, env.CALENDAR_WRITE, hold.id, { extendedProperties: { private: { solarcarHold: '1', holdUntil: String(holdUntil), session: session.id } } });
-  return json({ url: session.url }, 200, h);
+  return json({ url: session.url, session: session.id }, 200, h);
 }
 
 async function webhook(req, env) {
@@ -483,13 +541,7 @@ async function webhook(req, env) {
   } else if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') && s?.payment_status === 'paid') {
     await confirm(env, s);
   } else if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
-    const id = s?.metadata?.event;
-    const ev = id ? await getEvent(env, env.CALENDAR_WRITE, id).catch(() => null) : null;
-    if (ev && ev.extendedProperties?.private?.solarcarHold === '1') await deleteEvent(env, env.CALENDAR_WRITE, id).catch(() => {});
-    // the gift card's part set aside comes back on the card
-    if (s?.metadata?.gift && id && env.ATELIER) await db(env, 'gift/release', { ref: id }).catch(() => {});
-    // a link sent by the workshop: no longer waiting
-    if (s?.metadata?.origin === 'atelier' && env.ATELIER) await db(env, 'link/status', { session: s.id, status: 'expire' }).catch(() => {});
+    await freeHeld(env, s, 'expire');
   }
   return json({ received: true }, 200);
 }
@@ -690,8 +742,9 @@ export async function atelierBooking(env, b, now) {
     line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(due * 100), product_data: { name: `${mode === 'full' ? 'Règlement' : depositName(q, due0).replace(/^a/, 'A')} — ${what}`.slice(0, 250), description: `RDV le ${when} à l’atelier SOLAR CAR 37, Vouvray. Total ${euros(q.total)}${q.discount ? ` (remise de ${euros(q.discount)} déduite)` : ''}${gift ? `, carte cadeau ${gift.code} : ${euros(gift.amount)}` : ''}${mode === 'full' ? '' : `, reste ${euros(Math.max(0, q.total - due - (gift?.amount || 0)))} à régler à l’atelier`}.` } } }],
     payment_intent_data: { description: `SOLAR CAR 37 — ${what} — ${when}`.slice(0, 250), receipt_email: c.email },
     success_url: `${site}/reservation/confirmee/?session={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${site}/`,
-    metadata: { event: eventId, date, time, mode, origin: 'atelier', ...(manual ? { manual: '1' } : {}), config: configText, extra: extraText, customer: customerJson(c), canal, ...(q.discount ? { discount: String(q.discount) } : {}), ...(code ? { code, codeKind } : {}), ...(remise ? { remise: String(remise) } : {}), ...(gift ? { gift: gift.code, giftAmount: String(gift.amount) } : {}) },
+    // (left without paying: back to its quote's page when it has one)
+    cancel_url: `${site}${b.leave || '/'}`,
+    metadata: { event: eventId, date, time, mode, origin: 'atelier', ...(b.own ? { own: '1' } : {}), ...(manual ? { manual: '1' } : {}), config: configText, extra: extraText, customer: customerJson(c), canal, ...(q.discount ? { discount: String(q.discount) } : {}), ...(code ? { code, codeKind } : {}), ...(remise ? { remise: String(remise) } : {}), ...(gift ? { gift: gift.code, giftAmount: String(gift.amount) } : {}) },
   });
 
   // the deposit asked later (a date agreed with the client): the slot kept now, the link sent that
@@ -1853,7 +1906,9 @@ async function quoteBook(req, env, now) {
   // a promotion code and a gift card typed by the client (one of each, 30 November 2026)
   const offer = await quoteOffer(env, info, { code: b.code, gift: b.gift, email: r.email }, now);
   if (!offer.ok) return json({ ok: false, error: offer.error, field: offer.field }, 400, h);
-  const extra = quoteLines(info);
+  // (the quote's time of work on its first line, as holdQuoteSlot does: the calendar was offered for
+  // that time but one hour per line written by hand was held, 31 December 2026)
+  const extra = quoteLines(info).map((l, i) => ({ ...l, minutes: i === 0 ? info.minutes || 60 : 0 }));
   const own = round2((info.discount || 0) - (info.promo?.off || 0));
   const res = await atelierBooking(
     env,
@@ -1874,6 +1929,9 @@ async function quoteBook(req, env, now) {
       hours: 1,
       note: '',
       selfService: true,
+      // its own choice: freed as soon as it leaves the payment page, chosen again on the way back
+      own: true,
+      leave: `/devis/?n=${info.n}&t=${b.t}&choix=1&creneau=${date}T${time}&annule=1`,
     },
     now
   ).catch((err) => ({ error: err.message }));
@@ -2595,6 +2653,7 @@ export default {
       if (url.pathname.startsWith('/api/appli/')) return await appApi(req, env, url, now);
       if (req.method === 'GET' && url.pathname === '/api/slots') return await slots(req, env, url, now);
       if (req.method === 'POST' && url.pathname === '/api/checkout') return await checkout(req, env, now);
+      if (req.method === 'POST' && url.pathname === '/api/checkout/annule') return await checkoutLeft(req, env);
       if (req.method === 'POST' && url.pathname === '/api/stripe-webhook') return await webhook(req, env);
       if (req.method === 'GET' && url.pathname === '/api/booking') return await booking(req, env, url);
       if (req.method === 'GET' && (url.pathname === '/api/code' || url.pathname === '/api/referral')) return await codeCheck(req, env, url, now);
