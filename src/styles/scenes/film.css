@@ -141,6 +141,9 @@
     right: -14%;
     width: 162%;
     margin-bottom: -24.8%;
+    /* it ends above the prices: it goes out gently */
+    -webkit-mask-image: linear-gradient(#000 78%, transparent);
+    mask-image: linear-gradient(#000 78%, transparent);
   }
   .vinyle__grip {
     width: 43.2%;
