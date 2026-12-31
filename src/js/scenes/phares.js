@@ -136,7 +136,7 @@ export async function start(sec, { calm = false } = {}) {
 
   const hand = followHand(
     (x0, y0, x1, y1) => {
-      if (clear || ending) return;
+      if (clear) return;
       const r = canvas.getBoundingClientRect();
       const f = (x, y) => [(x - r.left) / r.width, (y - r.top) / r.height];
       if (!wipe(...f(x0, y0), ...f(x1, y1))) return;
