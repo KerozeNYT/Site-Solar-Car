@@ -7,7 +7,6 @@
  * In the pages (src/templates/scenes/commun.js, voiture.js):
  *   <a data-voiture-open><span data-voiture>votre voiture</span></a>   opens the choice
  *   <span data-voiture-prix="rear">dès 210 €</span>                    becomes « 220 € » (rear, front, all)
- *   <span data-voiture-forme>la voiture</span>                         becomes « citadine »
  *   <span data-voiture-nom>Golf, 3008…</span>                          becomes « Golf » (--n: its letters)
  *   <span data-voiture-reponse>…</span>, <a data-voiture-rdv>          its two prices; its appointment
  *   <tr data-voiture-type="citadine">                                  gets .is-mine
@@ -80,7 +79,6 @@ export function applyCar(root = document, lit = false) {
     const n = c?.price?.[el.dataset.voiturePrix];
     el.textContent = !c ? usual : n ? euros(n) : /^[a-zà]/.test(usual) ? 'sur devis' : 'Sur devis';
   });
-  each('[data-voiture-forme]', (el, usual) => (el.textContent = c ? shapeName(c.type) || 'sur devis' : usual));
   each('[data-voiture-nom]', (el, usual) => {
     el.textContent = c ? c.short : usual;
     el.style.setProperty('--n', el.textContent.length);
@@ -96,7 +94,8 @@ export function applyCar(root = document, lit = false) {
   }
   for (const el of root.querySelectorAll('[data-voiture-type]')) {
     el.classList.toggle('is-mine', c?.type === el.dataset.voitureType);
-    el.style.setProperty('--mine', c && !c.shape ? `" · votre ${c.short.replace(/["\\]/g, '')}"` : '""');
+    // (« Tesla Model 3 · votre voiture »: the only shape that is a model)
+    el.style.setProperty('--mine', c && !c.shape ? `" · votre ${c.type === 'tesla' ? 'voiture' : c.short.replace(/["\\]/g, '')}"` : '""');
   }
   const name = c && !c.shape ? c.name : '';
   // « … Ma voiture : » → « … Ma voiture : Volkswagen Golf. » ; « … pour mon véhicule. » → « … pour
