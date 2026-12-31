@@ -504,6 +504,18 @@
 .tsim__cars {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+@media (max-width: 359px) {
+  .tsim__choix span {
+    column-gap: 4px;
+    padding-inline: 8px;
+  }
+  .tsim__choix :is(b, i) {
+    font-size: 0.875rem;
+  }
+  .tsim__zones small {
+    white-space: normal;
+  }
+}
 
 /* ---- wide pictures (the same condition as in the template) */
 @media not all and (max-width: 699px) and (orientation: portrait) {
@@ -1053,7 +1065,7 @@ html:not(.js) .usine__reglages {
 .tsim[data-zone='front'] .teinte__film {
   opacity: 0;
 }
-.tsim .teinte__film--avant {
+.tsim[data-zone] .teinte__film--avant {
   opacity: 1;
 }
 /* not fetched until the front windows are asked for */
@@ -1102,6 +1114,7 @@ html:not(.js) .usine__reglages {
     align-items: end;
   }
   .tsim__stage {
+    align-self: center;
     margin-inline: 0;
   }
   .tsim__cars {
