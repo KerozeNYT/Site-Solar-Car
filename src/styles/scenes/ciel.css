@@ -168,7 +168,7 @@ html:not(.js) .ciel__pick:last-child,
 }
 /* no drawing (no JavaScript, or it failed): three photos, chosen by the radios themselves where :has() is known */
 html:not(.js) .ciel__on[data-for='multicolore'],
-.ciel:is(.is-still, .is-tired) .ciel__on[data-for='multicolore'] {
+.ciel:is(.is-still, .is-tired):not(.is-lit) .ciel__on[data-for='multicolore'] {
   display: block;
 }
 :is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='violet']:checked) [data-for='multicolore'],
