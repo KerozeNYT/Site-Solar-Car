@@ -3,8 +3,9 @@
  * letter the car of the workshop takes the shape of the first answer (« golf », then « golf sw »: the
  * roof stretches), its name and its price come on the golden tape; the other answers follow. Nothing
  * typed: the ten shapes. A car that is not in the list keeps the name typed and takes a shape.
- * Loaded when it opens, with the list (voiture-liste.js) and the drawings (silhouettes.js).
+ * Loaded when it opens, with the list (voiture-liste.js), the drawings (silhouettes.js) and its styles.
  */
+import css from '../styles/scenes/voiture-choix.css?texte';
 import { tintVehicles } from '../../content/pricing.js';
 import { alsoSaid, car, setCar, prices, euros } from './voiture.js';
 import { find, ofShape } from './voiture-liste.js';
@@ -13,6 +14,8 @@ import { SHAPES, silhouette, wheelOf } from './silhouettes.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const root = document.documentElement;
 const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+/** « Série » as « serie », letter for letter */
+const flat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const cost = (c) => (prices(c.type) ? euros(prices(c.type).rear) : 'sur devis');
 /** the drawing of a car: its shape, or the closest one when its price is on quote */
 const drawn = (c) => (c.type !== 'devis' ? c.type : /Tesla/.test(c.name) ? 'tesla' : /Smart/.test(c.name) ? 'petite-citadine' : 'coupe');
@@ -77,6 +80,7 @@ let box;
 let show;
 let opener;
 function build() {
+  document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
   box = document.createElement('dialog');
   box.className = 'auto';
   box.setAttribute('aria-labelledby', 'auto-titre');
@@ -112,7 +116,7 @@ function build() {
     form.dataset.state = state;
     input.parentNode.style.setProperty('--n', input.value.length || 1);
     // the end of the word, in grey behind the letters typed
-    const rest = first && typed.length > 1 && state === 'found' ? [first.model, first.name].find((n) => n.toLowerCase().startsWith(input.value.toLowerCase())) : '';
+    const rest = first && typed.length > 1 && state === 'found' ? [first.model, first.name].find((n) => flat(n).startsWith(flat(input.value))) : '';
     $('.auto__ghost i').textContent = rest ? input.value : '';
     $('.auto__ghost b').textContent = rest && rest.length < 15 ? rest.slice(input.value.length) : '';
     if (first) {

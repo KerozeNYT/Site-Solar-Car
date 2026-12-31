@@ -38,11 +38,11 @@ const lines = [
 /** the models of a line: three well-known ones, the others under a touch, all of them in the page */
 function models(x) {
   const drawn = silhouette(x.id);
-  if (x.whole) return `<p class="shelf__line">${drawn}<a href="/vitres-teintees-tesla-model-3/">Lunette jusqu’à la bande foncée</a>. En entier : ${whole(x).map(euros).join(' ou ')}</p>`;
+  if (x.whole) return `<p class="gabarits__line">${drawn}<a href="/vitres-teintees-tesla-model-3/">Lunette jusqu’à la bande foncée</a>. En entier : ${whole(x).map(euros).join(' ou ')}</p>`;
   const others = count(x.id) - x.known.length;
   // (« Série 1 », « Classe A »: never cut)
   const known = esc(x.known.join(', ')).replace(/ (\S{1,2})(?=,|$)/g, '&nbsp;$1');
-  return `<details><summary class="shelf__line">${drawn}${known} et&nbsp;<span>${others}&nbsp;autres</span></summary><p>${makes(x.id)
+  return `<details><summary class="gabarits__line">${drawn}${known} et&nbsp;<span>${others}&nbsp;autres</span></summary><p>${makes(x.id)
     .map(([make, list]) => `<b>${esc(make)}</b> ${esc(list)}`)
     .join(' · ')}${x.id === 'devis' ? ` · ${esc(t.quote)}` : ''}</p></details>`;
 }
@@ -58,12 +58,12 @@ export function modelsTable({ title = true } = {}) {
   return `<div class="modeles" id="modeles">
   ${title ? `<h3 class="modeles__title">${esc(t.title)}</h3>` : ''}
   ${carField()}
-  <table class="shelf" role="table">
+  <table class="gabarits" role="table">
     <caption>${esc(t.caption)}</caption>
     <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">${esc(cat)}</th><th role="columnheader" scope="col">${esc(list)}</th><th role="columnheader" scope="col" class="num">${esc(a)}</th><th role="columnheader" scope="col" class="num">${esc(b)}</th></tr></thead>
     <tbody role="rowgroup">${lines
       .map(
-        (x) => `<tr role="row" data-voiture-type="${x.id}"><th role="rowheader" scope="row">${esc(x.name)}</th><td role="cell" class="shelf__models">${models(x)}</td>${
+        (x) => `<tr role="row" data-voiture-type="${x.id}"><th role="rowheader" scope="row">${esc(x.name)}</th><td role="cell" class="gabarits__models">${models(x)}</td>${
           x.amounts.length ? x.amounts.map((n) => `<td role="cell" class="num">${euros(n)}</td>`).join('') : `<td role="cell" class="num" colspan="2"><a href="/contact/?prestation=vitres-teintees">${esc(t.free)}</a></td>`
         }</tr>`
       )
