@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { simFor, tintPicturesQuery } from './sims.js';
-import { capotScene, firstOfScene, heldByScene, sceneFor } from './scenes/index.js';
+import { bandesScene, capotScene, finScene, firstOfScene, heldByScene, sceneFor, vraisScene } from './scenes/index.js';
 import { priceText, vatNote } from '../../content/pricing.js';
 import { coveringPage as CP, FINISHES, EFFECTS } from '../../content/covering.js';
 import { filmTravel } from '../../content/film.js';
@@ -447,6 +447,8 @@ const bookHref = (bar) => `/reservation/${bar?.book && bar.book !== true ? `?pre
 /**
  * The header. On a phone, the logo and the menu: the actions are under the thumb (actionBar). From
  * 761 px wide, the phone, WhatsApp, « Devis » by its outline and « Prendre RDV » in gold beside them.
+ * On the page of a service that is not booked online (detailing, covering, starlight ceiling,
+ * headlights), the golden button, still the last one, is « Devis gratuit », as in the bar of a phone.
  * Without JavaScript the menu opens by its address (#menu-principal, :target).
  */
 function header(ctx, current = '', bar = {}) {
@@ -465,20 +467,23 @@ function header(ctx, current = '', bar = {}) {
     .join('');
   // online booking (content/booking.js): « Prendre RDV » beside « Devis »
   const book = !!ctx.booking?.bookingRules.api;
+  const onQuote = !book || !!(bar?.quote && !bar.book);
+  const quoteLink = `<a class="btn btn--${onQuote ? 'gold' : 'ghost'} btn--sm site-header__quote" href="${esc(quoteHref(bar))}"${here('/contact/')}>Devis${onQuote ? ' gratuit' : ''}</a>`;
+  const bookLink = book ? `<a class="btn btn--${onQuote ? 'ghost' : 'gold'} btn--sm site-header__book" href="${esc(bookHref(bar))}"${here('/reservation/')}>Prendre RDV</a>` : '';
   const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${addressShown(b)}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
   return `<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="site-header" data-header>
   <a class="site-header__logo" href="/" aria-label="${esc(b.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(b.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
   <nav class="site-nav" aria-label="Navigation principale">
     <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="menu-principal" data-nav-toggle><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></button>
-    <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a></noscript>
+    <noscript><a class="site-nav__toggle" href="#menu-principal"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Menu</span></a><a class="site-nav__toggle site-nav__toggle--shut" href="#contenu"><span class="site-nav__bars" aria-hidden="true"></span><span class="visually-hidden">Fermer le menu</span></a></noscript>
     <ul class="site-nav__list" id="menu-principal">${items}${premiumLink(ctx, current)}${where}<noscript><li class="site-nav__close"><a href="#contenu">Fermer le menu</a></li></noscript></ul>
   </nav>
   <div class="site-header__acts">
     ${b.phone ? `<a class="site-header__act site-header__phone" href="${telHref(b.phone)}" aria-label="Appeler l’atelier : ${esc(b.phone)}">${LINE.phone}<span>${esc(b.phone)}</span></a>` : ''}
     ${b.whatsapp ? `<a class="site-header__act site-header__chat" href="${esc(whatsappHref(b, chatWords(bar)))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}<span>WhatsApp</span></a>` : ''}
-    <a class="btn btn--ghost btn--sm site-header__quote" href="${esc(quoteHref(bar))}"${here('/contact/')}>Devis</a>
-    ${book ? `<a class="btn btn--gold btn--sm site-header__book" href="${esc(bookHref(bar))}"${here('/reservation/')}>Prendre RDV</a>` : ''}
+    ${onQuote ? bookLink : quoteLink}
+    ${onQuote ? quoteLink : bookLink}
   </div>
 </header>`;
 }
@@ -1060,70 +1065,55 @@ export function tourDemoPage(ctx) {
 
 export function homePage(ctx) {
   const { home, services, business: b } = ctx;
-  const cards = services
-    .filter((s) => !s.sub)
-    .map(
-      (s, i) => `<li class="service-card">
-        <a href="/${s.slug}/" class="service-card__link">
-          <div class="service-card__media">${realOr(ctx, s.cardPhoto, () => still(s.still, '', { sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw' }), { alt: '', sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw' })}</div>
-          <div class="service-card__body">
-            <p class="kicker">0${i + 1}</p>
-            <h3>${esc(s.name)}</h3>
-            <p class="service-card__price">${esc(cardPrice(ctx, s.slug))}</p>
-            <p>${esc(s.short)}</p>
-            <span class="service-card__more">Découvrir <span aria-hidden="true">→</span></span>
-          </div>
-        </a>
-      </li>`
-    )
-    .join('\n      ');
+  // the drawn scenes (src/templates/scenes/); one that is switched off gives its old block back
+  const deck = bandesScene(ctx, { title: home.servicesTitle, price: (slug) => priceHint(ctx, slug), alt: (id) => jobOf(ctx, id)?.photo.alt || '' });
+  const real = vraisScene(ctx, { title: 'Nos dernières réalisations', price: priceHint(ctx, 'renovation-phares'), photo, link: (r) => `/realisations/${r.slug}/` });
+  const end = finScene(ctx, { tel: telHref(b.phone), chat: b.whatsapp && whatsappHref(b), rating: ratingLine(ctx), icons: ICONS, address: addressLine(b) });
+  const cards = () => `<section class="section intro" id="prestations" aria-labelledby="prestations-title">
+    <div class="container">
+      <div class="section-head"><h2 id="prestations-title">${rich(home.servicesTitle)}</h2></div>
+      <ul class="service-grid">${services
+        .filter((s) => !s.sub)
+        .map(
+          (s) =>
+            `<li class="service-card"><a href="/${s.slug}/" class="service-card__link"><div class="service-card__media">${realOr(ctx, s.cardPhoto, () => still(s.still, '', { sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw' }), { alt: '', sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw' })}</div><div class="service-card__body"><h3>${esc(s.name)}</h3><p class="service-card__price">${esc(cardPrice(ctx, s.slug))}</p><p>${esc(s.short)}</p></div></a></li>`
+        )
+        .join('')}</ul>
+      <p class="service-grid__all"><a class="btn btn--ghost" href="/tarifs/">Voir tous les tarifs</a></p>
+    </div>
+  </section>`;
+  const folded = (title, inner) => `<details class="faq__item"><summary><h3>${esc(plain(title))}</h3></summary>${inner}</details>`;
 
   const body = `
   ${filmSection(ctx)}
+  ${deck || cards()}
   ${capotScene(ctx)}
+  ${real || realisationsBlock(ctx)}
 
-  <div class="marquee" aria-hidden="true"><div class="marquee__track">${Array.from({ length: 2 }, () => services.filter((s) => !s.sub).map((s) => `<span>${esc(s.name)}</span>`).join('<i>◆</i>') + '<i>◆</i>').join('')}</div></div>
-
-  <section class="section intro" id="prestations" aria-labelledby="prestations-title">
-    <div class="container">
-      <div class="section-head">
-        <p class="kicker">${esc(b.name)}</p>
-        <h2 id="prestations-title">${rich(home.servicesTitle)}</h2>
-        <p class="lead">${esc(home.intro.text)}</p>
-      </div>
-      <ul class="service-grid">
-      ${cards}
-      </ul>
-      <p class="service-grid__all"><a class="btn btn--ghost" href="/tarifs/">Voir tous les tarifs</a></p>
-    </div>
-  </section>
-
-  <section class="section section--paper process" aria-labelledby="process-title">
-    <div class="container">
-      <h2 id="process-title">${rich(home.process.title)}</h2>
-      <ol class="steps">${home.process.steps.map((s) => `<li><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></li>`).join('')}</ol>
-    </div>
-  </section>
-
-  <section class="section section--paper law" aria-labelledby="law-title">
-    <div class="container law__inner">
-      <h2 id="law-title">${esc(home.law.title)}</h2>
-      <div>
-        <ul class="checklist">${home.law.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-        <p class="law__note">${esc(home.law.note)} <a href="/vitres-teintees/">En savoir plus sur les vitres teintées</a>.</p>
-      </div>
-    </div>
-  </section>
-
+  <section class="section maison" aria-label="${esc(home.intro.title)}"><div class="container"><p class="maison__dit">${esc(home.intro.text)}</p></div></section>
   ${visitBlock(ctx, { title: `Votre atelier à ${b.address?.city || b.department}, près de Tours` })}
-  ${toursLine(ctx)}
-  ${realisationsBlock(ctx)}
-  ${partnersBlock(ctx)}
   ${reviewsBlock(ctx)}
+
+  <section class="section savoir" aria-labelledby="law-title">
+    <div class="container savoir__grid">
+      <div class="savoir__dit">
+        <h2 id="law-title">${esc(home.law.title)}</h2>
+        <p>${esc(home.law.note)}</p>
+        <p><a href="/vitres-teintees/">En savoir plus sur les vitres teintées</a></p>
+        ${toursLine(ctx)}
+      </div>
+      <div class="faq savoir__plis">
+        <h2 id="faq-title">Questions fréquentes</h2>
+        ${folded(home.process.title, `<ol class="savoir__etapes">${home.process.steps.map((s) => `<li><b>${esc(s.title)}</b> ${esc(s.text)}</li>`).join('')}</ol>`)}
+        ${folded('La loi, point par point', `<ul class="savoir__points">${home.law.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`)}
+        ${home.faq.map((f) => folded(f.q, `<p>${esc(f.a)}</p>`)).join('\n        ')}
+      </div>
+    </div>
+  </section>
+
+  ${extrasBlock(ctx)}
   ${instagramBlock(ctx)}
-  ${offersTeaser(ctx)}
-  ${faqBlock(home.faq)}
-  ${ctaBand(ctx)}`;
+  ${end || ctaBand(ctx)}`;
 
   // the first image of the film, the one each screen shape will show (see filmStill)
   const poster =
@@ -2018,6 +2008,7 @@ export function legalPage(ctx) {
       <h2 id="confidentialite">Données personnelles</h2>
       <p><strong>Responsable du traitement :</strong> ${esc(b.owner || b.name)}, ${esc(b.name)}${b.email ? `, ${esc(b.email)}` : ''}.</p>
       <p><strong>Données et finalité :</strong> les informations saisies dans le formulaire (identité, coordonnées, véhicule, prestation, message et éventuelles photos) servent uniquement à répondre à votre demande de devis ou de rendez-vous et à son suivi. Elles ne sont ni vendues ni cédées. N’envoyez que les photos utiles à la demande (inutile, par exemple, de joindre une carte grise complète).</p>
+      ${ctx.scenes?.photo?.on ? `<p><strong>Essai d’une teinte sur votre photo${ctx.scenes.photo.camera.on ? ' ou avec la caméra' : ''} :</strong> tout se passe sur votre appareil. La photo choisie${ctx.scenes.photo.camera.on ? ' et l’image de la caméra ne nous sont pas envoyées ; la caméra ne s’allume qu’à votre demande et son image n’est pas enregistrée' : ' ne nous est pas envoyée'}. Si vous touchez « ${esc(ctx.scenes.photo.photo.send)} », l’image obtenue est gardée par votre navigateur pour être jointe au formulaire de devis, où vous pouvez la retirer. Elle ne nous parvient que si vous envoyez ce formulaire, puis elle est effacée du navigateur. Sans envoi, elle n’est plus reprise après une heure.</p>` : ''}
       <p><strong>Base légale :</strong> les mesures précontractuelles prises à votre demande (article 6.1.b du RGPD).</p>
       <p><strong>Fichier clients :</strong> vos demandes de devis et vos réservations en ligne sont aussi enregistrées dans le fichier clients de l’atelier (hébergé par Cloudflare), réservé à l’atelier, pour le suivi de vos demandes et de vos rendez-vous. Une fiche sans nouveau contact pendant 3 ans est effacée automatiquement.</p>
       <p><strong>Destinataires :</strong> l’atelier uniquement.${ctx.booking?.bookingRules?.api ? ' Le formulaire de devis est transmis au serveur du site (hébergé par Cloudflare), qui envoie votre demande par e-mail à l’atelier et vous en adresse un accusé de réception. Les e-mails du site (accusé de réception d’une demande, confirmation et rappel d’un rendez-vous) passent par le service d’envoi Resend (Resend, Inc.), prestataire établi hors de l’Union européenne, qui ne les utilise pas à d’autres fins.' : b.formEndpoint && /formsubmit\.co/.test(b.formEndpoint) ? ' Le formulaire est acheminé par le service FormSubmit (formsubmit.co), prestataire établi hors de l’Union européenne, qui transmet votre demande par e-mail à l’atelier sans la publier.' : ''}</p>
@@ -2574,7 +2565,7 @@ function toursLine(ctx) {
   const svc = (slug, words) => ctx.services.some((x) => x.slug === slug) && `<a href="/${slug}/">${words}</a>`;
   const links = [svc('vitres-teintees', 'vitres teintées à Tours'), svc('detailing-carrosserie', 'detailing à Tours'), (ctx.landings || []).some((l) => l.slug === 'traitement-ceramique') && '<a href="/traitement-ceramique/">traitement céramique à Tours</a>', svc('covering-dechromage', 'covering à Tours'), svc('renovation-phares', 'rénovation de phares à Tours')].filter(Boolean);
   if (!links.length) return '';
-  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Nos pages ${frList(links)} donnent le détail de la prestation et le trajet jusqu’à l’atelier de Vouvray${tours ? `, à ${esc(timeFr(tours.minutes))} du centre` : ''}. Les prix sont réunis sur la page <a href="/tarifs/">tarifs</a>.</p></div></section>`;
+  return `<p><b>Vous venez de Tours ?</b> Nos pages ${frList(links)} donnent le détail de la prestation et le trajet jusqu’à l’atelier de Vouvray${tours ? `, à ${esc(timeFr(tours.minutes))} du centre` : ''}. Les prix sont réunis sur la page <a href="/tarifs/">tarifs</a>.</p>`;
 }
 
 /**
@@ -4190,3 +4181,6 @@ function offersTeaser(ctx) {
     </div>
   </section>`;
 }
+
+// shared with the pages that have their own file (simulateur.js)
+export { breadcrumbLd, ctaBand, faqBlock, faqLd, inline, ld, localBusiness, page, realisationsBlock };

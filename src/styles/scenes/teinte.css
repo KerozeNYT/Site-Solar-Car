@@ -1,1 +1,1123 @@
-/* Window tint page and /simulateur-vitres-teintees/: six glasses under the thumb, by day, by night */
+/* Window tint page and /simulateur-vitres-teintees/: one car, six glasses under the thumb, by day from
+   outside, then at night from the back seat (src/templates/scenes/teinte.js, src/js/scenes/teinte.js).
+
+   Nothing is computed on the device: pictures laid on one another, whose opacity is the shade (--v) and
+   whose place in time is --q, from 0 (the workshop, lit) to 1 (the street, seen from the back seat).
+   --bord: where the film ends on the rear window at night, in % of its width.
+   --area: height of the picture; --w and --h: its frame, never narrower than the screen; --u: the unit of
+   the car and of the figure (a frame of 390 x 560), smaller where the screen is short, so that the
+   composition stays the same; --sol: the floor under the car; --verre: height of a glass. */
+.teinte {
+  --v: 0.467;
+  --q: 0;
+  --bord: 50;
+  --verre: 76px;
+  --area: 118vw;
+  --vue: var(--area);
+  --w: max(100vw, calc(var(--area) * 0.6964));
+  --h: calc(var(--w) * 1.4359);
+  --u: min(calc(var(--w) / 390), calc((var(--area) + 8px) / 372));
+  --sol: clamp(-16px, calc((var(--area) - 380px) * 0.2), 8px);
+  position: relative;
+  background: #050506;
+}
+@supports (height: 100svh) {
+  .teinte {
+    --vh: 1svh;
+  }
+}
+/* the two acts share one frame (their own boxes vanish) and --q says which one is seen; without motion, or
+   on a screen too low, /vitres-teintees/ shows them one under the other: two frames, nothing moves */
+.teinte {
+  --qj: var(--q);
+  --qn: var(--q);
+  --cadre: grid;
+  --acte: contents;
+}
+.teinte--recit:not(.tour-live *),
+.teinte--recit.is-still {
+  --qj: 0;
+  --qn: 1;
+  --cadre: block;
+  --acte: grid;
+}
+@media (max-height: 520px), (max-width: 339px) {
+  .teinte--recit {
+    --qj: 0;
+    --qn: 1;
+    --cadre: block;
+    --acte: grid;
+  }
+}
+
+/* ---- the frame: a picture, and what is said under it */
+.teinte__stage,
+.teinte__jour,
+.teinte__nuit {
+  position: relative;
+  isolation: isolate;
+  display: var(--cadre);
+  grid-template: 'vue' minmax(0, 1fr) 'titre' auto 'actes' auto 'verres' auto 'prix' auto 'note' auto 'cta' auto / minmax(0, 1fr);
+}
+.teinte__jour,
+.teinte__nuit {
+  display: var(--acte);
+  padding-bottom: 48px;
+}
+.teinte__stage > div > :not(.teinte__vue) {
+  margin-inline: var(--gutter);
+}
+.teinte__vue {
+  position: relative;
+  grid-area: vue;
+  height: var(--vue);
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* the picture melts into the page */
+.teinte__vue::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 84px;
+  background: linear-gradient(rgba(5, 5, 6, 0), #050506);
+}
+.teinte__legende {
+  z-index: 2;
+  grid-area: vue;
+  align-self: end;
+  margin-block: 0;
+  padding-bottom: 4px;
+  font: 400 0.75rem/1.38 var(--font);
+  color: var(--text-3);
+  text-shadow: 0 0 5px #000;
+}
+.teinte__titre {
+  grid-area: titre;
+  margin-block: 14px 0;
+  font-size: clamp(1.35rem, 7vw, 1.75rem);
+}
+.teinte__prix {
+  grid-area: prix;
+  margin-block: 6px 0;
+  font-size: 1.0625rem;
+  line-height: 1.36;
+  letter-spacing: -0.01em;
+  color: var(--text-2);
+}
+.teinte__prix b {
+  color: var(--text);
+  white-space: nowrap;
+}
+.teinte__sur {
+  display: none;
+  color: var(--text-3);
+}
+.has-car .teinte__sur {
+  display: inline-block;
+}
+.teinte__note {
+  grid-area: note;
+  min-height: 2.72em;
+  margin-block: 6px 0;
+  font-size: 0.9375rem;
+  line-height: 1.36;
+  text-wrap: pretty;
+  color: var(--text-3);
+}
+.teinte__cta {
+  grid-area: cta;
+  margin-block: 18px 0;
+}
+/* said where there is room */
+.teinte__plus {
+  display: none;
+}
+
+/* ---- the pictures */
+.teinte__cadre {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--w) / 2);
+  width: var(--w);
+  height: var(--h);
+  transform: scale(calc(1 + var(--qj) * 0.55));
+  transform-origin: 71% 58%;
+}
+.teinte__vue--nuit .teinte__cadre {
+  bottom: auto;
+  top: calc((var(--area) - var(--h)) * 0.39);
+  transform: scale(calc(1.12 - var(--qn) * 0.12));
+  transform-origin: 50% 47%;
+}
+.teinte__cadre img,
+.teinte__auto img,
+.teinte__voile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* the ceiling comes down with the rest */
+.teinte__vue--jour .teinte__cadre > picture img {
+  top: auto;
+  height: min(100%, calc(var(--area) * 1.3));
+  object-fit: cover;
+  object-position: 100% 0;
+}
+.teinte__auto {
+  position: absolute;
+  left: calc(50% - var(--u) * 355);
+  bottom: var(--sol);
+  width: calc(var(--u) * 566);
+  aspect-ratio: 1536 / 820;
+  transition: opacity 0.25s;
+}
+.teinte__auto.is-swap {
+  opacity: 0;
+}
+.teinte__film {
+  opacity: var(--v);
+  transition: opacity 0.35s;
+}
+/* the golden figure stands on the floor behind the car: it is read through the glass */
+.teinte__chiffre {
+  position: absolute;
+  bottom: calc(var(--u) * 160 + var(--sol));
+  left: calc(50% + var(--u) * 20);
+  margin: 0;
+  font: italic 400 calc(var(--u) * 273) / 0.7 var(--font-serif);
+  letter-spacing: -0.02em;
+}
+.teinte .teinte__chiffre span,
+.tsim__figure,
+.usine__total {
+  padding: 0.1em 0.14em 0.02em 0.06em;
+  white-space: nowrap;
+  background: linear-gradient(178deg, #fff6dc 14%, #f3d792 34%, #d29a3f 60%, #8d5718 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transform: translate(-50%, -50%);
+}
+.teinte .teinte__chiffre span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  opacity: 0;
+  transform: translateX(-50%) translateY(0.04em);
+  transition: opacity 0.3s, transform 0.45s var(--ease);
+}
+.teinte__chiffre small {
+  margin-left: 0.1em;
+  font-size: 0.62em;
+}
+/* the rear window at night: the film covers what is right of --bord, its edge catches the light */
+.teinte__lunette {
+  position: absolute;
+  left: 4.62%;
+  top: 23.3%;
+  width: 90.77%;
+  height: 48.93%;
+  overflow: hidden;
+}
+.teinte__lunette img {
+  opacity: var(--v);
+  -webkit-clip-path: inset(0 0 0 calc(var(--bord) * 1%));
+  clip-path: inset(0 0 0 calc(var(--bord) * 1%));
+  transition: opacity 0.35s;
+}
+.teinte__lunette::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(255, 238, 208, 0.7) 0 1px, rgba(255, 236, 200, 0.1) 1.5px, transparent 7%);
+  opacity: clamp(0, (99 - var(--bord)) / 6, 1);
+  transform: translateX(calc(var(--bord) * 1%));
+}
+.teinte__cote {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: max(34px, calc(var(--area) * 0.61 - var(--h) * 0.28));
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font: italic 400 1.25rem/1 var(--font-serif);
+  color: #f6ecd2;
+  text-shadow: 0 1px 8px #000;
+}
+.teinte__cote span:first-child {
+  opacity: clamp(0, (var(--bord) - 20) / 12, 1);
+}
+.teinte__cote > :last-child {
+  opacity: clamp(0, (82 - var(--bord)) / 16, 1);
+}
+
+/* ---- what --q does: the ceiling goes out, the rear and reversing lights come on, then we are inside */
+.teinte__voile {
+  background: #000;
+  opacity: clamp(0, (var(--qj) - 0.02) / 0.36, 1);
+}
+.teinte__feux {
+  opacity: clamp(0, min((var(--qj) - 0.38) / 0.13, (0.9 - var(--qj)) / 0.16), 1);
+}
+.teinte__vue--nuit {
+  opacity: clamp(0, (var(--qn) - 0.84) / 0.16, 1);
+}
+.teinte__legende,
+.teinte__titre,
+.teinte__note {
+  opacity: clamp(0, (0.44 - var(--qj)) * 8, 1);
+}
+.teinte__nuit > :not(.teinte__vue) {
+  opacity: clamp(0, (var(--qn) - 0.46) * 8, 1);
+}
+.teinte[data-acte='jour'] .teinte__vue--nuit {
+  pointer-events: none;
+}
+
+/* ---- six samples of glass standing in front of the lit ceiling, one cell of it behind each */
+.teinte__verres {
+  --g: 7px;
+  position: relative;
+  isolation: isolate;
+  grid-area: verres;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--g);
+  min-width: 0;
+  max-width: 30rem;
+  margin-block: 4px 0;
+  padding: 11px 0;
+  border: 0;
+  touch-action: pan-y;
+}
+.teinte__verres::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--gutter) * -1);
+  padding: 0 var(--gutter);
+  background: url('/img/scenes/teinte-filet.webp') calc(var(--g) * -0.5) 50% / calc((100% + var(--g)) / 6) auto repeat-x content-box border-box;
+}
+.verre {
+  position: relative;
+  display: block;
+  -webkit-tap-highlight-color: transparent;
+}
+.verre input {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.verre__pane {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--verre);
+  overflow: hidden;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.25s var(--ease), box-shadow 0.25s;
+}
+.verre__pane::before,
+.verre__pane::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #020204;
+  opacity: var(--t);
+}
+.verre__pane::after {
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.2) 0 14%, transparent 14.6% 21%, rgba(255, 255, 255, 0.09) 21.6% 28%, transparent 28.6%);
+  opacity: 1;
+}
+.verre b {
+  position: relative;
+  z-index: 1;
+  font: 600 1.1875rem/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+}
+.verre input:checked + .verre__pane {
+  transform: translateY(-5px);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 24px rgba(var(--accent-rgb), 0.5);
+}
+.verre input:focus-visible + .verre__pane {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+/* what a shade lets through, as a screen shows it: 1 - T^(1/2.2) */
+.verre:nth-of-type(1) {
+  --t: 0.15;
+}
+.verre:nth-of-type(2) {
+  --t: 0.27;
+}
+.verre:nth-of-type(3) {
+  --t: 0.379;
+}
+.verre:nth-of-type(4) {
+  --t: 0.467;
+}
+.verre:nth-of-type(5) {
+  --t: 0.578;
+}
+.verre:nth-of-type(6) {
+  --t: 0.744;
+}
+/* the chosen glass says it to the whole scene, without a script (data-teinte: written by the script, for
+   the browsers that do not know :has()) */
+.teinte:is(:has([value='70']:checked), [data-teinte='70']) {
+  --v: 0.15;
+}
+.teinte:is(:has([value='50']:checked), [data-teinte='50']) {
+  --v: 0.27;
+}
+.teinte:is(:has([value='35']:checked), [data-teinte='35']) {
+  --v: 0.379;
+}
+.teinte:is(:has([value='15']:checked), [data-teinte='15']) {
+  --v: 0.578;
+}
+.teinte:is(:has([value='5']:checked), [data-teinte='5']) {
+  --v: 0.744;
+}
+.teinte [data-t] {
+  display: none;
+}
+.teinte:is(:has([value='70']:checked), [data-teinte='70']) [data-t='70'],
+.teinte:is(:has([value='50']:checked), [data-teinte='50']) [data-t='50'],
+.teinte:is(:has([value='35']:checked), [data-teinte='35']) [data-t='35'],
+.teinte:is(:has([value='25']:checked), [data-teinte='25']) [data-t='25'],
+.teinte:is(:has([value='15']:checked), [data-teinte='15']) [data-t='15'],
+.teinte:is(:has([value='5']:checked), [data-teinte='5']) [data-t='5'] {
+  display: inline;
+  opacity: 1;
+  transform: translateX(-50%);
+}
+@supports not selector(:has(*)) {
+  .teinte:not([data-teinte]) [data-t='25'] {
+    display: inline;
+    opacity: 1;
+  }
+}
+
+/* ---- a choice in cells: the act on the page of the tool, the windows and the car in « Votre prix » */
+.choix {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.choix label {
+  position: relative;
+}
+.choix input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choix span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 2px 6px;
+  height: 100%;
+  min-height: 47px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.choix b,
+.choix i {
+  font: 600 0.9375rem/1.2 var(--font);
+  letter-spacing: -0.01em;
+}
+.choix i {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.choix small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.choix input:checked + span {
+  background: rgba(var(--accent-rgb), 0.15);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.choix input:focus-visible + span {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.teinte__actes {
+  grid-area: actes;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 30rem;
+  margin-block: 8px;
+}
+.teinte__actes span {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 9px;
+  padding-inline: 9px;
+}
+.teinte__actes svg {
+  grid-row: 1 / 3;
+  align-self: center;
+  color: var(--accent);
+}
+.teinte__actes small {
+  grid-column: 2;
+}
+.tsim__zones {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tsim__zones span {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+.tsim__cars {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 359px) {
+  .tsim__choix span {
+    column-gap: 4px;
+    padding-inline: 8px;
+  }
+  .tsim__choix :is(b, i) {
+    font-size: 0.875rem;
+  }
+  .tsim__zones small {
+    white-space: normal;
+  }
+}
+
+/* ---- wide pictures (the same condition as in the template) */
+@media not all and (max-width: 699px) and (orientation: portrait) {
+  .teinte {
+    --area: 60vw;
+    --w: max(100vw, calc(var(--area) * 1.6));
+    --h: calc(var(--w) * 0.625);
+    --u: min(calc(var(--w) / 1920), calc((var(--area) - 8px) / 784));
+    --sol: calc(var(--u) * 10);
+  }
+  .teinte__cadre {
+    left: auto;
+    right: 0;
+    transform-origin: 85% 60%;
+  }
+  .teinte__vue--jour .teinte__cadre {
+    height: max(var(--h), 100%);
+  }
+  .teinte__vue--nuit .teinte__cadre {
+    top: calc((var(--area) - var(--h)) * 0.68);
+    transform-origin: 66% 54%;
+  }
+  .teinte__auto {
+    left: auto;
+    right: calc(var(--u) * 28);
+    width: calc(var(--u) * 1114);
+  }
+  .teinte__chiffre {
+    bottom: calc(var(--u) * 369);
+    left: calc(100% - var(--u) * 420);
+    font-size: calc(var(--u) * 522);
+  }
+  .teinte__lunette {
+    left: 37.86%;
+    top: 18.83%;
+    width: 56.25%;
+    height: 69.67%;
+  }
+  .teinte__cote {
+    left: calc(100% - var(--w) * 0.59);
+    right: calc(var(--w) * 0.086);
+    bottom: max(34px, calc(var(--area) * 0.32 - var(--h) * 0.15));
+    font-size: clamp(1.25rem, 1.9vw, 1.9rem);
+  }
+}
+/* beyond a phone, the net behind the glasses fades on its sides */
+@media (min-width: 560px) {
+  .teinte__verres::before {
+    inset-inline: -72px;
+    padding-inline: 72px;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 13% 87%, transparent), linear-gradient(transparent, #000 14% 86%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+}
+/* ---- texts on the dark side of the picture: wide screens, phones held sideways */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .teinte {
+    --cote: max(var(--gutter), calc((100vw - var(--wide)) / 2));
+    --colonne: min(27rem, 36vw);
+    --area: max(56vw, 560px);
+    --verre: 88px;
+  }
+  .teinte__stage,
+  .teinte__jour,
+  .teinte__nuit {
+    grid-template: '.' 1fr 'titre' auto 'actes' auto 'verres' auto 'prix' auto 'note' auto 'cta' auto 'legende' 1fr / minmax(0, 1fr);
+    min-height: var(--area);
+    padding-bottom: 24px;
+  }
+  .teinte__stage > div > :not(.teinte__vue) {
+    width: var(--colonne);
+    margin-inline: var(--cote) 0;
+  }
+  .teinte__vue {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    height: auto;
+  }
+  .teinte__vue::after {
+    top: 0;
+    height: auto;
+    background: linear-gradient(rgba(5, 5, 6, 0) 82%, #050506), linear-gradient(90deg, rgba(5, 5, 6, 0.93), rgba(5, 5, 6, 0.74) calc(var(--cote) + var(--colonne) * 0.6), rgba(5, 5, 6, 0) calc(var(--cote) + var(--colonne) * 1.4));
+  }
+  .teinte__legende {
+    grid-area: legende;
+    margin-top: 14px;
+  }
+  .teinte__titre {
+    font-size: clamp(2.3rem, 3.9vw, 3.7rem);
+  }
+  .teinte__titre em {
+    display: block;
+    white-space: nowrap;
+  }
+  .teinte__plus {
+    display: inline;
+  }
+  .teinte__verres {
+    --g: 8px;
+    margin-top: 16px;
+  }
+  .teinte__prix {
+    margin-top: 12px;
+    font-size: 1.1875rem;
+  }
+  .teinte__note {
+    margin-top: 10px;
+    font-size: 1rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .teinte {
+    --verre: 54px;
+    --colonne: 46vw;
+    --area: max(300px, calc(100 * var(--vh, 1vh) - var(--header-h)));
+    --u: calc((var(--area) - 6px) / 784);
+  }
+  .teinte__stage,
+  .teinte__jour,
+  .teinte__nuit {
+    padding-bottom: 8px;
+  }
+  .teinte__titre {
+    margin-top: 12px;
+    font-size: 1.6rem;
+  }
+  .teinte__titre em {
+    display: inline;
+  }
+  .teinte__verres {
+    margin-top: 4px;
+  }
+  .teinte__prix,
+  .teinte__note {
+    margin-top: 8px;
+    font-size: 0.9375rem;
+  }
+  .teinte__note {
+    min-height: 0;
+  }
+  .teinte__cta,
+  .teinte__legende {
+    margin-top: 10px;
+  }
+  .teinte__vue--nuit .teinte__cadre {
+    top: calc((var(--area) - var(--h)) * 0.42);
+  }
+  .teinte__cote {
+    left: 51vw;
+  }
+}
+
+/* ---- /vitres-teintees/: the frame is held under the header while the page scrolls */
+@media (min-height: 521px) and (min-width: 340px) {
+  .tour-live .teinte--recit:not(.is-still) {
+    --haut: var(--header-h);
+    --verre: clamp(54px, calc(10.4 * var(--vh, 1vh)), 84px);
+    --panneau: calc(254px + var(--verre));
+    --area: calc(100 * var(--vh, 1vh) - var(--haut) - var(--panneau));
+    --vue: auto;
+    height: 290vh;
+    height: calc(100svh + 190lvh);
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__stage {
+    position: sticky;
+    top: var(--haut);
+    height: calc(100 * var(--vh, 1vh) - var(--haut));
+    min-height: 500px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+}
+/* there, the bar at the bottom of a phone already has the golden button */
+@media (min-width: 340px) and (max-width: 760px) and (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) .teinte__cta {
+    display: none;
+  }
+}
+@media (max-width: 699px) and (max-height: 600px) {
+  .teinte__conseil {
+    display: none;
+  }
+}
+@media (max-width: 699px) and (max-height: 700px) {
+  .teinte--outil {
+    --sol: 4px;
+  }
+  .teinte--outil .teinte__loi {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) {
+    --panneau: calc(212px + var(--verre));
+  }
+  .tour-live .teinte--recit:not(.is-still) .teinte__stage {
+    padding-bottom: 28px;
+  }
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) {
+    --verre: 88px;
+    --panneau: 0px;
+  }
+}
+/* the menu of the page is held there too */
+@media (min-width: 1000px) and (min-height: 521px) {
+  .tour-live .teinte--recit:not(.is-still) {
+    --haut: calc(var(--header-h) + 57px);
+  }
+}
+
+/* ---- /simulateur-vitres-teintees/: the tool is the first screen, its title over the dark of the picture;
+   the night first, the day under the second button (without a script too) */
+.teinte--outil {
+  --q: 1;
+  --verre: clamp(50px, calc(9 * var(--vh, 1vh)), 76px);
+  --area: max(250px, calc(100 * var(--vh, 1vh) - var(--header-h) - 278px - var(--verre)));
+  padding-top: var(--header-h);
+}
+.teinte--outil:has([value='jour']:checked) {
+  --q: 0;
+}
+/* the page opens on the bare window: the film slides over half of it, once */
+@property --bord {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 50;
+}
+@keyframes teinte-pose {
+  from {
+    --bord: 100;
+  }
+}
+.tour-live .teinte--outil {
+  animation: teinte-pose 1.4s 0.7s var(--ease) backwards;
+}
+.teinte--outil .teinte__stage {
+  grid-template-areas: 'vue' 'titre' 'actes' 'verres' 'note' 'prix' 'cta';
+}
+.teinte__tete {
+  z-index: 2;
+  grid-area: vue;
+  align-self: start;
+  padding-top: 10px;
+}
+.teinte__tete .breadcrumb ol {
+  margin-bottom: 7px;
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.teinte__tete h1 {
+  font-size: clamp(1.1rem, 5.7vw, 1.5rem);
+  line-height: 1.12;
+}
+.teinte__tete em {
+  display: block;
+}
+.teinte--outil .teinte__vue::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 124px;
+  background: linear-gradient(#050506, rgba(5, 5, 6, 0.78) 62%, transparent);
+}
+@media (max-width: 760px) {
+  .teinte--outil .teinte__cta {
+    display: none;
+  }
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  /* what is seen begins right under the title: the figure by day, the window at night */
+  .teinte--outil {
+    --u: min(calc(var(--w) / 390), calc((var(--area) - 100px) / 372));
+  }
+  .teinte--outil .teinte__vue--jour .teinte__cadre > picture img {
+    height: calc(var(--area) * 1.2);
+  }
+  .teinte--outil .teinte__vue--nuit .teinte__cadre {
+    top: -38px;
+  }
+  .teinte--outil .teinte__cote {
+    bottom: max(34px, calc(var(--area) - var(--h) * 0.722 + 50px));
+  }
+  /* said by « Votre prix », just below */
+  .teinte--outil .teinte__sur {
+    display: none;
+  }
+}
+/* a tablet held upright: the two buttons and the glasses, then what they say, side by side */
+@media (min-width: 700px) and (max-width: 899px) and (orientation: portrait) {
+  .teinte--outil .teinte__stage {
+    grid-template: 'vue vue' minmax(0, 1fr) 'actes note' auto 'verres prix' auto 'verres cta' auto / minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .teinte--outil {
+    --area: max(290px, calc(100 * var(--vh, 1vh) - var(--header-h) - 210px));
+  }
+  .teinte--outil .teinte__note {
+    align-self: center;
+  }
+  .teinte--outil .teinte__verres {
+    align-self: start;
+  }
+}
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .teinte--outil {
+    --area: max(640px, min(calc(100 * var(--vh, 1vh) - var(--header-h)), 60vw));
+  }
+  .teinte--outil .teinte__stage {
+    grid-template: '.' 1fr 'titre' auto 'actes' auto 'verres' auto 'note' auto 'prix' auto 'cta' auto 'legende' 1fr / minmax(0, 1fr);
+  }
+  .teinte__tete {
+    grid-area: titre;
+    padding-top: 20px;
+  }
+  .teinte__tete h1 {
+    font-size: clamp(2rem, min(3.3vw, calc(5.2 * var(--vh, 1vh))), 3.1rem);
+  }
+  .teinte__tete em {
+    margin-top: 0.3em;
+    font-size: 0.62em;
+    line-height: 1.15;
+  }
+  .teinte__actes {
+    margin-top: 20px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .teinte--outil {
+    --verre: 50px;
+    --area: max(300px, calc(100 * var(--vh, 1vh) - var(--header-h)));
+  }
+  .teinte__tete {
+    padding-top: 8px;
+  }
+  .teinte__tete h1 {
+    font-size: 1.25rem;
+  }
+  .teinte__tete em {
+    margin-top: 0;
+    font-size: 1em;
+  }
+  .teinte__actes {
+    margin-top: 8px;
+  }
+  .teinte--outil .teinte__cta,
+  .teinte--outil .teinte__loi {
+    display: none;
+  }
+  .teinte--outil .teinte__stage {
+    grid-template-rows: 0 auto auto auto auto auto 0 1fr;
+    padding-bottom: 0;
+  }
+}
+
+/* ---- a film on glass already dark: two sheets held against the lit ceiling, what is left where they overlap */
+.usine {
+  overflow: hidden;
+  background: linear-gradient(#050506, rgba(5, 5, 6, 0) 220px);
+}
+.usine__grid {
+  display: grid;
+  gap: 18px 64px;
+}
+.usine__titre {
+  font-size: clamp(1.75rem, 8vw, 2.6rem);
+}
+.usine__titre em {
+  display: block;
+}
+.usine__vue {
+  position: relative;
+  isolation: isolate;
+  height: clamp(180px, 50vw, 300px);
+  margin-inline: calc(var(--gutter) * -1);
+  overflow: hidden;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.usine__vue img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.usine__pane {
+  position: absolute;
+  inset-block: 9% 11%;
+  left: var(--gutter);
+  width: calc(60% - var(--gutter));
+  display: grid;
+  align-content: end;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34), 0 10px 26px rgba(0, 0, 0, 0.35);
+  font: 500 0.8125rem/1.3 var(--font);
+  color: #fff;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  transform: rotate(-1.6deg);
+}
+.usine__pane--film {
+  left: auto;
+  right: var(--gutter);
+  text-align: right;
+  transform: rotate(1.2deg);
+}
+.usine__pane::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.2) 0 9%, transparent 9.4% 15%, rgba(255, 255, 255, 0.08) 15.4% 20%, transparent 20.4%), rgba(2, 2, 4, var(--a));
+}
+.usine__pane--film::before {
+  background: linear-gradient(112deg, transparent 0 62%, rgba(255, 255, 255, 0.12) 62.4% 70%, transparent 70.4%), rgba(2, 2, 4, var(--b));
+}
+.usine__pane b {
+  font: 600 1.5rem/1.1 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.usine__total {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  margin: 0;
+  font: italic 400 3.4rem/1 var(--font-serif);
+}
+.usine__texte > :first-child {
+  margin-top: 0;
+}
+.usine__texte p {
+  color: var(--text-2);
+}
+.usine__texte .usine__dit {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+.usine__dit strong {
+  white-space: nowrap;
+  color: var(--text);
+}
+.usine__curseur {
+  display: block;
+  margin: 10px 0 4px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.usine__curseur output {
+  font-weight: 600;
+  color: var(--text);
+}
+.usine__curseur .range {
+  display: block;
+  height: 34px;
+  accent-color: var(--accent);
+}
+.usine .teinte__verres {
+  --verre: 48px;
+  margin: 0;
+}
+.usine__reglages {
+  max-width: 30rem;
+  margin-bottom: 18px;
+}
+/* two controls that need the script */
+html:not(.js) .usine__reglages {
+  display: none;
+}
+@media (min-width: 900px) {
+  .usine__grid {
+    grid-template: 'titre titre' 'vue texte' / minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .usine__titre {
+    grid-area: titre;
+  }
+  .usine__vue {
+    height: 360px;
+    margin: 0;
+    border-radius: 16px;
+  }
+  .usine__vue img {
+    height: 235%;
+    object-position: 58% 0;
+  }
+  .usine__total {
+    font-size: 4.8rem;
+  }
+  .usine__pane {
+    left: 18px;
+  }
+  .usine__pane--film {
+    left: auto;
+    right: 18px;
+  }
+}
+
+/* ------------------------------------------------ « Votre prix »: it stands behind the car, as the shade did */
+.tsim {
+  --v: 0.467;
+  --l: min(100vw, 600px);
+  padding-top: clamp(22px, 5vw, 72px);
+}
+.tsim__titre {
+  font-size: clamp(1.75rem, 8vw, 2.6rem);
+}
+.tsim__titre em {
+  display: block;
+}
+.tsim__layout {
+  display: grid;
+  grid-template: 'scene' 'legende' 'choix' / minmax(0, 1fr);
+}
+.tsim__stage {
+  position: relative;
+  grid-area: scene;
+  height: calc(var(--l) * 0.66);
+  margin-inline: calc(50% - 50vw);
+  overflow: hidden;
+  background: radial-gradient(closest-side, rgba(196, 134, 62, 0.34), rgba(120, 78, 60, 0.12) 55%, transparent) 50% 0 / var(--l) 96% no-repeat;
+}
+.tsim__stage .teinte__auto {
+  left: calc(50% - var(--l) / 2);
+  right: auto;
+  bottom: 0;
+  width: var(--l);
+}
+.tsim .tsim__figure {
+  position: absolute;
+  bottom: calc(var(--l) * 0.35);
+  left: calc(50% + var(--l) * 0.13);
+  margin: 0;
+  font: italic 400 calc(var(--l) * 0.36) / 0.7 var(--font-serif);
+  letter-spacing: -0.03em;
+  transform: translateX(-50%);
+}
+.tsim[data-zone='front'] .teinte__film {
+  opacity: 0;
+}
+.tsim[data-zone] .teinte__film--avant {
+  opacity: 1;
+}
+/* not fetched until the front windows are asked for */
+.tsim[data-zone='rear'] .teinte__film--avant {
+  display: none;
+}
+.tsim__legende {
+  grid-area: legende;
+  margin: 0;
+}
+.tsim__choix {
+  grid-area: choix;
+  min-width: 0;
+}
+.tsim__said {
+  margin: 16px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.tsim__said strong {
+  color: var(--text);
+  white-space: nowrap;
+}
+.tsim__law {
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  color: var(--text-2);
+}
+.tsim .ctas {
+  margin-top: 16px;
+}
+.tsim__nuit {
+  margin: 14px 0 0;
+}
+.tsim .price-note {
+  margin: 14px 0 0;
+}
+@media (min-width: 960px) {
+  .tsim {
+    --l: min(54vw, 740px);
+  }
+  .tsim__layout {
+    grid-template: 'scene choix' 1fr 'legende choix' auto / minmax(0, 1.35fr) minmax(0, 1fr);
+    column-gap: 48px;
+    align-items: end;
+  }
+  .tsim__stage {
+    align-self: center;
+    margin-inline: 0;
+  }
+  .tsim__cars {
+    margin-top: 10px;
+  }
+}

@@ -150,7 +150,7 @@ export function createPainter({ software = false } = {}) {
 
 /** the relief file that goes with the version of the photo the browser chose:
  * …/porsche-911-detailing-960.webp, …-wide-1600.webp, …-phone.avif */
-export const reliefName = (src) => (/\/realisations\/([a-z0-9-]+?)(?:-(?:320|960|1280|1600))?\.(?:webp|avif)(?:$|\?)/.exec(src) || [])[1];
+export const reliefName = (src) => (/\/realisations\/([a-z0-9-]+?)(?:-(?:320|640|960|1280|1600))?\.(?:webp|avif)(?:$|\?)/.exec(src) || [])[1];
 
 /** a picture of the site, decoded away from the page's own thread. The photo is already in the
  * browser's cache (the page shows it): asked again by its address, it keeps its real size, which an

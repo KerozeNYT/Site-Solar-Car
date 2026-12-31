@@ -20,7 +20,7 @@ export function sceneFor(ctx, s, inline) {
   const section = (id) => (s.sections || []).find((x) => x.id === id);
   const scene = {
     'detailing-carrosserie': () => forfaitsScene(ctx, section('forfaits'), inline),
-    'vitres-teintees': () => teinteScene(ctx),
+    'vitres-teintees': () => teinteScene(ctx) + (process.env.ESSAI_PHOTO ? photoScene(ctx) : ''),
     'renovation-phares': () => pharesScene(ctx),
     'ciel-etoile': () => cielScene(ctx),
     'covering-dechromage': () => filmScene(ctx),
@@ -42,6 +42,7 @@ const FIRST = {
     ['/img/scenes/phares-apres-tel.avif', '(max-width: 599px)'],
     ['/img/scenes/phares-apres-pc.avif', '(min-width: 600px)'],
   ],
+  'covering-dechromage': [['/img/scenes/film-tall.webp', '(max-width: 599px)']],
 };
 export const firstOfScene = (slug) =>
   (FIRST[slug] || []).map(([file, media]) => `\n<link rel="preload" as="image" media="${media}" type="image/${file.split('.').pop()}" href="${file}" fetchpriority="high">`).join('');

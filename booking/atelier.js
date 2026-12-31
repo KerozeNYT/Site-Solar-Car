@@ -1515,7 +1515,8 @@ export function devisGuess(r, text) {
     const f = tintFormulas.find((x) => x.id === formula);
     take(kind ? `vt-${formula}-${kind}` : '', { label: `Vitres teintées — ${f?.label || '3/4 arrière'}`, minutes: 120 });
   }
-  if (/pare-?brise/.test(t)) take(`pb-${tint.windshield.films[0].id}`);
+  // (« hors pare-brise », « sans le pare-brise »: named to be left out)
+  if (/pare-?brise/.test(t.replace(/\b(hors|sans|sauf|pas|excepte)( (le|du|de))? pare-?brise/g, ''))) take(`pb-${tint.windshield.films[0].id}`);
   const lamps = /renovation (de |des )?phares|phares? (jaun|terne|opaque|oxyd)|polissage (de |des )?phares/.test(t);
   if (/\bfeux\b|catadioptre|(teint|fume)\w* (des |les )?phares|phares? (teint|fume)/.test(t)) {
     const both = /feux avant (et|\+) arriere|feux arriere (et|\+) avant/.test(t);

@@ -24,6 +24,8 @@ export async function renderSite(out, assets) {
   const { film } = await load('content/film.js');
   // the drawn scenes: their texts and switches (src/js/scenes/, src/templates/scenes/)
   const { scenes } = await load('content/scenes.js');
+  const { simulateurPage } = await load('src/templates/simulateur.js');
+  const { simulateur } = await load('content/simulateur.js');
   const pricing = await load('content/pricing.js');
   const B = await load('content/booking.js');
   // what the booking page offers (content/booking.js, prices from content/pricing.js)
@@ -134,6 +136,7 @@ export async function renderSite(out, assets) {
     ...Object.entries(T.CHAPTER_PLANS).map(([slug, plan]) => [`${plan.path.slice(1)}index.html`, T.servicePage(ctx, site.services.find((x) => x.slug === slug), { chapters: plan })]),
     ...site.services.map((s) => [`${s.slug}/index.html`, T.servicePage(ctx, s)]),
     ['tarifs/index.html', T.tarifsPage(ctx)],
+    ...(scenes.teinte?.on ? [[`${simulateur.path.slice(1)}index.html`, simulateurPage(ctx)]] : []),
     ['atelier-vouvray/index.html', T.atelierPage(ctx)],
     ['guides/index.html', T.guidesIndexPage(ctx)],
     ['actualites/index.html', T.newsPage(ctx)],
@@ -182,6 +185,7 @@ export async function renderSite(out, assets) {
     ...models.map((m) => [`/${m.slug}/`, '0.8', null]),
     ...landings.map((l) => [`/${l.slug}/`, '0.8', null]),
     ['/tarifs/', '0.9', null],
+    ...(scenes.teinte?.on ? [[simulateur.path, '0.8', null]] : []),
     ['/atelier-vouvray/', '0.8', 'final'],
     ['/contact/', '0.8', null],
     // online booking, once its server is deployed (content/booking.js `api`)
