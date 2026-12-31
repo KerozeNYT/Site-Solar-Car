@@ -485,10 +485,10 @@ document.addEventListener('click', (e) => {
   const hit = e.target.closest?.('[data-voiture-open]');
   if (!hit || !('showModal' in HTMLDialogElement.prototype)) return;
   e.preventDefault();
-  carFile().then((m) => m.openCar());
+  carFile().then((m) => m.openCar(hit));
 });
 try {
-  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], a[href*="wa.me"], #f-car, [data-booking]')) carFile().then((m) => m.applyCar());
+  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], a[href*="Ma%20voiture"], #f-car')) carFile().then((m) => m.applyCar());
 } catch {
   // no storage: nothing is known
 }
