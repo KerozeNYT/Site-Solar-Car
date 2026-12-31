@@ -26,7 +26,7 @@ const layer = (w, h) => {
   const c = document.createElement('canvas');
   [c.width, c.height] = [Math.ceil(w), Math.ceil(h)];
   const g = c.getContext('2d');
-  g.imageSmoothingQuality = 'high';
+  g.imageSmoothingQuality = 'medium';
   return g;
 };
 /** a row of round lights, one per list of steps [place, colour] */
@@ -101,29 +101,44 @@ export async function start(sec, { software = false, calm = false } = {}) {
     [P, C, L, S] = [0, 0, 0, 0].map(() => layer(w, h));
     P.drawImage(on.real, at.x, at.y, iw * k, ih * k);
     // the cloth of the roof, a hole on each star; the holes take the colour left around them, from close and
-    // from further. Nothing goes over the edge of the roof: the seats stay sharp.
-    C.drawImage(P.canvas, 0, 0);
+    // from further. Nothing goes over the edge of the roof: the seats stay sharp. (A cloth almost black is
+    // first made brighter, `on.veil[4]` times twice: eight bits are too few to average it.)
     const R = layer(w, h);
     for (const g of [C, R]) {
-      g.save();
+      g.drawImage(P.canvas, 0, 0);
       g.beginPath();
       for (const [x, y] of on.edge) g.lineTo(at.x + x * at.s, at.y + y * at.s);
-      g.clip();
     }
-    R.drawImage(P.canvas, 0, 0);
+    R.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < on.veil[4]; i++) R.drawImage(R.canvas, 0, 0);
+    R.globalCompositeOperation = 'destination-in';
+    R.fill();
     R.globalCompositeOperation = 'destination-out';
     for (const s of on.stars) R.drawImage(dot, ...round(s, 1.7, 5));
-    const fills = [R.canvas];
-    for (const part of [4, 16, 64]) {
-      const f = layer(w / part, h / part);
-      f.drawImage(fills[0], 0, 0, f.canvas.width, f.canvas.height);
-      fills.unshift(f.canvas);
+    const M = layer(w / 4, h / 4);
+    M.globalCompositeOperation = 'destination-over';
+    let near = R.canvas;
+    for (const [part, coats] of [[4, 0], [16, 3], [64, 6]]) {
+      const [f, full] = [layer(w / part, h / part), layer(w / part, h / part)];
+      f.drawImage(near, 0, 0, f.canvas.width, f.canvas.height);
+      near = f.canvas;
+      // (thin where there were many stars: several coats)
+      full.drawImage(near, 0, 0);
+      for (let i = 0; i < coats; i++) full.drawImage(full.canvas, 0, 0);
+      M.drawImage(full.canvas, 0, 0, w / 4, h / 4);
     }
-    fills.forEach((f, i) => {
-      C.globalAlpha = i > 1 ? 0.5 : 1;
-      // (a small one is thin where there were many stars: several coats)
-      for (let n = [9, 5, 1, 1][i]; n--; ) C.drawImage(f, 0, 0, w, h);
-    });
+    R.globalAlpha = 0.6;
+    R.globalCompositeOperation = 'source-atop';
+    R.drawImage(M.canvas, 0, 0, w, h);
+    R.globalAlpha = 1;
+    R.globalCompositeOperation = 'destination-over';
+    R.drawImage(M.canvas, 0, 0, w, h);
+    C.save();
+    C.clip();
+    C.fillRect(0, 0, w, h);
+    C.globalCompositeOperation = 'lighter';
+    C.globalAlpha = 0.5 ** on.veil[4];
+    C.drawImage(R.canvas, 0, 0);
     C.restore();
     L.drawImage(P.canvas, 0, 0);
     L.globalCompositeOperation = 'difference';
@@ -163,7 +178,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
     kept = new Uint8Array(n);
     points = lights(own ? TINTS : on.tints);
     place();
-    kept.set(on.stars.map((s, i) => +(rank(s, i) < part)));
+    if (part) kept.set(on.stars.map((s, i) => +(rank(s, i) < part)));
     kept.forEach((k, i) => k && uncover(i));
     lit = kept.reduce((a, b) => a + b, 0);
     glow = lit / n;
@@ -411,8 +426,11 @@ export async function start(sec, { software = false, calm = false } = {}) {
     sec.dataset.sky = id;
     night();
     done(false);
-    if (own) (say(), mine());
-    else flood(0.5, 1, 1000);
+    if (own) {
+      say();
+      mine();
+      state.textContent = `Simulation. ${said.textContent}`;
+    } else flood(0.5, 1, 1000);
     gesture();
     quote();
     view.wake();

@@ -3,7 +3,7 @@
    `.tour-live` = motion is welcome: the stage stays while the page goes by a little. */
 .ciel {
   position: relative;
-  scroll-margin-top: var(--header-h);
+  scroll-margin-top: -12px; /* right under the header (html: scroll-padding-top) */
   background: var(--bg);
 }
 .ciel__stage {
@@ -17,7 +17,7 @@
 .tour-live .ciel:not(.is-still)::after {
   content: '';
   display: block;
-  height: 48vh;
+  height: 28vh;
 }
 .tour-live .ciel:not(.is-still) .ciel__stage {
   position: sticky;
@@ -29,6 +29,9 @@
   inset: 0 0 auto;
   height: min(100%, 150vw);
   overflow: hidden;
+  isolation: isolate;
+  /* while the photo comes: a piece of it, out of focus */
+  background: url(/img/scenes/ciel-multicolore-vignette.webp) center / cover;
 }
 .ciel__photo {
   position: absolute;
@@ -43,6 +46,7 @@
 html.js .ciel:not(.is-still, .is-tired) .ciel__roof::before {
   content: '';
   position: absolute;
+  z-index: 1;
   inset: 0;
   background: linear-gradient(97deg, rgba(4, 5, 8, 0) 36%, rgba(4, 5, 8, 0.95) 48%);
   animation: ciel-veil 0.6s 6s forwards;
@@ -54,6 +58,7 @@ html.js .ciel:not(.is-still, .is-tired) .ciel__roof::before {
 }
 .ciel .scene__canvas {
   display: block;
+  z-index: 2;
   opacity: 0;
 }
 .ciel.is-live .scene__canvas {
@@ -64,6 +69,7 @@ html.js .ciel:not(.is-still, .is-tired) .ciel__roof::before {
 .ciel__roof::after {
   content: '';
   position: absolute;
+  z-index: 3;
   inset: 0;
   background: linear-gradient(rgba(7, 8, 10, 0) 74%, var(--bg) 99%);
   pointer-events: none;
@@ -104,6 +110,7 @@ html.js .ciel:not(.is-still, .is-tired) .ciel__roof::before {
 }
 .ciel__line .simu {
   margin: 0;
+  color: var(--text-2);
 }
 .ciel__line .simu a {
   color: var(--text);
@@ -130,44 +137,47 @@ a.ciel__switch {
   align-items: center;
 }
 
-/* one sky at a time. With JavaScript: data-sky; without: the radio itself, where :has() is known */
+/* one sky at a time: data-sky says which one is drawn */
 .ciel [data-for],
 .ciel__off,
 .ciel__mine,
 .ciel__said,
 .ciel__own,
-.ciel .ciel__to3d,
-html:not(.js) .ciel__switch,
-html:not(.js) .ciel__pick:last-child {
+.ciel .ciel__to3d {
   display: none;
 }
-html:not(.js) .ciel [data-for='multicolore'],
 .ciel[data-sky='multicolore'] picture[data-for='multicolore'],
+.ciel[data-sky='own'] picture[data-for='multicolore'],
 .ciel[data-sky='violet'] picture[data-for='violet'],
 .ciel[data-sky='bleu'] picture[data-for='bleu'],
-.ciel[data-sky='own'] picture[data-for='multicolore'],
 .ciel.is-lit[data-sky='multicolore'] .ciel__on[data-for='multicolore'],
 .ciel.is-lit[data-sky='violet'] .ciel__on[data-for='violet'],
 .ciel.is-lit[data-sky='bleu'] .ciel__on[data-for='bleu'],
-.ciel.is-still[data-sky='multicolore'] .ciel__on[data-for='multicolore'],
-.ciel.is-live:not(.is-lit, [data-sky='own']) .ciel__off,
+html.js .ciel:not(.is-lit, .is-still, .is-tired, [data-sky='own']) .ciel__off,
 .ciel[data-sky='own'] .ciel__mine {
   display: block;
 }
-html:not(.js) .ciel:has([value='violet']:checked) [data-for='multicolore'],
-html:not(.js) .ciel:has([value='bleu']:checked) [data-for='multicolore'] {
-  display: none;
-}
-html:not(.js) .ciel:has([value='violet']:checked) [data-for='violet'],
-html:not(.js) .ciel:has([value='bleu']:checked) [data-for='bleu'] {
-  display: block;
-}
-.ciel:not(.is-live) .ciel__switch,
-.ciel[data-sky='own'] button.ciel__switch {
-  display: none;
-}
 .ciel[data-sky='own'] .ciel__to3d {
   display: inline-flex;
+}
+.ciel[data-sky='own'] button.ciel__switch,
+.ciel:not(.is-live) .ciel__switch,
+html:not(.js) .ciel__pick:last-child,
+.ciel:is(.is-still, .is-tired) .ciel__pick:last-child {
+  display: none;
+}
+/* no drawing (no JavaScript, or it failed): three photos, chosen by the radios themselves where :has() is known */
+html:not(.js) .ciel__on[data-for='multicolore'],
+.ciel:is(.is-still, .is-tired) .ciel__on[data-for='multicolore'] {
+  display: block;
+}
+:is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='violet']:checked) [data-for='multicolore'],
+:is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='bleu']:checked) [data-for='multicolore'] {
+  display: none;
+}
+:is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='violet']:checked) [data-for='violet'],
+:is(html:not(.js) .ciel, .ciel.is-still, .ciel.is-tired):has([value='bleu']:checked) [data-for='bleu'] {
+  display: block;
 }
 /* the sentence gives its place to the visitor's own sky */
 .ciel[data-sky='own'] .ciel__title {
@@ -298,7 +308,6 @@ html:not(.js) .ciel:has([value='bleu']:checked) [data-for='bleu'] {
 /* the 3D configurator, folded (src/templates/sims.js) */
 .ciel3d {
   border-block: 1px solid var(--line);
-  scroll-margin-top: var(--header-h);
 }
 .ciel3d > summary {
   list-style: none;
@@ -336,6 +345,9 @@ html:not(.js) .ciel:has([value='bleu']:checked) [data-for='bleu'] {
   transform: rotate(45deg);
   transition: transform 0.25s;
 }
+.ciel3d[open] > summary .container > span {
+  display: none;
+}
 .ciel3d[open] > summary .container::after {
   margin-top: -3px;
   transform: rotate(225deg);
@@ -361,7 +373,7 @@ html:not(.js) .ciel:has([value='bleu']:checked) [data-for='bleu'] {
     touch-action: auto;
   }
   .tour-live .ciel:not(.is-still)::after {
-    height: 40vh;
+    height: 28vh;
   }
   .ciel__roof {
     inset: 0 0 0 36%;
@@ -414,6 +426,9 @@ html:not(.js) .ciel:has([value='bleu']:checked) [data-for='bleu'] {
   }
 }
 @media (min-width: 1000px) {
+  .ciel {
+    scroll-margin-top: -16px;
+  }
   .ciel__stage {
     height: min(100vh - var(--header-h) - 58px, 60vw);
     height: min(100svh - var(--header-h) - 58px, 60vw);
