@@ -650,6 +650,8 @@ export const services = [
     cardPhoto: { id: 'volvo-xc90-phares-avant-apres', focus: '50% 50%' },
     // the page header: the same before / after, the headlight cut in two
     heroPhoto: 'volvo-xc90-phares-avant-apres',
+    // the scene under the title is made of the same photos: the header then goes without its own
+    heroBare: true,
     still: 'headlights',
     name: 'Rénovation de phares',
     short: 'Phares jaunis, ternes ou opaques : ponçage, polissage et protection anti-UV.',

@@ -1206,7 +1206,7 @@ function askStrip(ctx, B, a) {
 function reviewsBand(ctx) {
   const b = ctx.business;
   if (!(b.google?.placeId && b.google?.mapsApiKey)) return '';
-  return `<section class="section section--tight reviews reviews--band" aria-label="Avis Google de nos clients" data-reviews data-place="${esc(b.google.placeId)}" data-key="${esc(b.google.mapsApiKey)}">
+  return `<section class="section section--tight reviews reviews--band" id="avis-google" aria-label="Avis Google de nos clients" data-reviews data-place="${esc(b.google.placeId)}" data-key="${esc(b.google.mapsApiKey)}">
     <div class="container reviews--band__head"><h2 data-reviews-title hidden>Ce que disent nos clients</h2><p>Pour vous faire une idée avant de venir, <a href="${esc(placeLinks(b).maps)}" rel="noopener" target="_blank">lisez les avis de nos clients sur Google</a>.</p></div>
     <div class="container reviews__live" data-reviews-list hidden></div>
   </section>`;
@@ -1485,14 +1485,14 @@ function serviceTop(ctx, s, { media, acts, toc, scene = '', cls = '' }) {
   const lead = `<p class="lead">${esc(B?.lead || s.intro)}</p>`;
   const proof = heroProof(ctx, s);
   return `<header class="service-hero${cls}" id="tete">
-      ${media}
+      ${s.heroBare && scene ? '' : media}
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1${/\*[^*]{27,}\*/.test(s.h1) ? ' class="h1--long"' : ''}>${rich(s.h1)}${h1Place(s)}</h1>
+        <h1${s.h1.length > 24 ? ` class="h1--deux${/\*[^*]{27,}\*/.test(s.h1) ? ' h1--long' : ''}"` : ''}>${rich(s.h1)}${h1Place(s)}</h1>
         ${heroKey(ctx, B)}
         ${scene ? '' : lead}
-        <div class="ctas">${acts}</div>
+        ${s.heroBare && scene ? '' /* its button is in the scene, on the same screen */ : `<div class="ctas">${acts}</div>`}
         ${scene ? '' : proof}
       </div>
     </header>
@@ -1528,10 +1528,11 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   const B = brefOf(s.slug);
   // the simulators come first (window tint, starlight): « En bref » follows them; elsewhere it opens the page
   const simFirst = ['vitres-teintees', 'ciel-etoile'].includes(s.slug);
-  const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
   const scene = chapters ? '' : sceneFor(ctx, s, inline);
+  // (the job of the header is not shown twice; its before / after is, unless the scene is made of it)
+  const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter && !(s.heroBare && scene) ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
   const body = `
-  <article class="service${scene ? ' service--scene' : ''}">
+  <article class="service${scene ? ` service--scene${s.heroBare ? ' service--nu' : ''}` : ''}">
     ${serviceTop(ctx, s, {
       scene,
       media: `<div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>`,
@@ -1593,9 +1594,11 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       bar: barOf(B),
       extra: chapters ? `<style>${chaptersCss}</style>` : [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
       preload: `${
-        hero
-          ? heroPreload(hero, { scene })
-          : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
+        s.heroBare && scene
+          ? ''
+          : hero
+            ? heroPreload(hero, { scene })
+            : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
       }${scene ? firstOfScene(s.slug) : ''}`,
     },
     body

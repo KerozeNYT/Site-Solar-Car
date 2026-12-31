@@ -27,6 +27,7 @@ import { bookingRules as R, lightsBooking, atelierExtras } from './booking.js';
 import { glazing as G } from './regulation.js';
 import { tours } from './from-tours.js';
 import { models } from './models.js';
+import phares from './scenes/phares.js';
 
 const e = (n) => formatPrice(n).replace(/\u202f/g, '\u00a0');
 const rear = Object.values(tint.rearPackage);
@@ -241,7 +242,7 @@ export const brefs = {
     toc: [
       ['Tarifs', 'tarifs'],
       ['Pourquoi', 'phares-pourquoi'],
-      ['Photos et avis', 'works-renovation-phares'],
+      phares.on ? ['Avis', 'avis-google'] : ['Photos et avis', 'works-renovation-phares'],
       ['Les étapes', 'phares-etapes'],
       ['Limites', 'phares-limites'],
       ['Questions', 'faq-title'],
