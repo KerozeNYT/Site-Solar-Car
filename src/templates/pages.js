@@ -1164,8 +1164,10 @@ const brefOf = (slug) => brefs[slug] || null;
 
 /** the line under the title: the price first, what it covers, the time, then the Google rating, as
  *  Google gives it at the visit: all of it above the bar of a phone, even a short one */
+// (`zone`: « Dès 210 € », then the price of the visitor's car once it is said, src/js/voiture.js)
+const keyPrice = (price, zone) => `<strong${zone ? ` data-voiture-prix="${zone}"` : ''}>${esc(price)}</strong>`;
 const heroKey = (ctx, B) =>
-  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
+  B ? `<ul class="hero-key"><li class="hero-key__price">${keyPrice(B.key.price, B.key.zone)} <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
 
 /** the bar at the bottom of a phone, for that service */
 const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
@@ -2369,7 +2371,7 @@ export function guidePage(ctx, x) {
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/guides/">Guides</a></li><li aria-current="page">${esc(x.title)}</li></ol></nav>
         <p class="kicker"><span>${esc(x.kicker)}</span></p>
         <h1>${txt(x.title).replace(' ce que ', ' ce\u00a0que ')}</h1>
-        ${cle ? `<p class="guide__key"><strong>${esc(cle.key)}</strong> <span>${esc(cle.note)}</span></p>` : ''}
+        ${cle ? `<p class="guide__key">${keyPrice(cle.key, cle.zone)} <span>${esc(cle.note)}</span></p>` : ''}
         ${cle?.go ? `<p class="guide__go"><a class="btn btn--primary" href="${cle.go[1]}">${esc(cle.go[0])}</a></p>` : ''}
       </div>
       <div class="guide__media">${realOr(ctx, cle?.head ? { ...x.photo, ...cle.head } : x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1000px) 46vw, 100vw' })}</div>
@@ -3182,7 +3184,7 @@ export function zonePage(ctx, z) {
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
       <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
-      <ul class="hero-key"><li class="hero-key__price"><strong>Dès ${esc(vars.priceFrom)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
+      <ul class="hero-key"><li class="hero-key__price">${keyPrice(`Dès ${vars.priceFrom}`, 'rear')} <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
       <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}
