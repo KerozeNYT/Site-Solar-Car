@@ -1152,6 +1152,16 @@ p {
   .tour-live .film .hero-quick__label {
     display: none;
   }
+  /* the end of the film: the address and the telephone, clear of the tabs */
+  .tour-live .film .contact-lines > :nth-child(n + 3) {
+    display: none;
+  }
+}
+/* a tablet upright: the name and its line, the buttons, take the room they need */
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 861px) {
+  .tour-live .film .chapter[data-chapter='hero'] .chapter__copy {
+    max-width: 58vw;
+  }
 }
 /* lower still: the line under the name already says the trade */
 @media (min-width: 761px) and (max-height: 600px) {
@@ -1615,8 +1625,8 @@ p {
 .tour-live .film .chapter[data-chapter='hero'] .chapter__copy {
   z-index: 2;
 }
-/* on a large screen, the tabs wait for the film: the direct links beside them say the same */
-@media (min-width: 1200px) {
+/* where the direct links show, the tabs wait for the film: they say the same */
+@media (min-width: 1200px), (min-width: 761px) and (min-height: 861px) {
   .tour-live .film .film__tabs {
     transition: opacity 0.3s ease, visibility 0.3s;
   }
@@ -1627,9 +1637,13 @@ p {
 }
 /* the bar of tabs: one per service shown in the film, the current one in gold */
 .tour-live .film .film__hud {
+  z-index: 3; /* over the veil of the opening */
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
+}
+.tour-live .film .tour__skip {
+  z-index: 3;
 }
 .film__tabs ul {
   display: flex;
@@ -4065,6 +4079,12 @@ p {
 @media (max-width: 359px) {
   .action-bar > a {
     font-size: 0.7rem;
+  }
+  /* « Atelier à Vouvray, près de Tours (37) » on one line */
+  .chapter[data-chapter='hero'] .kicker {
+    gap: 0.5em;
+    font-size: 0.64rem;
+    letter-spacing: 0.04em;
   }
 }
 /* the appointment and the quote are in the bar, on the same screen: the header of a page keeps the
