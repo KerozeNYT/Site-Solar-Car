@@ -175,6 +175,7 @@ export async function start(sec, { calm = false } = {}) {
     };
     addEventListener('scroll', follow, { passive: true });
     addEventListener('resize', follow, { passive: true });
+    draw(); // the picture under the hand is the one that is seen
     follow();
   } else {
     edge = 50;

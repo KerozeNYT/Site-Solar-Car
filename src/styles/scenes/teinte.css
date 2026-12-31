@@ -72,6 +72,7 @@
   grid-area: vue;
   height: var(--vue);
   overflow: hidden;
+  cursor: ew-resize;
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
@@ -164,6 +165,8 @@
 .teinte__vue--jour .teinte__cadre > picture img {
   top: auto;
   height: min(100%, calc(var(--area) * 1.3));
+  object-fit: cover;
+  object-position: 100% 0;
 }
 .teinte__auto {
   position: absolute;
@@ -480,7 +483,8 @@
 }
 .teinte__actes span {
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 11px;
+  column-gap: 9px;
+  padding-inline: 9px;
 }
 .teinte__actes svg {
   grid-row: 1 / 3;
@@ -514,6 +518,9 @@
     left: auto;
     right: 0;
     transform-origin: 85% 60%;
+  }
+  .teinte__vue--jour .teinte__cadre {
+    height: max(var(--h), 100%);
   }
   .teinte__vue--nuit .teinte__cadre {
     top: calc((var(--area) - var(--h)) * 0.68);
@@ -580,10 +587,11 @@
   .teinte__vue::after {
     top: 0;
     height: auto;
-    background: linear-gradient(rgba(5, 5, 6, 0) 82%, #050506), linear-gradient(90deg, rgba(5, 5, 6, 0.86), rgba(5, 5, 6, 0.6) calc(var(--cote) + var(--colonne) * 0.64), rgba(5, 5, 6, 0) calc(var(--cote) + var(--colonne) * 1.4));
+    background: linear-gradient(rgba(5, 5, 6, 0) 82%, #050506), linear-gradient(90deg, rgba(5, 5, 6, 0.93), rgba(5, 5, 6, 0.74) calc(var(--cote) + var(--colonne) * 0.6), rgba(5, 5, 6, 0) calc(var(--cote) + var(--colonne) * 1.4));
   }
   .teinte__legende {
     grid-area: legende;
+    margin-top: 14px;
   }
   .teinte__titre {
     font-size: clamp(2.3rem, 3.9vw, 3.7rem);
@@ -644,6 +652,9 @@
   }
   .teinte__vue--nuit .teinte__cadre {
     top: calc((var(--area) - var(--h)) * 0.42);
+  }
+  .teinte__cote {
+    left: 51vw;
   }
 }
 
@@ -780,10 +791,29 @@
   .teinte--outil .teinte__cote {
     bottom: max(34px, calc(var(--area) - var(--h) * 0.722 + 50px));
   }
+  /* said by « Votre prix », just below */
+  .teinte--outil .teinte__sur {
+    display: none;
+  }
+}
+/* a tablet held upright: the two buttons and the glasses, then what they say, side by side */
+@media (min-width: 700px) and (max-width: 899px) and (orientation: portrait) {
+  .teinte--outil .teinte__stage {
+    grid-template: 'vue vue' minmax(0, 1fr) 'actes note' auto 'verres prix' auto 'verres cta' auto / minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .teinte--outil {
+    --area: max(290px, calc(100 * var(--vh, 1vh) - var(--header-h) - 210px));
+  }
+  .teinte--outil .teinte__note {
+    align-self: center;
+  }
+  .teinte--outil .teinte__verres {
+    align-self: start;
+  }
 }
 @media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
   .teinte--outil {
-    --area: max(560px, min(calc(100 * var(--vh, 1vh) - var(--header-h)), 60vw));
+    --area: max(640px, min(calc(100 * var(--vh, 1vh) - var(--header-h)), 60vw));
   }
   .teinte--outil .teinte__stage {
     grid-template: '.' 1fr 'titre' auto 'actes' auto 'verres' auto 'note' auto 'prix' auto 'cta' auto 'legende' 1fr / minmax(0, 1fr);
@@ -793,7 +823,7 @@
     padding-top: 20px;
   }
   .teinte__tete h1 {
-    font-size: clamp(2rem, 3.3vw, 3.1rem);
+    font-size: clamp(2rem, min(3.3vw, calc(5.2 * var(--vh, 1vh))), 3.1rem);
   }
   .teinte__tete em {
     margin-top: 0.3em;
@@ -801,12 +831,40 @@
     line-height: 1.15;
   }
   .teinte__actes {
-    margin-top: 22px;
+    margin-top: 20px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .teinte--outil {
+    --verre: 50px;
+    --area: max(300px, calc(100 * var(--vh, 1vh) - var(--header-h)));
+  }
+  .teinte__tete {
+    padding-top: 8px;
+  }
+  .teinte__tete h1 {
+    font-size: 1.25rem;
+  }
+  .teinte__tete em {
+    margin-top: 0;
+    font-size: 1em;
+  }
+  .teinte__actes {
+    margin-top: 8px;
+  }
+  .teinte--outil .teinte__cta,
+  .teinte--outil .teinte__loi {
+    display: none;
+  }
+  .teinte--outil .teinte__stage {
+    grid-template-rows: 0 auto auto auto auto auto 0 1fr;
+    padding-bottom: 0;
   }
 }
 
 /* ---- a film on glass already dark: two sheets held against the lit ceiling, what is left where they overlap */
 .usine {
+  overflow: hidden;
   background: linear-gradient(#050506, rgba(5, 5, 6, 0) 220px);
 }
 .usine__grid {

@@ -69,7 +69,7 @@ export function simulateurPage(ctx) {
   const online = !!ctx.booking?.bookingRules?.api;
   const head = `<nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/vitres-teintees/">Vitres teintées</a></li><li aria-current="page">${esc(S.crumb)}</li></ol></nav>
       <h1 class="giant" id="teinte-titre">${rich(h1)}</h1>`;
-  const cta = `${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres&amp;formule=rear" data-teinte-rdv>Prendre RDV</a>' : ''}<a class="btn btn--ghost" href="#votre-prix" data-scroll>Le prix pour votre voiture</a>`;
+  const cta = `${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres&amp;formule=rear" data-teinte-rdv>Prendre RDV</a>' : ''}<a class="btn btn--ghost" href="#votre-prix" data-scroll>Votre prix</a>`;
   const body = `
   ${teinteScene(ctx, { tool: { head, acts: S.acts, cta } })}
   ${factoryBlock(ctx)}
