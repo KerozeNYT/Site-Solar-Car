@@ -1,5 +1,26 @@
 # Journal des changements
 
+## 31 décembre 2026 — Site : le geste du métier sur chaque page (en préparation, pas en ligne)
+
+- **Le principe** : l'écran devient la matière de l'atelier. Un passage du doigt ou de la souris, ou la page qui défile, et une vitre s'assombrit, un film se soulève, un phare redevient clair, un ciel s'allume. Le prix est à côté, une vraie photo suit. Ce qui est dessiné porte le mot « Simulation ». Sans carte graphique, sur un appareil lent, avec « réduire les animations » ou sans JavaScript, une image fixe prend la place du dessin et tout reste lisible. Chaque scène s'éteint avec un mot (`on: false`).
+- **Accueil** : après le film, six bandes, une par prestation, avec leur prix. La voiture de la bande ouverte sort de son cadre. Ensuite, une voiture dans le noir : le pouce polit son capot. Puis le vrai phare du Volvo XC90, trois vraies voitures, et pour finir le plafond de l'atelier allumé autour du numéro de téléphone.
+- **Vitres teintées** : la page s'ouvre sur six verres, de 70 à 5 %. On glisse, les vitres arrière changent de teinte, de jour sous le plafond de l'atelier, puis de nuit vues de la banquette. Les vitres avant restent claires, la règle des 70 % est écrite dessous. « Votre prix » montre les dix catégories d'un coup d'œil.
+- **Nouvelle page « Simulateur de vitres teintées »** (`/simulateur-vitres-teintees/`) : de nuit, de jour, ou sur la photo de sa propre voiture. Vitres déjà foncées d'usine, loi teinte par teinte, huit réponses courtes. Gratuite, sans compte.
+- **« Essayez sur votre voiture. »** : le visiteur prend ou choisit une photo, entoure une vitre arrière du doigt, et la teinte se pose dessus. L'image part avec sa demande de devis, ou reste sur son téléphone. Aucune teinte n'est montrée sur une vitre avant ni sur un pare-brise. En plein jour, la caméra peut aussi servir de vitre teintée. La photo reste sur l'appareil tant que le devis n'est pas envoyé.
+- **Votre voiture, dite une seule fois** : « Golf » ou « 3008 », et ses prix s'affichent partout, jusque dans la réservation, le devis et le message WhatsApp. 475 modèles, dont 16 sur devis, et un tableau « Dans quelle catégorie entre votre voiture ? » lisible par Google. Gardée 90 jours dans le navigateur, « L'oublier » l'efface. L'outil de l'atelier lit la même liste.
+- **Covering** : un panneau noir laqué, un film que la main soulève, la laque intacte dessous. Cinq films, ceux que l'atelier a posés, chacun avec sa vraie voiture.
+- **Detailing** : les quatre forfaits en quatre reflets, des rayures aux gouttes d'eau, avec leurs prix.
+- **Phares** : « Rallumez la route. » Les deux vraies photos du Volvo XC90, recalées l'une sur l'autre. Seule la route est dessinée, et la légende le dit.
+- **Ciel étoilé** : le toit de l'Audi S1, chaque étoile à sa place exacte, relevée sur la photo. « Le vôtre » : nombre d'étoiles et couleur, repris dans le devis. Le configurateur 3D est gardé, replié dessous.
+- **Guides** : la question, la réponse en une ligne et une vraie photo dès le premier écran.
+- **D'une page à l'autre** : la photo touchée grandit jusqu'à devenir l'en-tête de sa page, puis revient dans sa carte au retour (accueil, réalisations, guides).
+- **Sur téléphone** : Appeler, WhatsApp, Devis et Prendre RDV en bas de tous les écrans, un seul bouton doré à la fois, un menu plein écran avec les prix, un bandeau de cookies plus petit. Les pages avec une scène ont un en-tête court : titre, prix, durée, avis.
+- **Vitesse** : chaque page n'emporte que ses propres styles (54 à 126 Ko, contre 280 pour tout le site), les lignes ne bougent plus quand les polices arrivent, et le film d'accueil s'arrête de télécharger quand on l'a dépassé (9 Mo au lieu de 25).
+- **Safari** : les 82 pages, les scènes, la réservation et l'essai sur photo passés sous son moteur (WebKit). Le grand prix des en-têtes y perdait sa police, corrigé. Reste à essayer sur un vrai iPhone.
+- **Assistants des navigateurs** : les prix, les créneaux libres et le formulaire de devis leur sont proposés comme outils. Ils ne réservent rien et n'envoient rien à la place du visiteur.
+- **Serveur de réservation à mettre en ligne avant le site, ou en même temps** : il reçoit les nouveaux noms de statistiques et la liste des voitures. Une demande « hors pare-brise » n'ajoute plus de film de pare-brise au devis préparé.
+- Technique : mode d'emploi dans `docs/SCENES.md`. Textes : `content/scenes/`, `content/simulateur.js`, `content/voitures.js`, `content/guides-cles.js`. Dessins : `src/js/scenes/`, `src/templates/scenes/`, `src/styles/scenes/`. Construction : `scripts/styles.mjs` (styles par page), `scripts/polices-attente.py`, `scripts/scenes-fixes.mjs`.
+
 ## 30 décembre 2026 — Site : photos en relief, plein écran, passage d'une page à l'autre (en préparation, pas en ligne)
 
 - **Photos en relief** : sur toutes les vraies photos, la voiture se détache du décor quand la page défile, quand la souris bouge ou quand le téléphone s'incline. La photo n'est jamais modifiée : au repos, vue de face, c'est exactement elle. Sans carte graphique, avec « réduire les animations » ou l'économie de données, elle reste à plat.
