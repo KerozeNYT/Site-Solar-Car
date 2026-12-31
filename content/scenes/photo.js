@@ -13,7 +13,7 @@ export default {
   private: 'Votre photo reste sur votre appareil tant que vous ne nous l’envoyez pas.',
   // for whoever has no JavaScript: the way to the quote form, which takes photos
   without: ['Joignez une photo de votre voiture à votre', 'demande de devis'],
-  // at rest: a real photo of the workshop, as it is (public/img/scenes/photo-m2.webp, a frame of
+  // at rest: a real photo of the workshop, as it is (public/img/scenes/photo-m2.avif and .webp, a frame of
   // « bmw-m2-grise-vitres-feux-teintes »), and a golden tape laid on the edge of its rear window
   alt: 'BMW M2 grise vue de trois quarts arrière dans la campagne, vitres arrière teintées',
   credit: 'Vraie photo. BMW M2, vitres arrière teintées.',

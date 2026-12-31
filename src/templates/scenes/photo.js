@@ -70,7 +70,7 @@ export function photoScene(ctx) {
   return `<section id="ma-photo" class="photo" data-scene="photo" data-scene-hand aria-labelledby="ma-photo-title">
     <figure class="photo__shot">
       <div class="photo__frame">
-        <img src="/img/scenes/photo-m2.webp" width="1080" height="1420" alt="${esc(c.alt)}" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="/img/scenes/photo-m2.avif"><img src="/img/scenes/photo-m2.webp" width="1080" height="1420" alt="${esc(c.alt)}" loading="lazy" decoding="async"></picture>
         <svg viewBox="0 0 1080 1420" aria-hidden="true"><path d="${TAPE}"/><path d="${TAPE}"/><path d="${TAPE}"/></svg>
       </div>
       <figcaption class="simu">${nb(c.credit)}</figcaption>
