@@ -273,11 +273,12 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     });
   };
   let byKey = false;
+  const above = () => dialog.style.setProperty('--panel', `${panel.offsetHeight}px`);
   const go = (name) => {
     if (dialog.dataset.step === name) return;
     const hand = document.activeElement;
     step(name);
-    dialog.style.setProperty('--panel', `${panel.offsetHeight}px`);
+    above();
     // the button that was pressed is gone, or the circle of the keyboard is laid: on to what comes next
     if (byKey || (panel.contains(hand) && !hand.offsetParent)) ($(`[data-for=${name}] input:checked`) || $(`[data-for=${name}] button`))?.focus({ preventScroll: true });
     byKey = false;
@@ -481,7 +482,7 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
       if (e.shiftKey || (e.deltaX && !e.ctrlKey)) {
         view.x -= e.deltaX || e.deltaY;
         view.y -= e.deltaX ? e.deltaY : 0;
-      } else zoom(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.01 : 0.0022)));
+      } else zoom(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.01 : 0.0016)));
       Object.assign(view, hold(view));
       wake();
     },
@@ -622,6 +623,7 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
   function sized() {
     if (gone || (stage.clientWidth === W && stage.clientHeight === H)) return;
     measure();
+    above();
     if (photo) fly(aroundPanes(), 200);
   }
   addEventListener('resize', sized);

@@ -10,7 +10,7 @@ export default {
   choose: 'Choisir une photo',
   drop: 'ou glissez-la ici',
   live: 'Voir à travers la caméra',
-  private: 'La photo reste sur votre appareil. Rien ne nous est envoyé.',
+  private: 'Votre photo reste sur votre appareil tant que vous ne nous l’envoyez pas.',
   // for whoever has no JavaScript: the way to the quote form, which takes photos
   without: ['Joignez une photo de votre voiture à votre', 'demande de devis'],
   // at rest: a real photo of the workshop, as it is (public/img/scenes/photo-m2.webp, a frame of
