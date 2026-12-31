@@ -1661,7 +1661,7 @@ function coveringServicePage(ctx, s) {
   const table = `<details class="cov-refs">
           <summary>Les ${coveringFilms.length} références du nuancier (${esc(range.label)})</summary>
           <div class="cov-refs__scroll"><table>
-            <caption>Références proposées à l’atelier, vérifiées sur le site de 3M France le ${esc(frDay(verified))}. Couleurs d’aperçu approximatives : le choix se fait sur l’échantillon réel.</caption>
+            <caption><span>Références proposées à l’atelier, vérifiées sur le site de 3M France le ${esc(frDay(verified))}. Couleurs d’aperçu approximatives : le choix se fait sur l’échantillon réel.</span></caption>
             <thead><tr><th scope="col">Référence</th><th scope="col">Nom officiel</th><th scope="col">Teinte</th><th scope="col">Finition</th><th scope="col">Effet</th><th scope="col">Fiche</th></tr></thead>
             <tbody>${coveringFilms
               .map(
@@ -1885,7 +1885,7 @@ export function contactPage(ctx) {
               <p class="form__hint">Atelier ouvert du lundi au vendredi. Ce n’est pas une réservation : nous vous confirmons le créneau.</p>
               <div class="referral" data-code-field>
                 <label for="f-code">Code promo, parrainage, carte Premium ou carte cadeau</label>
-                <div class="referral__row"><input id="f-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ex. NOEL, JEAN-7K2QX, PREMIUM-…"><button class="btn btn--ghost" type="button" data-code-check>Vérifier</button></div>
+                <div class="referral__row"><input id="f-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ex. JEAN-7K2QX, PREMIUM-…"><button class="btn btn--ghost" type="button" data-code-check>Vérifier</button></div>
                 <p class="form__hint">Un seul code de remise par demande ; une carte cadeau se déduit à l’atelier. La remise est appliquée à votre devis si le code est valable le jour où vous envoyez la demande.</p>
                 <p class="referral__status" data-code-status aria-live="polite"></p>
                 <p class="referral__deadline" data-code-deadline hidden></p>
@@ -3429,7 +3429,7 @@ export function reservationPage(ctx) {
           <legend><span class="booking__num">4</span> Paiement</legend>
           <div class="form__row referral" data-referral>
             <label for="b-code">Code promo, parrainage ou carte Premium <span class="optional">(facultatif)</span></label>
-            <div class="referral__row"><input id="b-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ex. NOEL, JEAN-7K2QX, PREMIUM-…"><button class="btn btn--ghost" type="button" data-referral-apply>Appliquer</button></div>
+            <div class="referral__row"><input id="b-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ex. JEAN-7K2QX, PREMIUM-…"><button class="btn btn--ghost" type="button" data-referral-apply>Appliquer</button></div>
             <p class="form__hint">Un seul code par réservation : code promo, code de parrainage et carte Premium ne se cumulent pas.</p>
             <p class="referral__status" data-referral-status aria-live="polite"></p>
             <p class="referral__deadline" data-code-deadline hidden></p>
@@ -3517,7 +3517,7 @@ export function quoteAcceptPage(ctx) {
           <summary><span class="gift-field__icon" aria-hidden="true"></span>Un code promo ou une carte cadeau ?</summary>
           <div class="gift-field__body">
             <label for="qa-code">Code promo</label>
-            <div class="referral__row"><input id="qa-code" data-qa-code autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="NOEL"></div>
+            <div class="referral__row"><input id="qa-code" data-qa-code autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="Votre code"></div>
             <label for="qa-gift">Carte cadeau ou bon d’achat</label>
             <div class="referral__row"><input id="qa-gift" data-qa-gift autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="CADEAU-····-····"><button class="btn btn--ghost" type="button" data-qa-apply>Appliquer</button></div>
             <p class="form__hint">Un code promo et une carte cadeau se cumulent (une seule carte par rendez-vous). La carte se déduit de l’acompte, le solde reste dessus.</p>
@@ -3750,7 +3750,7 @@ export function giftPage(ctx) {
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">Carte cadeau</li></ol></nav>
       <p class="kicker">Carte cadeau</p>
       <h1>Un cadeau <em>pour sa voiture</em></h1>
-      <p class="lead">Vitres teintées, feux fumés, detailing, ciel étoilé… La carte cadeau ${esc(b.name)} se glisse sous le sapin ou dans une enveloppe, et s’utilise sur toutes nos prestations, en une ou plusieurs fois, pendant un an.</p>
+      <p class="lead">Vitres teintées, feux fumés, detailing, ciel étoilé… La carte cadeau ${esc(b.name)} s’imprime ou s’envoie par e-mail. Elle s’utilise sur toutes nos prestations, en une ou plusieurs fois, pendant un an.</p>
       <ul class="offer-points"><li>Toutes les prestations</li><li>Valable ${giftCard.months} mois</li><li>En une ou plusieurs fois</li><li>Imprimable ou envoyée le jour J</li></ul>
     </div>
   </section>

@@ -2943,10 +2943,17 @@ p {
   vertical-align: middle;
   white-space: nowrap;
 }
-.cov-refs tbody th {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* (on a phone the table is wider than the screen: its caption does not slide with it) */
+.cov-refs caption span {
+  display: block;
+  position: sticky;
+  left: 0;
+  width: min(100%, calc(100vw - 2 * var(--gutter) - 40px));
+}
+.cov-refs tbody th .swatch {
+  display: inline-block;
+  vertical-align: middle;
+  margin: -2px 4px 0 0;
 }
 /* road status of a window zone (content/regulation.js): allowed, to check, preview only */
 .road {
