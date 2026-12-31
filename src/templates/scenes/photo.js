@@ -62,7 +62,8 @@ export function photoScene(ctx) {
     `<label class="btn ${cls} photo__btn">${i}<span>${esc(name)}</span><input class="visually-hidden" type="file" accept="image/*"${extra} data-photo-file></label>`;
   const act = (id, name, i) => `<button type="button" data-act="${id}">${i}<span>${esc(name)}</span></button>`;
   const shut = `<button class="essai__close" type="button" aria-label="${esc(c.close)}">${ICON.close}</button>`;
-  const quote = (name) => `<a class="btn btn--primary essai__go" href="/contact/?prestation=vitres-teintees" data-act="quote">${esc(name)}</a>`;
+  // (on the whole screen there is neither header nor bar: the one golden button is here)
+  const quote = (name) => `<a class="btn btn--gold essai__go" href="/contact/?prestation=vitres-teintees" data-act="quote">${esc(name)}</a>`;
   const title = (t, small, role = 'status') => `<p class="essai__title${small ? ' essai__title--s' : ''}" role="${role}">${t}</p>`;
 
   // <noscript>: there the photo goes with the quote form, so the lead and « rien ne nous est envoyé » would not be true
