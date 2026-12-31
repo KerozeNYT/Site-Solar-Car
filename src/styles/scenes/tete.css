@@ -167,6 +167,8 @@
 }
 .guide__key {
   display: flex;
+  /* (one line on every phone; a longer answer goes on under it, never past the edge of the screen) */
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0 10px;
   margin: 14px 0 0;
@@ -178,7 +180,7 @@
   color: var(--accent);
 }
 .guide__key span {
-  font-size: min(1.06rem, 4.2vw);
+  font-size: min(1.06rem, 4.05vw);
   font-weight: 600;
 }
 .guide__go {
