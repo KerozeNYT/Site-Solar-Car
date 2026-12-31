@@ -1,9 +1,10 @@
 /**
  * From one page to the next (30 December 2026). The photo of the card one touches grows until it is
  * the header of the page it leads to; on the way back it returns to its card. The two photos move as
- * one: the same picture at the same place and the same size at every moment, the new one appearing
- * over the old one. Only `transform` and `opacity` move (src/styles/main.css, « from one page to the
- * next »): a phone does that without its main processor, busy with the new page just then.
+ * one: the same picture at the same place and the same size at every moment, seen through one window
+ * that goes from the frame of the card to that of the header, the new one appearing over the old one.
+ * They move by `transform` and `opacity` (src/styles/main.css, « from one page to the next »): a phone
+ * does that without its main processor, busy with the new page just then.
  *
  * Written whole in the <head> of every page by the build (scripts/build.mjs): the next page must know
  * where its photo comes from before its first image. Browsers without transitions between pages (before
@@ -25,17 +26,15 @@
   let landed = () => {};
   if ('onpagereveal' in window) window.sc37Landed = new Promise((ok) => (landed = ok));
 
-  /** what a frame lets one see of a box, both [left, top, width, height]: [top, right, bottom, left hidden, in %] */
-  const crop = ([x, y, w, h], [X, Y, W, H]) => `inset(${[(y - Y) / H, (X + W - x - w) / W, (Y + H - y - h) / H, (x - X) / W].map((v) => `${(Math.max(0, v) * 100).toFixed(1)}%`).join(' ')})`;
   /** what a photo shows: its name, its file, the proportions of that file, how it sits in its frame, and
    *  which part of the whole photo the file holds [left, top, width], in widths of the photo
    *  (`data-cadre`, src/templates/pages.js: the header has its own cuts, for phones and for wide screens),
-   *  and what its card lets one see of it */
+   *  and what its card hides of it [top, right, bottom, left], in parts of its size */
   const read = (img) => {
     const cut = img.closest('[data-cadre]')?.dataset.cadre.split('|')[matchMedia('(max-width: 760px)').matches ? 0 : 1].split(' ').map(Number);
     const css = getComputedStyle(img);
     const src = img.currentSrc || img.src;
-    const [box, frame] = [img, img.closest(CARDS) || img].map((el) => el.getBoundingClientRect()).map((r) => [r.left, r.top, r.width, r.height]);
+    const [b, f] = [img, img.closest(CARDS) || img].map((el) => el.getBoundingClientRect());
     return {
       id: (/([\w-]+?)-(?:\d+|phone|wide-\d+)\.\w+$/.exec(src) || [])[1] || src,
       src,
@@ -43,7 +42,7 @@
       at: css.objectPosition.split(' ').map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5)),
       fit: css.objectFit === 'contain' ? 'min' : 'max',
       part: cut || [0, 0, 1],
-      hole: crop(frame, box),
+      hole: [f.top - b.top, b.right - f.right, b.bottom - f.bottom, f.left - b.left].map((v, i) => +Math.max(0, v / (i % 2 ? b.width : b.height)).toFixed(3) || 0),
     };
   };
   /** the whole photo behind its frame [left, top, width, height]: how wide it is, its left, its top */
@@ -102,10 +101,11 @@
     const img = gone || top?.querySelector('img');
     const now = (was || gone) && img && read(img);
     // the window its card has on the photo: it opens on the way out, closes on the way back
-    root.style.setProperty('--photo-o', (gone ? now : was)?.hole || 'inset(0)');
-    root.style.setProperty('--photo-e', 'inset(0)');
+    const hole = (gone ? now : was)?.hole;
+    root.style.setProperty('--photo-o', `inset(${hole?.map ? hole.map((v) => `${v * 100}%`).join(' ') : 0})`);
     if (!was || !img) return;
-    if (now.id !== was.id) Object.assign(now, was, { fit: 'max' });
+    // (two different cars: the one takes the place of the other, each in its own frame)
+    if (now.id !== was.id) Object.assign(now, was, { fit: 'max', hole: now.hole });
     if (top && !img.complete) {
       // the photo of the card, exactly where the header's own will be: it shows until that one arrives
       const [s, x, y] = place([0, 0, top.offsetWidth, top.offsetHeight], now);
@@ -127,21 +127,14 @@
         const A = place(a, was);
         const B = place(b, now);
         const k = A[0] / B[0];
-        // (from here on, places are counted from the frame of the photo that arrives)
-        const old = [a[0] - b[0], a[1] - b[1]];
-        const end = [1, 2].map((i) => B[i] + ((a[i - 1] - A[i]) / A[0]) * B[0] - b[i - 1]);
-        const start = [1, 2].map((i) => A[i] - b[i - 1] - k * (B[i] - b[i - 1]));
-        const css = (to, scale) => `translate(${to.map((v) => `${v.toFixed(1)}px`)}) scale(${scale.toFixed(4)})`;
-        const vars = {
-          w: `${a[2]}px`,
-          h: `${a[3]}px`,
-          a: css(old, 1),
-          b: css(end, 1 / k),
-          c: css(start, k),
-          // the photo of the card may be taller than the header, or wider: never outside that frame
-          e: gone ? crop([...old, a[2], a[3]], [...start, b[2] * k, b[3] * k]) : crop([0, 0, b[2], b[3]], [...end, a[2] / k, a[3] / k]),
-        };
         if (!Number.isFinite(k)) return;
+        const px = (v) => `${v.toFixed(1)}px`;
+        const move = (x, y, s) => `translate(${px(x - b[0])}, ${px(y - b[1])}) scale(${s.toFixed(4)})`;
+        const end = (i) => B[i] + ((a[i - 1] - A[i]) / A[0]) * B[0];
+        const start = (i) => A[i] - k * (B[i] - b[i - 1]);
+        // the window: what the one lets one see of its photo, then what the other does
+        const window = ([x, y, w, h], { hole: [t, r, u, l] = [0, 0, 0, 0] }) => `inset(${[y + t * h - b[1], b[0] + b[2] - x - (1 - r) * w, b[1] + b[3] - y - (1 - u) * h, x + l * w - b[0]].map(px).join(' ')})`;
+        const vars = { w: px(a[2]), h: px(a[3]), a: move(a[0], a[1], 1), b: move(end(1), end(2), 1 / k), c: move(start(1), start(2), k), o: window(a, was), p: window(b, now) };
         for (const n in vars) root.style.setProperty(`--photo-${n}`, vars[n]);
         root.classList.add('photo-moves');
       })
