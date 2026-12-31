@@ -1060,8 +1060,13 @@
   margin: 0;
 }
 .usine__reglages {
-  max-width: 30rem;
+  max-width: 27rem;
   margin-bottom: 18px;
+}
+@media (min-width: 440px) {
+  .usine .teinte__verres {
+    --verre: 72px;
+  }
 }
 /* two controls that need the script */
 html:not(.js) .usine__reglages {
