@@ -107,7 +107,7 @@ export function photoScene(ctx) {
       <div class="essai__kept" hidden><img alt=""><p>${nb(p.hold)}</p></div>
     </dialog></template>
     ${v.on ? `<template data-box="camera"><dialog class="essai essai--camera" aria-label="${esc(v.name)}" data-step="wait">
-      <div class="essai__stage"><div class="essai__pane"><video playsinline muted aria-label="${esc(v.pane)}"></video><i></i><span>${esc(v.bare)}</span><span data-tinted></span></div><canvas aria-hidden="true"></canvas></div>
+      <div class="essai__stage"><div class="essai__pane"><video playsinline muted aria-label="${esc(v.pane)}"></video><div class="essai__glass"><span>${esc(v.bare)}</span><span>${nb(v.film)} <b data-shade></b></span></div></div><canvas aria-hidden="true"></canvas></div>
       <p class="essai__big" aria-hidden="true"></p>
       <p class="essai__said simu">${esc(c.simu)}</p>
       ${shut}
@@ -121,7 +121,8 @@ export function photoScene(ctx) {
           ${quote(v.quote)}
         </div>
       </div>
-      <script type="application/json">${JSON.stringify({ slept: v.slept, refused: v.refused, busy: v.busy, missing: v.missing })}</script>
+      <p class="essai__more">${nb(v.lower)}</p>
+      <script type="application/json">${JSON.stringify({ slept: v.slept, refused: v.refused, busy: v.busy, missing: v.missing }).replace(/ (?=[:;!?])/g, '\u00a0')}</script>
     </dialog></template>` : ''}
   </section>`;
 }

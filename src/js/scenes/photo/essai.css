@@ -34,6 +34,7 @@
 .essai__world.is-bare canvas + canvas { opacity: 0 }
 .essai__close {
   position: absolute;
+  z-index: 2;
   top: calc(12px + env(safe-area-inset-top, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));
   display: grid;
@@ -44,6 +45,7 @@
   border: 0;
   border-radius: 50%;
   background: rgba(7, 8, 10, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
 }
 .essai .essai__said {
   position: absolute;
@@ -110,8 +112,8 @@
 
 /* undo, compare, keep */
 .essai__acts { display: flex; justify-content: space-between; gap: 6px; margin: -6px 0 -4px }
-.essai__acts button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-2); font-size: 0.9063rem; font-weight: 500 }
-.essai__acts svg { width: 20px; height: 20px; color: var(--accent) }
+.essai__acts button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-2); font-size: clamp(0.8125rem, 3.72vw, 0.9063rem); font-weight: 500; white-space: nowrap }
+.essai__acts svg { flex: none; width: 20px; height: 20px; color: var(--accent) }
 .essai__acts [aria-pressed='true'] { color: var(--accent) }
 .essai__line { color: var(--text-2); font-size: 1.0313rem; line-height: 1.42 }
 .essai__line strong { color: var(--text); font-weight: 600 }
@@ -142,6 +144,21 @@
 .essai__kept { position: absolute; z-index: 3; inset: 0; display: grid; align-content: center; gap: 16px; padding: 20px; background: rgba(7, 8, 10, 0.94); text-align: center }
 .essai__kept img { max-width: 100%; max-height: 74vh; margin: auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto }
 
+/* the camera: a door, its glass a little down */
+.essai--camera .essai__stage { background: #0a0b0e; cursor: ns-resize }
+.essai__pane { position: absolute; overflow: hidden; background: #12141a }
+.essai__pane video { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s }
+.essai[data-step='shade'] video { opacity: 1 }
+.essai__glass { position: absolute; inset: 0; transform: translateY(100%); will-change: transform; border-radius: 20px 20px 0 0; background: linear-gradient(118deg, rgba(255, 255, 255, 0.04) 22%, rgba(255, 255, 255, 0) 22.2% 40%, rgba(255, 255, 255, 0.028) 40.2% 49%, rgba(255, 255, 255, 0) 49.2%), rgba(8, 9, 12, var(--o)); box-shadow: inset 0 2px rgba(214, 240, 228, 0.8), inset 0 7px 6px -5px rgba(160, 215, 192, 0.5), 0 -2px 7px rgba(0, 0, 0, 0.3) }
+.essai:not([data-step='shade']) .essai__glass { visibility: hidden }
+.essai__glass::before { content: ''; position: absolute; top: 13px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 9px; background: rgba(255, 255, 255, 0.62) }
+.essai__glass span { position: absolute; top: 29px; left: 50%; padding: 5px 11px; border-radius: 99px; background: rgba(7, 8, 10, 0.62); font-size: 0.875rem; font-weight: 500; white-space: nowrap; transform: translateX(-50%) }
+.essai__glass span:first-child { top: auto; bottom: calc(100% + 10px) }
+.essai__glass b { color: #f0cd80; font-weight: 600 }
+.essai--camera .essai__more { margin-bottom: 38px }
+.essai--camera.is-known .essai__more { display: none !important }
+.essai--camera .essai__said { top: calc(17px + env(safe-area-inset-top, 0px)) }
+
 /* beside the photo: a computer, a tablet on its side, a phone on its side */
 @media (min-width: 900px), (min-aspect-ratio: 5/4) and (min-width: 560px) {
   .essai__panel { inset: 0 0 0 auto; display: grid; align-content: center; width: clamp(300px, 34vw, 430px); max-height: none; padding: 24px clamp(20px, 2.6vw, 40px); padding-right: calc(clamp(20px, 2.6vw, 40px) + env(safe-area-inset-right, 0px)); border-radius: 0; box-shadow: -1px 0 rgba(255, 255, 255, 0.11) }
@@ -150,6 +167,8 @@
   .essai [data-for='loop'] { grid-template-columns: 1fr }
   .essai__acts { order: 1; margin: 0 }
   .essai .essai__big { right: clamp(300px, 34vw, 430px) }
+  .essai__line { font-size: clamp(1.0313rem, 1.35vw, 1.1875rem) }
+  .essai__close { right: calc(clamp(300px, 34vw, 430px) + 12px) }
   .essai[data-step='shade']:not(.is-drawing, .is-sliding) .essai__more { left: calc((100% - clamp(300px, 34vw, 430px)) / 2); bottom: 18px }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 5/4) {
@@ -159,8 +178,9 @@
   .verres > svg { height: 60px }
   .verres > b { height: 66px }
   .essai [data-for='shade'] .essai__note { display: none }
-  .essai__acts button span { font-size: 0.8125rem }
-  .essai__acts { padding-right: 46px; order: 0 }
+  .essai__acts { order: 0 }
+  .essai__acts svg { display: none }
+  .essai .btn { min-height: 46px; padding: 10px 12px; font-size: 0.9375rem }
 }
 @media (max-height: 620px) and (max-aspect-ratio: 5/4) {
   .essai__panel { padding-top: 14px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) }
