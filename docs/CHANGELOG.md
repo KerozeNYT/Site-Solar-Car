@@ -14,7 +14,12 @@
 - **Ciel étoilé** : le toit de l'Audi S1, chaque étoile à sa place exacte, relevée sur la photo. « Le vôtre » : nombre d'étoiles et couleur, repris dans le devis. Le configurateur 3D est gardé, replié dessous.
 - **Guides** : la question, la réponse en une ligne et une vraie photo dès le premier écran.
 - **D'une page à l'autre** : la photo touchée grandit jusqu'à devenir l'en-tête de sa page, puis revient dans sa carte au retour (accueil, réalisations, guides).
-- **Sur téléphone** : Appeler, WhatsApp, Devis et Prendre RDV en bas de tous les écrans, un seul bouton doré à la fois, un menu plein écran avec les prix, un bandeau de cookies plus petit. Les pages avec une scène ont un en-tête court : titre, prix, durée, avis.
+- **Sur téléphone** : Appeler, WhatsApp, Devis et Prendre RDV en bas de tous les écrans, un seul bouton doré à la fois, un menu plein écran avec les prix. Les pages avec une scène ont un en-tête court : titre, prix, durée, avis.
+- **Sur ordinateur** : le numéro, WhatsApp, « Devis » et « Prendre RDV » sont dans l'en-tête de toutes les pages. Le bouton doré est « Devis » sur les prestations faites sur devis (detailing, covering, déchromage, ciel étoilé, phares).
+- **Fond noir** : la fumée, les traits de lumière et les lignes en perspective derrière les textes sont partis. Quand personne ne touche la page, plus rien ne bouge et le téléphone ne calcule presque plus rien, sauf en haut des pages pendant les looks de saison. La neige et les confettis ne tombent plus que là.
+- **Fin des pages de prestations** : les marques, la carte cadeau et Premium tiennent sur une ligne, avec leurs liens. Les logos des marques sont sur la page de l'atelier. Les avis Google se font glisser au doigt et ne défilent plus seuls.
+- **Bandeau des cookies** : il arrive une fois le premier écran passé, pour ne plus couvrir le titre, le prix et les boutons. Les deux réponses ont le même poids. Rien n'est chargé avant « Accepter », comme avant.
+- **Clavier** : le menu du téléphone s'ouvre au clavier, et même sans JavaScript. Les listes à faire glisser se déplacent avec les flèches.
 - **Vitesse** : chaque page n'emporte que ses propres styles (54 à 126 Ko, contre 280 pour tout le site), les lignes ne bougent plus quand les polices arrivent, et le film d'accueil s'arrête de télécharger quand on l'a dépassé (9 Mo au lieu de 25).
 - **Safari** : les 82 pages, les scènes, la réservation et l'essai sur photo passés sous son moteur (WebKit). Le grand prix des en-têtes y perdait sa police, corrigé. Reste à essayer sur un vrai iPhone.
 - **Assistants des navigateurs** : les prix, les créneaux libres et le formulaire de devis leur sont proposés comme outils. Ils ne réservent rien et n'envoient rien à la place du visiteur.

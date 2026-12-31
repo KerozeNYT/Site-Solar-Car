@@ -1,6 +1,7 @@
 // Where each cut-out sits in its photo, in fractions of the photo: written by scripts/decoupes.py
 // (`car`: the car itself; `file`: the file, shadow included; `size`: the photo; `px`: the file;
-// `line`: the height at which a closed band shows the photo; `near`: what a phone shows of it)
+// `line`: the height at which a closed band shows the photo; `near`: what a phone shows of it;
+// `own`: the photo behind it is here too, without its labels)
 export default {
  "porsche-panamera-vitres-teintees": {
   "size": [1280, 1707],
@@ -23,7 +24,8 @@ export default {
   "car": [0.0781, 0.2999, 0.907, 0.6702],
   "file": [0.0125, 0.2753, 0.9727, 0.7194],
   "px": [1229, 758],
-  "line": 0.49
+  "line": 0.49,
+  "own": 1
  },
  "bmw-covering-or-chrome": {
   "size": [1280, 1920],

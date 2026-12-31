@@ -23,7 +23,8 @@ ads: {
 Puis `npm run build` et mise en ligne. Dès qu'un identifiant est renseigné :
 
 - un **bandeau cookies** (Refuser / Accepter, aussi visibles l'un que l'autre) s'affiche à la
-  première visite ; le choix est gardé 6 mois, modifiable par « Gérer les cookies » en pied de page ;
+  première visite, une fois le premier écran passé : le titre, le prix et les boutons ne sont jamais
+  couverts à l'arrivée ; le choix est gardé 6 mois, modifiable par « Gérer les cookies » en pied de page ;
 - les scripts Meta et Google ne se chargent **qu'après « Accepter »** ;
 - la Content-Security-Policy autorise leurs domaines (`scripts/security.mjs`) ;
 - la page Mentions légales décrit ces cookies.

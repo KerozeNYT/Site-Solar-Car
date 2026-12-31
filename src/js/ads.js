@@ -1,5 +1,7 @@
 // Advertising measurement (docs/PUBLICITE.md): the cookie banner, then the Meta pixel and the
 // Google Ads tag once the visitor accepts. Nothing is loaded before that, nor when refused.
+// The question is asked once the visitor has gone past the first screen: that one keeps its title,
+// its price and its buttons.
 // The site's events (window.sc37Events, `sc37:event`: see main.js) become the ads' conversions.
 
 const KEY = 'sc37-cookies';
@@ -146,7 +148,14 @@ export function startAds(cfg) {
   };
   const choice = readChoice();
   if (choice) go(choice);
-  else banner(cfg, go);
+  else {
+    const past = () => {
+      if (scrollY < innerHeight * 0.8) return;
+      removeEventListener('scroll', past);
+      if (!document.querySelector('.cookie-bar')) banner(cfg, go);
+    };
+    addEventListener('scroll', past, { passive: true });
+  }
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-cookie-prefs]')) banner(cfg, go);
   });

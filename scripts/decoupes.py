@@ -8,6 +8,7 @@ Writes, in public/img/decoupes/, in AVIF and in WebP:
         <id>         what comes out of the frame, its soft shadow with it; <id>-tel: the same for a phone
         <id>-460     the whole photo, small (phones: behind the car)
         <id>-bande   the line of the photo that a closed band shows (phones)
+        <id>-960     (the headlight only) the photo without its two labels, for behind the piece
         content/scenes/decoupes.js                     where each piece sits in its photo (fractions)
         and, in public/img/realisations/, <id>-640.avif: the three real jobs of the home page
         (content/scenes/vrais.js), whole, at the size of a phone (`--jobs`: these only)
@@ -49,6 +50,9 @@ PIECES = {
             [(1132, 1062), (1124, 1071), (1108, 1080), (1086, 1089), (1040, 1103), (985, 1117), (920, 1129), (850, 1137), (780, 1142), (710, 1143), (640, 1140), (560, 1135), (470, 1130), (370, 1124), (270, 1117), (180, 1109), (108, 1102), (99, 1098)],
         ],
         'labels': [(353, 512, 258, 84), (677, 512, 258, 84)],
+        # the labels move with the headlight: the photo behind it does without them. What they hide is in
+        # the two photos that the picture was made from (the same scale, left, top: measured)
+        'under': [('volvo-xc90-phares-avant', 13 / 14, -26.47, 435.74), ('volvo-xc90-phares-apres', 13 / 14, -26.42, 435.76)],
     },
 }
 JOBS = ['bmw-m2-detailing-lustrage', 'mercedes-c63-break-vitres-teintees', 'audi-a6-allroad-covering-kaki']
@@ -131,6 +135,17 @@ def traced(shape, curves, labels):
         right, left = np.stack([x + w - r + r * np.cos(t), y + r + r * np.sin(t)], 1), np.stack([x + r - r * np.cos(t), y + r - r * np.sin(t)], 1)
         a = np.maximum(a, filled(shape, np.vstack([right, left])))
     return a
+
+
+def without_labels(im, labels, under):
+    im = im.astype(np.float32)
+    for (x, y, w, h), (name, k, left, top) in zip(labels, under):
+        real = cv2.warpAffine(cv2.imread(os.path.join(R.PHOTOS, name + '.webp')), np.float32([[k, 0, left], [0, k, top]]), im.shape[1::-1], flags=cv2.INTER_CUBIC)
+        a = np.zeros(im.shape[:2], np.float32)
+        a[y - 7:y + h + 7, x - 7:x + w + 7] = 1
+        a = cv2.GaussianBlur(a, (0, 0), 1.6)[..., None]
+        im = im * (1 - a) + real * a
+    return (im + .5).clip(0, 255).astype(np.uint8)
 
 
 def fading(shape, pts, over):
@@ -218,13 +233,16 @@ def main():
         al = rgba[..., 3:] / 255
         less = cv2.resize(np.dstack([rgba[..., :3] * al, al]), (PHONE, round((Y1 - Y0) * PHONE / (X1 - X0))), interpolation=cv2.INTER_AREA)
         size['tel'] = save(whole(np.dstack([less[..., :3] / np.maximum(less[..., 3:], 1e-4), less[..., 3:] * 255])), path + '-tel', 52, 70)
+        if 'under' in p:
+            im = without_labels(im, p['labels'], p['under'])
+            size['960'] = save(cv2.resize(im, (960, round(h * 960 / w)), interpolation=cv2.INTER_AREA)[..., ::-1].copy(), path + '-960', 56, 74)
         small = cv2.resize(im, (SMALL, round(h * SMALL / w)), interpolation=cv2.INTER_AREA)
         size['fond'] = save(small[..., ::-1].copy(), f'{path}-{SMALL}', 48, 62)
         line = cv2.resize(im, (PHONE, round(h * PHONE / w)), interpolation=cv2.INTER_AREA)
         y = round(p['line'] * len(line) - LINE / 2)
         size['bande'] = save(line[y:y + LINE, :, ::-1].copy(), path + '-bande', 46, 60)
         f = lambda x, y: [round(float(x) / w, 4), round(float(y) / h, 4)]
-        places[name] = {'size': [w, h], 'car': f(*box[:2]) + f(*box[2:]), 'file': f(X0 - M, Y0 - M) + f(X1 - M, Y1 - M), 'px': [int(X1 - X0), int(Y1 - Y0)], 'line': p['line'], **({'near': p['near']} if 'near' in p else {}), **({'soft': 1} if soft else {})}
+        places[name] = {'size': [w, h], 'car': f(*box[:2]) + f(*box[2:]), 'file': f(X0 - M, Y0 - M) + f(X1 - M, Y1 - M), 'px': [int(X1 - X0), int(Y1 - Y0)], 'line': p['line'], **({'near': p['near']} if 'near' in p else {}), **({'soft': 1} if soft else {}), **({'own': 1} if 'under' in p else {})}
         print(f'{name}: {X1 - X0} x {Y1 - Y0}, ' + ' ; '.join(f'{k} {v}' for k, v in size.items()), flush=True)
         if '--see' in sys.argv:
             q = rgba.astype(np.float32)
@@ -233,7 +251,7 @@ def main():
             os.makedirs(CACHE, exist_ok=True)
             cv2.imwrite(os.path.join(CACHE, name + '.jpg'), np.vstack(sheet).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
     with open(PLACES, 'w') as f:
-        f.write('// Where each cut-out sits in its photo, in fractions of the photo: written by scripts/decoupes.py\n// (`car`: the car itself; `file`: the file, shadow included; `size`: the photo; `px`: the file;\n// `line`: the height at which a closed band shows the photo; `near`: what a phone shows of it)\nexport default ' + json.dumps(places, indent=1).replace('[\n   ', '[').replace(',\n   ', ', ').replace('\n  ]', ']') + ';\n')
+        f.write('// Where each cut-out sits in its photo, in fractions of the photo: written by scripts/decoupes.py\n// (`car`: the car itself; `file`: the file, shadow included; `size`: the photo; `px`: the file;\n// `line`: the height at which a closed band shows the photo; `near`: what a phone shows of it;\n// `own`: the photo behind it is here too, without its labels)\nexport default ' + json.dumps(places, indent=1).replace('[\n   ', '[').replace(',\n   ', ', ').replace('\n  ]', ']') + ';\n')
 
 
 if __name__ == '__main__':
