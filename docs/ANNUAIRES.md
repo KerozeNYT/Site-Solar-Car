@@ -26,6 +26,7 @@ section 4 (gratuit).
 | **Code postal, ville** | `37210 Vouvray` |
 | Pays | France |
 | **Téléphone** | `06 12 04 57 00` (format international : `+33 6 12 04 57 00`) |
+| WhatsApp | le même numéro (confirmé le 30 décembre 2026) : `https://wa.me/33612045700` |
 | E-mail | `contact@solarcar37.fr` |
 | **Site web** | `https://www.solarcar37.fr/` |
 | Prise de rendez-vous | `https://www.solarcar37.fr/reservation/` (vitres teintées et feux teintés) |
@@ -48,10 +49,16 @@ section 4 (gratuit).
 - Feux arrière teintés (vinyle fumé 50 % ou 80 %) : 120 € la paire, pose comprise, réservation en ligne
 - Rénovation de phares : 79 € les deux phares, option céramique +30 €
 - Ciel étoilé en fibre optique : de 990 à 1 490 €
-- Detailing carrosserie, traitement céramique, covering, déchromage : sur devis
+- Detailing carrosserie, à partir de : 190 € (Essentiel), 390 € (Éclat), 590 € (Correction), 790 € (Signature,
+  avec céramique)
+- Covering complet : à partir de 2 800 €
+- Déchromage : à partir de 120 €
+- Devis gratuit, réponse sous 48 h ouvrées
 
-Si un annuaire demande un prix pour une prestation « sur devis », laisse le champ vide (pas de prix
-inventé).
+Les prix « à partir de » ont été donnés par l'atelier le 30 décembre 2026. Ne les recopie dans un annuaire
+qu'une fois la version du 31 décembre en ligne : avant, le site dit encore « sur devis », et deux sources qui se
+contredisent font perdre l'avantage. Covering partiel, PPF teinté et vitre seule restent sur devis : laisse le
+champ vide.
 
 ### Descriptions (choisis la longueur que l'annuaire accepte)
 
@@ -61,11 +68,11 @@ inventé).
 
 **Moyenne (moins de 500 caractères)**
 
-> SOLAR CAR 37 est un atelier indépendant d'esthétique automobile à Vouvray (Indre-et-Loire), à 13 km de Tours. Nous posons des vitres teintées (dès 210 €), teintons les feux arrière (120 € la paire) et rénovons les phares jaunis (79 € les deux). Également : detailing, traitement céramique, covering, déchromage et ciel étoilé en fibre optique. Sur rendez-vous du lundi au vendredi, réservation en ligne sur solarcar37.fr.
+> SOLAR CAR 37 est un atelier indépendant d'esthétique automobile à Vouvray (Indre-et-Loire), à 13 km de Tours. Vitres teintées dès 210 €, feux arrière teintés à 120 € la paire, rénovation de phares à 79 € les deux. Detailing dès 190 €, covering complet dès 2 800 €, déchromage dès 120 €, ciel étoilé en fibre optique de 990 à 1 490 €. Devis gratuit, réponse sous 48 h ouvrées. Sur rendez-vous du lundi au vendredi, réservation en ligne sur solarcar37.fr.
 
 **Longue (moins de 750 caractères)**
 
-> SOLAR CAR 37 est un atelier indépendant d'esthétique automobile à Vouvray, en Indre-et-Loire, à 13 km de Tours. Vitres teintées : films solaires de 5 à 70 %, posés dans le respect de la loi (70 % de lumière minimum à l'avant), dès 210 € pour le forfait arrière. Feux arrière teintés à 120 € la paire, rénovation des phares jaunis à 79 € les deux. Pour la carrosserie : detailing, polissage, traitement céramique, covering couleur et déchromage, sur devis. Et pour l'habitacle, un ciel étoilé en fibre optique. Prix affichés et réservation en ligne sur solarcar37.fr, devis avec photos. Ouvert du lundi au vendredi, 8 h – 12 h et 13 h – 17 h, sur rendez-vous.
+> SOLAR CAR 37 est un atelier indépendant d'esthétique automobile à Vouvray, en Indre-et-Loire, à 13 km de Tours. Vitres teintées : films solaires de 5 à 70 %, posés dans le respect de la loi (70 % de lumière minimum à l'avant, vitre et film compris), dès 210 € pour le forfait arrière. Feux arrière teintés à 120 € la paire, phares jaunis rénovés à 79 € les deux. Pour la carrosserie : detailing dès 190 €, avec céramique dès 790 €, covering complet dès 2 800 €, déchromage dès 120 €. Pour l'habitacle : ciel étoilé en fibre optique, de 990 à 1 490 €. Devis gratuit avec photos, réponse sous 48 h ouvrées, réservation en ligne sur solarcar37.fr. Du lundi au vendredi, 8 h – 12 h et 13 h – 17 h, sur rendez-vous.
 
 ---
 
@@ -210,7 +217,7 @@ fausse (adresse, prix, nom « Tours ») ?
 dans 30 réponses sur 40. Là où le site affiche ses prix (vitres, phares, ciel étoilé), les
 assistants reprennent ses chiffres ; là où il dit « sur devis » (detailing, céramique), l'IA de
 Google cite les ateliers qui affichent les leurs. Des prix « à partir de » sont donc le premier
-levier.
+levier : l'atelier les a donnés le 30 décembre, ils sont dans la version du 31 décembre.
 
 Envoie-moi le relevé : une info fausse vient presque toujours d'un annuaire ou d'une fiche qui dit
 autre chose, et une question où un concurrent est cité montre la page du site à renforcer.
