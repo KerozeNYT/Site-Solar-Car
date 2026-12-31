@@ -1126,6 +1126,12 @@ html:not(.js) .usine__reglages {
   letter-spacing: -0.03em;
   transform: translateX(-50%);
 }
+/* « sur devis »: longer than a price */
+.tsim.is-devis .tsim__figure {
+  bottom: calc(var(--l) * 0.4);
+  left: 50%;
+  font-size: calc(var(--l) * 0.2);
+}
 .tsim[data-zone='front'] .teinte__film {
   opacity: 0;
 }

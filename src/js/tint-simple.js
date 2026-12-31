@@ -20,17 +20,21 @@ export function startTintSimple(section) {
   const [quote, book] = [at('quote'), at('book')];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const usual = at('what').textContent.match(/\d+/)[0]; // the shade written in the page
+  const drawn = form.elements.car.value; // the car drawn in the page
   let shade = chosenShade();
   let mine = knownCar();
 
   function update() {
-    const car = cars.find((c) => c.id === form.elements.car.value);
+    // (the visitor's car has its price on quote: no category is ticked, the drawing stays)
+    const kind = form.elements.car.value;
+    const car = cars.find((c) => c.id === (kind || drawn));
     const zone = form.elements.zone.value;
     const [windows, detail, formula] = ZONES[zone];
-    const price = car.price?.[zone];
+    const price = kind && car.price?.[zone];
     const said = price ? euros(price) : 'sur devis';
-    const own = mine?.type === car.id;
+    const own = !kind || mine?.type === car.id;
     section.dataset.zone = zone;
+    section.classList.toggle('is-devis', !price);
     section.style.setProperty('--v', (1 - ((shade || usual) / 100) ** (1 / 2.2)).toFixed(3));
     dress([at('auto')], car.id, calm);
     at('forme').textContent = car.word;
@@ -38,7 +42,7 @@ export function startTintSimple(section) {
     at('price').textContent = said;
     at('what').textContent = `${windows} ${own ? `de votre\u00a0${mine.short}` : `d’${car.word}`}${zone === 'front' ? '' : `, en ${shade || usual}\u00a0%`}`;
     at('price-note').textContent =
-      car.whole && zone !== 'front' ? ` La lunette est teintée jusqu’à la bande foncée d’origine ; lunette entière : ${euros(price + car.whole)}.` : '';
+      price && car.whole && zone !== 'front' ? ` La lunette est teintée jusqu’à la bande foncée d’origine ; lunette entière : ${euros(price + car.whole)}.` : '';
     at('law').hidden = zone === 'rear';
     section.querySelectorAll('[data-p]').forEach((p, i) => (p.textContent = cars[i].price ? euros(cars[i].price[zone]) : 'sur devis'));
 
@@ -57,8 +61,8 @@ export function startTintSimple(section) {
   }
   const take = (c) => {
     mine = c;
-    const radio = c && form.querySelector(`[name="car"][value="${c.type}"]`);
-    if (radio) radio.checked = true;
+    const type = c ? c.type : form.elements.car.value || drawn; // (« devis » is no category: none is ticked)
+    for (const r of form.querySelectorAll('[name="car"]')) r.checked = r.value === type;
     update();
   };
   form.addEventListener('change', update);
