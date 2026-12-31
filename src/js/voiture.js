@@ -10,7 +10,7 @@
  *   <span data-voiture-nom>Golf, 3008…</span>                          becomes « Golf » (--n: its letters)
  *   <span data-voiture-reponse>…</span>, <a data-voiture-rdv>          its two prices; its appointment
  *   <span data-voiture-lunette=" En entier : {prix}."></span>       filled for a car whose rear window is tinted in part (Tesla)
- *   <tr data-voiture-type="citadine">                                  gets .is-mine
+ *   <tr data-voiture-type="petite-citadine citadine">                  gets .is-mine (its category is one of them)
  *   .sans-voiture, .avec-voiture                                       shown without a car, with one
  *   .sans-devis, .avec-devis                                           hidden, shown with a car on quote
  *   a WhatsApp link whose text ends with « Ma voiture : », #f-car      are completed
@@ -119,7 +119,7 @@ export function applyCar(root = document, lit = false) {
     }
   }
   for (const el of root.querySelectorAll('[data-voiture-type]')) {
-    el.classList.toggle('is-mine', c?.type === el.dataset.voitureType);
+    el.classList.toggle('is-mine', el.dataset.voitureType.split(' ').includes(c?.type));
     // (« Tesla Model 3 · votre voiture »: the only shape that is a model)
     el.style.setProperty('--mine', c && !c.shape ? `" · votre ${c.type === 'tesla' ? 'voiture' : c.short.replace(/["\\]/g, '')}"` : '""');
   }

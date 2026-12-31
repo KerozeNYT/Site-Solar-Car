@@ -288,10 +288,14 @@ summary.gabarits__line {
   height: 2px;
   background: var(--accent);
 }
-/* the same on the price grid of /vitres-teintees/ */
-.compare__table .is-mine > * {
+/* the same on the price grid of /vitres-teintees/ and in the table of a town page */
+.compare__table .is-mine > *,
+.price-table .is-mine > * {
   border-bottom-color: var(--accent);
   color: var(--accent-strong);
+}
+.price-table .is-mine th {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .modeles__note {
   margin: 16px 0 0;
