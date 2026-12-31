@@ -19,8 +19,8 @@ startSnow();
 startFireworks();
 
 // ---------------------------------------------------------------- the maps (town pages, access plan)
-// the route draws itself when the map comes into view, then a light runs along it; without
-// script or with reduced motion, the route is simply there
+// when a map comes into view, its route draws itself and a dot drives it once to the workshop, where
+// it stays; without script or with reduced motion, the route is simply there
 {
   const maps = document.querySelectorAll('[data-route-map]');
   if (maps.length && !reduceMotion && 'IntersectionObserver' in window) {
@@ -28,8 +28,9 @@ startFireworks();
       (entries) => {
         for (const en of entries) {
           if (!en.isIntersecting) continue;
-          en.target.classList.add('is-in');
           seen.unobserve(en.target);
+          en.target.classList.add('is-in');
+          setTimeout(() => en.target.querySelector('animateMotion')?.beginElement?.(), 2200);
         }
       },
       { threshold: 0.35 }
@@ -39,23 +40,6 @@ startFireworks();
       seen.observe(m);
     }
   }
-}
-
-// the light and the dot that travel along a map rest while it is out of sight: an SVG animation
-// keeps the page's own thread busy sixty times a second wherever it is, and the plan is at the very
-// bottom of the pages (measured on 29 December 2026: a quarter of a phone's processor, for nothing)
-if ('IntersectionObserver' in window) {
-  const sight = new IntersectionObserver(
-    (entries) => {
-      for (const { target, isIntersecting } of entries) {
-        target.classList.toggle('is-away', !isIntersecting);
-        if (isIntersecting && !reduceMotion) target.unpauseAnimations();
-        else target.pauseAnimations();
-      }
-    },
-    { rootMargin: '60px' }
-  );
-  for (const move of document.querySelectorAll('svg animateMotion')) if (move.ownerSVGElement?.pauseAnimations) sight.observe(move.ownerSVGElement);
 }
 
 // ---------------------------------------------------------------- December (look « noel »)
@@ -118,15 +102,20 @@ if (html.dataset.saison === 'noel')
       group.querySelector('button').focus();
     }
   });
-  // on a computer the header closes once the first lines of the page have gone under it; a mark at
-  // the top of the page says so (nothing listens to the scroll)
+  // the header is a light veil over the picture a page opens with (the film, the photo of a service),
+  // and closes once it has gone by; elsewhere, as soon as the text goes under it. A mark at the top
+  // of the page says so: nothing listens to the scroll
   const header = document.querySelector('[data-header]');
   if (header && 'IntersectionObserver' in window) {
-    const mark = document.createElement('i');
-    mark.className = 'page-top';
-    mark.setAttribute('aria-hidden', 'true');
-    document.body.prepend(mark);
-    new IntersectionObserver((all) => header.classList.toggle('is-down', !all[all.length - 1].isIntersecting)).observe(mark);
+    let first = document.querySelector('[data-film], [data-tour], .service-hero');
+    if (!first) {
+      first = document.createElement('i');
+      first.className = 'page-top';
+      first.setAttribute('aria-hidden', 'true');
+      document.body.prepend(first);
+    }
+    const under = first.className === 'page-top' ? 0 : header.offsetHeight;
+    new IntersectionObserver((all) => header.classList.toggle('is-down', !all[all.length - 1].isIntersecting), { rootMargin: `-${under}px 0px 0px` }).observe(first);
   }
 }
 
@@ -486,8 +475,11 @@ try {
 {
   const bar = document.querySelector('.action-bar:not(.book-bar)');
   const foot = document.querySelector('.site-footer');
-  if (bar && foot && 'IntersectionObserver' in window)
+  if (bar && foot && 'IntersectionObserver' in window) {
+    // the room kept for it under the page is then of no use (src/styles/main.css, « .bar-tucks »)
+    html.classList.add('bar-tucks');
     new IntersectionObserver((all) => bar.classList.toggle('is-hidden', all[all.length - 1].isIntersecting), { rootMargin: '0px 0px -120px' }).observe(foot);
+  }
 }
 
 // ---------------------------------------------------------------- reveal on scroll

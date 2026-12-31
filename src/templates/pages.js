@@ -374,21 +374,14 @@ export function premiumMath(ctx) {
   const tintFrom = Math.min(...Object.values(ctx.pricing?.tint?.rearPackage || { x: Infinity }));
   return { breakEven, tintFrom, tintSaves: Math.round(tintFrom * premium.percent) / 100, firstCar: (tintFrom * premium.percent) / 100 >= premium.price };
 }
-/** the services where the card pays for itself on one visit (24 November 2026: not the lights
- *  nor the headlights, too small for that) */
-const PREMIUM_PAGES = { 'vitres-teintees': 'votre pose de vitres teintées', 'detailing-carrosserie': 'votre detailing', 'covering-dechromage': 'votre covering', dechromage: 'votre déchromage', 'ciel-etoile': 'votre ciel étoilé' };
-/** « Premium+ » on those pages: the card, the sums done honestly (what it costs, from what it
- *  pays for itself, examples), the gifts; and a small card sliding in once a visit
- *  (src/js/main.js, data-premium-toast) */
-function premiumPitch(ctx, s) {
-  const what = PREMIUM_PAGES[s.slug];
-  if (!what) return '';
+/** the sums of the Premium card, done honestly: what it takes off, when it has paid for itself;
+ *  the workshop's own prices on the page of the tinted windows */
+function premiumSums(ctx, slug) {
   const m = premiumMath(ctx);
-  const e = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} €`;
-  const price = offerEuros(premium.price);
   const T = ctx.pricing.tint;
+  const e = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} €`;
   const rows =
-    s.slug === 'vitres-teintees'
+    slug === 'vitres-teintees'
       ? [
           ['3/4 arrière, la plus petite pose', m.tintFrom],
           ['3/4 arrière d’une berline', T.rearPackage.berline],
@@ -406,21 +399,28 @@ function premiumPitch(ctx, s) {
       return `<li><span>${esc(label)}</span><b>${e(v)}</b><i>−${e(save)}</i><em${paid ? ' class="is-paid"' : ''}>${paid ? `carte remboursée, +${e(save - premium.price)}` : `il reste ${e(premium.price - save)} à rattraper`}</em></li>`;
     })
     .join('');
-  const firstCar = s.slug === 'vitres-teintees' && m.firstCar;
-  return `<section class="section premium-pitch" aria-labelledby="premium-${s.slug}">
-      <div class="container pp">
-        <div class="pp__card">${premiumCardHtml(ctx, { flip: false, cls: 'card3d-stage--mini' })}</div>
-        <div class="pp__text">
-          <p class="kicker pp__kicker"><span aria-hidden="true">✦</span> ${esc(premium.name)}<span class="btn-premium__plus">+</span></p>
-          <h2 id="premium-${s.slug}">${firstCar ? 'Rentable dès la première voiture' : `Rentabilisée dès ${e(m.breakEven)} de prestation`}</h2>
-          <p class="lead">${price} par an, −${premium.percent} % sur toutes les prestations toute l’année : la carte est remboursée dès <b>${e(m.breakEven)}</b> de prestation${firstCar ? `, et la plus petite pose de vitres teintées (${e(m.tintFrom)}) les dépasse déjà` : ''}. Au-delà, tout ce que vous économisez est pour vous.</p>
-          ${foldText(`<ul class="pp__calc" aria-label="Exemples avec la carte">${table}</ul>
-          <p class="pp__gifts">En plus, un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : microfibre et parfum, carte cadeau de 50 €, vitres avant offertes, feux teintés offerts…</p>`, premium.name, 'Voir des exemples et les cadeaux')}
-          <p class="ctas"><a class="btn-premium btn-premium--big" href="/premium/"><span class="btn-premium__spark" aria-hidden="true">✦</span><span>Je prends la carte<b class="btn-premium__plus">+</b></span><span class="btn-premium__tag">${price}</span></a></p>
-        </div>
-      </div>
-    </section>
-    <aside class="premium-toast" data-premium-toast hidden aria-label="${esc(premium.name)}"><button type="button" class="premium-toast__x" data-premium-close aria-label="Fermer">×</button><p><b><span aria-hidden="true">✦</span> Premium<span class="btn-premium__plus">+</span> : −${premium.percent} % sur ${esc(what)}</b><span>${price} / an, rentabilisée dès ${e(m.breakEven)}${firstCar ? ', donc dès la première voiture' : ''}.</span></p><a class="btn-premium" href="/premium/">Voir la carte</a></aside>`;
+  return `<ul class="pp__calc" aria-label="Exemples avec la carte">${table}</ul><p>En plus, un cadeau à chaque visite (dès ${esc(offerEuros(premium.countFrom))}) : microfibre et parfum, carte cadeau de 50 €, vitres avant offertes, feux teintés offerts…</p>`;
+}
+
+/**
+ * The end of a page (30 December 2026): the brands the workshop works with, the gift card and the
+ * Premium card, on one line (three rows on a phone), each leading to its page. They were three tall
+ * blocks, and a window that slid over the page. `gift`: the question that leads to the gift card;
+ * `slug`: the service, for the examples of the Premium card.
+ */
+export function extrasBlock(ctx, { gift = 'Un cadeau pour un passionné d’automobile ?', slug = '' } = {}) {
+  const m = premiumMath(ctx);
+  const euros = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} €`;
+  const names = (ctx.partners?.brands || []).map((x) => x.name);
+  const paid = slug === 'vitres-teintees' && m.firstCar ? `Remboursée dès la première voiture : la plus petite pose (${euros(m.tintFrom)}) suffit.` : `Remboursée dès ${euros(m.breakEven)} de prestation.`;
+  const cell = (href, title, text, more = '', id = '') => `<li${id ? ` id="${id}"` : ''}><a href="${href}"><span>${title}</span><i aria-hidden="true">→</i></a><p>${text}</p>${more}</li>`;
+  return `<section class="extras" aria-label="Nos marques, la carte cadeau et la carte Premium">
+  <div class="container"><ul class="extras__row">
+    ${names.length ? cell('/atelier-vouvray/#marques', esc(ctx.partners.title), `Films, outillage et produits professionnels : ${esc(names.slice(0, -1).join(', '))} et ${esc(names[names.length - 1])}.`) : ''}
+    ${cell('/carte-cadeau/', 'Carte cadeau SOLAR CAR 37', `${gift} De ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, sur toutes les prestations de l’atelier, en une ou plusieurs fois, pendant ${giftCard.months} mois.`)}
+    ${cell('/premium/', `${esc(premium.name)}<b class="premium-plus">+</b>`, `${offerEuros(premium.price)} par an, −${premium.percent} % sur toutes les prestations, toute l’année. ${paid}`, `<details class="extras__more"><summary>Des exemples et les cadeaux</summary>${premiumSums(ctx, slug)}</details>`, slug ? `premium-${slug}` : '')}
+  </ul></div>
+</section>`;
 }
 
 /** « Premium+ » in the menu: a link like the others, and a small card on hover that says why */
@@ -605,7 +605,7 @@ function accessPlan(ctx) {
   return `<div class="visit__map plan">
       <figure class="plan__view plan__view--overview" data-route-map>
         <img src="/map/plan.svg" width="1600" height="1100" loading="lazy" decoding="async" alt="Plan d’accès : de Tours centre à l’atelier ${esc(b.name)}, ${esc(street)} à ${esc(b.address?.city || '')}, ${km} km en passant la Loire puis par la rive nord jusqu’à Vouvray">
-        ${PLAN_ROUTE ? `<svg class="plan__anim" viewBox="0 0 1600 1100" aria-hidden="true" focusable="false"><path class="map-streak" d="${PLAN_ROUTE}" pathLength="1"/><g class="map-car"><circle class="map-car__glow" r="18"/><circle class="map-car__dot" r="7"/><animateMotion dur="7s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1" path="${PLAN_ROUTE}"/></g></svg>` : ''}
+        ${PLAN_ROUTE ? `<svg class="plan__anim" viewBox="0 0 1600 1100" aria-hidden="true" focusable="false"><path class="map-streak" d="${PLAN_ROUTE}" pathLength="1"/><g class="map-car"><circle class="map-car__glow" r="18"/><circle class="map-car__dot" r="7"/><animateMotion dur="6s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1" path="${PLAN_ROUTE}"/></g></svg>` : ''}
         <div class="plan__labels" aria-hidden="true">
           ${places}
           <span class="plan__start" style="${at(PLAN.start)}"><span>Départ · Tours centre</span></span>
@@ -672,26 +672,18 @@ function logoRatio(logo) {
 function partnersBlock(ctx) {
   const p = ctx.partners;
   if (!p?.brands?.length) return '';
-  // logos are painted in gold through a CSS mask (any single-colour SVG / transparent PNG), all
-  // with about the same area so that a long thin wordmark and a compact one weigh the same
+  // logos are drawn in ivory through a CSS mask (any single-colour SVG / transparent PNG), all with
+  // about the same area so that a long thin wordmark and a compact one weigh the same
   const size = (logo) => {
     const r = logoRatio(logo);
     if (!r) return '';
-    const w = Math.min(170, Math.sqrt(3300 * r), 58 * r);
+    const w = Math.min(132, Math.sqrt(2300 * r), 46 * r);
     return `;--w:${Math.round(w)}px;--h:${Math.round(w / r)}px`;
   };
-  const item = (x) =>
-    `<li class="brands__item">${x.logo ? `<i class="brands__logo" style="--logo:url(${esc(x.logo)})${size(x.logo)}" role="img" aria-label="${esc(x.name)}"></i>` : `<span>${esc(x.name)}</span>`}</li>`;
-  const list = p.brands.map(item).join('');
-  return `<section class="section brands" aria-labelledby="marques-title">
-  <div class="container brands__head reveal-up">
-    <p class="kicker">Partenaires</p>
-    <h2 id="marques-title">${esc(p.title)}</h2>
-    <p>${esc(p.text)}</p>
-  </div>
-  <div class="brands__band">
-    <ul class="brands__track">${list}</ul>
-    <ul class="brands__track" aria-hidden="true">${list}</ul>
+  return `<section class="section brands" id="marques" aria-labelledby="marques-title">
+  <div class="container">
+    <div class="brands__head reveal-up"><h2 id="marques-title">${esc(p.title)}</h2><p>${esc(p.text)}</p></div>
+    <ul class="brands__list">${p.brands.map((x) => `<li>${x.logo ? `<i class="brands__logo" style="--logo:url(${esc(x.logo)})${size(x.logo)}" role="img" aria-label="${esc(x.name)}"></i>` : `<span>${esc(x.name)}</span>`}</li>`).join('')}</ul>
   </div>
 </section>`;
 }
@@ -824,6 +816,7 @@ const GIFT_WORDS = {
   'ciel-etoile': 'un ciel étoilé',
   'renovation-phares': 'une rénovation de phares',
 };
+const giftFor = (s) => `Envie d’offrir ${GIFT_WORDS[s.slug] || 'une prestation'} à un proche ?`;
 const giftLine = (what) =>
   `<section class="section section--gift" aria-label="Carte cadeau"><div class="container container--narrow"><p class="gift-line">${what} La <a href="/carte-cadeau/">carte cadeau SOLAR CAR 37</a>, de ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, se dépense sur toutes les prestations de l’atelier, en une ou plusieurs fois, pendant ${giftCard.months} mois.</p></div></section>`;
 
@@ -1529,8 +1522,6 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       </div>
     </section>`
     }
-    ${premiumPitch(ctx, s)}
-
     ${
       (s.sections || []).some((x) => x.type === 'steps')
         ? '' // the page already tells the work step by step
@@ -1543,12 +1534,10 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
     }
     ${law}
     ${B?.proof && !chapters ? '' : works}
-    ${giftLine(`Envie d’offrir ${GIFT_WORDS[s.slug] || 'une prestation'} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
 
   ${guideFor(ctx, s.slug)}
-  ${partnersBlock(ctx)}
   ${visitBlock(ctx, { title: `${s.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
   <section class="section related" aria-labelledby="related-title">
     <div class="container">
@@ -1557,6 +1546,7 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       ${alsoLine(ctx)}
     </div>
   </section>
+  ${extrasBlock(ctx, { gift: giftFor(s), slug: s.slug })}
   ${ctaBand(ctx)}${chapters ? `\n<script>${chaptersJs}</script>` : ''}`;
   const title = s.seo.title;
   return page(
@@ -1620,11 +1610,11 @@ export function modelPage(ctx, m) {
     ${richSections(ctx, m, betweenSections(ctx, B))}
     ${realisationsBlock(ctx, { service: 'vitres-teintees', title: 'Vitres teintées : nos réalisations' })}
     ${reviewsBand(ctx)}
-    ${giftLine(`Un proche roule en ${esc(m.name)} ?`)}
     ${faqBlock(m.faq)}
   </article>
   ${visitBlock(ctx, { title: `Vitres teintées ${m.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
   ${servicesList(ctx, `/${m.slug}/`)}
+  ${extrasBlock(ctx, { gift: `Un proche roule en ${esc(m.name)} ?` })}
   ${ctaBand(ctx)}`;
   return page(
     ctx,
@@ -1772,24 +1762,22 @@ function coveringServicePage(ctx, s) {
         <ol class="numbered">${s.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
       </div>
     </section>
-    ${premiumPitch(ctx, s)}
-    ${giftLine(`Envie d’offrir ${GIFT_WORDS[s.slug] || 'une prestation'} à un proche ?`)}
     ${faqBlock(s.faq)}
   </article>
 
-  <section class="cta-band">
-    <div class="container cta-band__inner">
-      <div><h2>Un projet de covering ou de déchromage ?</h2><p>Décrivez votre véhicule et votre idée : le devis est gratuit, avec une réponse sous 48\u00a0h ouvrées.</p></div>
-      <a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a>
-    </div>
-  </section>
-  ${partnersBlock(ctx)}
   ${visitBlock(ctx, { title: `${s.name} à ${b.address?.city || b.department}, près de Tours`, id: 'atelier', map: false })}
   <section class="section related" aria-labelledby="related-title">
     <div class="container">
       <h2 id="related-title">Nos autres prestations</h2>
       <ul class="related__list">${others.map((o) => `<li><a href="/${o.slug}/"><strong>${esc(o.name)}</strong><span>${esc(o.tagline || o.short)}</span></a></li>`).join('')}</ul>
       ${alsoLine(ctx)}
+    </div>
+  </section>
+  ${extrasBlock(ctx, { gift: giftFor(s), slug: s.slug })}
+  <section class="cta-band">
+    <div class="container cta-band__inner">
+      <div><h2>Un projet de covering ou de déchromage ?</h2><p>Décrivez votre véhicule et votre idée : le devis est gratuit, avec une réponse sous 48\u00a0h ouvrées.</p></div>
+      <a class="btn btn--primary" href="/contact/?prestation=${s.slug}">Demander un devis</a>
     </div>
   </section>`;
   return page(
@@ -2586,11 +2574,11 @@ export function landingPage(ctx, l) {
     ${richSections(ctx, { ...l, slug: s.slug }, betweenSections(ctx, B))}
     ${realisationsBlock(ctx, { service: s.slug, title: l.jobsTitle || `${l.name} : nos réalisations`, first: l.jobFirst })}
     ${reviewsBlock(ctx)}
-    ${giftLine(`Un passionné d’automobile à Tours ?`)}
     ${faqBlock(l.faq, `${label} : vos questions`)}
   </article>
   ${visitBlock(ctx, { title: `${l.name} à ${b.address?.city || b.department}, à quelques minutes de Tours`, id: 'atelier', map: false })}
   ${servicesList(ctx, `/${l.slug}/`)}
+  ${extrasBlock(ctx, { gift: 'Un passionné d’automobile à Tours ?' })}
   ${ctaBand(ctx)}`;
   return page(
     ctx,
@@ -3047,7 +3035,7 @@ function routeMap(ctx, z) {
             <path class="rm-route-glow" d="${route}" pathLength="1"/>
             <path class="rm-route" id="${rid}" d="${route}" pathLength="1"/>
             <path class="map-streak" d="${route}" pathLength="1"/>
-            <g class="map-car"><circle class="map-car__glow" r="16"/><circle class="map-car__dot" r="6.5"/><animateMotion dur="${Math.min(9, Math.max(4, 2.5 + z.minutes / 12)).toFixed(1)}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1"><mpath href="#${rid}"/></animateMotion></g>
+            <g class="map-car"><circle class="map-car__glow" r="16"/><circle class="map-car__dot" r="6.5"/><animateMotion dur="${Math.min(9, Math.max(4, 2.5 + z.minutes / 12)).toFixed(1)}s" begin="indefinite" fill="freeze" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".45 0 .25 1"><mpath href="#${rid}"/></animateMotion></g>
             <circle class="rm-pulse" cx="${ex}" cy="${ey}" r="13"/>
             <g class="rm-start"><circle cx="${sx}" cy="${sy}" r="9"/><text x="${startLabel.x.toFixed(1)}" y="${startLabel.y.toFixed(1)}" dy="9" text-anchor="${startLabel.anchor}">${esc(z.town)}</text></g>
             <g class="rm-end"><circle cx="${ex}" cy="${ey}" r="13"/><circle class="rm-end__dot" cx="${ex}" cy="${ey}" r="5"/><text x="${endLabel.x.toFixed(1)}" y="${endLabel.y.toFixed(1)}" dy="9" text-anchor="${endLabel.anchor}">Atelier SOLAR CAR 37</text></g>

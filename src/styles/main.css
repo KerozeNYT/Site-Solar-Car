@@ -570,6 +570,10 @@ p {
   height: 12px;
   pointer-events: none;
 }
+/* and the one src/js/saison.js puts there: past it, the snow and the confetti fade */
+.page-top--saison {
+  height: 70vh;
+}
 /* ---- a computer: the menu on one line, its two lists dropping under it */
 @media (min-width: 981px) {
   /* past the first screen the header is closed: the table of contents and the text pass under it */
@@ -625,7 +629,10 @@ p {
     position: absolute;
     top: calc(100% + 6px);
     left: -20px;
-    width: 400px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    width: min(680px, 100vw - 390px);
     padding: 10px;
     border: 1px solid var(--border);
     border-radius: 18px;
@@ -644,6 +651,8 @@ p {
     height: 8px;
   }
   .site-nav__sub a {
+    align-content: start;
+    height: 100%;
     padding: 9px 12px;
     border-radius: 10px;
     transition: background-color 0.18s ease;
@@ -700,6 +709,10 @@ p {
 /* ---- a phone, a tablet: the menu covers the page, in large letters, the services open with
    their prices; the bar of actions stays under the thumb */
 @media (max-width: 980px) {
+  /* past the picture a page opens with, the text dissolves under the header */
+  .site-header.is-down {
+    background-image: linear-gradient(180deg, rgba(7, 8, 10, 0.98) 0, rgba(7, 8, 10, 0.96) 62%, rgba(7, 8, 10, 0.7) 84%, rgba(7, 8, 10, 0) 100%);
+  }
   .site-nav {
     order: 3;
     margin: 0 -13px 0 0;
@@ -2195,6 +2208,15 @@ p {
   color: var(--muted);
   font-size: 0.95rem;
 }
+/* six services: 3 × 2; seven: 4 + 3 (never one alone on its line) */
+@media (min-width: 900px) {
+  .related__list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .related__list:has(> :nth-child(7)) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
 /* under the list: the pages it leaves out (src/templates/pages.js, alsoLine) */
 .related__more {
   margin: 20px 0 0;
@@ -2318,15 +2340,18 @@ p {
   stroke: #4a4638;
   stroke-width: 4;
 }
-/* the workshop breathes; a light runs along the route, a dot drives it (src/js/main.js draws the
-   route when the map comes into view) */
+/* when the map comes into view (src/js/main.js), the route draws itself, a dot drives it once to the
+   workshop and stays there, the workshop breathes three times: then nothing moves any more */
 .rm-pulse {
   fill: none;
   stroke: var(--accent);
   stroke-width: 3;
   transform-box: fill-box;
   transform-origin: center;
-  animation: rm-pulse 2.6s ease-out infinite;
+  opacity: 0;
+}
+[data-route-map].is-in .rm-pulse {
+  animation: rm-pulse 2.2s ease-out 2.4s 3;
 }
 @keyframes rm-pulse {
   from {
@@ -2345,17 +2370,19 @@ p {
   stroke-linecap: round;
   stroke-dasharray: 0.06 1;
   stroke-dashoffset: 0.06;
-  opacity: 0.85;
-  animation: map-streak 4.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  opacity: 0;
+}
+[data-route-map].is-in .map-streak {
+  animation: map-streak 3.4s cubic-bezier(0.45, 0, 0.25, 1) 2.2s;
 }
 @keyframes map-streak {
+  from {
+    opacity: 0.85;
+  }
   to {
     stroke-dashoffset: -1;
+    opacity: 0.85;
   }
-}
-/* the map is out of sight (src/js/main.js) */
-.is-away .map-streak {
-  animation-play-state: paused;
 }
 .map-car__glow {
   fill: rgba(var(--accent-rgb), 0.28);
@@ -2380,8 +2407,8 @@ p {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
 }
-[data-route-map].is-armed .map-car,
-[data-route-map].is-armed .map-streak {
+/* without script, the dot is not drawn: it would sit in the corner of the map */
+.map-car {
   opacity: 0;
 }
 [data-route-map].is-in .rm-route,
@@ -2390,10 +2417,6 @@ p {
 }
 [data-route-map].is-in .map-car {
   opacity: 1;
-  transition: opacity 0.6s 2.2s;
-}
-[data-route-map].is-in .map-streak {
-  opacity: 0.85;
   transition: opacity 0.6s 2.2s;
 }
 @keyframes rm-draw {
@@ -3669,7 +3692,7 @@ p {
   gap: 8px 24px;
   border-top: 1px solid var(--line);
   margin-top: 32px;
-  padding-block: 18px 28px;
+  padding-block: 18px calc(28px + env(safe-area-inset-bottom, 0px));
   color: var(--muted);
   font-size: 0.85rem;
 }
@@ -3768,7 +3791,7 @@ p {
   :root {
     --bar-zone: 82px;
   }
-  body {
+  html:not(.bar-tucks) body {
     padding-bottom: calc(var(--bar-zone) + 4px);
   }
   .action-bar {
@@ -3893,7 +3916,6 @@ p {
   align-items: center;
   width: max-content;
   gap: 28px;
-  animation: marquee 42s linear infinite;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -3912,24 +3934,16 @@ p {
   -webkit-text-stroke: 0;
   font-size: 0.55em;
 }
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* ------------------------------------------------------------------ partner brands */
+/* every logo, still, on the workshop's page (the band that slid on every page is gone) */
 .brands {
-  overflow: hidden;
   color: var(--on-dark);
-  /* far down the page: not laid out, and its logos (CSS masks) not downloaded, until it nears
-     the screen */
+  /* not laid out, and its logos (CSS masks) not downloaded, until it nears the screen */
   content-visibility: auto;
-  contain-intrinsic-size: auto 340px;
+  contain-intrinsic-size: auto 480px;
 }
 .brands__head {
   max-width: 720px;
-  margin-bottom: 28px;
 }
 .brands__head h2 {
   color: var(--text);
@@ -3937,83 +3951,184 @@ p {
 .brands__head p:last-child {
   color: var(--on-dark-muted);
 }
-.brands__band {
-  display: flex;
-  width: max-content;
-  /* fade at both ends */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-}
-.brands__band:hover .brands__track {
-  animation-play-state: paused;
-}
-.brands__track {
-  display: flex;
-  gap: 14px;
-  margin: 0;
-  padding: 0 14px 0 0;
+.brands__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  margin: clamp(20px, 3vw, 36px) 0 0;
+  padding: 0;
   list-style: none;
-  animation: brands 38s linear infinite;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
 }
-.brands__item {
+.brands__list li {
   display: grid;
   place-items: center;
-  min-width: 170px;
-  height: 78px;
-  padding: 0 26px;
-  border: 1px solid rgba(233, 205, 130, 0.22);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
-  transition: border-color 0.3s ease, transform 0.3s ease;
+  height: 104px;
+  padding: 0 14px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
-.brands__item:hover {
-  border-color: rgba(233, 205, 130, 0.6);
-  transform: translateY(-3px);
-}
-.brands__item span {
+.brands__list span {
+  color: var(--text-2);
   font-weight: 800;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
-  background: var(--gold-metal);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 .brands__logo {
   display: block;
   /* set per logo from its proportions (src/templates/pages.js partnersBlock) */
-  width: var(--w, 120px);
-  height: var(--h, 58px);
-  background: var(--gold-metal);
-  background-size: 200% 100%;
+  width: var(--w, 110px);
+  height: var(--h, 46px);
+  background: var(--text-2);
   -webkit-mask: var(--logo) center / contain no-repeat;
   mask: var(--logo) center / contain no-repeat;
 }
-@keyframes brands {
-  to {
-    transform: translateX(-100%);
+@media (max-width: 480px) {
+  .brands__list {
+    grid-template-columns: 1fr 1fr;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .brands__band {
-    width: auto;
-    flex-wrap: wrap;
-    -webkit-mask-image: none;
-    mask-image: none;
-    padding-inline: var(--gutter);
-  }
-  .brands__track {
-    animation: none;
-    flex-wrap: wrap;
-  }
-  .brands__track[aria-hidden='true'] {
-    display: none;
+@media (min-width: 1000px) {
+  .brands__list {
+    grid-template-columns: repeat(7, 1fr);
   }
 }
 
+/* ------------------------------------------------------------------ the end of a page */
+/* the brands, the gift card, the Premium card: one line on a computer, three rows on a phone, each
+   one a link to its page (src/templates/pages.js, extrasBlock) */
+.extras {
+  padding-block: 8px clamp(44px, 6vw, 80px);
+}
+.extras__row {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.extras__row > li {
+  position: relative;
+  padding: 18px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.extras__row > li > a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  color: var(--text);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+}
+/* the whole cell leads to the page */
+.extras__row > li > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.extras__row i {
+  flex: none;
+  color: var(--gold-300);
+  font-style: normal;
+  transition: transform 0.25s var(--ease);
+}
+.extras__row > li > a:hover i {
+  transform: translateX(4px);
+}
+.extras__row p {
+  margin: 5px 0 0;
+  color: var(--text-3);
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+.extras__more {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 100%;
+}
+.extras__more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.extras__more > summary::-webkit-details-marker {
+  display: none;
+}
+.extras__more > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid var(--gold-300);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+.extras__more[open] > summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+.pp__calc {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.pp__calc li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1px 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pp__calc b {
+  color: var(--text);
+  font-weight: 600;
+}
+.pp__calc i {
+  color: var(--gold-200);
+}
+.pp__calc em {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 0.84rem;
+  font-style: normal;
+}
+.pp__calc em.is-paid {
+  color: var(--gold-200);
+}
+@media (min-width: 900px) {
+  .extras__row {
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+  .extras__row > li {
+    padding: 26px clamp(18px, 2.4vw, 34px) 28px;
+    border-bottom: 0;
+  }
+  .extras__row > li + li {
+    border-left: 1px solid var(--line);
+  }
+  .extras__row > li:first-child {
+    padding-left: 0;
+  }
+  .extras__row > li:last-child {
+    padding-right: 0;
+  }
+}
 /* ------------------------------------------------------------------ the workshop (address + map) */
 .visit {
   color: var(--on-dark);
@@ -4183,7 +4298,7 @@ p {
   font-size: clamp(9px, 1.7cqw, 12px);
   font-weight: 700;
 }
-/* the workshop: a gold point that breathes */
+/* the workshop: a gold point that breathes three times when its map comes into view */
 .plan__pin {
   width: 0;
   height: 0;
@@ -4205,7 +4320,10 @@ p {
   inset: -12px;
   border-radius: 50%;
   border: 2px solid rgba(var(--accent-rgb), 0.7);
-  animation: plan-pulse 2.4s ease-out infinite;
+  opacity: 0;
+}
+[data-route-map].is-in .plan__pin i::after {
+  animation: plan-pulse 2.4s ease-out 2.2s 3;
 }
 .plan__pin--zoom i {
   left: -12px;
@@ -4769,54 +4887,52 @@ p {
 .stars i.half {
   background: linear-gradient(90deg, #e7a91a 50%, rgba(255, 255, 255, 0.2) 50%);
 }
-/* the reviews in a slow band that scrolls by itself, like the partner brands: the list twice in
-   a row, each copy sliding by its own width (about 55 px a second), stopped as soon as the pointer
-   is over the reviews (score line or cards) or the keyboard focus is in them, so a review can be
-   read; still and scrollable sideways when less motion is asked for */
-.reviews__band {
-  display: flex;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
-}
-.reviews__live:hover .reviews__track,
-.reviews__band:focus-within .reviews__track,
-.reviews__band.is-paused .reviews__track {
-  animation-play-state: paused;
-}
+/* the reviews in a row, slid by hand (the finger, the wheel, the two arrows of a computer): they moved
+   by themselves until 30 December 2026, which is no way to read */
 .reviews__track {
   display: flex;
-  flex: none;
   gap: 14px;
-  margin: 0;
-  padding: 6px 14px 10px 0;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 6px var(--gutter) 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
   list-style: none;
-  animation: reviews 28s linear infinite;
+}
+.reviews__track::-webkit-scrollbar {
+  display: none;
 }
 .reviews__track > li {
-  flex: 0 0 min(300px, 78vw);
+  flex: 0 0 min(320px, 82vw);
+  scroll-snap-align: start;
 }
-@keyframes reviews {
-  to {
-    transform: translateX(-100%);
+.reviews__arrows {
+  display: none;
+  gap: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .reviews__arrows {
+    display: inline-flex;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .reviews__band {
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .reviews__track {
-    animation: none;
-  }
-  .reviews__track[aria-hidden='true'] {
-    display: none;
-  }
-  .reviews__track > li {
-    scroll-snap-align: start;
-  }
+.reviews__arrows button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.reviews__arrows button:hover {
+  border-color: var(--gold-300);
 }
 .review-card {
   display: grid;
@@ -5978,18 +6094,8 @@ button.cal__day.is-on {
   left: 0;
   width: 260%;
   background: linear-gradient(112deg, transparent 42%, rgba(255, 244, 214, 0.09) 50%, transparent 58%);
-  transform: translateX(-80%);
+  transform: translateX(-40%);
   pointer-events: none;
-  animation: paysafe-sheen 7s ease-in-out infinite;
-}
-@keyframes paysafe-sheen {
-  0%,
-  55% {
-    transform: translateX(-80%);
-  }
-  100% {
-    transform: translateX(24.6%);
-  }
 }
 .paysafe > * {
   position: relative;
@@ -7028,6 +7134,10 @@ html[data-saison='noel'] .site-header::after {
   background-repeat: repeat-x;
   background-size: 168px 14px;
 }
+/* the wire is an edge: past the picture a page opens with, the header closes down to it */
+html:is([data-saison='noel'], [data-saison='nouvel-an']) .site-header.is-down {
+  background: rgba(7, 8, 10, 0.97);
+}
 html[data-saison='noel'] .site-header::before {
   background-image: radial-gradient(circle at 21px 9px, #ff4b5c 0 3.5px, rgba(255, 75, 92, 0.35) 4.5px, transparent 8px), radial-gradient(circle at 105px 9px, #6fe39a 0 3.5px, rgba(111, 227, 154, 0.35) 4.5px, transparent 8px);
 }
@@ -7043,7 +7153,7 @@ html[data-saison='noel'] .site-header::after {
     opacity: 0.25;
   }
 }
-/* snow over the page (under the header), two layers at different speeds */
+/* snow over the top of the page (under the header) */
 html[data-saison='noel'] .saison-fx {
   display: block;
   position: fixed;
@@ -7053,49 +7163,15 @@ html[data-saison='noel'] .saison-fx {
   pointer-events: none;
   contain: strict;
 }
-html[data-saison='noel'] .saison-fx::before,
-html[data-saison='noel'] .saison-fx::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -320px;
-  height: calc(100% + 320px);
-  background-image: radial-gradient(circle at 40px 60px, rgba(255, 255, 255, 0.9) 0 2px, transparent 2.6px), radial-gradient(circle at 170px 20px, rgba(255, 255, 255, 0.7) 0 1.5px, transparent 2.2px), radial-gradient(circle at 250px 190px, rgba(255, 255, 255, 0.85) 0 2.4px, transparent 3px), radial-gradient(circle at 110px 250px, rgba(255, 255, 255, 0.6) 0 1.4px, transparent 2px), radial-gradient(circle at 300px 110px, rgba(255, 255, 255, 0.75) 0 1.8px, transparent 2.4px);
-  background-size: 320px 320px;
-  opacity: 0.55;
-  animation: saison-snow 16s linear infinite;
-}
-html[data-saison='noel'] .saison-fx::after {
-  background-size: 220px 220px;
-  background-position: 60px 40px;
-  opacity: 0.35;
-  animation-duration: 24s;
-  filter: blur(0.6px);
-}
-/* the snowfall drawn by src/js/snow.js (crystals and round flakes): the dots above give way to it */
+/* the snowfall drawn by src/js/snow.js (crystals and round flakes): it fades when the visitor goes
+   down the page (src/js/saison.js) */
 .saison-fx__snow {
   position: absolute;
   inset: 0;
+  transition: opacity 0.7s ease;
+}
+.saison-fx__snow.is-out {
   opacity: 0;
-  animation: saison-snow-in 2.4s ease forwards;
-}
-html[data-saison='noel'] .saison-fx.is-snowing::before,
-html[data-saison='noel'] .saison-fx.is-snowing::after {
-  display: none;
-}
-@keyframes saison-snow-in {
-  to {
-    opacity: 1;
-  }
-}
-@keyframes saison-snow {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-40px, 320px, 0);
-  }
 }
 /* snow on the edge of the footer */
 html[data-saison='noel'] .saison-horizon {
@@ -8604,7 +8680,7 @@ html[data-saison='nouvel-an'] .saison-fx {
   text-shadow: none;
 }
 .levels--compact .level.is-current .level__node {
-  animation: level-pulse 2.6s ease-in-out infinite;
+  animation: level-pulse 2.6s ease-in-out 3;
 }
 @keyframes level-pulse {
   50% {
@@ -9821,8 +9897,7 @@ html[data-saison='nouvel-an'] .saison-fx {
     position: sticky;
     top: var(--header-h);
     z-index: 45;
-    -webkit-backdrop-filter: saturate(1.3) blur(14px);
-    backdrop-filter: saturate(1.3) blur(14px);
+    background: rgba(7, 8, 10, 0.97);
   }
   .page-toc a {
     min-height: 36px;
