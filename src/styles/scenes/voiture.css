@@ -94,6 +94,9 @@ html:not(.js) .champ {
   line-height: 1.5;
   text-wrap: pretty;
 }
+.champ__answer a {
+  white-space: nowrap;
+}
 /* the same field on the booking page, above the categories */
 .champ--petit {
   margin: 0 0 14px;
