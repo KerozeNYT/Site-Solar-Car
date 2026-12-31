@@ -40,8 +40,8 @@ export function cielScene(ctx) {
         <p class="giant ciel__said" data-ciel-said aria-hidden="true"></p>
         <div class="ciel__line">
           <p class="simu ciel__off">${esc(c.said)} <span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span></p>
-          ${skies.map((s) => `<p class="simu ciel__on" data-for="${s.id}"><a href="/realisations/${s.job.id}/">${esc(c.said)} ${esc(s.job.vehicle)}.</a></p>`).join('')}
-          <p class="simu ciel__mine">${esc(c.own.said)}</p>
+          ${skies.map((s) => `<p class="simu ciel__on" data-for="${s.id}"><a href="/realisations/${s.job.id}/">${esc(c.said)} <span>${esc(s.job.vehicle)}.</span></a></p>`).join('')}
+          <p class="simu ciel__mine">${esc(c.own.said)} <span>${esc(c.own.on)}</span></p>
           <button type="button" class="ciel__switch" data-ciel-switch>Éteindre</button>
           <a class="ciel__switch ciel__to3d" href="#simulateur">${esc(c.on3d)}</a>
         </div>

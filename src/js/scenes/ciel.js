@@ -23,9 +23,8 @@ const [FIRST, HALF] = [0.42, 0.56];
 const PART = 0.8;
 const KEY = 'simulateur:starlight';
 
-const layer = (w, h) => {
-  const c = document.createElement('canvas');
-  [c.width, c.height] = [Math.ceil(w), Math.ceil(h)];
+const layer = (w, h, c = document.createElement('canvas')) => {
+  [c.width, c.height] = [Math.ceil(w), Math.ceil(h)]; // (this also empties it)
   const g = c.getContext('2d');
   g.imageSmoothingQuality = 'medium';
   return g;
@@ -66,6 +65,9 @@ export async function start(sec, { software = false, calm = false } = {}) {
   const opening = discs([[[0, '#0009'], [0.4, '#0005'], [1, '#0000']]]);
   const known = {};
   const sky = (id) => (known[id] ??= read(sec, id));
+  // the same sheets serve again for each sky: an iPhone also counts the memory of the canvases thrown away
+  const sheets = {};
+  const sheet = (name, w, h) => layer(w, h, (sheets[name] ??= document.createElement('canvas')));
 
   // ---------------------------------------------------------------- the sky shown
   let now = 0;
@@ -102,12 +104,13 @@ export async function start(sec, { software = false, calm = false } = {}) {
     const [px, py] = getComputedStyle(on.real).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
     const k = Math.max(w / iw, h / ih);
     at = { w, h, s: iw * k, t: ih * k, x: (w - iw * k) * px, y: (h - ih * k) * py };
-    [P, C, L, K] = [layer(w, h), layer(w, h), layer(w, h), null];
+    [P, C, L] = ['P', 'C', 'L'].map((n) => sheet(n, w, h));
+    K = null;
     P.drawImage(on.real, at.x, at.y, iw * k, ih * k);
     // the cloth of the roof, a hole on each star; the holes take the colour left around them, from close and
     // from further. Nothing goes over the edge of the roof: the seats stay sharp. (A cloth almost black is
     // first made brighter, `on.veil[4]` times twice: eight bits are too few to average it.)
-    const R = layer(w, h);
+    const R = sheet('R', w, h);
     for (const g of [C, R]) {
       g.drawImage(P.canvas, 0, 0);
       g.beginPath();
@@ -119,11 +122,11 @@ export async function start(sec, { software = false, calm = false } = {}) {
     R.fill();
     R.globalCompositeOperation = 'destination-out';
     for (const s of on.stars) R.drawImage(dot, ...round(s, 1.7, 5));
-    const M = layer(w / 4, h / 4);
+    const M = sheet('M', w / 4, h / 4);
     M.globalCompositeOperation = 'destination-over';
     let near = R.canvas;
     for (const [part, coats] of [[4, 0], [16, 3], [64, 6]]) {
-      const [f, full] = [layer(w / part, h / part), layer(w / part, h / part)];
+      const [f, full] = ['f', 'F'].map((n) => sheet(n + part, w / part, h / part));
       f.drawImage(near, 0, 0, f.canvas.width, f.canvas.height);
       near = f.canvas;
       // (thin where there were many stars: several coats)
@@ -160,8 +163,8 @@ export async function start(sec, { software = false, calm = false } = {}) {
   /** the veil, open around the stars already uncovered: not the same on the roof and on the seats */
   const cover = () => {
     if (own) return;
-    S = layer(at.w, at.h);
-    V = layer(at.w / 8, at.h / 8);
+    S = sheet('S', at.w, at.h);
+    V = sheet('V', at.w / 8, at.h / 8);
     V.fillStyle = shade(V, 1 / 8, on.veil[0], on.veil[1], black);
     V.fillRect(0, 0, at.w, at.h);
     V.globalCompositeOperation = 'destination-out';
@@ -411,7 +414,7 @@ export async function start(sec, { software = false, calm = false } = {}) {
       g.globalAlpha = a;
       g.drawImage(points, 64 * tint[i], 0, 64, 64, ...round(on.stars[i], 1.5, 1.6));
     });
-    if (!busy) K = copy();
+    if (!busy) K = copy('K');
     return busy;
   };
   const name = () => $(`.ciel__on[data-for="${on.id}"]`).textContent;
@@ -449,13 +452,13 @@ export async function start(sec, { software = false, calm = false } = {}) {
     links[0].textContent = `Devis ${own ? number() : `ciel ${on.id}`}`;
   };
   /** the picture as it is */
-  const copy = () => {
-    const c = layer(canvas.width, canvas.height);
+  const copy = (name) => {
+    const c = sheet(name, canvas.width, canvas.height);
     c.drawImage(canvas, 0, 0);
     return c.canvas;
   };
   const fade = () => {
-    if (!calm) from = { c: copy(), at: now };
+    if (!calm) from = { c: copy('before'), at: now };
   };
   let turn = 0;
   const choose = async (id) => {

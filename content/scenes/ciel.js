@@ -14,7 +14,7 @@ export default {
     { id: 'violet', photo: 'audi-s1-ciel-etoile-violet', name: 'Violet', tall: '50% 0%', wide: '50% 22%' },
     { id: 'bleu', photo: 'bmw-serie-2-ciel-etoile-habitacle', name: 'Bleu', tall: '100% 0%', wide: '50% 12%' },
   ],
-  own: { name: 'Le vôtre', said: 'Simulation. Toit de l’Audi S1.', count: 'Nombre d’étoiles', tint: 'Couleur des étoiles' },
+  own: { name: 'Le vôtre', said: 'Simulation.', on: 'Toit de l’Audi S1.', count: 'Nombre d’étoiles', tint: 'Couleur des étoiles' },
   tape: ['Posé', 'selon la voiture'],
   free: 'Devis gratuit, réponse sous 48 h ouvrées.',
   on3d: 'Voir en 3D',

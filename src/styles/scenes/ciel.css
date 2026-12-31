@@ -108,9 +108,16 @@ html.js .ciel:not(.is-still, .is-tired) .ciel__roof::before {
   background: linear-gradient(rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.7) 26px, rgba(7, 8, 10, 0.86) 110px, var(--bg) 200px);
   pointer-events: none;
 }
+.ciel__line,
+.ciel__name {
+  text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg);
+}
 .ciel__line .simu {
   margin: 0;
   color: var(--text-2);
+}
+.ciel__line .simu span {
+  white-space: nowrap;
 }
 .ciel__line .simu a {
   color: var(--text);
@@ -329,7 +336,7 @@ html:not(.js) .ciel__on[data-for='multicolore'],
   letter-spacing: -0.015em;
 }
 .ciel3d > summary .container > span {
-  max-width: 60ch;
+  max-width: 84ch;
   color: var(--text-2);
 }
 .ciel3d > summary .container::after {
@@ -357,10 +364,22 @@ html:not(.js) .ciel__on[data-for='multicolore'],
   padding-top: 12px;
 }
 
+/* from there up, no bar at the bottom of the screen: the golden button is in the scene */
 @media (min-width: 761px) {
   .ciel__panel {
     bottom: 40px;
-    max-width: 640px;
+  }
+  .ciel__ask {
+    order: 3;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    margin: 26px 0 0;
+  }
+  .ciel__ask small {
+    color: var(--text-2);
+    font-size: 0.875rem;
   }
 }
 /* a wide screen, or a phone lying down: the words on the left, the photo on the right */
@@ -384,7 +403,7 @@ html:not(.js) .ciel__on[data-for='multicolore'],
   }
   /* the sky comes out of the black of the page */
   .ciel__roof::after {
-    background: linear-gradient(90deg, var(--bg), rgba(7, 8, 10, 0.5) 9%, rgba(7, 8, 10, 0) 24%);
+    background: linear-gradient(90deg, var(--bg), rgba(7, 8, 10, 0.93) 3%, rgba(7, 8, 10, 0.72) 8%, rgba(7, 8, 10, 0.36) 15%, rgba(7, 8, 10, 0.1) 22%, rgba(7, 8, 10, 0) 29%);
   }
   .ciel__panel {
     top: 0;
@@ -412,18 +431,6 @@ html:not(.js) .ciel__on[data-for='multicolore'],
     margin: 8px 0 0 -10px;
     padding-left: 0;
   }
-  .ciel__ask {
-    order: 3;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px 18px;
-    margin: 26px 0 0;
-  }
-  .ciel__ask small {
-    color: var(--text-2);
-    font-size: 0.875rem;
-  }
 }
 @media (min-width: 1000px) {
   .ciel {
@@ -444,6 +451,9 @@ html:not(.js) .ciel__on[data-for='multicolore'],
     min-height: 0;
     touch-action: pan-y;
   }
+  .ciel__roof {
+    left: 44%;
+  }
   .tour-live .ciel:not(.is-still)::after {
     content: none;
   }
@@ -458,5 +468,15 @@ html:not(.js) .ciel__on[data-for='multicolore'],
   }
   .ciel__ask small {
     display: none;
+  }
+}
+/* (a small phone lying down keeps the bar of the site: the words stand above it) */
+@media (max-height: 500px) and (min-width: 640px) and (max-width: 760px) {
+  .ciel__roof {
+    left: 52%;
+  }
+  .ciel__panel {
+    justify-content: flex-start;
+    padding-top: 12px;
   }
 }
