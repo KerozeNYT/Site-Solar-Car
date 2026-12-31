@@ -120,6 +120,10 @@ Pour essayer sans carte graphique : `?logiciel` à la fin de l'adresse.
 | `ruban.webp` | `scripts/ruban.py` | le ruban doré des prix |
 | `capot-*.webp`, `forfaits-*.webp` | `scripts/scenes-fixes.mjs` | les images fixes ; demande `sharp`, qui n'est pas dans le projet |
 
+### Une image refaite garde le même nom
+
+Les navigateurs gardent sept jours les fichiers de `public/img/`, `public/models/`, `public/video/` et `public/map/`. Si tu refais un fichier déjà en ligne sans changer son nom, un visiteur revenu dans la semaine revoit l'ancien. Pour une image de scène, ajoute `?v=2` à son adresse là où elle est écrite : `src/templates/scenes/`, la liste `FIRST` de `src/templates/scenes/index.js`, et `file` dans `src/js/scenes/carrosserie.js` pour le capot. Le film, lui, change de nom (`content/film.js`).
+
 ## Après un changement
 
 `npm run build`, puis `npm run check`, puis regarder la page sur un téléphone avant de mettre en ligne.
