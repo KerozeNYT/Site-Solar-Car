@@ -26,6 +26,8 @@
 //   (wide screens), <id>-phone.webp and .avif (phones, 10:16 around "phoneX" / "phoneY", default the centre)
 //   and <id>-wide-1600.jpg (social cards).
 //   --debug  also writes .cache/photos/<id>-debug.jpg with the plate corners marked
+//   Then, after a build: node scripts/photos-avif.mjs, the lighter AVIF of the photos shown at the top
+//   of the pages (a page without it still works, with the WebP).
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';

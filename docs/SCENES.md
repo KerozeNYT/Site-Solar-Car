@@ -73,6 +73,7 @@ Elles portent un « ? » dans la liste (il n'est jamais montré sur le site). Le
 | Fiat 500X, Citroën C4 Cactus | SUV, 300 € | ou citadine, 220 € ? |
 | Citroën C5 X, Peugeot 408 | SUV, 300 € ; berline, 270 € | la même forme : le même prix ? |
 | Dacia Jogger | SUV, 300 € | ou break, 280 € ? |
+| Grands SUV : Ford Edge, Mercedes ML et GLE, BMW X5, Audi Q7, Volvo XC90 | SUV, 300 € | L'ancienne liste de l'atelier citait Ford Edge et Mercedes ML avec les utilitaires, 320 € : un grand SUV est-il à 300 ou à 320 € ? |
 | Berlingo, Partner, Rifter, Kangoo, Caddy, Combo, Doblo, Citan, Classe T, Tourneo Connect, Townstar, Proace City, Dokker | monospace, 300 € | ou utilitaire, 320 € ? |
 | SpaceTourer, Traveller, Classe V, Viano, Multivan, Caravelle, California, Ulysse | utilitaire, 320 € | ou monospace, 300 € ? |
 | Dacia Spring, BMW i3 | petite citadine, 220 € | |
