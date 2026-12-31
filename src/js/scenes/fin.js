@@ -30,7 +30,7 @@ void main(){vec2 s=(gl_FragCoord.xy-uHex.xy)/uHex.z*1.7320508;float y=s.y/(${FLA
     light+=l*glow(d)+m*glow(e);lit=max(lit,max(l*l*body(d,px),m*m*body(e,px)));near=min(near,min(d,e));u=v;}
   float r=length(p),dim=smoothstep(4.4,.9,r),x=min(1.,near/W),side=sqrt(1.-x*x);
   vec3 white=vec3(1.,.985,.955),col=vec3(.0021,.0024,.0032)*dim+white*light*.021;
-  vec3 tube=vec3(.0052,.0058,.0074)*(.35+.65*side)*dim+white*light*(.02*side+.12*pow(side,14.));
+  vec3 tube=vec3(.0052,.0058,.0074)*(.35+.65*side)*dim+white*light*(.016*side+.075*pow(side,12.));
   col=mix(col,tube,1.-smoothstep(W-px,W+px,near))+white*lit*(r<1.05?uHex.w:1.);
   col*=smoothstep(0.,1.,(uRes.y-gl_FragCoord.y)/uHex.z*2.6)*smoothstep(0.,1.,gl_FragCoord.y/uHex.z*4.);
   col=pow(1.-exp(-col*1.55),vec3(1./2.2));

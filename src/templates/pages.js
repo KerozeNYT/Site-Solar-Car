@@ -1082,18 +1082,18 @@ export function homePage(ctx) {
 
   <section class="section savoir" aria-labelledby="law-title">
     <div class="container savoir__grid">
-      <div class="savoir__loi">
+      <div class="savoir__dit">
         <h2 id="law-title">${esc(home.law.title)}</h2>
         <p>${esc(home.law.note)}</p>
         <p><a href="/vitres-teintees/">En savoir plus sur les vitres teintées</a></p>
+        ${toursLine(ctx)}
       </div>
-      <div class="savoir__tours">${toursLine(ctx)}</div>
-    </div>
-    <div class="container faq savoir__plis">
+      <div class="faq savoir__plis">
       <h2 id="faq-title">Questions fréquentes</h2>
       ${folded(home.process.title, `<ol class="savoir__etapes">${home.process.steps.map((s) => `<li><b>${esc(s.title)}</b> ${esc(s.text)}</li>`).join('')}</ol>`)}
       ${folded('La loi, point par point', `<ul class="savoir__points">${home.law.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`)}
       ${home.faq.map((f) => `<details class="faq__item"><summary><h3>${esc(f.q)}</h3></summary><p>${esc(f.a)}</p></details>`).join('\n      ')}
+      </div>
     </div>
   </section>
 
@@ -2533,7 +2533,7 @@ function toursLine(ctx) {
   const svc = (slug, words) => ctx.services.some((x) => x.slug === slug) && `<a href="/${slug}/">${words}</a>`;
   const links = [svc('vitres-teintees', 'vitres teintées à Tours'), svc('detailing-carrosserie', 'detailing à Tours'), (ctx.landings || []).some((l) => l.slug === 'traitement-ceramique') && '<a href="/traitement-ceramique/">traitement céramique à Tours</a>', svc('covering-dechromage', 'covering à Tours'), svc('renovation-phares', 'rénovation de phares à Tours')].filter(Boolean);
   if (!links.length) return '';
-  return `<p>Vous venez de Tours ? Nos pages ${frList(links)} donnent le détail de la prestation et le trajet jusqu’à l’atelier de Vouvray${tours ? `, à ${esc(timeFr(tours.minutes))} du centre` : ''}. Les prix sont réunis sur la page <a href="/tarifs/">tarifs</a>.</p>`;
+  return `<p><b>Vous venez de Tours ?</b> Nos pages ${frList(links)} donnent le détail de la prestation et le trajet jusqu’à l’atelier de Vouvray${tours ? `, à ${esc(timeFr(tours.minutes))} du centre` : ''}. Les prix sont réunis sur la page <a href="/tarifs/">tarifs</a>.</p>`;
 }
 
 /**

@@ -63,23 +63,26 @@
 }
 .vrais__lien,
 .vrais__meme {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
+  display: inline-block;
+  padding: 11px 0;
   color: var(--accent-strong);
   font-weight: 500;
+  line-height: 1.4;
   text-decoration: none;
 }
 .vrais__lien {
   margin-top: 6px;
 }
+/* (still text, not a box of its own: the arrow never goes to the next line without the last word) */
 .vrais__lien span,
 .vrais__meme span {
-  transition: transform 0.25s var(--ease);
+  position: relative;
+  left: 0;
+  transition: left 0.25s var(--ease);
 }
 .vrais__lien:hover span,
 .vrais__meme:hover span {
-  transform: translateX(4px);
+  left: 4px;
 }
 /* three jobs, whole, with what was around them */
 .vrais__autres {
@@ -174,6 +177,7 @@
   }
   .vrais__photo {
     order: 2;
+    width: 100%;
     height: auto;
     aspect-ratio: 1280 / 745;
     max-height: calc(100vh - var(--header-h));

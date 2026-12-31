@@ -195,9 +195,11 @@
 .lame__sortie.is-soft {
   transform-origin: 50% 50%;
 }
-/* it goes back into its photo before the photo becomes the page (src/js/main.js, carry) */
-.lame[style*='view-transition-name'] ~ .lame__sortie {
-  visibility: hidden;
+/* the photo that comes back from its page finds its band first (src/js/passage.js); then the car comes
+   out again */
+.arrives li:has([style*='view-transition-name']) > .lame__sortie {
+  opacity: 0;
+  scale: 1;
   transition: none;
 }
 /* the sentence of the open one; the six are there, their room is kept */

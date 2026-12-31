@@ -16,67 +16,61 @@
     max-width: 31em;
   }
 }
-/* the law and the way from Tours stay in view, the rest folds */
+/* the law and the way from Tours stay in view, the rest folds beside them */
 .savoir__grid {
   display: grid;
-  gap: 44px;
+  gap: 60px;
 }
-.savoir__grid h2,
-.savoir__plis h2 {
-  margin: 0;
-  font-size: clamp(1.5rem, 2.6vw, 2.5rem);
+.savoir h2 {
+  margin: 0 0 14px;
+  font-size: clamp(1.5rem, 2.3vw, 2.25rem);
   font-weight: 500;
-  line-height: 1.1;
+  line-height: 1.12;
   letter-spacing: -0.032em;
-  text-align: left;
 }
-.savoir__grid p {
-  max-width: 46ch;
+.savoir__dit p {
+  max-width: 44ch;
   margin: 14px 0 0;
   color: var(--text-2);
   font-size: 1.0625rem;
   line-height: 1.55;
 }
-.savoir__loi p:nth-of-type(1) {
+.savoir__dit p:first-of-type,
+.savoir__dit b {
   color: var(--text);
 }
-.savoir__tours {
-  padding-top: 34px;
+.savoir__dit b {
+  font-weight: 500;
+}
+.savoir__dit p:last-child {
+  margin-top: 30px;
+  padding-top: 30px;
   border-top: 1px solid var(--border);
 }
-.savoir__tours p {
-  margin: 0;
-}
-.savoir__grid a {
+.savoir__dit a {
   color: var(--accent-strong);
   text-underline-offset: 0.2em;
 }
-.savoir__plis {
-  margin-top: clamp(56px, 7vw, 104px);
-}
-.savoir__plis > h2 {
-  margin-bottom: 18px;
-}
-.savoir summary h3 {
+.savoir__plis h3 {
   display: inline;
   margin: 0;
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
 }
-.savoir summary em {
-  font-style: normal;
+.savoir__plis h3 em {
+  font: inherit;
+  color: inherit;
 }
 .savoir__etapes,
 .savoir__points {
+  max-width: 70ch;
   margin: 0;
   padding: 0 0 20px 1.25em;
-  max-width: 70ch;
   color: var(--text-2);
   line-height: 1.55;
 }
-.savoir__etapes li + li,
-.savoir__points li + li {
+:is(.savoir__etapes, .savoir__points) li + li {
   margin-top: 10px;
 }
 .savoir__etapes b {
@@ -86,13 +80,8 @@
 }
 @media (min-width: 900px) {
   .savoir__grid {
-    grid-template-columns: 1.15fr 1fr;
-    gap: 0 clamp(48px, 7vw, 120px);
-  }
-  .savoir__tours {
-    padding: 6px 0 0 clamp(32px, 4vw, 64px);
-    border-top: 0;
-    border-left: 1px solid var(--border);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+    gap: clamp(48px, 7vw, 120px);
   }
 }
 /* the last screen: the ceiling of the workshop goes out, one hexagon stays lit around the number

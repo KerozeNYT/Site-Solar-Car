@@ -52,11 +52,6 @@ export async function start(sec, { calm = false } = {}) {
     bring(blades[k]);
     gild(true);
     if (!byHand) return;
-    try {
-      sessionStorage.setItem(KEPT, k);
-    } catch {
-      // no storage: the first one is open next time
-    }
     if (!counted) dispatchEvent(new CustomEvent('sc37:scene', { detail: 'bandes' }));
     counted = true;
   };
@@ -108,6 +103,11 @@ export async function start(sec, { calm = false } = {}) {
     const at = LYING.matches ? along() : -1;
     if (at >= 0) shift = n - at;
     open(n);
+    try {
+      sessionStorage.setItem(KEPT, n);
+    } catch {
+      // no storage: the first one is open next time
+    }
   };
 
   // --- the hand
@@ -168,16 +168,16 @@ export async function start(sec, { calm = false } = {}) {
     blades[to].querySelector('a').focus();
   });
 
-  // --- the one left open comes back when one returns to the page (blades only: on a phone the
-  // scroll, which the browser puts back, says it)
-  if (!LYING.matches) {
-    try {
-      const kept = sessionStorage.getItem(KEPT);
-      if (kept !== null) open(+kept, false);
-    } catch {
-      // the first one
-    }
+  // --- the one left open comes back when one returns to a page that the browser did not keep. On a
+  // phone, where the scroll says which one is open, only if the deck is the place one comes back to
+  let kept = null;
+  try {
+    kept = sessionStorage.getItem(KEPT);
+  } catch {
+    // the first one
   }
+  const back = LYING.matches && performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+  if (kept !== null && !LYING.matches) open(+kept, false);
   if (calm) sec.classList.add('is-seen');
   // --- the arrival, then nothing runs while the deck is out of sight
   new IntersectionObserver(
@@ -185,7 +185,9 @@ export async function start(sec, { calm = false } = {}) {
       const seen = all[all.length - 1];
       gild(seen.isIntersecting && seen.intersectionRatio > 0.3);
       if (!calm) (seen.isIntersecting ? addEventListener : removeEventListener)('scroll', onScroll, { passive: true });
-      if (!seen.isIntersecting) return void (shift = 0);
+      if (!seen.isIntersecting) return void (kept = shift = 0);
+      if (back && kept) shift = kept - Math.max(0, along());
+      kept = 0;
       onScroll();
       if (seen.intersectionRatio < 0.45 || sec.classList.contains('is-near')) return;
       sec.classList.add('is-seen', 'is-near');
