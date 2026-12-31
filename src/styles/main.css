@@ -5745,7 +5745,7 @@ html[data-saison] .ambient {
   animation: pass-in 0.22s 0.1s linear both;
 }
 .arrives::view-transition-new(hero-copy) {
-  animation: pass-in 0.22s 0.16s linear both, pass-rise 0.4s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: pass-in 0.2s 0.14s linear both, pass-rise 0.3s 0.14s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 /* a page that does not show its photo on this screen: one enters the photo, the page is behind */
 .arrives::view-transition-old(photo) {
