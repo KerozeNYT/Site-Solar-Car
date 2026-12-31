@@ -845,14 +845,7 @@ export function startBooking(root) {
   // back on the page with the browser's arrow (the law, the terms, Stripe): the choices found again
   // by the browser get their notes and their price, and the payment button is ready again
   addEventListener('pageshow', (e) => {
-    if (e.persisted && pending()) {
-      // (Safari empties the fields « autocomplete=off » of a page it keeps)
-      const c = store.get('booking-contact') || {};
-      for (const n of ['carMake', 'carModel', 'carYear', 'plate']) form.elements[n].value ||= c[n] || '';
-      form.elements.code.value ||= referral?.code || '';
-      form.elements.gift.value ||= gift?.code || '';
-      comeBack(slot);
-    }
+    if (e.persisted && pending()) comeBack(slot);
     $('[data-pay]').classList.toggle('is-busy', back);
     refresh();
   });

@@ -319,6 +319,15 @@ for (const box of document.querySelectorAll('[data-how-heard]')) {
 // (nothing is rebuilt on the 1st of January)
 for (const el of document.querySelectorAll('[data-year]')) el.textContent = new Date().getFullYear();
 
+// ---------------------------------------------------------------- what was typed, on the way back
+// (Safari empties the fields « autocomplete=off » of a page it keeps in memory, a moment after « pageshow »: the
+// car, the plate, a code come back with the page)
+addEventListener('pagehide', () => {
+  const typed = [...document.querySelectorAll('input[autocomplete="off"]')].filter((el) => el.value).map((el) => [el, el.value]);
+  const back = () => typed.forEach(([el, v]) => (el.value ||= v));
+  if (typed.length) addEventListener('pageshow', (e) => e.persisted && [0, 300].forEach((ms) => setTimeout(back, ms)), { once: true });
+});
+
 // ---------------------------------------------------------------- online booking
 /** a file that does not arrive (the line drops, the page was open while a new version went online): the block says so,
  *  in place of a form that would do nothing or of « Chargement… » (src/templates/pages.js, lostNote) */
