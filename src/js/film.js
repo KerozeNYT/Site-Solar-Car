@@ -200,36 +200,43 @@ export function startFilm(section) {
     }
   })();
   /** the whole file in memory, with its progress: put back together from its parts when it was
-   *  cut (the whole file is tried if a part is missing, e.g. on the local dev server) */
-  async function blobOf(url, onProgress) {
+   *  cut (the whole file is tried if a part is missing, e.g. on the local dev server). `turn`: true
+   *  while the file may come, else what to wait for: the download stops, then goes on from there */
+  async function blobOf(url, onProgress, turn) {
     const key = Object.keys(cutParts).find((k) => url.endsWith(k));
     if (key) {
       const n = cutParts[key];
       try {
         const parts = [];
-        for (let i = 1; i <= n; i++) parts.push(await blobOfOne(`${url}.p${i}`, (k) => onProgress?.((i - 1 + k) / n)));
+        for (let i = 1; i <= n; i++) parts.push(await blobOfOne(`${url}.p${i}`, (k) => onProgress?.((i - 1 + k) / n), turn));
         return new Blob(parts, { type: 'video/mp4' });
       } catch {
         /* the whole file below */
       }
     }
-    return blobOfOne(url, onProgress);
+    return blobOfOne(url, onProgress, turn);
   }
-  async function blobOfOne(url, onProgress) {
-    const res = await fetch(url);
-    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-    const total = Number(res.headers.get('content-length')) || 0;
-    const reader = res.body.getReader();
+  async function blobOfOne(url, onProgress, turn) {
     const parts = [];
     let got = 0;
     for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value);
-      got += value.length;
-      if (total) onProgress?.(got / total);
+      await turn?.();
+      const stop = new AbortController();
+      const res = await fetch(url, { signal: stop.signal, headers: got ? { Range: `bytes=${got}-` } : {} });
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      // (a server that does not know how to go on from the middle sends it all again)
+      if (got && res.status !== 206) parts.length = got = 0;
+      const total = got + (Number(res.headers.get('content-length')) || NaN);
+      const reader = res.body.getReader();
+      while (!turn || turn() === true) {
+        const { done, value } = await reader.read();
+        if (done) return new Blob(parts, { type: 'video/mp4' });
+        parts.push(value);
+        got += value.length;
+        if (total) onProgress?.(got / total);
+      }
+      stop.abort();
     }
-    return new Blob(parts, { type: 'video/mp4' });
   }
   /** true once the first picture is decoded, false if the browser gives up on the file */
   const playable = (v) =>
@@ -340,7 +347,9 @@ export function startFilm(section) {
     await engaged;
     for (const src of sharps) {
       if (src === light) return;
-      const b = await blobOf(src).catch(() => null);
+      // (stopped while the film is out of sight: a visitor gone on to the prices no longer spends 11 to
+      // 21 MB of their data plan behind their back; if they come back, it goes on from where it was)
+      const b = await blobOf(src, null, inSight).catch(() => null);
       if (!b) return;
       const hd = await viewOf(b, 'tour__video tour__video--hd');
       if (!hd || !(await mount(hd, view.el))) continue;
@@ -424,6 +433,8 @@ export function startFilm(section) {
   }
   let running = false;
   let visible = false;
+  const sight = []; // what waits for the film to be on screen
+  const inSight = () => visible || new Promise((go) => sight.push(go));
   function frame(now) {
     const target = timeAt(scrollY);
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
@@ -457,6 +468,7 @@ export function startFilm(section) {
   new IntersectionObserver((all) => {
     // (the last report: a busy page gives several at once, the oldest first)
     visible = all[all.length - 1].isIntersecting;
+    if (visible) for (const go of sight.splice(0)) go();
     wake();
   }).observe(section);
   addEventListener('scroll', wake, { passive: true });
