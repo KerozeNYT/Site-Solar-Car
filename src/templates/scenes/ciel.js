@@ -29,8 +29,8 @@ export function cielScene(ctx) {
       <div class="ciel__roof">
         ${skies
           .map(
-            (s) =>
-              `<picture data-for="${s.id}"><source media="(max-width: 899px)" srcset="${RP}${s.photo}-960.webp"><img class="ciel__photo" data-ciel-photo="${s.id}" src="${RP}${s.photo}-1280.webp" width="1280" height="${s.photo.startsWith('audi') ? 1920 : 1707}" alt="${esc(s.alt)}" loading="lazy" decoding="async" style="--tall:${s.tall};--wide:${s.wide}"></picture>`
+            (s, i) =>
+              `<picture data-for="${s.id}"><source media="(max-width: 899px)" srcset="${RP}${s.photo}-960.webp"><img class="ciel__photo" data-ciel-photo="${s.id}" src="${RP}${s.photo}-1280.webp" width="1280" height="${s.photo.startsWith('audi') ? 1920 : 1707}" alt="${esc(s.alt)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'} decoding="async" style="--tall:${s.tall};--wide:${s.wide}"></picture>`
           )
           .join('')}
         <canvas class="scene__canvas" aria-hidden="true"></canvas>

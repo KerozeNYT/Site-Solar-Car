@@ -52,6 +52,9 @@ depuis le 14 novembre 2026.
 | Créneaux choisis, paiements ouverts | Les deux étapes avant un RDV payé en ligne : on voit à laquelle les gens s'arrêtent. |
 | Appels, WhatsApp, e-mails | Clics sur le numéro de téléphone, sur un bouton WhatsApp, sur l'adresse e-mail. |
 | Clics « devis », devis depuis un simulateur, simulateurs 3D, itinéraires | Les autres gestes qui mènent à un contact. |
+| Scènes touchées | Une scène dessinée touchée pour la première fois sur une page (le capot de l'accueil, les quatre forfaits du detailing, les teintes…) : une fois par page vue, quel que soit le nombre de gestes. Le nom de la scène est gardé : on voit lesquelles servent. |
+| Voitures indiquées | Un visiteur a écrit le nom de sa voiture pour voir ses prix. Seul le geste est compté : ni la marque, ni le modèle, ni la catégorie ne sont envoyés. |
+| Photos ouvertes en grand | Une photo de l'atelier ouverte en plein écran (une fois par page vue). |
 | Taux de contact | (demandes + RDV + appels + WhatsApp + e-mails) pour 100 visites. Les clics WhatsApp, les formulaires commencés et les étapes de la réservation ne sont comptés que depuis la mise à jour du serveur de janvier 2027 : le taux monte donc un peu à cette date, sans que rien d'autre ait changé. |
 | Appareils | Écran de 760 px de large ou moins = téléphone. |
 | Comment ils vous ont connus | Les cases cochées dans « Comment nous avez-vous connus ? » (formulaire de devis envoyé, RDV payé en ligne) : Recherche Internet, Assistant IA (depuis le 25 décembre 2026), Réseaux sociaux, Bouche-à-oreille, Déjà client, Autre (avec le texte saisi), ou « Sans réponse ». Plusieurs cases possibles ; triées de la plus fréquente à la moins fréquente, aussi dans le bilan mensuel. Comptées depuis le 16 novembre 2026. |

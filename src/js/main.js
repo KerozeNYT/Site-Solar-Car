@@ -122,7 +122,8 @@ if (html.dataset.saison === 'noel')
 // ---------------------------------------------------------------- in-page links
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-scroll]');
-  if (!a) return;
+  // (a price of the board of /tarifs/ that waits for the car: the choice opens first, below)
+  if (!a || ('voitureOpen' in a.dataset && !html.classList.contains('has-car'))) return;
   // into the home film: src/js/film.js turns the link into the film's moment
   if (a.dataset.filmAt && document.querySelector('[data-film].is-live')) return;
   // into the 3D tour: its chapters are layered in one sticky stage, so scroll to the chapter's
@@ -426,16 +427,18 @@ if (scenes.length) {
 // ---------------------------------------------------------------- the visitor's car
 // said once, known on every page (src/js/voiture.js): loaded only if a car is known, or on a touch
 // on the words that ask for it
-let auto;
-const carFile = () => (auto ??= import('./voiture.js'));
+const carChoice = () => import('./voiture-choix.js');
+const canChoose = typeof HTMLDialogElement === 'function' && 'showModal' in HTMLDialogElement.prototype;
+// (the finger is down: the files leave before it is up)
+document.addEventListener('pointerdown', (e) => canChoose && e.target.closest?.('[data-voiture-open]') && carChoice(), { passive: true });
 document.addEventListener('click', (e) => {
   const hit = e.target.closest?.('[data-voiture-open]');
-  if (!hit || !('showModal' in HTMLDialogElement.prototype)) return;
+  if (!hit || e.defaultPrevented || !canChoose) return;
   e.preventDefault();
-  carFile().then((m) => m.openCar());
+  carChoice().then((m) => m.openChoice(hit));
 });
 try {
-  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], a[href*="wa.me"], #f-car, [data-booking]')) carFile().then((m) => m.applyCar());
+  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], [data-voiture-nom], a[href*="Ma%20voiture"], #f-car')) import('./voiture.js').then((m) => m.applyCar());
 } catch {
   // no storage: nothing is known
 }
@@ -656,6 +659,16 @@ addEventListener('sc37:step', (e) => {
   steps.add(e.detail);
   track(e.detail);
 });
+// the gestures of the pages, once each per page seen: a drawn scene touched (its name), a car named
+// (nothing about it is sent), a photo opened full screen
+const gestures = new Set();
+for (const name of ['scene', 'voiture', 'vue'])
+  addEventListener(`sc37:${name}`, ({ detail }) => {
+    const service = name === 'scene' ? String(detail || '') : '';
+    if (!detail || gestures.has(name + service)) return;
+    gestures.add(name + service);
+    track(name, { service });
+  });
 // a paid booking or gift card (booking.js, gift.js): for the ads only, the server already counts it
 addEventListener('sc37:paid', (e) => {
   const ev = { page: location.pathname, ...e.detail, at: Date.now() };
@@ -1046,6 +1059,19 @@ if (form) {
     };
     for (const i of ticks) i.addEventListener('change', sync);
     sync();
+    // the shade chosen on another page goes with a request about windows, if nothing is written
+    if (msg)
+      import('./voiture-connue.js').then(({ shadeNote }) => {
+        const note = shadeNote();
+        const say = () => {
+          const windows = ticks.some((i) => i.checked && i.value === 'vitres-teintees');
+          if (windows && !msg.value) msg.value = note;
+          else if (!windows && msg.value === note) msg.value = '';
+        };
+        if (!note) return;
+        for (const i of ticks) i.addEventListener('change', say);
+        say();
+      });
   }
   // the photos chosen, named on their button
   const photos = form.querySelector('input[type="file"]');

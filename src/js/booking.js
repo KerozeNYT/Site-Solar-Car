@@ -2,6 +2,7 @@ import { bookingRules as R, quote, amountDue, formatDuration, formatEuros, withD
 import { jobSpan, utcToZoned } from '../../booking/schedule.js';
 import { deadlineText, runCountdown } from './countdown.js';
 import { isGiftCode } from '../../content/offers.js';
+import { kept, shadeNote } from './voiture-connue.js';
 
 /**
  * Online booking (/reservation/): 1. the service, priced as it is chosen (content/booking.js, the
@@ -38,6 +39,7 @@ export function startBooking(root) {
   const $$ = (s) => [...root.querySelectorAll(s)];
   const steps = Object.fromEntries($$('[data-step]').map((f) => [f.dataset.step, f]));
   const value = (name) => form.elements[name]?.value ?? '';
+  let said = kept(); // the visitor's car, said on another page or on this one
   const checked = (name) => $$(`input[name="${name}"]:checked`).map((i) => i.value);
   let slot = null; // { date, time }
   let lastKey = '';
@@ -182,6 +184,8 @@ export function startBooking(root) {
     }
     steps.contact.disabled = steps.pay.disabled = !slot;
     $('[data-pay]').disabled = !slot || !!q.error;
+    // another category than the one of the car said: its name steps back
+    root.classList.toggle('is-other-car', !!c.tint?.vehicle && !!said && said.type !== c.tint.vehicle);
     store.set('booking', { c, svc, mode: value('mode') });
     lastQuote = q;
     syncBar();
@@ -591,7 +595,7 @@ export function startBooking(root) {
     const customer = { firstName: field('firstName'), lastName: field('lastName'), email: field('email'), phone: field('phone'), vehicle: `${[field('carMake'), field('carModel')].filter(Boolean).join(' ')}${year}`, plate: field('plate').toUpperCase(), message: field('message') };
     // « Comment nous avez-vous connus ? » (optional)
     customer.source = { channels: [value('connu')].filter(Boolean), other: field('connu_autre') };
-    store.set('booking-contact', customer);
+    store.set('booking-contact', { ...customer, carMake: field('carMake'), carModel: field('carModel'), carYear: field('carYear') });
     const btn = $('[data-pay]');
     btn.disabled = true;
     btn.classList.add('is-busy');
@@ -646,7 +650,8 @@ export function startBooking(root) {
   const svc = saved?.svc || (p.get('prestation') || '').split(',').map((x) => ({ vitres: 'tint', feux: 'lights' })[x] || x);
   for (const s of svc) setRadio('svc', s);
   const t = saved?.c?.tint;
-  setRadio('vehicle', t?.vehicle || p.get('vehicule'));
+  // the car said on another page (src/js/voiture.js), when the address names no other
+  setRadio('vehicle', t?.vehicle || p.get('vehicule') || said?.type);
   setRadio('formula', t?.formula || p.get('formule'));
   setRadio('rearWindow', t?.rearWindow || p.get('lunette'));
   if (t?.windshield) setRadio('windshield', t.windshield);
@@ -654,6 +659,39 @@ export function startBooking(root) {
   const l = saved?.c?.lights;
   setRadio('pairs', l?.pairs || p.get('feux'));
   if (saved?.mode) setRadio('mode', saved.mode);
+  // what is already known is written where nothing is: the car, the shade chosen in the scene of the
+  // windows. `written`: what the visitor has not changed can still follow another choice
+  const written = {};
+  const offer = (name, v) => {
+    const el = form.elements[name];
+    if (!el.value || el.value === written[name]) el.value = written[name] = v;
+  };
+  const sayCar = (c) => {
+    // (« Lada Niva », typed and not in our list: its first word is the make)
+    const [first, ...rest] = c.shape ? [''] : c.name.split(' ');
+    offer('carMake', c.make || first);
+    offer('carModel', c.make ? c.model : rest.join(' '));
+  };
+  let shade = shadeNote();
+  const sayShade = () => {
+    const windows = checked('svc').includes('tint');
+    if (windows && shade) offer('message', shade);
+    // written once: erased by the visitor, it does not come back
+    if (windows) shade = '';
+    else if (written.message && form.elements.message.value === written.message) {
+      shade = written.message;
+      form.elements.message.value = '';
+    }
+  };
+  steps.service.addEventListener('change', sayShade);
+  // chosen on this page: its category is ticked (none for a car on quote)
+  addEventListener('sc37:voiture', ({ detail: c }) => {
+    said = c;
+    if (!c) return refresh();
+    for (const el of $$('input[name="vehicle"]')) el.checked = el.value === c.type;
+    sayCar(c);
+    refresh();
+  });
   const contact = saved ? store.get('booking-contact') : null;
   if (contact?.source) {
     if (form.elements.connu) form.elements.connu.value = contact.source.channels?.[0] || '';
@@ -663,9 +701,11 @@ export function startBooking(root) {
   }
   if (contact) for (const [k, v] of Object.entries(contact)) {
     if (k === 'source') continue;
-    const el = form.elements[k === 'vehicle' ? 'carModel' : k];
+    const el = form.elements[k];
     if (el && 'value' in el && !(el instanceof RadioNodeList)) el.value = v;
   }
+  if (said && (value('vehicle') || said.type) === said.type) sayCar(said);
+  sayShade();
   if (p.has('annule')) fail('Paiement interrompu : votre créneau n’a pas été retenu. Choisissez-le à nouveau pour réserver.');
   // a referral code from the gift card's link (?code=…) or kept from a cancelled payment
   const code = p.get('code') || (saved ? store.get('booking-code') : '');

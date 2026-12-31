@@ -17,9 +17,16 @@ export const simu = (text = 'Simulation') => `<p class="simu">${esc(text)}</p>`;
 export const tape = ({ name, note = '', price = '', from = false, tag = 'p', attrs = '', cls = '' }) =>
   `<${tag} class="tape${cls ? ` ${cls}` : ''}"${attrs ? ` ${attrs}` : ''}><b class="tape__name">${esc(name)}</b>${note ? `<span class="tape__note">${esc(note)}</span>` : ''}${price ? `<span class="tape__price">${from ? '<small>dès</small> ' : ''}${esc(price)}</span>` : ''}</${tag}>`;
 
+const CARS = '/guides/prix-vitres-teintees-tours/#modeles';
 /** the words « votre voiture », which open the choice of the car (src/js/voiture.js); without
  *  JavaScript they lead to the table of the cars */
 export const carWord = (text = 'votre voiture') =>
-  `<a class="mot" href="/guides/prix-vitres-teintees-tours/#modeles" data-voiture-open><span data-voiture>${esc(text)}</span></a>`;
+  `<a class="mot" href="${CARS}" data-voiture-open><span data-voiture>${esc(text)}</span></a>`;
 /** a window tint price that follows the car: « dès 210 € », then « 220 € ». `zone`: rear, front, all */
 export const carPrice = (zone, text) => `<span data-voiture-prix="${zone}">${esc(text)}</span>`;
+/** the same two in a text of content/: « Vitres arrière de [votre voiture](/guides/
+ *  prix-vitres-teintees-tours/#modeles) : [dès 210 €](rear) » (docs/SCENES.md) */
+export const carMarks = (html) =>
+  html
+    .replaceAll(`[votre voiture](${CARS})`, carWord())
+    .replace(/\[([^\]]+)\]\((rear|front|all)\)/g, '<span data-voiture-prix="$2">$1</span>');

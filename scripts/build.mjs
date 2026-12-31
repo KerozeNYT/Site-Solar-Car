@@ -16,6 +16,19 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const out = path.join(root, 'dist');
 const dev = process.argv.includes('--dev');
 
+/** `import css from './x.css?texte'`: styles carried by the script that needs them (a window few
+ *  visitors open), as text, instead of weighing on every page */
+const carried = {
+  name: 'css-texte',
+  setup(b) {
+    b.onResolve({ filter: /\.css\?texte$/ }, (a) => ({ path: path.join(a.resolveDir, a.path.slice(0, -6)), namespace: 'css-texte' }));
+    b.onLoad({ filter: /.*/, namespace: 'css-texte' }, async (a) => {
+      const res = await esbuild.build({ entryPoints: [a.path], bundle: true, write: false, metafile: true, minify: true, target: ['es2020', 'safari15'], external: ['/img/*'] });
+      return { contents: res.outputFiles[0].text.trim(), loader: 'text', watchFiles: Object.keys(res.metafile.inputs).map((f) => path.resolve(f)) };
+    });
+  },
+};
+
 export async function bundle({ outdir = out, minify = true, hash = true, watch = false } = {}) {
   const opts = {
     // the client app (www.solarcar37.fr/appli/) has its own script and style sheet
@@ -30,6 +43,7 @@ export async function bundle({ outdir = out, minify = true, hash = true, watch =
     chunkNames: hash ? 'chunks/[name]-[hash]' : 'chunks/[name]',
     assetNames: hash ? 'files/[name]-[hash]' : 'files/[name]',
     loader: { '.woff2': 'file' },
+    plugins: [carried],
     // (pictures named in a style sheet stay where they are, in public/img/)
     external: ['/img/*'],
     publicPath: '/assets',

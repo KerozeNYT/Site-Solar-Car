@@ -14,6 +14,8 @@ import { brefs, brefWhere } from '../../content/bref.js';
 import { tarifs, eur } from '../../content/tarifs.js';
 import { glazing, glazingPenalty, roadStatus } from '../../content/regulation.js';
 import { tours as fromTours } from '../../content/from-tours.js';
+import { carMarks, carPrice } from './scenes/commun.js';
+import { carField, modelsTable } from './scenes/voiture.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
@@ -35,6 +37,12 @@ const telHref = (phone) => 'tel:' + String(phone).replace(/[^\d+]/g, '').replace
 function addressLine(b) {
   const a = b.address || {};
   return [a.street, [a.postalCode, a.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+}
+
+/** the same, to be read: the postcode never leaves the town at the end of a line */
+function addressShown(b) {
+  const a = b.address || {};
+  return [esc(a.street || ''), [a.postalCode, a.city].filter(Boolean).map(esc).join('&nbsp;')].filter(Boolean).join(', ');
 }
 
 /** +33 6 12 04 57 00 */
@@ -457,7 +465,7 @@ function header(ctx, current = '', bar = {}) {
     .join('');
   // online booking (content/booking.js): « Prendre RDV » beside « Devis »
   const book = !!ctx.booking?.bookingRules.api;
-  const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${esc(addressLine(b))}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
+  const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${addressShown(b)}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
   return `<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="site-header" data-header>
   <a class="site-header__logo" href="/" aria-label="${esc(b.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(b.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
@@ -477,8 +485,8 @@ function header(ctx, current = '', bar = {}) {
 
 function contactLines(b, { compact = false } = {}) {
   const rows = [];
-  const addr = addressLine(b);
-  if (addr) rows.push(`<li><span class="label">Adresse</span> ${esc(addr)}</li>`);
+  const addr = addressShown(b);
+  if (addr) rows.push(`<li><span class="label">Adresse</span> ${addr}</li>`);
   if (b.phone) rows.push(`<li><span class="label">Téléphone</span> <a href="${telHref(b.phone)}">${esc(b.phone)}</a></li>`);
   if (b.whatsapp) rows.push(`<li><span class="label">WhatsApp</span> <a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank">Écrire sur WhatsApp</a></li>`);
   if (b.email) rows.push(`<li><span class="label">E-mail</span> <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.emailAlt && !compact ? `<br><a href="mailto:${esc(b.emailAlt)}">${esc(b.emailAlt)}</a>` : ''}</li>`);
@@ -630,7 +638,8 @@ function accessPlan(ctx) {
     </div>`;
 }
 
-export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true } = {}) {
+/** `quiet`: on the page of a form, whose own button is the one golden action */
+export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true, quiet = false } = {}) {
   const b = ctx.business;
   const links = placeLinks(b);
   const H = `h${headingLevel}`;
@@ -644,7 +653,7 @@ export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', heading
       ${b.hoursText ? `<p class="visit__hours" data-hours><span class="label">Horaires</span> ${esc(b.hoursText)}</p>` : ''}
       ${near.length ? `<p class="visit__near">À ${fromTours.km} km de Tours, facile d’accès depuis ${esc(near.slice(1).join(', '))}…</p>` : ''}
       <div class="visit__actions">
-        <a class="btn btn--primary" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
+        <a class="btn btn--${quiet ? 'ghost' : 'primary'}" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
         ${b.phone ? `<a class="btn btn--ghost" href="${telHref(b.phone)}">${ICONS.phone} ${esc(b.phone)}</a>` : ''}
       </div>
       <p class="visit__apps">Ouvrir dans <a href="${esc(links.maps)}" rel="noopener" target="_blank">Google Maps</a> · <a href="${esc(links.waze)}" rel="noopener" target="_blank">Waze</a> · <a href="${esc(links.apple)}" rel="noopener" target="_blank">Plans</a></p>
@@ -1132,7 +1141,7 @@ export function homePage(ctx) {
 const jobPages = (ctx) => (ctx.landings || []).filter((l) => l.local === false);
 /** « a, b et c » */
 const frList = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}` : items.join(''));
-const inline = (t = '') => rich(t).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
+const inline = (t = '') => carMarks(rich(t)).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
 const cell = (v) => (v === true ? '<span class="yes" aria-label="oui">✓</span>' : v === false ? '<span class="no">non</span>' : inline(String(v)));
 
 /** what a visitor in a hurry, and an AI engine, must find at once on a service page (content/bref.js) */
@@ -1140,8 +1149,10 @@ const brefOf = (slug) => brefs[slug] || null;
 
 /** the line under the title: the price first, what it covers, the time, then the Google rating, as
  *  Google gives it at the visit: all of it above the bar of a phone, even a short one */
+// (`zone`: « Dès 210 € », then the price of the visitor's car once it is said, src/js/voiture.js)
+const keyPrice = (price, zone) => `<strong${zone ? ` data-voiture-prix="${zone}"` : ''}>${esc(price)}</strong>`;
 const heroKey = (ctx, B) =>
-  B ? `<ul class="hero-key"><li class="hero-key__price"><strong>${esc(B.key.price)}</strong> <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
+  B ? `<ul class="hero-key"><li class="hero-key__price">${keyPrice(B.key.price, B.key.zone)} <span>${esc(B.key.note)}</span></li><li class="hero-key__time">${esc(B.key.time)}</li>${ratingLine(ctx, 'li')}</ul>` : ratingLine(ctx);
 
 /** the bar at the bottom of a phone, for that service */
 const barOf = (B) => (B ? { book: B.book, quote: B.quote, what: B.what } : undefined);
@@ -1189,7 +1200,7 @@ function askStrip(ctx, B, a) {
 function reviewsBand(ctx) {
   const b = ctx.business;
   if (!(b.google?.placeId && b.google?.mapsApiKey)) return '';
-  return `<section class="section section--tight reviews reviews--band" aria-label="Avis Google de nos clients" data-reviews data-place="${esc(b.google.placeId)}" data-key="${esc(b.google.mapsApiKey)}">
+  return `<section class="section section--tight reviews reviews--band" id="avis-google" aria-label="Avis Google de nos clients" data-reviews data-place="${esc(b.google.placeId)}" data-key="${esc(b.google.mapsApiKey)}">
     <div class="container reviews--band__head"><h2 data-reviews-title hidden>Ce que disent nos clients</h2><p>Pour vous faire une idée avant de venir, <a href="${esc(placeLinks(b).maps)}" rel="noopener" target="_blank">lisez les avis de nos clients sur Google</a>.</p></div>
     <div class="container reviews__live" data-reviews-list hidden></div>
   </section>`;
@@ -1260,8 +1271,9 @@ function richSections(ctx, s, between = () => '') {
         const swatch = (v) => (shades ? `<span class="shade" style="--d:${(1 - parseInt(v, 10) / 100).toFixed(2)}" aria-hidden="true"></span>` : '');
         const slides = `<p class="slide-hint" aria-hidden="true">Faites glisser pour ${shades ? 'voir les autres teintes' : 'comparer'} <span>→</span></p>`;
         const long = !prices && !shades && x.rows.length > 7;
+        // (`types`: the category of the visitor's car, on each line of the window tint prices)
         const table = `<div class="compare${kind}"><table class="compare__table">${x.caption ? `<caption>${inline(x.caption)}</caption>` : ''}<thead><tr>${x.head.map((h, j) => `<th scope="col"${j === 0 ? ' class="compare__corner"' : ''}>${cellNote(h)}</th>`).join('')}</tr></thead><tbody>${x.rows
-          .map((r) => `<tr><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
+          .map((r, i) => `<tr${x.types ? ` data-voiture-type="${x.types[i]}"` : ''}><th scope="row">${swatch(r[0])}${cellNote(r[0])}</th>${r.slice(1).map((v, j) => `<td data-label="${esc(plain(x.head[j + 1] || ''))}">${cell(v)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table></div>${prices ? '' : slides}`;
         const after = `${note}${x.id === 'grille-tarifs' ? townLinks(ctx) : ''}`;
         inner = `<div class="container"><div class="section-head">${head}</div>${long ? foldText(table, plain(x.title), 'Ouvrir le comparatif') : table}${prices && x.note?.length > FOLD_TEXT ? foldText(after, plain(x.title), 'Précisions sur les prix et les trajets') : after}</div>`;
@@ -1467,14 +1479,14 @@ function serviceTop(ctx, s, { media, acts, toc, scene = '', cls = '' }) {
   const lead = `<p class="lead">${esc(B?.lead || s.intro)}</p>`;
   const proof = heroProof(ctx, s);
   return `<header class="service-hero${cls}" id="tete">
-      ${media}
+      ${s.heroBare && scene ? '' : media}
       <div class="container service-hero__copy">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li aria-current="page">${esc(s.name)}</li></ol></nav>
         <p class="kicker">${esc(b.name)} · ${esc(placeLabel(b))}</p>
-        <h1${/\*[^*]{27,}\*/.test(s.h1) ? ' class="h1--long"' : ''}>${rich(s.h1)}${h1Place(s)}</h1>
+        <h1${s.h1.length > 24 ? ` class="h1--deux${/\*[^*]{27,}\*/.test(s.h1) ? ' h1--long' : ''}"` : ''}>${rich(s.h1)}${h1Place(s)}</h1>
         ${heroKey(ctx, B)}
         ${scene ? '' : lead}
-        <div class="ctas">${acts}</div>
+        ${s.heroBare && scene ? '' /* its button is in the scene, on the same screen */ : `<div class="ctas">${acts}</div>`}
         ${scene ? '' : proof}
       </div>
     </header>
@@ -1510,10 +1522,11 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
   const B = brefOf(s.slug);
   // the simulators come first (window tint, starlight): « En bref » follows them; elsewhere it opens the page
   const simFirst = ['vitres-teintees', 'ciel-etoile'].includes(s.slug);
-  const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
   const scene = chapters ? '' : sceneFor(ctx, s, inline);
+  // (the job of the header is not shown twice; its before / after is, unless the scene is made of it)
+  const works = `${realisationsBlock(ctx, { service: s.slug, title: `${s.name} : nos réalisations`, exclude: heroJob?.job.beforeAfter && !(s.heroBare && scene) ? null : heroJob?.job.id })}${chapters ? '' : reviewsBand(ctx)}`;
   const body = `
-  <article class="service${scene ? ' service--scene' : ''}">
+  <article class="service${scene ? ` service--scene${s.heroBare ? ' service--nu' : ''}` : ''}">
     ${serviceTop(ctx, s, {
       scene,
       media: `<div class="service-hero__media"${cadre(ctx, hero)}>${hero ? `${heroPicture(hero, { scene })}<p class="service-hero__credit">${esc(heroJob.job.vehicle)} · réalisation ${esc(b.name)}</p>` : still(s.still, `${s.name}, ${b.name}`, { eager: true })}</div>`,
@@ -1575,9 +1588,11 @@ export function servicePage(ctx, s, { chapters = null } = {}) {
       bar: barOf(B),
       extra: chapters ? `<style>${chaptersCss}</style>` : [ld(localBusiness(ctx, true)), ld(serviceLd), ld(faqLd(s.faq)), ld(breadcrumbLd(b, [{ name: 'Accueil', path: '/' }, { name: s.name, path: `/${s.slug}/` }]))].join('\n'),
       preload: `${
-        hero
-          ? heroPreload(hero, { scene })
-          : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
+        s.heroBare && scene
+          ? ''
+          : hero
+            ? heroPreload(hero, { scene })
+            : `<link rel="preload" as="image" href="/stills/${s.still}-1600.webp" imagesrcset="/stills/${s.still}-960.webp 960w, /stills/${s.still}-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">`
       }${scene ? firstOfScene(s.slug) : ''}`,
     },
     body
@@ -1955,7 +1970,7 @@ export function contactPage(ctx) {
       </div>
     </div>
   </section>
-  ${visitBlock(ctx, { title: 'Venir à l’atelier' })}`;
+  ${visitBlock(ctx, { title: 'Venir à l’atelier', quiet: true })}`;
   return page(ctx, { title: c.seo.title, description: c.seo.description, path: '/contact/', bodyClass: 'page-contact', bar: false, extra: ld(localBusiness(ctx)) }, body);
 }
 
@@ -1991,6 +2006,7 @@ export function legalPage(ctx) {
       ${ctx.booking?.bookingRules?.api ? '<p><strong>Lettre d’information :</strong> si vous vous y inscrivez (page « Actualités »), votre adresse e-mail est enregistrée dans le fichier clients de l’atelier, une fois l’inscription confirmée par le lien de l’e-mail reçu, pour vous envoyer les nouveautés et les offres de l’atelier (base légale : votre consentement, article 6.1.a du RGPD). Chaque lettre comporte un lien pour vous désinscrire en un clic ; sans confirmation, l’adresse est effacée sous 7 jours.</p>' : ''}
       ${b.instagramFeed?.feedUrl ? '<p>Les dernières publications Instagram sont chargées depuis le service de flux qui les met à disposition ; ce service reçoit alors l’adresse IP du visiteur.</p>' : ''}
       <p><strong>Durée de conservation :</strong> ${l.retention ? esc(l.retention) : 'le temps nécessaire pour répondre à votre demande et en assurer le suivi'}.</p>
+      <p><strong>Votre voiture :</strong> si vous l’indiquez pour voir ses prix, elle est gardée dans votre navigateur pendant 90 jours. Elle n’est pas envoyée tant que vous ne validez pas un formulaire ou n’ouvrez pas le message WhatsApp préparé pour vous, où son nom est écrit. « L’oublier » l’efface. La teinte choisie sur le site est gardée le temps de la visite et proposée dans le message du formulaire.</p>
       <p><strong>Vos droits :</strong> vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation du traitement, vous y opposer ou demander leur portabilité en écrivant${b.email ? ` à ${esc(b.email)}` : ' à l’atelier'}. Si vous estimez que vos droits ne sont pas respectés, vous pouvez adresser une réclamation à la CNIL (<a href="https://www.cnil.fr" rel="noopener">cnil.fr</a>).</p>
       ${b.stats?.endpoint ? `<h3>Mesure d’audience</h3>
       <p>Le site compte ses visites <strong>sans cookie</strong> et sans rien enregistrer sur votre appareil. À chaque page vue, il transmet à son serveur (hébergé par Cloudflare) l’adresse de la page, le nom du site d’où vous arrivez, le type d’écran (téléphone ou ordinateur) et, le cas échéant, l’action effectuée (appel, demande de devis, simulateur…) ; avec une demande de devis ou une réservation, il compte aussi vos réponses à « Comment nous avez-vous connus ? ». Ni votre adresse IP ni aucun identifiant ne sont conservés : ces données servent uniquement à établir des statistiques de fréquentation, sont réservées à l’atelier et effacées au bout de 25 mois (base légale : l’intérêt légitime de l’atelier à connaître la fréquentation de son site, article 6.1.f du RGPD).${b.stats.cloudflareToken ? ' Le service Cloudflare Web Analytics (Cloudflare, Inc.) mesure aussi, sans cookie, la fréquentation et la vitesse d’affichage des pages ; il reçoit pour cela l’adresse IP du visiteur, sans l’utiliser pour le suivre.' : ''}</p>
@@ -2098,11 +2114,11 @@ export function tarifsPage(ctx) {
         <p>${esc(x.text)}</p>
       </div>
       <div class="tarif__body">
-        <table class="price-table tarif__table${x.head.length > 2 ? ' tarif__table--two' : ''}">
+        ${x.models ? modelsTable() : `<table class="price-table tarif__table${x.head.length > 2 ? ' tarif__table--two' : ''}">
           <caption>${esc(x.caption)}</caption>
           <thead><tr>${x.head.map((h, i) => `<th scope="col"${i ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
           <tbody>${x.rows.map((r) => `<tr><th scope="row">${inline(r.name)}${r.small ? `<small>${esc(r.small)}</small>` : ''}</th>${r.prices.map((p) => `<td class="num">${figure(p)}</td>`).join('')}</tr>`).join('')}</tbody>
-        </table>
+        </table>`}
         ${x.more ? `<ul class="tarif__more">${x.more.map(([n, p]) => `<li><span>${esc(n)}</span> <strong>${esc(p)}</strong></li>`).join('')}</ul>` : ''}
         ${x.note ? `<p class="price-note">${esc(x.note)}</p>` : ''}
         <div class="ctas">${button(x.main, 'btn--primary')}${button(x.page, 'btn--ghost')}</div>
@@ -2120,7 +2136,7 @@ export function tarifsPage(ctx) {
         <div class="ctas tarifs-top__ctas">${online ? '<a class="btn btn--primary" href="/reservation/">Prendre RDV</a>' : ''}<a class="btn ${online ? 'btn--ghost' : 'btn--primary'}" href="/contact/">Demander un devis</a></div>
       </div>
       <ul class="board" aria-label="Les prix en bref">${T.board
-        .map((r) => `<li><a href="#${esc(r.to)}" data-scroll><span class="board__name">${esc(r.name)}</span><span class="board__price">${esc(r.price)}</span><span class="board__time">${esc(r.time)}</span></a></li>`)
+        .map((r) => `<li><a href="#${esc(r.to)}" data-scroll${r.car ? ' data-voiture-open' : ''}><span class="board__name">${esc(r.name)}</span><span class="board__price">${r.car ? carPrice(r.car, r.price) : esc(r.price)}</span><span class="board__time">${r.car ? `<span class="mot" data-voiture>selon votre voiture</span><span class="sans-devis"> · ${esc(r.time)}</span>` : esc(r.time)}</span></a></li>`)
         .join('')}</ul>
     </div>
   </section>
@@ -2297,6 +2313,7 @@ export function guidePage(ctx, x) {
   const { business: b, services, guides } = ctx;
   const service = services.find((s) => s.slug === x.service);
   const others = guides.filter((o) => o.slug !== x.slug);
+  const cle = ctx.guideKeys?.[x.slug]; // the short answer (content/guides-cles.js)
   // text with [links](/path/) and *emphasis*; an optional short table (caption, head, rows)
   // French spacing: a no-break space before ; : ! ? and inside « », so that no line starts with one
   const txt = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
@@ -2317,7 +2334,7 @@ export function guidePage(ctx, x) {
     ? `<section class="guide__sources" aria-labelledby="sources-officielles"><h2 id="sources-officielles">Sources officielles</h2><ul>${x.sources.list.map((o) => `<li><a href="${esc(o.url)}" rel="noopener" target="_blank">${esc(o.label)}</a> <span>${esc(o.by)}</span></li>`).join('')}</ul>${x.sources.note ? `<p>${esc(x.sources.note)}</p>` : ''}</section>`
     : '';
   const section = (sec, i) =>
-    `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}`;
+    `<h2 id="${ids[i]}">${esc(sec.h2)}</h2>${(sec.p || []).map((t) => `<p>${txt(t)}</p>`).join('')}${sec.list ? `<ul>${sec.list.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>` : ''}${table(sec.table)}${sec.models ? modelsTable({ title: false }) : ''}`;
   const article = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -2334,16 +2351,20 @@ export function guidePage(ctx, x) {
   };
   const body = `
   <article class="guide">
-    <header class="section page-intro guide__head">
-      <div class="container container--narrow">
+    <header class="guide__head" id="tete">
+      <div class="guide__top">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/guides/">Guides</a></li><li aria-current="page">${esc(x.title)}</li></ol></nav>
-        <p class="kicker"><span>${esc(x.kicker)} · mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time></span></p>
-        <h1>${esc(x.title)}</h1>
+        <p class="kicker"><span>${esc(x.kicker)}</span></p>
+        <h1>${txt(x.title).replace(' ce que ', ' ce\u00a0que ')}</h1>
+        ${cle ? `<p class="guide__key">${keyPrice(cle.key, cle.zone)} <span>${esc(cle.note)}</span></p>` : ''}
+        ${cle?.go ? `<p class="guide__go"><a class="btn btn--primary" href="${cle.go[1]}">${esc(cle.go[0])}</a></p>` : ''}
+      </div>
+      <div class="guide__media">${realOr(ctx, cle?.head ? { ...x.photo, ...cle.head } : x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1000px) 46vw, 100vw' })}</div>
+      <div class="guide__intro">
         <p class="lead">${esc(x.intro)}</p>
-        <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours</p>
+        <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours. Mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time>.</p>
       </div>
     </header>
-    <div class="guide__media container">${realOr(ctx, x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1200px) 1200px, 100vw' })}</div>
     <div class="section section--tight">
       <div class="container container--narrow prose">
         ${x.brief?.length ? `<aside class="guide__brief" aria-labelledby="guide-brief"><p class="guide__brief-title" id="guide-brief">En bref</p><ul>${x.brief.map((t) => `<li>${txt(t)}</li>`).join('')}</ul></aside>` : ''}
@@ -3148,7 +3169,7 @@ export function zonePage(ctx, z) {
       <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="${zp.path}">Zones d’intervention</a></li><li aria-current="page">${esc(town)}</li></ol></nav>
       <p class="kicker">${esc(fill(z.kicker || D.kicker))}</p>
       <h1>${esc(fill(z.h1 || D.h1))}</h1>
-      <ul class="hero-key"><li class="hero-key__price"><strong>Dès ${esc(vars.priceFrom)}</strong> <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
+      <ul class="hero-key"><li class="hero-key__price">${keyPrice(`Dès ${vars.priceFrom}`, 'rear')} <span>les vitres arrière</span></li><li class="hero-key__time">${esc(time)} de route</li></ul>
       <p class="lead">${esc(fill(z.lead))}</p>
       <div class="ctas">${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres">Réserver un créneau</a>' : '<a class="btn btn--primary" href="/contact/?prestation=vitres-teintees">Demander un devis</a>'}<a class="btn btn--ghost" href="/vitres-teintees/#simulateur">Voir les teintes et le prix</a><a class="btn btn--ghost" href="${esc(route)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire depuis ${esc(town)}</a></div>
       ${ratingLine(ctx)}
@@ -3354,6 +3375,10 @@ function howHeardField(ctx, id) {
 
 const BOOKING_INTRO = 'Vitres teintées et feux teintés : choisissez votre prestation et votre créneau, puis réglez un acompte de 30 % ou la totalité. Paiement sécurisé par Stripe, rendez-vous confirmé aussitôt.';
 
+/** the service named in the address is open before the first image, so that the steps under it do not
+ *  jump (src/js/booking.js ticks it a moment later) */
+const openNamed = `<script>for(const[a,b]of[['vitres','tint'],['feux','lights']])if(new RegExp('[?&]prestation=[^&]*'+a).test(location.search))document.querySelector('[data-block='+b+']').hidden=!1</script>`;
+
 /** The booking page: a form that works step by step (the script fills prices and free slots). */
 export function reservationPage(ctx) {
   const b = ctx.business;
@@ -3388,8 +3413,9 @@ export function reservationPage(ctx) {
           </div>
           <div class="booking__block" data-block="tint" hidden>
             <p class="booking__label">Votre véhicule</p>
+            ${carField({ hint: 'Écrivez son nom, ou choisissez sa catégorie.', small: true })}
             <div class="picks picks--vehicles">${bookableVehicles.map((v) => radio('vehicle', v.id, `<b>${esc(v.label)}</b>`, `<small>ex. ${esc((v.models || [v.example]).join(', '))}</small>`)).join('')}</div>
-            <p class="form__hint">${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
+            <p class="form__hint">Prix confirmé à l’atelier, une fois la voiture vue. ${esc(ctx.pricing.tintOnQuote.join(", "))} : forfait spécifique, <a href="/contact/">sur devis</a>.</p>
             <p class="booking__label">Formule</p>
             <div class="picks picks--formulas">${tintFormulas.map((f) => radio('formula', f.id, `<b>${esc(f.label)}</b><small>${esc(f.text)}</small>`, `<span class="pick__meta"><span data-formula-price="${f.id}"></span></span>`)).join('')}</div>
             <div data-rearwindow hidden>
@@ -3409,6 +3435,7 @@ export function reservationPage(ctx) {
             <div class="picks">${lightsBooking.pairs.map((p, i) => radio('pairs', p.id, `<b>${esc(p.label)}</b>`, `<span class="pick__meta">${lightsBooking.material.perPair.max * p.count} €</span>`, i === 0)).join('')}</div>
             <p class="form__hint">La teinte (fumé léger ou foncé) se choisit avec vous le jour du rendez-vous. PPF teinté (plus épais, protège des petits impacts) : <a href="/feux-arriere-teintes/">sur devis</a>.</p>
           </div>
+          ${openNamed}
         </fieldset>
 
         <fieldset class="booking__step" data-step="slot" disabled>
@@ -3494,7 +3521,7 @@ export function reservationPage(ctx) {
       </aside>
       <div class="action-bar book-bar" data-book-bar>
         <p class="book-bar__sum"><b data-bar-main>Étape 1 sur 4</b><small data-bar-info>Votre prestation</small></p>
-        <p class="book-bar__help" data-bar-help>${b.phone ? `<a href="${telHref(b.phone)}" aria-label="Appeler l’atelier">${ICONS.phone}</a>` : ''}${b.whatsapp ? `<a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${ICONS.whatsapp}</a>` : ''}</p>
+        <p class="book-bar__help" data-bar-help>${b.phone ? `<a href="${telHref(b.phone)}" aria-label="Appeler l’atelier">${LINE.phone}</a>` : ''}${b.whatsapp ? `<a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}</a>` : ''}</p>
         <button class="btn btn--primary" type="button" data-bar-next hidden></button>
       </div>
     </div>
@@ -3964,7 +3991,7 @@ export function premiumPage(ctx) {
         <p class="price-card__price"><span>${esc(offerEuros(premium.price))}</span> par an</p>
         <ul class="price-card__terms"><li>Sans engagement</li><li>Aucun renouvellement automatique</li><li>Carte numérique envoyée aussitôt</li></ul>
         <p class="price-card__note">Avec −${premium.percent} %, la carte est remboursée dès ${premiumPayback()} € de prestations.</p>
-        <a class="btn btn--primary" href="#adhesion">Devenir membre</a>
+        <a class="btn btn--ghost" href="#adhesion">Devenir membre</a>
       </div>
     </div>
   </section>

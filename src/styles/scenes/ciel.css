@@ -432,16 +432,10 @@ html:not(.js) .ciel__on[data-for='multicolore'],
     padding-left: 0;
   }
 }
+/* (from 1000 px, the page leaves room for its menu, which comes after the scene: html, scroll-padding-top) */
 @media (min-width: 1000px) {
   .ciel {
-    scroll-margin-top: -16px;
-  }
-  .ciel__stage {
-    height: min(100vh - var(--header-h) - 58px, 60vw);
-    height: min(100svh - var(--header-h) - 58px, 60vw);
-  }
-  .tour-live .ciel:not(.is-still) .ciel__stage {
-    top: calc(var(--header-h) + 58px);
+    scroll-margin-top: -74px;
   }
 }
 @media (max-height: 500px) and (min-width: 640px) {

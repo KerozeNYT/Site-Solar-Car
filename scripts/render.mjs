@@ -41,6 +41,7 @@ export async function renderSite(out, assets) {
   };
   const vehicles = (await load('content/vehicles.js')).default;
   const { guides, guidesPage } = await load('content/guides.js');
+  const { guideKeys } = await load('content/guides-cles.js');
   // the news of the workshop (/actualites/, 16 December 2026)
   const { news, newsPage } = await load('content/news.js');
   const { zones, zonePages, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase } = await load('content/zones.js');
@@ -51,6 +52,8 @@ export async function renderSite(out, assets) {
   // the text of each job's page (« ce que nous avons fait »)
   const { jobTexts } = await load('content/realisations-texts.js');
   const { tarifs, tarifLines } = await load('content/tarifs.js');
+  const { tableau } = await load('content/voitures.js');
+  const { modelsLines } = await load('src/templates/scenes/voiture.js');
   const { mergedPages, mergedUntil } = await load('content/redirects.js');
   // a job photo is published only once scripts/photos.mjs has written its web versions; a job
   // without any published photo (or before / after) is left out
@@ -88,11 +91,13 @@ export async function renderSite(out, assets) {
     const band = 1600 / ((900 * 0.75) / j.wide.h);
     photoCuts[j.id] = [[held((j.phoneX ?? 0.5) - pw / 2, 1 - pw), held((j.phoneY ?? 0.5) * H - ph / 2, H - ph), pw, 0.625], Array.isArray(j.wide) ? [j.wide[0], j.wide[1] * H, j.wide[2], 16 / 9] : [1 - band, j.wide.y * H, band, 16 / 9]].map((c) => c.map((n) => +n.toFixed(4)));
   }
+  // composed by hand from two photos: its cuts were measured
+  photoCuts['volvo-xc90-phares-avant-apres'] = [[0.0833, 0, 0.8333, 0.625], [-0.4875, 0.2687, 1.45, 1.7778]];
   // BOOKING_API: the statistics go to the local booking server too
   const business = process.env.BOOKING_API ? { ...site.business, stats: { ...site.business.stats, endpoint: `${process.env.BOOKING_API}/api/stats` } } : site.business;
   // the film files cut into parts at build time (scripts/media-parts.mjs)
   film.parts = partsMap(path.join(root, 'public'));
-  const ctx = { ...site, business, nav, photoIds, photoCuts, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage, scenes };
+  const ctx = { ...site, business, nav, photoIds, photoCuts, ogIds, car, assets, film, flightTotal, flightAt, pricing, credits, guides, guidesPage, guideKeys, zones, models, zonesPage, zonesListed, zonesDefaults, zonesRivers, zonesBase, realisations, realisationsPage, booking, landings, news, newsPage, scenes };
 
   // the photos of the full-screen view (src/js/galerie.js), job after job; `large: false` keeps one out
   const shots = JSON.stringify(
@@ -256,8 +261,15 @@ export async function renderSite(out, assets) {
       `## Tarifs (${pricing.vatNote}, pose comprise)`,
       ...tarifLines.map((t) => `- ${plain(t)}`),
       '',
+      // which category a car belongs to, model by model: « combien pour une Golf ? »
+      `## ${tableau.title} (vitres teintées)`,
+      `${plain(tableau.caption)}.`,
+      ...modelsLines.map((t) => `- ${plain(t)}`),
+      `- ${plain(tableau.note)}`,
+      '',
       '## Informations pratiques',
       line('Tous les tarifs', '/tarifs/', tarifs.seo.description),
+      line('Simulateur de vitres teintées', '/simulateur-vitres-teintees/', 'les six teintes, de 70 % à 5 %, vues de jour puis de nuit, et le prix selon la voiture'),
       line('L’atelier : adresse, horaires, itinéraire', '/atelier-vouvray/', site.atelierPage?.seo?.description),
       ...(booking.bookingRules.api ? [line('Réservation en ligne', '/reservation/', 'vitres teintées et feux teintés, créneaux et prix affichés')] : []),
       line('Contact et demande de devis', '/contact/'),
