@@ -5641,8 +5641,10 @@ html[data-saison] .ambient {
 /* The page one leaves goes out first, the other comes in after it: never two texts one over the other.
    The photo of a card grows until it is the header of its page, and goes back to its card (the places
    are worked out by src/js/passage.js). Nothing but `transform` and `opacity` moves. */
-@view-transition {
-  navigation: auto;
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
 }
 ::view-transition-group(site-header),
 ::view-transition-group(action-bar) {
@@ -5661,9 +5663,6 @@ html[data-saison] .ambient {
 }
 .arrives::view-transition-new(root) {
   animation: pass-in 0.22s 0.1s linear both;
-}
-.arrives::view-transition-old(hero-copy) {
-  animation: pass-out 0.1s linear both;
 }
 .arrives::view-transition-new(hero-copy) {
   animation: pass-in 0.22s 0.16s linear both, pass-rise 0.4s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
@@ -11315,13 +11314,10 @@ html.vue-open :is(.site-header, .service-hero__media, .service-hero__copy) {
     right: calc(50vw - 37.5vh - 66px);
   }
 }
-::view-transition-group(photo),
 ::view-transition-group(vue) {
   animation-duration: 0.5s;
   animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-::view-transition-old(photo),
-::view-transition-new(photo),
 ::view-transition-old(vue),
 ::view-transition-new(vue) {
   width: 100%;

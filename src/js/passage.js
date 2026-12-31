@@ -63,6 +63,9 @@
     // (all is read before anything is written: the page is worked out once)
     const seen = (shot || own) && JSON.stringify(read(shot || own));
     if (top && !own) top.style.viewTransitionName = 'none';
+    // the words of its header go away with the page: only those of the next page come in on their own
+    const words = document.querySelector('.service-hero__copy');
+    if (words) words.style.viewTransitionName = 'none';
     // (a photo in relief is a canvas laid over the image)
     const over = shot?.nextElementSibling;
     if (shot) (over?.matches('canvas.relief:not([hidden])') ? over : shot).style.viewTransitionName = 'photo';
