@@ -148,6 +148,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-h) + 12px);
+  /* what the keyboard reaches stops above the bar of the phones */
+  scroll-padding-bottom: calc(var(--bar-zone) + 10px);
 }
 body {
   margin: 0;
@@ -733,8 +735,19 @@ p {
     color: var(--text);
     cursor: pointer;
   }
-  html:not(.js) button.site-nav__toggle {
+  /* (at the very edge of the screen) */
+  .site-nav__toggle:focus-visible {
+    outline-offset: -5px;
+    border-radius: 13px;
+  }
+  html:not(.js) button.site-nav__toggle,
+  .site-nav__toggle--shut,
+  .site-header:has(.site-nav__list:target) .site-nav__toggle {
     display: none;
+  }
+  /* without JavaScript, the open menu has its cross too */
+  .site-header:has(.site-nav__list:target) .site-nav__toggle--shut {
+    display: flex;
   }
   .site-nav__bars {
     position: relative;
@@ -758,10 +771,12 @@ p {
   .site-nav__bars::after {
     bottom: 0;
   }
-  [aria-expanded='true'] > .site-nav__bars::before {
+  [aria-expanded='true'] > .site-nav__bars::before,
+  .site-nav__toggle--shut > .site-nav__bars::before {
     transform: translateY(5px) rotate(45deg);
   }
-  [aria-expanded='true'] > .site-nav__bars::after {
+  [aria-expanded='true'] > .site-nav__bars::after,
+  .site-nav__toggle--shut > .site-nav__bars::after {
     transform: translateY(-5px) rotate(-45deg);
   }
   .site-nav__list {
@@ -871,9 +886,19 @@ p {
     text-decoration-color: rgba(var(--accent-rgb), 0.6);
     text-underline-offset: 0.3em;
   }
-  .site-nav__list > .site-nav__close {
+  /* (inside a <noscript>, itself in the list) */
+  .site-nav__list .site-nav__close {
     display: block;
-    border: 0;
+    padding-top: 6px;
+  }
+  .site-nav__close a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: rgba(var(--accent-rgb), 0.6);
+    text-underline-offset: 0.3em;
   }
 }
 /* two columns on a tablet, and on a phone on its side */
