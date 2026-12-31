@@ -5738,6 +5738,11 @@ html[data-saison] .ambient {
 .photo-moves::view-transition-group(photo) {
   animation: none;
 }
+/* (the header and the bar of the new page are there at once: one would see the old ones through them) */
+.arrives::view-transition-old(site-header),
+.arrives::view-transition-old(action-bar) {
+  display: none;
+}
 .arrives::view-transition-old(root) {
   animation: pass-out 0.13s linear both;
 }
@@ -5764,20 +5769,20 @@ html[data-saison] .ambient {
   height: var(--photo-h);
   object-fit: fill;
   transform-origin: 0 0;
-  animation: photo-from 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-out 0.12s 0.2s linear forwards;
+  animation: photo-from var(--photo-t) cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-out 0.12s 0.2s linear forwards;
 }
 .photo-moves::view-transition-new(photo) {
   width: 100%;
   height: 100%;
   object-fit: fill;
   transform-origin: 0 0;
-  animation: photo-to 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.17s 0.09s linear both;
+  animation: photo-to var(--photo-t) cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.17s 0.09s linear both;
 }
 .photo-returns::view-transition-new(photo) {
   animation: photo-enters 0.34s cubic-bezier(0.4, 0, 0.6, 1) reverse both, photo-opens 0.22s 0.12s ease-in reverse both;
 }
 .photo-moves.photo-returns::view-transition-new(photo) {
-  animation: photo-to 0.44s cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.17s 0.05s linear both;
+  animation: photo-to var(--photo-t) cubic-bezier(0.3, 0.75, 0.15, 1) both, pass-in 0.17s 0.05s linear both;
 }
 @keyframes photo-enters {
   30% {

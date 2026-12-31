@@ -178,7 +178,7 @@
   color: var(--accent);
 }
 .guide__key span {
-  font-size: min(1.06rem, 4.3vw);
+  font-size: min(1.06rem, 4.2vw);
   font-weight: 600;
 }
 .guide__go {

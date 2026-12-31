@@ -41,6 +41,9 @@ export async function start(sec, { calm = false } = {}) {
       () => {} // no picture: the car stays in its photo
     );
   };
+  // (the first car too comes out once it is there: only a page without this file shows it at once)
+  blades[k].classList.remove('is-out');
+  bring(blades[k]);
   // (a phone pays for the one it opens and the next one; whoever saves data, for the one it opens)
   const thrifty = navigator.connection?.saveData;
   const bringMore = () => blades.forEach((li, n) => (!LYING.matches || n === k + 1) && bring(li));
