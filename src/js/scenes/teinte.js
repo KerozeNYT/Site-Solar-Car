@@ -8,24 +8,16 @@
  * the visitor's car, and what is chosen, kept for the booking and for the photo tool:
  * sessionStorage « sc37-teinte » and the event « sc37:teinte » ({ vlt, from }).
  */
+import { kept, shapeOf } from '../voiture-connue.js';
+
 const KEY = 'sc37-teinte';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const stored = (box, key) => {
+/** the shade chosen in this visit (« 25 »), or null */
+export function chosenShade() {
   try {
-    return globalThis[box].getItem(key);
+    return sessionStorage.getItem(KEY);
   } catch {
     return null; // no storage: this page only
-  }
-};
-/** the shade chosen in this visit (« 25 »), or null */
-export const chosenShade = () => stored('sessionStorage', KEY);
-/** the visitor's car, said on any page of the site (src/js/voiture.js): { name, short, type }, or null */
-export function knownCar() {
-  try {
-    const c = JSON.parse(stored('localStorage', 'sc37-voiture'));
-    return c && Date.now() - c.at < 90 * 864e5 ? c : null;
-  } catch {
-    return null; // written by something else
   }
 }
 /** another car in the drawing: the pictures of its shape, shown once they are there */
@@ -208,21 +200,23 @@ export async function start(sec, { calm = false } = {}) {
   }
   show(chosenShade());
 
-  // ---- the visitor's car: its shape in the drawing, its category in the links to the booking
+  // ---- the visitor's car: its shape in the drawing, its category in the links to the booking; a car
+  // whose price is on quote is not booked online
   const shapes = JSON.parse(sec.dataset.formes);
-  const car = (type) => {
-    for (const a of document.querySelectorAll('[data-teinte-rdv], .action-bar a[href*="prestation=vitres"]')) {
-      const to = new URL(a.href);
-      to.searchParams.set('formule', 'rear');
-      if (shapes[type]) to.searchParams.set('vehicule', type);
-      else to.searchParams.delete('vehicule');
-      a.href = to.pathname + to.search;
+  const car = (c) => {
+    const quote = c?.type === 'devis';
+    for (const a of document.querySelectorAll('[data-teinte-rdv], .action-bar a[href^="/reservation/?prestation=vitres"]')) {
+      a.href = `/reservation/?prestation=vitres&formule=rear${shapes[c?.type] ? `&vehicule=${c.type}` : ''}`;
+      if (!('teinteRdv' in a.dataset)) continue;
+      if (quote) a.href = '/contact/?prestation=vitres-teintees';
+      a.textContent = quote ? 'Demander un devis' : 'Prendre RDV';
     }
-    if (!shapes[type]) return;
-    sec.querySelector('[data-forme]').textContent = shapes[type];
-    dress([...sec.querySelectorAll('[data-auto]')], type, calm);
+    const shape = c && shapeOf(c);
+    if (!shapes[shape]) return;
+    sec.querySelector('[data-forme]').textContent = shapes[shape];
+    dress([...sec.querySelectorAll('[data-auto]')], shape, calm);
   };
-  addEventListener('sc37:voiture', (e) => car(e.detail?.type));
-  const mine = knownCar();
-  if (mine) car(mine.type);
+  addEventListener('sc37:voiture', (e) => car(e.detail));
+  const mine = kept();
+  if (mine) car(mine);
 }

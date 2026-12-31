@@ -1060,8 +1060,13 @@
   margin: 0;
 }
 .usine__reglages {
-  max-width: 30rem;
+  max-width: 27rem;
   margin-bottom: 18px;
+}
+@media (min-width: 440px) {
+  .usine .teinte__verres {
+    --verre: 72px;
+  }
 }
 /* two controls that need the script */
 html:not(.js) .usine__reglages {
@@ -1137,9 +1142,12 @@ html:not(.js) .usine__reglages {
 }
 /* « sur devis »: longer than a price */
 .tsim.is-devis .tsim__figure {
-  bottom: calc(var(--l) * 0.4);
+  bottom: calc(var(--l) * 0.42);
   left: 50%;
   font-size: calc(var(--l) * 0.2);
+}
+.is-devis .tsim__stage:has([data-auto='petite-citadine']) .tsim__figure {
+  bottom: calc(var(--l) * 0.48);
 }
 .tsim[data-zone='front'] .teinte__film {
   opacity: 0;

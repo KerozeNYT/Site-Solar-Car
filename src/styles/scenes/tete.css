@@ -174,7 +174,7 @@
   white-space: nowrap;
 }
 .guide__key strong {
-  font: 400 min(1.9rem, 7.8vw) / 1.05 var(--font-serif);
+  font: italic 400 min(1.9rem, 7.8vw) / 1.05 var(--font-serif);
   color: var(--accent);
 }
 .guide__key span {

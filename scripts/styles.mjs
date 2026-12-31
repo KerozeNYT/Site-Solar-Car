@@ -170,6 +170,11 @@ export function ownStyles(out, cssHref, outputs) {
   const tree = parse(css);
   if (print(tree).length < css.replace(/\/\*[\s\S]*?\*\//g, '').trim().length * 0.995) throw new Error('styles.mjs: the style sheet was not read whole');
 
+  // Safari never takes an italic file for a text that is not italic: the words in Instrument Serif,
+  // of which the site only has the italic, would fall back to another font there
+  const upright = (nodes) => nodes.flatMap((n) => (n.inner ? upright(n.inner) : n.body && /(^|[;{\s])font(-family)?:[^;]*--font-serif/.test(n.body) && !n.body.includes('italic') ? [n.head] : []));
+  if (upright(tree).length) throw new Error(`styles.mjs: say « font-style: italic » with --font-serif: ${upright(tree).join(' | ')}`);
+
   /** the scripts a page can load, from src/js/main.js on, those loaded on demand included (the client
    *  app has its own styles) */
   const start = Object.keys(outputs).find((f) => outputs[f].entryPoint === 'src/js/main.js');

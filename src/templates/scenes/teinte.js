@@ -66,7 +66,7 @@ export function teinteScene(ctx, { tool = null } = {}) {
       <p class="simu teinte__legende">${esc(c.day.said)} <span data-forme>${esc(c.shapes[c.car])}</span>. <span class="teinte__loi">${esc(c.day.law)} <span class="teinte__plus">${esc(c.day.clear)}</span></span></p>
       ${tool ? actButtons(tool.acts, tool.door) : `<h2 class="giant teinte__titre" id="teinte-titre">${rich(c.day.title)}</h2>`}
       ${glasses(shades, { name: 'teinte', checked: c.first, legend: 'Teinte des vitres arrière', more: (v) => ` aria-describedby="teinte-dit-${v}"` })}
-      <p class="teinte__prix">Vitres arrière en <b>${each((v) => `${v}&nbsp;%`)}</b> pour ${carWord()} : <b>${carPrice('rear', `dès ${euros(low)}`)}</b>, pose comprise, ${nb(`${hours} h`)} à l’atelier. <small class="teinte__sur">${esc(c.sure)}</small></p>
+      <p class="teinte__prix">Vitres arrière en <b>${each((v) => `${v}&nbsp;%`)}</b> pour ${carWord()} : <b>${carPrice('rear', `dès ${euros(low)}`)}</b><span class="sans-devis">, pose comprise, ${nb(`${hours} h`)} à l’atelier</span>. <span class="sans-devis"><small class="teinte__sur">${esc(c.sure)}</small></span></p>
       <p class="teinte__note teinte__note--jour">${shades.map((v) => `<span data-t="${v}" id="teinte-dit-${v}">${esc(c.day.notes[v])}</span>`).join('')}</p>
       <div class="ctas teinte__cta">${tool ? tool.cta : `<a class="btn btn--primary" href="/reservation/?prestation=vitres&amp;formule=rear" data-teinte-rdv>Prendre RDV</a><a class="btn btn--ghost" href="/simulateur-vitres-teintees/">Ouvrir le simulateur</a>`}</div>
     </div>

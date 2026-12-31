@@ -8,6 +8,7 @@
 import css from '../styles/scenes/voiture-choix.css?texte';
 import { tintVehicles } from '../../content/pricing.js';
 import { alsoSaid, car, setCar, prices, euros } from './voiture.js';
+import { shapeOf as drawn } from './voiture-connue.js';
 import { find, ofShape } from './voiture-liste.js';
 import { SHAPES, silhouette, wheelOf } from './silhouettes.js';
 
@@ -17,8 +18,6 @@ const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** « Série » as « serie », letter for letter */
 const flat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const cost = (c) => (prices(c.type) ? euros(prices(c.type).rear) : 'sur devis');
-/** the drawing of a car: its shape, or the closest one when its price is on quote */
-const drawn = (c) => (c.type !== 'devis' ? c.type : /Tesla/.test(c.name) ? 'tesla' : /Smart/.test(c.name) ? 'petite-citadine' : 'coupe');
 
 /** the hexagon ceiling of the workshop, seen from the ground: a honeycomb in perspective, thinner and
  *  darker as it goes away; drawn wide and faint, then thin and bright (a glow without any filter) */
