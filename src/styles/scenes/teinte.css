@@ -475,6 +475,12 @@
   outline: 3px solid #fff;
   outline-offset: 2px;
 }
+/* the contrast themes of Windows erase the shadows that draw the choice */
+@media (forced-colors: active) {
+  :is(.choix, .verre) input:checked + span {
+    outline: 3px solid Highlight;
+  }
+}
 .teinte__actes {
   grid-area: actes;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -973,7 +979,7 @@
   line-height: 1.4;
   color: var(--text-2);
 }
-.usine__curseur output {
+.usine__curseur b {
   font-weight: 600;
   color: var(--text);
 }
