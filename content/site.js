@@ -612,6 +612,7 @@ export const services = [
         : 'Ciel étoilé en fibre optique posé à Vouvray, près de Tours : densité, bicolore, scintillement, étoiles filantes, constellation. Configurateur 3D et devis.',
     },
     h1: 'Ciel étoilé *en fibre optique*',
+    heroCta: { label: 'Composer mon ciel', href: '#ciel' },
     intro:
       'Popularisé par les berlines de prestige, le ciel étoilé transforme l’habitacle : des centaines de points lumineux dispersés dans le pavillon créent une ambiance de nuit d’été, douce et apaisante.',
     benefits: [

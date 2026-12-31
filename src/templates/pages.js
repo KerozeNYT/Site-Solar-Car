@@ -2316,6 +2316,7 @@ export function guidePage(ctx, x) {
   const { business: b, services, guides } = ctx;
   const service = services.find((s) => s.slug === x.service);
   const others = guides.filter((o) => o.slug !== x.slug);
+  const cle = ctx.guideKeys?.[x.slug]; // the short answer (content/guides-cles.js)
   // text with [links](/path/) and *emphasis*; an optional short table (caption, head, rows)
   // French spacing: a no-break space before ; : ! ? and inside « », so that no line starts with one
   const txt = (t) => inline(String(t).replace(/ ([;:!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'));
@@ -2353,16 +2354,20 @@ export function guidePage(ctx, x) {
   };
   const body = `
   <article class="guide">
-    <header class="section page-intro guide__head">
-      <div class="container container--narrow">
+    <header class="guide__head" id="tete">
+      <div class="guide__top">
         <nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/guides/">Guides</a></li><li aria-current="page">${esc(x.title)}</li></ol></nav>
-        <p class="kicker"><span>${esc(x.kicker)} · mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time></span></p>
-        <h1>${esc(x.title)}</h1>
+        <p class="kicker"><span>${esc(x.kicker)}</span></p>
+        <h1>${txt(x.title).replace(' ce que ', ' ce\u00a0que ')}</h1>
+        ${cle ? `<p class="guide__key"><strong>${esc(cle.key)}</strong> <span>${esc(cle.note)}</span></p>` : ''}
+        ${cle?.go ? `<p class="guide__go"><a class="btn btn--primary" href="${cle.go[1]}">${esc(cle.go[0])}</a></p>` : ''}
+      </div>
+      <div class="guide__media">${realOr(ctx, cle?.head ? { ...x.photo, ...cle.head } : x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1000px) 46vw, 100vw' })}</div>
+      <div class="guide__intro">
         <p class="lead">${esc(x.intro)}</p>
-        <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours</p>
+        <p class="guide__by">Publié par <a href="/atelier-vouvray/">l’atelier ${esc(b.name)}</a>, à ${esc(b.address?.city || '')}, près de Tours. Mis à jour le <time datetime="${x.updated}">${frDate(x.updated)}</time>.</p>
       </div>
     </header>
-    <div class="guide__media container">${realOr(ctx, x.photo, () => still(x.still, x.title, { eager: true }), { eager: true, sizes: '(min-width: 1200px) 1200px, 100vw' })}</div>
     <div class="section section--tight">
       <div class="container container--narrow prose">
         ${x.brief?.length ? `<aside class="guide__brief" aria-labelledby="guide-brief"><p class="guide__brief-title" id="guide-brief">En bref</p><ul>${x.brief.map((t) => `<li>${txt(t)}</li>`).join('')}</ul></aside>` : ''}
