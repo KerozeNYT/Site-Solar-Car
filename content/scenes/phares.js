@@ -16,5 +16,5 @@ export default {
   tapes: { pair: 'Les deux phares', ceramic: 'Avec céramique' },
   text: 'Phares jaunis, ternes ou opaques : ponçage, polissage et protection anti-UV, sans démonter les optiques.',
   cta: 'Devis rénovation de phares',
-  caption: 'Volvo XC90, phares rénovés à l’atelier. Deux vraies photos, recalées l’une sur l’autre. Le faisceau est dessiné.',
+  caption: 'Volvo XC90, phares rénovés à l’atelier. Deux vraies photos, recalées l’une sur l’autre. La route et le faisceau sont dessinés.',
 };

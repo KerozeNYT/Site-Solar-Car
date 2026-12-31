@@ -26,13 +26,13 @@ export function pharesScene(ctx) {
       <canvas aria-hidden="true"></canvas>
       <fieldset class="phares__vu"><legend class="visually-hidden">${esc(c.legend)}</legend>${see('avant', c.before)}${see('apres', c.after)}</fieldset>
     </div>
-    <div class="phares__route" aria-hidden="true">${pic('phares__sol', 'phares-route', [780, 1316], [1920, 747])}<i class="phares__nuit"></i></div>
+    <div class="phares__route" aria-hidden="true">${pic('phares__sol', 'phares-route', [702, 1184], [2400, 621])}<i class="phares__nuit"></i></div>
     <div class="container phares__texte">
       <h2 class="giant phares__titre" id="phares-title"><span>${esc(c.title[0])}</span> <span>${esc(c.title[1])}</span></h2>
       <div class="phares__offre">
         ${tape({ name: c.tapes.pair, note: about('phares'), price: euros(renovation) })}
         ${tape({ name: c.tapes.ceramic, note: about('phares-ceramique'), price: `+ ${euros(options.find((o) => o.id === 'ceramic').price)}` })}
-        <p class="phares__dit">${esc(c.text)}</p>
+        <p class="phares__dit">${esc(c.text).replace(/\S+-UV/, '<b>$&</b>')}</p>
         <a class="btn btn--primary" href="/contact/?prestation=renovation-phares">${esc(c.cta)}</a>
         <p class="phares__devis">Devis gratuit, réponse ${esc(ctx.pricing.quoteTerms.reply)}.</p>
       </div>
