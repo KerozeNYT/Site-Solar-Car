@@ -44,7 +44,7 @@ export const landing = {
   lead: 'Un revêtement céramique scelle le vernis sous une couche dure et hydrophobe : la peinture garde sa brillance et se lave plus simplement. À l’atelier SOLAR CAR 37, à Vouvray (13 km du centre de Tours), il se pose après une correction adaptée à l’état de la peinture.',
   photo: {
     id: 'porsche-911-detailing',
-    alt: 'Porsche 911 orange après detailing devant l’atelier SOLAR CAR 37 de Vouvray',
+    alt: 'Porsche 911 après detailing devant l’atelier SOLAR CAR 37 de Vouvray',
     focus: '50% 84%',
   },
   proof: ['Correction, puis céramique, sur place', 'Réponse sous 48\u00a0h ouvrées', 'Du lundi au vendredi, 8 h – 12 h et 13 h – 17 h'],

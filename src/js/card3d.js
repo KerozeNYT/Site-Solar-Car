@@ -184,11 +184,11 @@ export function mountAll(root = document) {
 }
 
 /** « 15 nov. 2027 » */
-export const shortDate = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)) : '');
+export const shortDate = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)).replace(/\b1 (?=[a-zéû])/, '1er ') : '');
 /** « 11/27 » (a card's validity) */
 export const monthYear = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { month: '2-digit', year: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(ms)) : '');
 /** « 15 novembre 2027 » */
-export const longDate = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)) : '');
+export const longDate = (ms) => (ms ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(ms)).replace(/\b1 (?=[a-zéû])/, '1er ') : '');
 /** « 100 € », « 72,50 € » */
 export const euros = (n) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 /** the part of the address before a page of the site (the preview lives in a sub-folder) */

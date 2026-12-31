@@ -399,7 +399,7 @@ if (reliefs.length && !reduceMotion && !navigator.connection?.saveData && !(navi
 // a touch on a photo of a job, or on its button: the photos one by one, as large as the screen
 if (document.body.dataset.galerie && 'showModal' in HTMLDialogElement.prototype) {
   const full = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
-  document.querySelectorAll('.work__media, .job__shot, .cov-feature__main, .cov-feature__strip figure, .guide__media').forEach((box) => {
+  document.querySelectorAll('.work__media, .job__shot, .cov-feature__main, .cov-feature__strip figure, .guide__media, .service-hero__media').forEach((box) => {
     const img = [...box.querySelectorAll('img')].find((i) => /\/realisations\/[a-z0-9-]+-(?:960|1280)\./.test(i.src));
     if (!img || box.querySelector('[data-vue]')) return;
     box.classList.add('has-vue');

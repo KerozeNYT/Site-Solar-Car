@@ -65,7 +65,7 @@ export const brefs = {
     title: 'Vitres teintées près de Tours, *en bref*',
     answer: `À l’atelier SOLAR CAR 37 de Vouvray, à ${min} minutes de Tours, faire teinter les vitres arrière d’une voiture coûte de ${e(from)} (coupé) à ${e(to)} (utilitaire), film et pose compris. Avec les deux vitres avant, comptez ${e(both)} de plus. La pose prend un créneau de ${hours(R.jobMinutes)} et le film, un nano-céramique, est garanti à vie.`,
     facts: [
-      ['Prix', `Pour [votre voiture](/guides/prix-vitres-teintees-tours/#modeles), vitres arrière : [${e(from)} à ${e(to)}](rear). Voiture complète : [${e(from + both)} à ${e(to + both)}](all). Vitres avant seules : ${e(tint.frontOnly)}. Prix confirmé à l’atelier.`],
+      ['Prix', `Pour [votre voiture](/guides/prix-vitres-teintees-tours/#modeles), vitres arrière : [${e(from)} à ${e(to)}](rear). Voiture complète : [${e(from + both)} à ${e(to + both)}](all) ; Tesla Model 3, lunette entière : ${e(tint.rearPackage.berline + both + tint.wholeRearWindow)}. Vitres avant seules : ${e(tint.frontOnly)}. Prix confirmé à l’atelier.`],
       ['Durée', `Un créneau de ${hours(R.jobMinutes)} : vous repartez avec la voiture le jour même.`],
       ['Garantie', 'Film garanti à vie, conditions remises avec la facture.'],
       ['Teintes', 'De 5 % à 70 %, toutes au même prix, choisies sur échantillon.'],

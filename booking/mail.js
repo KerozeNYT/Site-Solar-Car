@@ -16,7 +16,7 @@ import { CHEQUE, dayWords, whenWords } from './cheque.js';
 const euros = (n) => `${n.toFixed(2).replace('.', ',').replace(',00', '')} €`;
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const hour = (t) => t.replace(/^0/, '').replace(':', ' h ');
-const dayLabel = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const dayLabel = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/ 1 (?=[a-zéû])/, ' 1er ');
 const address = `${B.address.street}, ${B.address.postalCode} ${B.address.city}`;
 const route = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${B.name}, ${address}`)}`;
 
@@ -294,6 +294,7 @@ ${practical(c)}
 ${small('La teinte se choisit avec vous à l’atelier, le jour du rendez-vous. Prévoyez de déposer le véhicule à l’heure indiquée.')}
 ${small(b.mode === 'none' ? `Un empêchement ? Prévenez-nous au plus vite au ${tel()}.` : `${esc(R.depositRule)} Pour nous prévenir : ${tel()}. <a href="${esc(env.SITE_URL || B.siteUrl)}/conditions-reservation/" style="color:#9a7a2c">Conditions de réservation</a>.`)}
 ${small(`<span style="color:#3b3833">${esc(b.mode === 'none' ? R.lateRuleNoDeposit : R.lateRule)}</span>`)}
+${b.mode === 'deposit' || b.mode === 'full' ? small('Réservation à distance : vous disposez d’un droit de rétractation de 14 jours à compter de votre paiement (articles L221-18 et suivants du Code de la consommation). Détails et formulaire dans les conditions de réservation.') : ''}
 ${small('Le rendez-vous est joint à cet e-mail : ouvrez le fichier pour l’ajouter à votre agenda.')}${attachedText(b.files)}`
         ),
         attachments: [
@@ -1027,7 +1028,7 @@ const site = (env) => String(env.SITE_URL || B.siteUrl).replace(/\/$/, '');
 const GOLD = '#e9cd82';
 const INK = '#f1ede4';
 const MUTED = '#a9a396';
-const longDay = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const longDay = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/ 1 (?=[a-zéû])/, ' 1er ');
 const fullDate = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(ms));
 const lp = (html, extra = '') => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${INK};${extra}">${html}</p>`;
 const goldButton = (href, label) => `<a href="${esc(href)}" style="display:inline-block;background:${GOLD};color:#0b0c0f;text-decoration:none;font-weight:800;font-size:15px;padding:14px 24px;border-radius:999px">${esc(label)}</a>`;
@@ -1467,7 +1468,7 @@ export async function sendCampaignBatch(env, mails) {
 
 
 // ---------------------------------------------------------------- the day of an appointment (21 November 2026)
-const longFr = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const longFr = (date) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/ 1 (?=[a-zéû])/, ' 1er ');
 const firstOf = (c) => esc(c.firstName || c.first || '');
 
 /** an appointment moved by the workshop: the new day and time. b: { c, date, time, end, oldDate,

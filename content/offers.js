@@ -61,7 +61,7 @@ export const premium = {
     // `giftCard`: a gift card of this amount made and e-mailed by itself, to keep or to give
     { id: 'hyper', label: 'Hyper', visits: 4, color: '#ff3d8b', gift: 'Une carte cadeau de 50 €, pour vous ou pour un proche', giftCard: 50 },
     { id: 'apex', label: 'Apex', visits: 5, color: '#c6ff3d', gift: 'Un traitement déperlant du pare-brise, posé pendant votre rendez-vous' },
-    { id: 'elite', label: 'Élite', visits: 6, color: '#2ef2a0', gift: 'Les vitres avant teintées offertes (film conforme à la loi)' },
+    { id: 'elite', label: 'Élite', visits: 6, color: '#2ef2a0', gift: 'Les vitres avant teintées offertes, si la mesure faite sur votre voiture le permet (70 % de lumière au moins)' },
     { id: 'legende', label: 'Légende', visits: 7, color: '#e9cd82', gift: 'Voiture du mois : un shooting photo complet et la mise en avant sur notre Instagram' },
     { id: 'mythique', label: 'Mythique', visits: 8, color: '#ff4b3e', gift: 'Une paire de feux teintés offerte' },
     { id: 'infini', label: 'Infini', visits: 9, color: '#4d7cff', gift: '−50 % sur votre ciel étoilé ou votre detailing complet' },

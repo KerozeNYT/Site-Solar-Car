@@ -7,7 +7,8 @@ export default {
   // who polished it; `itself` also goes under the still picture (less motion asked, no graphics card)
   done: { thumb: 'Votre pouce vient de le polir.', hand: 'Votre main vient de le polir.', itself: 'Il vient d’être poli.' },
   still: 'Rayé sur les bords, poli au milieu.',
-  after: 'Nous le faisons sur votre voiture. Polissage dès {prix}.',
+  // (scratches gone: what the « Correction » package does, content/pricing.js)
+  after: 'Nous le faisons sur votre voiture : forfait Correction, dès {prix}.',
   cta: { label: 'Voir les quatre forfaits', href: '/detailing-carrosserie/' },
   // (the full credit is on /mentions-legales/)
   credit: { text: 'Voiture : Unn Tech, CC BY 4.0, adaptée', url: 'https://sketchfab.com/3d-models/audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9' },

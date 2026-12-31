@@ -21,7 +21,7 @@ export const shapeOf = (c) => (c.type !== 'devis' ? c.type : /Tesla/.test(c.name
 export function shadeNote() {
   try {
     const vlt = parseInt(String(sessionStorage.getItem('sc37-teinte')).replace(/\D/g, ''), 10);
-    return vlt > 0 && vlt <= 100 ? `Teinte souhaitée : ${vlt}\u00a0%, à confirmer sur échantillon.` : '';
+    return vlt > 0 && vlt <= 100 ? `Teinte souhaitée à l’arrière : ${vlt}\u00a0%, à confirmer sur échantillon.` : '';
   } catch {
     return '';
   }

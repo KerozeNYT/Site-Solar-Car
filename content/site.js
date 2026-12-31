@@ -407,7 +407,7 @@ export const services = [
     faq: [
       {
         q: 'Quelle teinte choisir pour l’arrière ?',
-        a: 'Plus le pourcentage est bas, plus la vitre est sombre : 50 % reste léger, 20 % offre une bonne intimité, 5 % correspond à une teinte « limousine ». Nous vous montrons les échantillons avant la pose.',
+        a: 'Plus le pourcentage est bas, plus la vitre est sombre : 50 % reste léger, 25 % offre une bonne intimité, 5 % correspond à une teinte « limousine ». Nous vous montrons les échantillons avant la pose.',
       },
       {
         q: 'Un film clair à l’avant sert-il à quelque chose ?',

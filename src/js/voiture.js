@@ -9,6 +9,7 @@
  *   <span data-voiture-prix="rear">dès 210 €</span>                    becomes « 220 € » (rear, front, all)
  *   <span data-voiture-nom>Golf, 3008…</span>                          becomes « Golf » (--n: its letters)
  *   <span data-voiture-reponse>…</span>, <a data-voiture-rdv>          its two prices; its appointment
+ *   <span data-voiture-lunette=" En entier : {prix}."></span>       filled for a car whose rear window is tinted in part (Tesla)
  *   <tr data-voiture-type="citadine">                                  gets .is-mine
  *   .sans-voiture, .avec-voiture                                       shown without a car, with one
  *   .sans-devis, .avec-devis                                           hidden, shown with a car on quote
@@ -88,6 +89,7 @@ export function applyCar(root = document, lit = false) {
     const what = c && [c.name, alsoSaid(c)].filter(Boolean).join(', ');
     el.textContent = !c ? usual : c.price ? `${what} : ${euros(c.price.rear)} les vitres arrière, ${euros(c.price.all)} avec les deux vitres avant.` : `${what} : prix sur devis, gratuit.`;
   });
+  for (const el of root.querySelectorAll('[data-voiture-lunette]')) el.textContent = c?.price?.whole ? el.dataset.voitureLunette.replace('{prix}', euros(c.price.rear + c.price.whole)) : '';
   for (const a of root.querySelectorAll('[data-voiture-rdv]')) {
     const usual = (a.dataset.usual ??= a.getAttribute('href'));
     a.href = !c ? usual : c.price ? `/reservation/?prestation=vitres&vehicule=${c.type}` : '/contact/?prestation=vitres-teintees';

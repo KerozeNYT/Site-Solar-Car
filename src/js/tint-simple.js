@@ -42,7 +42,7 @@ export function startTintSimple(section) {
     at('figure').textContent = said;
     at('price').textContent = said;
     at('pose').hidden = !price;
-    at('what').textContent = `${windows} ${own ? `de votre\u00a0${mine.short}` : `d’${car.word}`}${zone === 'front' ? '' : `, en ${shade || usual}\u00a0%`}`;
+    at('what').textContent = `${windows} ${own ? `de votre\u00a0${mine.short}` : `d’${car.word}`}${zone === 'front' ? '' : `, ${zone === 'all' ? 'l’arrière ' : ''}en ${shade || usual}\u00a0%`}`;
     at('price-note').textContent =
       price && car.whole && zone !== 'front' ? ` La lunette est teintée jusqu’à la bande foncée d’origine ; lunette entière : ${euros(price + car.whole)}.` : '';
     at('law').hidden = zone === 'rear';
@@ -53,7 +53,7 @@ export function startTintSimple(section) {
     to.searchParams.set('vehicule', model);
     to.searchParams.set(
       'config',
-      `Vitres teintées : ${windows.toLowerCase()} (${detail}), ${model}, ${price ? `${said} indicatif` : said}${shade && zone !== 'front' ? `. Teinte souhaitée : ${shade}\u00a0%, à confirmer sur échantillon` : ''}`
+      `Vitres teintées : ${windows.toLowerCase()} (${detail}), ${model}, ${price ? `${said} indicatif` : said}${shade && zone !== 'front' ? `. Teinte souhaitée à l’arrière : ${shade}\u00a0%, à confirmer sur échantillon` : ''}`
     );
     quote.href = to.pathname + to.search;
     if (book) {

@@ -151,10 +151,10 @@ export const realisations = [
     service: 'detailing-carrosserie',
     vehicle: 'Porsche 911',
     finish: 'Detailing extérieur',
-    text: 'Un orange éclatant et uniforme, du capot aux ailes arrière.',
+    text: 'Une teinte vive et uniforme, du capot aux ailes arrière.',
     photos: [
-      { id: 'porsche-911-detailing', alt: 'Porsche 911 orange après detailing devant l’atelier SOLAR CAR de Vouvray', focus: '50% 84%' },
-      { id: 'porsche-911-detailing-arriere', alt: 'Arrière de la Porsche 911 orange, peinture brillante sous le ciel bleu', focus: '50% 76%' },
+      { id: 'porsche-911-detailing', alt: 'Porsche 911 après detailing devant l’atelier SOLAR CAR de Vouvray', focus: '50% 84%' },
+      { id: 'porsche-911-detailing-arriere', alt: 'Arrière de la Porsche 911, peinture brillante sous le ciel bleu', focus: '50% 76%' },
     ],
   },
   {
@@ -162,7 +162,7 @@ export const realisations = [
     service: 'covering-dechromage',
     vehicle: 'BMW',
     finish: 'Covering or chromé',
-    text: 'Un habillage or miroir qui capte chaque néon de l’atelier.',
+    text: 'Un habillage or chromé qui capte chaque néon de l’atelier.',
     photos: [{ id: 'bmw-covering-or-chrome', alt: 'BMW en covering or chromé dans l’atelier, néons reflétés sur le capot', focus: '50% 74%' }],
   },
   {

@@ -54,7 +54,7 @@ export const guide = {
       ],
       list: [
         'la texture *carbone*, qui reproduit le tissage d’une pièce composite, parfois avec un léger relief au toucher ;',
-        'les films *chromés*, comme l’or miroir d’une BMW passée par l’atelier, spectaculaires mais délicats ;',
+        'les films *chromés*, comme l’or chromé d’une BMW passée par l’atelier, spectaculaires mais délicats ;',
         'les *color flip*, dont la teinte change réellement entre le soleil, l’ombre et l’éclairage artificiel ;',
         'les satinés et les mats, dans des centaines de teintes chez les six marques que nous posons : 3M™, Avery Dennison, TeckWrap, Oracal, APA et Ravoony.',
       ],

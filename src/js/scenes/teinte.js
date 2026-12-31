@@ -104,8 +104,8 @@ export async function start(sec, { calm = false } = {}) {
   slide(day, (x, from) => {
     const car = day.querySelector('.teinte__auto').getBoundingClientRect();
     if (strip.getBoundingClientRect().right > car.left + car.width / 2) return over(strip)(x);
-    from.at ??= glasses.findIndex((g) => g.checked);
-    choose(glasses[clamp(from.at + Math.round(((x - from[0]) / car.width) * glasses.length), 0, glasses.length - 1)].value);
+    from.shade ??= glasses.findIndex((g) => g.checked);
+    choose(glasses[clamp(from.shade + Math.round(((x - from[0]) / car.width) * glasses.length), 0, glasses.length - 1)].value);
   });
   slide(sec.querySelector('.teinte__vue--nuit'), (x) => {
     held = true;

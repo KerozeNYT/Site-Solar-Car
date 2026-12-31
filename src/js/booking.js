@@ -13,7 +13,7 @@ const DAY = 86400000;
 // the site may live in a sub-folder (GitHub Pages preview): the part of the address before /reservation/
 const base = () => location.pathname.slice(0, location.pathname.indexOf('reservation/')) || '/';
 const pad = (n) => String(n).padStart(2, '0');
-const dateLabel = (date, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('fr-FR', { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const dateLabel = (date, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat('fr-FR', { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ');
 const hour = (t) => t.replace(/^0/, '').replace(':', ' h ');
 const store = {
   get(k) {
@@ -99,6 +99,7 @@ export function startBooking(root) {
     // that may not be used on the road (the texts are in the page: content/regulation.js)
     for (const el of $$('[data-shield-note]')) el.hidden = el.dataset.shieldNote !== value('windshield');
     for (const el of $$('[data-shield-line]')) el.hidden = el.dataset.shieldLine !== c.tint?.windshield;
+    $('[data-lights-line]').hidden = !svc.includes('lights');
     // the words that need an amount, and the lines of the summary, wait for the price
     for (const el of $$('[data-priced]')) el.hidden = !!q.error;
     // the summary
@@ -211,7 +212,7 @@ export function startBooking(root) {
       at === 'service'
         ? 'Votre prestation'
         : slot
-          ? `${new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${slot.date}T12:00:00Z`))}, ${hour(slot.time)}`
+          ? `${new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${slot.date}T12:00:00Z`)).replace(/\b1 (?=[a-zéû])/, '1er ')}, ${hour(slot.time)}`
           : `${formatDuration(q.minutes)} à l’atelier`;
     next.textContent = { slot: 'Choisir la date', contact: 'Mes coordonnées', pay: 'Paiement' }[at] || '';
   }
@@ -410,7 +411,7 @@ export function startBooking(root) {
 
   // ------------------------------------------------------------- referral code
   const codeStatus = $('[data-referral-status]');
-  const until = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms));
+  const until = (ms) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: R.timeZone }).format(new Date(ms)).replace(/\b1 (?=[a-zéû])/, '1er ');
   const codeText = (j) =>
     j.kind === 'premium'
       ? `Carte Premium${j.owner ? ` de ${j.owner}` : ''} : −${j.percent} % sur toute la réservation. Réservez avec l’e-mail de la carte.`
@@ -539,7 +540,7 @@ export function startBooking(root) {
       if (j.ok && j.kind === 'cadeau') {
         if (!(j.balance > 0)) throw Object.assign(new Error(), { msg: 'Cette carte cadeau est entièrement utilisée.' });
         gift = { code: j.code || code, balance: Number(j.balance) || 0, expires: j.expires };
-        const end = gift.expires ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(gift.expires)) : '';
+        const end = gift.expires ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: R.timeZone }).format(new Date(gift.expires)).replace(/\b1 (?=[a-zéû])/, '1er ') : '';
         giftStatus.textContent = `Carte cadeau : ${formatEuros(gift.balance)} disponibles${end ? `, valable jusqu’au ${end}` : ''}. Le solde restera sur la carte.`;
         giftStatus.classList.add('is-ok');
       } else if (j.ok) {
@@ -649,6 +650,15 @@ export function startBooking(root) {
   };
   const svc = saved?.svc || (p.get('prestation') || '').split(',').map((x) => ({ vitres: 'tint', feux: 'lights' })[x] || x);
   for (const s of svc) setRadio('svc', s);
+  // come from a page whose service is priced on quote: its form, said first
+  const others = $('[data-others]');
+  const asked = JSON.parse(others.dataset.others)[p.get('prestation')];
+  if (asked) {
+    others.querySelector('b').textContent = asked[0].toUpperCase() + asked.slice(1);
+    others.querySelector('a').href = `/contact/${location.search}`;
+    others.classList.add('is-asked');
+    $('.booking__services').before(others);
+  }
   const t = saved?.c?.tint;
   // the car said on another page (src/js/voiture.js), when the address names no other
   setRadio('vehicle', t?.vehicle || p.get('vehicule') || said?.type);
@@ -674,7 +684,8 @@ export function startBooking(root) {
   };
   let shade = shadeNote();
   const sayShade = () => {
-    const windows = checked('svc').includes('tint');
+    // (the shade is the one of the rear windows: nothing to say for the two front ones alone)
+    const windows = checked('svc').includes('tint') && value('formula') !== 'front';
     if (windows && shade) offer('message', shade);
     // written once: erased by the visitor, it does not come back
     if (windows) shade = '';

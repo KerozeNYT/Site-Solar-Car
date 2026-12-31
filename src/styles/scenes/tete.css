@@ -78,6 +78,52 @@
     align-items: center;
   }
 }
+/* a page told by its photo (a job, a service without a scene): on a phone, the title and the price, then the
+   photo, sharp and whole; under the text it was a shadow */
+@media (max-width: 760px) {
+  .service--photo .service-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    padding: calc(var(--header-h) + 14px) 0 30px;
+    background: var(--bg);
+  }
+  .service--photo .service-hero__copy {
+    display: contents;
+  }
+  .service--photo .service-hero__copy > * {
+    margin-inline: var(--gutter);
+  }
+  .service--photo .service-hero h1 {
+    max-width: none;
+    margin-block: 0;
+  }
+  .service--photo .hero-key {
+    margin-block: 12px 0;
+  }
+  .service--photo .service-hero__media {
+    position: relative;
+    inset: auto;
+    order: 1;
+    height: min(118vw, 56svh);
+    margin-top: 18px;
+  }
+  .service--photo .service-hero__media::before,
+  .service--photo .service-hero__media::after {
+    content: none;
+  }
+  .service--photo .service-hero__copy > :is(.lead, .ctas, .hero-proof) {
+    order: 2;
+  }
+  .service--photo .service-hero .lead {
+    margin-block: 22px 0;
+  }
+  .job__shot--tete,
+  .page-job .section:has(.job__shot--tete:only-child) {
+    display: none;
+  }
+}
 /* a computer: the top of the scene is on the first screen */
 @media (min-width: 761px) {
   .service--scene .service-hero {

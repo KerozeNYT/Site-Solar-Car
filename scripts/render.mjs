@@ -215,6 +215,8 @@ export async function renderSite(out, assets) {
     if (u === '/') list.push(`${base}/img/film/hero-1600.jpg`);
     // every job photo the page shows (gallery, home, service and town pages)
     for (const m of main.matchAll(/\/img\/realisations\/([a-z0-9-]+?)-(?:960|1280)\.webp/g)) if (photoIds.has(m[1])) list.push(`${base}/img/realisations/${m[1]}-1280.webp`);
+    // the real headlights of the scene, before and after
+    if (u === '/renovation-phares/') for (const m of main.matchAll(/\/img\/scenes\/phares-(?:avant|apres)-pc\.webp/g)) list.push(base + m[0]);
     return [...new Set(list.filter(Boolean))];
   };
   fs.writeFileSync(

@@ -70,7 +70,7 @@ export const guide = {
         'la finition décrit la surface : High Gloss (brillant miroir), brillant, satiné ou mat ;',
         'l’effet décrit ce que contient le film : métallisé, nacré, reflets changeants (*color flip*) ou texture carbone ;',
         'un métallisé, un nacré ou un color flip se pose dans le même sens sur tous les panneaux, idéalement avec un film d’un même lot, pour un rendu homogène ;',
-        'les films chromés, comme l’or miroir d’une BMW passée par l’atelier, s’étirent moins et révèlent le moindre défaut : ce sont les plus délicats à poser.',
+        'les films chromés, comme l’or chromé d’une BMW passée par l’atelier, s’étirent moins et révèlent le moindre défaut : ce sont les plus délicats à poser.',
       ],
     },
     {

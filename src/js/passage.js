@@ -1,8 +1,8 @@
 /**
  * From one page to the next (30 December 2026). The photo of the card one touches grows until it is
  * the header of the page it leads to; on the way back it returns to its card. The two photos move as
- * one: the same picture at the same place and the same size at every moment, seen through one window
- * that goes from the frame of the card to that of the header, the new one appearing over the old one.
+ * one: the same picture at the same place and the same size at every moment, the new one appearing
+ * over the old one; what its card hid of the photo (the bands of the home page) stays hidden on the way.
  * They move by `transform` and `opacity` (src/styles/main.css, « from one page to the next »): a phone
  * does that without its main processor, busy with the new page just then.
  *
@@ -102,7 +102,7 @@
     const top = gone ? null : header();
     const img = gone || top?.querySelector('img');
     const now = (was || gone) && img && read(img);
-    // the window its card has on the photo: it opens on the way out, closes on the way back
+    // the window its card has on the photo
     const hole = (gone ? now : was)?.hole;
     root.style.setProperty('--photo-o', `inset(${hole?.map ? hole.map((v) => `${v * 100}%`).join(' ') : 0})`);
     if (!was || !img) return;
@@ -135,9 +135,8 @@
         const move = (x, y, s) => `translate(${px(x - b[0])}, ${px(y - b[1])}) scale(${s.toFixed(4)})`;
         const end = (i) => B[i] + ((a[i - 1] - A[i]) / A[0]) * B[0];
         const start = (i) => A[i] - k * (B[i] - b[i - 1]);
-        // the window: what the one lets one see of its photo, then what the other does
+        // what the one lets one see of its photo, then what the other does
         const frame = ([x, y, w, h], { hole: [t, r, u, l] = [0, 0, 0, 0] }) => [x + l * w, y + t * h, w * (1 - l - r), h * (1 - t - u)];
-        const window = ([x, y, w, h]) => `inset(${[y - b[1], b[0] + b[2] - x - w, b[1] + b[3] - y - h, x - b[0]].map(px).join(' ')})`;
         const from = frame(a, was);
         const to = frame(b, now);
         // (another car does not follow the first one: each fills the window, from its first moment to its last)
@@ -152,8 +151,6 @@
           b: move(...(two ? fill(a, to) : [end(1), end(2), 1 / k])),
           c: move(...(two ? fill(b, from) : [start(1), start(2), k])),
           t: two ? '0.32s' : '0.44s',
-          o: window(from),
-          p: window(to),
         };
         for (const n in vars) root.style.setProperty(`--photo-${n}`, vars[n]);
         root.classList.add('photo-moves');
