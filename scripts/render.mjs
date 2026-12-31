@@ -106,7 +106,7 @@ export async function renderSite(out, assets) {
       r.photos.filter((p) => p.id && p.large !== false).map((p) => ({ id: p.id, alt: p.alt || r.vehicle, focus: p.focus, car: r.vehicle, what: r.finish, service: r.service, page: `/realisations/${r.slug}/`, flat: fs.existsSync(path.join(root, 'public/img/relief', `${p.id}.webp`)) ? undefined : true }))
     ),
     // the last one: the building itself
-    { id: front.id, alt: front.alt, focus: front.focus, car: `L’atelier, à ${business.address.city}`, what: front.note, page: '/atelier-vouvray/' },
+    { id: front.id, alt: front.alt, focus: front.focus, car: `L’atelier, à ${business.address.city}`, what: front.note, page: '/atelier-vouvray/', go: 'Venir à l’atelier' },
   ]);
   ctx.galerie = `/assets/galerie-${crypto.createHash('sha1').update(shots).digest('hex').slice(0, 8).toUpperCase()}.json`;
   fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
