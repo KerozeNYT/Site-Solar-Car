@@ -34,6 +34,7 @@ export const heldByScene = (ctx, id) => id === 'forfaits' && !!ctx.scenes.forfai
 /** the picture that opens each scene on a phone (« AVIF, else WebP »): it is on the first screen, it is asked for at once */
 const FIRST = {
   'detailing-carrosserie': '/img/scenes/forfaits-tall.webp',
+  'ciel-etoile': '/img/realisations/audi-s1-ciel-etoile-960.webp',
 };
 export const firstOfScene = (slug) => {
   const file = FIRST[slug];

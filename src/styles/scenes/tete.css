@@ -20,9 +20,14 @@
     font-size: clamp(1.75rem, 8.9vw, 2.3rem);
     line-height: 1.06;
   }
-  /* « polissage, lustrage et céramique » on one line */
-  .service--scene .h1--long em {
-    font-size: 0.84em;
+  /* the second half of the title stays whole: on the same line, or on its own */
+  .service--scene .service-hero h1 em {
+    display: inline-block;
+  }
+  /* « polissage, lustrage et céramique »: smaller, on its own line */
+  .service--scene .service-hero .h1--long em {
+    font-size: min(1.72rem, 7.1vw);
+    line-height: 1.2;
     white-space: nowrap;
   }
   /* « près de Tours », above the title: a title that stays in one block */
@@ -50,7 +55,10 @@
     overflow: hidden;
   }
   .service--scene .hero-key strong {
-    font-size: 1.9rem;
+    font-size: min(1.9rem, 7.8vw);
+  }
+  .service--scene .hero-key__price span {
+    font-size: min(1.06rem, 4.3vw);
   }
   .service--scene .hero-key__time {
     padding: 0;
