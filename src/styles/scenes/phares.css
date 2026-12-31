@@ -1,1 +1,263 @@
-/* Headlight page: the real pair of the Volvo XC90, sanded with the finger */
+/* Headlight page: the real pair of the Volvo XC90 and the road it lights again (src/js/scenes/phares.js).
+   The photo stands on a wet road at night, whole and untouched; the light begins under it.
+   --lit: 1, the road is lit (without JavaScript too); 0, it waits for the headlight to be clear. */
+.phares {
+  --lit: 1;
+  /* the photo: its height, then the file inside it (width, left, top) */
+  --h: 118vw;
+  --file: 100vw;
+  --x: 0px;
+  --y: 0px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  scroll-margin-top: var(--header-h);
+  background: var(--bg);
+}
+.tour-live .phares:not(.is-lit, .is-still, .is-tired) {
+  --lit: 0;
+}
+.phares__photo {
+  position: relative;
+  z-index: 1;
+  height: var(--h);
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.phares__photo img,
+.phares__photo canvas {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  display: block;
+  width: var(--file);
+  max-width: none;
+  height: auto;
+}
+.phares__photo canvas {
+  visibility: hidden;
+}
+/* at rest, half done: the same soft edge as the first drawing */
+.phares__avant img {
+  -webkit-mask-image: linear-gradient(97deg, #000 calc(var(--half, 50%) - 9%), transparent calc(var(--half, 50%) + 9%));
+  mask-image: linear-gradient(97deg, #000 calc(var(--half, 50%) - 9%), transparent calc(var(--half, 50%) + 9%));
+}
+.phares.is-live .phares__avant {
+  visibility: hidden;
+}
+.phares.is-live canvas {
+  visibility: visible;
+}
+.phares[data-vu='avant'] .phares__avant img {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.phares[data-vu='apres'] .phares__avant {
+  visibility: hidden;
+}
+html:not(.js) .phares:has(#phare-avant:checked) .phares__avant img {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+html:not(.js) .phares:has(#phare-apres:checked) .phares__avant {
+  visibility: hidden;
+}
+.phares__vu {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 var(--gutter);
+  border: 0;
+  pointer-events: none;
+}
+.phares__vu label {
+  position: relative;
+  pointer-events: auto;
+}
+.phares__vu input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.phares__vu span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  font-weight: 600;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.9);
+}
+.phares__vu span::before {
+  content: '';
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+}
+.phares__vu input:checked + span::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.phares__vu input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+/* the road, from the foot of the photo down the page */
+.phares__route {
+  position: absolute;
+  z-index: 0;
+  top: var(--h);
+  left: 0;
+  right: 0;
+  overflow: hidden;
+}
+.phares__sol img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* the night over it goes away downwards: the light comes down the page */
+.phares__nuit {
+  position: absolute;
+  inset: 0 0 -55%;
+  background: linear-gradient(rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.93) 33%);
+  transform: translateY(calc(-34% + var(--lit) * 135%));
+  transition: transform 1.15s cubic-bezier(0.3, 0, 0.35, 1);
+}
+.phares__texte {
+  position: relative;
+  z-index: 2;
+  padding-top: 18px;
+  padding-bottom: 56px;
+}
+/* painted on the road: seen from where we stand, and worn */
+.phares__titre {
+  width: max-content;
+  font-size: min(16.6vw, 7.4rem);
+  line-height: 0.93;
+  color: #fbf6ea;
+  -webkit-mask: url('/img/scenes/phares-peinture.webp') 0 0/150px;
+  mask: url('/img/scenes/phares-peinture.webp') 0 0/150px;
+  transform: perspective(26rem) rotateX(34deg) scaleY(1.2);
+  transform-origin: 8% 0;
+}
+.phares__titre span {
+  display: block;
+  margin-left: -0.05em;
+  opacity: calc(0.46 + 0.54 * var(--lit));
+  transition: opacity 0.4s 0.08s;
+}
+.phares__titre span + span {
+  transition-delay: 0.22s;
+}
+.phares__offre {
+  margin-top: 36px;
+}
+.phares .tape {
+  margin-left: calc(var(--gutter) * -1 - 10px);
+  padding-left: calc(var(--gutter) - 18px);
+  transform: rotate(-0.8deg);
+  transform-origin: 0 50%;
+}
+.phares .tape + .tape {
+  margin: 14px 20px 0 calc(var(--gutter) * -1 - 10px);
+  transform: rotate(0.5deg);
+}
+.phares__dit {
+  max-width: 40ch;
+  margin: 30px 0 22px;
+  text-wrap: pretty;
+}
+.phares__devis {
+  margin: 12px 0 0;
+  color: var(--text-2);
+  font-size: 0.9375rem;
+}
+.phares__legende {
+  max-width: 54ch;
+  margin: 34px 0 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+@media (min-width: 600px) {
+  .phares {
+    --h: 66vw;
+    --file: 134vw;
+    --x: -34vw;
+    --y: -9vw;
+    --half: 57%;
+  }
+}
+@media (min-width: 900px), (min-width: 700px) and (orientation: landscape) {
+  .phares {
+    --u: max(0.66vw, min(1vw, 20px, (100vh - 140px) / 53));
+    --u: max(0.66vw, min(1vw, 20px, (100svh - 140px) / 53));
+    --h: calc(38.8 * var(--u));
+    --file: calc(75.2 * var(--u));
+    --x: calc(-3.5 * var(--u));
+    --y: calc(-4.7 * var(--u));
+    --half: 54%;
+  }
+  .phares__photo {
+    width: calc(71.7 * var(--u));
+    margin-left: auto;
+  }
+  .phares__vu {
+    justify-content: flex-start;
+    gap: 26px;
+    padding: 0 22px;
+  }
+  .phares__texte {
+    display: grid;
+    grid-template-rows: var(--h) auto auto;
+    margin-top: calc(var(--h) * -1);
+    padding-top: 0;
+    padding-bottom: clamp(48px, 6vw, 90px);
+    pointer-events: none;
+  }
+  .phares__texte a {
+    pointer-events: auto;
+  }
+  .phares__titre {
+    grid-row: 2;
+    margin-top: calc(2.2 * var(--u));
+    font-size: calc(8 * var(--u));
+    white-space: nowrap;
+    transform: perspective(calc(60 * var(--u))) rotateX(38deg) scaleY(1.24);
+    transform-origin: 62% 0;
+  }
+  .phares__titre span {
+    display: inline-block;
+  }
+  .phares__offre {
+    grid-row: 1;
+    align-self: end;
+    width: calc(100vw - 71.7 * var(--u) - 2 * var(--gutter));
+    margin: 0 0 calc(2 * var(--u));
+  }
+  /* the tapes also hold the photo */
+  .phares .tape,
+  .phares .tape + .tape {
+    margin-right: calc(var(--gutter) * -1 - 2.6 * var(--u));
+  }
+  .phares .tape + .tape {
+    margin-right: calc(var(--gutter) * -1 - 1.4 * var(--u));
+  }
+  .phares__legende {
+    margin-top: calc(2.4 * var(--u));
+  }
+}
