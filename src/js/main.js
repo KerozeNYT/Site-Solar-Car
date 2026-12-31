@@ -480,16 +480,18 @@ if (scenes.length) {
 // ---------------------------------------------------------------- the visitor's car
 // said once, known on every page (src/js/voiture.js): loaded only if a car is known, or on a touch
 // on the words that ask for it
-let auto;
-const carFile = () => (auto ??= import('./voiture.js'));
+const carChoice = () => import('./voiture-choix.js');
+const canChoose = typeof HTMLDialogElement === 'function' && 'showModal' in HTMLDialogElement.prototype;
+// (the finger is down: the files leave before it is up)
+document.addEventListener('pointerdown', (e) => canChoose && e.target.closest?.('[data-voiture-open]') && carChoice(), { passive: true });
 document.addEventListener('click', (e) => {
   const hit = e.target.closest?.('[data-voiture-open]');
-  if (!hit || e.defaultPrevented || !('showModal' in HTMLDialogElement.prototype)) return;
+  if (!hit || e.defaultPrevented || !canChoose) return;
   e.preventDefault();
-  carFile().then((m) => m.openCar(hit));
+  carChoice().then((m) => m.openChoice(hit));
 });
 try {
-  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], [data-voiture-nom], a[href*="Ma%20voiture"], #f-car')) carFile().then((m) => m.applyCar());
+  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], [data-voiture-nom], a[href*="Ma%20voiture"], #f-car')) import('./voiture.js').then((m) => m.applyCar());
 } catch {
   // no storage: nothing is known
 }

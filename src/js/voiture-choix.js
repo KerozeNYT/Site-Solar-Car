@@ -6,7 +6,7 @@
  * Loaded when it opens, with the list (voiture-liste.js) and the drawings (silhouettes.js).
  */
 import { tintVehicles } from '../../content/pricing.js';
-import { car, setCar, prices, euros, shapeName } from './voiture.js';
+import { alsoSaid, car, setCar, prices, euros } from './voiture.js';
 import { find, ofShape } from './voiture-liste.js';
 import { SHAPES, silhouette, wheelOf } from './silhouettes.js';
 
@@ -81,8 +81,8 @@ function build() {
   box.className = 'auto';
   box.setAttribute('aria-labelledby', 'auto-titre');
   // (the lacquer, lit from above: one gradient for all the drawings)
-  box.innerHTML = `<svg class="auto__lacquer" aria-hidden="true"><linearGradient id="laque" x2="0" y2="1"><stop stop-color="#3b4250"/><stop offset=".5" stop-color="#1b1f27"/><stop offset="1" stop-color="#0c0e12"/></linearGradient><linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="0" y1="-150" x2="0" y2="132"><stop stop-color="#f2f4f8"/><stop offset="1" stop-color="#8b93a3" stop-opacity="0"/></linearGradient></svg><form method="dialog" class="auto__form">
-<div class="auto__head"><h2 id="auto-titre" tabindex="-1" autofocus>Votre voiture</h2><button class="auto__close" value="non" aria-label="Fermer"></button></div>
+  box.innerHTML = `<svg class="auto__lacquer" aria-hidden="true"><linearGradient id="laque" x2="0" y2="1"><stop stop-color="#3b4250"/><stop offset=".5" stop-color="#1b1f27"/><stop offset="1" stop-color="#0c0e12"/></linearGradient><linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="0" y1="-150" x2="0" y2="132"><stop stop-color="#f2f4f8"/><stop offset="1" stop-color="#8b93a3" stop-opacity="0"/></linearGradient></svg><form class="auto__form">
+<div class="auto__head"><h2 id="auto-titre" tabindex="-1" autofocus>Votre voiture</h2><button type="button" class="auto__close" aria-label="Fermer"></button></div>
 <div class="auto__field giant"><span class="auto__ghost" aria-hidden="true"><i></i><b></b></span><input id="auto-nom" type="text" aria-label="Marque et modèle" aria-describedby="auto-prix" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="40" placeholder="Golf, 3008…"></div>
 <p class="auto__note" id="auto-prix">Prix des vitres arrière teintées, pose comprise, confirmé à l’atelier.</p>
 <p role="status"></p>
@@ -119,15 +119,17 @@ function build() {
       const p = prices(first.type);
       turn(drawn(first), !/found|known/.test(was));
       $('.auto__name b').textContent = first.model;
-      $('.auto__name small').textContent = [first.make, first.shape ? '' : shapeName(first.type)].filter(Boolean).join(' · ');
+      $('.auto__name').classList.toggle('is-long', first.model.length > 14);
+      $('.auto__name small').textContent = [first.make, alsoSaid(first)].filter(Boolean).join(' · ');
       $('.tape__price').textContent = cost(first);
       $('.auto__detail').textContent = p ? `Vitres arrière teintées, pose comprise. ${euros(p.all)} avec les deux vitres avant. Prix confirmé à l’atelier.` : 'Pour cette voiture, le prix se fait sur devis, gratuit.';
     }
     form.classList.toggle('is-only', !others.length);
     $('.auto__list').innerHTML = others
-      .map((c, i) => `<li><button type="button" data-i="${i + 1}">${silhouette(drawn(c))}<span class="auto__name"><b>${esc(c.model)}</b><small>${esc([c.make, c.shape ? '' : shapeName(c.type)].filter(Boolean).join(' · '))}</small></span><span class="auto__price">${cost(c)}</span></button></li>`)
+      .map((c, i) => `<li><button type="button" data-i="${i + 1}">${silhouette(drawn(c))}<span class="auto__name"><b>${esc(c.model)}</b><small>${esc([c.make, alsoSaid(c)].filter(Boolean).join(' · '))}</small></span><span class="auto__price">${cost(c)}</span></button></li>`)
       .join('');
-    $('legend').textContent = state === 'none' ? 'Sa forme' : state === 'known' ? 'Une autre ? Son nom, ou sa forme' : 'Ou sa forme';
+    $('legend').textContent = state === 'none' ? 'Sa forme' : 'Ou sa forme';
+    input.placeholder = state === 'known' ? 'Une autre ?' : 'Golf, 3008…';
     // read out once the typing rests; seen when the car is not in the list
     clearTimeout(timer);
     const say = () => (said.textContent = state === 'none' ? `« ${typed} » n’est pas dans notre liste. Sa forme suffit pour voir le prix.` : state === 'found' ? `${found.length > 1 ? `${found.length} voitures. ` : ''}${first.name}, ${cost(first)}.` : '');
@@ -141,7 +143,7 @@ function build() {
   input.addEventListener('input', () => show());
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (e.target === box) box.close(); // beside the window
+    if (e.target === box || b?.className === 'auto__close') box.close(); // the cross, or beside the window
     else if (!b) return;
     else if (b.dataset.i) form.dataset.state === 'known' ? box.close() : pick(found[b.dataset.i]);
     else if (b.dataset.type) pick(ofShape(b.dataset.type, input.value.trim().length > 1 ? input.value : ''));
@@ -161,11 +163,12 @@ function build() {
     e.preventDefault();
     to.focus();
   });
+  // « Entrée », « OK »: the first car; not in the list, the shapes (on a phone they come out from under
+  // the keyboard). No button of this form may submit it, or that key would press it
   form.addEventListener('submit', (e) => {
-    if (e.submitter?.value === 'non') return;
-    // « OK » on the keyboard: the first car, or the shapes come out from under the keyboard
     e.preventDefault();
-    if (found[0]) pick(found[0]);
+    if (found[0]) form.dataset.state === 'known' ? box.close() : pick(found[0]);
+    else if (matchMedia('(pointer: fine)').matches) $('[data-type]').focus();
     else input.blur();
   });
   box.addEventListener('close', () => {

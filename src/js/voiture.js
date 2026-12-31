@@ -34,6 +34,11 @@ export function prices(type) {
 }
 /** « citadine », « SUV »; a car on quote has none */
 export const shapeName = (type) => (kind(type)?.label || '').replace(/^(?!SUV|Tesla)./, (x) => x.toLowerCase());
+/** the shape to say after the name of a car, unless the name says it (« SUV », « Tesla Model 3 ») */
+export const alsoSaid = (c) => {
+  const shape = shapeName(c.type);
+  return c.name.toLowerCase().includes(shape.toLowerCase()) ? '' : shape;
+};
 
 const full = (k) => ({ name: k.name, short: k.short || k.name, make: k.make || '', model: k.model || '', type: k.type, shape: !!k.shape, label: kind(k.type)?.label || '', price: prices(k.type) });
 let known;
@@ -81,7 +86,7 @@ export function applyCar(root = document, lit = false) {
     el.style.setProperty('--n', el.textContent.length);
   });
   each('[data-voiture-reponse]', (el, usual) => {
-    const what = c && [c.name, c.shape ? '' : shapeName(c.type)].filter(Boolean).join(', ');
+    const what = c && [c.name, alsoSaid(c)].filter(Boolean).join(', ');
     el.textContent = !c ? usual : c.price ? `${what} : ${euros(c.price.rear)} les vitres arrière, ${euros(c.price.all)} avec les deux vitres avant.` : `${what} : prix sur devis, gratuit.`;
   });
   for (const a of root.querySelectorAll('[data-voiture-rdv]')) {

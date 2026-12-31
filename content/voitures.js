@@ -228,7 +228,7 @@ export const voitures = {
 
 /** the most common ones: first in the answers when several cars match (« 20 » → 208) */
 export const courantes =
-  'Clio, 208, 308, 3008, 2008, 5008, Golf, Polo, Captur, Mégane, C3, C4, Sandero, Duster, Twingo, A3, A1, A4, Q3, Q5, Série 1, Série 3, X1, X3, X5, Classe A, Classe C, CLA, GLA, GLC, Tiguan, T-Roc, Fiesta, Focus, Kuga, Puma, Corsa, Astra, Mokka, Yaris, C-HR, Corolla, RAV4, Qashqai, Juke, Ibiza, Leon, Arona, Ateca, Formentor, Octavia, Fabia, Kodiaq, Tucson, Kona, Sportage, Picanto, 500, Cooper, XC40, XC60, Macan, Cayenne, Model 3, Swift, Trafic, Transporter, Vito';
+  'Clio, 208, 308, 3008, 2008, 5008, Golf, Polo, Captur, Mégane, C3, C4, Sandero, Duster, Twingo, A3, A1, A4, Q3, Q5, Série 1, Série 3, X1, X3, X5, Classe A, Classe C, CLA, GLA, GLC, Tiguan, T-Roc, Fiesta, Focus, Kuga, Puma, Corsa, Astra, Mokka, Yaris, C-HR, Corolla, RAV4, Qashqai, Juke, Ibiza, Leon, Arona, Ateca, Formentor, Octavia, Fabia, Kodiaq, Tucson, Kona, Sportage, Picanto, 500, Cooper, XC40, XC60, Macan, Cayenne, Model 3, Swift, Trafic, Transporter, Vito, 207, 206, Série 5, Classe E, GLE, Passat, T-Cross, Scénic, Kangoo, Berlingo, C5 Aircross, Superb, Karoq, Niro, Panda, Transit';
 
 /** how many cars have their price here, said in the texts */
 export const nombre = Object.entries(voitures).reduce((n, [shape, makes]) => n + (shape === 'devis' ? 0 : Object.values(makes).join(', ').split(', ').length), 0);
