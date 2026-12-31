@@ -29,6 +29,21 @@ html:not(.has-quote-car) .avec-devis,
 .has-quote-car .sans-devis {
   display: none;
 }
+/* the big price of a header keeps a line of its own on a phone: when it becomes the one of the car,
+   shorter, with « à confirmer », nothing under it moves */
+@media (max-width: 760px) {
+  .hero-key__price:has([data-voiture-prix]) {
+    flex: 0 0 100%;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .hero-key__price [data-voiture-prix] {
+    font-size: min(2rem, 7.8vw);
+  }
+  .hero-key__price [data-voiture-prix] + span {
+    font-size: min(1.06rem, 4.3vw);
+  }
+}
 
 /* ------------------------------------------------------------------ the table of the models: a field
    in the wide letters, then ten cars, each standing on its line */
