@@ -408,13 +408,13 @@
   }
   /* over the name and the price, the car is still in its photo: it fades into it */
   .lame__sortie img {
-    --bord: calc(-1 * var(--pt) - var(--fy) * var(--ph));
-    --coupe: calc(var(--bord) + var(--o) - var(--pied));
+    --rive: calc(-1 * var(--pt) - var(--fy) * var(--ph));
+    --coupe: calc(var(--rive) + var(--o) - var(--pied));
     --voile: #000 calc(var(--coupe) - 26px), transparent calc(var(--coupe) + 6px);
   }
   /* the stars spill over the edge, not over the price above it */
   .lame__sortie.is-soft img {
-    --voile: transparent calc(var(--bord) - 30px), #000 calc(var(--bord) + 4px), #000 calc(var(--coupe) - 40px), transparent var(--coupe);
+    --voile: transparent calc(var(--rive) - 30px), #000 calc(var(--rive) + 4px), #000 calc(var(--coupe) - 40px), transparent var(--coupe);
   }
   .bandes__phrases {
     padding: 16px var(--gutter) 0;
@@ -458,7 +458,7 @@
     /* a closed one: a tenth of the screen, more in a low window, where a large car would climb too high */
     --f: max(0.1042 * var(--W), (var(--W) - 1.2 * var(--H)) / 5);
     --o: calc(var(--W) - 5 * var(--f)); /* the open one */
-    --bord: calc(0.014 * var(--W));
+    --rive: calc(0.014 * var(--W));
   }
   .lames > li {
     /* where the blade is, where it is when open */
@@ -468,7 +468,7 @@
     --b: var(--bw);
     --pied: min(var(--sol) * var(--H), var(--H) - var(--bas) - 1.04 * var(--nom) - 1.1 * var(--prix) - 24px);
     --pw: max(min(var(--part) * var(--o), (var(--pied) + 0.02 * var(--H)) / var(--r)) / var(--bw), var(--o) * 1.03, var(--H) * var(--ratio) * 1.03);
-    --pl: clamp(var(--xo) + var(--o) - var(--pw), max(var(--bord), min(var(--xo) + var(--o) / 2 - var(--cw) / 2, var(--W) - var(--bord) - var(--cw))) - var(--x0) * var(--pw), var(--xo));
+    --pl: clamp(var(--xo) + var(--o) - var(--pw), max(var(--rive), min(var(--xo) + var(--o) / 2 - var(--cw) / 2, var(--W) - var(--rive) - var(--cw))) - var(--x0) * var(--pw), var(--xo));
     --pt: clamp(var(--H) - var(--ph), var(--pied) - var(--y1) * var(--ph), 0px);
   }
   .lame {
