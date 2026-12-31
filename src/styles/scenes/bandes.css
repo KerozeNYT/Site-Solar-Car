@@ -325,9 +325,8 @@
     clip-path: inset(calc(-1 * var(--monte)) 0 0); /* the last one is longer than what it shows */
   }
   .lames > li {
-    /* where the band is, where it is when open */
+    /* where the band is */
     --y: calc(var(--i) * var(--f) + clamp(0, var(--i) - var(--k), 1) * (var(--o) - var(--f)));
-    --yo: calc(var(--i) * var(--f));
     /* its photo: as large as the car asks, never narrower than the screen; the roof of the car on the
        edge of the band */
     --b: var(--nbw, var(--bw));
@@ -401,11 +400,12 @@
     width: 46px;
     height: 46px;
   }
+  /* (at every moment on its photo, wherever the band is on its way) */
   .lame__sortie {
-    transform: translateY(calc(var(--yo) + var(--dc)));
+    transform: translateY(calc(var(--y) + var(--dc)));
   }
   .is-open > .lame__sortie {
-    transform: translateY(var(--yo));
+    transform: translateY(var(--y));
   }
   /* over the name and the price, the car is still in its photo: it fades into it */
   .lame__sortie img {
