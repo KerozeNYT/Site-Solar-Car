@@ -1,1 +1,325 @@
-/* Covering page: the film lifted from the paint */
+/* Covering page: a film lifted from a black panel (src/js/scenes/film.js). The strip under it holds
+   the films really fitted: five radio buttons on real bodywork, the one chosen opens. */
+.vinyle {
+  --h: clamp(520px, calc(100vh - var(--header-h)), 860px);
+  /* the bar at the bottom of a phone, then the strip of films */
+  --bar: 96px;
+  --strip: 96px;
+  --open: 55vw;
+  position: relative;
+  padding-bottom: clamp(56px, 9vw, 104px);
+  scroll-margin-top: var(--header-h);
+  background: var(--bg);
+}
+@supports (height: 100svh) {
+  .vinyle {
+    --h: clamp(520px, calc(100svh - var(--header-h)), 860px);
+  }
+}
+.vinyle__stage {
+  height: var(--h);
+  isolation: isolate;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.vinyle.is-live .vinyle__stage {
+  cursor: grab;
+}
+.vinyle.is-live .vinyle__stage:active {
+  cursor: grabbing;
+}
+.vinyle.is-live .scene__canvas {
+  display: block;
+}
+.vinyle.is-live .scene__still {
+  visibility: hidden;
+}
+/* the film goes by under the title: it stays dark there */
+.vinyle__stage::before,
+.vinyle__stage::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 300px;
+  background: linear-gradient(rgba(7, 8, 10, 0.92), rgba(7, 8, 10, 0.76) 62%, rgba(7, 8, 10, 0));
+  pointer-events: none;
+}
+.vinyle__stage::after {
+  inset: auto 0 0;
+  height: calc(var(--bar) + var(--strip) + 90px);
+  background: linear-gradient(rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.8) 50%, var(--bg) 82%);
+}
+.vinyle__head {
+  position: absolute;
+  z-index: 2;
+  top: 26px;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.vinyle .simu {
+  margin: 9px 0 0;
+}
+/* its lower right angle is the corner of the film: the drawing is placed on it */
+.vinyle__grip {
+  position: absolute;
+  z-index: 2;
+  right: 22%;
+  bottom: calc(var(--bar) + var(--strip) - 46px);
+  width: 54%;
+  height: 31%;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  cursor: inherit;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.vinyle__films {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: var(--bar);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lames {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  height: var(--strip);
+}
+.lame {
+  position: relative;
+  flex: 1 1 0;
+  overflow: hidden;
+  cursor: pointer;
+  transition: flex-grow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.lame img {
+  position: absolute;
+  top: 0;
+  left: calc((100% - var(--open)) * var(--at));
+  width: var(--open);
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+}
+.lame span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 34px 0 11px var(--gutter);
+  background: linear-gradient(rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.84));
+  color: var(--text);
+  line-height: 1.15;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.lame b {
+  display: block;
+  font-weight: 600;
+  font-size: 1.1875rem;
+  letter-spacing: -0.015em;
+}
+.lame small {
+  color: var(--text-2);
+  font-size: 0.8125rem;
+}
+input:checked + .lame {
+  flex-grow: 4.7;
+  cursor: default;
+}
+input:checked + .lame span {
+  opacity: 1;
+  transition: opacity 0.35s 0.15s;
+}
+input:focus-visible + .lame,
+.vinyle__grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.vinyle__tapes {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 14px 0 0;
+}
+.vinyle__tapes .tape {
+  margin-left: -10px;
+  padding-left: calc(var(--gutter) - 18px);
+  transform: rotate(-0.8deg);
+}
+.vinyle__tapes .tape + .tape {
+  margin-left: 26px;
+  padding-left: 4px;
+  transform: rotate(0.7deg);
+}
+.vinyle__tapes .tape__price {
+  margin-left: 10px;
+}
+@media (max-width: 899px) and (min-height: 740px) {
+  .vinyle__stage .vinyle__grip {
+    bottom: calc(var(--bar) + var(--strip) + 54px);
+  }
+  .vinyle__tapes {
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--h) - var(--bar) - var(--strip) - 104px);
+    padding: 0;
+  }
+}
+.vraie {
+  margin-top: 34px;
+}
+.vraie__photo {
+  display: block;
+  margin: 0 calc(var(--gutter) * -1);
+}
+.vraie__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.vraie h3 {
+  margin: 8px 0 8px;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.vraie__say > p:not([class]) {
+  margin: 0;
+  color: var(--text-2);
+}
+.vraie__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  margin: 20px 0 0;
+}
+.vinyle__note {
+  max-width: 62ch;
+  margin: 34px 0 0;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+/* the car of the film chosen; where the browser does not know :has() and without JavaScript, all of them */
+.vinyle[data-choix] .vraie {
+  display: none;
+}
+@supports selector(:has(*)) {
+  .vraie {
+    display: none;
+  }
+  .vinyle:has(#film-violet:checked) [data-vraie='violet'],
+  .vinyle:has(#film-or:checked) [data-vraie='or'],
+  .vinyle:has(#film-kaki:checked) [data-vraie='kaki'],
+  .vinyle:has(#film-noir:checked) [data-vraie='noir'],
+  .vinyle:has(#film-orange:checked) [data-vraie='orange'] {
+    display: var(--show, block);
+  }
+}
+.vinyle[data-choix='violet'] [data-vraie='violet'],
+.vinyle[data-choix='or'] [data-vraie='or'],
+.vinyle[data-choix='kaki'] [data-vraie='kaki'],
+.vinyle[data-choix='noir'] [data-vraie='noir'],
+.vinyle[data-choix='orange'] [data-vraie='orange'] {
+  display: var(--show, block);
+}
+@media (min-width: 900px) {
+  .vinyle {
+    --h: clamp(560px, calc(100vh - 142px), 56vw);
+    --bar: 34px;
+    --strip: 128px;
+    --left: max(var(--gutter), calc((100% - var(--wide)) / 2));
+    --row: min(600px, 47vw);
+    --open: calc(var(--row) * 0.55);
+  }
+  @supports (height: 100svh) {
+    .vinyle {
+      --h: clamp(560px, calc(100svh - 142px), 56vw);
+    }
+  }
+  .vinyle__stage::before {
+    height: 100%;
+    background: linear-gradient(100deg, rgba(7, 8, 10, 0.84), rgba(7, 8, 10, 0.6) 34%, rgba(7, 8, 10, 0) 62%);
+  }
+  .vinyle__stage::after {
+    height: 40%;
+    background: linear-gradient(rgba(7, 8, 10, 0), var(--bg) 96%);
+  }
+  .vinyle__head {
+    top: 8%;
+  }
+  .vinyle__head .giant {
+    max-width: 8em;
+  }
+  .vinyle .simu {
+    margin-top: 16px;
+  }
+  .vinyle__stage .vinyle__grip {
+    right: 21%;
+    bottom: 19%;
+    width: 32%;
+    height: 50%;
+  }
+  .vinyle__films {
+    right: auto;
+    left: var(--left);
+    width: var(--row);
+  }
+  .lames {
+    overflow: hidden;
+    border-radius: 12px;
+  }
+  .lame span {
+    padding-left: 18px;
+  }
+  .vinyle__tapes {
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--h) - var(--bar) - var(--strip) + 16px);
+    left: calc(var(--left) + var(--row) + 36px);
+    gap: 8px;
+    padding: 0;
+  }
+  .vinyle__tapes .tape {
+    margin-left: 0;
+    padding-left: 4px;
+  }
+  .vraie {
+    --show: grid;
+    grid-template-columns: 1.45fr 1fr;
+    align-items: end;
+    gap: clamp(32px, 4vw, 64px);
+    margin-top: 72px;
+  }
+  .vraie__photo {
+    margin: 0;
+  }
+  .vraie__photo img {
+    aspect-ratio: 3 / 2;
+    border-radius: 12px;
+  }
+  .vraie__go {
+    margin-top: 28px;
+  }
+  .vraie h3 {
+    font-size: clamp(2rem, 2.9vw, 2.75rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lame,
+  .lame span {
+    transition: none;
+  }
+}

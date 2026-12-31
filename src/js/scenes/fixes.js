@@ -2,6 +2,7 @@
 import { lacquer, HOOD } from './vernis.js';
 import { WIDE, PASS } from './capot.js';
 import { TALL, TAPE, bandsOf, lampsOf, wideLook } from './forfaits.js';
+import { SKINS, lookOf, sheet, stand } from './film.js';
 import { along } from './stage.js';
 
 export const fixes = {
@@ -20,6 +21,12 @@ export const fixes = {
     const wide = shape === 'wide';
     const panel = await shop.panel(canvas, wide ? wideLook(w, h) : TALL, { bands: 4 });
     panel.draw(w, h, { bands: bandsOf(wide), axis: wide ? 2 : 0, uTape: wide ? TAPE : 0, uLamp: [0, 0, 1, 0], lamps: lampsOf(panel, wide, [0.62, 0.45], w, h) });
+  },
+  // the corner of the violet film lifted; drawn larger, then made smaller: clean edges
+  async film(shop, canvas, shape, w, h) {
+    const film = await sheet(shop.kit, canvas);
+    const at = shape === 'wide' ? [0.76, 0.72] : [0.78, 0.66];
+    film.draw(w * 1.5, h * 1.5, lookOf(w, h, at[0] * w, at[1] * h), stand(0.24), SKINS.violet);
   },
 };
 
