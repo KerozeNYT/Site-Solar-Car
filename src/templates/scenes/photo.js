@@ -77,8 +77,9 @@ export function photoScene(ctx) {
       <h2 class="giant" id="ma-photo-title">${nb(c.title)}</h2>
       <p class="photo__lead">${both([c.lead, c.leadMouse])}</p>
       <div class="photo__ways" hidden>
-        ${file(c.take, ICON.take, 'btn--primary photo__take', ' capture="environment"')}
-        ${file(c.choose, ICON.choose, 'btn--ghost')}
+        ${file(c.take, ICON.take, 'btn--primary photo__touch', ' capture="environment"')}
+        ${file(c.choose, ICON.choose, 'btn--ghost photo__touch')}
+        ${file(c.choose, ICON.choose, 'btn--primary photo__mouse')}
         <span class="photo__drop only-mouse">${esc(c.drop)}</span>
         ${v.on ? `<button class="photo__live" type="button" data-photo-live hidden>${ICON.live}<span>${esc(c.live)}</span></button>` : ''}
       </div>
