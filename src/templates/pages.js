@@ -2332,6 +2332,7 @@ export function guidePage(ctx, x) {
       title: x.seo.title,
       description: x.seo.description,
       path: `/guides/${x.slug}/`,
+      bar: barOf(brefOf(x.service)),
       image: guideImage(ctx, x),
       bodyClass: 'page-guide',
       extra: [
@@ -2679,6 +2680,7 @@ export function jobPage(ctx, r) {
       title,
       description,
       path: `/realisations/${r.slug}/`,
+      bar: barOf(brefOf(s.slug)),
       // the share picture (16:9 JPEG) of a photo with a wide crop, else the site's default
       ...(first?.wide ? { image: `${RP}${first.id}-wide-1600.jpg` } : {}),
       bodyClass: 'page-service page-job',
