@@ -32,11 +32,12 @@ export const simulateur = {
       description: `Essayez une teinte de ${darkest} à ${lightest} % sur une photo de votre voiture, puis voyez-la de nuit, depuis l’habitacle. Gratuit, sans compte, photo jamais envoyée.`,
     },
     h1: 'Simulateur de vitres teintées : *essayez la teinte sur votre voiture*',
+    door: ['Votre photo', 'Essayer sur votre photo'], // beside the two buttons: what is read, what is said aloud
   },
   // the two buttons above the glasses; the first one is what the page opens on
   acts: [
-    { value: 'nuit', label: 'De nuit', hint: 'vue de l’intérieur' },
-    { value: 'jour', label: 'De jour', hint: 'vue du dehors' },
+    { value: 'nuit', label: 'De nuit', hint: 'de l’intérieur' },
+    { value: 'jour', label: 'De jour', hint: 'du dehors' },
   ],
 
   // a film on glass that is already dark: what each lets through is multiplied

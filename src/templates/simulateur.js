@@ -1,8 +1,9 @@
 /**
  * /simulateur-vitres-teintees/: the tint tool, on the first screen (texts: content/simulateur.js). The scene is
- * the one of /vitres-teintees/ (scenes/teinte.js), its night and its day under two buttons; then the glass that is
- * already dark, multiplied by the film; the visitor's own photo (scenes/photo.js, once it is on); the price per
- * car (sims.js); real cars of the workshop; the law shade by shade; eight answers.
+ * the one of /vitres-teintees/ (scenes/teinte.js), its night and its day under two buttons; the visitor's own
+ * photo (scenes/photo.js, once it is on), with a door to it on the first screen; the glass that is already dark,
+ * multiplied by the film; the price per car (sims.js); real cars of the workshop; the law shade by shade; eight
+ * answers.
  */
 import { breadcrumbLd, ctaBand, esc, faqBlock, faqLd, inline, ld, localBusiness, page, realisationsBlock, rich } from './pages.js';
 import { simTintSimple } from './sims.js';
@@ -69,11 +70,15 @@ export function simulateurPage(ctx) {
   const online = !!ctx.booking?.bookingRules?.api;
   const head = `<nav class="breadcrumb" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a></li><li><a href="/vitres-teintees/">Vitres teintées</a></li><li aria-current="page">${esc(S.crumb)}</li></ol></nav>
       <h1 class="giant" id="teinte-titre">${rich(h1)}</h1>`;
+  const [door, said] = withPhoto ? S.withPhoto.door : [];
+  const photoDoor = door
+    ? `<a class="teinte__porte" href="#ma-photo" aria-label="${esc(said)}" data-scroll><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2L9 4.8h6L16.3 7h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></svg><small>${esc(door)}</small></a>`
+    : '';
   const cta = `${online ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres&amp;formule=rear" data-teinte-rdv>Prendre RDV</a>' : ''}<a class="btn btn--ghost" href="#votre-prix" data-scroll>Votre prix</a>`;
   const body = `
-  ${teinteScene(ctx, { tool: { head, acts: S.acts, cta } })}
-  ${factoryBlock(ctx)}
+  ${teinteScene(ctx, { tool: { head, acts: S.acts, door: photoDoor, cta } })}
   ${photoScene(ctx)}
+  ${factoryBlock(ctx)}
   ${simTintSimple(ctx, { id: 'votre-prix', night: false })}
   ${realisationsBlock(ctx, { service: 'vitres-teintees', title: S.realTitle })}
   ${lawBlock()}

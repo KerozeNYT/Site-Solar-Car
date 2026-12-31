@@ -31,15 +31,15 @@ const ICONS = {
   nuit: '<path d="M20 14.7A8.6 8.6 0 0 1 9.3 4a8.6 8.6 0 1 0 10.7 10.7Z"/>',
   jour: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
 };
-const actButtons = (acts) =>
-  `<fieldset class="choix teinte__actes"><legend class="visually-hidden">Ce que vous regardez</legend>${acts
+const actButtons = (acts, door = '') =>
+  `<div class="teinte__modes"><fieldset class="choix teinte__actes"><legend class="visually-hidden">Ce que vous regardez</legend>${acts
     .map((a, i) => `<label><input type="radio" name="acte" value="${a.value}"${i ? '' : ' checked'}><span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[a.value]}</svg><b>${esc(a.label)}</b><small>${esc(a.hint)}</small></span></label>`)
-    .join('')}</fieldset>`;
+    .join('')}</fieldset>${door}</div>`;
 
 /**
  * The scene. `tool`: on its own page, where two buttons choose between the night and the day, the title of
- * the page over the picture ({ head, acts, cta }, src/templates/simulateur.js); without it, the scroll of the
- * page goes from the day to the night.
+ * the page over the picture ({ head, acts, door, cta }, src/templates/simulateur.js; `door`: a link beside the
+ * two buttons); without it, the scroll of the page goes from the day to the night.
  */
 export function teinteScene(ctx, { tool = null } = {}) {
   const c = ctx.scenes.teinte;
@@ -64,7 +64,7 @@ export function teinteScene(ctx, { tool = null } = {}) {
         <div class="teinte__auto teinte__feux" data-auto="${c.car}"><img src="${IMG}${c.car}-feux.webp" alt="" width="896" height="478" loading="lazy" decoding="async"></div>
       </div></div>
       <p class="simu teinte__legende">${esc(c.day.said)} <span data-forme>${esc(c.shapes[c.car])}</span>. <span class="teinte__loi">${esc(c.day.law)} <span class="teinte__plus">${esc(c.day.clear)}</span></span></p>
-      ${tool ? actButtons(tool.acts) : `<h2 class="giant teinte__titre" id="teinte-titre">${rich(c.day.title)}</h2>`}
+      ${tool ? actButtons(tool.acts, tool.door) : `<h2 class="giant teinte__titre" id="teinte-titre">${rich(c.day.title)}</h2>`}
       ${glasses(shades, { name: 'teinte', checked: c.first, legend: 'Teinte des vitres arrière', more: (v) => ` aria-describedby="teinte-dit-${v}"` })}
       <p class="teinte__prix">Vitres arrière en <b>${each((v) => `${v}&nbsp;%`)}</b> pour ${carWord()} : <b>${carPrice('rear', `dès ${euros(low)}`)}</b>, pose comprise, ${nb(`${hours} h`)} à l’atelier. <small class="teinte__sur">${esc(c.sure)}</small></p>
       <p class="teinte__note teinte__note--jour">${shades.map((v) => `<span data-t="${v}" id="teinte-dit-${v}">${esc(c.day.notes[v])}</span>`).join('')}</p>
