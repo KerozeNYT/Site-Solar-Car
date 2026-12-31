@@ -14,6 +14,8 @@ export default {
   // photo is the first one of the job, or the one named here. Another job: name its photo in JOBS
   // (scripts/decoupes.py), which writes its small version for phones
   jobs: [{ id: 'bmw-m2-noire' }, { id: 'mercedes-c63-break' }, { id: 'audi-a6-allroad' }],
+  // three more, said in one line of text under the photos (jobs of content/realisations.js)
+  also: ['mclaren-720s', 'porsche-panamera', 'volvo-xc90-renovation-phares'],
   ask: 'Demander une prestation similaire',
   all: { label: 'Voir toutes les réalisations', href: '/realisations/' },
 };

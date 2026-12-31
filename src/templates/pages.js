@@ -427,7 +427,7 @@ export function extrasBlock(ctx, { gift = 'Un cadeau pour un passionné d’auto
   return `<section class="extras" aria-label="Nos marques, la carte cadeau et la carte Premium">
   <div class="container"><ul class="extras__row">
     ${names.length ? cell('/atelier-vouvray/#marques', esc(ctx.partners.title), `Films, outillage et produits professionnels : ${esc(names.slice(0, -1).join(', '))} et ${esc(names[names.length - 1])}.`) : ''}
-    ${cell('/carte-cadeau/', 'Carte cadeau SOLAR CAR 37', `${gift} De ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, sur toutes les prestations de l’atelier, en une ou plusieurs fois, pendant ${giftCard.months} mois.`)}
+    ${cell('/carte-cadeau/', 'Carte cadeau SOLAR CAR 37', `${gift} De ${eurosFr(giftCard.min)} à ${eurosFr(giftCard.max)}, sur toutes les prestations de l’atelier, en une ou plusieurs fois, pendant ${giftCard.months} mois. À imprimer, ou envoyée par e-mail le jour choisi.`)}
     ${cell('/premium/', `${esc(premium.name)}<b class="premium-plus">+</b>`, `${offerEuros(premium.price)} par an, −${premium.percent} % sur toutes les prestations, toute l’année. ${paid}`, `<details class="extras__more"><summary>Des exemples et les cadeaux</summary>${premiumSums(ctx, slug)}</details>`, slug ? `premium-${slug}` : '')}
   </ul></div>
 </section>`;

@@ -22,6 +22,8 @@ export function vraisScene(ctx, { title, price, photo, link }) {
           <span class="vrais__fait">${esc(r.finish)}</span>
         </a><a class="vrais__meme" href="/contact/?prestation=${esc(r.service)}">${esc(c.ask)}&nbsp;${ARROW}</a></li>`;
   });
+  const also = (c.also || []).map((id) => ctx.realisations.find((x) => x.id === id)).filter(Boolean);
+  const said = (r) => `<a href="${esc(link(r))}">${esc(r.vehicle)}</a> (${esc(r.finish.replace(/^./, (x) => x.toLowerCase()))})`;
   return `<section class="vrais" data-scene="vrais" aria-label="${esc(c.title)}">
     <div class="vrais__phare">
       <div class="vrais__photo">${pic('vrais__apres', 'phares-apres', c.after)}${pic('vrais__avant', 'phares-avant', c.before)}</div>
@@ -37,6 +39,7 @@ export function vraisScene(ctx, { title, price, photo, link }) {
       <ul class="vrais__jobs" role="list">
         ${jobs.join('\n        ')}
       </ul>
+      ${also.length > 1 ? `<p class="vrais__aussi">Aussi à l’atelier : ${also.slice(0, -1).map(said).join(', ')} et ${said(also.at(-1))}.</p>` : ''}
       <p class="vrais__tout"><a class="btn btn--ghost" href="${esc(c.all.href)}">${esc(c.all.label)}</a></p>
     </div>
   </section>`;

@@ -162,6 +162,18 @@
 .vrais__meme {
   font-size: 0.9375rem;
 }
+.vrais__aussi {
+  max-width: 62ch;
+  margin: 26px 0 0;
+  padding: 0 var(--cote);
+  color: var(--text-2);
+  line-height: 1.75;
+}
+.vrais__aussi a {
+  color: var(--text);
+  text-decoration-color: rgba(var(--accent-rgb), 0.55);
+  text-underline-offset: 4px;
+}
 .vrais__tout {
   margin: 22px 0 0;
   padding: 0 var(--cote);
