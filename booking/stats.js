@@ -32,6 +32,26 @@ export const ACTIONS = {
   simulateur_3d: 'Simulateurs 3D ouverts',
   itineraire: 'Itinéraires',
   demande_erreur: 'Envois du formulaire en échec',
+  // the gestures of the pages (31 December 2026): a drawn scene touched (its name in the detail), a
+  // car named to see its prices (nothing about the car is sent), a photo opened full screen
+  scene: 'Scènes touchées',
+  voiture: 'Voitures indiquées',
+  vue: 'Photos ouvertes en grand',
+};
+/** those gestures, shown apart: they would hide the calls and the quotes in the list by page */
+export const GESTURES = ['scene', 'voiture', 'vue'];
+/** the drawn scenes by the name they send (« sc37:scene », src/js/scenes/) */
+export const SCENES = {
+  bandes: 'Accueil, les six prestations',
+  capot: 'Accueil, le capot noir',
+  vrais: 'Accueil, les vraies voitures',
+  fin: 'Accueil, la dernière image',
+  teinte: 'Vitres, les six teintes',
+  photo: 'Vitres, la teinte sur sa photo',
+  forfaits: 'Detailing, les quatre forfaits',
+  phares: 'Phares',
+  ciel: 'Ciel étoilé',
+  film: 'Covering',
 };
 /** the actions that are a contact with the workshop: the contact rate, the curves, the months */
 export const CONTACTS = ['demande_envoyee', 'rdv', 'appel', 'whatsapp', 'email'];
@@ -252,7 +272,8 @@ export class Stats {
       ads: q(`SELECT detail, ref, COUNT(*) AS n FROM hits WHERE ${W} AND kind = 'page' AND entry = 1 AND source = 'pub' GROUP BY detail, ref ORDER BY n DESC LIMIT 10`, ...cur),
       pages: q(`SELECT page, COUNT(*) AS views, SUM(entry) AS entries FROM hits WHERE ${W} AND kind = 'page' GROUP BY page ORDER BY views DESC LIMIT 15`, ...cur),
       devices: q(`SELECT device, SUM(entry) AS visits FROM hits WHERE ${W} AND kind = 'page' GROUP BY device`, ...cur),
-      actions: q(`SELECT kind, page, COUNT(*) AS n FROM hits WHERE ${W} AND kind NOT IN ('page', 'rdv', 'connu') GROUP BY kind, page ORDER BY n DESC LIMIT 60`, ...cur),
+      actions: q(`SELECT kind, page, COUNT(*) AS n FROM hits WHERE ${W} AND kind NOT IN (${['page', 'rdv', 'connu', ...GESTURES].map((k) => `'${k}'`).join(', ')}) GROUP BY kind, page ORDER BY n DESC LIMIT 60`, ...cur),
+      scenes: q(`SELECT detail, COUNT(*) AS n FROM hits WHERE ${W} AND kind = 'scene' GROUP BY detail ORDER BY n DESC LIMIT 12`, ...cur),
       // « Comment nous avez-vous connus ? »: each answer, how many of them came with a booking
       heard: q(`SELECT source, COUNT(*) AS n, SUM(page = '/reservation/') AS rdv FROM hits WHERE ${W} AND kind = 'connu' GROUP BY source ORDER BY n DESC`, ...cur),
       heardOther: q(`SELECT MIN(detail) AS detail, COUNT(*) AS n FROM hits WHERE ${W} AND kind = 'connu' AND source = 'autre' AND detail <> '' GROUP BY lower(detail) ORDER BY n DESC LIMIT 12`, ...cur),

@@ -26,6 +26,7 @@ import APPLI_QR from './assets/appli-qr.js';
 import { AUTO as PUSH_AUTO, autoSettings as pushAutoSettings, pushQueue, pushTick, daytime } from './appli-push.js';
 import { referralCode, bookingRules as R, codeServices, formatEuros, formatDuration, quote, withDiscount, withExtra, discountFor, manualDiscount, bookableVehicles, tintFormulas, lightsBooking, atelierExtras, windshieldMinutes, CANALS, CANAL_NAMES, canalSource, canalLead, tpeAmount, quoteDeposit, rearWindows, holdsRearWindow, atelierCatalogue, discountLines } from '../content/booking.js';
 import { tint, tintOnQuote, tintFilm, lights } from '../content/pricing.js';
+import { shapeOf } from '../src/js/voiture-liste.js';
 // the appointments taken by the workshop (used at request time only: worker.js imports this module)
 import { atelierBooking, quoteLines, atelierSlots, atelierCancel, atelierLinkMail, atelierLinkRestore, linkInAgenda, campaignSendNow, atelierBookingChange, atelierBookingNotify, atelierLinkCanal, DROP_OFF, refreshEvent, atelierMove, atelierCancelBooking, atelierStage, atelierPay, atelierReview, quoteFreeSlots, PAID_HOW, updateKey, editText, transferRef, atelierTransferReceived, atelierChequeDelay } from './worker.js';
 import { depositPdf, certificatePdf, lightsCertificatePdf, headlightsCertificatePdf, HEADLIGHT_PLACES, HEADLIGHT_YEARS, warrantyEnd, WINDSHIELD, WINDSHIELD_ORDER, SHADES, GROUPS, IRIS, vltOf, conformity, measureOf, withCert, certClient, cardOf, poseDay, GLAZING_WAIVER, LIGHTS_WAIVER, LIGHT_PLACES, LIGHT_SHADES, LIGHT_FILMS, CHECKS, shadeText } from './rdv-docs.js';
@@ -1467,8 +1468,9 @@ function carParts(t) {
 }
 /** a text, for matching: lower case, without accents, a year at its end left out */
 const plain = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-/** the category of a car from its make and model (the workshop corrects it): the examples of each
- *  category first, then the usual models; null when unknown */
+/** the category of a car from its make and model (the workshop corrects it): the list of the site
+ *  first (content/voitures.js: the client reads the same price there), then the examples of each
+ *  category and the usual models; null when unknown, or priced on quote */
 const CAR_KINDS = [
   ['utilitaire', /\b(transporter|trafic|vito|crafter|master|jumpy|expert|boxer|ducato|jumper|sprinter|transit|vivaro|proace|talento|nv[234]00|movano|daily|primastar|scudo|multivan|caravelle|california|classe v|class v|v-klasse|e-delivery)\b/],
   ['cabriolet', /cabrio|roadster|spider|spyder|convertible|decapotable|\b(z4|mx-?5|slk|slc|boxster)\b/],
@@ -1485,6 +1487,8 @@ export function carKind(vehicle) {
   const c = carParts(vehicle);
   const t = plain(`${c.make} ${c.model}`).trim();
   if (!t) return null;
+  const listed = shapeOf(`${c.make} ${c.model}`);
+  if (listed) return listed === 'devis' ? null : listed;
   for (const v of bookableVehicles) if ((v.models || []).some((m) => t.includes(plain(m)))) return v.id;
   for (const [id, re] of CAR_KINDS) if (re.test(t)) return id;
   return null;

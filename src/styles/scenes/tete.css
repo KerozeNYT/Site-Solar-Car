@@ -250,3 +250,15 @@
     bottom: 18px;
   }
 }
+
+/* a link to a scene lands right under the header. The page leaves more room than that above its
+   anchors (html, scroll-padding-top: 12 px, then the line of chips from 1000 px), and the chips come
+   after the scene: what is too much is taken back here, once for every scene */
+.service--scene > [data-scene][id] {
+  scroll-margin-top: -12px;
+}
+@media (min-width: 1000px) {
+  .service--scene > [data-scene][id] {
+    scroll-margin-top: -74px;
+  }
+}

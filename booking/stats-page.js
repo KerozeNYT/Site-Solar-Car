@@ -7,7 +7,7 @@
  * there, and each chart has its table.
  */
 import { utcToZoned, addDays } from './schedule.js';
-import { report, totalsOf, ACTIONS, CONTACTS, SOURCES, HEARD, TZ } from './stats.js';
+import { report, totalsOf, ACTIONS, CONTACTS, SCENES, SOURCES, HEARD, TZ } from './stats.js';
 import { shiftMonth, ofMonth } from './stats-report.js';
 import { oldSite } from '../content/stats.js';
 
@@ -306,6 +306,13 @@ function actionsBlock(r) {
   return `<table class="list"><thead><tr><th scope="col">Action</th><th scope="col">Depuis la page</th><th scope="col" class="n">Nombre</th></tr></thead><tbody>${rows.map((a) => `<tr><td>${esc(ACTIONS[a.kind] || a.kind)}</td><td class="dim">${esc(pageName(a.page))}</td><td class="n">${nf(a.n)}</td></tr>`).join('')}</tbody></table>`;
 }
 
+/** the drawn scenes of the site: how many pages seen had each of them touched */
+function scenesBlock(r) {
+  const list = r.scenes || [];
+  if (!list.length) return '<p class="muted">Aucune scène touchée sur cette période.</p>';
+  return `<ul class="rank">${list.map((s) => `<li><span class="rank__name">${esc(SCENES[s.detail] || s.detail || 'Autre')}</span><span class="rank__val">${nf(s.n)}</span><span class="rank__track"><i style="--w:${((s.n / list[0].n) * 100).toFixed(2)}%"></i></span></li>`).join('')}</ul>`;
+}
+
 function monthsBlock(r, to) {
   if (!r.months.length) return '<p class="muted">Le premier mois apparaîtra ici dès les premières visites.</p>';
   const cur = to.slice(0, 7);
@@ -399,7 +406,7 @@ function render({ r, env, key, per, site, from, to, pfrom, pto, now, nonce }) {
   const rate = cur.visits ? (cur.contacts / cur.visits) * 100 : 0;
   const prevRate = prev.visits ? (prev.contacts / prev.visits) * 100 : 0;
   const avg = r.first ? cur.visits / daysBetween(r.first > from ? r.first : from, to) : 0;
-  const others = ['whatsapp', 'email', 'formulaire', 'resa_creneau', 'resa_paiement', 'clic_devis', 'devis_simulateur', 'simulateur_3d', 'itineraire', 'demande_erreur']
+  const others = ['whatsapp', 'email', 'formulaire', 'resa_creneau', 'resa_paiement', 'clic_devis', 'devis_simulateur', 'simulateur_3d', 'itineraire', 'voiture', 'vue', 'demande_erreur']
     .filter((k) => k !== 'demande_erreur' || cur[k])
     .map((k) => `<li><span>${esc(ACTIONS[k])}</span><strong>${nf(cur[k])}</strong>${delta(cur[k], prev[k], compare)}</li>`)
     .join('');
@@ -478,6 +485,11 @@ function render({ r, env, key, per, site, from, to, pfrom, pto, now, nonce }) {
       ${actionsBlock(r)}
     </section>
   </div>
+
+  <section class="card reveal" data-spot>
+    <h2>${icon('spark')}Les scènes du site : lesquelles sont touchées</h2>
+    ${scenesBlock(r)}
+  </section>
 
   <section class="card reveal" data-spot>
     <h2>${icon('message')}Comment ils vous ont connus</h2>
