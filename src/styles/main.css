@@ -5738,6 +5738,11 @@ html[data-saison] .ambient {
 .photo-moves::view-transition-group(photo) {
   animation: none;
 }
+/* (the header and the bar of the new page are there at once: one would see the old ones through them) */
+.arrives::view-transition-old(site-header),
+.arrives::view-transition-old(action-bar) {
+  display: none;
+}
 .arrives::view-transition-old(root) {
   animation: pass-out 0.13s linear both;
 }
