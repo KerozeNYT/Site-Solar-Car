@@ -161,7 +161,7 @@
   height: 100%;
 }
 /* the ceiling comes down with the rest */
-.teinte__vue--jour picture:first-child img {
+.teinte__vue--jour .teinte__cadre > picture img {
   top: auto;
   height: min(100%, calc(var(--area) * 1.3));
 }
@@ -190,16 +190,20 @@
   letter-spacing: -0.02em;
 }
 .teinte .teinte__chiffre span,
-.tsim__figure {
-  position: absolute;
-  bottom: 0;
-  left: 0;
+.tsim__figure,
+.usine__total {
   padding: 0.1em 0.14em 0.02em 0.06em;
   white-space: nowrap;
   background: linear-gradient(178deg, #fff6dc 14%, #f3d792 34%, #d29a3f 60%, #8d5718 92%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  transform: translate(-50%, -50%);
+}
+.teinte .teinte__chiffre span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
   display: block;
   opacity: 0;
   transform: translateX(-50%) translateY(0.04em);
@@ -408,6 +412,95 @@
   }
 }
 
+/* ---- a choice in cells: the act on the page of the tool, the windows and the car in « Votre prix » */
+.choix {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.choix label {
+  position: relative;
+}
+.choix input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choix span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 2px 6px;
+  height: 100%;
+  min-height: 47px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.choix b,
+.choix i {
+  font: 600 0.9375rem/1.2 var(--font);
+  letter-spacing: -0.01em;
+}
+.choix i {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.choix small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.choix input:checked + span {
+  background: rgba(var(--accent-rgb), 0.15);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.choix input:focus-visible + span {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.teinte__actes {
+  grid-area: actes;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 30rem;
+  margin-block: 8px;
+}
+.teinte__actes span {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 11px;
+}
+.teinte__actes svg {
+  grid-row: 1 / 3;
+  align-self: center;
+  color: var(--accent);
+}
+.teinte__actes small {
+  grid-column: 2;
+}
+.tsim__zones {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tsim__zones span {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+.tsim__cars {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* ---- wide pictures (the same condition as in the template) */
 @media not all and (max-width: 699px) and (orientation: portrait) {
   .teinte {
@@ -585,6 +678,14 @@
     display: none;
   }
 }
+@media (max-width: 699px) and (max-height: 700px) {
+  .teinte--outil {
+    --sol: 4px;
+  }
+  .teinte--outil .teinte__loi {
+    display: none;
+  }
+}
 @media (min-width: 761px) and (min-height: 521px) {
   .tour-live .teinte--recit:not(.is-still) {
     --panneau: calc(212px + var(--verre));
@@ -603,6 +704,252 @@
 @media (min-width: 1000px) and (min-height: 521px) {
   .tour-live .teinte--recit:not(.is-still) {
     --haut: calc(var(--header-h) + 57px);
+  }
+}
+
+/* ---- /simulateur-vitres-teintees/: the tool is the first screen, its title over the dark of the picture;
+   the night first, the day under the second button (without a script too) */
+.teinte--outil {
+  --q: 1;
+  --verre: clamp(50px, calc(9 * var(--vh, 1vh)), 76px);
+  --area: max(250px, calc(100 * var(--vh, 1vh) - var(--header-h) - 278px - var(--verre)));
+  padding-top: var(--header-h);
+}
+.teinte--outil:has([value='jour']:checked) {
+  --q: 0;
+}
+/* the page opens on the bare window: the film slides over half of it, once */
+@property --bord {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 50;
+}
+@keyframes teinte-pose {
+  from {
+    --bord: 100;
+  }
+}
+.tour-live .teinte--outil {
+  animation: teinte-pose 1.4s 0.7s var(--ease) backwards;
+}
+.teinte--outil .teinte__stage {
+  grid-template-areas: 'vue' 'titre' 'actes' 'verres' 'note' 'prix' 'cta';
+}
+.teinte__tete {
+  z-index: 2;
+  grid-area: vue;
+  align-self: start;
+  padding-top: 10px;
+}
+.teinte__tete .breadcrumb ol {
+  margin-bottom: 7px;
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.teinte__tete h1 {
+  font-size: clamp(1.1rem, 5.7vw, 1.5rem);
+  line-height: 1.12;
+}
+.teinte__tete em {
+  display: block;
+}
+.teinte--outil .teinte__vue::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 124px;
+  background: linear-gradient(#050506, rgba(5, 5, 6, 0.78) 62%, transparent);
+}
+@media (max-width: 760px) {
+  .teinte--outil .teinte__cta {
+    display: none;
+  }
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  /* what is seen begins right under the title: the figure by day, the window at night */
+  .teinte--outil {
+    --u: min(calc(var(--w) / 390), calc((var(--area) - 100px) / 372));
+  }
+  .teinte--outil .teinte__vue--jour .teinte__cadre > picture img {
+    height: calc(var(--area) * 1.2);
+  }
+  .teinte--outil .teinte__vue--nuit .teinte__cadre {
+    top: -38px;
+  }
+  .teinte--outil .teinte__cote {
+    bottom: max(34px, calc(var(--area) - var(--h) * 0.722 + 50px));
+  }
+}
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .teinte--outil {
+    --area: max(560px, min(calc(100 * var(--vh, 1vh) - var(--header-h)), 60vw));
+  }
+  .teinte--outil .teinte__stage {
+    grid-template: '.' 1fr 'titre' auto 'actes' auto 'verres' auto 'note' auto 'prix' auto 'cta' auto 'legende' 1fr / minmax(0, 1fr);
+  }
+  .teinte__tete {
+    grid-area: titre;
+    padding-top: 20px;
+  }
+  .teinte__tete h1 {
+    font-size: clamp(2rem, 3.3vw, 3.1rem);
+  }
+  .teinte__tete em {
+    margin-top: 0.3em;
+    font-size: 0.62em;
+    line-height: 1.15;
+  }
+  .teinte__actes {
+    margin-top: 22px;
+  }
+}
+
+/* ---- a film on glass already dark: two sheets held against the lit ceiling, what is left where they overlap */
+.usine {
+  background: linear-gradient(#050506, rgba(5, 5, 6, 0) 220px);
+}
+.usine__grid {
+  display: grid;
+  gap: 18px 64px;
+}
+.usine__titre {
+  font-size: clamp(1.75rem, 8vw, 2.6rem);
+}
+.usine__titre em {
+  display: block;
+}
+.usine__vue {
+  position: relative;
+  isolation: isolate;
+  height: clamp(180px, 50vw, 300px);
+  margin-inline: calc(var(--gutter) * -1);
+  overflow: hidden;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.usine__vue img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.usine__pane {
+  position: absolute;
+  inset-block: 9% 11%;
+  left: var(--gutter);
+  width: calc(60% - var(--gutter));
+  display: grid;
+  align-content: end;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34), 0 10px 26px rgba(0, 0, 0, 0.35);
+  font: 500 0.8125rem/1.3 var(--font);
+  color: #fff;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  transform: rotate(-1.6deg);
+}
+.usine__pane--film {
+  left: auto;
+  right: var(--gutter);
+  text-align: right;
+  transform: rotate(1.2deg);
+}
+.usine__pane::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.2) 0 9%, transparent 9.4% 15%, rgba(255, 255, 255, 0.08) 15.4% 20%, transparent 20.4%), rgba(2, 2, 4, var(--a));
+}
+.usine__pane--film::before {
+  background: linear-gradient(112deg, transparent 0 62%, rgba(255, 255, 255, 0.12) 62.4% 70%, transparent 70.4%), rgba(2, 2, 4, var(--b));
+}
+.usine__pane b {
+  font: 600 1.5rem/1.1 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.usine__total {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  margin: 0;
+  font: italic 400 3.4rem/1 var(--font-serif);
+}
+.usine__texte > :first-child {
+  margin-top: 0;
+}
+.usine__texte p {
+  color: var(--text-2);
+}
+.usine__texte .usine__dit {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+.usine__dit strong {
+  white-space: nowrap;
+  color: var(--text);
+}
+.usine__curseur {
+  display: block;
+  margin: 10px 0 4px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.usine__curseur output {
+  font-weight: 600;
+  color: var(--text);
+}
+.usine__curseur .range {
+  display: block;
+  height: 34px;
+  accent-color: var(--accent);
+}
+.usine .teinte__verres {
+  --verre: 48px;
+  margin: 0;
+}
+.usine__reglages {
+  max-width: 30rem;
+  margin-bottom: 18px;
+}
+/* two controls that need the script */
+html:not(.js) .usine__reglages {
+  display: none;
+}
+@media (min-width: 900px) {
+  .usine__grid {
+    grid-template: 'titre titre' 'vue texte' / minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .usine__titre {
+    grid-area: titre;
+  }
+  .usine__vue {
+    height: 360px;
+    margin: 0;
+    border-radius: 16px;
+  }
+  .usine__vue img {
+    height: 235%;
+    object-position: 58% 0;
+  }
+  .usine__total {
+    font-size: 4.8rem;
+  }
+  .usine__pane {
+    left: 18px;
+  }
+  .usine__pane--film {
+    left: auto;
+    right: 18px;
   }
 }
 
@@ -643,15 +990,17 @@
   margin: 0;
   font: italic 400 calc(var(--l) * 0.36) / 0.7 var(--font-serif);
   letter-spacing: -0.03em;
-  opacity: 1;
   transform: translateX(-50%);
 }
-.tsim[data-zone='rear'] .teinte__film--avant,
-.tsim[data-zone='front'] .teinte__film:not(.teinte__film--avant) {
+.tsim[data-zone='front'] .teinte__film {
   opacity: 0;
 }
 .tsim .teinte__film--avant {
   opacity: 1;
+}
+/* not fetched until the front windows are asked for */
+.tsim[data-zone='rear'] .teinte__film--avant {
+  display: none;
 }
 .tsim__legende {
   grid-area: legende;
@@ -660,75 +1009,6 @@
 .tsim__choix {
   grid-area: choix;
   min-width: 0;
-}
-.tsim fieldset {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  margin: 12px 0 0;
-  padding: 0;
-  border: 0;
-}
-.tsim__zones {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.tsim__cars {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.tsim label {
-  position: relative;
-}
-.tsim input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.tsim label span {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: center;
-  gap: 2px 6px;
-  height: 100%;
-  min-height: 47px;
-  padding: 5px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  transition: background 0.2s, box-shadow 0.2s;
-}
-.tsim .tsim__zone span {
-  grid-template-columns: minmax(0, 1fr);
-  text-align: center;
-}
-.tsim b,
-.tsim i {
-  font: 600 0.9375rem/1.2 var(--font);
-  letter-spacing: -0.01em;
-}
-.tsim i {
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-}
-.tsim label small {
-  grid-column: 1 / -1;
-  overflow: hidden;
-  font-size: 0.75rem;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-3);
-}
-.tsim input:checked + span {
-  background: rgba(var(--accent-rgb), 0.15);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-.tsim input:focus-visible + span {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
 }
 .tsim__said {
   margin: 16px 0 0;

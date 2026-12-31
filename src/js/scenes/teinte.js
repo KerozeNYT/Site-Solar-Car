@@ -21,8 +21,12 @@ const stored = (box, key) => {
 export const chosenShade = () => stored('sessionStorage', KEY);
 /** the visitor's car, said on any page of the site (src/js/voiture.js): { name, short, type }, or null */
 export function knownCar() {
-  const c = JSON.parse(stored('localStorage', 'sc37-voiture') || 'null');
-  return c && Date.now() - c.at < 90 * 864e5 ? c : null;
+  try {
+    const c = JSON.parse(stored('localStorage', 'sc37-voiture'));
+    return c && Date.now() - c.at < 90 * 864e5 ? c : null;
+  } catch {
+    return null; // written by something else
+  }
 }
 /** another car in the drawing: the pictures of its shape, shown once they are there */
 export async function dress(boxes, type, calm) {
@@ -53,11 +57,13 @@ export async function start(sec, { calm = false } = {}) {
   };
 
   // ---- the shade
+  let onto = () => {}; // the glass already dark, on the page of the tool
   const show = (vlt) => {
     const glass = glasses.find((g) => g.value === String(vlt));
     if (!glass) return;
     glass.checked = true;
     sec.dataset.teinte = glass.value;
+    onto(glass.value);
   };
   const choose = (vlt) => {
     if (sec.dataset.teinte === String(vlt)) return;
@@ -72,7 +78,6 @@ export async function start(sec, { calm = false } = {}) {
   };
   sec.addEventListener('change', (e) => e.target.name === 'teinte' && choose(e.target.value));
   addEventListener('sc37:teinte', (e) => e.detail?.from !== 'teinte' && show(e.detail?.vlt));
-  show(chosenShade());
 
   // ---- the hand: one pass sideways, over the glasses or anywhere on the picture
   const slide = (el, go) => {
@@ -98,9 +103,9 @@ export async function start(sec, { calm = false } = {}) {
     return clamp((x - box.left) / box.width);
   };
   const strip = sec.querySelector('.teinte__verres');
-  const under = (x) => choose(glasses[Math.min(glasses.length - 1, Math.floor(across(strip, x) * glasses.length))].value);
-  slide(strip, under);
-  slide(sec.querySelector('.teinte__vue--jour'), under);
+  const over = (box) => (x) => choose(glasses[Math.min(glasses.length - 1, Math.floor(across(box, x) * glasses.length))].value);
+  slide(strip, over(strip));
+  slide(sec.querySelector('.teinte__vue--jour'), over(strip));
   slide(sec.querySelector('.teinte__vue--nuit'), (x) => {
     held = true;
     edge = clamp(across(sec.querySelector('.teinte__lunette'), x), 0.06, 0.94) * 100;
@@ -150,18 +155,19 @@ export async function start(sec, { calm = false } = {}) {
   };
   const wake = () => (asked ||= requestAnimationFrame(step));
   if (acts.length) {
-    const act = () => {
-      goal = +(sec.querySelector('[name="acte"]:checked')?.value === 'nuit');
+    // the page of the tool: a button chooses the act; it opens on the one that is checked
+    const act = (at) => {
+      goal = +acts.some((a) => a.checked && a.value === 'nuit');
       laid = 1;
-      if (calm) [q, film, edge] = [goal, 1, held ? edge : 50];
-      calm ? draw() : wake();
+      if (at) [q, film, edge] = [goal, goal, 50];
+      at ? draw() : wake();
     };
     sec.addEventListener('change', (e) => {
       if (e.target.name !== 'acte') return;
       gesture();
-      act();
+      act(calm);
     });
-    act();
+    act(true);
   } else if (live()) {
     const follow = () => {
       read();
@@ -174,6 +180,31 @@ export async function start(sec, { calm = false } = {}) {
     edge = 50;
     sec.style.setProperty('--bord', 50);
   }
+
+  // ---- the page of the tool: a film on a glass already dark, what each lets through is multiplied
+  const two = document.querySelector('[data-usine]');
+  if (two) {
+    const range = two.querySelector('[type="range"]');
+    const films = two.querySelector('.teinte__verres');
+    const lit = () => {
+      const [glass, film] = [+range.value, +two.querySelector(':checked').value];
+      const all = Math.round((glass * film) / 100);
+      for (const [name, v] of [['--a', glass], ['--b', film]]) two.style.setProperty(name, (1 - (v / 100) ** (1 / 2.2)).toFixed(3));
+      for (const el of two.querySelectorAll('[data-u]')) el.textContent = `${{ vitre: glass, film, total: all }[el.dataset.u]}\u00a0%`;
+    };
+    onto = (v) => {
+      two.querySelector(`[value="${v}"]`).checked = true;
+      lit();
+    };
+    two.addEventListener('input', (e) => (e.target === range ? lit() : choose(e.target.value)));
+    slide(films, over(films));
+    slide(two.querySelector('.usine__vue'), (x) => {
+      range.value = +range.min + across(two.querySelector('.usine__vue'), x) * (range.max - range.min);
+      lit();
+    });
+    onto(glasses.find((g) => g.checked).value);
+  }
+  show(chosenShade());
 
   // ---- the visitor's car: its shape in the drawing, its category in the links to the booking
   const shapes = JSON.parse(sec.dataset.formes);

@@ -4114,3 +4114,6 @@ function offersTeaser(ctx) {
     </div>
   </section>`;
 }
+
+// shared with the pages that have their own file (simulateur.js)
+export { breadcrumbLd, ctaBand, faqBlock, faqLd, inline, ld, localBusiness, page, realisationsBlock };
