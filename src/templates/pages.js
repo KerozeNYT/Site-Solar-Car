@@ -1017,71 +1017,55 @@ export function tourDemoPage(ctx) {
 
 export function homePage(ctx) {
   const { home, services, business: b } = ctx;
-  const cards = services
-    .filter((s) => !s.sub)
-    .map(
-      (s, i) => `<li class="service-card">
-        <a href="/${s.slug}/" class="service-card__link">
-          <div class="service-card__media">${realOr(ctx, s.cardPhoto, () => still(s.still, '', { sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw' }), { alt: '', sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw' })}</div>
-          <div class="service-card__body">
-            <p class="kicker">0${i + 1}</p>
-            <h3>${esc(s.name)}</h3>
-            <p class="service-card__price">${esc(cardPrice(ctx, s.slug))}</p>
-            <p>${esc(s.short)}</p>
-            <span class="service-card__more">Découvrir <span aria-hidden="true">→</span></span>
-          </div>
-        </a>
-      </li>`
-    )
-    .join('\n      ');
+  // the drawn scenes (src/templates/scenes/); one that is switched off gives its old block back
+  const deck = bandesScene(ctx, { title: home.servicesTitle, price: (slug) => priceHint(ctx, slug), alt: (id) => jobOf(ctx, id)?.photo.alt || '' });
+  const real = vraisScene(ctx, { title: 'Nos dernières réalisations', price: priceHint(ctx, 'renovation-phares'), photo, link: (r) => `/realisations/${r.slug}/` });
+  const end = finScene(ctx, { tel: telHref(b.phone), chat: b.whatsapp && whatsappHref(b), rating: ratingLine(ctx), icons: ICONS, address: addressLine(b) });
+  const cards = () => `<section class="section intro" id="prestations" aria-labelledby="prestations-title">
+    <div class="container">
+      <div class="section-head"><h2 id="prestations-title">${rich(home.servicesTitle)}</h2></div>
+      <ul class="service-grid">${services
+        .filter((s) => !s.sub)
+        .map(
+          (s) =>
+            `<li class="service-card"><a href="/${s.slug}/" class="service-card__link"><div class="service-card__media">${realOr(ctx, s.cardPhoto, () => still(s.still, '', { sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw' }), { alt: '', sizes: '(min-width: 960px) 33vw, (min-width: 600px) 50vw, 100vw' })}</div><div class="service-card__body"><h3>${esc(s.name)}</h3><p class="service-card__price">${esc(cardPrice(ctx, s.slug))}</p><p>${esc(s.short)}</p></div></a></li>`
+        )
+        .join('')}</ul>
+      <p class="service-grid__all"><a class="btn btn--ghost" href="/tarifs/">Voir tous les tarifs</a></p>
+    </div>
+  </section>`;
+  const folded = (title, inner) => `<details class="faq__item"><summary><h3>${rich(title)}</h3></summary>${inner}</details>`;
 
   const body = `
   ${filmSection(ctx)}
-  ${bandesScene(ctx, { title: home.servicesTitle, price: (slug) => priceHint(ctx, slug), alt: (id) => jobOf(ctx, id)?.photo.alt || '' })}
+  ${deck || cards()}
   ${capotScene(ctx)}
+  ${real || realisationsBlock(ctx)}
 
-  <div class="marquee" aria-hidden="true"><div class="marquee__track">${Array.from({ length: 2 }, () => services.filter((s) => !s.sub).map((s) => `<span>${esc(s.name)}</span>`).join('<i>◆</i>') + '<i>◆</i>').join('')}</div></div>
-
-  <section class="section intro" id="prestations" aria-labelledby="prestations-title">
-    <div class="container">
-      <div class="section-head">
-        <p class="kicker">${esc(b.name)}</p>
-        <h2 id="prestations-title">${rich(home.servicesTitle)}</h2>
-        <p class="lead">${esc(home.intro.text)}</p>
-      </div>
-      <ul class="service-grid">
-      ${cards}
-      </ul>
-      <p class="service-grid__all"><a class="btn btn--ghost" href="/tarifs/">Voir tous les tarifs</a></p>
-    </div>
-  </section>
-
-  <section class="section section--paper process" aria-labelledby="process-title">
-    <div class="container">
-      <h2 id="process-title">${rich(home.process.title)}</h2>
-      <ol class="steps">${home.process.steps.map((s) => `<li><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></li>`).join('')}</ol>
-    </div>
-  </section>
-
-  <section class="section section--paper law" aria-labelledby="law-title">
-    <div class="container law__inner">
-      <h2 id="law-title">${esc(home.law.title)}</h2>
-      <div>
-        <ul class="checklist">${home.law.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-        <p class="law__note">${esc(home.law.note)} <a href="/vitres-teintees/">En savoir plus sur les vitres teintées</a>.</p>
-      </div>
-    </div>
-  </section>
-
+  <section class="section maison" aria-label="${esc(home.intro.title)}"><div class="container"><p class="maison__dit">${esc(home.intro.text)}</p></div></section>
   ${visitBlock(ctx, { title: `Votre atelier à ${b.address?.city || b.department}, près de Tours` })}
-  ${toursLine(ctx)}
-  ${realisationsBlock(ctx)}
-  ${partnersBlock(ctx)}
   ${reviewsBlock(ctx)}
+
+  <section class="section savoir" aria-labelledby="law-title">
+    <div class="container savoir__grid">
+      <div class="savoir__loi">
+        <h2 id="law-title">${esc(home.law.title)}</h2>
+        <p>${esc(home.law.note)}</p>
+        <p><a href="/vitres-teintees/">En savoir plus sur les vitres teintées</a></p>
+      </div>
+      <div class="savoir__tours">${toursLine(ctx)}</div>
+    </div>
+    <div class="container faq savoir__plis">
+      <h2 id="faq-title">Questions fréquentes</h2>
+      ${folded(home.process.title, `<ol class="savoir__etapes">${home.process.steps.map((s) => `<li><b>${esc(s.title)}</b> ${esc(s.text)}</li>`).join('')}</ol>`)}
+      ${folded('La loi, point par point', `<ul class="savoir__points">${home.law.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`)}
+      ${home.faq.map((f) => `<details class="faq__item"><summary><h3>${esc(f.q)}</h3></summary><p>${esc(f.a)}</p></details>`).join('\n      ')}
+    </div>
+  </section>
+
+  ${typeof extrasBlock === 'function' ? extrasBlock(ctx) : `${partnersBlock(ctx)}${offersTeaser(ctx)}`}
   ${instagramBlock(ctx)}
-  ${offersTeaser(ctx)}
-  ${faqBlock(home.faq)}
-  ${ctaBand(ctx)}`;
+  ${end || ctaBand(ctx)}`;
 
   // the first image of the film, the one each screen shape will show (see filmStill)
   const poster =
@@ -2504,7 +2488,7 @@ function toursLine(ctx) {
   const svc = (slug, words) => ctx.services.some((x) => x.slug === slug) && `<a href="/${slug}/">${words}</a>`;
   const links = [svc('vitres-teintees', 'vitres teintées à Tours'), svc('detailing-carrosserie', 'detailing à Tours'), (ctx.landings || []).some((l) => l.slug === 'traitement-ceramique') && '<a href="/traitement-ceramique/">traitement céramique à Tours</a>', svc('covering-dechromage', 'covering à Tours'), svc('renovation-phares', 'rénovation de phares à Tours')].filter(Boolean);
   if (!links.length) return '';
-  return `<section class="section section--gift" aria-label="Prestations pour Tours"><div class="container container--narrow"><p class="gift-line">Vous venez de Tours ? Nos pages ${frList(links)} donnent le détail de la prestation et le trajet jusqu’à l’atelier de Vouvray${tours ? `, à ${esc(timeFr(tours.minutes))} du centre` : ''}. Les prix sont réunis sur la page <a href="/tarifs/">tarifs</a>.</p></div></section>`;
+  return `<p>Vous venez de Tours ? Nos pages ${frList(links)} donnent le détail de la prestation et le trajet jusqu’à l’atelier de Vouvray${tours ? `, à ${esc(timeFr(tours.minutes))} du centre` : ''}. Les prix sont réunis sur la page <a href="/tarifs/">tarifs</a>.</p>`;
 }
 
 /**
