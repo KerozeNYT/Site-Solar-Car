@@ -62,6 +62,8 @@
   // this page leaves
   addEventListener('pageswap', (e) => {
     if (!e.viewTransition || calm.matches) return;
+    // (the page that leaves never sees its own transition: Safari counts that as an error nobody caught)
+    e.viewTransition.ready?.catch(() => {});
     const card = e.activation?.navigationType !== 'traverse' && pressed?.closest(CARDS);
     if (card) gone = card.querySelector('[data-passage]') || card.querySelector(SHOT);
     const top = header();
