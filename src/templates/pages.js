@@ -37,6 +37,12 @@ function addressLine(b) {
   return [a.street, [a.postalCode, a.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 }
 
+/** the same, to be read: the postcode never leaves the town at the end of a line */
+function addressShown(b) {
+  const a = b.address || {};
+  return [esc(a.street || ''), [a.postalCode, a.city].filter(Boolean).map(esc).join('&nbsp;')].filter(Boolean).join(', ');
+}
+
 /** +33 6 12 04 57 00 */
 export const intlPhone = (phone) => String(phone).replace(/[^\d]/g, '').replace(/^0/, '+33 ').replace(/^(\+33 )(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1$2 $3 $4 $5 $6');
 
@@ -457,7 +463,7 @@ function header(ctx, current = '', bar = {}) {
     .join('');
   // online booking (content/booking.js): « Prendre RDV » beside « Devis »
   const book = !!ctx.booking?.bookingRules.api;
-  const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${esc(addressLine(b))}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
+  const where = `<li class="site-nav__where" style="--i:${ctx.nav.length + 1}"><p>${addressShown(b)}${b.hoursText ? `<br>${esc(b.hoursText)}` : ''}</p><p><a href="${esc(placeLinks(b).google)}" rel="noopener" target="_blank">Itinéraire</a>${b.phone ? `<a href="${telHref(b.phone)}">${esc(b.phone)}</a>` : ''}</p></li>`;
   return `<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header class="site-header" data-header>
   <a class="site-header__logo" href="/" aria-label="${esc(b.name)}, accueil"><img class="logo-base" src="/img/brand/logo-horizontal-clair-200.webp" srcset="/img/brand/logo-horizontal-clair-200.webp 200w, /img/brand/logo-horizontal-clair-400.webp 400w" sizes="114px" width="114" height="44" alt="${esc(b.name)}">${seasonLogos('logo-horizontal', [200, 400], '114px', 114, 44, '')}</a>
@@ -477,8 +483,8 @@ function header(ctx, current = '', bar = {}) {
 
 function contactLines(b, { compact = false } = {}) {
   const rows = [];
-  const addr = addressLine(b);
-  if (addr) rows.push(`<li><span class="label">Adresse</span> ${esc(addr)}</li>`);
+  const addr = addressShown(b);
+  if (addr) rows.push(`<li><span class="label">Adresse</span> ${addr}</li>`);
   if (b.phone) rows.push(`<li><span class="label">Téléphone</span> <a href="${telHref(b.phone)}">${esc(b.phone)}</a></li>`);
   if (b.whatsapp) rows.push(`<li><span class="label">WhatsApp</span> <a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank">Écrire sur WhatsApp</a></li>`);
   if (b.email) rows.push(`<li><span class="label">E-mail</span> <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.emailAlt && !compact ? `<br><a href="mailto:${esc(b.emailAlt)}">${esc(b.emailAlt)}</a>` : ''}</li>`);
