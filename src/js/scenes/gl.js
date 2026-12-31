@@ -51,7 +51,7 @@ export function graphics({ software = false } = {}) {
       return {
         p,
         why: () => shaders.map((s) => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(p),
-        /** numbers, vectors (arrays), textures ({ t: texture, u: unit }) */
+        /** numbers, vectors (arrays), textures ({ t: texture, u: unit }), 4 × 4 matrices ({ m }) */
         set(values) {
           gl.useProgram(p);
           for (const [name, x] of Object.entries(values)) {
@@ -62,6 +62,7 @@ export function graphics({ software = false } = {}) {
               gl.bindTexture(gl.TEXTURE_2D, x.t);
               gl.uniform1i(l, x.u);
             } else if (typeof x === 'number') gl.uniform1f(l, x);
+            else if (x.m) gl.uniformMatrix4fv(l, false, x.m);
             else if (x.each) gl[`uniform${x.each}fv`](l, x.all);
             else gl[`uniform${x.length}fv`](l, x);
           }
