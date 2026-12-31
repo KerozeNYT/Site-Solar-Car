@@ -170,6 +170,57 @@ test('a hold whose webhook never came is cleaned up', async () => {
   assert.ok(!cal[CAR].includes(hold));
 });
 
+test('a payment left halfway: its slot free at once, for the same visitor first; one that goes through or is paid is never touched', async () => {
+  const sent = mails.length;
+  const order = (extra = {}) => ({ config, date: day, time: '13:00', mode: 'deposit', customer, consent: { terms: true }, back: `${ORIGIN}/reservation/`, ...extra });
+  const pay = async (extra) => {
+    const r = await call('/api/checkout', { method: 'POST', body: order(extra) });
+    return [r.status, await r.json()];
+  };
+  const leave = async (body, headers) => {
+    const r = await call('/api/checkout/annule', { method: 'POST', body, headers });
+    return [r.status, await r.json()];
+  };
+  const held = () => cal[CAR].filter((e) => e.extendedProperties?.private?.solarcarHold === '1');
+  const none = held().length;
+  // Stripe's arrow: the page gives the slot back with the payment's number, then takes it again
+  const [, first] = await pay();
+  assert.equal(first.session, [...sessions.keys()].at(-1));
+  assert.ok(!(await slotsOf()).includes('13:00'));
+  assert.deepEqual(await leave({ session: first.session }), [200, { ok: true }]);
+  assert.equal(sessions.get(first.session).status, 'expired');
+  assert.ok((await slotsOf()).includes('13:00'));
+  // said twice, then Stripe's own notice: nothing more happens
+  assert.deepEqual(await leave({ session: first.session }), [200, { ok: true }]);
+  assert.equal((await hook({ type: 'checkout.session.expired', data: { object: sessions.get(first.session) } })).status, 200);
+  // the way back without a network: the second payment takes the place of the first
+  const [, second] = await pay();
+  const [status, third] = await pay({ replaces: second.session });
+  assert.equal(status, 200);
+  assert.equal(sessions.get(second.session).status, 'expired');
+  assert.equal(held().length, none + 1);
+  // a payment going through at that moment: Stripe keeps its page, the slot stays held
+  const s = sessions.get(third.session);
+  s.paying = true;
+  assert.deepEqual(await leave({ session: s.id }), [200, { ok: false, paid: false }]);
+  assert.ok(!(await slotsOf()).includes('13:00'));
+  // paid: said, nothing freed, never paid twice
+  Object.assign(s, { paying: false, status: 'complete', payment_status: 'paid' });
+  await hook({ type: 'checkout.session.completed', data: { object: s } });
+  assert.deepEqual(await leave({ session: s.id }), [200, { ok: false, paid: true }]);
+  const n = sessions.size;
+  const [refused, twice] = await pay({ time: '08:00', replaces: s.id });
+  assert.deepEqual([refused, twice.paid, sessions.size], [400, s.id, n]);
+  assert.match(twice.error, /premier paiement est passé/);
+  const ev = cal[CAR].find((e) => e.id === s.metadata.event);
+  assert.equal(ev.extendedProperties.private.solarcarHold, '0');
+  // another site, a number that does not exist, none at all
+  assert.equal((await leave({ session: s.id }, { origin: 'https://evil.example' }))[0], 403);
+  for (const body of [{ session: 'cs_test_inconnu' }, { session: '../balance' }, {}]) assert.deepEqual(await leave(body), [200, { ok: false }]);
+  cal[CAR].splice(cal[CAR].indexOf(ev), 1);
+  mails.length = sent;
+});
+
 test('refusals: other site, missing consent, bad details, unbookable', async () => {
   const near = utcToZoned(Date.now() + 5 * 86400000, TZ).date;
   const base = { config, date: day, time: '13:00', mode: 'deposit', customer, consent: { terms: true }, back: `${ORIGIN}/reservation/` };

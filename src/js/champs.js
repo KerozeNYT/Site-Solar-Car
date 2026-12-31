@@ -15,15 +15,17 @@ export function wrong(el) {
   return el.checkValidity() ? '' : `${nameOf(el)}\u00a0: à vérifier.`;
 }
 
-/** the function that says it: `fail(message, field)`; `fail('')` clears all */
+/** the function that says it: `fail(message, field)`; `fail('')` clears all; `fail(message, null, true)` for
+ *  what is no mistake (back from a payment page left halfway) */
 export function sayWrong(form) {
   const box = form.querySelector('[data-error]');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let clear = () => {};
-  return (msg, el) => {
+  return (msg, el, note = false) => {
     clear();
     box.textContent = el ? '' : msg;
     box.hidden = !box.textContent;
+    box.classList.toggle('is-note', note);
     if (!msg) return;
     if (!el) return box.scrollIntoView({ block: 'center' });
     const line = document.createElement('p');
@@ -44,6 +46,7 @@ export function sayWrong(form) {
     };
     el.addEventListener('input', clear);
     el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    // (the message, not its field: on a phone the field was seen and what is written under it lay behind the bar)
+    line.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
   };
 }

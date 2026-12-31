@@ -110,6 +110,8 @@ export function installFakes(calendars, { checkoutUrl = () => 'https://checkout.
       if (method === 'POST' && exp) {
         const x = sessions.get(decodeURIComponent(exp[1]));
         if (!x) return ok({ error: { message: 'No such session' } }, 404);
+        // (as Stripe: only an open page can be closed, and not while its payment goes through)
+        if (x.status !== 'open' || x.paying) return ok({ error: { message: 'Only Checkout Sessions with a status in ["open"] can be expired.' } }, 400);
         x.status = 'expired';
         return ok(x);
       }

@@ -378,7 +378,7 @@ if (quoteAccept) import('./quote-accept.js').then((m) => m.startQuoteAccept(quot
 // ---------------------------------------------------------------- simulators
 // window tint simulator, simple mode (photos): no 3D, started at once
 const tintSimple = document.querySelector('[data-tint-simple]');
-if (tintSimple) import('./tint-simple.js').then((m) => m.startTintSimple(tintSimple));
+if (tintSimple) import('./tint-simple.js').then((m) => m.startTintSimple(tintSimple), lost(tintSimple));
 
 // `data-sim-lazy`: the simulator's code (and its catalogue) loads only when it nears the screen
 const sims = [...document.querySelectorAll('[data-sim]')];
@@ -1368,7 +1368,7 @@ if (form) {
       again.textContent = 'La renvoyer quand même';
       again.addEventListener('click', () => {
         resendOk = true;
-        form.requestSubmit();
+        form.querySelector('[type="submit"]').click(); // (requestSubmit: iOS 16 and later only)
       });
       status.append(p, again);
       status.classList.add('is-ok');
@@ -1553,7 +1553,7 @@ if (form) {
       retry.type = 'button';
       retry.className = 'btn btn--primary btn--sm';
       retry.textContent = 'Réessayer l’envoi';
-      retry.addEventListener('click', () => form.requestSubmit());
+      retry.addEventListener('click', () => form.querySelector('[type="submit"]').click());
       actions.append(retry);
       if (phone) {
         const t = document.createElement('a');

@@ -253,7 +253,7 @@ export const brefs = {
 
   // ---- the page of a car model (content/models.js)
   'vitres-teintees-tesla-model-3': {
-    book: 'vitres',
+    book: 'vitres&vehicule=tesla',
     quote: 'vitres-teintees',
     what: 'vitres teintées Tesla Model 3',
     key: { price: `${e(t3Rear)} ou ${e(t3RearWhole)}`, note: 'les vitres arrière', time: `dès ${hours(R.jobMinutes)} à l’atelier` },
