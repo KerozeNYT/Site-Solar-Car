@@ -195,6 +195,10 @@ export const home = {
     label: 'Film : nos prestations sur une Porsche 911 GT3 RS',
     loading: 'Chargement de la vidéo',
     hint: 'Faites défiler : la vidéo avance avec vous',
+    // the way past the film, to the services and their prices
+    skip: 'Voir les prix',
+    // said on the film, small and all along: its pictures are computed, not filmed
+    said: 'Images de synthèse',
   },
   // chapters of the film (and of the 3D tour, kept on /design/visite-3d/)
   tour: {
@@ -608,6 +612,7 @@ export const services = [
         : 'Ciel étoilé en fibre optique posé à Vouvray, près de Tours : densité, bicolore, scintillement, étoiles filantes, constellation. Configurateur 3D et devis.',
     },
     h1: 'Ciel étoilé *en fibre optique*',
+    heroCta: { label: 'Composer mon ciel', href: '#ciel' },
     intro:
       'Popularisé par les berlines de prestige, le ciel étoilé transforme l’habitacle : des centaines de points lumineux dispersés dans le pavillon créent une ambiance de nuit d’été, douce et apaisante.',
     benefits: [
@@ -645,6 +650,8 @@ export const services = [
     cardPhoto: { id: 'volvo-xc90-phares-avant-apres', focus: '50% 50%' },
     // the page header: the same before / after, the headlight cut in two
     heroPhoto: 'volvo-xc90-phares-avant-apres',
+    // the scene under the title is made of the same photos: the header then goes without its own
+    heroBare: true,
     still: 'headlights',
     name: 'Rénovation de phares',
     short: 'Phares jaunis, ternes ou opaques : ponçage, polissage et protection anti-UV.',

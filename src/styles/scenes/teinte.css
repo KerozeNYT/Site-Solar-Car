@@ -269,13 +269,16 @@
   opacity: clamp(0, (82 - var(--bord)) / 16, 1);
 }
 
-/* ---- what --q does: the ceiling goes out, the rear and reversing lights come on, then we are inside */
+/* ---- what --q does: the ceiling goes out, the rear and reversing lights come on before it is dark (a hand
+   that stops halfway never leaves a black screen), then we are inside */
 .teinte__voile {
   background: #000;
-  opacity: clamp(0, (var(--qj) - 0.02) / 0.36, 1);
+  opacity: clamp(0, (var(--qj) - 0.02) / 0.42, 1);
 }
 .teinte__feux {
-  opacity: clamp(0, min((var(--qj) - 0.38) / 0.13, (0.9 - var(--qj)) / 0.16), 1);
+  opacity: clamp(0, min((var(--qj) - 0.12) / 0.16, (0.95 - var(--qj)) / 0.15), 1);
+  /* (its picture is a lit car on black: light adds up, the black hides nothing) */
+  mix-blend-mode: screen;
 }
 .teinte__vue--nuit {
   opacity: clamp(0, (var(--qn) - 0.84) / 0.16, 1);
@@ -741,12 +744,6 @@
   .tour-live .teinte--recit:not(.is-still) {
     --verre: 88px;
     --panneau: 0px;
-  }
-}
-/* the menu of the page is held there too */
-@media (min-width: 1000px) and (min-height: 521px) {
-  .tour-live .teinte--recit:not(.is-still) {
-    --haut: calc(var(--header-h) + 57px);
   }
 }
 

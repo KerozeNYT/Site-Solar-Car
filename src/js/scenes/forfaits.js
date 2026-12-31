@@ -43,19 +43,33 @@ export const bandsOf = (wide) => FINISH.map(([level, water], i) => [i || !wide ?
 /** half the width of the tape drawn on the hood (on a phone, the tapes are HTML) */
 export const TAPE = 0.0055;
 
-/** a tape chooses its package: its text comes up, the quote button of the bottom bar knows it */
+/** a tape chooses its package: its text comes up, the quote button of the bottom bar says it and takes it along */
 function choices(sec, calm) {
   const below = sec.querySelector('.forfaits__below');
   const bar = document.querySelector('.action-bar a[href*="/contact/?prestation="]');
   const chosen = () => {
-    const id = sec.querySelector('.forfaits__pick input:checked')?.value;
-    sec.dataset.choix = id;
-    if (!bar || !id) return;
+    const input = sec.querySelector('.forfaits__pick input:checked');
+    if (!input) return;
+    sec.dataset.choix = input.value;
+    if (!bar) return;
     const to = new URL(bar.href);
-    to.searchParams.set('forfait', id);
+    to.searchParams.set('forfait', input.value);
     bar.href = to.pathname + to.search;
+    const word = bar.querySelector('span');
+    if (word) word.textContent = `Devis ${input.nextElementSibling.textContent}`;
   };
   sec.addEventListener('change', chosen);
+  // a link to one package (« #forfait-signature ») ticks it and shows it
+  const asked = () => {
+    const id = /^#forfait-(\w+)$/.exec(location.hash)?.[1];
+    const input = id && sec.querySelector(`#choix-${id}`);
+    if (!input) return;
+    input.checked = true;
+    chosen();
+    sec.querySelector(`#forfait-${id}`).scrollIntoView({ block: 'start', behavior: 'auto' });
+  };
+  addEventListener('hashchange', asked);
+  asked();
   sec.querySelectorAll('[data-tape]').forEach((el) => el.addEventListener('click', () => below.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })));
 }
 

@@ -17,7 +17,8 @@ export function forfaitsScene(ctx, section, inline) {
     <div class="scene__stage forfaits__stage">
       ${stillOf('forfaits', 'Vernis noir dessiné en quatre bandes : voilé de micro-rayures, puis de plus en plus net, enfin couvert de gouttes d’eau qui perlent')}
       <canvas class="scene__canvas" aria-hidden="true"></canvas>
-      <div class="forfaits__head"><div class="container"><h2 class="giant" id="${section.id}-title">${esc(c.title)}</h2><p class="simu">${esc(c.said)}<span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span></p></div></div>
+      <div class="forfaits__head"><div class="container"><h2 id="${section.id}-title"><span class="giant">${esc(c.title)}</span> <span class="forfaits__sub">${esc(c.sub)}</span></h2></div></div>
+      <p class="simu">${esc(c.said)}<span class="only-still">${esc(c.still)}</span><span class="only-touch">${esc(c.touch)}</span><span class="only-mouse">${esc(c.mouse)}</span>${esc(c.look)}</p>
       ${items.map((p) => tape({ tag: 'label', attrs: `for="choix-${p.id}" data-tape="${p.id}"`, name: c.tapes[p.id][0], note: c.tapes[p.id][1], price: euros(price(p.id)), from: true })).join('')}
     </div>
     <div class="container forfaits__below">

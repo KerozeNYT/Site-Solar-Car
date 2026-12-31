@@ -1,0 +1,38 @@
+/* The ten shapes, seen from the side (src/js/silhouettes.js): in the table of the models (voiture.css)
+   and in the window of the choice (voiture-choix.css), which each bring these rules. */
+.sil {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.sil__body {
+  fill: #1a1e26;
+}
+.sil__front,
+.sil__rear {
+  fill: var(--vitre, #3d434e);
+  stroke: var(--vitre, #3d434e);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  transition: fill 0.25s, stroke 0.25s, opacity 0.2s;
+}
+.sil__light {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: var(--trait, 8);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sil__tyre {
+  fill: #050608;
+}
+.sil__rim,
+.sil__spokes {
+  fill: none;
+  stroke: #353b45;
+}
+.sil__rim {
+  stroke: #5c636f;
+  stroke-width: 6;
+}

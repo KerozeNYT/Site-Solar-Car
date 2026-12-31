@@ -8,6 +8,7 @@
  * at each old address that sends the visitor on (meta refresh + canonical).
  */
 import { zonesFolded } from './zones.js';
+import teinte from './scenes/teinte.js';
 
 // The pages merged in December 2026 (the three pages for Tours on the 14th, 64 towns on the 16th).
 // Google had not read 40 of these old addresses again by 29 December (Cloudflare, Googlebot over 30
@@ -62,4 +63,6 @@ export const redirects = [
   // /zones-intervention/ (content/zones.js, INDEXED): /vitres-teintees-rochecorbon/ →
   // /zones-intervention/#rochecorbon
   ...zonesFolded,
+  // the page of the tint tool goes away with its scene (content/scenes/teinte.js, `on: false`)
+  ...(teinte.on ? [] : [{ from: '/simulateur-vitres-teintees', to: '/vitres-teintees/' }]),
 ];

@@ -94,8 +94,6 @@ export async function showReviews(section) {
   const reviews = [...(place.reviews || [])].sort((a, b) => new Date(b.publishTime || 0) - new Date(a.publishTime || 0)).slice(0, 5);
   if (!reviews.length) return;
   const count = place.userRatingCount || 0;
-  // the band shows the list twice (the second copy, hidden from assistive technologies and the
-  // keyboard, makes the loop seamless)
   const cards = reviews
     .map((r) => {
       const a = r.authorAttribution || {};
@@ -116,11 +114,9 @@ export async function showReviews(section) {
       ${place.rating ? `<strong class="reviews__score">${String(place.rating.toFixed(1)).replace('.', ',')}</strong>${stars(place.rating)}` : ''}
       <span>${count} avis sur Google</span>
       ${place.googleMapsURI ? `<a href="${esc(place.googleMapsURI)}" target="_blank" rel="noopener">Voir tous les avis</a>` : ''}
+      <span class="reviews__arrows"><button type="button" data-to="-1" aria-label="Avis précédents">←</button><button type="button" data-to="1" aria-label="Avis suivants">→</button></span>
     </div>
-    <div class="reviews__band">
-      <ul class="reviews__track" aria-label="Avis Google de nos clients">${cards}</ul>
-      <ul class="reviews__track" aria-hidden="true" inert>${cards}</ul>
-    </div>
+    <ul class="reviews__track" aria-label="Avis Google de nos clients" tabindex="0">${cards}</ul>
     <p class="reviews__attribution">Avis fournis par Google</p>`;
   // an author photo that does not load (blocked, removed): the initial instead
   for (const img of list.querySelectorAll('.review-card__head img')) {
@@ -132,9 +128,10 @@ export async function showReviews(section) {
       img.replaceWith(span);
     }, { once: true });
   }
-  // a tap pauses the band (phones have no pointer to hover with), a second tap starts it again
-  const band = list.querySelector('.reviews__band');
-  band.addEventListener('pointerdown', (e) => e.pointerType !== 'mouse' && band.classList.toggle('is-paused'));
+  // the two arrows of a computer
+  const track = list.querySelector('.reviews__track');
+  const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  for (const b of list.querySelectorAll('[data-to]')) b.addEventListener('click', () => track.scrollBy({ left: b.dataset.to * track.clientWidth * 0.7, behavior: smooth }));
   section.querySelector('[data-reviews-title]')?.removeAttribute('hidden');
   list.hidden = false;
 }

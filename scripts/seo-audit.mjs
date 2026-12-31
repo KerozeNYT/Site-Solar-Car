@@ -61,7 +61,7 @@ export function readPage(html) {
       const t = m[0];
       const out = [attr(t, 'src'), attr(t, 'poster')];
       if (/^<link/i.test(t) && /stylesheet|preload|icon|manifest|modulepreload/i.test(attr(t, 'rel') || '')) out.push(attr(t, 'href'));
-      for (const set of [attr(t, 'srcset'), attr(t, 'imagesrcset')]) if (set) out.push(...set.split(',').map((s) => s.trim().split(/\s+/)[0]));
+      for (const set of [attr(t, 'srcset'), attr(t, 'imagesrcset')]) if (set && !set.startsWith('data:')) out.push(...set.split(',').map((s) => s.trim().split(/\s+/)[0]));
       return out;
     }),
   ]

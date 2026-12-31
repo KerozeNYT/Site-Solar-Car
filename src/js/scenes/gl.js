@@ -51,7 +51,7 @@ export function graphics({ software = false } = {}) {
       return {
         p,
         why: () => shaders.map((s) => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(p),
-        /** numbers, vectors (arrays), textures ({ t: texture, u: unit }) */
+        /** numbers, vectors (arrays), textures ({ t: texture, u: unit }), 4 × 4 matrices ({ m }) */
         set(values) {
           gl.useProgram(p);
           for (const [name, x] of Object.entries(values)) {
@@ -62,6 +62,7 @@ export function graphics({ software = false } = {}) {
               gl.bindTexture(gl.TEXTURE_2D, x.t);
               gl.uniform1i(l, x.u);
             } else if (typeof x === 'number') gl.uniform1f(l, x);
+            else if (x.m) gl.uniformMatrix4fv(l, false, x.m);
             else if (x.each) gl[`uniform${x.each}fv`](l, x.all);
             else gl[`uniform${x.length}fv`](l, x);
           }
@@ -76,11 +77,13 @@ export function graphics({ software = false } = {}) {
       }
       return alive;
     },
-    texture(w, h, { data = null, repeat = false, mip = false, near = false } = {}) {
+    /** (float: numbers finer than the 256 steps of a colour) */
+    texture(w, h, { data = null, repeat = false, mip = false, near = false, float = false } = {}) {
       const t = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, t);
-      if (w === undefined || data?.width) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      if (float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
+      else if (w === undefined || data?.width) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data);
       else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
       if (mip && data) gl.generateMipmap(gl.TEXTURE_2D);
       const wrap = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;

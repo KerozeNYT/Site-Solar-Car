@@ -1,5 +1,4 @@
 // Site-wide behaviour. Everything here is progressive enhancement: pages work without it.
-import { startAmbient } from './ambient.js';
 import { startSnow } from './snow.js';
 import { startFireworks } from './fireworks.js';
 import { deadlineText, runCountdown } from './countdown.js';
@@ -13,24 +12,15 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // rest of this file touches the page)
 startClosures();
 
-// ---------------------------------------------------------------- garage ambience (backdrop)
-startAmbient();
+// ---------------------------------------------------------------- seasonal effects
 // December (look « noel »): snow over the pages
 startSnow();
 // New Year (look « nouvel-an »): a few gold fireworks when a visitor arrives
 startFireworks();
-{
-  // the backdrop rests while the home film (or the 3D tour) fills the screen, hidden behind it: the
-  // stage, one screen high (the section around it is many screens long and never counted as full)
-  const ambient = document.querySelector('[data-ambient]');
-  const stage = document.querySelector('[data-stage]') || document.querySelector('[data-tour], [data-film]');
-  if (ambient && stage && 'IntersectionObserver' in window)
-    new IntersectionObserver((all) => ambient.classList.toggle('is-paused', all[all.length - 1].intersectionRatio > 0.6), { threshold: [0, 0.6, 1] }).observe(stage);
-}
 
 // ---------------------------------------------------------------- the maps (town pages, access plan)
-// the route draws itself when the map comes into view, then a light runs along it; without
-// script or with reduced motion, the route is simply there
+// when a map comes into view, its route draws itself and a dot drives it once to the workshop, where
+// it stays; without script or with reduced motion, the route is simply there
 {
   const maps = document.querySelectorAll('[data-route-map]');
   if (maps.length && !reduceMotion && 'IntersectionObserver' in window) {
@@ -38,8 +28,9 @@ startFireworks();
       (entries) => {
         for (const en of entries) {
           if (!en.isIntersecting) continue;
-          en.target.classList.add('is-in');
           seen.unobserve(en.target);
+          en.target.classList.add('is-in');
+          setTimeout(() => en.target.querySelector('animateMotion')?.beginElement?.(), 2200);
         }
       },
       { threshold: 0.35 }
@@ -51,23 +42,6 @@ startFireworks();
   }
 }
 
-// the light and the dot that travel along a map rest while it is out of sight: an SVG animation
-// keeps the page's own thread busy sixty times a second wherever it is, and the plan is at the very
-// bottom of the pages (measured on 29 December 2026: a quarter of a phone's processor, for nothing)
-if ('IntersectionObserver' in window) {
-  const sight = new IntersectionObserver(
-    (entries) => {
-      for (const { target, isIntersecting } of entries) {
-        target.classList.toggle('is-away', !isIntersecting);
-        if (isIntersecting && !reduceMotion) target.unpauseAnimations();
-        else target.pauseAnimations();
-      }
-    },
-    { rootMargin: '60px' }
-  );
-  for (const move of document.querySelectorAll('svg animateMotion')) if (move.ownerSVGElement?.pauseAnimations) sight.observe(move.ownerSVGElement);
-}
-
 // ---------------------------------------------------------------- December (look « noel »)
 // the gift cards shown as a picture (home, foot of the pages) take their Christmas finish; the
 // card being made on /carte-cadeau/ picks it by itself (src/js/gift.js)
@@ -77,75 +51,79 @@ if (html.dataset.saison === 'noel')
     card.dataset.look = 'noel';
   }
 
-// ---------------------------------------------------------------- « Premium+ » (the costlier services)
-// a small card slides in once a visit, when half of the page has been read; closed, it stays closed
-{
-  const toast = document.querySelector('[data-premium-toast]');
-  let seen = false;
-  try {
-    seen = sessionStorage.getItem('sc37-premium-toast') === '1';
-  } catch {
-    /* storage unavailable */
-  }
-  if (toast && !seen) {
-    const show = () => {
-      if (window.scrollY < (document.documentElement.scrollHeight - innerHeight) * 0.45) return;
-      removeEventListener('scroll', show);
-      toast.hidden = false;
-      requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('is-on')));
-      try {
-        sessionStorage.setItem('sc37-premium-toast', '1');
-      } catch {
-        /* storage unavailable */
-      }
-    };
-    addEventListener('scroll', show, { passive: true });
-    toast.querySelector('[data-premium-close]').addEventListener('click', () => {
-      toast.classList.remove('is-on');
-      setTimeout(() => (toast.hidden = true), 500);
-    });
-  }
-}
-
 // ---------------------------------------------------------------- navigation
-const toggle = document.querySelector('[data-nav-toggle]');
-if (toggle) {
-  const list = document.getElementById(toggle.getAttribute('aria-controls'));
-  toggle.addEventListener('click', () => {
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    toggle.setAttribute('aria-expanded', String(open));
-    list.classList.toggle('is-open', open);
-  });
-  list.addEventListener('click', (e) => {
-    if (e.target.closest('a')) {
-      toggle.setAttribute('aria-expanded', 'false');
-      list.classList.remove('is-open');
-    }
-  });
-}
-// "Nos prestations" drop-down: hover opens it on desktop (CSS), the button toggles it
-// everywhere (keyboard, touch, mobile menu); Escape or a click elsewhere closes it
-document.querySelectorAll('[data-submenu]').forEach((group) => {
-  const btn = group.querySelector('button');
-  const set = (open) => {
-    btn.setAttribute('aria-expanded', String(open));
+// The menu. On a computer, two lists that drop under their name (the hover does it in CSS; the
+// button does it for the keyboard and the touch); on a phone or a tablet, one sheet over the page,
+// the services open in it at once.
+{
+  const wide = matchMedia('(min-width: 981px)');
+  const toggle = document.querySelector('button[data-nav-toggle]');
+  const list = toggle && document.getElementById(toggle.getAttribute('aria-controls'));
+  const groups = [...document.querySelectorAll('[data-submenu]')];
+  const setGroup = (group, open) => {
+    group.querySelector('button').setAttribute('aria-expanded', String(open));
     group.classList.toggle('is-open', open);
   };
-  btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
-  document.addEventListener('click', (e) => !group.contains(e.target) && set(false));
-  group.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && group.classList.contains('is-open')) {
-      set(false);
-      btn.focus();
+  const isOpen = () => toggle?.getAttribute('aria-expanded') === 'true';
+  // what is under the sheet can neither be reached nor scrolled while it is open
+  const setMenu = (open) => {
+    if (!toggle || open === isOpen()) return;
+    toggle.setAttribute('aria-expanded', String(open));
+    list.classList.toggle('is-open', open);
+    html.classList.toggle('menu-open', open);
+    for (const el of document.querySelectorAll('main, .site-footer, .promo-band')) el.inert = open;
+    groups.forEach((g, i) => setGroup(g, open && i === 0));
+    if (open) list.scrollTop = 0;
+  };
+  toggle?.addEventListener('click', () => setMenu(!isOpen()));
+  list?.addEventListener('click', (e) => e.target.closest('a') && setMenu(false));
+  wide.addEventListener?.('change', () => setMenu(false));
+  addEventListener('pageshow', (e) => e.persisted && setMenu(false));
+  for (const group of groups) {
+    group.querySelector('button').addEventListener('click', () => {
+      setGroup(group, !group.classList.contains('is-open'));
+      // in the sheet of a phone, what just opened comes up above the bar
+      if (!wide.matches && group.classList.contains('is-open')) group.querySelector('ul').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+    group.addEventListener('focusout', (e) => wide.matches && !group.contains(e.relatedTarget) && setGroup(group, false));
+  }
+  document.addEventListener('click', (e) => {
+    if (wide.matches) for (const group of groups) if (!group.contains(e.target)) setGroup(group, false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (isOpen()) {
+      setMenu(false);
+      toggle.focus();
+    }
+    const group = wide.matches && groups.find((g) => g.classList.contains('is-open') || g.contains(document.activeElement));
+    if (group) {
+      setGroup(group, false);
+      group.querySelector('button').focus();
     }
   });
-  group.addEventListener('focusout', (e) => !group.contains(e.relatedTarget) && matchMedia('(min-width: 981px)').matches && set(false));
-});
+  // the header is a light veil over the picture a page opens with (the film, the photo of a service),
+  // and closes once it has gone by; elsewhere, as soon as the text goes under it. A mark at the top
+  // of the page says so: nothing listens to the scroll
+  const header = document.querySelector('[data-header]');
+  if (header && 'IntersectionObserver' in window) {
+    let first = document.querySelector('[data-film], [data-tour], .service-hero');
+    if (!first) {
+      first = document.createElement('i');
+      first.className = 'page-top';
+      first.setAttribute('aria-hidden', 'true');
+      document.body.prepend(first);
+    }
+    const under = first.className === 'page-top' ? 0 : header.offsetHeight;
+    new IntersectionObserver((all) => header.classList.toggle('is-down', !all[all.length - 1].isIntersecting), { rootMargin: `-${under}px 0px 0px` }).observe(first);
+  }
+}
 
 // ---------------------------------------------------------------- in-page links
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-scroll]');
-  if (!a) return;
+  // (a price of the board of /tarifs/ that waits for the car: the choice opens first, below)
+  if (!a || ('voitureOpen' in a.dataset && !html.classList.contains('has-car'))) return;
   // into the home film: src/js/film.js turns the link into the film's moment
   if (a.dataset.filmAt && document.querySelector('[data-film].is-live')) return;
   // into the 3D tour: its chapters are layered in one sticky stage, so scroll to the chapter's
@@ -396,37 +374,7 @@ if (reliefs.length && !reduceMotion && !navigator.connection?.saveData && !(navi
   if (document.readyState === 'complete') idle();
   else addEventListener('load', idle, { once: true });
 }
-// from a card to the page it leads to: its photo grows into the header of that page, where the browser
-// knows how to (the header is named « photo » in main.css; elsewhere the pages simply cross-fade)
-let pressed = null;
-document.addEventListener('click', (e) => (pressed = e.target.closest?.('a[href]')), true);
-const carried = () => !reduceMotion && pressed?.closest('.work, .service-card, .vue')?.querySelector('.work__img, .service-card__media img, .vue__shot.is-on img');
-const carry = (img) => {
-  const over = img.nextElementSibling;
-  document.querySelector('.service-hero__media')?.style.setProperty('view-transition-name', 'none');
-  (over?.matches('canvas.relief:not([hidden])') ? over : img).style.viewTransitionName = 'photo';
-};
-const putDown = () => document.querySelectorAll('[style*="view-transition-name"]').forEach((el) => el.style.removeProperty('view-transition-name'));
-addEventListener('pageswap', (e) => {
-  const img = e.viewTransition && e.activation?.navigationType !== 'traverse' && carried();
-  if (!img) return;
-  carry(img);
-  // the next page shows this same photo at once in its header, until its own version has arrived
-  // (read by the small script in the <head>, templates/pages.js)
-  try {
-    sessionStorage.setItem('sc37-photo', JSON.stringify([img.currentSrc || img.src, getComputedStyle(img).objectPosition]));
-  } catch {
-    // no storage: the header fades in
-  }
-});
-// « back » finds this page as it was left: the photo returns to its card
-addEventListener('pageshow', (e) => e.persisted && putDown());
-addEventListener('pagereveal', (e) => {
-  const img = e.viewTransition && carried();
-  if (!img) return;
-  carry(img);
-  e.viewTransition.finished.finally(putDown);
-});
+// (from a card to the page it leads to, its photo grows into the header: src/js/passage.js, in the <head>)
 
 // a touch on a photo of a job, or on its button: the photos one by one, as large as the screen
 if (document.body.dataset.galerie && 'showModal' in HTMLDialogElement.prototype) {
@@ -479,31 +427,50 @@ if (scenes.length) {
 // ---------------------------------------------------------------- the visitor's car
 // said once, known on every page (src/js/voiture.js): loaded only if a car is known, or on a touch
 // on the words that ask for it
-let auto;
-const carFile = () => (auto ??= import('./voiture.js'));
+const carChoice = () => import('./voiture-choix.js');
+const canChoose = typeof HTMLDialogElement === 'function' && 'showModal' in HTMLDialogElement.prototype;
+// (the finger is down: the files leave before it is up)
+document.addEventListener('pointerdown', (e) => canChoose && e.target.closest?.('[data-voiture-open]') && carChoice(), { passive: true });
 document.addEventListener('click', (e) => {
   const hit = e.target.closest?.('[data-voiture-open]');
-  if (!hit || !('showModal' in HTMLDialogElement.prototype)) return;
+  if (!hit || e.defaultPrevented || !canChoose) return;
   e.preventDefault();
-  carFile().then((m) => m.openCar());
+  carChoice().then((m) => m.openChoice(hit));
 });
 try {
-  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], a[href*="wa.me"], #f-car, [data-booking]')) carFile().then((m) => m.applyCar());
+  if (localStorage.getItem('sc37-voiture') && document.querySelector('[data-voiture], [data-voiture-prix], [data-voiture-type], [data-voiture-nom], a[href*="Ma%20voiture"], #f-car')) import('./voiture.js').then((m) => m.applyCar());
 } catch {
   // no storage: nothing is known
 }
 
-// ---------------------------------------------------------------- mobile quick actions
-// tucked away while the 3D tour (it has its own calls to action) or the footer is on screen
-const bar = document.querySelector('.action-bar:not(.book-bar)');
-if (bar && 'IntersectionObserver' in window) {
-  const hideOn = [...document.querySelectorAll('[data-tour], [data-film], .site-footer')];
-  const seen = new Set();
-  const io = new IntersectionObserver((entries) => {
-    for (const en of entries) en.isIntersecting ? seen.add(en.target) : seen.delete(en.target);
-    bar.classList.toggle('is-hidden', seen.size > 0);
-  });
-  hideOn.forEach((el) => io.observe(el));
+// ---------------------------------------------------------------- the visitor's assistant
+// a browser that lets a page offer tools to its assistant (WebMCP, end of 2026) gets the real prices,
+// the free slots and the quote form (src/js/agent-tools.js). The name changes with the draft
+{
+  const host = [window.toolManager, document.modelContext].find((h) => h?.registerTool);
+  if (host) import('./agent-tools.js').then((m) => m.offerTools(host)).catch(() => {});
+}
+
+// ---------------------------------------------------------------- the bar of the phones
+// there from the first screen; tucked away over the footer only, which holds the same links
+{
+  const bar = document.querySelector('.action-bar:not(.book-bar)');
+  const foot = document.querySelector('.site-footer');
+  if (bar && foot && 'IntersectionObserver' in window) {
+    // the room kept for it under the page is then of no use (src/styles/main.css, « .bar-tucks »)
+    html.classList.add('bar-tucks');
+    new IntersectionObserver((all) => bar.classList.toggle('is-hidden', all[all.length - 1].isIntersecting), { rootMargin: '0px 0px -120px' }).observe(foot);
+  }
+  // the scenes write the visitor's choice (package, shade, ceiling…) in the links of this bar, which every
+  // page holds: on a computer, where the header stands for it, its two buttons take the same way
+  const acts = bar && document.querySelector('.site-header__acts');
+  const same = () => {
+    for (const a of acts.querySelectorAll('.btn')) {
+      const from = bar.querySelector(`a[href^="${a.pathname}"]`);
+      if (from) a.href = from.getAttribute('href');
+    }
+  };
+  for (const e of ['pointerover', 'focusin']) acts?.addEventListener(e, same);
 }
 
 // ---------------------------------------------------------------- reveal on scroll
@@ -582,12 +549,6 @@ if (instaEl && 'IntersectionObserver' in window) {
   );
   io.observe(instaEl);
 }
-
-// ---------------------------------------------------------------- living gold buttons
-// each gold button gets its own rhythm so the light sweeps never fire all at once
-document.querySelectorAll('.btn--primary').forEach((btn, i) => {
-  btn.style.setProperty('--sheen-delay', `${(0.8 + ((i * 2.3) % 5.2) + Math.random() * 0.8).toFixed(2)}s`);
-});
 
 // ---------------------------------------------------------------- before / after photos
 // the range input (keyboard, touch, mouse) drives the split; the "before" photo is clipped
@@ -716,6 +677,16 @@ addEventListener('sc37:step', (e) => {
   steps.add(e.detail);
   track(e.detail);
 });
+// the gestures of the pages, once each per page seen: a drawn scene touched (its name), a car named
+// (nothing about it is sent), a photo opened full screen
+const gestures = new Set();
+for (const name of ['scene', 'voiture', 'vue'])
+  addEventListener(`sc37:${name}`, ({ detail }) => {
+    const service = name === 'scene' ? String(detail || '') : '';
+    if (!detail || gestures.has(name + service)) return;
+    gestures.add(name + service);
+    track(name, { service });
+  });
 // a paid booking or gift card (booking.js, gift.js): for the ads only, the server already counts it
 addEventListener('sc37:paid', (e) => {
   const ev = { page: location.pathname, ...e.detail, at: Date.now() };
@@ -1106,6 +1077,19 @@ if (form) {
     };
     for (const i of ticks) i.addEventListener('change', sync);
     sync();
+    // the shade chosen on another page goes with a request about windows, if nothing is written
+    if (msg)
+      import('./voiture-connue.js').then(({ shadeNote }) => {
+        const note = shadeNote();
+        const say = () => {
+          const windows = ticks.some((i) => i.checked && i.value === 'vitres-teintees');
+          if (windows && !msg.value) msg.value = note;
+          else if (!windows && msg.value === note) msg.value = '';
+        };
+        if (!note) return;
+        for (const i of ticks) i.addEventListener('change', say);
+        say();
+      });
   }
   // the photos chosen, named on their button
   const photos = form.querySelector('input[type="file"]');
@@ -1123,6 +1107,8 @@ if (form) {
     photos.addEventListener('change', sync);
     form.addEventListener('reset', () => setTimeout(sync));
   }
+  // the picture made on the visitor's own photo (src/js/scenes/photo.js) comes with them
+  if (photos && q.get('image') === 'simulation') import('./sim-image.js').then((m) => m.attach(photos)).catch(() => {});
   // the first answer given: a form begun, counted once (the statistics compare it with the
   // requests sent)
   form.addEventListener('input', () => track('formulaire'), { once: true });

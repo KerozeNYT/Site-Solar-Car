@@ -27,6 +27,7 @@ import { bookingRules as R, lightsBooking, atelierExtras } from './booking.js';
 import { glazing as G } from './regulation.js';
 import { tours } from './from-tours.js';
 import { models } from './models.js';
+import phares from './scenes/phares.js';
 
 const e = (n) => formatPrice(n).replace(/\u202f/g, '\u00a0');
 const rear = Object.values(tint.rearPackage);
@@ -59,12 +60,12 @@ export const brefs = {
     book: 'vitres',
     quote: 'vitres-teintees',
     what: 'vitres teintées',
-    key: { price: `Dès ${e(from)}`, note: 'les vitres arrière', time: `${hours(R.jobMinutes)} à l’atelier` },
+    key: { price: `Dès ${e(from)}`, zone: 'rear', note: 'les vitres arrière', time: `${hours(R.jobMinutes)} à l’atelier` },
     lead: 'Moins de chaleur, moins d’éblouissement, plus d’intimité : un film nano-céramique découpé et posé sur mesure, vitre par vitre.',
     title: 'Vitres teintées près de Tours, *en bref*',
     answer: `À l’atelier SOLAR CAR 37 de Vouvray, à ${min} minutes de Tours, faire teinter les vitres arrière d’une voiture coûte de ${e(from)} (coupé) à ${e(to)} (utilitaire), film et pose compris. Avec les deux vitres avant, comptez ${e(both)} de plus. La pose prend un créneau de ${hours(R.jobMinutes)} et le film, un nano-céramique, est garanti à vie.`,
     facts: [
-      ['Prix', `Vitres arrière : ${e(from)} à ${e(to)}. Voiture complète : ${e(from + both)} à ${e(to + both)}. Vitres avant seules : ${e(tint.frontOnly)}.`],
+      ['Prix', `Pour [votre voiture](/guides/prix-vitres-teintees-tours/#modeles), vitres arrière : [${e(from)} à ${e(to)}](rear). Voiture complète : [${e(from + both)} à ${e(to + both)}](all). Vitres avant seules : ${e(tint.frontOnly)}. Prix confirmé à l’atelier.`],
       ['Durée', `Un créneau de ${hours(R.jobMinutes)} : vous repartez avec la voiture le jour même.`],
       ['Garantie', 'Film garanti à vie, conditions remises avec la facture.'],
       ['Teintes', 'De 5 % à 70 %, toutes au même prix, choisies sur échantillon.'],
@@ -200,7 +201,7 @@ export const brefs = {
   'ciel-etoile': {
     quote: 'ciel-etoile',
     what: 'ciel étoilé',
-    key: { price: `${starlight.range.min} à ${e(starlight.range.max).replace('1490', '1\u00a0490')}`, note: 'posé, selon la voiture', time: 'à composer en 3D' },
+    key: { price: `${starlight.range.min} à ${e(starlight.range.max).replace('1490', '1\u00a0490')}`, note: 'posé, selon la voiture', time: 'devis gratuit' },
     lead: 'Des centaines de points de lumière dans le plafond de votre voiture : densité, couleur et effets au choix.',
     title: 'Le ciel étoilé, *en bref*',
     answer: `Un ciel étoilé posé par l’atelier SOLAR CAR 37, à Vouvray, à ${min} minutes de Tours, coûte de ${starlight.range.min} à ${e(starlight.range.max)} selon la voiture, le nombre d’étoiles et les effets choisis. Pour un utilitaire, le prix est fixé sur devis. Chaque étoile est une fibre optique, posée une à une dans le ciel de toit.`,
@@ -211,7 +212,8 @@ export const brefs = {
       ['Durée', 'Selon la voiture et le nombre d’étoiles : elle est indiquée sur le devis.'],
     ],
     toc: [
-      ['Mon ciel en 3D', 'simulateur'],
+      ['Mon ciel', 'ciel'],
+      ['En 3D', 'simulateur'],
       ['Principe', 'fonctionnement'],
       ['Photos et avis', 'works-ciel-etoile'],
       ['Densité', 'densite-etoiles'],
@@ -226,7 +228,7 @@ export const brefs = {
   'renovation-phares': {
     quote: 'renovation-phares',
     what: 'rénovation de phares',
-    key: { price: `${e(headlights.renovation)} les deux`, note: 'ponçage, polissage, protection', time: `environ ${hours(extra('phares'))}` },
+    key: { price: `${e(headlights.renovation)} les deux`, note: 'polissage et protection', time: `environ ${hours(extra('phares'))}` },
     lead: 'Phares jaunis, ternes ou opaques : nous les ponçons, les polissons et les protégeons des UV. La lumière passe à nouveau.',
     title: 'Rénovation de phares près de Tours, *en bref*',
     answer: `Rénover les deux phares d’une voiture coûte ${e(headlights.renovation)} à l’atelier SOLAR CAR 37 de Vouvray, à ${min} minutes de Tours, et prend environ ${hours(extra('phares'))}. L’optique jaunie est poncée, polie, puis protégée des UV : c’est bien moins cher que de remplacer les blocs optiques. Un traitement céramique est proposé en option, pour ${e(ceramic.price)} de plus.`,
@@ -240,7 +242,7 @@ export const brefs = {
     toc: [
       ['Tarifs', 'tarifs'],
       ['Pourquoi', 'phares-pourquoi'],
-      ['Photos et avis', 'works-renovation-phares'],
+      phares.on ? ['Avis', 'avis-google'] : ['Photos et avis', 'works-renovation-phares'],
       ['Les étapes', 'phares-etapes'],
       ['Limites', 'phares-limites'],
       ['Questions', 'faq-title'],

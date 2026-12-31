@@ -114,17 +114,19 @@ export function securityHeaders(csp) {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), accelerometer=(self), gyroscope=(self), magnetometer=(), display-capture=(), browsing-topics=()',
+    'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), accelerometer=(self), gyroscope=(self), magnetometer=(), display-capture=(), browsing-topics=()',
     'Cross-Origin-Opener-Policy': 'same-origin',
   };
 }
 
 // hashed file names never change: cached for a year; pictures, films and 3D models keep their
-// name when they are replaced: a week (then checked again); pages: always checked
+// name when they are replaced: a week (then checked again); pages: kept a minute, so that a page asked
+// for when the finger touches its link (src/js/passage.js) is there when the finger lifts, on the
+// iPhones and Firefox, which know no « speculation rules »; then checked at every visit
 export const CACHE = {
   hashed: 'public, max-age=31536000, immutable',
   media: 'public, max-age=604800, stale-while-revalidate=86400',
-  page: 'public, max-age=0, must-revalidate',
+  page: 'public, max-age=60, must-revalidate',
 };
 const MEDIA_DIRS = ['img', 'stills', 'video', 'models', 'map'];
 
@@ -139,6 +141,9 @@ export function writeHeadersFile(dir, csp) {
       block('/*', h),
       block('/assets/*', { 'Cache-Control': CACHE.hashed }),
       ...MEDIA_DIRS.map((d) => block(`/${d}/*`, { 'Cache-Control': CACHE.media })),
+      // the pages: every address of the site that ends with a slash
+      block('/', { 'Cache-Control': CACHE.page }),
+      block('/*/', { 'Cache-Control': CACHE.page }),
       // Cloudflare Pages: its technical addresses (….pages.dev, test deploys) are never indexed;
       // only www.solarcar37.fr is
       block('https://:project.pages.dev/*', { 'X-Robots-Tag': 'noindex' }),

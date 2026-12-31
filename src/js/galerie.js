@@ -76,7 +76,7 @@ export async function openGallery({ id, img, engine }) {
     <div class="vue__bar"><p class="vue__count" aria-live="polite"></p><button class="vue__btn vue__tilt" type="button" hidden aria-label="Faire bouger la photo en inclinant le téléphone">${TILT}</button><button class="vue__btn vue__close" type="button" aria-label="Fermer">${icon(ICON.close)}</button></div>
     <button class="vue__btn vue__way vue__way--prev" type="button" aria-label="Photo précédente">${icon(ICON.prev)}</button>
     <button class="vue__btn vue__way vue__way--next" type="button" aria-label="Photo suivante">${icon(ICON.next)}</button>
-    <div class="vue__text"><p class="vue__car"></p><p class="vue__what"></p><div class="vue__links"><a class="btn btn--primary btn--sm vue__quote">Un devis pour ma voiture</a><a class="btn btn--ghost btn--sm vue__page">Voir ce travail</a></div></div>`;
+    <div class="vue__text"><p class="vue__car"></p><p class="vue__what"></p><div class="vue__links"><a class="btn btn--gold btn--sm vue__quote">Un devis pour ma voiture</a><a class="btn btn--ghost btn--sm vue__page">Voir ce travail</a></div></div>`;
   const $ = (s) => dialog.querySelector(s);
   const strip = $('.vue__strip');
   const figures = [...strip.children];

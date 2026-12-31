@@ -1,0 +1,510 @@
+/* The choice of the visitor's car (src/js/voiture-choix.js): the whole screen of a phone, a window in
+   the middle of a computer. Carried by that script, which few visitors ask for (« ?texte »,
+   scripts/build.mjs): it weighs nothing on the pages. The golden tape is in commun.css. */
+@import './silhouettes.css';
+.auto {
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: var(--vue, 100dvh);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #0b0d11;
+  color: var(--text);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.auto::backdrop {
+  background: rgba(3, 4, 6, 0.8);
+}
+.has-dialog {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+.auto button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.auto__form {
+  --auto-bord: 18px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) var(--auto-bord) 0;
+}
+.auto__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+}
+.auto__head h2 {
+  margin: 0;
+  color: var(--text-2);
+  font: 500 1rem/1.2 var(--font);
+  letter-spacing: 0;
+  outline: 0;
+}
+.auto__lacquer {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.auto .sil__body {
+  fill: url(#laque) #1a1e26;
+}
+.auto__close {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+}
+.auto__close::before,
+.auto__close::after {
+  content: '';
+  position: absolute;
+  inset: 21px 12px auto;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.auto__close::after {
+  transform: rotate(-45deg);
+}
+/* the word grows as large as it can: --n, how many letters */
+.auto__field {
+  position: relative;
+  height: 60px;
+  border-bottom: 2px solid rgba(var(--accent-rgb), 0.7);
+  font-size: clamp(1.25rem, calc((100vw - 36px) * 1.62 / var(--n, 1)), 2.6rem);
+  line-height: 58px;
+  letter-spacing: -0.03em;
+  white-space: pre;
+}
+.auto__field:focus-within {
+  border-color: var(--accent-strong);
+}
+.auto__field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  caret-color: var(--accent);
+  appearance: none;
+}
+.auto__field input::placeholder,
+.auto__ghost b {
+  color: #60656f;
+  font-weight: inherit;
+  opacity: 1;
+}
+.auto__ghost i {
+  font-style: normal;
+  visibility: hidden;
+}
+.auto__note,
+.auto__detail,
+.auto__form [role='status'] {
+  margin: 10px 0 0;
+  color: var(--text-3);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.auto__form [role='status'] {
+  color: var(--text);
+  font-size: 1rem;
+}
+/* what is shown: nothing typed, found, none, known */
+.auto__form:not([data-state='none']) [role='status'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-state='found'] .auto__shapes,
+[data-state='found'] .auto__foot,
+[data-state='found'] .auto__note,
+[data-state='known'] .auto__note,
+[data-state='known'] .auto__other,
+[data-state=''] .auto__found,
+[data-state='none'] .auto__found,
+.auto__form:not([data-state='known']) .auto__forget {
+  display: none;
+}
+/* the car under the ceiling of the workshop: the film on its rear windows, edged in gold (those of the
+   price), and the price on the tape */
+.auto__best {
+  display: block;
+  width: calc(100% + 2 * var(--auto-bord));
+  margin: 0 calc(-1 * var(--auto-bord));
+  padding: 0;
+}
+.auto__stage {
+  --trait: 6;
+  --vitre: #5d6675;
+  display: block;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.auto__stage .sil {
+  height: clamp(136px, calc(var(--vue, 100vh) * 0.27), 226px);
+}
+.auto__stage .sil__rear {
+  fill: #050608;
+  stroke: var(--accent);
+}
+.auto__ceiling {
+  fill: none;
+  stroke: url(#neon);
+  stroke-linecap: round;
+}
+.is-turning .sil__front,
+.is-turning .sil__rear {
+  opacity: 0;
+  transition: none;
+}
+.auto .tape {
+  height: 66px;
+  margin: 0 8px;
+  border-image-repeat: repeat stretch;
+}
+.auto__name {
+  flex: 1;
+  min-width: 0;
+}
+.auto__name b,
+.auto__name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auto__name b {
+  font-weight: 650;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+.auto small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auto .tape b {
+  font-size: 1.3125rem;
+  line-height: 1.15;
+}
+.auto .tape small {
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+/* (« Série 2 Active Tourer »: two lines on a phone) */
+@media (max-width: 699px) {
+  .auto .is-long b {
+    font-size: 1.0625rem;
+    line-height: 1.1;
+    white-space: normal;
+  }
+}
+.auto .tape__price {
+  font-size: 1.5rem;
+}
+/* the tick that says « this one » */
+.auto__go {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  margin: 0 -8px 0 2px;
+  border-radius: 50%;
+  background: #17120a;
+}
+.auto__go::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 7px;
+  height: 13px;
+  border: solid var(--accent-strong);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(42deg);
+}
+.auto__detail {
+  margin-top: 14px;
+}
+.auto__list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.auto__list button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+/* (the ring of the keyboard, whole inside the window) */
+.auto__best:focus-visible {
+  outline-offset: -3px;
+}
+.auto__shapes button:focus-visible {
+  outline-offset: 0;
+}
+.auto__list .sil {
+  --trait: 14;
+  flex: none;
+  width: 70px;
+}
+.auto__price {
+  color: var(--accent);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.auto__other {
+  width: 100%;
+  min-height: 54px;
+  margin-bottom: 20px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: var(--text-2) !important;
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--accent-rgb), 0.7);
+  text-underline-offset: 4px;
+}
+/* the ten shapes: ten cars on their line, all at the same scale */
+.auto__shapes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 22px;
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+.auto__shapes legend {
+  padding: 0;
+  color: var(--text-2);
+  font: 500 1rem/1.3 var(--font);
+}
+.auto__shapes button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: baseline;
+  gap: 0 6px;
+  padding: 0 0 12px;
+}
+.auto__shapes .sil {
+  --trait: 9;
+  grid-column: 1 / -1;
+  margin-bottom: 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+}
+.auto__shapes b {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+.auto__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  position: sticky;
+  bottom: 0;
+  margin: auto calc(-1 * var(--auto-bord)) 0;
+  padding: 16px var(--auto-bord) calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(rgba(11, 13, 17, 0), #0b0d11 14px);
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.auto .auto__forget {
+  margin: -8px 0;
+  padding: 10px 4px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* a narrow phone */
+@media (max-width: 350px) {
+  .auto .tape {
+    padding: 0;
+    gap: 6px;
+  }
+  .auto .tape__price {
+    font-size: 1.25rem;
+  }
+  .auto__go {
+    margin-left: 0;
+    transform: scale(0.88);
+  }
+  .auto__shapes {
+    column-gap: 16px;
+  }
+}
+/* a window in the middle of a computer or a tablet */
+@media (min-width: 700px) and (min-height: 521px) {
+  .auto {
+    width: min(100% - 28px, 980px);
+    height: min(92vh, 610px);
+    margin: auto;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 26px;
+  }
+  .auto__form {
+    --auto-bord: 28px;
+    padding-top: 20px;
+  }
+  .auto__field {
+    height: 84px;
+    font-size: clamp(1.6rem, calc(min(94vw, 980px) * 1.5 / var(--n, 1)), 3.8rem);
+    line-height: 82px;
+  }
+  .auto__stage .sil {
+    height: 286px;
+  }
+  .auto__shapes {
+    row-gap: 14px;
+    margin-top: 22px;
+  }
+}
+/* wide enough for two columns: the car and the other answers; the shapes in two rows */
+@media (min-width: 700px) {
+  .auto__shapes {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    column-gap: 18px;
+  }
+  .auto__shapes small {
+    grid-column: 1 / -1;
+  }
+  .auto__found {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 36px;
+  }
+  .auto__best {
+    width: calc(100% + var(--auto-bord));
+    margin-right: 0;
+  }
+  .auto__list li:first-child button {
+    border-top: 0;
+  }
+  .is-only .auto__found {
+    grid-template-columns: minmax(0, 600px);
+    justify-content: center;
+    gap: 0;
+  }
+  .is-only .auto__best {
+    width: 100%;
+    margin: 0;
+  }
+}
+@media (min-width: 960px) {
+  .auto__form {
+    --auto-bord: 36px;
+  }
+  .auto__shapes {
+    column-gap: 26px;
+  }
+  .auto__shapes small {
+    grid-column: auto;
+  }
+}
+/* a phone lying down: all in the height that is left */
+@media (max-height: 520px) and (min-width: 560px) {
+  .auto__form {
+    padding: 0 max(22px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px));
+  }
+  .auto__head {
+    position: absolute;
+    right: max(22px, env(safe-area-inset-right, 0px));
+    z-index: 1;
+    height: 52px;
+  }
+  .auto__head h2 {
+    position: absolute;
+    right: 60px;
+    white-space: nowrap;
+  }
+  .auto__field {
+    height: 54px;
+    line-height: 52px;
+  }
+  .auto__field input {
+    width: calc(100% - 190px);
+  }
+  .auto__stage .sil {
+    height: 170px;
+  }
+  .auto .tape {
+    height: 58px;
+  }
+  .auto__shapes {
+    margin-top: 12px;
+  }
+}
+@media (hover: hover) {
+  .auto__shapes button:hover .sil__rear,
+  .auto__list button:hover .sil__rear {
+    fill: #050608;
+    stroke: var(--accent);
+    stroke-width: 11;
+  }
+  .auto__shapes button:hover .sil {
+    border-color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auto[open] {
+    animation: auto-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .auto__shapes .sil__light {
+    animation: filet 0.9s calc(var(--i) * 45ms + 0.1s) cubic-bezier(0.3, 0.1, 0.2, 1) both;
+  }
+  @keyframes auto-in {
+    from {
+      transform: translateY(28px);
+      opacity: 0;
+    }
+  }
+  /* the light runs along the roof */
+  @keyframes filet {
+    from {
+      stroke-dasharray: 0 1900;
+    }
+    to {
+      stroke-dasharray: 1900 0;
+    }
+  }
+}

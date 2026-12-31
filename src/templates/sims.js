@@ -134,7 +134,7 @@ export function simTintSimple(ctx, { id = 'simulateur', night = true } = {}) {
           ${book ? `<a class="btn btn--primary" href="/reservation/?prestation=vitres&amp;vehicule=${shown}&amp;formule=rear" data-book>Prendre RDV</a>` : ''}
           <a class="btn ${book ? 'btn--ghost' : 'btn--primary'}" href="/contact/?prestation=vitres-teintees" data-quote>Demander ce devis</a>
         </div>
-        ${night ? '<p class="tsim__nuit"><a href="/simulateur-vitres-teintees/">Voir votre teinte de nuit, depuis la banquette</a></p>' : ''}
+        ${night ? `<p class="tsim__nuit"><a href="/simulateur-vitres-teintees/${ctx.scenes.photo?.on ? '#ma-photo">Essayer une teinte sur la photo de votre voiture' : '">Voir votre teinte de nuit, depuis la banquette'}</a></p>` : ''}
         <p class="price-note">Prix nets indicatifs (TVA non applicable, art. 293 B du CGI), confirmés à l’atelier. Ils suivent la catégorie de la voiture, jamais la teinte.</p>
       </form>
     </div>
@@ -221,16 +221,19 @@ export function headlightsPriceTable(ctx) {
 }
 
 // ------------------------------------------------------------------------- starlight
+/** the colours of the stars, here and in the scene of the page (src/templates/scenes/ciel.js) */
+export const STAR_TINTS = [
+  { value: '#ffffff', label: 'Blanc pur', swatch: '#ffffff' },
+  { value: '#ffe2b0', label: 'Blanc chaud', swatch: '#ffe2b0' },
+  { value: '#9fc6ff', label: 'Bleu glacier', swatch: '#9fc6ff' },
+  { value: '#c49bff', label: 'Violet', swatch: '#c49bff' },
+  { value: '#ffb347', label: 'Ambre', swatch: '#ffb347' },
+  { value: '#ff6b6b', label: 'Rouge', swatch: '#ff6b6b' },
+];
+
 export function simStarlight(ctx) {
   const S = ctx.pricing.starlight;
-  const colors = [
-    { value: '#ffffff', label: 'Blanc pur', swatch: '#ffffff' },
-    { value: '#ffe2b0', label: 'Blanc chaud', swatch: '#ffe2b0' },
-    { value: '#9fc6ff', label: 'Bleu glacier', swatch: '#9fc6ff' },
-    { value: '#c49bff', label: 'Violet', swatch: '#c49bff' },
-    { value: '#ffb347', label: 'Ambre', swatch: '#ffb347' },
-    { value: '#ff6b6b', label: 'Rouge', swatch: '#ff6b6b' },
-  ];
+  const colors = STAR_TINTS;
   const panel = `
         <fieldset class="sim__group">
           <legend>Nombre d’étoiles</legend>
@@ -264,7 +267,10 @@ export function simStarlight(ctx) {
         ${vehicleGroup(ctx.pricing, 'Votre véhicule')}
         ${S.range.validated ? total('Selon le véhicule et la configuration ; le montant exact figure sur le devis', { value: ctx.pricing.priceText.starlight }) : total('Tarif établi selon le véhicule et la configuration choisie', { quote: true })}
         ${actions('ciel-etoile', '<button type="button" class="btn btn--ghost" data-compare aria-pressed="false">Éteindre</button>')}`;
-  return shell({
+  // under the scene of the page (content/scenes/ciel.js) the 3D is folded: nothing of it is loaded
+  // before the fold is opened (`data-sim-lazy`: its code comes when it is on screen)
+  const fold = ctx.scenes?.ciel?.on && ctx.scenes.ciel.fold;
+  const sim = shell({
     kind: 'starlight',
     title: 'Composez votre ciel étoilé',
     intro: 'Densité des étoiles, couleur unie ou bicolore, étoiles filantes, constellation : réglez votre ciel, regardez-le s’allumer dans l’habitacle de la Porsche du studio, puis envoyez votre configuration pour recevoir un devis.',
@@ -275,7 +281,13 @@ export function simStarlight(ctx) {
       ['habitacle', 'Habitacle'],
     ],
     panel,
+    ...(fold && { id: 'configurateur', attrs: ' data-sim-lazy' }),
   });
+  if (!fold) return sim;
+  return `<details class="ciel3d" id="simulateur" data-ciel-3d>
+  <summary><span class="container"><b>${esc(fold.title)}</b><span>${esc(fold.text)}</span></span></summary>
+  ${sim}
+</details>`;
 }
 
 export function simFor(ctx, slug) {
