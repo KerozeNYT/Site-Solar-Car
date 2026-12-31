@@ -239,9 +239,9 @@ export const tableau = {
   label: 'Votre voiture',
   example: 'Golf, 3008…',
   hint: 'Écrivez son nom : sa catégorie et ses prix s’affichent.',
-  caption: 'Prix des vitres teintées, film et pose compris',
+  caption: 'Prix des vitres teintées, film et pose compris, confirmé à l’atelier',
   head: ['Catégorie', 'Modèles', 'Vitres arrière', 'Avec les deux vitres avant'],
   quote: 'et les toits vitrés',
   free: 'Devis gratuit',
-  note: 'Prix confirmé à l’atelier, une fois la voiture vue. Votre modèle n’est pas dans la liste ? C’est la forme des vitres qui compte : prenez la voiture qui lui ressemble, ou demandez un devis, il est gratuit.',
+  note: 'Votre modèle n’est pas dans la liste ? C’est la forme des vitres qui compte : prenez la voiture qui lui ressemble, ou demandez un devis, il est gratuit.',
 };

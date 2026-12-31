@@ -261,6 +261,7 @@ export async function renderSite(out, assets) {
       '',
       // which category a car belongs to, model by model: « combien pour une Golf ? »
       `## ${tableau.title} (vitres teintées)`,
+      `${plain(tableau.caption)}.`,
       ...modelsLines.map((t) => `- ${plain(t)}`),
       `- ${plain(tableau.note)}`,
       '',
