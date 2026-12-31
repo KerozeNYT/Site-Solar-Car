@@ -630,7 +630,8 @@ function accessPlan(ctx) {
     </div>`;
 }
 
-export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true } = {}) {
+/** `quiet`: on the page of a form, whose own button is the one golden action */
+export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', headingLevel = 2, map = true, quiet = false } = {}) {
   const b = ctx.business;
   const links = placeLinks(b);
   const H = `h${headingLevel}`;
@@ -644,7 +645,7 @@ export function visitBlock(ctx, { title = 'L’atelier', id = 'atelier', heading
       ${b.hoursText ? `<p class="visit__hours" data-hours><span class="label">Horaires</span> ${esc(b.hoursText)}</p>` : ''}
       ${near.length ? `<p class="visit__near">À ${fromTours.km} km de Tours, facile d’accès depuis ${esc(near.slice(1).join(', '))}…</p>` : ''}
       <div class="visit__actions">
-        <a class="btn btn--primary" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
+        <a class="btn btn--${quiet ? 'ghost' : 'primary'}" href="${esc(links.google)}" rel="noopener" target="_blank">${ICONS.route} Itinéraire</a>
         ${b.phone ? `<a class="btn btn--ghost" href="${telHref(b.phone)}">${ICONS.phone} ${esc(b.phone)}</a>` : ''}
       </div>
       <p class="visit__apps">Ouvrir dans <a href="${esc(links.maps)}" rel="noopener" target="_blank">Google Maps</a> · <a href="${esc(links.waze)}" rel="noopener" target="_blank">Waze</a> · <a href="${esc(links.apple)}" rel="noopener" target="_blank">Plans</a></p>
@@ -1949,7 +1950,7 @@ export function contactPage(ctx) {
       </div>
     </div>
   </section>
-  ${visitBlock(ctx, { title: 'Venir à l’atelier' })}`;
+  ${visitBlock(ctx, { title: 'Venir à l’atelier', quiet: true })}`;
   return page(ctx, { title: c.seo.title, description: c.seo.description, path: '/contact/', bodyClass: 'page-contact', bar: false, extra: ld(localBusiness(ctx)) }, body);
 }
 
@@ -3488,7 +3489,7 @@ export function reservationPage(ctx) {
       </aside>
       <div class="action-bar book-bar" data-book-bar>
         <p class="book-bar__sum"><b data-bar-main>Étape 1 sur 4</b><small data-bar-info>Votre prestation</small></p>
-        <p class="book-bar__help" data-bar-help>${b.phone ? `<a href="${telHref(b.phone)}" aria-label="Appeler l’atelier">${ICONS.phone}</a>` : ''}${b.whatsapp ? `<a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${ICONS.whatsapp}</a>` : ''}</p>
+        <p class="book-bar__help" data-bar-help>${b.phone ? `<a href="${telHref(b.phone)}" aria-label="Appeler l’atelier">${LINE.phone}</a>` : ''}${b.whatsapp ? `<a href="${esc(whatsappHref(b))}" rel="noopener" target="_blank" aria-label="Écrire sur WhatsApp">${LINE.chat}</a>` : ''}</p>
         <button class="btn btn--primary" type="button" data-bar-next hidden></button>
       </div>
     </div>
@@ -3958,7 +3959,7 @@ export function premiumPage(ctx) {
         <p class="price-card__price"><span>${esc(offerEuros(premium.price))}</span> par an</p>
         <ul class="price-card__terms"><li>Sans engagement</li><li>Aucun renouvellement automatique</li><li>Carte numérique envoyée aussitôt</li></ul>
         <p class="price-card__note">Avec −${premium.percent} %, la carte est remboursée dès ${premiumPayback()} € de prestations.</p>
-        <a class="btn btn--primary" href="#adhesion">Devenir membre</a>
+        <a class="btn btn--ghost" href="#adhesion">Devenir membre</a>
       </div>
     </div>
   </section>

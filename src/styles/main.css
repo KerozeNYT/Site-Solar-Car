@@ -711,7 +711,7 @@ p {
 @media (max-width: 980px) {
   /* past the picture a page opens with, the text dissolves under the header */
   .site-header.is-down {
-    background-image: linear-gradient(180deg, rgba(7, 8, 10, 0.98) 0, rgba(7, 8, 10, 0.96) 62%, rgba(7, 8, 10, 0.7) 84%, rgba(7, 8, 10, 0) 100%);
+    background-image: linear-gradient(180deg, rgba(7, 8, 10, 0.985) 0, rgba(7, 8, 10, 0.98) 78%, rgba(7, 8, 10, 0.72) 90%, rgba(7, 8, 10, 0) 100%);
   }
   .site-nav {
     order: 3;
@@ -2316,6 +2316,22 @@ p {
   content: '/';
   margin-right: 6px;
   opacity: 0.6;
+}
+/* on a phone, one line: the name of the page itself is cut if it must be, its title says it below */
+@media (max-width: 760px) {
+  .breadcrumb ol {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .breadcrumb li {
+    flex: none;
+  }
+  .breadcrumb li:last-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 .benefits {
   list-style: none;
@@ -3987,7 +4003,7 @@ p {
     position: absolute;
     z-index: -2;
     inset: -26px -10px calc(-1 * max(10px, env(safe-area-inset-bottom, 0px) - 8px));
-    background: linear-gradient(180deg, rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.92) 46%);
+    background: linear-gradient(180deg, rgba(7, 8, 10, 0), rgba(7, 8, 10, 0.9) 42%, #07080a 66%);
     pointer-events: none;
   }
   .action-bar::after {
@@ -7110,10 +7126,14 @@ button.cal__day.is-on {
   .action-bar .book-bar__help a {
     display: grid;
     place-items: center;
-    width: 48px;
+    width: 50px;
     height: 48px;
-    padding: 0;
-    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    color: var(--gold-300);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .action-bar .book-bar__help a:active {
+    background: rgba(255, 255, 255, 0.09);
   }
   .book-bar .btn {
     min-height: 48px;
