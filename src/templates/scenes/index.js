@@ -30,3 +30,12 @@ export function sceneFor(ctx, s, inline) {
 
 /** the long-form section whose whole content is already in the scene of its page */
 export const heldByScene = (ctx, id) => id === 'forfaits' && !!ctx.scenes.forfaits?.on;
+
+/** the picture that opens each scene on a phone (« AVIF, else WebP »): it is on the first screen, it is asked for at once */
+const FIRST = {
+  'detailing-carrosserie': '/img/scenes/forfaits-tall.webp',
+};
+export const firstOfScene = (slug) => {
+  const file = FIRST[slug];
+  return file ? `\n<link rel="preload" as="image" media="(max-width: 760px)" type="image/${file.split('.').pop()}" href="${file}" fetchpriority="high">` : '';
+};
