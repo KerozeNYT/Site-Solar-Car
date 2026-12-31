@@ -50,13 +50,15 @@ export async function start(sec, { calm = false } = {}) {
 
   const open = (n, byHand = true) => {
     if (n === k || !blades[n]) return;
+    // (its photo first takes the place it has in the closed band: from there, it leaves with its car)
+    bring(blades[n]);
+    getComputedStyle(blades[n].querySelector('.lame__photo')).opacity;
     blades[k].classList.remove('is-open');
     words[k].classList.remove('is-on');
     k = n;
     deck.style.setProperty('--k', k);
     blades[k].classList.add('is-open');
     words[k].classList.add('is-on');
-    bring(blades[k]);
     if (!thrifty) bringMore();
     gild(true);
     if (!byHand) return;
