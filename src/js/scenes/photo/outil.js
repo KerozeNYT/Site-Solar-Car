@@ -261,10 +261,16 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     return at([photo.width / 2, photo.height / 2], s * clamp(560 / (photo.width * s), 1, 1.35));
   };
   const wider = ([a, b, c, d], kx, ky = kx) => [a - (c - a) * kx, b - (d - b) * ky, c + (c - a) * kx, d + (d - b) * ky];
-  /** the car around the windows already done */
+  /** the car around the windows already done, half way to the middle of the photo: its other windows
+   *  are on that side, and the next loop needs them on the screen */
   const aroundPanes = () => {
     const all = panes.map((w) => box(w.line));
-    return all.length ? fit(wider([min(...all.map((b) => b[0])), min(...all.map((b) => b[1])), max(...all.map((b) => b[2])), max(...all.map((b) => b[3]))], 0.75, 1)) : first();
+    if (!all.length) return first();
+    const b = [min(...all.map((b) => b[0])), min(...all.map((b) => b[1])), max(...all.map((b) => b[2])), max(...all.map((b) => b[3]))];
+    const { s } = fit(all.length > 1 ? wider(b, 0.14, 0.4) : wider(b, 0.75, 1));
+    const [x, y] = middle(b);
+    const free = max(0, room()[0] / s - b[2] + b[0]) * 0.35;
+    return at([x + clamp((photo.width / 2 - x) / 2, -free, free), y], s);
   };
   const fly = (to, ms = 620) => {
     const from = { ...view };
@@ -295,9 +301,11 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     const loop = loopOf(line, view.s);
     stroke = null;
     if (!loop) {
-      // a tap: the photo comes closer there, or goes back. The little drawing shows the gesture again
-      const [s, [a, b, c, d]] = [first().s, box(line)];
-      if (max(c - a, d - b) * view.s < 14) fly(view.s > s * 1.4 ? first() : at(line[0], s * 1.9), 460);
+      // a tap: the photo comes closer there, or goes back. A line: the photo follows it, as it would
+      // follow a finger that pulls it. And the little drawing shows the gesture again
+      const [s, [a, b, c, d], from, to] = [first().s, box(line), line[0], line.at(-1)];
+      if (max(c - a, d - b) * view.s < 14) fly(view.s > s * 1.4 ? first() : at(from, s * 1.9), 460);
+      else fly(hold({ s: view.s, x: view.x + (to[0] - from[0]) * view.s, y: view.y + (to[1] - from[1]) * view.s }), 340);
       dialog.classList.remove('is-hint');
       void dialog.offsetWidth;
       dialog.classList.add('is-hint');
