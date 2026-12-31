@@ -96,13 +96,13 @@ export const brefs = {
     key: { price: `${e(pair)} la paire`, note: 'pose comprise', time: `${hours(lightsBooking.minutesPerPair)} à l’atelier` },
     lead: 'Un film fumé découpé à la forme exacte de vos optiques, du voile léger au noir profond. Il se retire proprement.',
     title: 'Feux teintés près de Tours, *en bref*',
-    answer: `Faire teinter une paire de feux coûte ${e(pair)}, pose comprise, à l’atelier SOLAR CAR 37 de Vouvray, à ${min} minutes de Tours. Comptez environ ${hours(lightsBooking.minutesPerPair)} par paire. Un feu est un équipement homologué : un film peut être relevé au contrôle technique ou lors d’un contrôle routier, et nous vous l’expliquons avant la pose.`,
+    answer: `Faire teinter une paire de feux coûte ${e(pair)}, pose comprise, à l’atelier SOLAR CAR 37 de Vouvray, à ${min} minutes de Tours. Comptez environ ${hours(lightsBooking.minutesPerPair)} par paire. Un feu teinté n’est pas conforme pour circuler sur la voie publique : nous vous l’expliquons, et vous signez une décharge avant la pose.`,
     facts: [
       ['Prix', `${e(pair)} la paire, avant ou arrière. ${e(pair * 2)} pour les quatre feux.`],
       ['Durée', `Environ ${hours(lightsBooking.minutesPerPair)} par paire.`],
       ['Intensité', `${list(lights.shades.map((s) => `fumé ${s.id} %`)).replace(/^f/, 'F').replace(' et ', ' ou ')}, choisi avec vous.`],
       ['Retrait', 'Le film se dépose proprement si vous changez d’avis.'],
-      ['La loi', 'Un film modifie la lumière d’un feu homologué : [ce que dit la règle](/guides/feux-teintes-legal/).'],
+      ['La loi', 'Un feu teinté n’est pas conforme sur la voie publique : [ce que dit la règle](/guides/feux-teintes-legal/).'],
       ['Rendez-vous', '[En ligne](/reservation/?prestation=feux), seuls ou avec vos vitres.'],
     ],
     toc: [

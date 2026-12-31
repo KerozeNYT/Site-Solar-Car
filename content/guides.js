@@ -157,7 +157,7 @@ const baseGuides = [
           'vérifier la visibilité feux allumés et au freinage : nous le faisons avec vous à l’atelier, après la pose ;',
           'retenir qu’une photo montre une allure : elle ne prouve pas qu’un feu filmé reste conforme.',
         ],
-        p: [`À l’atelier, le covering fumé est facturé ${P.lightsPair} la paire de feux selon le véhicule ; le PPF teinté, plus épais, est chiffré sur devis.`],
+        p: [`À l’atelier, le film fumé est facturé ${P.lightsPair} la paire de feux ; le PPF teinté, plus épais, est chiffré sur devis.`],
       },
     ],
     faq: [

@@ -27,6 +27,7 @@ export async function renderSite(out, assets) {
   const { simulateurPage } = await load('src/templates/simulateur.js');
   const { simulateur } = await load('content/simulateur.js');
   const pricing = await load('content/pricing.js');
+  const regulation = await load('content/regulation.js');
   const B = await load('content/booking.js');
   // what the booking page offers (content/booking.js, prices from content/pricing.js)
   const booking = {
@@ -37,6 +38,7 @@ export async function renderSite(out, assets) {
     rearWindows: B.rearWindows,
     lightsBooking: B.lightsBooking,
     windshieldMinutes: B.windshieldMinutes,
+    headlightMinutes: B.atelierExtras.find((x) => x.id === 'phares').minutes,
     howHeard: B.howHeard,
     windshieldFilms: pricing.tint.windshield.films,
     windshieldColors: pricing.tint.windshield.colors,
@@ -267,6 +269,10 @@ export async function renderSite(out, assets) {
       // every price in plain lines (content/tarifs.js): what an assistant asked « combien ? » needs
       `## Tarifs (${pricing.vatNote}, pose comprise)`,
       ...tarifLines.map((t) => `- ${plain(t)}`),
+      '',
+      '## Ce que dit la loi en France',
+      `- Vitres : ${plain(regulation.glazingReminder)} À l’arrière, la teinte est libre si la voiture a deux rétroviseurs extérieurs.`,
+      `- Feux teintés : ${plain(regulation.lightsRule)} Le client signe une décharge avant la pose.`,
       '',
       // which category a car belongs to, model by model: « combien pour une Golf ? »
       `## ${tableau.title} (vitres teintées)`,

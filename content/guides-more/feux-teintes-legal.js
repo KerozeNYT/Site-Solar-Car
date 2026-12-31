@@ -57,7 +57,7 @@ export const sections = [
     ],
     list: [
       '*fumé 50 %* : l’optique paraît voilée sans être noire et le feu reste bien lumineux ; c’est notre conseil pour une voiture qui roule souvent de nuit, ou dont les feux sont déjà petits ;',
-      '*fumé 80 %* : feux éteints, l’optique prend un noir profond ; allumée, sa lumière est nettement plus atténuée. Nous le réservons aux feux assez puissants, et le risque de non-conformité grandit avec la teinte ;',
+      '*fumé 80 %* : feux éteints, l’optique prend un noir profond ; allumée, sa lumière est nettement plus atténuée. Nous le réservons aux feux assez puissants, et le risque d’être relevé lors d’un contrôle grandit avec la teinte ;',
       'dans les deux cas, la carrosserie change le rendu : sur une voiture noire, les feux fumés se fondent dans la ligne de l’arrière et le rouge ne ressort plus qu’allumé ; sur une voiture blanche, ils tranchent nettement, comme le montrent nos [réalisations](/realisations/).',
     ],
   },

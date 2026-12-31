@@ -238,7 +238,8 @@ function offerPrice(ctx, slug) {
   });
   if (slug === 'vitres-teintees') {
     const v = Object.values(P.tint.rearPackage);
-    return spec(Math.min(P.tint.frontOnly, ...v), Math.max(...v) + P.tint.frontWithRear);
+    // the dearest: a van, or a Tesla Model 3 with its whole rear window
+    return spec(Math.min(P.tint.frontOnly, ...v), Math.max(...v, P.tint.rearPackage.berline + P.tint.wholeRearWindow) + P.tint.frontWithRear);
   }
   if (slug === 'feux-arriere-teintes') return spec(P.lights.perPair.min, P.lights.perPair.max * 2);
   if (slug === 'renovation-phares') return spec(P.headlights.renovation, P.headlights.renovation + P.headlights.options.reduce((a, o) => a + o.price, 0));
@@ -615,7 +616,7 @@ function accessPlan(ctx) {
     .map((p) => `<span class="plan__place plan__place--${p.kind}${p.align !== 'middle' ? ` plan__place--${p.align}` : ''}${p.minor ? ' plan__place--minor' : ''}" style="${at(p)}">${esc(p.name)}</span>`)
     .join('');
   const streets = PLAN.streets
-    .map((p) => `<span class="plan__street${/Entrepreneurs/.test(p.name) ? ' plan__street--home' : ''}" style="${at(p)};--a:${p.angle}deg">${esc(p.name)}</span>`)
+    .map((p) => `<span class="plan__street${/Entrepreneurs/.test(p.name) ? ' plan__street--home' : ''}" style="${at(p)};--a:${p.angle}deg">${esc(p.name.replace(/'/g, '’'))}</span>`)
     .join('');
   const pin = (cls, p) => `<span class="plan__pin ${cls}" style="${at(p)}" aria-hidden="true"><i></i></span>`;
   const { km } = fromTours;
@@ -1464,7 +1465,7 @@ function offersFor(ctx, slug) {
     return { offers: { '@type': 'Offer', name: covering.dechromage.label, priceCurrency: 'EUR', priceSpecification: { ...ttc, minPrice: String(covering.dechromage.from) }, description: 'Prix de départ ; le montant exact dépend des pièces et est fixé par un devis gratuit' } };
   if (slug === 'feux-arriere-teintes')
     return {
-      offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: String(lights.perPair.min), highPrice: String(lights.perPair.max), offerCount: '2', description: 'Covering fumé : prix indicatif par paire de feux, selon le véhicule' },
+      offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: String(lights.perPair.min), highPrice: String(lights.perPair.max), offerCount: '2', description: 'Film fumé, la paire de feux, pose comprise' },
     };
   if (slug === 'renovation-phares')
     return {
@@ -1482,6 +1483,8 @@ function offersFor(ctx, slug) {
   const items = [
     ...vehicleTypes.map((v) => offer(`Vitres teintées 3/4 arrière : ${v.label}`, tint.rearPackage[v.id])),
     ...vehicleTypes.map((v) => offer(`Vitres teintées véhicule complet : ${v.label}`, tint.rearPackage[v.id] + tint.frontWithRear)),
+    offer('Vitres teintées 3/4 arrière : Tesla Model 3, lunette entière', tint.rearPackage.berline + tint.wholeRearWindow),
+    offer('Vitres teintées véhicule complet : Tesla Model 3, lunette entière', tint.rearPackage.berline + tint.frontWithRear + tint.wholeRearWindow),
     offer('Vitres avant seules', tint.frontOnly),
   ];
   const prices = items.map((o) => Number(o.price));
@@ -2755,7 +2758,9 @@ export function jobPage(ctx, r) {
       ? `Un créneau de ${hours(rules.jobMinutes)}`
       : s.slug === 'feux-arriere-teintes' && ctx.booking?.lightsBooking
         ? `Environ ${hours(ctx.booking.lightsBooking.minutesPerPair)} par paire de feux`
-        : 'Confirmée au devis, selon le véhicule';
+        : s.slug === 'renovation-phares' && ctx.booking?.headlightMinutes
+          ? `Environ ${hours(ctx.booking.headlightMinutes)}`
+          : 'Confirmée au devis, selon le véhicule';
   const guide = (ctx.guides || []).find((g) => g.service === s.slug);
   // the job before and the job after in the gallery: every job page is linked from two others at
   // least (some had three links in the whole site, and Google had not read them; 30 December 2026)
@@ -2764,7 +2769,7 @@ export function jobPage(ctx, r) {
   const beside = all.length > 2 ? [all[(at - 1 + all.length) % all.length], all[(at + 1) % all.length]] : [];
   const facts = [
     ['Prestation', `<a href="/${esc(s.slug)}/">${esc(s.name)}</a>`],
-    ['Prix', price === 'sur devis' ? 'Sur devis, selon le véhicule' : `${esc(price.charAt(0).toUpperCase() + price.slice(1))}, ${s.slug === 'covering-dechromage' ? 'partiel sur devis' : 'selon le véhicule'} (<a href="/tarifs/">tous nos tarifs</a>)`],
+    ['Prix', price === 'sur devis' ? 'Sur devis, selon le véhicule' : `${esc(price.charAt(0).toUpperCase() + price.slice(1))}${{ 'covering-dechromage': ', partiel sur devis', 'feux-arriere-teintes': '', 'renovation-phares': '' }[s.slug] ?? ', selon le véhicule'} (<a href="/tarifs/">tous nos tarifs</a>)`],
     ['Immobilisation', esc(time)],
     s.slug === 'vitres-teintees' && ['Film', 'Nano-céramique, garanti à vie'],
     ['Rendez-vous', bookWord ? `<a href="/reservation/?prestation=${bookWord}">En ligne</a>, ou par téléphone` : `<a href="/contact/?prestation=${esc(s.slug)}">Devis gratuit</a>, réponse sous 48\u00a0h ouvrées`],

@@ -9,6 +9,7 @@
  */
 import { quote, bookableVehicles, tintFormulas, lightsBooking, bookingRules, formatDuration, itemName } from '../../content/booking.js';
 import { vatNote } from '../../content/pricing.js';
+import { glazing, lightsRule } from '../../content/regulation.js';
 import { find } from './voiture-liste.js';
 
 const ids = (list) => list.map((x) => x.id);
@@ -41,6 +42,15 @@ function read(input) {
   return { config, car: car?.name };
 }
 
+/** the law goes with the price: « 100 € les vitres avant, toutes les teintes » is not an answer without it */
+function rule({ tint, lights }) {
+  const said = [
+    tint && tint.formula !== 'rear' && `À l’avant, la loi demande au moins ${glazing.frontMin} % de lumière, vitre et film compris : un film foncé n’y est pas autorisé pour circuler.`,
+    lights && `${lightsRule} Le client signe une décharge avant la pose.`,
+  ].filter(Boolean);
+  return said.length ? { regle: said.join(' ') } : {};
+}
+
 function price(input) {
   const { erreur, config, car } = read(input);
   if (erreur) return { erreur };
@@ -52,6 +62,7 @@ function price(input) {
     total_eur: q.total,
     duree: formatDuration(q.minutes),
     acompte_eur: q.deposit,
+    ...rule(config),
     note: `Pose comprise, même prix pour toutes les teintes. ${vatNote}. Prix confirmé à l’atelier, à Vouvray, près de Tours.`,
   };
 }
@@ -88,6 +99,7 @@ const tools = (form) => [
         creneaux: days.slice(0, 8).map((d) => ({ date: d.date, heures: d.times })),
         ...(!days.length && { note: 'Aucun créneau libre dans les 14 jours qui suivent cette date. Essayez une date plus tardive, ou appelez l’atelier au 06 12 04 57 00.' }),
         duree: formatDuration(q.minutes),
+        ...rule(config),
         pour_reserver: `${location.origin}/reservation/`,
       };
     },

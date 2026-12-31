@@ -157,7 +157,7 @@ export const tarifs = {
         ...lightsBooking.pairs.map((p) => ({ name: p.count > 1 ? 'Les quatre feux' : p.label, small: p.count > 1 ? 'avant et arrière' : 'la paire', prices: [vinyl.perPair.max * p.count] })),
         ...lights.materials.filter((m) => m !== vinyl).map((m) => ({ name: m.label, small: 'plus épais, contre les petits impacts', prices: [m.validated ? m.perPair.max : null] })),
       ],
-      note: 'Un feu est un équipement homologué : un film peut être relevé au contrôle technique ou sur la route. Nous vous l’expliquons avant la pose.',
+      note: 'Un feu teinté n’est pas conforme sur la voie publique : nous vous l’expliquons, et vous signez une décharge avant la pose.',
       main: { label: 'Prendre RDV', href: '/reservation/?prestation=feux', online: true },
       page: { label: 'Les feux teintés en détail', href: '/feux-arriere-teintes/' },
     },
