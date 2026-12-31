@@ -29,7 +29,7 @@ export const simulateur = {
   withPhoto: {
     seo: {
       title: 'Simulateur vitre teintée sur votre voiture | SOLAR CAR 37',
-      description: `Essayez une teinte de ${darkest} à ${lightest} % sur une photo de votre voiture, puis voyez-la de nuit, depuis l’habitacle. Gratuit, sans compte, photo jamais envoyée.`,
+      description: `Essayez une teinte de ${darkest} à ${lightest} % sur une photo de votre voiture, puis voyez-la de nuit, depuis l’habitacle. Gratuit, sans compte, photo gardée sur votre appareil.`,
     },
     h1: 'Simulateur de vitres teintées : *essayez la teinte sur votre voiture*',
     door: ['Votre photo', 'Essayer sur votre photo'], // beside the two buttons: what is read, what is said aloud
