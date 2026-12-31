@@ -25,4 +25,8 @@ export default {
   where: 'Atelier à Vouvray, près de Tours. Devis gratuit.',
   said: 'Nos réalisations, voitures détourées',
   all: { label: 'Voir tous les tarifs', href: '/tarifs/' },
+  // the visitor's car, said here or on another page (docs/SCENES.md): its price takes the place of
+  // {prix}, on the band of the windows too, and the second sentence shows
+  car: 'Vitres arrière de [votre voiture](/guides/prix-vitres-teintees-tours/#modeles) : [{prix}](rear).',
+  sure: 'Prix confirmé à l’atelier.',
 };

@@ -1,5 +1,5 @@
 import { esc, rich } from '../pages.js';
-import { nb } from './commun.js';
+import { carMarks, nb } from './commun.js';
 import { brefs } from '../../../content/bref.js';
 import CUTS from '../../../content/scenes/decoupes.js';
 
@@ -29,6 +29,9 @@ export function bandesScene(ctx, { title, price, alt }) {
     const place = `--i:${i};${box([x0, y0, x1, y1])};--y1:${y1};--fx:${fx};--fy:${fy};--fw:${n(fx1 - fx)};--ratio:${n(ratio)};--v:${cut?.line ?? 0.5}${cut?.near ? `;${box(cut.near, 'n')}` : ''}${part ? `;--part:${part}` : ''}${sol ? `;--sol:${sol}` : ''}`;
     // « les deux phares » under the name « Rénovation de phares »: once is enough
     const p = nb(price(slug).replace('les deux phares', 'les deux'));
+    const P = p.charAt(0).toUpperCase() + p.slice(1);
+    // (the price of the windows is the one of the visitor's car, once it is said: src/js/voiture.js)
+    const car = slug === 'vitres-teintees';
     const two = (name, avif, webp) => `<source media="${LYING}" type="image/avif" ${avif}="${D}${name}.avif"><source media="${LYING}" ${avif}="${D}${name}.webp">`;
     const now = open ? 'srcset' : 'data-srcset';
     const book = brefs[slug]?.book;
@@ -36,8 +39,8 @@ export function bandesScene(ctx, { title, price, alt }) {
         <a class="lame" href="/${slug}/" aria-describedby="lame-${i}"${photo ? '' : ' data-hero'} draggable="false">
           <picture class="lame__photo">${cut ? two(`${id}-460`, 'srcset') : ''}<img src="${RP}${id}-960.webp" width="960" height="${Math.round(960 / ratio)}" alt="${esc(alt(id))}" loading="lazy" decoding="async" draggable="false"></picture>
           ${cut ? `<picture class="lame__bande" aria-hidden="true"><source type="image/avif" srcset="${D}${id}-bande.avif"><img src="${D}${id}-bande.webp" width="800" height="150" alt="" loading="lazy" decoding="async" draggable="false"></picture>` : ''}
-          <span class="lame__dos" aria-hidden="true"><b>${esc(s.name)}</b><i>${p}</i></span>
-          <span class="lame__pied"><h3 class="lame__nom">${esc(s.name)}</h3><span class="lame__prix">${p.charAt(0).toUpperCase() + p.slice(1)}</span></span>
+          <span class="lame__dos" aria-hidden="true"><b>${esc(s.name)}</b><i${car ? ' data-voiture-prix="rear"' : ''}>${p}</i></span>
+          <span class="lame__pied"><h3 class="lame__nom">${esc(s.name)}</h3><span class="lame__prix">${car ? `<span data-voiture-prix="rear">${P}</span> <small class="avec-voiture">pour <span data-voiture>votre voiture</span></small>` : P}</span></span>
           <span class="lame__go" aria-hidden="true">${ARROW}</span>
         </a>
         ${cut ? `<picture class="lame__sortie${cut.soft ? ' is-soft' : ''}" aria-hidden="true">${two(`${id}-tel`, now)}<source type="image/avif" ${now}="${D}${id}.avif"><img ${open ? 'src' : 'data-src'}="${D}${id}.webp" width="${cut.px[0]}" height="${cut.px[1]}" alt="" decoding="async"${open ? ' loading="lazy"' : ''} draggable="false"></picture>` : ''}
@@ -51,6 +54,6 @@ export function bandesScene(ctx, { title, price, alt }) {
       </ul>
       <div class="bandes__phrases">${c.blades.map(({ slug }, i) => `<p id="lame-${i}"${i === c.first ? ' class="is-on"' : ''}>${nb(ctx.services.find((x) => x.slug === slug).short)}</p>`).join('')}</div>
     </div></div>
-    <div class="bandes__suite"><a class="bandes__tarifs" href="${esc(c.all.href)}">${esc(c.all.label)} ${ARROW}</a><p class="simu">${esc(c.said)}</p></div>
+    <div class="bandes__suite"><p class="bandes__votre">${carMarks(nb(c.car.replace('{prix}', price('vitres-teintees'))))} <span class="avec-voiture"><span class="sans-devis">${esc(c.sure)}</span></span></p><a class="bandes__tarifs" href="${esc(c.all.href)}">${esc(c.all.label)} ${ARROW}</a><p class="simu">${esc(c.said)}</p></div>
   </section>`;
 }

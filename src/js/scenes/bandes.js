@@ -11,6 +11,7 @@
  * at a time, the one the scroll opens next) and gives the golden button of the screen to what this
  * service asks for.
  */
+import { kept as car } from '../voiture-connue.js';
 import { clamp } from './stage.js';
 
 const KEPT = 'sc37-lame';
@@ -62,7 +63,8 @@ export async function start(sec, { calm = false } = {}) {
 
   // --- the golden button: one on the screen, in the bar of a phone, in the header of a computer.
   // While the deck is there, it is the one the open service asks for, and it carries the service:
-  // the appointment for what is booked online (`data-rdv`), the quote for the others
+  // the appointment for what is booked online (`data-rdv`), the quote for the others, and for the
+  // windows of a car whose price is on quote (src/js/voiture.js)
   const pairs = [
     ['.action-bar > a[href^="/contact/"]', '.action-bar > a[href^="/reservation/"]', 'action-bar__main'],
     ['.site-header__quote', '.site-header__book', 'btn--gold', 'btn--ghost'],
@@ -70,14 +72,17 @@ export async function start(sec, { calm = false } = {}) {
     .map(([a, b, ...cls]) => ({ quote: document.querySelector(a), book: document.querySelector(b), cls }))
     .filter((p) => p.quote && p.book)
     .map((p) => ({ ...p, was: [p.quote, p.book].map((el) => [el, el.className, el.getAttribute('href')]) }));
+  let here = false;
   const gild = (on) => {
+    here = on;
     for (const { quote, book, cls, was } of pairs) {
       for (const [el, name, href] of was) {
         if (el.className !== name) el.className = name;
         el.setAttribute('href', href);
       }
       if (!on || !was.some(([, name]) => name.includes(cls[0]))) continue;
-      const { rdv, devis } = blades[k].dataset;
+      const { devis } = blades[k].dataset;
+      const rdv = (devis !== 'vitres-teintees' || car()?.type !== 'devis') && blades[k].dataset.rdv;
       const [main, other] = rdv ? [book, quote] : [quote, book];
       main.classList.add(cls[0]);
       other.classList.remove(cls[0]);
@@ -86,6 +91,8 @@ export async function start(sec, { calm = false } = {}) {
       if (rdv) book.setAttribute('href', `${book.pathname}?prestation=${rdv}`);
     }
   };
+
+  addEventListener('sc37:voiture', () => gild(here));
 
   // --- the scroll, on a phone: where the page is along the track says which band is open. A touch
   // shifts that count, and the scroll goes on from there
