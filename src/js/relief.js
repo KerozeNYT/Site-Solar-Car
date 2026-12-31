@@ -290,7 +290,10 @@ export function startRelief(images, { software = false } = {}) {
     p.scene = null;
     p.shown = false;
     p.start = 0;
-    p.canvas?.remove();
+    if (p.canvas) {
+      p.canvas.width = p.canvas.height = 0; // Safari only gives the memory of a thrown-away canvas back much later
+      p.canvas.remove();
+    }
     p.canvas = null;
   }
 

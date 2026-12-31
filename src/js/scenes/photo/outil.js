@@ -117,10 +117,12 @@ const middle = ([a, b, c, d]) => [(a + c) / 2, (b + d) / 2];
 export async function open(file, { box: template, calm, onFile, inApp }) {
   const starting = ready();
   let gone = false;
+  let tidy = () => {};
   const { dialog, close, $, step } = openBox(template, () => {
     gone = true;
     starting.then((run) => run('forget'));
     removeEventListener('resize', sized);
+    tidy();
   });
   const stage = $('.essai__stage');
   const world = $('.essai__world');
@@ -589,7 +591,16 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     g.textAlign = 'right';
     g.fillStyle = '#e3c27a';
     g.fillText('solarcar37.fr', c.width - foot * 0.6, photo.height + foot * 0.53);
-    return new Promise((ok) => c.toBlob((b) => ok(new File([b], `simulation-vitres-${vlt}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', 0.9));
+    return new Promise((ok) =>
+      c.toBlob(
+        (b) => {
+          c.width = c.height = 0; // one per shade tried: Safari would keep them all, and has little room
+          ok(new File([b], `simulation-vitres-${vlt}.jpg`, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.9
+      )
+    );
   }
   const taken = () => (shot ||= develop());
   async function keep() {
@@ -635,6 +646,11 @@ export async function open(file, { box: template, calm, onFile, inApp }) {
     if (photo) fly(aroundPanes(), 200);
   }
   addEventListener('resize', sized);
+  // closed: the photo gives its memory back at once (Safari waits, and several photos would fill it)
+  tidy = () => {
+    clearTimeout(later);
+    setTimeout(() => [...dialog.querySelectorAll('canvas'), ...panes.flatMap((w) => w.layers || [])].forEach((c) => (c.width = c.height = 0)), 1500);
+  };
   glasses(
     dialog,
     (t, near) => {
