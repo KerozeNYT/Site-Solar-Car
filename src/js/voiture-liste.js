@@ -16,14 +16,14 @@ const key = (t) => split(t).join('');
 const usual = courantes.split(', ');
 const spelt = { etech: 'E-Tech' }; // « megane » → « Mégane »
 
-/** one car: its shape, its make and model; the words to compare; `open`: its category to confirm */
-const entry = (type, make, model, open) => {
+/** one car: its shape, its make and model; the words to compare */
+const entry = (type, make, model) => {
   const words = model.split(' ');
   for (const w of [...make.split(' '), ...words]) spelt[key(w)] = w;
-  return { type, make, model, open, words, keys: words.map(key), brand: split(make), rank: (usual.indexOf(model) + 1 || 99) };
+  return { type, make, model, words, keys: words.map(key), brand: split(make), rank: (usual.indexOf(model) + 1 || 99) };
 };
 export const cars = Object.entries(voitures).flatMap(([type, makes]) =>
-  Object.entries(makes).flatMap(([make, models]) => models.split(', ').map((m) => entry(type, make, m.replace('?', ''), m.endsWith('?'))))
+  Object.entries(makes).flatMap(([make, models]) => models.split(', ').map((m) => entry(type, make, m.replace('?', ''))))
 );
 /** the shapes answer too: « suv », « break » */
 const shapes = tintVehicles.filter((v) => v.id !== 'tesla').map((v) => ({ ...entry(v.id, '', v.label), shape: true }));

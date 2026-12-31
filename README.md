@@ -94,6 +94,8 @@ Les fichiers sources (`.glb`, `.usdz`) restent hors du dépôt ; seuls les modè
 
 Sécurité : `scripts/security.mjs` écrit au build la Content-Security-Policy de chaque page (balise meta) et, pour la production, `_headers` (Netlify, Cloudflare Pages), les en-têtes de `.htaccess` (Apache, OVH) et `/.well-known/security.txt` ; un service externe ajouté dans `content/site.js` (réservation, flux Instagram) y est autorisé automatiquement. Détails et actions hors code : `docs/SECURITE.md`. Référencement local hors du site (fiche Google, avis, annuaires) : `docs/SEO-LOCAL.md`. Prompt maître du référencement (Search Console, mots-clés, contrôle technique, fiche Google, citations par les IA), à relancer chaque mois : `docs/PROMPT-MASTER-SEO.md` ; il tient la carte des mots-clés et un relevé daté dans `docs/SEO-SUIVI.md`, et son contrôle technique (liens, redirections, titres, données structurées, sur `dist/` et sur le site en ligne) est `node scripts/seo-audit.mjs --live https://www.solarcar37.fr`.
 
+Scènes dessinées et « votre voiture » (changer un texte, un prix, la liste des modèles, éteindre une scène) : `docs/SCENES.md`.
+
 Statistiques de visite (sans cookie, comptées par le serveur de réservation, page `/stats` réservée à l'atelier) : `docs/STATISTIQUES.md`.
 
 Espace atelier (back-office : rendez-vous en ligne, fichier clients exportable, codes promo, bandeau du site, parrainage), sur le serveur de réservation, connexion par code e-mail : `docs/ATELIER.md`.
