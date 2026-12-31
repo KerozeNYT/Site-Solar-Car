@@ -4,7 +4,8 @@
  * drawing take the shade chosen in the scene above (src/js/scenes/teinte.js), the car is the visitor's own
  * when it is known (src/js/voiture.js).
  */
-import { chosenShade, dress, knownCar } from './scenes/teinte.js';
+import { chosenShade, dress } from './scenes/teinte.js';
+import { kept, shapeOf } from './voiture-connue.js';
 
 const euros = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')}\u00a0€`;
 const ZONES = {
@@ -22,12 +23,12 @@ export function startTintSimple(section) {
   const usual = at('what').textContent.match(/\d+/)[0]; // the shade written in the page
   const drawn = form.elements.car.value; // the car drawn in the page
   let shade = chosenShade();
-  let mine = knownCar();
+  let mine = null; // the visitor's car
 
   function update() {
-    // (the visitor's car has its price on quote: no category is ticked, the drawing stays)
+    // (the visitor's car has its price on quote: no category is ticked, the closest shape is drawn)
     const kind = form.elements.car.value;
-    const car = cars.find((c) => c.id === (kind || drawn));
+    const car = cars.find((c) => c.id === (kind || shapeOf(mine)));
     const zone = form.elements.zone.value;
     const [windows, detail, formula] = ZONES[zone];
     const price = kind && car.price?.[zone];
@@ -40,6 +41,7 @@ export function startTintSimple(section) {
     at('forme').textContent = car.word;
     at('figure').textContent = said;
     at('price').textContent = said;
+    at('pose').hidden = !price;
     at('what').textContent = `${windows} ${own ? `de votre\u00a0${mine.short}` : `d’${car.word}`}${zone === 'front' ? '' : `, en ${shade || usual}\u00a0%`}`;
     at('price-note').textContent =
       price && car.whole && zone !== 'front' ? ` La lunette est teintée jusqu’à la bande foncée d’origine ; lunette entière : ${euros(price + car.whole)}.` : '';
@@ -60,8 +62,8 @@ export function startTintSimple(section) {
     }
   }
   const take = (c) => {
-    mine = c;
-    const type = c ? c.type : form.elements.car.value || drawn; // (« devis » is no category: none is ticked)
+    mine = c && (c.type === 'devis' || cars.some((v) => v.id === c.type)) ? c : null;
+    const type = mine ? mine.type : form.elements.car.value || drawn; // (« devis » is no category: none is ticked)
     for (const r of form.querySelectorAll('[name="car"]')) r.checked = r.value === type;
     update();
   };
@@ -72,5 +74,5 @@ export function startTintSimple(section) {
     shade = e.detail.vlt;
     update();
   });
-  take(mine);
+  take(kept());
 }
