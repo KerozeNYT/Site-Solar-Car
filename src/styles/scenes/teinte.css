@@ -192,6 +192,17 @@
   font: italic 400 calc(var(--u) * 273) / 0.7 var(--font-serif);
   letter-spacing: -0.02em;
 }
+/* light on the wall at the height of the windows: what a shade takes away is seen in the glass */
+.teinte__chiffre::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--u) * -375);
+  bottom: calc(var(--u) * -80);
+  width: calc(var(--u) * 700);
+  height: calc(var(--u) * 290);
+  background: radial-gradient(closest-side, rgba(226, 206, 222, 0.46), rgba(206, 186, 214, 0.24) 55%, transparent);
+  opacity: 0.7;
+}
 .teinte .teinte__chiffre span,
 .tsim__figure,
 .usine__total {
@@ -531,6 +542,9 @@
     --h: calc(var(--w) * 0.625);
     --u: min(calc(var(--w) / 1920), calc((var(--area) - 8px) / 784));
     --sol: calc(var(--u) * 10);
+  }
+  .teinte__chiffre::before {
+    opacity: 1;
   }
   .teinte__cadre {
     left: auto;
@@ -1051,7 +1065,7 @@ html:not(.js) .usine__reglages {
   height: calc(var(--l) * 0.66);
   margin-inline: calc(50% - 50vw);
   overflow: hidden;
-  background: radial-gradient(closest-side, rgba(196, 134, 62, 0.34), rgba(120, 78, 60, 0.12) 55%, transparent) 50% 0 / var(--l) 96% no-repeat;
+  background: radial-gradient(closest-side, rgba(232, 206, 190, 0.4), rgba(214, 180, 160, 0.16) 60%, transparent) 50% 42% / calc(var(--l) * 0.94) 56% no-repeat, radial-gradient(closest-side, rgba(196, 134, 62, 0.34), rgba(120, 78, 60, 0.12) 55%, transparent) 50% 0 / var(--l) 96% no-repeat;
 }
 .tsim__stage .teinte__auto {
   left: calc(50% - var(--l) / 2);
