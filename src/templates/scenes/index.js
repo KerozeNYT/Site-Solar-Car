@@ -20,7 +20,7 @@ export function sceneFor(ctx, s, inline) {
   const section = (id) => (s.sections || []).find((x) => x.id === id);
   const scene = {
     'detailing-carrosserie': () => forfaitsScene(ctx, section('forfaits'), inline),
-    'vitres-teintees': () => teinteScene(ctx),
+    'vitres-teintees': () => teinteScene(ctx) + (process.env.ESSAI_PHOTO ? photoScene(ctx) : ''),
     'renovation-phares': () => pharesScene(ctx),
     'ciel-etoile': () => cielScene(ctx),
     'covering-dechromage': () => filmScene(ctx),
