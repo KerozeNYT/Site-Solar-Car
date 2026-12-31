@@ -1,4 +1,5 @@
 /* The site's style sheet: the base (main.css), then one file per drawn scene (src/js/scenes/). */
+@import './polices.css';
 @import './main.css';
 @import './scenes/commun.css';
 @import './scenes/voiture.css';

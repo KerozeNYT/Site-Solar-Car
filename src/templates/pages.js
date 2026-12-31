@@ -340,8 +340,8 @@ ${noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robo
 <link rel="icon" href="/favicon-192.png?v=2" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="${touchIcon}">
 <link rel="manifest" href="${manifest}">
-${(ctx.assets.fonts || [ctx.assets.font]).map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 ${preload}
+${(ctx.assets.fonts || [ctx.assets.font]).map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="${ctx.assets.css}">
 <script>(function(d){var c=d.documentElement.classList,n=navigator.connection;c.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(n&&(n.saveData||/2g|3g/.test(n.effectiveType||'')))&&!/[?&]static\\b/.test(location.search))c.add('tour-live');addEventListener('pagereveal',function(e){try{var k='sc37-photo',p=JSON.parse(sessionStorage.getItem(k)),s=d.documentElement.style;sessionStorage.removeItem(k);if(e.viewTransition&&p){s.setProperty('--photo','url("'+p[0]+'")');s.setProperty('--photo-at',p[1])}}catch(x){}})})(document)</script>
 ${themeScript}

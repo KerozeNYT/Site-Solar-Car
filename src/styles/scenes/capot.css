@@ -26,12 +26,22 @@
 .capot__lines .capot__cta {
   margin-top: 16px;
 }
+/* the hand has polished nothing under a still picture: the sentence says something else */
+.tour-live .capot:not(.is-still, .is-tired) .capot__rest,
+:root:not(.tour-live) .capot__live,
+.capot:is(.is-still, .is-tired) .capot__live {
+  display: none;
+}
 .capot .simu {
   position: absolute;
   z-index: 2;
   right: var(--gutter);
   bottom: calc(118px + env(safe-area-inset-bottom, 0px));
   margin: 0;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(7, 8, 10, 0.72);
+  color: var(--text-2);
 }
 .tour-live .capot:not(.is-still) {
   height: 320vh;
@@ -85,5 +95,49 @@
   }
   .capot .simu {
     bottom: 28px;
+  }
+}
+/* the words are read on black: from the left on a wide screen, from the top on a small phone */
+.capot__stage::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+@media (min-aspect-ratio: 1/1) {
+  .capot__stage::after {
+    background: linear-gradient(100deg, rgba(7, 8, 10, 0.8) 16%, rgba(7, 8, 10, 0) 48%);
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .capot__stage::after {
+    background: linear-gradient(rgba(7, 8, 10, 0.9) 48%, rgba(7, 8, 10, 0) 74%);
+  }
+  .capot__words {
+    top: calc(var(--header-h) + 20px);
+  }
+  .capot__lines {
+    margin-top: 12px;
+    font-size: 1.0625rem;
+  }
+}
+/* a phone held sideways */
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .capot__words {
+    top: calc(var(--header-h) + 12px);
+  }
+  .capot__words .giant {
+    font-size: 2.125rem;
+  }
+  .capot__lines {
+    margin-top: 10px;
+    font-size: 1rem;
+  }
+  .capot__lines .capot__cta {
+    margin-top: 10px;
+  }
+  .capot__stage::after {
+    background: linear-gradient(100deg, rgba(7, 8, 10, 0.9) 34%, rgba(7, 8, 10, 0) 62%);
   }
 }

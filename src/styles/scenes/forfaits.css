@@ -9,7 +9,7 @@
 .forfaits__stage {
   height: calc(100vh - var(--header-h));
   height: calc(100svh - var(--header-h));
-  min-height: 560px;
+  min-height: 620px;
   max-height: 900px;
   isolation: isolate;
   touch-action: pan-y;
@@ -71,8 +71,38 @@
   top: 73%;
   --turn: 0.8deg;
 }
+.forfaits__head h2 {
+  margin: 0;
+}
+.forfaits__head .giant {
+  display: block;
+}
+.forfaits__sub {
+  display: block;
+  margin-top: 9px;
+  color: var(--text-2);
+  font: 400 clamp(0.9375rem, 4.1vw, 1.0625rem)/1.2 var(--font);
+  letter-spacing: -0.01em;
+}
 .forfaits .simu {
-  margin: 9px 0 0;
+  position: absolute;
+  z-index: 3;
+  right: var(--gutter);
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(7, 8, 10, 0.72);
+  color: var(--text-2);
+}
+@media (max-width: 349px) {
+  .forfaits .tape__note {
+    display: none;
+  }
+  .forfaits__sub {
+    font-size: 0.875rem;
+    letter-spacing: -0.02em;
+  }
 }
 .forfaits__below {
   position: relative;
@@ -129,7 +159,7 @@
 }
 .forfait__price {
   margin: 0;
-  font-family: 'Archivo Geant', var(--font);
+  font-family: var(--font-giant);
   font-weight: 600;
   font-stretch: 112%;
   font-size: clamp(3rem, 15vw, 3.75rem);
@@ -179,6 +209,10 @@
     .forfait {
       display: none;
     }
+    /* a link to one package (« #forfait-signature »), before the scene has ticked it */
+    .forfaits:not([data-choix]) .forfait:target {
+      display: block;
+    }
     .forfaits__below:has(#choix-essentiel:checked) [data-forfait='essentiel'],
     .forfaits__below:has(#choix-eclat:checked) [data-forfait='eclat'],
     .forfaits__below:has(#choix-correction:checked) [data-forfait='correction'],
@@ -219,8 +253,15 @@
   .forfaits__pick {
     display: none;
   }
-  .forfaits .simu {
+  .forfaits__sub {
     margin-top: 14px;
+    font-size: 1.25rem;
+  }
+  .forfaits .simu {
+    top: calc(7% + clamp(3.2rem, 5.8vw, 5.6rem) + 14px);
+    right: max(var(--gutter), 50% - 640px);
+    bottom: auto;
+    background: none;
   }
   .forfaits__below {
     margin-top: calc(min(100svh - 140px, 56vw) * -0.24);

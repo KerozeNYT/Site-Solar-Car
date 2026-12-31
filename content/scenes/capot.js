@@ -5,6 +5,8 @@ export default {
   // the finger of a phone, the hand on a computer
   thumb: 'Votre pouce vient de le polir.',
   hand: 'Votre main vient de le polir.',
+  // under the still picture (less motion asked, no graphics card)
+  still: 'Au milieu, il vient d’être poli.',
   after: 'Nous le faisons sur votre voiture. Polissage dès {prix}.',
   cta: { label: 'Voir les quatre forfaits', href: '/detailing-carrosserie/' },
 };
