@@ -30,7 +30,8 @@ export function bandesScene(ctx, { title, price, alt }) {
     const box = ([a, b, c2, d], p = '') => `--${p}x0:${a};--${p}y0:${b};--${p}bw:${n(c2 - a)};--${p}r:${n((d - b) / (c2 - a) / ratio)}`;
     const place = `--i:${i};${box([x0, y0, x1, y1])};--y1:${y1};--fx:${fx};--fy:${fy};--fw:${n(fx1 - fx)};--ratio:${n(ratio)};--v:${cut?.line ?? 0.5}${cut?.near ? `;${box(cut.near, 'n')}` : ''}${part ? `;--part:${part}` : ''}${sol ? `;--sol:${sol}` : ''}`;
     // « les deux phares » under the name « Rénovation de phares »: once is enough
-    const p = nb(price(slug).replace('les deux phares', 'les deux'));
+    // (and a full no-break space in the thousands: this font has no thin one, Chrome draws it too thin to be seen)
+    const p = nb(price(slug).replace('les deux phares', 'les deux')).replace(/\u202f/g, '\u00a0');
     const P = p.charAt(0).toUpperCase() + p.slice(1);
     // (the price of the windows is the one of the visitor's car, once it is said: src/js/voiture.js)
     const car = slug === 'vitres-teintees';
