@@ -1,6 +1,6 @@
 {
  "/": {
-  "hash": "4e99f8495f0c9424",
+  "hash": "9a54fc255e5afd9c",
   "date": "2026-12-31"
  },
  "/404.html": {
@@ -16,7 +16,7 @@
   "date": "2026-12-16"
  },
  "/atelier-vouvray/": {
-  "hash": "74b0205c891fb625",
+  "hash": "600a88ffaf7c5438",
   "date": "2026-12-31"
  },
  "/carte-cadeau/": {
@@ -40,7 +40,7 @@
   "date": "2026-12-31"
  },
  "/contact/": {
-  "hash": "d98ae22307fe4dca",
+  "hash": "397cebef45e4c71e",
   "date": "2026-12-31"
  },
  "/contact/merci/": {
@@ -64,7 +64,7 @@
   "date": "2026-12-31"
  },
  "/design/vitres-teintees-chapitres/": {
-  "hash": "bb50f94186b4ace3",
+  "hash": "c9ed4d9e9e65d5dd",
   "date": "2026-12-31"
  },
  "/detailing-carrosserie/": {
@@ -76,7 +76,7 @@
   "date": "2026-12-31"
  },
  "/feux-arriere-teintes/": {
-  "hash": "19b0c129ea1bb5b1",
+  "hash": "1d63453dd76dad6e",
   "date": "2026-12-31"
  },
  "/guides/": {
@@ -108,7 +108,7 @@
   "date": "2026-12-31"
  },
  "/guides/feux-teintes-legal/": {
-  "hash": "597967a491b11925",
+  "hash": "5724f5bcfac033b6",
   "date": "2026-12-31"
  },
  "/guides/film-nano-ceramique/": {
@@ -116,8 +116,8 @@
   "date": "2026-12-31"
  },
  "/guides/phares-jaunis-renovation/": {
-  "hash": "a4bf3f32b33c5560",
-  "date": "2026-12-30"
+  "hash": "5df87b2130da2706",
+  "date": "2026-12-31"
  },
  "/guides/polissage-ceramique-cire/": {
   "hash": "97f6afc87648e484",
@@ -216,7 +216,7 @@
   "date": "2026-12-31"
  },
  "/realisations/peugeot-206-feux/": {
-  "hash": "249e813a0ec16e7b",
+  "hash": "f9e6ed81241a9cd5",
   "date": "2026-12-31"
  },
  "/realisations/porsche-911-detailing/": {
@@ -228,7 +228,7 @@
   "date": "2026-12-31"
  },
  "/realisations/porsche-cayenne-feux/": {
-  "hash": "8ee123e87abe2d11",
+  "hash": "460c3841cad38eff",
   "date": "2026-12-31"
  },
  "/realisations/porsche-panamera-vitres-teintees/": {
@@ -236,7 +236,7 @@
   "date": "2026-12-31"
  },
  "/realisations/volvo-xc90-renovation-phares/": {
-  "hash": "e0c23e9b52839c7e",
+  "hash": "7bdbb0fbe3af9e86",
   "date": "2026-12-31"
  },
  "/renovation-phares/": {
@@ -252,8 +252,8 @@
   "date": "2026-12-31"
  },
  "/tarifs/": {
-  "hash": "9359c79f1a39e09d",
-  "date": "2026-12-30"
+  "hash": "49060945a9efc74b",
+  "date": "2026-12-31"
  },
  "/traitement-ceramique/": {
   "hash": "56902f96c4e7b786",
@@ -296,7 +296,7 @@
   "date": "2026-12-31"
  },
  "/vitres-teintees-montlouis-sur-loire/": {
-  "hash": "78b5507f29a60e6b",
+  "hash": "d87c5a2dc359cf86",
   "date": "2026-12-31"
  },
  "/vitres-teintees-saint-avertin/": {
@@ -320,11 +320,11 @@
   "date": "2026-12-31"
  },
  "/vitres-teintees/": {
-  "hash": "3a8dee7f81735f0a",
+  "hash": "e633619764e6d500",
   "date": "2026-12-31"
  },
  "/zones-intervention/": {
-  "hash": "78c486585cb20293",
+  "hash": "c935a6f0c59d934d",
   "date": "2026-12-31"
  }
 }

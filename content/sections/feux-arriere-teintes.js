@@ -64,7 +64,7 @@ export const sections = [
       },
       {
         title: 'Fumé 80 %',
-        text: ['Un noir plus profond, très marqué feux éteints. La lumière est nettement plus atténuée : à réserver aux optiques assez puissantes, en sachant que le risque de non-conformité augmente avec la teinte.'],
+        text: ['Un noir plus profond, très marqué feux éteints. La lumière est nettement plus atténuée : à réserver aux optiques assez puissantes, en sachant que le risque d’être relevé lors d’un contrôle augmente avec la teinte.'],
       },
     ],
   },
@@ -113,7 +113,7 @@ export const faq = [
   },
   {
     q: 'Des feux fumés passent-ils au contrôle technique ?',
-    a: 'Un feu dont la couleur ou l’intensité est altérée peut être relevé au contrôle technique ou lors d’un contrôle routier. Plus le film est foncé, plus le risque est élevé : nous vous l’expliquons avant la pose, et le film peut être retiré.',
+    a: 'Un feu teinté n’est pas conforme pour circuler sur la voie publique : il peut être relevé au contrôle technique ou lors d’un contrôle routier, et le risque augmente avec la teinte. Nous vous l’expliquons avant la pose, vous signez une décharge, et le film peut être retiré.',
   },
   {
     q: 'Peut-on teinter les feux avant ?',

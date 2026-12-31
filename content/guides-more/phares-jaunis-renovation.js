@@ -72,7 +72,7 @@ export const sections = [
   {
     h2: 'Teinter des phares jaunis : une fausse bonne idée',
     p: [
-      'Poser un film fumé sur des phares ternis peut sembler un moyen rapide d’en changer l’allure. Nous le déconseillons : les phares éclairent la route, et un film sombre réduit leur puissance, donc votre visibilité de nuit. Comme tout dispositif d’éclairage homologué, un phare filmé peut aussi devenir non conforme pour circuler sur la voie publique.',
+      'Poser un film fumé sur des phares ternis peut sembler un moyen rapide d’en changer l’allure. Nous le déconseillons : les phares éclairent la route, et un film sombre réduit leur puissance, donc votre visibilité de nuit. Et comme les phares sont homologués, un phare recouvert d’un film fumé n’est plus conforme pour circuler sur la voie publique.',
       'Face à une optique jaunie, la bonne réponse est de lui rendre sa clarté. Si c’est l’allure de feux fumés qui vous tente, elle concerne plutôt l’arrière de la voiture, avec les précautions détaillées dans notre guide sur les [feux teintés et la loi](/guides/feux-teintes-legal/).',
     ],
   },

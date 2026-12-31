@@ -158,7 +158,7 @@ const PAGES = [
     town: 'Montlouis-sur-Loire',
     lead: 'Montlouis-sur-Loire est juste en face de Vouvray : l’atelier SOLAR CAR 37 est à {km} km, environ {time}, une fois la Loire passée. Prix affichés, film nano-céramique garanti à vie, créneau réservé en ligne.',
     intro:
-      'Montlouis-sur-Loire fait face à Vouvray sur l’autre rive de la Loire : c’est, parmi ces communes, la plus proche de l’atelier. Une fois le fleuve franchi, la route d’Amboise puis la route de Monnaie conduisent à la zone d’activités de l’Étang Vignon, au nord du bourg de Vouvray.',
+      'Montlouis-sur-Loire fait face à Vouvray sur l’autre rive de la Loire. Une fois le fleuve franchi, la route d’Amboise puis la route de Monnaie conduisent à la zone d’activités de l’Étang Vignon, au nord du bourg de Vouvray.',
     about: {
       title: 'Deux appellations face à face',
       text: ['Montlouis-sur-Loire et Vouvray se regardent de part et d’autre du fleuve, chacune avec ses vignes de chenin. Le trajet est court : un pont, la route d’Amboise sur quelques centaines de mètres, puis la montée vers la zone de l’Étang Vignon.'],
@@ -487,6 +487,8 @@ const INDEXED = new Set([
 
 /** where the towns without a page are told (16 December 2026) */
 const ZONES_PATH = zonesPage.path;
+/** the names of the map data have straight apostrophes (« Notre-Dame-d'Oé ») */
+const curly = (name) => name.replace(/'/g, '’');
 /** `href`: where a link to the town goes (its page, the page it was merged into, or its block of
  *  /zones-intervention/); `index`: a page of its own, in Google; `folded`: a block of
  *  /zones-intervention/ (`anchor`), its old page redirected there */
@@ -495,12 +497,12 @@ export const zones = [...PAGES, ...MORE]
   .map((p) => {
     const index = !p.merged && INDEXED.has(p.town);
     const folded = !p.merged && !index;
-    return { ...p, slug: `vitres-teintees-${p.slug}`, anchor: p.slug, href: p.merged || (folded ? `${ZONES_PATH}#${p.slug}` : `/vitres-teintees-${p.slug}/`), index, folded, ...data[p.town] };
+    return { ...p, slug: `vitres-teintees-${p.slug}`, anchor: p.slug, href: p.merged || (folded ? `${ZONES_PATH}#${p.slug}` : `/vitres-teintees-${p.slug}/`), index, folded, ...data[p.town], town: curly(p.town) };
   });
 /** the towns that have a page of their own (Tours has none since 14 December 2026, the towns
  *  outside INDEXED none since 16 December 2026) */
 export const zonePages = zones.filter((z) => z.index);
 /** the old addresses of the folded towns' pages, for content/redirects.js */
 export const zonesFolded = zones.filter((z) => z.folded).map((z) => ({ from: `/${z.slug}`, to: z.href }));
-export const zonesListed = LISTED.filter((town) => data[town]).map((town) => ({ town, ...data[town] }));
+export const zonesListed = LISTED.filter((town) => data[town]).map((town) => ({ ...data[town], town: curly(town) }));
 export const zonesDefaults = DEFAULTS;

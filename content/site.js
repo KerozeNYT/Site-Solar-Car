@@ -411,7 +411,7 @@ export const services = [
       },
       {
         q: 'Peut-on poser un film sur le pare-brise ?',
-        a: `Techniquement oui (film athermique ${P.windshield('athermique')}, film irisé ${P.windshield('irise')}), mais le pare-brise doit laisser passer au moins ${G.frontMin} % de la lumière, film compris. Un film annoncé à 70 % posé sur un pare-brise d’origine donne en général moins que ce seuil : la conformité dépend du film et du vitrage, et ne peut pas être promise sans mesure. Un film plus foncé n’est pas autorisé sur route. Le film irisé (effet caméléon bleu-violet, jaune doré ou rouge) réduit lui aussi la transmission : sa référence et sa transmission figurent sur le devis.`,
+        a: `Techniquement oui (film athermique ${P.windshield('athermique')}, film irisé ${P.windshield('irise')}), mais le pare-brise doit laisser passer au moins ${G.frontMin} % de la lumière, film compris. Un film annoncé à 70 % posé sur un pare-brise d’origine donne en général moins que ce seuil : la conformité dépend du film et du vitrage, et ne peut pas être promise sans mesure. Un film plus foncé n’est pas autorisé sur route. Le film irisé (effet caméléon bleu-violet, bleu, jaune doré ou rouge) réduit lui aussi la transmission : sa référence et sa transmission figurent sur le devis.`,
       },
       {
         // the words customers type (Keyword Planner, 6 December 2026): answered once, with facts
@@ -440,7 +440,7 @@ export const services = [
     seo: {
       title: `Feux teintés à Vouvray (Tours) : ${P.lightsPair} | SOLAR CAR 37`,
       description:
-        `Film fumé 50 % ou 80 % ou PPF teinté sur vos feux, posé à Vouvray près de Tours : ${P.lightsPair} la paire, pose comprise. Réservation en ligne.`,
+        `Film fumé 50 % ou 80 % sur vos feux, posé à Vouvray près de Tours : ${P.lightsPair} la paire, pose comprise, réservation en ligne. PPF teinté sur devis.`,
     },
     h1: 'Feux arrière *teintés*',
     intro:
