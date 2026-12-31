@@ -14,11 +14,11 @@
  */
 (() => {
   const KEY = 'sc37-photo';
-  const CARDS = '.work, .service-card, .vue, .lame, .vrais__job';
-  const SHOT = '.work__img, .service-card__media img, .vue__shot.is-on img, .lame img, .vrais__job img';
+  const CARDS = '.work, .service-card, .vue, .lame, .vrais__job, .guide-card';
+  const SHOT = '.work__img, .service-card__media img, .vue__shot.is-on img, .lame img, .vrais__job img, .guide-card__media img';
   const root = document.documentElement;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const header = () => document.querySelector('.service-hero__media');
+  const header = () => document.querySelector('.service-hero__media, .guide__media');
   let pressed = null;
   // the photo that left this page: still known when the visitor comes back to it
   let gone = null;

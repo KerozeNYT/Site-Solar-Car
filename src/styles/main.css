@@ -11130,11 +11130,12 @@ html[data-saison='nouvel-an'] .saison-fx {
 html.vue-open {
   overflow: hidden;
 }
-html.vue-open :is(.site-header, .action-bar, .service-hero__media, .service-hero__copy) {
+html.vue-open :is(.site-header, .action-bar, .service-hero__media, .guide__media, .service-hero__copy) {
   view-transition-name: none;
 }
 /* the header photo of a page: what the photo of a card grows into (src/js/passage.js) */
-.service-hero__media {
+.service-hero__media,
+.guide__media {
   view-transition-name: photo;
   overflow: clip;
 }
