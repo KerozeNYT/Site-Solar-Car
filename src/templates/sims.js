@@ -1,10 +1,12 @@
 /**
  * Simulator and price sections of the service pages. The 3D simulator of the starlight headliner:
  * a plain HTML form (indexable, usable without WebGL) that src/js/sim/*.js binds to the 3D viewer.
- * Window tint: the photo simulator only (price by category, src/js/tint-simple.js); tinted lights:
- * a price table. Their 3D simulators were taken off on 9 December 2026 (too heavy, too few cars).
+ * Window tint: « Votre prix », the price by category (src/js/tint-simple.js); tinted lights: a price
+ * table. Their 3D simulators were taken off on 9 December 2026 (too heavy, too few cars).
  */
 import { esc } from './pages.js';
+import { euros } from './scenes/commun.js';
+import { tintCar } from './scenes/teinte.js';
 import { glazing, lightsRule } from '../../content/regulation.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -76,8 +78,8 @@ const actions = (slug, extra = '', book = false) => `<div class="sim__actions">
 
 // ------------------------------------------------------------------------- tint, simple mode
 /**
- * The visuals of the simple mode (content/tint-photos.js: 60 pictures, the chosen windows
- * already outlined in gold; made into web files and a manifest by scripts/tint-photos.mjs).
+ * The visuals of the kinds of car on the booking page and in « Mon prix » (content/tint-photos.js: 60 pictures,
+ * the chosen windows in gold; made into web files and a manifest by scripts/tint-photos.mjs).
  */
 function tintPictures() {
   const file = path.join(ROOT, 'public/img/vitres/manifest.json');
@@ -89,79 +91,59 @@ export const tintPicturesQuery = () => {
   const v = tintPictures()?.v;
   return v ? `?v=${v}` : '';
 };
-const WINDOW_FILES = { rear: 'arriere', front: 'avant', all: 'complet' };
 
-/** Simple mode: a car of the chosen category, the chosen windows in gold, the price at once */
-export function simTintSimple(ctx, pictures) {
+/**
+ * « Votre prix »: the windows to tint, the kind of car, the price at once, written large behind the car and
+ * read through its windows, as the shade is in the scene above (src/templates/scenes/teinte.js, its drawings
+ * and its shade: src/js/tint-simple.js). Every category shows its own price. `id`: « simulateur » on
+ * /vitres-teintees/ (every « Mon prix » of the site leads there), another one on the page of the tool.
+ */
+export function simTintSimple(ctx, { id = 'simulateur', night = true } = {}) {
   const { tint, tintVehicles } = ctx.pricing;
-  const cars = tintVehicles.filter((v) => pictures.cars[v.id]);
+  const { shapes, car: shown, first: shade } = ctx.scenes.teinte;
   const price = (v) => (v.quote ? null : { rear: tint.rearPackage[v.cat], front: tint.frontOnly, all: tint.rearPackage[v.cat] + tint.frontWithRear });
   // a rear window that runs into the roof (Tesla Model 3): the price up to the factory tint, and what the whole one adds
-  const data = cars.map((v) => ({ id: v.id, label: v.label, example: v.example, price: price(v), whole: v.wholeRear ? tint.wholeRearWindow : 0, ...pictures.cars[v.id] }));
-  const first = cars[0];
-  const size0 = pictures.cars[first.id];
-  const img = (id, angle, win, w) => `/img/vitres/${id}-${angle}-${WINDOW_FILES[win]}-${w}.webp${tintPicturesQuery()}`;
+  const cars = tintVehicles.map((v) => ({ id: v.id, label: v.label, word: shapes[v.id], price: price(v), whole: v.wholeRear ? tint.wholeRearWindow : 0 }));
+  const one = cars.find((c) => c.id === shown);
+  const said = (c) => (c.price ? euros(c.price.rear) : 'sur devis');
   const zones = [
-    { value: 'rear', label: 'Vitres arrière', hint: 'latérales arrière + lunette' },
-    { value: 'front', label: 'Vitres avant', hint: 'conducteur + passager' },
-    { value: 'all', label: 'Toutes les vitres', hint: 'hors pare-brise' },
+    { value: 'rear', label: 'Vitres arrière', hint: 'côtés et lunette' },
+    { value: 'front', label: 'Vitres avant', hint: 'les deux' },
+    { value: 'all', label: 'Toutes', hint: 'sauf pare-brise' },
   ];
-  const picture = (cls, extra = '') =>
-    `<img class="tsim__img ${cls}" src="${img(first.id, '34', 'rear', 960)}" srcset="${img(first.id, '34', 'rear', 960)} 960w, ${img(first.id, '34', 'rear', 1600)} 1600w" sizes="(min-width: 960px) 58vw, 100vw" width="${size0.w}" height="${size0.h}" alt="${esc(`${first.label} (${first.example}) vue de trois quarts arrière, vitres arrière en surbrillance`)}" loading="lazy" decoding="async"${extra}>`;
-  return `<section class="sim tsim" id="simulateur" data-tint-simple aria-labelledby="tsim-title" data-cars="${esc(JSON.stringify(data))}">
+  const book = !!ctx.booking?.bookingRules.api;
+  return `<section class="sim tsim" id="${id}" data-tint-simple data-zone="rear" aria-labelledby="tsim-title" data-cars="${esc(JSON.stringify(cars))}">
   <div class="container">
-    <div class="sim__head">
-      <p class="kicker" style="color:var(--gold-300)">Simulateur · prix immédiat</p>
-      <h2 id="tsim-title">Votre prix en deux clics</h2>
-      <p>Choisissez votre type de véhicule et les vitres à teinter : elles apparaissent en doré sur la photo et le prix s’affiche aussitôt.</p>
-    </div>
+    <h2 class="giant tsim__titre" id="tsim-title">Votre prix, <em>selon votre voiture.</em></h2>
     <div class="tsim__layout">
-      <div class="tsim__stage">
-        <figure class="tsim__photo" data-photo style="--ar:${size0.w} / ${size0.h}">
-          ${picture('is-shown', ' data-photo-a')}
-          ${picture('', ' data-photo-b aria-hidden="true"')}
-        </figure>
-        <div class="tsim__views" role="group" aria-label="Point de vue">
-          <button type="button" aria-pressed="true" data-view="34">3/4 arrière</button>
-          <button type="button" aria-pressed="false" data-view="profil">Profil</button>
-        </div>
-        <p class="tsim__credit">${esc(pictures.credit || '')}</p>
+      <div class="tsim__stage" aria-hidden="true">
+        <p class="tsim__figure" data-figure>${said(one)}</p>
+        <div class="teinte__auto" data-auto="${shown}">${tintCar(shown, true)}</div>
       </div>
-      <form class="tsim__panel" data-tsim-form>
-        <fieldset class="sim__group">
-          <legend>1. Quel type de véhicule avez-vous ?</legend>
-          <div class="chips tsim__cars">${cars
-            .map((v, i) => `<label class="chip"><input type="radio" name="car" value="${v.id}"${i === 0 ? ' checked' : ''}><span>${esc(v.label)}<small>${esc(v.example)}</small></span></label>`)
-            .join('')}</div>
-        </fieldset>
-        <fieldset class="sim__group">
-          <legend>2. Quelles vitres voulez-vous teinter ?</legend>
-          <div class="chips">${zones.map((z, i) => `<label class="chip"><input type="radio" name="zone" value="${z.value}"${i === 0 ? ' checked' : ''}><span>${esc(z.label)}<small>${esc(z.hint)}</small></span></label>`).join('')}</div>
-        </fieldset>
-        <div class="tsim__price" aria-live="polite">
-          <span>Prix net, pose comprise</span>
-          <strong data-price>${first.quote ? 'Sur devis' : fmt(price(first).rear)}</strong>
-          <small data-price-note></small>
-        </div>
-        <p class="tsim__law" data-law hidden>À l’avant, la loi impose au moins ${glazing.frontMin} % de lumière, vitre et film compris : seul un film très clair convient, contrôlé sur votre véhicule. Les vitres arrière et la lunette peuvent être aussi foncées que vous le souhaitez (${tint.shades.join(', ')} %, toutes au même prix).</p>
+      <p class="simu tsim__legende">Simulation sur <span data-forme>${esc(one.word)}</span>.</p>
+      <form class="tsim__choix" data-tsim-form>
+        <fieldset class="choix tsim__zones"><legend class="visually-hidden">Vitres à teinter</legend>${zones
+          .map((z, i) => `<label><input type="radio" name="zone" value="${z.value}"${i ? '' : ' checked'}><span><b>${esc(z.label)}</b><small>${esc(z.hint)}</small></span></label>`)
+          .join('')}</fieldset>
+        <fieldset class="choix tsim__cars"><legend class="visually-hidden">Type de voiture</legend>${tintVehicles
+          .map((v, i) => `<label><input type="radio" name="car" value="${v.id}"${v.id === shown ? ' checked' : ''}><span><b>${esc(v.label)}</b><i data-p>${said(cars[i])}</i><small>${esc(v.wholeRear ? v.example : v.models.slice(0, 2).join(', '))}</small></span></label>`)
+          .join('')}</fieldset>
+        <p class="tsim__said" aria-live="polite"><span data-what>Vitres arrière d’${esc(one.word)}, en ${shade}&nbsp;%</span> : <strong data-price>${said(one)}</strong>, pose comprise.<small data-price-note></small></p>
+        <p class="tsim__law" data-law hidden>À l’avant, la loi demande au moins ${glazing.frontMin} % de lumière, vitre et film compris : seul un film très clair convient, mesuré sur votre voiture.</p>
         <div class="ctas">
-          ${ctx.booking?.bookingRules.api ? '<a class="btn btn--primary" href="/reservation/?prestation=vitres" data-book>Prendre RDV</a>' : ''}
-          <a class="btn ${ctx.booking?.bookingRules.api ? 'btn--ghost' : 'btn--primary'}" href="/contact/?prestation=vitres-teintees" data-quote>Demander ce devis</a>
+          ${book ? `<a class="btn btn--primary" href="/reservation/?prestation=vitres&amp;vehicule=${shown}&amp;formule=rear" data-book>Prendre RDV</a>` : ''}
+          <a class="btn ${book ? 'btn--ghost' : 'btn--primary'}" href="/contact/?prestation=vitres-teintees" data-quote>Demander ce devis</a>
         </div>
-        <p class="price-note">Prix indicatifs (TVA non applicable, art. 293 B du CGI), confirmés par le devis après vérification du véhicule. Visuels de véhicules représentatifs de chaque catégorie ; le tarif dépend de la catégorie, pas du modèle exact.</p>
+        ${night ? '<p class="tsim__nuit"><a href="/simulateur-vitres-teintees/">Voir votre teinte de nuit, depuis la banquette</a></p>' : ''}
+        <p class="price-note">Prix nets indicatifs (TVA non applicable, art. 293 B du CGI), confirmés à l’atelier. Ils suivent la catégorie de la voiture, jamais la teinte.</p>
       </form>
     </div>
   </div>
 </section>`;
 }
 
-/** the tint simulator of the page: the photo simulator, once every category has its pictures
- *  (until then the price grid of the page stands alone) */
-export function tintSims(ctx) {
-  const pictures = tintPictures();
-  const ok = pictures && ctx.pricing.tintVehicles.every((v) => pictures.cars?.[v.id]);
-  return ok ? simTintSimple(ctx, pictures) : '';
-}
+/** the price block of /vitres-teintees/ */
+export const tintSims = (ctx) => simTintSimple(ctx);
 
 export function tintPriceTable(ctx) {
   const { tint, vehicleTypes } = ctx.pricing;
